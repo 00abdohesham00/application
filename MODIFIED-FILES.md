@@ -89,3 +89,7 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/PreparedPackageManifestService.cs` — added bounded package manifest verification for safe paths, missing/extra files, sizes and SHA-256 content.
 - Modified `Tests/Program.cs` — added valid-package, tamper-detection and unexpected-file regression checks.
 - Windows .NET 10 CI verification is pending.
+
+
+- Modified `PortingStudio/MainWindow.xaml.cs` — corrected the multi-format preview details to use the decoded bitmap dimensions rather than the removed PPM-only inspection report.
+- CI for the corrected preview is pending.
