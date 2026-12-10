@@ -69,3 +69,5 @@ Repair geometry and tolerance calculations use double-precision coordinates. Deg
 
 
 OBJ face-corner validation is strict in both the importer and repair pipeline: extra slash fields and incomplete texture/normal references are rejected and reported rather than silently ignored.
+
+Polygon projection no longer uses a fixed world-unit normal threshold. The importer and repair triangulators therefore accept valid concave polygons at very small scales, with degeneracy decisions based on polygon-relative tolerances.
