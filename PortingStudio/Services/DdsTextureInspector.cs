@@ -11,6 +11,7 @@ public sealed record DdsTextureInspectionReport(
     bool IsBlockCompressed,
     long EstimatedPayloadBytes,
     bool HasDx10Header,
+    int ArraySize,
     string CompatibilityAssessment,
     IReadOnlyList<string> Warnings);
 
