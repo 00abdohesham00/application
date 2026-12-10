@@ -49,6 +49,7 @@ public sealed class MtlMaterialConversionService
             throw new IOException("Choose a new output file; existing files are not overwritten.");
 
         var materials = new List<MutableMaterial>();
+        var materialIndices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         MutableMaterial? current = null;
         var warnings = new List<string>();
         int lineNumber = 0;
@@ -82,20 +83,21 @@ public sealed class MtlMaterialConversionService
                     continue;
                 }
                 string materialName = string.Join(" ", parts.Skip(1));
-                int duplicateIndex = materials.FindIndex(material =>
-                    material.Name.Equals(materialName, StringComparison.OrdinalIgnoreCase));
-                if (duplicateIndex >= 0)
+                current = new MutableMaterial { Name = materialName };
+                if (materialIndices.TryGetValue(materialName, out int duplicateIndex))
                 {
                     AddWarning(warnings,
                         $"Line {lineNumber}: material '{materialName}' is declared more than once; the later definition replaces the earlier one.");
-                    materials.RemoveAt(duplicateIndex);
+                    materials[duplicateIndex] = current;
                 }
+                else
+                {
+                    if (materials.Count >= MaxMaterials)
+                        throw new InvalidDataException($"The MTL exceeds the {MaxMaterials:N0}-material safety limit.");
 
-                if (materials.Count >= MaxMaterials)
-                    throw new InvalidDataException($"The MTL exceeds the {MaxMaterials:N0}-material safety limit.");
-
-                current = new MutableMaterial { Name = materialName };
-                materials.Add(current);
+                    materialIndices.Add(materialName, materials.Count);
+                    materials.Add(current);
+                }
                 continue;
             }
 
