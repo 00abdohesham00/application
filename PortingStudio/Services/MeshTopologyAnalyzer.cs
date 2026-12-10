@@ -83,13 +83,15 @@ public sealed class MeshTopologyAnalyzer
 
             for (int i = 0; i < mesh.Positions.Count; i++)
             {
-                Point3D position = mesh.Positions[i];
-                var key = (position.X, position.Y, position.Z);
+                if (part.SourcePositionIndices is not { } sourceIndices ||
+                    sourceIndices.Count != mesh.Positions.Count)
+                    throw new InvalidDataException("OBJ loader did not preserve a valid source-position mapping.");
 
-                if (!positionLookup.TryGetValue(key, out List<int>? matching) || matching.Count == 0)
-                    throw new InvalidDataException("OBJ loader produced a vertex absent from the source position list.");
+                int sourceIndex = sourceIndices[i];
+                if ((uint)sourceIndex >= (uint)vertices.Count)
+                    throw new InvalidDataException("OBJ loader produced an out-of-range source-position index.");
 
-                localToGlobal[i] = matching[0];
+                localToGlobal[i] = sourceIndex;
             }
 
             for (int i = 0; i + 2 < mesh.TriangleIndices.Count; i += 3)
