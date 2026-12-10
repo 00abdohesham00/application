@@ -89,7 +89,7 @@
                         Click="InspectPpm_Click"
                         VerticalAlignment="Center"
                         Background="#66502E"
-                        ToolTip="Inspect PPM pixel data or DDS format metadata"/>
+                        ToolTip="Inspect PPM textures, DDS metadata, and supported BC1/BC2/BC3 previews"/>
                 <Button Grid.Column="5"
                         Content="Compatibility Dashboard"
                         Click="OpenCompatibilityDashboard_Click"
