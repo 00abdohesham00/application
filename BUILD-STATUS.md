@@ -130,3 +130,11 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - CC4 -12/-11 16-byte layout and full 64-bit byte offsets passed regression CI. The full-width offset fixture was verified at run [48623441888](https://github.com/00abdohesham00/application/actions/runs/48623441888).
 - The combined latest Part A topology and TT Games profile checks passed at run [48623626072](https://github.com/00abdohesham00/application/actions/runs/48623626072): WPF Release build succeeded; **208 passed, 0 failed**.
 - External tooling notes are documentation-only and make no claim that third-party PC/other-title extractors work on the PS4 Batman 3 build.
+
+
+## Legacy DDS cube-map inspection — verified
+
+- DDS inspection now reads legacy caps2 cube-map flags, counts the faces actually declared, and estimates payload bytes using the face count and full mip chain.
+- Complete six-face cube maps and partial one-face cube maps have regression fixtures; partial maps produce an explicit warning.
+- Windows .NET 10 CI: WPF Release build succeeded; **210 passed, 0 failed** at `0f8410ec` (run [48624141163](https://github.com/00abdohesham00/application/actions/runs/48624141163)).
+- The inspector still does not decode texture pixels or convert DDS to Xbox 360 Xenos tiling/swizzling/endian layout.
