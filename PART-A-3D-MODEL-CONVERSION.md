@@ -2,7 +2,7 @@
 
 ## Current intermediate mesh pipeline
 
-The OBJ loader reads geometry into material-separated mesh parts, resolves positive and negative OBJ indices, triangulates polygon faces, preserves supplied UVs and normals, and generates missing normals/UVs for preview and preparation.
+The OBJ loader reads geometry into material-separated mesh parts, resolves positive and negative OBJ indices, and uses projected ear-clipping triangulation for concave polygon faces while preserving clockwise/counter-clockwise winding. Polygons that cannot be triangulated safely are skipped with a warning. Supplied UVs and normals are preserved, and missing normals/UVs are generated for preview and preparation.
 
 The Part A development branch adds an indexed mesh-buffer exporter and a strict PSMB v1 reader. The exporter writes a versioned `PSMB` intermediate binary container with:
 - One submesh record per material part.
