@@ -250,7 +250,7 @@ public sealed class TtGamesGameAnalyzer
             text.AppendLine($"    Structure: {dat.StructuralAssessment}");
         text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
         text.AppendLine();
-        text.AppendLine("IMPORTANT: DAT/HDR inspection is bounded metadata triage only. It does not parse/decrypt archive payloads, prove a game identity, or establish platform compatibility.");
+        text.AppendLine("IMPORTANT: DAT/HDR inspection is bounded metadata triage only. It does not parse/decrypt archives or their payloads, prove a game identity, or establish platform compatibility.");
         return text.ToString();
     }
 
