@@ -116,3 +116,11 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 - **A — Geometry:** OBJ polygon projection and generated face-normal calculations use scaled coordinates/edges to avoid overflow for large finite values. Regression coverage includes a 1e200-coordinate mesh.
 - **D — Archive inspection:** CC4 -11 parsing safely handles the maximum unsigned 64-bit payload offset and reports it as out of bounds without overflow.
 - Windows .NET 10 CI run 48627137083 passed the WPF Release build and **214/214 regression checks**.
+
+
+## Latest verified implementation increment — 10 December 2026
+
+- A: mesh quality analysis uses double-precision OBJ positions and scale-independent triangle degeneracy checks.
+- B: DDS legacy and DX10 3D texture metadata includes depth-aware payload estimation at every mip; DX10 3D array constraints and mip-chain limits are validated against all three dimensions.
+- D: maximum unsigned 64-bit CC4 payload offsets are safely bounds-checked.
+- Verification: Windows .NET 10 WPF Release build passed; **218/218 regression checks** passed in run 48628653746.
