@@ -178,7 +178,17 @@ public sealed class MeshRepairOptimizationService
         int degenerateRemoved = 0;
         if (options.RemoveDegenerateTriangles)
         {
-            triangles.RemoveAll(t => { var c=t.Corners; bool bad=c[0].V==c[1].V||c[1].V==c[2].V||c[2].V==c[0].V || Area2(positions[Canonical(c[0].V,remap)],positions[Canonical(c[1].V,remap)],positions[Canonical(c[2].V,remap)]) < 1e-20; if(bad)degenerateRemoved++; return bad; });
+            triangles.RemoveAll(t =>
+            {
+                var c = t.Corners;
+                bool bad = c[0].V == c[1].V || c[1].V == c[2].V || c[2].V == c[0].V ||
+                    IsDegenerateTriangle(
+                        positions[Canonical(c[0].V, remap)],
+                        positions[Canonical(c[1].V, remap)],
+                        positions[Canonical(c[2].V, remap)]);
+                if (bad) degenerateRemoved++;
+                return bad;
+            });
         }
         int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles) : 0;
 
@@ -423,12 +433,26 @@ public sealed class MeshRepairOptimizationService
         double x=(double)a.X-b.X, y=(double)a.Y-b.Y, z=(double)a.Z-b.Z;
         return x*x+y*y+z*z;
     }
-    private static double Area2(Point3D a, Point3D b, Point3D c)
+    private static bool IsDegenerateTriangle(Point3D a, Point3D b, Point3D c)
     {
-        double abx=(double)b.X-a.X, aby=(double)b.Y-a.Y, abz=(double)b.Z-a.Z;
-        double acx=(double)c.X-a.X, acy=(double)c.Y-a.Y, acz=(double)c.Z-a.Z;
-        double x=aby*acz-abz*acy, y=abz*acx-abx*acz, z=abx*acy-aby*acx;
-        return x*x+y*y+z*z;
+        double abx = b.X - a.X, aby = b.Y - a.Y, abz = b.Z - a.Z;
+        double acx = c.X - a.X, acy = c.Y - a.Y, acz = c.Z - a.Z;
+        double scale = Math.Max(
+            Math.Max(Math.Abs(abx), Math.Max(Math.Abs(aby), Math.Abs(abz))),
+            Math.Max(Math.Abs(acx), Math.Max(Math.Abs(acy), Math.Abs(acz))));
+
+        if (!double.IsFinite(scale) || scale == 0)
+            return true;
+
+        // Normalize before taking the cross product to avoid an absolute,
+        // model-unit-dependent threshold and reduce overflow/underflow risk.
+        abx /= scale; aby /= scale; abz /= scale;
+        acx /= scale; acy /= scale; acz /= scale;
+
+        double x = aby * acz - abz * acy;
+        double y = abz * acx - abx * acz;
+        double z = abx * acy - aby * acx;
+        return x * x + y * y + z * z <= 1e-24;
     }
     private static int Canonical(int v,int[] remap)=>remap[v];
     private static (long,long,long) Bucket(Point3D v, double tolerance) => tolerance <= 0
