@@ -23,6 +23,8 @@ public sealed class DdsBc45Decoder
         bool isBc5 = report.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase);
         if (!report.IsBlockCompressed || (!isBc4 && !isBc5))
             throw new NotSupportedException("The BC4/BC5 decoder accepts only BC4 or BC5 DDS textures.");
+        if (report.PixelFormat.Contains("SNORM", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("BC4/BC5 SNORM is identified but not decoded yet; only unsigned UNORM variants are supported.");
         if (report.ArraySize != 1 || report.IsCubeMap || report.ResourceDimension == "Texture3D")
             throw new NotSupportedException("The BC4/BC5 decoder currently accepts only a single 2D texture surface.");
         long pixels = checked((long)report.Width * report.Height);
@@ -38,12 +40,12 @@ public sealed class DdsBc45Decoder
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         stream.Position = dataOffset;
         byte[] block = new byte[bytesPerBlock];
+        Span<byte> red = stackalloc byte[16];
+        Span<byte> green = stackalloc byte[16];
         for (int by = 0; by < blocksHigh; by++)
         for (int bx = 0; bx < blocksWide; bx++)
         {
             stream.ReadExactly(block);
-            Span<byte> red = stackalloc byte[16];
-            Span<byte> green = stackalloc byte[16];
             DecodeChannel(block.AsSpan(0, 8), red);
             if (isBc5) DecodeChannel(block.AsSpan(8, 8), green);
             for (int y = 0; y < 4; y++)
