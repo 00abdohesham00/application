@@ -88,7 +88,7 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/MainWindow.xaml.cs` — connected multi-model selection, dependency-closed package generation, SHA-256 manifest creation and immediate verification.
 - Modified `PortingStudio/Services/PreparedPackageManifestService.cs` — added bounded package manifest verification for safe paths, missing/extra files, sizes and SHA-256 content.
 - Modified `Tests/Program.cs` — added valid-package, tamper-detection and unexpected-file regression checks.
-- Windows .NET 10 CI verification is pending.
+- Windows .NET 10 CI verified the WPF Release build and 165 regression checks at `2fc7fc40`; follow-up safety hardening is pending CI.
 
 
 - Modified `PortingStudio/MainWindow.xaml.cs` — corrected the multi-format preview details to use the decoded bitmap dimensions rather than the removed PPM-only inspection report.
