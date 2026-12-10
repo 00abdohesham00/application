@@ -257,3 +257,11 @@ These are implementation estimates, not measured percentages of a playable port.
 - Added regression fixtures that build synthetic DXT1, DXT3 and DXT5 files, convert each to PNG and assert successful output/read-back dimensions.
 - DDS arrays, cube maps, volume textures, BC4/BC5/BC6H/BC7 and Xenos-native tiling/endian layouts remain unsupported by this export path. Only the top mip is exported.
 - Initial CI run 542 caught a C# local-variable name collision in the new DDS branch (the WPF project did not build). Renamed the DDS-specific dimensions and pushed the fix; corrected build and conversion regression run 545 is pending.
+
+
+## Xenos texture layout research gate — 10 December 2026
+
+- Added `RESEARCH-XBOX360-TEXTURE-LAYOUT.md` to separate conventional BC decoding from Xbox 360 Xenos resource normalization.
+- Research cross-checks Xenia's GPU definitions, a narrowly scoped LIJ1 Xbox 360 prototype profile from TTGames-Workshop, and a separate codec/unswizzle library.
+- The LIJ1 NU20 findings are explicitly title/profile-specific and must not be treated as the format for LEGO Batman 3, LEGO DC Super-Villains, or PS4 assets without corroborating samples.
+- Next technical gate for B is a known-good, legitimately accessible Xenos texture resource with its actual descriptor/pitch/endian/mip metadata. No Xenos tile/endian implementation is being guessed from a generic DDS file.
