@@ -59,6 +59,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -103,6 +104,12 @@
                         VerticalAlignment="Center"
                         Background="#386A78"
                         ToolTip="Export the selected OBJ as an engine-neutral indexed mesh buffer"/>
+                <Button Grid.Column="8"
+                        Content="Convert Textures to PNG"
+                        Click="ConvertTextures_Click"
+                        VerticalAlignment="Center"
+                        Background="#526C48"
+                        ToolTip="Convert selected PPM, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
             </Grid>
         </Border>
 
