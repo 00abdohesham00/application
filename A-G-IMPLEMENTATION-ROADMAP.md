@@ -369,3 +369,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Both source scans in mesh topology analysis now skip lines exceeding the same 8 MiB line limit used by the production OBJ loader.
 - Added a synthetic oversized-line OBJ fixture to ensure valid geometry on other lines is still analyzed without tokenizing the oversized record. Windows CI verification is pending.
+
+
+## PARAM.SFO strict text decoding — 10 December 2026
+
+- The bounded SFO parser now uses strict UTF-8 decoding for both keys and string values; malformed byte sequences are rejected with an explicit invalid-data error instead of silently becoming replacement characters.
+- Added a synthetic invalid-UTF-8 string fixture. Integer and binary SFO formats are unchanged. Windows CI verification is pending.
