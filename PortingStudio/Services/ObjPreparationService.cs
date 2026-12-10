@@ -22,6 +22,18 @@ public sealed record ObjPreparationResult(
 /// </summary>
 public sealed class ObjPreparationService
 {
+    private const long MaxObjFileSize = 512L * 1024 * 1024;
+    private const long MaxDependencyFileSize = 512L * 1024 * 1024;
+    private const long MaxMtlFileSize = 16L * 1024 * 1024;
+    private const int MaxLineLength = 8 * 1024 * 1024;
+    private const int MaxLines = 4_000_000;
+    private const int MaxVertices = 2_000_000;
+    private const int MaxTextureCoordinates = 2_000_000;
+    private const int MaxNormals = 2_000_000;
+    private const int MaxFaces = 2_000_000;
+    private const int MaxFaceVertices = 256;
+    private const int MaxMaterialLibraries = 256;
+    private const int MaxWarnings = 10_000;
     public Task<ObjPreparationResult> PrepareAsync(
         string objPath,
         string projectRoot,
@@ -51,6 +63,10 @@ public sealed class ObjPreparationService
             throw new FileNotFoundException(
                 "OBJ source file was not found.",
                 source);
+
+        if (new FileInfo(source).Length > MaxObjFileSize)
+            throw new InvalidDataException(
+                $"The OBJ exceeds the file-size safety limit of {MaxObjFileSize / (1024 * 1024)} MiB.");
 
         if (!IsWithin(root, source))
             throw new InvalidOperationException(
@@ -97,6 +113,7 @@ public sealed class ObjPreparationService
         int invalid = 0;
         int copied = 0;
         int lineNo = 0;
+        int faces = 0;
 
         var validVertices = new HashSet<int>();
         var validUvs = new HashSet<int>();
@@ -114,6 +131,12 @@ public sealed class ObjPreparationService
             ct.ThrowIfCancellationRequested();
 
             lineNo++;
+            if (lineNo > MaxLines)
+                throw new InvalidDataException(
+                    $"The OBJ exceeds the line-count safety limit of {MaxLines:N0}.");
+            if (raw.Length > MaxLineLength)
+                throw new InvalidDataException(
+                    $"Line {lineNo} exceeds the {MaxLineLength:N0}-character safety limit.");
 
             string trimmed = raw.Trim();
             string noComment = trimmed.Split('#')[0].Trim();
@@ -137,6 +160,8 @@ public sealed class ObjPreparationService
             {
                 case "v":
                     vertices++;
+                    if (vertices > MaxVertices)
+                        throw new InvalidDataException($"The OBJ exceeds the vertex safety limit of {MaxVertices:N0}.");
 
                     if (tokens.Length >= 4 &&
                         Number(tokens[1]) &&
@@ -147,7 +172,7 @@ public sealed class ObjPreparationService
                     }
                     else
                     {
-                        warnings.Add(
+                        AddWarning(warnings, 
                             $"Line {lineNo}: invalid vertex declaration. Faces referencing it will be rejected.");
                     }
 
@@ -155,6 +180,8 @@ public sealed class ObjPreparationService
 
                 case "vt":
                     uvs++;
+                    if (uvs > MaxTextureCoordinates)
+                        throw new InvalidDataException($"The OBJ exceeds the texture-coordinate safety limit of {MaxTextureCoordinates:N0}.");
 
                     if (tokens.Length >= 3 &&
                         Number(tokens[1]) &&
@@ -172,6 +199,8 @@ public sealed class ObjPreparationService
 
                 case "vn":
                     normals++;
+                    if (normals > MaxNormals)
+                        throw new InvalidDataException($"The OBJ exceeds the normal safety limit of {MaxNormals:N0}.");
 
                     if (tokens.Length >= 4 &&
                         Number(tokens[1]) &&
@@ -197,15 +226,24 @@ public sealed class ObjPreparationService
                     else
                     {
                         foreach (string reference in tokens.Skip(1))
+                        {
+                            if (mtlRefs.Count >= MaxMaterialLibraries)
+                            {
+                                AddWarning(warnings, $"Line {lineNo}: material library safety limit reached.");
+                                break;
+                            }
                             mtlRefs.Add(reference);
+                        }
                     }
 
                     break;
 
                 case "f":
+                    if (++faces > MaxFaces)
+                        throw new InvalidDataException($"The OBJ exceeds the face safety limit of {MaxFaces:N0}.");
                     string[] face = tokens.Skip(1).ToArray();
 
-                    if (face.Length < 3 ||
+                    if (face.Length < 3 || face.Length > MaxFaceVertices ||
                         face.Any(corner =>
                             !ValidCorner(
                                 corner,
@@ -329,6 +367,12 @@ public sealed class ObjPreparationService
                     stagedFiles.Add(targetMtl, stagedMtl);
                 }
 
+                if (new FileInfo(mtlSource).Length > MaxMtlFileSize)
+                {
+                    AddWarning(warnings, $"MTL dependency exceeds the {MaxMtlFileSize / (1024 * 1024)} MiB safety limit: {mtlRef}");
+                    continue;
+                }
+
                 string mtlText = File.ReadAllText(mtlSource);
 
                 foreach (string textureRef in ExtractMapPaths(mtlText))
@@ -345,6 +389,12 @@ public sealed class ObjPreparationService
                         warnings.Add(
                             $"Texture dependency missing or outside project root: {textureRef} (MTL: {mtlRef})");
 
+                        continue;
+                    }
+
+                    if (new FileInfo(textureSource).Length > MaxDependencyFileSize)
+                    {
+                        AddWarning(warnings, $"Texture dependency exceeds the {MaxDependencyFileSize / (1024 * 1024)} MiB safety limit: {textureRef}");
                         continue;
                     }
 
@@ -552,6 +602,12 @@ public sealed class ObjPreparationService
         return resolved >= 1 &&
                resolved <= count &&
                valid.Contains(resolved);
+    }
+
+    private static void AddWarning(List<string> warnings, string message)
+    {
+        if (warnings.Count < MaxWarnings)
+            warnings.Add(message);
     }
 
     private static bool Number(string value)
