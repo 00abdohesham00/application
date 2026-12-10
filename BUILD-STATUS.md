@@ -44,9 +44,9 @@ The WPF app still needs local visual testing with the user's own game assets bef
 PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GPU format. Part A currently provides OBJ geometry preparation, validation, repair, topology diagnostics, MTL-to-JSON material description, texture conversion, dependency-closed asset preparation, and PSMB export/read-back. Target-engine vertex declarations, proprietary resource packing, skeletons/skin weights, animation, LOD conventions, collision formats, shader/material runtime mapping, and actual console build/runtime verification remain outside the current implementation.
 
 
-## Raster texture conversion increment — CI verification pending
+## Raster texture conversion increment — verified 10 December 2026
 
 - Batch texture conversion now accepts PPM, PNG, BMP, JPEG and TIFF sources and retains PNG/BMP/JPEG/TIFF output formats.
 - Added source-size and decoded-pixel safety limits, metadata-first raster dimension checks, malformed-image reporting, and regression cases for each raster input type.
 - Added the main-window multi-file Convert Textures to PNG workflow. The destination must be outside the source project.
-- The expected regression count is 160 if all new tests pass. Do not treat this count as verified until the Windows .NET 10 workflow for the current branch head completes successfully.
+- Windows .NET 10 CI passed: WPF Release build succeeded and **160 regression checks passed, 0 failed** at `737eb5e6`; the subsequent output-folder default change passed at `29bbeff3`.
