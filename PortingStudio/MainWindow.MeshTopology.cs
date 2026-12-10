@@ -56,7 +56,7 @@ public partial class MainWindow
             Content = "Mesh Topology",
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(3),
-            ToolTip = "Analyze OBJ mesh connectivity, boundary edges, non-manifold edges, duplicate faces, isolated vertices, and zero-length edges."
+            ToolTip = "Analyze OBJ connectivity, disconnected components, boundary/non-manifold edges, duplicate faces, isolated vertices and zero-length edges."
         };
 
         _meshTopologyButton.Click += MeshTopologyButton_Click;
@@ -172,6 +172,9 @@ public partial class MainWindow
 
         AddTopologyMetric(
             content, "Triangles", result.TriangleCount.ToString("N0"));
+
+        AddTopologyMetric(
+            content, "Connected components", result.ConnectedComponentCount.ToString("N0"));
 
         AddTopologyMetric(
             content, "Boundary edges", result.BoundaryEdgeCount.ToString("N0"));
@@ -364,6 +367,7 @@ public partial class MainWindow
             new string('-', 55),
             $"Vertices: {result.VertexCount:N0}",
             $"Triangles: {result.TriangleCount:N0}",
+            $"Connected components: {result.ConnectedComponentCount:N0}",
             $"Boundary edges: {result.BoundaryEdgeCount:N0}",
             $"Non-manifold edges: {result.NonManifoldEdgeCount:N0}",
             $"Duplicate faces: {result.DuplicateFaceCount:N0}",
@@ -439,6 +443,7 @@ public partial class MainWindow
             "Metric,Value",
             $"Vertices,{result.VertexCount}",
             $"Triangles,{result.TriangleCount}",
+            $"Connected Components,{result.ConnectedComponentCount}",
             $"Boundary Edges,{result.BoundaryEdgeCount}",
             $"Non-Manifold Edges,{result.NonManifoldEdgeCount}",
             $"Duplicate Faces,{result.DuplicateFaceCount}",
