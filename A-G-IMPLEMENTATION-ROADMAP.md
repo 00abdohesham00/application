@@ -283,3 +283,11 @@ These are implementation estimates, not measured percentages of a playable port.
 - BC4 preview remains grayscale. BC5 preview preserves its two channels as red/green, blue=255; it does not yet reconstruct tangent-space Z or transform normal vectors.
 - Added DXGI BC4_SNORM/BC5_SNORM synthetic decode and PNG conversion tests in addition to ATI1/ATI2 UNORM tests.
 - First signed-format CI attempt caught an ambiguous Math.Max overload; explicit integer casts were added. Corrected Windows .NET 10 CI run 572 passed: WPF Release build succeeded with **0 warnings and 0 errors**, and **276 regression checks passed, 0 failed**, at commit `79c736a2` (run [48646046413](https://github.com/00abdohesham00/application/actions/runs/48646046413)).
+
+## Legacy signed BC4S/BC5S compatibility — 10 December 2026
+
+- Extended the DDS legacy FourCC inspector to recognize `BC4S` and `BC5S` as signed-normalized BC4/BC5 rather than unknown formats.
+- The existing BC4/BC5 decoder and PNG conversion workflow now automatically handle these legacy signed identifiers using the same signed endpoint interpolation and normalized display path as DXGI BC4_SNORM/BC5_SNORM.
+- Added synthetic fixtures for both legacy identifiers covering inspector classification, decoded channel values and PNG export/read-back dimensions.
+- This is a format-recognition and linear top-mip decode improvement only; it does not add Xenos tiling, endian conversion, mip/subresource support or normal-vector reconstruction.
+- Windows CI verification is pending for this increment.
