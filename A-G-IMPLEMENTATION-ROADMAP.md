@@ -447,3 +447,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - The OBJ material map tokenizer now rejects unterminated quoted paths instead of returning a partial filename that could resolve to an unintended file.
 - Added a malformed-quote regression fixture. Windows CI verification is pending.
+
+
+## Homogeneous OBJ vertices with RGB extensions — 11 December 2026
+
+- Extended homogeneous-weight normalization to the Wavefront-compatible form that appends RGB vertex colors after `w`, while keeping plain xyz+RGB(A) records unchanged.
+- Kept the interpretation consistent across OBJ import, mesh repair, topology diagnostics and mesh-quality analysis.
+- Added importer, repair, topology and quality regression coverage using weighted RGB vertex records. Windows CI verification is pending.
