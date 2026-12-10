@@ -1809,8 +1809,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     BinaryPrimitives.WriteUInt32LittleEndian(bc3Dds.AsSpan(28), 1);
     bc3Dds[128] = 255;
     bc3Dds[129] = 0;
-    BinaryPrimitives.WriteUInt16LittleEndian(bc3Dds.AsSpan(144), 0xF800);
-    BinaryPrimitives.WriteUInt16LittleEndian(bc3Dds.AsSpan(146), 0x07E0);
+    BinaryPrimitives.WriteUInt16LittleEndian(bc3Dds.AsSpan(136), 0xF800);
+    BinaryPrimitives.WriteUInt16LittleEndian(bc3Dds.AsSpan(138), 0x07E0);
     string bc3Path = Path.Combine(project, "Textures", "fixture-bc3.dds");
     File.WriteAllBytes(bc3Path, bc3Dds);
     DdsBc23DecodedTexture decodedBc3 = new DdsBc23Decoder().DecodeTopMip(bc3Path);
@@ -1819,10 +1819,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         decodedBc3.RgbaPixels[0] == 255 && decodedBc3.RgbaPixels[1] == 0 &&
         decodedBc3.RgbaPixels[2] == 0 && decodedBc3.RgbaPixels[3] == 255);
 
-    bool bc2CubeRejected = false;
-    try { new DdsBc23Decoder().DecodeTopMip(legacyCubePath); }
-    catch (NotSupportedException) { bc2CubeRejected = true; }
-    Check("BC2/BC3 decoder rejects unsupported cube-map subresources", bc2CubeRejected);
 
 
     string truncatedPayloadPath = Path.Combine(project, "Textures", "truncated-payload.dds");
@@ -1840,6 +1836,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsTextureInspectionReport legacyCubeReport = new DdsTextureInspector().Inspect(legacyCubePath);
     Check("DDS legacy cube maps estimate all six declared faces",
         legacyCubeReport.IsCubeMap && legacyCubeReport.EstimatedPayloadBytes == 144);
+
+    bool bc2CubeRejected = false;
+    try { new DdsBc23Decoder().DecodeTopMip(legacyCubePath); }
+    catch (NotSupportedException) { bc2CubeRejected = true; }
+    Check("BC2/BC3 decoder rejects unsupported cube-map subresources", bc2CubeRejected);
 
     bool bc1CubeRejected = false;
     try { new DdsBc1Decoder().DecodeTopMip(legacyCubePath); }
