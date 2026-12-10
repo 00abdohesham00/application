@@ -211,7 +211,7 @@ public sealed class ObjPreparationService
                     }
                     else
                     {
-                        warnings.Add(
+                        AddWarning(warnings, 
                             $"Line {lineNo}: invalid normal declaration. Faces referencing it will be rejected.");
                     }
 
@@ -220,7 +220,7 @@ public sealed class ObjPreparationService
                 case "mtllib":
                     if (tokens.Length < 2)
                     {
-                        warnings.Add(
+                        AddWarning(warnings, 
                             $"Line {lineNo}: material library declaration has no filename.");
                     }
                     else
@@ -256,7 +256,7 @@ public sealed class ObjPreparationService
                     {
                         invalid++;
 
-                        warnings.Add(
+                        AddWarning(warnings, 
                             $"Line {lineNo}: invalid face preserved as a comment.");
 
                         rewritten.AppendLine(
@@ -332,7 +332,7 @@ public sealed class ObjPreparationService
                         out string mtlSource) ||
                     !File.Exists(mtlSource))
                 {
-                    warnings.Add(
+                    AddWarning(warnings, 
                         $"MTL dependency missing or outside project root: {mtlRef}");
 
                     continue;
@@ -386,7 +386,7 @@ public sealed class ObjPreparationService
                             out string textureSource) ||
                         !File.Exists(textureSource))
                     {
-                        warnings.Add(
+                        AddWarning(warnings, 
                             $"Texture dependency missing or outside project root: {textureRef} (MTL: {mtlRef})");
 
                         continue;
@@ -512,11 +512,11 @@ public sealed class ObjPreparationService
 
         if (invalid > 0)
         {
-            warnings.Add(
+            AddWarning(warnings, 
                 "Invalid faces were not converted. They are preserved as comments in the output OBJ, not as active geometry.");
         }
 
-        warnings.Add(
+        AddWarning(warnings, 
             "Fan triangulation can produce incorrect results for concave, non-planar or self-intersecting polygons. Visually validate prepared models.");
 
         string message = invalid == 0
@@ -607,7 +607,7 @@ public sealed class ObjPreparationService
     private static void AddWarning(List<string> warnings, string message)
     {
         if (warnings.Count < MaxWarnings)
-            warnings.Add(message);
+            AddWarning(warnings, message);
     }
 
     private static bool Number(string value)
