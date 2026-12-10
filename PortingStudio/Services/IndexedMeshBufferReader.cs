@@ -50,7 +50,7 @@ public sealed class IndexedMeshBufferReader
                 throw new InvalidDataException("The PSMB header contains unsupported flags.");
 
             int submeshCount = reader.ReadInt32();
-            if (submeshCount < 0 || submeshCount > MaxSubmeshes)
+            if (submeshCount < 1 || submeshCount > MaxSubmeshes)
                 throw new InvalidDataException("The PSMB submesh count is outside the supported safety limits.");
 
             var submeshes = new List<IndexedMeshSubmesh>(submeshCount);
