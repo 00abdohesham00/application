@@ -1226,10 +1226,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 2 && materialJson.Contains("\"Property\": \"map_Pr\"") && materialJson.Contains("../Textures/tiny.ppm") && materialJson.Contains("\"Exists\": true"));
     string optionMtl = Path.Combine(project, "Models", "material-options.mtl");
     File.WriteAllText(optionMtl,
-        "newmtl OptionMaterial\\n" +
-        "map_Kd -o 1 2 3 -s 1 1 1 \\\"../Textures/tiny # diffuse.ppm\\\"\\n");
+        "newmtl OptionMaterial\n" +
+        "map_Kd -o 1 2 3 -s 1 1 1 \"../Textures/tiny # diffuse.ppm\"\n");
     string optionTexture = Path.Combine(project, "Textures", "tiny # diffuse.ppm");
-    File.WriteAllText(optionTexture, "P3\\n1 1\\n255\\n255 255 255\\n");
+    File.WriteAllText(optionTexture, "P3\n1 1\n255\n255 255 255\n");
     string optionManifest = Path.Combine(project, "material-options.json");
     MaterialConversionResult optionConversion = new MtlMaterialConversionService().Convert(optionMtl, optionManifest, project);
     Check("MTL texture options and quoted filenames with spaces or hash characters are preserved",
