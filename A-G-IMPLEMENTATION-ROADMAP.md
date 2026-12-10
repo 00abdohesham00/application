@@ -282,4 +282,4 @@ These are implementation estimates, not measured percentages of a playable port.
 - Extended the BC4/BC5 decoder from UNORM to DXGI SNORM formats. Signed endpoints are interpreted as signed 8-bit values, the reserved -128 endpoint is clamped to -127, interpolation follows the BC signed-channel palette rules, and output samples are mapped to 8-bit display values.
 - BC4 preview remains grayscale. BC5 preview preserves its two channels as red/green, blue=255; it does not yet reconstruct tangent-space Z or transform normal vectors.
 - Added DXGI BC4_SNORM/BC5_SNORM synthetic decode and PNG conversion tests in addition to ATI1/ATI2 UNORM tests.
-- First signed-format CI attempt caught an ambiguous Math.Max overload; explicit integer casts were added. Corrected Windows CI run 572 is pending.
+- First signed-format CI attempt caught an ambiguous Math.Max overload; explicit integer casts were added. Corrected Windows .NET 10 CI run 572 passed: WPF Release build succeeded with **0 warnings and 0 errors**, and **276 regression checks passed, 0 failed**, at commit `79c736a2` (run [48646046413](https://github.com/00abdohesham00/application/actions/runs/48646046413)).
