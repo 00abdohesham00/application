@@ -72,3 +72,11 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Package manifest verification detects changed contents, missing entries, unlisted files, traversal paths and malformed JSON.
 - Manifest generation is bounded to 100,000 files and 4 GiB and publishes its JSON through a same-directory temporary file.
 - Latest verified Windows CI: **Release build succeeded with 0 warnings; 165 regression checks passed, 0 failed** at `36d631f7`.
+
+
+## Prepared package validation-report integration — verified
+
+- Main-window package creation now scans and structurally analyzes the completed prepared folder.
+- It emits JSON and HTML validation reports inside the package before manifest creation, so the reports are covered by the package SHA-256 inventory.
+- The UI summary displays valid OBJ counts, missing MTL/texture references, warnings and critical findings.
+- Windows .NET 10 CI: Release build succeeded with 0 warnings and 0 errors; 165 regression checks passed, 0 failed at `28933da6`.
