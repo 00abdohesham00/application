@@ -291,3 +291,17 @@ These are implementation estimates, not measured percentages of a playable port.
 - Added synthetic fixtures for both legacy identifiers covering inspector classification, decoded channel values and PNG export/read-back dimensions.
 - This is a format-recognition and linear top-mip decode improvement only; it does not add Xenos tiling, endian conversion, mip/subresource support or normal-vector reconstruction.
 - Windows CI verification is pending for this increment.
+
+## PARAM.SFO metadata inspection and workflow integration — 10 December 2026
+
+- Added a bounded, read-only standalone PARAM.SFO parser for the 20-byte header, entry index, key table and value table.
+- Reads string, 32-bit integer and binary entries; preserves unknown formats as hex with warnings.
+- Enforces file-size, entry-count, key-size, value-size and range limits; rejects malformed table offsets, truncated values and reparse-point inputs.
+- Integrated discovered standalone `.sfo` files into TT Games game-folder analysis, capped at 256 files, and includes common title/build identity keys in the generated analysis summary.
+- Added synthetic tests for typed metadata, title/title ID lookup, malformed value offsets and game-analyzer integration.
+- This only reads SFO files already independently available. It does not extract SFO data from encrypted retail PKG/PFS content or bypass platform protections.
+
+## BC6H/BC7 decoder boundary verification — 10 December 2026
+
+- Added explicit regression checks that BC6H and BC7 remain recognized by DDS metadata inspection but are rejected by the BC4/BC5 decoder with a clear unsupported-format result.
+- Metadata recognition and payload-size estimation are not texture decoding or Xbox 360 conversion.
