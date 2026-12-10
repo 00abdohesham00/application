@@ -1,0 +1,63 @@
+# Research Notes — Parts A–D
+
+Updated: 10 December 2026
+
+This note separates documented observations from assumptions that still need validation against authorized files from the exact PlayStation 4 release/build.
+
+## D — TT Games archive structures
+
+### Observed in public community tooling
+
+- TT Games games commonly store assets in DAT archives, with a companion HDR used by some title/build variants. The public QuickBMS script handles both separate-HDR and embedded-metadata cases.
+- Its CC4 branch reads a big-endian `.CC4` / `0TAD` header and uses multiple physical record layouts selected by the signed `TYPE_BOH` field: packed-short + 32-bit offset for values at or below -13; 64-bit offset for -12/-11; 32-bit offset and packed-size flag for -10; and a compact 32-bit-high/8-bit-low offset form for newer values.
+- The current inspector intentionally reports structure and payload-range diagnostics only. It does not extract or decompress payloads.
+
+References:
+- QuickBMS TT Games script: https://github.com/xmusjackson/ttgames-quickbms/blob/main/ttgames.bms
+- TT Games archive workflow overview: https://github.com/AlubJ/TTGames-LEGO-Documentation/blob/main/tutorials/getting-started.md
+- NTT DAT exporter notes that its implementation is work in progress and its reported test target is LEGO City Undercover DX11: https://github.com/Divengerss/NTT-Dat-Exporter
+
+### Compatibility boundary
+
+Community tools listing LEGO Batman 3 support do not establish that the exact PS4 release uses the same record layout, compression wrapper, names table, or payload conventions as a PC or PS3 release. The TTGames-Workshop coverage matrix labels Batman 3 as PC and describes partial model/animation workflows; it does not establish PS4 importer/exporter support.
+
+Reference: https://github.com/Loomirr/TTGames-Workshop
+
+Required validation before title-specific parsing is promoted from experimental:
+1. Record the exact game title, platform, region/build/update and source file hashes.
+2. Inspect authorized DAT/HDR samples and compare declared offsets/counts with the actual file lengths.
+3. Verify representative archive versions and payload signatures independently.
+4. Keep unknown versions classified as unknown; do not guess a decompressor from file extension alone.
+
+## B — Texture layout research
+
+- Xbox 360 Xenos texture handling is not equivalent to writing a DDS header. The GPU has explicit texture format and endian modes, and tiled surfaces require address mapping.
+- Xenia's Xenos definitions enumerate endian modes including no swap, 8-in-16, 8-in-32 and 16-in-32. This is a reminder that one blanket byte-swap rule is unsafe across all element formats.
+- Public Noesis plugin code provides a reference implementation of the XGAddress2DTiledOffset mapping. It is useful as a source for an isolated, independently tested implementation, but should not be treated as proof that a PS4 source texture can be converted directly without first understanding the source container and mip layout.
+
+References:
+- Xenia Xenos GPU definitions: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/xenos.h
+- Noesis Xbox 360 tiling helper: https://github.com/leeao/Noesis-Plugins/blob/master/Textures/inc_xbox360_untile.py
+- Example of format-specific Xenos endian and tiled-surface handling: https://github.com/hearhellacopters/tex_codec
+
+Implementation boundary: current DDS work is metadata inspection and payload-size estimation. It is not yet a decoder, Xenos unswizzler/reswizzler, mip-tail builder, or native Xbox texture writer.
+
+## A — Model and geometry research
+
+The current geometry-quality stage accepts OBJ position/face data and performs structural checks. OBJ is an intermediate format, not evidence that the proprietary PS4 game model container has been decoded. The next major model milestones remain vertex attributes, index buffers, coordinate conventions, skeleton/skin weights, animation tracks, material bindings, LODs and collision data.
+
+No model should be declared Xbox-ready solely because it can be exported to OBJ.
+
+## C — Material and shader research
+
+The MTL conversion stage emits an engine-neutral JSON material manifest. MTL properties are useful as a portable staging representation, but they do not describe every proprietary game shader feature or the original PS4 rendering pipeline. Xbox 360 shader output requires an explicit target feature policy, vertex/pixel shader implementation, resource binding and visual validation; the current analyzer does not generate or compile target bytecode.
+
+## Evidence required to move A–D toward title-specific compatibility
+
+A compact authorized sample set is sufficient; the full game need not be uploaded. Useful evidence includes:
+- DAT/HDR file sizes, hashes, first 64 bytes and any metadata/header sample the user is authorized to share.
+- A few extracted, non-sensitive sample asset files with extensions, sizes and first 64 bytes.
+- For models: a small mesh sample or parser report containing vertex/index counts, vertex stride, attribute declarations and coordinate bounds.
+- For textures: header fields, dimensions, format identifiers, mip count, array/depth fields and payload byte count.
+
+Never infer proprietary layout from a filename alone. Do not bypass encryption or claim support for a platform/build that has not been tested.
