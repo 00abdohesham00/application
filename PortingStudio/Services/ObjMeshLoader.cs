@@ -219,7 +219,10 @@ public sealed class ObjMeshLoader
 
                     var normal = new Vector3D(nx, ny, nz);
 
-                    if (normal.Length > 0 && double.IsFinite(normal.Length))
+                    // Normalize by component scaling rather than Vector3D.Length:
+                    // squaring very large values can overflow, while squaring very
+                    // small values can underflow to zero even for valid directions.
+                    if (nx != 0 || ny != 0 || nz != 0)
                         normal = NormalizeVector(normal);
 
                     sourceNormals.Add(normal);
