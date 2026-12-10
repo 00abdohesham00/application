@@ -242,7 +242,7 @@ public sealed class MtlMaterialConversionService
         while (index < arguments.Length && arguments[index].StartsWith("-", StringComparison.Ordinal))
         {
             string option = arguments[index++].ToLowerInvariant();
-            if (option is "-o" or "-s" or "-t" or "-turb")
+            if (option is "-o" or "-s" or "-t")
             {
                 int consumed = 0;
                 int minimum = option == "-turb" ? 3 : 1;
