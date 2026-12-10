@@ -65,6 +65,9 @@ public sealed class DdsTextureInspector
         if (declaredMipCount > 32)
             throw new InvalidDataException("DDS mip count exceeds the 32-level inspection limit.");
         int mipCount = Math.Max(1, checked((int)declaredMipCount));
+        int maximumMipCount = 1 + (int)Math.Floor(Math.Log2(Math.Max(width, height)));
+        if (mipCount > maximumMipCount)
+            throw new InvalidDataException($"DDS mip count ({mipCount}) exceeds the maximum chain length ({maximumMipCount}) for its dimensions.");
         bool dx10 = (pixelFlags & 0x4) != 0 && fourCc == FourCc("DX10");
         string format;
         bool compressed;
