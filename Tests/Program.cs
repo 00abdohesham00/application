@@ -1294,7 +1294,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games scanner previews DAT headers without claiming to parse the archive",
         ttReport.DatArchives.Count == 1 &&
         ttReport.DatArchives[0].RelativePath == "GAME.DAT" &&
-        ttReport.DatArchives[0].HeaderHex.Length == 64 &&
+        ttReport.DatArchives[0].HeaderHex == Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes("synthetic archive placeholder")) &&
         !ttReport.DatArchives[0].HasSameNameHdrCompanion &&
         ttReport.DatArchives[0].Assessment.Contains("not parsed", StringComparison.OrdinalIgnoreCase));
     Check("TT Games scanner retains unknown likely resource extensions for follow-up",
