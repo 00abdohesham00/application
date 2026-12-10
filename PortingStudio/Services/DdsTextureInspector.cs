@@ -12,6 +12,8 @@ public sealed record DdsTextureInspectionReport(
     long EstimatedPayloadBytes,
     bool HasDx10Header,
     int ArraySize,
+    bool IsCubeMap,
+    string ResourceDimension,
     string CompatibilityAssessment,
     IReadOnlyList<string> Warnings);
 
@@ -70,7 +72,7 @@ public sealed class DdsTextureInspector
         int bytesPerPixel = 0;
         long dataOffset = LegacyHeaderLength;
         bool hasDx10 = dx10;
-        int arraySize = 1;
+        int arraySize = 1;\n        bool isCubeMap = false;\n        string resourceDimension = "Legacy";
 
         if (dx10)
         {
@@ -78,12 +80,10 @@ public sealed class DdsTextureInspector
                 throw new InvalidDataException("DDS declares a DX10 header but the extended header is truncated.");
             Span<byte> dx10Header = stackalloc byte[Dx10HeaderLength];
             stream.ReadExactly(dx10Header);
-            uint dxgi = ReadUInt32(dx10Header, 0);
-            uint declaredArraySize = ReadUInt32(dx10Header, 12);
+            uint dxgi = ReadUInt32(dx10Header, 0);\n            uint dimension = ReadUInt32(dx10Header, 4);\n            uint miscFlag = ReadUInt32(dx10Header, 8);\n            uint declaredArraySize = ReadUInt32(dx10Header, 12);
             if (declaredArraySize == 0 || declaredArraySize > 2048)
                 throw new InvalidDataException("DDS DX10 array size is invalid or exceeds the inspection limit.");
-            arraySize = checked((int)declaredArraySize);
-            (format, compressed, blockBytes, bytesPerPixel) = MapDxgiFormat(dxgi);
+            if (dimension is not (2 or 3))\n                throw new NotSupportedException("DDS DX10 3D or unknown resource dimensions are not estimated; only 1D/2D resources are supported.");\n            resourceDimension = dimension == 2 ? "Texture1D" : "Texture2D";\n            isCubeMap = (miscFlag & 0x4) != 0;\n            if (isCubeMap && dimension != 3)\n                throw new InvalidDataException("DDS cube-map flag requires a 2D resource.");\n            arraySize = checked((int)declaredArraySize);\n            (format, compressed, blockBytes, bytesPerPixel) = MapDxgiFormat(dxgi);
             dataOffset += Dx10HeaderLength;
         }
         else
@@ -97,7 +97,7 @@ public sealed class DdsTextureInspector
                 ? EstimateLinearPayload(width, height, mipCount, bytesPerPixel)
                 : -1;
 
-        if (payload >= 0) payload = checked(payload * arraySize);
+        if (payload >= 0) payload = checked(payload * arraySize * (isCubeMap ? 6 : 1));
 
         var warnings = new List<string>();
         if (payload < 0)
@@ -112,7 +112,7 @@ public sealed class DdsTextureInspector
                 : "Unknown pixel layout; no platform compatibility conclusion can be made.";
 
         return new DdsTextureInspectionReport(path, width, height, mipCount, format,
-            compressed, payload, hasDx10, arraySize, assessment, warnings);
+            compressed, payload, hasDx10, arraySize, isCubeMap, resourceDimension, assessment, warnings);
     }
 
     private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapLegacyFormat(uint flags, uint fourCc, uint rgbBits)
