@@ -1330,7 +1330,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games DAT inspector recognizes CC4/0TAD and validates 16-byte physical records",
         cc4Report.Format == "CC4/0TAD" && cc4Report.IsSeparateHeader &&
         cc4Report.FormatVersion == 2 && cc4Report.FileCount == 1 &&
-        cc4Report.Assessment.Contains("bounds verified", StringComparison.OrdinalIgnoreCase));
+        cc4Report.Assessment.Contains("1 physical records inspected", StringComparison.OrdinalIgnoreCase));
 
     byte[] brokenHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(brokenHdr.AsSpan(4 + 20, 4), 0x7fffffff);
