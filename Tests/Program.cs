@@ -1770,6 +1770,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("BC1 decoder preserves the transparent fourth color in three-color mode",
         Enumerable.Range(0, 16).All(i => decodedTransparentBc1.RgbaPixels[i * 4 + 3] == 0));
 
+    byte[] edgeBc1 = new byte[128 + 16];
+    ddsBytes.AsSpan(0, 128).CopyTo(edgeBc1);
+    BinaryPrimitives.WriteUInt32LittleEndian(edgeBc1.AsSpan(12), 3);
+    BinaryPrimitives.WriteUInt32LittleEndian(edgeBc1.AsSpan(16), 5);
+    BinaryPrimitives.WriteUInt32LittleEndian(edgeBc1.AsSpan(28), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(edgeBc1.AsSpan(128), 0xF800);
+    BinaryPrimitives.WriteUInt16LittleEndian(edgeBc1.AsSpan(130), 0x07E0);
+    BinaryPrimitives.WriteUInt16LittleEndian(edgeBc1.AsSpan(136), 0x07E0);
+    BinaryPrimitives.WriteUInt16LittleEndian(edgeBc1.AsSpan(138), 0x001F);
+    string edgeBc1Path = Path.Combine(project, "Textures", "edge-bc1.dds");
+    File.WriteAllBytes(edgeBc1Path, edgeBc1);
+    DdsDecodedTexture decodedEdgeBc1 = new DdsBc1Decoder().DecodeTopMip(edgeBc1Path);
+    Check("BC1 decoder clips partial 4x4 blocks at non-multiple-of-four texture edges",
+        decodedEdgeBc1.Width == 5 && decodedEdgeBc1.Height == 3 && decodedEdgeBc1.RgbaPixels.Length == 60 &&
+        decodedEdgeBc1.RgbaPixels[0] == 255 && decodedEdgeBc1.RgbaPixels[1] == 0 &&
+        decodedEdgeBc1.RgbaPixels[2] == 0 && decodedEdgeBc1.RgbaPixels[16] == 0 &&
+        decodedEdgeBc1.RgbaPixels[17] == 255 && decodedEdgeBc1.RgbaPixels[18] == 0);
+
 
     string truncatedPayloadPath = Path.Combine(project, "Textures", "truncated-payload.dds");
     File.WriteAllBytes(truncatedPayloadPath, ddsBytes[..(128 + 8)]);
