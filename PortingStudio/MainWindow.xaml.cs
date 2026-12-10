@@ -1827,6 +1827,75 @@ public partial class MainWindow : Window
     }
 
     // ============================================================
+    // ============================================================
+    // TEXTURE CONVERSION
+    // ============================================================
+
+    private async void ConvertTextures_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPath) || !Directory.Exists(_selectedPath))
+        {
+            MessageBox.Show("Choose a game project folder first.", "Texture conversion",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var picker = new OpenFileDialog
+        {
+            Title = "Select texture files to convert",
+            InitialDirectory = _selectedPath,
+            Multiselect = true,
+            Filter = "Supported textures|*.ppm;*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff|All files|*.*"
+        };
+
+        if (picker.ShowDialog(this) != true || picker.FileNames.Length == 0)
+            return;
+
+        var folderPicker = new OpenFolderDialog
+        {
+            Title = "Choose a separate output folder for converted PNG textures",
+            FolderName = Path.Combine(_selectedPath, "ConvertedTextures")
+        };
+
+        if (folderPicker.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            StatusText.Text = "Converting textures to PNG...";
+            var converter = new TextureConversionService();
+            IReadOnlyList<TextureConversionResult> results =
+                await converter.ConvertBatchAsync(
+                    picker.FileNames,
+                    folderPicker.FolderName,
+                    _selectedPath,
+                    "PNG");
+
+            int successful = results.Count(result => result.Success);
+            int failed = results.Count - successful;
+            string details = string.Join(Environment.NewLine,
+                results.Select(result =>
+                    $"{(result.Success ? "SUCCESS" : "FAILED")}  {Path.GetFileName(result.Source)}  {result.Message}"));
+
+            StatusText.Text = $"Texture conversion complete: {successful} succeeded, {failed} failed.";
+            MessageBox.Show(
+                $"Converted {successful} of {results.Count} texture(s) to PNG.\n\nOutput: {folderPicker.FolderName}\n\n{details}",
+                "Texture conversion",
+                MessageBoxButton.OK,
+                failed == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Texture conversion cancelled.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Texture conversion failed.";
+            MessageBox.Show(ex.Message, "Texture conversion error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     // PPM TEXTURE INSPECTION
     // ============================================================
 
