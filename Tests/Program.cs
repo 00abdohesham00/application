@@ -515,6 +515,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Topology triangulates a four-sided polygon into two triangles",
         positivePolygonTopology.TriangleCount == 2 &&
         positivePolygonTopology.BoundaryEdgeCount == 4);
+    string topologyDisconnectedObj = Path.Combine(project, "Models", "topology-disconnected.obj");
+    File.WriteAllText(topologyDisconnectedObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 3 0 0\nv 4 0 0\nv 3 1 0\nf 1 2 3\nf 4 5 6\n");
+    MeshTopologyResult disconnectedTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyDisconnectedObj);
+    Check("Topology reports independent triangle components without merging them",
+        disconnectedTopology.TriangleCount == 2 &&
+        disconnectedTopology.ConnectedComponentCount == 2 &&
+        disconnectedTopology.Issues.Any(issue => issue.Name == "Disconnected mesh components" && issue.Count == 1));
+
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
