@@ -39,7 +39,7 @@ The CI result confirms compilation and regression behavior on a Windows runner. 
 ### Dependency-closed package preparation
 - `PreparedAssetPackageBuilder` prepares multiple selected OBJ models, triangulates them, copies referenced MTL/texture dependencies, preserves source-relative paths and deduplicates byte-identical shared dependencies by SHA-256.
 - Package output requires a separate new/empty folder; paths and reparse points are checked, staged data is bounded, and files committed by a failed run are rolled back.
-- The main toolbar exposes **Build Prepared Package**. It creates a package manifest and verifies the package before reporting success.
+- The main toolbar exposes **Build Prepared Package**. It scans and structurally analyzes the package, writes JSON/HTML validation reports, creates a package manifest that includes those reports, and verifies the package before reporting success.
 - Manifest verification detects missing/modified/unlisted files, wrong sizes, hash mismatches, traversal entries and malformed JSON.
 - Manifest creation/verification applies 100,000-file and 4 GiB package bounds; manifest input is capped at 64 MiB and JSON publication is atomic.
 - A package manifest proves file identity relative to its inventory, not semantic correctness or console compatibility.
