@@ -182,8 +182,8 @@ public sealed class DdsTextureInspector
                 "DXT3" => ("BC2/DXT3", true, 16, 0),
                 "DXT4" => ("BC3/DXT4 (premultiplied alpha)", true, 16, 0),
                 "DXT5" => ("BC3/DXT5", true, 16, 0),
-                "ATI1" or "BC4U" => ("BC4", true, 8, 0),
-                "ATI2" or "BC5U" => ("BC5", true, 16, 0),
+                "ATI1" or "BC4U" => ("BC4_UNORM", true, 8, 0),
+                "ATI2" or "BC5U" => ("BC5_UNORM", true, 16, 0),
                 _ => ($"FourCC {code}", false, 0, 0)
             };
         }
@@ -201,8 +201,10 @@ public sealed class DdsTextureInspector
         71 or 72 => ("DXGI BC1", true, 8, 0),
         74 or 75 => ("DXGI BC2", true, 16, 0),
         77 or 78 => ("DXGI BC3", true, 16, 0),
-        80 or 81 => ("DXGI BC4", true, 8, 0),
-        83 or 84 => ("DXGI BC5", true, 16, 0),
+        80 => ("DXGI BC4_UNORM", true, 8, 0),
+        81 => ("DXGI BC4_SNORM", true, 8, 0),
+        83 => ("DXGI BC5_UNORM", true, 16, 0),
+        84 => ("DXGI BC5_SNORM", true, 16, 0),
         94 or 95 or 96 => ("DXGI BC6H", true, 16, 0),
         97 or 98 or 99 => ("DXGI BC7", true, 16, 0),
         _ => ($"Unknown DXGI format {format}", false, 0, 0)
