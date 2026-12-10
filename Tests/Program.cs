@@ -2055,7 +2055,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pkgReport.ContentOffset == 0x1800 && pkgReport.ContentSize == 0x200 &&
         pkgReport.PfsImageOffset == 0x2000 && pkgReport.PfsImageSize == 0x1000 &&
         pkgReport.Warnings.Count == 0);
-    Check("PS4 PKG header exposes special-content and mirrored entry counts",\n        pkgReport.ScEntryCount == 1 && pkgReport.EntryCountMirror == pkgReport.EntryCount);\n    Check("PS4 PKG entry table maps known metadata IDs and counts encrypted entries",
+    Check("PS4 PKG header exposes special-content and mirrored entry counts",
+        pkgReport.ScEntryCount == 1 && pkgReport.EntryCountMirror == pkgReport.EntryCount);\n    Check("PS4 PKG entry table maps known metadata IDs and counts encrypted entries",
         pkgReport.EntryPreview.Count == 2 &&
         pkgReport.EntryPreview[0].KnownName == "param.sfo" &&
         pkgReport.EntryPreview[1].KnownName == "license.info" &&
@@ -2077,7 +2078,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         expandedKnownEntriesReport.EntryPreview.Count == 3 &&
         expandedKnownEntriesReport.EntryPreview[2].KnownName == "app/playgo-chunk.dat");
 
-    byte[] mismatchedEntryCountPkg = (byte[])pkgHeader.Clone();\n    BinaryPrimitives.WriteUInt16BigEndian(mismatchedEntryCountPkg.AsSpan(0x16), 7);\n    string mismatchedEntryCountPath = Path.Combine(temp, "mismatched-entry-count.pkg");\n    File.WriteAllBytes(mismatchedEntryCountPath, mismatchedEntryCountPkg);\n    Ps4PkgHeaderReport mismatchedEntryCountReport = new Ps4PkgHeaderInspector().Inspect(mismatchedEntryCountPath);\n    Check("PS4 PKG inspector warns when the secondary entry count disagrees with the primary count",\n        mismatchedEntryCountReport.Warnings.Any(w => w.Contains("secondary 16-bit entry-count", StringComparison.OrdinalIgnoreCase)));\n\n    string minimumPkg = Path.Combine(temp, "minimum-header.pkg");
+    byte[] mismatchedEntryCountPkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt16BigEndian(mismatchedEntryCountPkg.AsSpan(0x16), 7);
+    string mismatchedEntryCountPath = Path.Combine(temp, "mismatched-entry-count.pkg");
+    File.WriteAllBytes(mismatchedEntryCountPath, mismatchedEntryCountPkg);
+    Ps4PkgHeaderReport mismatchedEntryCountReport = new Ps4PkgHeaderInspector().Inspect(mismatchedEntryCountPath);
+    Check("PS4 PKG inspector warns when the secondary entry count disagrees with the primary count",
+        mismatchedEntryCountReport.Warnings.Any(w => w.Contains("secondary 16-bit entry-count", StringComparison.OrdinalIgnoreCase)));\n\n    string minimumPkg = Path.Combine(temp, "minimum-header.pkg");
     byte[] minimumHeader = new byte[0x5A0];
     BinaryPrimitives.WriteUInt32BigEndian(minimumHeader.AsSpan(0x00), 0x7F434E54);
     BinaryPrimitives.WriteUInt32BigEndian(minimumHeader.AsSpan(0x04), 0x81000001);
