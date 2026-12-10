@@ -198,3 +198,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/ObjMeshLoader.cs` — normalize finite non-zero homogeneous vertex weights while preserving extended vertex-color xyz values.
 - Modified `Tests/Program.cs` — add mixed homogeneous and vertex-color OBJ regression coverage.
+
+- Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — normalize homogeneous coordinates during repair analysis while preserving weighted source records.
+- Modified `Tests/Program.cs` — add homogeneous OBJ repair and loader read-back regression coverage.
