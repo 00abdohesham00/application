@@ -77,9 +77,9 @@ public sealed class PreparedPackageManifestService
         var expectedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int verified = 0;
 
-        foreach (PreparedPackageFile entry in manifest.Files)
+        foreach (PreparedPackageFile? entry in manifest.Files)
         {
-            if (string.IsNullOrWhiteSpace(entry.RelativePath) ||
+            if (entry is null || string.IsNullOrWhiteSpace(entry.RelativePath) ||
                 Path.IsPathRooted(entry.RelativePath) ||
                 entry.RelativePath.Contains('\\') ||
                 entry.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
