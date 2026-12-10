@@ -157,3 +157,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a 128 MiB sparse-DAT regression fixture proving bounded metadata reads, plus BC7 2D/3D, volume-limit and extreme-coordinate mesh tests.
 - Windows .NET 10 CI: WPF Release build passed; **224 regression checks passed, 0 failed** at `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)).
 - These changes do not implement Xenos texture tiling/swizzling/endian conversion, native shader compilation, executable generation or a playable game port.
+
+
+## DDS format regression coverage — 10 December 2026
+
+- Added regression cases for legacy ATI1/BC4 payload sizing, DXT2/DXT4 premultiplied-alpha identity, and DXGI BC6H payload sizing.
+- Latest Windows .NET 10 CI: WPF Release build passed; **228 regression checks passed, 0 failed** at `84a09886` ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).

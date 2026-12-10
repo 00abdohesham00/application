@@ -157,3 +157,9 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - **D:** Large embedded DAT files are inspected by reading only the small pointer prefix and bounded declared metadata region (maximum 64 MiB), not the full archive. Original archive offsets are retained in reports.
 - Windows .NET 10 CI: WPF Release build passed; **224 regression checks passed, 0 failed** at commit `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)).
 - Next gates: validate parser assumptions against authorized Batman 3 PS4 samples; expand A to skinning/skeleton/animation/LOD/collision; decode additional texture formats and define a separately validated Xenos layout; then establish target-runtime and native-output contracts.
+
+
+### DDS format coverage follow-up — verified
+
+- Added regression cases for legacy ATI1/BC4, premultiplied-alpha DXT2/DXT4 and DXGI BC6H alongside BC7 2D/3D cases.
+- Windows .NET 10 CI: WPF Release build passed; **228 regression checks passed, 0 failed** at `84a09886` ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).

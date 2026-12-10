@@ -137,3 +137,9 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Latest Windows Release build and regression suite | Verified | WPF .NET 10 Release build passed; **224 passed, 0 failed** at `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)). |
 | Exact Batman 3 PS4 archive compatibility | Unverified | Community-derived CC4 layouts still require validation against authorized samples from the exact title/build. |
 | Xbox 360 native assets and playable output | Not implemented / unverified | No Xenos-native texture output, target shader bytecode, XEX generation or game boot is claimed. |
+
+
+### Additional DDS format checks — verified 10 December 2026
+
+- Legacy ATI1/BC4, DXT2 and DXT4 identity/payload estimation and DXGI BC6H recognition have dedicated regression coverage.
+- Windows .NET 10 CI: WPF Release build passed; **228 passed, 0 failed** at `84a09886` ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).

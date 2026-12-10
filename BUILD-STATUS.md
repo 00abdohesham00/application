@@ -175,3 +175,9 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - **Part D — large DAT support:** embedded metadata inspection now reads the 8–16 byte DAT prefix and only the declared metadata region (capped at 64 MiB), rather than loading the entire archive. Reported metadata offsets remain relative to the original DAT. A 128 MiB sparse-DAT regression fixture verifies the bounded-read path.
 - Latest verified Windows .NET 10 CI: WPF Release build succeeded; **224 regression checks passed, 0 failed** at `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)).
 - These are structural inspection and intermediate-format improvements. DDS payloads are not decoded or converted to Xenos tiling/endian layout. TT Games record interpretations remain community-derived until validated against authorized samples from the exact PS4 game build. No proprietary payload extraction, decryption, Xbox shader compilation, XEX generation or playable-port claim is made.
+
+
+## DDS format regression extension — verified 10 December 2026
+
+- Added dedicated legacy-format tests for ATI1/BC4 and premultiplied-alpha DXT2/DXT4, plus DXGI BC6H.
+- Latest Windows .NET 10 CI on code commit `84a09886`: WPF Release build succeeded; **228 regression checks passed, 0 failed** ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).
