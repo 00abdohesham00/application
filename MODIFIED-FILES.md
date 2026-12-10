@@ -270,3 +270,6 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/TtGamesDatHeaderInspector.cs` — host the shared `FileSystemPathSafety` path-component guard.
 - Modified `PortingStudio/Services/Ps4SfoInspector.cs` and `Ps4PkgHeaderInspector.cs` — reject reparse points in parent path components as well as the selected file.
 - Modified `Tests/Program.cs` — extend conditional symlink-parent tests across DAT, SFO and PKG inspectors.
+
+- Created `PortingStudio/Services/FileSystemPathSafety.cs` — shared reparse-point path-component validation used by DAT/HDR, SFO and PKG inspectors.
+- Modified `PortingStudio/Services/TtGamesDatHeaderInspector.cs` — moved the shared guard into its dedicated service file.
