@@ -99,3 +99,13 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 
 | Legacy DDS cube-map metadata | Verified in Windows .NET 10 CI | Reads legacy caps2 face flags, accounts for the declared face count in payload estimates across mip levels, and warns for partial cube maps. Complete and partial fixtures passed at `0f8410ec` (210 passed, 0 failed). No Xenos conversion is claimed. |
+
+
+## Latest A–D implementation and verification evidence — 10 December 2026
+
+- **A — Geometry:** non-manifold edge counts are now distinct from inconsistent winding and appear in per-asset and aggregate compatibility results. The source/target engine profile comparison identifies the known PS4 DX11 versus Xbox 360 DX9 Cinema variant mismatch for Batman 3.
+- **B — Textures:** DDS legacy cube-map face accounting and DX10 cube-map array accounting are covered by regression tests. Truncated recognized compressed payloads produce an explicit warning while metadata inspection remains read-only.
+- **C — Materials:** MTL conversion preserves the expanded material feature set and correctly parses texture-map options and quoted paths containing spaces or hash characters. Dependency resolution remains constrained to the selected project root.
+- **D — Game/archive analysis:** CC4 physical record handling covers <= -13, -12/-11, and -10 layouts with bounded metadata/table reads and payload-range checks. The -12/-11 interpretation is based on public community parser research and still requires validation against authorized samples from the exact game build.
+- Windows .NET 10 CI run 48625400890 passed the WPF Release build and **212/212 regression checks**.
+- None of these results establishes a native Xbox 360 asset, executable, or playable port.
