@@ -23,6 +23,8 @@ public sealed record Ps4PkgHeaderReport(
     ulong EntryTableOffset,
     ulong BodyOffset,
     ulong BodySize,
+    ulong ContentOffset,
+    ulong ContentSize,
     string ContentId,
     uint DrmType,
     uint ContentType,
@@ -113,6 +115,8 @@ public sealed class Ps4PkgHeaderInspector
         ulong entryTableOffset = U32(header, 0x18);
         ulong bodyOffset = U64(header, 0x20);
         ulong bodySize = U64(header, 0x28);
+        ulong contentOffset = U64(header, 0x30);
+        ulong contentSize = U64(header, 0x38);
         string contentId = Encoding.ASCII.GetString(header, 0x40, 0x24).TrimEnd('\0', ' ');
         uint drmType = U32(header, 0x70);
         uint contentType = U32(header, 0x74);
@@ -137,6 +141,10 @@ public sealed class Ps4PkgHeaderInspector
 
         if (bodyOffset > (ulong)info.Length || bodySize > (ulong)info.Length - Math.Min(bodyOffset, (ulong)info.Length))
             warnings.Add("The declared package body range extends beyond the package file.");
+
+        if (contentSize > 0 &&
+            (contentOffset > (ulong)info.Length || contentSize > (ulong)info.Length - Math.Min(contentOffset, (ulong)info.Length)))
+            warnings.Add("The declared package content range extends beyond the package file.");
 
         if (pfsImageCount > 0 &&
             (pfsImageOffset > (ulong)info.Length || pfsImageSize > (ulong)info.Length - Math.Min(pfsImageOffset, (ulong)info.Length)))
@@ -193,7 +201,7 @@ public sealed class Ps4PkgHeaderInspector
 
         return new Ps4PkgHeaderReport(
             path, packageType, fileCount, entryCount, scEntryCount, entryCountMirror,
-            entryTableOffset, bodyOffset, bodySize,
+            entryTableOffset, bodyOffset, bodySize, contentOffset, contentSize,
             contentId, drmType, contentType, contentFlags, pfsImageCount, pfsImageOffset,
             pfsImageSize, declaredPackageSize, info.Length, invalidEntryRangeCount,
             encryptedEntryCount, preview.AsReadOnly(), assessment, warnings.AsReadOnly());
