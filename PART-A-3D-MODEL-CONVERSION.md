@@ -100,3 +100,6 @@ The multi-model dependency-closed package builder rejects selections above 256 O
 
 
 Mesh repair now checks cancellation before starting and periodically during vertex clustering, feature-edge finalization and output serialization. This complements cancellation checks in source reading, feature-edge discovery and face processing, helping long operations stop without waiting for a complete pass. Output is still committed atomically only after successful completion.
+
+
+The texture batch converter accepts PPM, PNG, BMP, JPEG and TIFF source images and emits PNG, BMP, JPEG or TIFF. Raster dimensions are checked before full decode, with a 512 MiB source-file limit and a 64-million-pixel decoded-image limit. The main window provides multi-file conversion to PNG into a separate folder outside the source project. This remains a general image conversion workflow: it does not generate Xbox 360-native texture containers, swizzled memory layouts, platform-specific mip chains or compressed console texture formats.
