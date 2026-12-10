@@ -1866,6 +1866,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool datParentSymlinkRejected = false;
     bool sfoParentSymlinkRejected = false;
     bool pkgParentSymlinkRejected = false;
+    bool materialOutputSymlinkRejected = false;
     string datParentSymlink = Path.Combine(temp, "tt-game-parent-link");
     try
     {
@@ -1895,6 +1896,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         {
             pkgParentSymlinkRejected = ex.Message.Contains("parent directories", StringComparison.OrdinalIgnoreCase);
         }
+        try
+        {
+            _ = new MtlMaterialConversionService().Convert(
+                mtl, Path.Combine(datParentSymlink, "material-output.json"), project);
+        }
+        catch (InvalidDataException ex)
+        {
+            materialOutputSymlinkRejected = ex.Message.Contains("reparse point", StringComparison.OrdinalIgnoreCase);
+        }
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
     {
@@ -1902,7 +1912,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     Check("DAT, SFO and PKG inspectors reject reparse-point parent directories when symlink creation is supported",
         !datParentSymlinkSupported ||
-        (datParentSymlinkRejected && sfoParentSymlinkRejected && pkgParentSymlinkRejected));
+        (datParentSymlinkRejected && sfoParentSymlinkRejected && pkgParentSymlinkRejected && materialOutputSymlinkRejected));
 
     byte[] badPayloadHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 44, 4), 128);
