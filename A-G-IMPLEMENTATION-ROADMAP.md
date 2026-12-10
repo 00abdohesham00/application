@@ -224,6 +224,7 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Added a bounded conventional DDS BC1/DXT1 top-mip decoder that expands 4×4 RGB565 blocks into an RGBA byte buffer, including the BC1 three-color/transparent mode and clipped edge blocks.
 - The decoder accepts a single 2D surface, validates the DDS metadata through the inspector, checks source and decoded-pixel limits, and refuses arrays/cube maps/3D resources until their subresource handling is implemented.
-- Synthetic tests cover opaque RGB565 color expansion, BC1 transparent mode and explicit cube-map rejection.
+- Synthetic tests cover opaque RGB565 color expansion, BC1 transparent mode, partial 4×4 edge blocks and explicit cube-map rejection.
+- Format cross-check: [Microsoft Direct3D block compression documentation](https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression) describes BC1's 4×4/8-byte blocks, RGB565 endpoints, interpolation and one-bit alpha mode.
 - **Important limitation:** this decodes conventional linear BC1 DDS blocks only. It does not decode BC2/BC3/BC4/BC5/BC6H/BC7, does not produce a PNG or integrate with the texture UI yet, and does not implement Xbox 360 Xenos tiling, swizzle, endian conversion, packed mips or native resource creation.
 - Windows .NET 10 CI is pending for this increment.
