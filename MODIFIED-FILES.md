@@ -79,4 +79,4 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/MainWindow.xaml` and `PortingStudio/MainWindow.xaml.cs` — added a multi-file Convert Textures to PNG workflow with a separate output-folder selection.
 - Modified `Tests/Program.cs` — added raster-source round-trip and malformed-image regression checks.
 - Updated `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `REQUIREMENTS-COVERAGE.md` and `PART-A-3D-MODEL-CONVERSION.md`.
-- Windows .NET 10 CI verification for the complete UI increment is pending.
+- Windows .NET 10 CI verified: WPF Release build passed; 160 regression checks passed, 0 failed at `737eb5e6`; the subsequent output-folder default change passed at `29bbeff3`.
