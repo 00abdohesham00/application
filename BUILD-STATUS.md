@@ -80,3 +80,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - It emits JSON and HTML validation reports inside the package before manifest creation, so the reports are covered by the package SHA-256 inventory.
 - The UI summary displays valid OBJ counts, missing MTL/texture references, warnings and critical findings.
 - Windows .NET 10 CI: Release build succeeded with 0 warnings and 0 errors; 165 regression checks passed, 0 failed at `28933da6`.
+
+
+## Latest Part A refinements — verified
+
+- Prepared packages now include the JSON/HTML compatibility reports and a preparation-warning log before the SHA-256 manifest is generated.
+- The manifest verifies all generated reports along with prepared OBJ/MTL/texture assets.
+- Compatibility analysis now recognizes MTL optical/PBR properties and checks specular-exponent, roughness and metallic texture references consistently with the material exporter.
+- Added a regression fixture for MTL PBR map conversion and compatibility dependency analysis.
+- Windows .NET 10 CI: Release build passed with 0 warnings/errors; **166 passed, 0 failed** at `f948b169`.
