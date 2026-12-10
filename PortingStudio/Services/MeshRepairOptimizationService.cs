@@ -229,7 +229,12 @@ public sealed class MeshRepairOptimizationService
         if (!string.Equals(Path.GetDirectoryName(source), Path.GetDirectoryName(output), StringComparison.OrdinalIgnoreCase) && lines.Any(line => Tokens(line).FirstOrDefault() == "mtllib"))
             warnings.Add("MTL and texture dependencies were not copied or rebased. Keep the original relative dependency layout or run the OBJ preparation pipeline and validate the prepared folder.");
         if(invalidFaceLines.Count>0) warnings.Add($"{invalidFaceLines.Count} invalid face declarations were preserved as comments for manual review.");
-        if(reoriented>0) warnings.Add("Face winding was made locally consistent across manifold triangle adjacency; outward orientation is not guaranteed for open/non-manifold meshes.");
+        if(reoriented>0)
+        {
+            warnings.Add("Face winding was made locally consistent across manifold triangle adjacency; outward orientation is not guaranteed for open/non-manifold meshes.");
+            if (vnCount > 0)
+                warnings.Add("Existing explicit vertex normals were preserved, not recalculated. Review shading or regenerate normals after face-winding repair.");
+        }
         if(triangles.Count==0) warnings.Add("No valid triangles remain after processing.");
         return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings);
     }
