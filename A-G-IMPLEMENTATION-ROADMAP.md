@@ -140,3 +140,11 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - B: validate additional DDS variants and develop a separately specified Xenos texture-layout stage with trustworthy format evidence and test vectors.
 - C: validate dependency resolution and material approximations against real assets/reference renders; target shader bytecode is still not implemented.
 - D: validate CC4 field semantics against authorized samples from the exact Batman 3 PS4 build before adding further format-specific interpretation.
+
+
+## A–D implementation progress — 10 December 2026
+
+- **A:** replaced float-only mesh-quality coordinate parsing and fixed absolute-area degeneracy cutoff with double-precision, scale-independent triangle checks. Added tiny and huge finite triangle fixtures.
+- **B:** extended DDS payload estimation for legacy and DX10 3D textures, including depth reduction across mip levels. DX10 volume array-size rules and depth-aware maximum mip-chain validation are covered.
+- **D:** regression coverage includes maximum-width unsigned 64-bit CC4 payload offsets.
+- **Verified:** Windows .NET 10 WPF Release build and 218 regression checks passed (run 48628653746).
