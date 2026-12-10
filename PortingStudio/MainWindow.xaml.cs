@@ -1954,14 +1954,20 @@ public partial class MainWindow : Window
             string manifestPath = Path.Combine(
                 folderPicker.FolderName,
                 "portingstudio-package-manifest.json");
-            var manifestService = new PreparedPackageManifestService();
-            PreparedPackageManifest manifest = manifestService.Create(
-                folderPicker.FolderName,
-                manifestPath,
-                _selectedPath,
-                CompatibilityProfile.BuiltIns[0].Name);
-            PreparedPackageVerificationResult verification =
-                manifestService.Verify(folderPicker.FolderName, manifestPath);
+            var packageMetadata = await Task.Run(() =>
+            {
+                var manifestService = new PreparedPackageManifestService();
+                PreparedPackageManifest createdManifest = manifestService.Create(
+                    folderPicker.FolderName,
+                    manifestPath,
+                    _selectedPath,
+                    CompatibilityProfile.BuiltIns[0].Name);
+                PreparedPackageVerificationResult checkedPackage =
+                    manifestService.Verify(folderPicker.FolderName, manifestPath);
+                return (Manifest: createdManifest, Verification: checkedPackage);
+            });
+            PreparedPackageManifest manifest = packageMetadata.Manifest;
+            PreparedPackageVerificationResult verification = packageMetadata.Verification;
             if (!verification.IsValid)
                 throw new InvalidDataException(
                     "The prepared package failed its SHA-256 integrity check: " +
