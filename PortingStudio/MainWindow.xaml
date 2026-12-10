@@ -58,6 +58,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -96,6 +97,12 @@
                         Click="OpenXbox360Engine_Click"
                         VerticalAlignment="Center"
                         Background="#3D668B"/>
+                <Button Grid.Column="7"
+                        Content="Export Selected OBJ (PSMB)"
+                        Click="ExportSelectedObjToPsmb_Click"
+                        VerticalAlignment="Center"
+                        Background="#386A78"
+                        ToolTip="Export the selected OBJ as an engine-neutral indexed mesh buffer"/>
             </Grid>
         </Border>
 
