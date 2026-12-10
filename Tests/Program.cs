@@ -83,6 +83,16 @@ try
         tinyConcaveRepair.OutputTriangles == 6 &&
         tinyConcaveRepair.InvalidFacesPreservedAsComments == 0);
 
+    string tinyUvObj = Path.Combine(project, "Models", "tiny-generated-uv.obj");
+    File.WriteAllText(tinyUvObj,
+        "v 0 0 0\nv 0.000000001 0 0\nv 0 0.000000001 0\nf 1 2 3\n");
+    ObjMeshData tinyUvMesh = new ObjMeshLoader().Load(tinyUvObj);
+    Point[] tinyUvs = tinyUvMesh.Parts.SelectMany(part => part.Mesh.TextureCoordinates).ToArray();
+    Check("OBJ importer generates non-collapsed UVs for tiny-scale geometry",
+        tinyUvs.Length == 3 &&
+        tinyUvs.Max(uv => uv.X) - tinyUvs.Min(uv => uv.X) > 0.5 &&
+        tinyUvs.Max(uv => uv.Y) - tinyUvs.Min(uv => uv.Y) > 0.5);
+
     string offsetConcaveObj = Path.Combine(project, "Models", "concave-large-offset.obj");
     File.WriteAllText(offsetConcaveObj,
         "v 1000000000000 1000000000000 0\n" +
@@ -299,6 +309,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new MeshTopologyAnalyzer().Analyze(topologySharedZeroEdgeObj);
     Check("Topology counts a shared zero-length edge only once",
         sharedZeroEdgeTopology.ZeroLengthEdgeCount == 1);
+
+    string topologyTinyEdgesObj = Path.Combine(project, "Models", "topology-tiny-edges.obj");
+    File.WriteAllText(topologyTinyEdgesObj,
+        "v 0 0 0\nv 0.000000000001 0 0\nv 0 0.000000000001 0\nf 1 2 3\n");
+    MeshTopologyResult tinyEdgeTopology = new MeshTopologyAnalyzer().Analyze(topologyTinyEdgesObj);
+    Check("Topology does not mistake tiny non-zero edges for zero-length edges",
+        tinyEdgeTopology.TriangleCount == 1 && tinyEdgeTopology.ZeroLengthEdgeCount == 0);
 
     string topologyNegativePolygonObj = Path.Combine(project, "Models", "topology-negative-polygon.obj");
     File.WriteAllText(topologyNegativePolygonObj,
