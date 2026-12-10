@@ -9,7 +9,7 @@ This roadmap restores the original seven workstreams so development can proceed 
 | A — 3D model conversion | Geometry parsing, indexed buffers, validation, repair, mesh intermediate | Strong engine-neutral OBJ → PSMB pipeline; batch conversion and strict read-back validation; repair/topology and dependency packaging | Add skeleton/skin/animation/LOD/collision handling and a real target-engine resource writer once format evidence exists |
 | B — Texture conversion | Image decoding, format inspection, texture conversion, mip and memory planning, target texture representation | PPM/PNG/BMP/JPEG/TIFF conversion and preview; DDS metadata inspector added for legacy/DX10 headers, BC1–BC5 and mip-size estimates; Xbox 360-oriented RGBA/mip memory estimator now flags profile thresholds | Validate DDS array/cubemap semantics, add more formats, then implement a documented Xenos-specific layout only with a lawful format specification and test vectors |
 | C — Materials and shaders | Material property mapping, shader feature inventory, target shader strategy | MTL → engine-neutral JSON preserves common legacy and PBR properties/maps; package preparation converts each discovered MTL, runs shader-feature analysis, writes a JSON report, and includes material findings in the package warning log | Add target-specific material translation tests and reference-render comparisons; native shader compilation remains dependent on legitimate SDK/toolchain and source shader semantics |
-| D — PS4 game analysis | Local game-folder inventory, title/profile identification, archive and asset inspection | TT Games profile references, bounded extension inventory, DAT/HDR metadata inspection, CC4 record-layout handling for 12/16/20-byte variants, payload-bound checks | Validate the community-derived record fields against authorized samples from the exact game/build; only then consider safe index reconstruction/extraction |
+| D — PS4 game analysis | Local game-folder inventory, title/profile identification, archive and asset inspection | TT Games profile references, bounded extension inventory, DAT/HDR metadata inspection, CC4 record-layout handling for 12/16-byte variants, payload-bound checks | Validate the community-derived record fields against authorized samples from the exact game/build; only then consider safe index reconstruction/extraction |
 | E — Xbox 360 adaptation | Hardware-oriented limits, memory/format planning, platform profile, runtime adaptation | Conservative configurable planning profile and structural compatibility report; limitations explicitly stated | Use the new transparent mesh/texture memory estimator as an early planning gate; replace heuristics with verified title/runtime constraints and define resource conversion contracts for Xenos/runtime |
 | F — Xbox 360 output | Package assembly, build orchestration, executable/runtime integration | Dependency-closed prepared asset packages, SHA-256 manifest, validation reports and engine-neutral PSMB outputs | Build a separate homebrew/runtime packaging target; XEX generation requires legitimate SDK/toolchain and a defined runtime, not just assets |
 | G — automated testing | Unit/regression tests, malformed-input tests, pipeline checks, target validation | Windows .NET 10 CI builds WPF app and runs custom regression harness; synthetic fixtures cover core mesh/material/package and TT scanner behavior | Expand golden-file tests for real authorized assets, fuzz malformed binary readers, then test emulator/hardware where lawful tooling is available |
@@ -43,18 +43,18 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 
 - The main texture inspection toolbar action now accepts either PPM or DDS. PPM retains its pixel preview; DDS displays dimensions, format, mip count, DX10 array size, estimated payload, warnings and the explicit non-Xenos compatibility limitation.
 - DDS unknown payload sizes are displayed as unknown rather than a negative byte count.
-- Corrected CC4 physical file-table sizing to follow the documented TYPE_BOH variants: 16-byte records for types <= -13, 20-byte records for -12/-11, 12-byte records for -10, and 16-byte records for newer layouts. Synthetic fixtures cover the documented variants.
+- Corrected CC4 physical file-table sizing to follow the documented TYPE_BOH variants: 16-byte records for types <= -13 and -12/-11, 12-byte records for -10, and 16-byte records for newer layouts. Synthetic fixtures cover the documented variants.
 - Embedded DAT metadata parsing is now constrained to the declared metadata region; a fixture verifies the inspector cannot consume trailing archive bytes as table data.
 - The parser remains metadata-only. It does not read archive payloads, decompress them, reconstruct names, or establish that a given PS4 title uses this exact layout.
 
 
 ### CC4 record-level inspection (latest increment)
 
-- The read-only inspector now walks each bounded CC4 physical file record using the TYPE_BOH-specific record stride (12, 16 or 20 bytes).
+- The read-only inspector now walks each bounded CC4 physical file record using the TYPE_BOH-specific record stride (12 or 16 bytes).
 - It interprets the community-documented version/type-dependent offset, size and packed fields, counts records that appear compressed, and checks each stored payload range against the companion DAT file length.
 - Out-of-range payload references are surfaced as warnings. No payload bytes are read, extracted, decrypted or decompressed.
 - Synthetic regression fixtures cover a packed record with an out-of-range payload.
-- This is still a community-derived structural interpretation. Additional authorized samples from the specific target title/build are required before treating these fields as universally valid.
+- Research correction from the public QuickBMS field sequence: -12/-11 records are 16 bytes (64-bit offset + compressed size + packed-size field), not 20 bytes. The inspector and synthetic fixtures now follow that sequence. This remains community-derived; validate against authorized samples from the exact target title/build before treating it as universal.
 
 
 - Research correction: the current QuickBMS script does not use a single fixed physical record width. The inspector and synthetic fixtures now distinguish the compact -10 layout and the wider -12/-11 layout rather than assuming all records are 16 bytes. This is a community-derived parser profile and remains subject to per-build validation.
@@ -77,3 +77,12 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - The inventory summary now includes the research profile catalog and the known LEGO Batman 3 PS4 → Xbox 360 variant assessment.
 - This is a planning/diagnostic gate only. It does not identify a game from filenames, prove a DAT/HDR layout, or convert DX11 assets into DX9/Xbox 360 assets.
 - Windows .NET 10 CI for the new regression checks is pending.
+
+
+## CC4 -11/-12 record-layout correction
+
+- Cross-checked the inspector against the public TT Games QuickBMS script's field reads: for TYPE_BOH <= -11, the record is a 64-bit offset, 32-bit compressed size, and 32-bit size/packed flag (16 bytes total).
+- The previous 20-byte assumption and byte-packed/low-offset interpretation for -11/-12 were incorrect. The inspector now uses the full 64-bit byte offset and the high bit of the size field, with 16-byte iteration.
+- Added multi-record fixtures for both -11 and -12. The -10 12-byte and <= -13 16-byte paths remain separate.
+- This correction follows community script behavior, not a platform vendor specification; exact game-build validation is still required.
+- Reference: https://github.com/linterniGamer/Tt-Games-quickbms-scripts/blob/main/files/ttgames.bms (new-format physical record loop).
