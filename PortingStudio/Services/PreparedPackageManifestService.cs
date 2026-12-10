@@ -106,7 +106,7 @@ public sealed class PreparedPackageManifestService
                 entry.RelativePath.Contains('\\') ||
                 entry.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
             {
-                issues.Add($"Unsafe manifest path: {entry.RelativePath}");
+                issues.Add($"Unsafe manifest path: {entry?.RelativePath ?? "<null>"}");
                 continue;
             }
 
