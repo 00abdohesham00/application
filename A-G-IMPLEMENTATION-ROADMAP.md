@@ -94,7 +94,7 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - Added per-asset and aggregate compatibility-report fields plus a warning that calls out ambiguous downstream topology.
 - Added synthetic regression coverage using three faces sharing one edge.
 - This is a structural mesh-quality check only; it does not prove Xbox 360 mesh acceptance or automatically repair intentional intersections.
-- Windows .NET 10 CI is pending.
+- Windows .NET 10 CI passed at `aee1eac3`: WPF Release build succeeded; 208 regression checks passed, 0 failed (run https://github.com/00abdohesham00/application/actions/runs/48623626072).
 
 
 ## External tool research boundaries
