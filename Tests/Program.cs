@@ -83,6 +83,16 @@ try
         tinyConcaveRepair.OutputTriangles == 6 &&
         tinyConcaveRepair.InvalidFacesPreservedAsComments == 0);
 
+    string extremeNormalsObj = Path.Combine(project, "Models", "extreme-normals.obj");
+    File.WriteAllText(extremeNormalsObj,
+        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 2 0 0\\nv 3 0 0\\nv 2 1 0\\n" +
+        "vn 1e308 0 0\\nvn 1e-300 0 0\\nf 1//1 2//1 3//1\\nf 4//2 5//2 6//2\\n");
+    ObjMeshData extremeNormalsMesh = new ObjMeshLoader().Load(extremeNormalsObj);
+    Check("OBJ importer normalizes huge and tiny explicit normals without overflow or underflow",
+        extremeNormalsMesh.Parts.SelectMany(part => part.Mesh.Normals).All(normal =>
+            double.IsFinite(normal.X) && double.IsFinite(normal.Y) && double.IsFinite(normal.Z) &&
+            Math.Abs(normal.X - 1.0) < 0.000001 && Math.Abs(normal.Y) < 0.000001 && Math.Abs(normal.Z) < 0.000001));
+
     string oversizedLineObj = Path.Combine(project, "Models", "oversized-line.obj");
     File.WriteAllText(oversizedLineObj,
         "#" + new string('x', 8 * 1024 * 1024) + "\n" +
