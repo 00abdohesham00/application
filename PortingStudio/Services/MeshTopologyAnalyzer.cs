@@ -299,7 +299,7 @@ public sealed class MeshTopologyAnalyzer
             !TryFinite(parts[3], out z))
             return false;
 
-        if (parts.Length == 5)
+        if (parts.Length is 5 or 8)
         {
             if (!TryFinite(parts[4], out double weight) || weight == 0)
                 return false;
