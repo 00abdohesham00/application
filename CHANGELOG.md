@@ -81,3 +81,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - A pre-cancelled repair now exits before path validation, directory creation or file work.
 - This is a responsiveness/safety improvement; output remains written atomically and cancellation must not leave a partial destination.
 - CI verification for this increment is pending.
+
+
+## Raster texture import and conversion UI — 10 December 2026
+
+- Expanded batch texture conversion inputs from PPM-only to PNG, BMP, JPEG and TIFF, while retaining PNG/BMP/JPEG/TIFF output encoders.
+- Added a 512 MiB source-file cap and a 64-million decoded-pixel cap. Raster dimensions are inspected before full decode; malformed raster files are reported as per-file failures and any partially-created output is removed.
+- Added regression coverage for importing each supported raster format and rejecting malformed image data.
+- Added a main-window workflow to select multiple supported textures and convert them to PNG in a separate output folder outside the source project.
+- Windows .NET 10 CI verification for the complete UI increment is pending.
