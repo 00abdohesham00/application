@@ -229,6 +229,15 @@ public sealed class MeshRepairOptimizationService
         if (corners.Count < 3)
             return false;
 
+        // Preserve triangles as declared, including degenerate ones, so the
+        // repair stage can count and remove them instead of misclassifying the
+        // entire source face as an untriangulatable polygon.
+        if (corners.Count == 3)
+        {
+            triangles.Add(corners.ToArray());
+            return true;
+        }
+
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < corners.Count; i++)
         {
