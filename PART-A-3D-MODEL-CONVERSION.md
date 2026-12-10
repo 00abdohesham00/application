@@ -117,3 +117,12 @@ The main-window package workflow also runs the compatibility analyzer against th
 
 
 The MTL compatibility analyzer now recognizes the same extended optical/PBR fields and texture-map families supported by the engine-neutral material exporter, including specular exponent (map_Ns), roughness (map_Pr) and metallic (map_Pm) maps. Missing references are checked rather than silently omitted. A regression fixture verifies that these properties are not incorrectly classified as unknown. Prepared packages also include the OBJ preparation warning log in addition to JSON/HTML structural validation reports, all covered by the final SHA-256 manifest. Windows .NET 10 CI verified the latest increment at f948b169: 166 passed, 0 failed, 0 build warnings.
+
+## Xbox 360 target conversion boundary and end-to-end validation
+
+The mesh export service now offers an explicit read-back validation gate. It writes the PSMB intermediate, opens the completed file with the production PSMB reader, and checks submesh, vertex, triangle and index totals plus index bounds before returning a verified result. The regression suite exercises ordinary and transformed (scaled/axis-reflected) geometry through this gate. This catches serialization and reader/writer contract failures before an asset package is treated as prepared.
+
+This is **not Xbox 360-native asset generation**. PSMB remains a host-side, engine-neutral interchange container. The Xbox 360 did not define one universal game-asset file format: runtime mesh resources, vertex declarations, GPU endian modes, texture tiling/swizzling, compression, mip layout, material/shader bindings and resource headers depend on the target engine and its build/runtime conventions. A generic big-endian rewrite or guessed Xenos layout would not be a defensible native converter.
+
+A real native backend therefore remains gated on an identified target game/engine and a documented or authorized asset-build specification (including vertex formats/declarations, index format, texture formats and tiling, alignment, endianness rules, material/shader mapping, and resource/container metadata). Until those are supplied, the application must report native-runtime acceptance as **Unverified/Blocked**, not Passed. End-to-end validation currently proves the OBJ-to-PSMB serialization/read-back path and prepared-package integrity; it does not prove that an Xbox 360 game can load or render the result.
+
