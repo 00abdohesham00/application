@@ -1,7 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace PortingStudio.Services;
 
@@ -68,9 +68,11 @@ public sealed class MtlMaterialConversionService
             string line = StripComment(raw).Trim();
             if (line.Length == 0) continue;
 
-            string[] parts = Regex.Matches(line, "\"([^\"]*)\"|(\\S+)")
-                .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value)
-                .ToArray();
+            if (!TryTokenize(line, out string[] parts))
+            {
+                AddWarning(warnings, $"Line {lineNumber}: unterminated quoted value was ignored.");
+                continue;
+            }
             if (parts.Length == 0) continue;
 
             string key = parts[0];
@@ -236,6 +238,46 @@ public sealed class MtlMaterialConversionService
             descriptions.Sum(m => m.UnsupportedProperties.Count), warnings, descriptions);
     }
 
+
+    private static bool TryTokenize(string line, out string[] parts)
+    {
+        var tokens = new List<string>();
+        var current = new StringBuilder();
+        bool quoted = false;
+
+        foreach (char character in line)
+        {
+            if (character == '"')
+            {
+                quoted = !quoted;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(character) && !quoted)
+            {
+                if (current.Length > 0)
+                {
+                    tokens.Add(current.ToString());
+                    current.Clear();
+                }
+                continue;
+            }
+
+            current.Append(character);
+        }
+
+        if (quoted)
+        {
+            parts = Array.Empty<string>();
+            return false;
+        }
+
+        if (current.Length > 0)
+            tokens.Add(current.ToString());
+
+        parts = tokens.ToArray();
+        return true;
+    }
 
     private static string StripComment(string line)
     {
