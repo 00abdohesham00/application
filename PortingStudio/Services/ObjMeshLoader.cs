@@ -23,6 +23,7 @@ public sealed class ObjMeshLoader
     private const int MaxTextureCoordinates = 2_000_000;
     private const int MaxNormals = 2_000_000;
     private const int MaxFaces = 2_000_000;
+    private const int MaxLines = 4_000_000;
     private const int MaxFaceVertices = 256;
     private const int MaxMaterialLibraries = 256;
     private const int MaxWarnings = 10_000;
@@ -114,6 +115,11 @@ public sealed class ObjMeshLoader
         foreach (string rawLine in File.ReadLines(fullObjPath))
         {
             lineNumber++;
+            if (lineNumber > MaxLines)
+            {
+                throw new InvalidDataException(
+                    $"The OBJ exceeds the line-count safety limit of {MaxLines:N0}.");
+            }
 
             if (rawLine.Length > MaxLineLength)
             {
