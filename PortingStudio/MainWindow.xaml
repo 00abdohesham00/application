@@ -393,7 +393,7 @@
                                                     Background="#285B50"
                                                     Padding="10,6"
                                                     Margin="3,2"/>
-                                            <Button Content="Apply PPM Texture"
+                                            <Button Content="Apply Texture"
                                                     Click="ApplyTexture_Click"
                                                     Background="#66502E"
                                                     Padding="10,6"
