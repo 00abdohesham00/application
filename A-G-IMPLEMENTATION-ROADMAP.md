@@ -265,3 +265,13 @@ These are implementation estimates, not measured percentages of a playable port.
 - Research cross-checks Xenia's GPU definitions, a narrowly scoped LIJ1 Xbox 360 prototype profile from TTGames-Workshop, and a separate codec/unswizzle library.
 - The LIJ1 NU20 findings are explicitly title/profile-specific and must not be treated as the format for LEGO Batman 3, LEGO DC Super-Villains, or PS4 assets without corroborating samples.
 - Next technical gate for B is a known-good, legitimately accessible Xenos texture resource with its actual descriptor/pitch/endian/mip metadata. No Xenos tile/endian implementation is being guessed from a generic DDS file.
+
+
+## BC4/BC5 texture decoding — 10 December 2026
+
+- Added a separate conventional linear DDS BC4/BC5 decoder. BC4 is visualized as grayscale; BC5 exposes the stored red/green channels in an RGBA preview (blue=255, alpha=255), suitable for inspecting common two-channel normal-map data without claiming a reconstructed tangent-space normal.
+- Inspector format labels now distinguish BC4_UNORM, BC5_UNORM, BC4_SNORM and BC5_SNORM where DXGI provides signedness. The decoder currently accepts only unsigned UNORM variants and rejects SNORM explicitly rather than silently mis-decoding signed samples.
+- Wired BC4/BC5 UNORM into the selected-texture preview and DDS-to-PNG batch converter.
+- Added synthetic ATI1/ATI2 fixtures for direct channel decode and PNG round-trip validation; updated the legacy BC4 inspector expectation.
+- Still unsupported: SNORM decode, BC6H/BC7 decode, Xenos tiling/endian/mip layout, arrays/cubemaps/volumes, and normal-vector reconstruction.
+- Windows CI is pending for this increment.
