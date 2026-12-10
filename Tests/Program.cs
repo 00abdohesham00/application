@@ -2415,6 +2415,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { malformedSfoRejected = true; }
     Check("PS4 PARAM.SFO rejects value offsets outside the file", malformedSfoRejected);
 
+    byte[] invalidUtf8Sfo = (byte[])sfoFixture.Clone();
+    invalidUtf8Sfo[sfoDataTable] = 0xFF;
+    string invalidUtf8SfoPath = Path.Combine(temp, "PARAM-invalid-utf8.SFO");
+    File.WriteAllBytes(invalidUtf8SfoPath, invalidUtf8Sfo);
+    bool invalidUtf8SfoRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(invalidUtf8SfoPath); }
+    catch (InvalidDataException ex) { invalidUtf8SfoRejected = ex.Message.Contains("UTF-8", StringComparison.OrdinalIgnoreCase); }
+    Check("PS4 PARAM.SFO rejects malformed UTF-8 string values instead of silently replacing bytes",
+        invalidUtf8SfoRejected);
+
     // PS4 PKG header inspection uses a synthetic package: no game content is needed.
     string syntheticPkg = Path.Combine(temp, "synthetic-ps4.pkg");
     byte[] pkgHeader = new byte[0x3000];
