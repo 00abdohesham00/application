@@ -54,7 +54,8 @@ try
     File.WriteAllText(objLoaderUnknownMapSwitchMtl,
         "newmtl UnsupportedSwitch\nmap_Kd -halo \"../Textures/tiny.ppm\"\n" +
         "newmtl SupportedSwitches\nmap_Kd -clamp on -bm 0.2 \"../Textures/tiny.ppm\"\n" +
-        "newmtl HaloMaterial\nd -halo 0.35\n");
+        "newmtl HaloMaterial\nd -halo 0.35\n" +
+        "newmtl UnterminatedQuote\nmap_Kd \"../Textures/tiny.ppm\n");
     Dictionary<string, ObjMaterialDefinition> objLoaderMapOptionMaterials =
         new ObjMaterialLoader().Load(new[] { objLoaderUnknownMapSwitchMtl }, objMaterialOptionRoot);
     Check("OBJ material loader rejects unknown map switches without treating their arguments as texture paths",
@@ -78,6 +79,9 @@ try
         objLoaderMapOptionMaterials.TryGetValue("HaloMaterial", out ObjMaterialDefinition? haloMaterial) &&
         haloMaterial.Opacity == 1.0 &&
         haloMaterial.HaloDissolveFactor == 0.35);
+    Check("OBJ material loader rejects unterminated quoted texture paths",
+        objLoaderMapOptionMaterials.TryGetValue("UnterminatedQuote", out ObjMaterialDefinition? unterminatedQuote) &&
+        unterminatedQuote.DiffuseTexturePath is null);
 
     string obj = Path.Combine(project, "Models", "tiny.obj");
     File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
