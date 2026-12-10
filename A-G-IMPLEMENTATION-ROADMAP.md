@@ -228,3 +228,12 @@ These are implementation estimates, not measured percentages of a playable port.
 - Format cross-check: [Microsoft Direct3D block compression documentation](https://learn.microsoft.com/en-us/windows/win32/direct3d10/d3d10-graphics-programming-guide-resources-block-compression) describes BC1's 4×4/8-byte blocks, RGB565 endpoints, interpolation and one-bit alpha mode.
 - **Important limitation:** this decodes conventional linear BC1 DDS blocks only. It does not decode BC2/BC3/BC4/BC5/BC6H/BC7, does not produce a PNG or integrate with the texture UI yet, and does not implement Xbox 360 Xenos tiling, swizzle, endian conversion, packed mips or native resource creation.
 - Windows .NET 10 CI is pending for this increment.
+
+
+## DDS selection and BC1 preview UI integration — 10 December 2026
+
+- Fixed the texture inspection handler so `.dds` selections are accepted instead of being rejected by the earlier PPM-only guard.
+- Selecting a supported single-surface BC1/DXT1 DDS now decodes the top mip in the background and displays it in the existing texture preview panel. RGBA decoder output is converted to WPF BGRA32 byte order for display.
+- Other DDS formats continue to show metadata with an explicit preview-unavailable note. PPM inspection remains available.
+- Added a project-root containment check before inspecting the selected file; source files remain read-only.
+- Windows .NET 10 build and regression verification for the UI integration is pending (run 526).
