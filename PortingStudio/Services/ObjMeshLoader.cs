@@ -26,6 +26,8 @@ public sealed class ObjMeshLoader
     private const int MaxFaceVertices = 100_000;
     private const int MaxMaterialLibraries = 256;
     private const int MaxWarnings = 10_000;
+    private const long MaxObjFileSize = 512L * 1024 * 1024;
+    private const int MaxLineLength = 8 * 1024 * 1024;
 
     private readonly ObjMaterialLoader _materialLoader = new();
 
@@ -76,6 +78,13 @@ public sealed class ObjMeshLoader
                 "The OBJ file cannot be a symbolic link or reparse point.");
         }
 
+        var objInfo = new FileInfo(fullObjPath);
+        if (objInfo.Length > MaxObjFileSize)
+        {
+            throw new InvalidDataException(
+                $"The OBJ exceeds the file-size safety limit of {MaxObjFileSize / (1024 * 1024)} MiB.");
+        }
+
         string objDirectory =
             Path.GetDirectoryName(fullObjPath)
             ?? throw new InvalidDataException(
@@ -105,6 +114,14 @@ public sealed class ObjMeshLoader
         foreach (string rawLine in File.ReadLines(fullObjPath))
         {
             lineNumber++;
+
+            if (rawLine.Length > MaxLineLength)
+            {
+                AddWarning(
+                    warnings,
+                    $"Line {lineNumber}: Line exceeds the {MaxLineLength:N0}-character safety limit and was skipped.");
+                continue;
+            }
 
             string line = rawLine.Trim();
 
