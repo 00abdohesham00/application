@@ -1,6 +1,6 @@
 # Research Notes — Parts A–D
 
-Updated: 10 December 2026
+Updated: 10 December 2026 (A–D validation pass)
 
 This note separates documented observations from assumptions that still need validation against authorized files from the exact PlayStation 4 release/build.
 
@@ -32,15 +32,19 @@ Required validation before title-specific parsing is promoted from experimental:
 ## B — Texture layout research
 
 - Xbox 360 Xenos texture handling is not equivalent to writing a DDS header. The GPU has explicit texture format and endian modes, and tiled surfaces require address mapping.
-- Xenia's Xenos definitions enumerate endian modes including no swap, 8-in-16, 8-in-32 and 16-in-32. This is a reminder that one blanket byte-swap rule is unsafe across all element formats.
-- Public Noesis plugin code provides a reference implementation of the XGAddress2DTiledOffset mapping. It is useful as a source for an isolated, independently tested implementation, but should not be treated as proof that a PS4 source texture can be converted directly without first understanding the source container and mip layout.
+- Xenia's texture resource key tracks more than a format: tiled state, packed-mip state, dimensions, depth/array size, pitch, mip range, format and endian mode are distinct inputs. This confirms that a future Xbox texture writer needs a complete resource descriptor rather than a single "DXT" label.
+- Public Noesis code and other community implementations provide reference forms of XGAddress2DTiledOffset. They must be compared against an independent reference and tested pointwise across pitches, block sizes, tile boundaries and edge dimensions before use.
+- A newer DDX format research note describes a Fallout-specific Xbox 360 container. Its Xenos tiling and byte-order discussion is useful as a worked example, not a universal LEGO or TT Games file specification. In particular, a block-compressed DXT payload must be tiled in block coordinates with the correct block pitch; pixel-coordinate assumptions produce incorrect addressing.
+- Mip layout is a separate concern: packed mips and mip-tail placement are represented explicitly in Xenia's texture key and must not be approximated by simply halving dimensions and concatenating linear mip buffers.
 
 References:
 - Xenia Xenos GPU definitions: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/xenos.h
+- Xenia texture resource metadata (tiled, packed mips, pitch, format, endian mode): https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_cache.h
 - Noesis Xbox 360 tiling helper: https://github.com/leeao/Noesis-Plugins/blob/master/Textures/inc_xbox360_untile.py
+- DDXConv Xbox 360 DDX research (Fallout-specific worked example; not a universal game format): https://github.com/slfx77/bethesda-multitool/blob/main/docs/Xbox_360_DDX_Format.md
 - Example of format-specific Xenos endian and tiled-surface handling: https://github.com/hearhellacopters/tex_codec
 
-Implementation boundary: current DDS work is metadata inspection and payload-size estimation. It is not yet a decoder, Xenos unswizzler/reswizzler, mip-tail builder, or native Xbox texture writer.
+Implementation boundary: current DDS work is metadata inspection and payload-size estimation. It is not yet a decoder, Xenos unswizzler/reswizzler, mip-tail builder, or native Xbox texture writer. Before adding those stages, define a typed resource descriptor for format, element/block size, dimensions, pitch, tile mode, endian mode, array/depth, mip levels and packed-mip state; reject unknown combinations rather than guessing.
 
 ## A — Model and geometry research
 
@@ -50,7 +54,10 @@ No model should be declared Xbox-ready solely because it can be exported to OBJ.
 
 ## C — Material and shader research
 
-The MTL conversion stage emits an engine-neutral JSON material manifest. MTL properties are useful as a portable staging representation, but they do not describe every proprietary game shader feature or the original PS4 rendering pipeline. Xbox 360 shader output requires an explicit target feature policy, vertex/pixel shader implementation, resource binding and visual validation; the current analyzer does not generate or compile target bytecode.
+The MTL conversion stage emits an engine-neutral JSON material manifest. MTL properties are useful as a portable staging representation, but they do not describe every proprietary game shader feature or the original PS4 rendering pipeline. The MTL specification includes view-dependent `d -halo` dissolve, which cannot be represented by a single constant opacity; the converter now preserves its factor separately and the shader analyzer flags the feature. The specification also defines illumination modes 0–10 and texture-map options such as `-blendu`, `-blendv`, `-clamp`, `-mm`, `-o`, `-s`, and `-t`.
+Xbox 360 shader output requires an explicit target feature policy, vertex/pixel shader implementation, resource binding and visual validation; the current analyzer does not generate or compile target bytecode.
+
+Reference: https://github.com/JeremyAnsel/JeremyAnsel.Media.WavefrontObj/blob/master/Specs/mtl.txt
 
 ## Evidence required to move A–D toward title-specific compatibility
 
