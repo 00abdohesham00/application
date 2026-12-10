@@ -87,3 +87,6 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | MTL conversion during prepared-package creation | Implemented in source; latest Windows CI passed | Discovers up to 256 package MTL libraries and writes engine-neutral material JSON under `Xbox360-Preparation/Materials`. |
 | Shader feature analysis in package workflow | Implemented in source; latest Windows CI passed | Runs `MaterialShaderFeatureAnalyzer` over parsed material descriptions and writes `shader-feature-analysis.json`; no native shader bytecode is claimed. |
 | Material findings retained in package warning log | Implemented in source; latest CI pending | Package warning log now includes package warnings, MTL conversion warnings and unresolved shader-analysis findings; material warning aggregation is capped at 10,000. |
+
+
+| TT Games source/target variant assessment | Implemented in source; CI pending | Compares known source and target profile IDs, flags the LEGO Batman 3 PS4 Cinema DX11 → Xbox 360 Cinema DX9 mismatch, and warns that engine-family labels do not prove binary compatibility. Regression checks added. Research: [TTModding engine matrix](https://ttmodding.com/engine.html). |
