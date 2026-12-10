@@ -34,6 +34,13 @@ try
     File.WriteAllText(ppm, "P3\n2 2\n255\n255 0 0  0 255 0\n0 0 255  255 255 255\n");
     string mtl = Path.Combine(project, "Models", "tiny.mtl");
     File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nmap_Kd ../Textures/tiny.ppm\n");
+    string traversalMtl = Path.Combine(project, "Models", "traversal.mtl");
+    File.WriteAllText(traversalMtl, "newmtl Unsafe\nKd 1 1 1\nmap_Kd ../../outside-project.ppm\n");
+    Dictionary<string, ObjMaterialDefinition> traversalMaterials =
+        new ObjMaterialLoader().Load(new[] { traversalMtl });
+    Check("MTL loader rejects texture paths that escape the project directory",
+        traversalMaterials.TryGetValue("Unsafe", out ObjMaterialDefinition? unsafeMaterial) &&
+        unsafeMaterial.DiffuseTexturePath is null);
     string obj = Path.Combine(project, "Models", "tiny.obj");
     File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
     File.WriteAllText(Path.Combine(project, "empty.bin"), "");
