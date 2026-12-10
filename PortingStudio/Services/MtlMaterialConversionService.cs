@@ -102,10 +102,22 @@ public sealed class MtlMaterialConversionService
 
             switch (key.ToLowerInvariant())
             {
-                case "ka": current.Ambient = Vector(parts); break;
-                case "kd": current.Diffuse = Vector(parts); break;
-                case "ks": current.Specular = Vector(parts); break;
-                case "ke": current.Emissive = Vector(parts); break;
+                case "ka":
+                    current.Ambient = Vector(parts);
+                    if (current.Ambient == null) current.Unsupported.Add("Ka (invalid value)");
+                    break;
+                case "kd":
+                    current.Diffuse = Vector(parts);
+                    if (current.Diffuse == null) current.Unsupported.Add("Kd (invalid value)");
+                    break;
+                case "ks":
+                    current.Specular = Vector(parts);
+                    if (current.Specular == null) current.Unsupported.Add("Ks (invalid value)");
+                    break;
+                case "ke":
+                    current.Emissive = Vector(parts);
+                    if (current.Emissive == null) current.Unsupported.Add("Ke (invalid value)");
+                    break;
                 case "ns": current.Shininess = Math.Max(0, Scalar(parts, 0)); break;
                 case "ni":
                     double opticalDensity = Scalar(parts, 1);
@@ -319,7 +331,14 @@ public sealed class MtlMaterialConversionService
     private static double[]? Vector(string[] parts)
     {
         if (parts.Length < 4) return null;
-        return new[] { Parse(parts[1]), Parse(parts[2]), Parse(parts[3]) };
+        var values = new double[3];
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (!double.TryParse(parts[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]) ||
+                !double.IsFinite(values[i]))
+                return null;
+        }
+        return values;
     }
 
     private static bool TryScalar(string[] parts, out double value)
