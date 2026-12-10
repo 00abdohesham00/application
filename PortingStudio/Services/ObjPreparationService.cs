@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Windows.Media.Media3D;
 
 namespace PortingStudio.Services;
 
@@ -115,6 +116,7 @@ public sealed class ObjPreparationService
         int lineNo = 0;
         int faces = 0;
 
+        var positions = new List<Point3D>();
         var validVertices = new HashSet<int>();
         var validUvs = new HashSet<int>();
         var validNormals = new HashSet<int>();
@@ -168,11 +170,16 @@ public sealed class ObjPreparationService
                         Number(tokens[2]) &&
                         Number(tokens[3]))
                     {
+                        positions.Add(new Point3D(
+                            double.Parse(tokens[1], CultureInfo.InvariantCulture),
+                            double.Parse(tokens[2], CultureInfo.InvariantCulture),
+                            double.Parse(tokens[3], CultureInfo.InvariantCulture)));
                         validVertices.Add(vertices);
                     }
                     else
                     {
-                        AddWarning(warnings, 
+                        positions.Add(new Point3D(double.NaN, double.NaN, double.NaN));
+                        AddWarning(warnings,
                             $"Line {lineNo}: invalid vertex declaration. Faces referencing it will be rejected.");
                     }
 
@@ -243,39 +250,56 @@ public sealed class ObjPreparationService
                         throw new InvalidDataException($"The OBJ exceeds the face safety limit of {MaxFaces:N0}.");
                     string[] face = tokens.Skip(1).ToArray();
 
-                    if (face.Length < 3 || face.Length > MaxFaceVertices ||
-                        face.Any(corner =>
-                            !ValidCorner(
-                                corner,
-                                vertices,
-                                uvs,
-                                normals,
-                                validVertices,
-                                validUvs,
-                                validNormals)))
-                    {
-                        invalid++;
+                    var faceCorners = new List<ObjMeshLoader.FaceCorner>(face.Length);
+                    var originalCornerTokens = new Dictionary<ObjMeshLoader.FaceCorner, string>();
+                    bool validFace = face.Length >= 3 && face.Length <= MaxFaceVertices;
 
-                        AddWarning(warnings, 
-                            $"Line {lineNo}: invalid face preserved as a comment.");
-
-                        rewritten.AppendLine(
-                            $"# PORTING STUDIO: skipped invalid face at source line {lineNo}: {raw}");
-                    }
-                    else
+                    if (validFace)
                     {
-                        for (int i = 1; i < face.Length - 1; i++)
+                        foreach (string cornerToken in face)
                         {
-                            rewritten
-                                .Append("f ")
-                                .Append(face[0])
-                                .Append(' ')
-                                .Append(face[i])
-                                .Append(' ')
-                                .AppendLine(face[i + 1]);
+                            if (!ObjMeshLoader.TryParseFaceCorner(
+                                    cornerToken, vertices, uvs, normals,
+                                    out ObjMeshLoader.FaceCorner parsedCorner) ||
+                                !validVertices.Contains(parsedCorner.VertexIndex + 1) ||
+                                (parsedCorner.TextureIndex >= 0 && !validUvs.Contains(parsedCorner.TextureIndex + 1)) ||
+                                (parsedCorner.NormalIndex >= 0 && !validNormals.Contains(parsedCorner.NormalIndex + 1)))
+                            {
+                                validFace = false;
+                                break;
+                            }
 
+                            faceCorners.Add(parsedCorner);
+                            originalCornerTokens.TryAdd(parsedCorner, cornerToken);
+                        }
+                    }
+
+                    if (validFace &&
+                        !ObjMeshLoader.TryTriangulatePolygon(
+                            faceCorners, positions,
+                            out List<(ObjMeshLoader.FaceCorner A, ObjMeshLoader.FaceCorner B, ObjMeshLoader.FaceCorner C)> triangulated))
+                    {
+                        validFace = false;
+                    }
+                    else if (validFace)
+                    {
+                        foreach (var triangle in triangulated)
+                        {
+                            rewritten.Append("f ")
+                                .Append(originalCornerTokens[triangle.A]).Append(' ')
+                                .Append(originalCornerTokens[triangle.B]).Append(' ')
+                                .AppendLine(originalCornerTokens[triangle.C]);
                             triangles++;
                         }
+                    }
+
+                    if (!validFace)
+                    {
+                        invalid++;
+                        AddWarning(warnings,
+                            $"Line {lineNo}: invalid or non-triangulable face preserved as a comment.");
+                        rewritten.AppendLine(
+                            $"# PORTING STUDIO: skipped invalid face at source line {lineNo}: {raw}");
                     }
 
                     continue;
