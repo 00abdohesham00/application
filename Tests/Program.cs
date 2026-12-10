@@ -2060,6 +2060,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { truncatedRejected = true; }
     Check("PS4 PKG inspector rejects truncated headers", truncatedRejected);
 
+
+    string pkgGameFolder = Path.Combine(temp, "Ps4PkgGame");
+    Directory.CreateDirectory(pkgGameFolder);
+    File.Copy(syntheticPkg, Path.Combine(pkgGameFolder, "game.pkg"));
+    TtGamesGameAnalysisReport pkgGameReport = await new TtGamesGameAnalyzer().AnalyzeAsync(pkgGameFolder);
+    Check("TT Games game analysis inventories and inspects PS4 PKG headers",
+        pkgGameReport.Ps4Packages?.Count == 1 &&
+        pkgGameReport.Ps4Packages[0].ContentId.StartsWith("UP0000-CUSA00000", StringComparison.Ordinal) &&
+        pkgGameReport.RecognizedTypes.Any(x => x.Extension == ".PKG"));
+
     byte[] outOfRangePkg = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt64BigEndian(outOfRangePkg.AsSpan(0x418), 0x5000);
     File.WriteAllBytes(syntheticPkg, outOfRangePkg);
