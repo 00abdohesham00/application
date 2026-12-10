@@ -2,21 +2,21 @@
 
 ## Latest verified Windows CI
 
-
 - Target: Windows runner, .NET 10 SDK.
-- WPF application build: **passed**.
-- Regression harness: **142 passed, 0 failed**.
-- Verified code commit: `559fccc6f5e4264b5c70b3fe6e52475c863b6839`.
-- The CI run validates compilation and the custom regression harness. It does not replace a local UI walkthrough or testing with the user's own game assets.
+- WPF Release build: **passed**.
+- Regression harness with the supplied demo project: **150 passed, 0 failed**.
+- Verified commit: `664c8633e3443e04e6547b7f134002fd8c786cb0`.
+- CI now passes `DemoAssets/PortingStudioDemoGame` to the regression runner, covering generated fixtures and the repository's supplied OBJ/MTL/PPM demo assets.
+- CI compilation and regression tests do not replace a local UI walkthrough or testing against the user's own game assets.
 
 ## Latest Part A changes
 
-- The OBJ importer, mesh repair service, topology analyzer and dependency-preparation pipeline now use validated projected ear-clipping for concave polygons. The preparation pipeline preserves each original face-corner token (including UV/normal references and negative-index notation) when emitting triangles.
-- Self-intersecting, duplicate-corner, degenerate or otherwise invalid polygons are skipped with warnings/comments rather than guessed into overlapping geometry.
-- The OBJ preparation pipeline enforces file-size, line-count, line-length, declaration-count, polygon-corner, material-library, warning-accumulation, dependency-size and aggregate ten-million-triangle limits.
-- MTL diffuse texture references are constrained to the OBJ project directory, including reparse-point checks.
-- PSMB exporter material-name limits are aligned with the strict PSMB reader. Export partitions at the 16-bit vertex and 30-million-index limits, caps containers at 100,000 submeshes, and refuses files larger than the reader's 512 MiB limit.
-- README, technical documentation and changelog were updated to match the implementation.
+- OBJ importing, mesh repair, topology analysis and dependency preparation share validated projected ear-clipping for concave polygons while preserving winding and original face-corner UV/normal references.
+- Invalid, self-intersecting, duplicate-corner and degenerate polygons are rejected with warnings/comments rather than emitted as guessed geometry.
+- OBJ preparation enforces bounded file, line, declaration, polygon, material-library, warning, dependency and aggregate-triangle limits.
+- MTL texture resolution is constrained to the selected project root. The material-manifest converter rejects traversal outside that root, rejects reparse points along source/texture paths, bounds input size/lines/materials/warnings, and allows legitimate references such as `../Textures/tiny.ppm` when the project root is supplied.
+- PSMB export enforces the reader's material-name, 16-bit vertex, per-submesh index, submesh-count and 512 MiB container limits.
+- CI regression coverage includes positive in-project relative texture resolution and negative path-traversal cases.
 
 ## Run locally on Windows
 
@@ -25,17 +25,17 @@ From the project root in PowerShell:
 ```powershell
 git pull --ff-only
 dotnet build .\PortingStudio\PortingStudio.csproj -c Release
-dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release
+dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The expected final test line for the currently verified code is:
+Expected final test line:
 
 ```
-RESULT: 142 passed, 0 failed
+RESULT: 150 passed, 0 failed
 ```
 
-A local run is still required on the user's machine before relying on the WPF UI with personal project files.
+The WPF app still needs local visual testing with the user's own game assets before claiming full end-to-end validation.
 
 ## Scope boundary
 
-PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GPU format. Part A currently supports OBJ geometry preparation, validation, repair, topology diagnostics, and PSMB export/read-back. Target-engine vertex declarations, proprietary resource packing, skeletons/skin weights, animation, LOD conventions, collision formats, shader/material runtime mapping, and actual console build/runtime verification remain outside the current implementation.
+PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GPU format. Part A currently provides OBJ geometry preparation, validation, repair, topology diagnostics, MTL-to-JSON material description, texture conversion, dependency-closed asset preparation, and PSMB export/read-back. Target-engine vertex declarations, proprietary resource packing, skeletons/skin weights, animation, LOD conventions, collision formats, shader/material runtime mapping, and actual console build/runtime verification remain outside the current implementation.

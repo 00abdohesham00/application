@@ -37,7 +37,7 @@ Winding propagation enforces local consistency across manifold triangle adjacenc
 
 ## Material conversion
 
-Select an MTL file and export an engine-neutral JSON manifest. Common ambient/diffuse/specular/emissive colors, opacity, shininess, illumination model, texture references and unknown properties are recorded. Texture paths are retained and checked relative to the MTL location. Missing dependencies are warnings. No Xbox 360 shader bytecode, proprietary material format or GPU state object is generated.
+Select an MTL file and export an engine-neutral JSON manifest. Common ambient/diffuse/specular/emissive colors, opacity, shininess, illumination model, texture references and unknown properties are recorded. Texture paths are resolved relative to the MTL file but must remain inside the scanned project root; traversal and reparse-point references are rejected. MTL input size, line count, line length and material count are bounded. Missing dependencies are warnings. No Xbox 360 shader bytecode, proprietary material format or GPU state object is generated.
 
 ## Texture conversion
 
@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness. The latest verified run on `part-a-development` completed with **142 passed, 0 failed**. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. The latest verified run on `part-a-development` completed with **150 passed, 0 failed**. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 

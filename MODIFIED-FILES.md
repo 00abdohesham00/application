@@ -36,3 +36,12 @@ All other application source files and demo assets from the supplied Advanced ar
 - `Tests/Program.cs` — added package closure, source safety, output safety, path boundary and shared dependency tests.
 - `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `DEVELOPER-HANDOFF.md`, `REQUIREMENTS-COVERAGE.md` — updated implementation and verification status.
 - `CODEX-CONTINUATION-REPORT.md` — source boundary, changes, verification and handoff.
+
+
+## Part A hardening — 10 December 2026
+
+- Modified `PortingStudio/Services/MtlMaterialConversionService.cs` — project-root texture containment, reparse-point checks, and bounded MTL input handling.
+- Modified `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs` — pass the scanned project root to material conversion.
+- Modified `Tests/Program.cs` — positive in-project relative texture and negative traversal regression cases.
+- Modified `.github/workflows/dotnet.yml` — run regression tests with the supplied demo project path.
+- Updated `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, and `REQUIREMENTS-COVERAGE.md` with implementation and verified 150-check CI status.

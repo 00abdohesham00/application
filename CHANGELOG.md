@@ -38,3 +38,13 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - PSMB export now partitions submeshes by both 16-bit vertex count and the reader's 30-million-index cap, and refuses containers above the reader's 512 MiB file-size limit. Added partitioning/validation regression coverage.
 
 - PSMB export now also enforces the reader's 100,000-submesh limit, with a regression test using two distinct materials.
+
+
+## MTL material conversion hardening — 10 December 2026
+
+- Constrained material-manifest texture resolution to the selected project root; references that escape the project are recorded as rejected unresolved references and never expose an outside absolute path.
+- Added reparse-point checks along the MTL source and referenced texture paths.
+- Added bounded MTL input handling (16 MiB, 500,000 lines, 64 KiB per line, 100,000 materials and bounded warning accumulation).
+- Wired the WPF material-export action to pass the scanned project root, preserving legitimate paths such as `../Textures/tiny.ppm`.
+- Added positive and negative regression coverage for safe relative texture resolution and project-root traversal rejection.
+- Updated Windows CI to run the supplied demo project in addition to synthetic fixtures; latest verification: **150 passed, 0 failed**.
