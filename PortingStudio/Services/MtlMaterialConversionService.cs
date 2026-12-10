@@ -19,7 +19,7 @@ public sealed class MtlMaterialConversionService
     private const int MaxWarnings = 10_000;
 
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
-    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "Tf", "sharpness", "Pr", "Pm", "d", "Tr", "illum", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Pr", "map_Pm", "map_ORM", "map_RMA", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
+    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "Tf", "sharpness", "Pr", "Pm", "d", "Tr", "illum", "map_Ka", "map_Kd", "map_Ks", "map_Ns", "map_Ke", "map_d", "map_Pr", "map_Pm", "map_ORM", "map_RMA", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
     /// <param name="allowedRootDirectory">
     /// Root within which referenced textures may resolve. When omitted, the MTL directory is the allowed root.
