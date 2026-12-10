@@ -87,7 +87,7 @@ try
     File.WriteAllText(tinyUvObj,
         "v 0 0 0\nv 0.000000001 0 0\nv 0 0.000000001 0\nf 1 2 3\n");
     ObjMeshData tinyUvMesh = new ObjMeshLoader().Load(tinyUvObj);
-    Point[] tinyUvs = tinyUvMesh.Parts.SelectMany(part => part.Mesh.TextureCoordinates).ToArray();
+    var tinyUvs = tinyUvMesh.Parts.SelectMany(part => part.Mesh.TextureCoordinates).ToArray();
     Check("OBJ importer generates non-collapsed UVs for tiny-scale geometry",
         tinyUvs.Length == 3 &&
         tinyUvs.Max(uv => uv.X) - tinyUvs.Min(uv => uv.X) > 0.5 &&
