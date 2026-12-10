@@ -1,105 +1,76 @@
-# Codex continuation report — 10 December 2026
+# Part A continuation report — 10 December 2026
 
-## Source and access boundary
+## Repository and verification boundary
 
-The Windows path supplied in the request (`C:\Users\Bob\Documents\PortingStudio_Advanced_V2\PS4_Xbox360_Porting_Studio_Advanced`) is on the user's computer and is not mounted in this execution environment. Work was therefore performed on a separate extracted working copy of the latest available uploaded archive, `PS4_Xbox360_Porting_Studio_Advanced_v2.zip`. No user-local files or original archives were modified.
-
-The archive includes README, CHANGELOG, developer handoff, requirements coverage and build-status documents. No separate SRS, proposal or standalone architecture document was present in the archive. The requirements coverage document was used as the requirements cross-reference.
-
-The Windows .NET 10 GitHub Actions workflow now builds the WPF project and runs the current regression harness successfully: **142 passed, 0 failed** (verified code commit `559fccc6f5e4264b5c70b3fe6e52475c863b6839`). This CI result is distinct from a local run against the user's own game assets.
+- Repository: `00abdohesham00/application`
+- Working branch: `part-a-development`
+- This continuation was committed directly to the GitHub branch. It did not modify files on the user's local Windows drive.
+- Latest verified application-code commit: `36d631f777a9936d074145af739377412493b37`.
+- Windows CI run: `48603353692`.
+- WPF Release build: **passed with 0 warnings and 0 errors**.
+- Regression suite: **165 passed, 0 failed**, including the supplied demo project.
+- Later documentation commits refresh the handoff and requirements notes; they do not alter the verified code commit.
 
 ## Implemented in this continuation
 
-- Added `PreparedAssetPackageBuilder` to orchestrate the existing OBJ preparation service across one or more selected OBJ files.
-- Each model is triangulated with the shared projected ear-clipping implementation and its referenced MTL libraries and texture-map dependencies are copied using the hardened `ObjPreparationService`.
-- Prepared outputs are merged while preserving paths relative to the source project.
-- Byte-identical shared dependencies at the same relative path are deduplicated by SHA-256. A same-path/different-content collision stops the operation instead of overwriting.
-- The builder rejects source/output overlap, models outside the selected project root, symbolic-link/reparse-point model and package roots, and non-empty output directories.
-- All prepared files are staged before output commit; destinations are preflighted. Files committed by the current operation are rolled back if a later commit step fails.
-- Added a multi-select OBJ ListBox (Ctrl/Shift selection) and **Build dependency-closed package** action to the Xbox 360 Compatibility Engine workspace.
-- The WPF workflow creates the existing package SHA-256 manifest and runs the existing structural compatibility revalidation after packaging.
-- Added seven regression assertions covering preparation, MTL/texture dependency closure, source preservation, non-empty destination refusal, out-of-project model rejection, shared dependency deduplication and expected package file layout.
+### Geometry and repair
+- Feature-aware simplification protects open boundaries, non-manifold edges and sharp edges during spatial clustering.
+- Added cancellation checks during expensive repair stages.
+- Kept validated concave-polygon ear clipping shared between import and preparation.
+- Retained safety caps for OBJ parsing and aggregate generated triangles.
 
-## Files changed
+### Raster texture workflow
+- Batch texture conversion accepts PPM, PNG, BMP, JPEG and TIFF sources and emits PNG, BMP, JPEG or TIFF.
+- Added pre-decode dimension checks, a 512 MiB source cap and a 64-million-pixel decoded-image cap.
+- Added a main-window multi-file **Convert Textures to PNG** action.
+- Added direct PPM/PNG/BMP/JPEG/TIFF texture loading for the 3D model preview.
+- Fixed a stale PPM-only summary reference found by Windows CI; the final verified build compiles without warnings.
 
-### Created
-- `PortingStudio/Services/PreparedAssetPackageBuilder.cs`
+### Prepared asset package workflow
+- Added a main-toolbar **Build Prepared Package** action that accepts multiple OBJ selections.
+- It invokes the dependency-closed package builder, preserving source-relative layout and collecting referenced MTL/texture files.
+- Shared byte-identical dependencies are deduplicated by SHA-256; conflicting same-path files stop the package operation.
+- Package generation requires a new or empty output folder outside the source project, stages outputs, preflights paths and rolls back files committed by a failed operation.
+- The workflow generates a package manifest and verifies it before reporting success.
 
-### Modified
-- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml`
-- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs`
-- `Tests/Program.cs`
-- `README.md`
-- `CHANGELOG.md`
-- `BUILD-STATUS.md`
-- `DEVELOPER-HANDOFF.md`
-- `REQUIREMENTS-COVERAGE.md`
-- `MODIFIED-FILES.md`
+### Package manifest integrity
+- Added verification for schema, safe relative paths, duplicate entries, missing files, unexpected files, file sizes and SHA-256 hashes.
+- Added regression cases for unchanged packages, modified file contents, unlisted extra files, path traversal and malformed JSON.
+- Bounded manifest generation/verification to 100,000 files and 4 GiB of package data; manifest input is limited to 64 MiB.
+- Manifest JSON is published through a same-directory temporary file to avoid leaving a partial final manifest.
 
-## Verification
+### Documentation
+- Updated README, changelog, build status, requirements coverage, Part A technical notes, modified-file inventory and developer handoff.
+- Explicitly preserved the distinction between engine-neutral preparation outputs and Xbox 360-native assets.
 
-### Static checks performed
+## Regression coverage
 
-- 7 XAML/MSBuild XML files parsed successfully.
-- 36 C# files passed a lexical delimiter/string/comment sanity scan. This is not a compiler.
-- 43 XAML event handlers resolved against code-behind/partial-class source.
-- 84 custom regression assertions are present in `Tests/Program.cs`. This is a source count only.
-- ZIP integrity and required project path checks passed when packaging the deliverable.
+The verified CI run reports:
 
-### Build command
+```
+Build succeeded.
+0 Warning(s)
+0 Error(s)
 
-Command:
-
-```powershell
-dotnet build .\PortingStudio\PortingStudio.csproj
+RESULT: 165 passed, 0 failed
 ```
 
-Actual execution in this environment:
+This verifies the WPF Release compilation and custom regression harness on Windows. It does not automate visual WPF interaction or prove compatibility with the user's game assets or console runtime.
 
-```text
-bash: line 1: dotnet: command not found
-BUILD_EXIT=127
-```
+## Remaining Part A gaps
 
-### Regression command
+- Direct repair-output-to-package integration; the package workflow currently starts from selected source OBJ files.
+- Semantic dependency graph generation and post-copy reference validation.
+- QEM/edge-collapse simplification; current simplification is spatial clustering with feature protection.
+- Target-specific Xbox 360 vertex declarations, binary resource layouts, texture tiling/swizzling/compression/mips, shader/material mapping and runtime metadata.
+- Skeleton/skin weights, animation, LOD, collision, audio and proprietary asset/container conversion.
+- Xbox 360 SDK packaging, XEX generation, emulator/hardware validation and end-to-end testing.
 
-Command:
+The current PSMB file is an engine-neutral intermediate mesh container. The prepared package is an OBJ/MTL/texture preparation folder with an integrity manifest. Neither is a native Xbox 360 game package or executable. No PS4 executable decryption or DRM bypass is implemented.
 
-```powershell
-dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
-```
+## Recommended next implementation order
 
-Actual execution in this environment:
-
-```text
-bash: line 1: dotnet: command not found
-TEST_EXIT=127
-```
-
-No successful build or regression execution is claimed for this continuation.
-
-## Remaining incomplete requirements
-
-- The mesh repair window is not yet directly wired into the dependency-closed package builder; the builder starts from selected source OBJ files.
-- The package UI selects OBJ files; arbitrary loose textures/materials are not independently selectable as package roots.
-- The package builder relies on the existing OBJ preparation parser and its dependency warnings. It does not emit a full machine-readable dependency graph or semantically validate every copied reference after staging.
-- The package manifest remains a file inventory/checksum manifest, not a semantic package certificate.
-- Mesh simplification remains spatial vertex clustering rather than feature-aware QEM/edge-collapse decimation.
-- MTL conversion remains an engine-neutral JSON representation, not Xbox 360 shader/material bytecode.
-- PPM conversion outputs PNG/BMP/JPEG/TIFF; DDS and Xbox 360-specific tiled/compressed texture formats are not implemented.
-- No Xbox 360 SDK build, XEX generation, executable packaging, hardware/runtime validation or PS4 executable conversion is implemented.
-- WPF UI/runtime behavior and all C# regression tests require Windows/.NET 10 verification.
-
-## User actions required
-
-1. Download and extract the updated ZIP to a new working folder. Do not overwrite the original project.
-2. On Windows with the .NET 10 SDK installed, run:
-
-   ```powershell
-   dotnet build .\PortingStudio\PortingStudio.csproj
-   dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
-   ```
-
-3. Run the Windows build and regression harness after pulling the latest branch; the latest verified CI summary is `RESULT: 142 passed, 0 failed`.
-4. Open the WPF application, open the Xbox 360 Compatibility Engine, select multiple OBJ models with Ctrl/Shift, and test **Build dependency-closed package** into a new empty output folder.
-5. If the user's local project has changes newer than the uploaded Advanced V2 archive, upload that latest ZIP before merging further work. This continuation is based on the uploaded archive, not direct access to the user's C: drive.
+1. Add semantic dependency-graph export and validate every copied OBJ/MTL texture reference within the final package.
+2. Integrate repaired OBJ output into dependency-closed package preparation without losing or misresolving source-relative dependencies.
+3. Add an explicit, documented target asset profile only after the authorized Xbox 360 toolchain and engine format requirements are known.
+4. Continue local Windows UI testing with authorized real-world assets.
