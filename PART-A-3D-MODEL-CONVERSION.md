@@ -103,3 +103,8 @@ Mesh repair now checks cancellation before starting and periodically during vert
 
 
 The texture batch converter accepts PPM, PNG, BMP, JPEG and TIFF source images and emits PNG, BMP, JPEG or TIFF. Raster dimensions are checked before full decode, with a 512 MiB source-file limit and a 64-million-pixel decoded-image limit. The main window provides multi-file conversion to PNG into a separate folder outside the source project. This remains a general image conversion workflow: it does not generate Xbox 360-native texture containers, swizzled memory layouts, platform-specific mip chains or compressed console texture formats.
+
+
+## Main-window package creation and integrity verification
+
+The main toolbar now exposes **Build Prepared Package**. Select one or more OBJ models and choose a new or empty output folder outside the source project. The action uses the existing dependency-closed package builder, writes a package manifest, and verifies the resulting files before reporting success. Verification checks the manifest schema, safe relative paths, duplicate entries, missing and unexpected files, recorded sizes and SHA-256 hashes. The verifier applies 100,000-file and 4 GiB bounds. A passing hash check establishes that files match the manifest; it does not prove that geometry, materials or textures are semantically correct or accepted by an Xbox 360 runtime. The newest UI and verifier increment is awaiting Windows CI.
