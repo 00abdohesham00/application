@@ -45,6 +45,20 @@ try
     Check("MTL loader rejects texture paths that escape the project directory",
         traversalMaterials.TryGetValue("Unsafe", out ObjMaterialDefinition? unsafeMaterial) &&
         unsafeMaterial.DiffuseTexturePath is null);
+
+    string unsupportedMapOptionMtl = Path.Combine(project, "Models", "unsupported-map-option.mtl");
+    File.WriteAllText(unsupportedMapOptionMtl,
+        "newmtl UnsupportedSwitch\nmap_Kd -halo \"../Textures/tiny.ppm\"\n" +
+        "newmtl SupportedSwitches\nmap_Kd -clamp on -bm 0.2 \"../Textures/tiny.ppm\"\n");
+    Dictionary<string, ObjMaterialDefinition> mapOptionMaterials =
+        new ObjMaterialLoader().Load(new[] { unsupportedMapOptionMtl }, project);
+    Check("OBJ material loader rejects unknown map switches without treating their arguments as texture paths",
+        mapOptionMaterials.TryGetValue("UnsupportedSwitch", out ObjMaterialDefinition? unsupportedSwitch) &&
+        unsupportedSwitch.DiffuseTexturePath is null);
+    Check("OBJ material loader still resolves supported MTL map switches and quoted texture paths",
+        mapOptionMaterials.TryGetValue("SupportedSwitches", out ObjMaterialDefinition? supportedSwitch) &&
+        supportedSwitch.DiffuseTexturePath == Path.Combine(project, "Textures", "tiny.ppm"));
+
     string obj = Path.Combine(project, "Models", "tiny.obj");
     File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
     File.WriteAllText(Path.Combine(project, "empty.bin"), "");
