@@ -1550,6 +1550,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         embeddedReport.Format == "CC4/0TAD" && !embeddedReport.IsSeparateHeader &&
         embeddedReport.HeaderOffset == 64);
 
+    string largeEmbeddedDatPath = Path.Combine(ttGameFixture, "LARGE-EMBEDDED.DAT");
+    using (var largeEmbeddedStream = new FileStream(largeEmbeddedDatPath, FileMode.CreateNew, FileAccess.ReadWrite))
+    {
+        largeEmbeddedStream.SetLength(128L * 1024 * 1024);
+        byte[] pointer = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(pointer.AsSpan(0, 4), 64);
+        BinaryPrimitives.WriteUInt32LittleEndian(pointer.AsSpan(4, 4), (uint)cc4Header.Length);
+        largeEmbeddedStream.Position = 0;
+        largeEmbeddedStream.Write(pointer);
+        largeEmbeddedStream.Position = 64;
+        largeEmbeddedStream.Write(cc4Header);
+    }
+    TtGamesDatHeaderReport largeEmbeddedReport = new TtGamesDatHeaderInspector().Inspect(largeEmbeddedDatPath);
+    Check("TT Games DAT inspector reads a small embedded metadata region from a large archive without loading the full DAT",
+        largeEmbeddedReport.Format == "CC4/0TAD" && largeEmbeddedReport.HeaderOffset == 64);
+
     byte[] shortDeclaredRegion = embeddedDat.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(shortDeclaredRegion.AsSpan(4, 4), 36);
     string shortDeclaredPath = Path.Combine(ttGameFixture, "SHORT-REGION.DAT");
