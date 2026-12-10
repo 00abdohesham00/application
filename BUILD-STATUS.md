@@ -157,3 +157,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Part D: added a CC4 -11 record fixture with the maximum unsigned 64-bit payload offset. The inspector safely reports the payload range as outside the DAT bounds without arithmetic overflow.
 - Windows .NET 10 CI run 48627137083: WPF Release build passed; **214 regression checks passed, 0 failed**.
 - This remains an engine-neutral OBJ/PSMB pipeline and read-only DAT metadata inspection. No native Xbox 360 mesh or executable output is claimed.
+
+
+## A–D continuation — 10 December 2026 (verified)
+
+- **A — Mesh quality:** analyzer now parses double-precision OBJ positions and uses normalized edge vectors for scale-independent degeneracy checks. Tiny and very large finite triangles are no longer falsely classified due to a fixed world-unit area cutoff or float overflow.
+- **B — DDS volume textures:** legacy and DX10 3D BC/linear payload estimates now include depth at every mip level. DX10 3D validation checks the depth flag and rejects array sizes greater than one; mip-chain limits now include depth as well as width/height.
+- **D — CC4:** maximum unsigned 64-bit payload-offset bounds are covered by regression tests and safely reported.
+- Windows .NET 10 CI run 48628653746: WPF Release build passed; **218 regression checks passed, 0 failed**.
+- Limitations remain: no Xenos tiling/swizzle/endian conversion, native target shader compilation, proprietary decryption, or playable Xbox 360 output.
