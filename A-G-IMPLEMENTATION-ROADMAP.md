@@ -466,3 +466,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Corrected the material shader-feature summary so `MaterialsAnalyzed` counts only non-null material entries actually inspected, matching the analyzer's existing null-entry skip behavior.
 - Added a regression fixture containing a null entry and one valid material. Windows .NET 10 CI passed at commit `84b1cb86`: WPF Release build succeeded and **326 regression checks passed, 0 failed** (run [48661482030](https://github.com/00abdohesham00/application/actions/runs/48661482030)).
+
+
+## MTL duplicate lookup performance — 11 December 2026
+
+- Replaced repeated linear searches of the material list with a case-insensitive name-to-index dictionary. Duplicate replacement is now constant-time per declaration rather than making large MTL libraries trend toward quadratic lookup work.
+- Existing duplicate-name regression coverage continues to verify the later definition wins. Windows CI verification is pending.
