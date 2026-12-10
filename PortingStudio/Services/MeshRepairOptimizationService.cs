@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using System.Windows;
 
 namespace PortingStudio.Services;
 
@@ -139,13 +140,27 @@ public sealed class MeshRepairOptimizationService
                 corners.Add(new(remap[vi], uv, normal));
             }
             if (!ok) { invalidFaceLines.Add(li); continue; }
-            int n = corners.Count - 2; inputTriangles += n;
             if (options.TriangulatePolygons)
             {
-                for (int j=1;j<corners.Count-1;j++) triangles.Add(new(){Corners=new[]{corners[0],corners[j],corners[j+1]},LineIndex=li});
+                if (!TryTriangulatePolygon(corners, positions, out List<FaceCorner[]> faceTriangles))
+                {
+                    invalidFaceLines.Add(li);
+                    continue;
+                }
+
+                inputTriangles += faceTriangles.Count;
+                foreach (FaceCorner[] faceTriangle in faceTriangles)
+                    triangles.Add(new() { Corners = faceTriangle, LineIndex = li });
             }
-            else if (corners.Count == 3) triangles.Add(new(){Corners=corners.ToArray(),LineIndex=li});
-            else { invalidFaceLines.Add(li); }
+            else if (corners.Count == 3)
+            {
+                inputTriangles++;
+                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
+            }
+            else
+            {
+                invalidFaceLines.Add(li);
+            }
         }
 
         int degenerateRemoved = 0;
@@ -196,6 +211,169 @@ public sealed class MeshRepairOptimizationService
         if(triangles.Count==0) warnings.Add("No valid triangles remain after processing.");
         return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings);
     }
+
+    private static bool TryTriangulatePolygon(
+        IReadOnlyList<FaceCorner> corners,
+        IReadOnlyList<Vector3> positions,
+        out List<FaceCorner[]> triangles)
+    {
+        triangles = new List<FaceCorner[]>();
+        if (corners.Count < 3)
+            return false;
+
+        double nx = 0, ny = 0, nz = 0;
+        for (int i = 0; i < corners.Count; i++)
+        {
+            Vector3 a = positions[corners[i].V];
+            Vector3 b = positions[corners[(i + 1) % corners.Count].V];
+            nx += (a.Y - b.Y) * (a.Z + b.Z);
+            ny += (a.Z - b.Z) * (a.X + b.X);
+            nz += (a.X - b.X) * (a.Y + b.Y);
+        }
+
+        double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz);
+        if (Math.Max(ax, Math.Max(ay, az)) < 1e-12)
+            return false;
+
+        var projected = new Point[corners.Count];
+        for (int i = 0; i < corners.Count; i++)
+        {
+            Vector3 p = positions[corners[i].V];
+            projected[i] = ax >= ay && ax >= az
+                ? new Point(p.Y, p.Z)
+                : ay >= ax && ay >= az
+                    ? new Point(p.X, p.Z)
+                    : new Point(p.X, p.Y);
+        }
+
+        double minX = projected.Min(p => p.X), maxX = projected.Max(p => p.X);
+        double minY = projected.Min(p => p.Y), maxY = projected.Max(p => p.Y);
+        double span = Math.Max(maxX - minX, maxY - minY);
+        if (!double.IsFinite(span) || span <= 0)
+            return false;
+
+        double areaEpsilon = Math.Max(span * span * 1e-12, 1e-300);
+        double coordinateEpsilon = Math.Max(span * 1e-12, 1e-150);
+
+        for (int i = 0; i < projected.Length; i++)
+        {
+            Point a = projected[i], b = projected[(i + 1) % projected.Length];
+            if (Math.Abs(a.X - b.X) <= coordinateEpsilon &&
+                Math.Abs(a.Y - b.Y) <= coordinateEpsilon)
+                return false;
+        }
+
+        double signedAreaTwice = 0;
+        for (int i = 0; i < projected.Length; i++)
+        {
+            Point a = projected[i], b = projected[(i + 1) % projected.Length];
+            signedAreaTwice += a.X * b.Y - b.X * a.Y;
+        }
+
+        if (!double.IsFinite(signedAreaTwice) || Math.Abs(signedAreaTwice) <= areaEpsilon)
+            return false;
+
+        for (int i = 0; i < projected.Length; i++)
+        {
+            Point a = projected[i], b = projected[(i + 1) % projected.Length];
+            for (int j = i + 1; j < projected.Length; j++)
+            {
+                if (j == i || j == (i + 1) % projected.Length || (j + 1) % projected.Length == i)
+                    continue;
+
+                Point c = projected[j], d = projected[(j + 1) % projected.Length];
+                if (SegmentsIntersect(a, b, c, d, areaEpsilon, coordinateEpsilon))
+                    return false;
+            }
+        }
+
+        double orientation = Math.Sign(signedAreaTwice);
+        var remaining = Enumerable.Range(0, corners.Count).ToList();
+        int attempts = 0;
+        int maximumAttempts = corners.Count * corners.Count;
+
+        while (remaining.Count > 3 && attempts++ < maximumAttempts)
+        {
+            bool clipped = false;
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                int previous = remaining[(i - 1 + remaining.Count) % remaining.Count];
+                int current = remaining[i];
+                int next = remaining[(i + 1) % remaining.Count];
+                Point a = projected[previous], b = projected[current], c = projected[next];
+
+                if (orientation * Cross2D(a, b, c) <= areaEpsilon)
+                    continue;
+
+                bool containsOtherPoint = false;
+                foreach (int candidate in remaining)
+                {
+                    if (candidate == previous || candidate == current || candidate == next)
+                        continue;
+                    if (PointInTriangle(projected[candidate], a, b, c, orientation, areaEpsilon))
+                    {
+                        containsOtherPoint = true;
+                        break;
+                    }
+                }
+
+                if (containsOtherPoint)
+                    continue;
+
+                triangles.Add(new[] { corners[previous], corners[current], corners[next] });
+                remaining.RemoveAt(i);
+                clipped = true;
+                break;
+            }
+
+            if (!clipped)
+            {
+                triangles.Clear();
+                return false;
+            }
+        }
+
+        if (remaining.Count != 3)
+        {
+            triangles.Clear();
+            return false;
+        }
+
+        triangles.Add(new[] { corners[remaining[0]], corners[remaining[1]], corners[remaining[2]] });
+        return triangles.Count == corners.Count - 2;
+    }
+
+    private static double Cross2D(Point a, Point b, Point c) =>
+        (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+
+    private static bool SegmentsIntersect(
+        Point a, Point b, Point c, Point d,
+        double areaEpsilon, double coordinateEpsilon)
+    {
+        double abC = Cross2D(a, b, c), abD = Cross2D(a, b, d);
+        double cdA = Cross2D(c, d, a), cdB = Cross2D(c, d, b);
+        bool oppositeAB = (abC > areaEpsilon && abD < -areaEpsilon) ||
+                          (abC < -areaEpsilon && abD > areaEpsilon);
+        bool oppositeCD = (cdA > areaEpsilon && cdB < -areaEpsilon) ||
+                          (cdA < -areaEpsilon && cdB > areaEpsilon);
+        if (oppositeAB && oppositeCD)
+            return true;
+
+        return Math.Abs(abC) <= areaEpsilon && IsPointOnSegment(c, a, b, coordinateEpsilon) ||
+               Math.Abs(abD) <= areaEpsilon && IsPointOnSegment(d, a, b, coordinateEpsilon) ||
+               Math.Abs(cdA) <= areaEpsilon && IsPointOnSegment(a, c, d, coordinateEpsilon) ||
+               Math.Abs(cdB) <= areaEpsilon && IsPointOnSegment(b, c, d, coordinateEpsilon);
+    }
+
+    private static bool IsPointOnSegment(Point p, Point a, Point b, double epsilon) =>
+        p.X >= Math.Min(a.X, b.X) - epsilon && p.X <= Math.Max(a.X, b.X) + epsilon &&
+        p.Y >= Math.Min(a.Y, b.Y) - epsilon && p.Y <= Math.Max(a.Y, b.Y) + epsilon;
+
+    private static bool PointInTriangle(
+        Point p, Point a, Point b, Point c, double orientation, double epsilon) =>
+        orientation * Cross2D(a, b, p) >= -epsilon &&
+        orientation * Cross2D(b, c, p) >= -epsilon &&
+        orientation * Cross2D(c, a, p) >= -epsilon;
 
     private static bool HasReparsePointInPath(string path)
     {
