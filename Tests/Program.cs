@@ -1278,6 +1278,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
 
 
+    string ttGameFixture = Path.Combine(temp, "TTGamesFixture");
+    Directory.CreateDirectory(Path.Combine(ttGameFixture, "CHARS"));
+    Directory.CreateDirectory(Path.Combine(ttGameFixture, "LEVELS"));
+    File.WriteAllText(Path.Combine(ttGameFixture, "GAME.DAT"), "synthetic archive placeholder");
+    File.WriteAllText(Path.Combine(ttGameFixture, "CHARS", "BATMAN.GHG"), "synthetic model placeholder");
+    File.WriteAllText(Path.Combine(ttGameFixture, "LEVELS", "CITY.GSC"), "synthetic scene placeholder");
+    File.WriteAllText(Path.Combine(ttGameFixture, "LEVELS", "WORLD.TSH"), "synthetic texture sheet placeholder");
+    File.WriteAllText(Path.Combine(ttGameFixture, "LEVELS", "opaque.tex"), "unknown texture resource placeholder");
+    TtGamesGameAnalysisReport ttReport = await new TtGamesGameAnalyzer().AnalyzeAsync(ttGameFixture);
+    Check("TT Games scanner inventories DAT, GHG, GSC and TSH resource extensions",
+        ttReport.FilesScanned == 5 && ttReport.RecognizedFileCount == 4 &&
+        ttReport.RecognizedTypes.Select(item => item.Extension).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            .SetEquals(new[] { ".DAT", ".GHG", ".GSC", ".TSH" }));
+    Check("TT Games scanner retains unknown likely resource extensions for follow-up",
+        ttReport.UnknownLikelyGameFiles.Count == 1 &&
+        ttReport.UnknownLikelyGameFiles[0].EndsWith("opaque.tex", StringComparison.OrdinalIgnoreCase));
+    Check("TT Games profile catalog distinguishes Batman 3 DX9/DX11 and DC Super-Villains TFA",
+        TtGamesGameAnalyzer.KnownProfiles.Any(profile => profile.Id == "lb3-x360" && profile.EngineFamily == TtGamesEngineFamily.CinemaDx9) &&
+        TtGamesGameAnalyzer.KnownProfiles.Any(profile => profile.Id == "lb3-ps4" && profile.EngineFamily == TtGamesEngineFamily.CinemaDx11) &&
+        TtGamesGameAnalyzer.KnownProfiles.Any(profile => profile.Id == "ldcsv-ps4" && profile.EngineFamily == TtGamesEngineFamily.TfaDx11 && !profile.HasXbox360Release));
+    Check("TT Games inventory summary clearly disclaims archive parsing and platform compatibility",
+        TtGamesGameAnalyzer.BuildSummary(ttReport).Contains("does not parse/decrypt archives", StringComparison.Ordinal));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
