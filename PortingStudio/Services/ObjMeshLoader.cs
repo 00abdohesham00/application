@@ -1032,7 +1032,7 @@ public sealed class ObjMeshLoader
     {
         double range = maximum - minimum;
 
-        if (range < 0.0000001)
+        if (!double.IsFinite(range) || range <= 0)
             return 0.5;
 
         return Math.Clamp(
