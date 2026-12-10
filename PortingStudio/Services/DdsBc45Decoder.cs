@@ -86,8 +86,8 @@ public sealed class DdsBc45Decoder
             return;
         }
 
-        int s0 = Math.Max(-127, (sbyte)block[0]);
-        int s1 = Math.Max(-127, (sbyte)block[1]);
+        int s0 = Math.Max(-127, (int)(sbyte)block[0]);
+        int s1 = Math.Max(-127, (int)(sbyte)block[1]);
         Span<int> signedPalette = stackalloc int[8];
         signedPalette[0] = s0; signedPalette[1] = s1;
         if (s0 > s1)
