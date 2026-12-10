@@ -1,38 +1,41 @@
 # Build and test status — 10 December 2026
 
-## Commands attempted in this execution
+## Latest verified Windows CI
 
-- `dotnet build ./PortingStudio/PortingStudio.csproj` — **blocked / not executed** because `dotnet` is not installed in this execution environment (`dotnet: command not found`, exit code 127).
-- `dotnet run --project ./Tests/PortingStudio.RegressionTests.csproj -- ./DemoAssets/PortingStudioDemoGame` — **blocked / not executed** for the same reason.
-- WPF runtime/UI tests — unavailable in this Linux execution environment.
 
-## Changes in this continuation
+- Target: Windows runner, .NET 10 SDK.
+- WPF application build: **passed**.
+- Regression harness: **138 passed, 0 failed**.
+- Verified code commit: `d8fcd127dcec3d66fcb6301484094266de9712ac`.
+- The CI run validates compilation and the custom regression harness. It does not replace a local UI walkthrough or testing with the user's own game assets.
 
-- Added `PreparedAssetPackageBuilder`, which stages each selected OBJ using the existing `ObjPreparationService`, merges the prepared outputs, preserves source-relative paths, deduplicates byte-identical shared dependencies by SHA-256, rejects conflicting paths, refuses non-empty output folders, rejects source/output overlap and reparse-point files, preflights destinations, and rolls back files committed during a failed commit.
-- Added a **Build dependency-closed package** action to the Xbox 360 Compatibility Engine window. It prepares all selected OBJ models and their referenced MTL/texture dependencies, creates the existing SHA-256 manifest, and runs structural output revalidation.
-- Added seven package-builder regression assertions (selected model preparation, MTL/texture dependency closure, source preservation, non-empty output refusal, out-of-project model rejection, shared dependency deduplication and both model/dependency presence).
+## Latest Part A changes
 
-## Static checks actually performed
+- The OBJ importer, mesh repair service, topology analyzer and dependency-preparation pipeline now use validated projected ear-clipping for concave polygons. The preparation pipeline preserves each original face-corner token (including UV/normal references and negative-index notation) when emitting triangles.
+- Self-intersecting, duplicate-corner, degenerate or otherwise invalid polygons are skipped with warnings/comments rather than guessed into overlapping geometry.
+- The OBJ preparation pipeline enforces file-size, line-count, line-length, declaration-count, polygon-corner, material-library, warning-accumulation and dependency-size limits.
+- MTL diffuse texture references are constrained to the OBJ project directory, including reparse-point checks.
+- PSMB exporter material-name limits are aligned with the strict PSMB reader.
+- README, technical documentation and changelog were updated to match the implementation.
 
-- XML parsing: **7 XAML/MSBuild XML files parsed successfully**.
-- C# lexical delimiter/string/comment sanity: **36 `.cs` files passed**. This is not a C# compilation.
-- XAML event-handler cross-check: **43 XAML event handlers resolved** against the code-behind/partial-class source files.
-- Regression runner source: **84 `Check(...)` assertions are present**. This is a source count, not an execution result.
-- ZIP integrity: **passed** (`unzip -t`, no compressed-data errors).
-- Required project paths: **14/14 checked paths present**, including the WPF project, new package builder, compatibility window/code-behind, custom regression project/runner, demo OBJ, installer and handoff documents.
-- Archive contains 65 entries total.
+## Run locally on Windows
 
-## Regression results
-
-**No new regression test execution is claimed.** The user-provided previous Windows baseline of 82 passed / 0 failed applies to the user's local project state and cannot be independently verified from this environment. The supplied Advanced V2 archive documentation described 77 assertions in its runner; this updated source now contains 84 assertions after seven package-builder checks were added. This execution environment has no .NET SDK, so neither baseline nor new tests were run here.
-
-## Required Windows verification
-
-Run from the extracted project root in PowerShell:
+From the project root in PowerShell:
 
 ```powershell
-dotnet build .\PortingStudio\PortingStudio.csproj
-dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
+git pull --ff-only
+dotnet build .\PortingStudio\PortingStudio.csproj -c Release
+dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release
 ```
 
-Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler or test failures before treating this package as release-ready.
+The expected final test line for the currently verified code is:
+
+```
+RESULT: 138 passed, 0 failed
+```
+
+A local run is still required on the user's machine before relying on the WPF UI with personal project files.
+
+## Scope boundary
+
+PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GPU format. Part A currently supports OBJ geometry preparation, validation, repair, topology diagnostics, and PSMB export/read-back. Target-engine vertex declarations, proprietary resource packing, skeletons/skin weights, animation, LOD conventions, collision formats, shader/material runtime mapping, and actual console build/runtime verification remain outside the current implementation.
