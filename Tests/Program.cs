@@ -1168,6 +1168,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
 
+    string pbrCompatibilityRoot = Path.Combine(temp, "PbrCompatibility");
+    string pbrModels = Path.Combine(pbrCompatibilityRoot, "Models");
+    string pbrTextures = Path.Combine(pbrCompatibilityRoot, "Textures");
+    Directory.CreateDirectory(pbrModels);
+    Directory.CreateDirectory(pbrTextures);
+    foreach (string textureName in new[] { "specular.ppm", "roughness.ppm", "metallic.ppm" })
+        File.WriteAllText(Path.Combine(pbrTextures, textureName), "P3\n1 1\n255\n255 255 255\n");
+    string pbrMtl = Path.Combine(pbrModels, "pbr.mtl");
+    File.WriteAllText(pbrMtl,
+        "newmtl PbrMaterial\nNi 1.45\nTf 1 1 1\nsharpness 60\nPr 0.35\nPm 0.8\n" +
+        "map_Ns ../Textures/specular.ppm\nmap_Pr ../Textures/roughness.ppm\nmap_Pm ../Textures/metallic.ppm\n");
+    string pbrObj = Path.Combine(pbrModels, "pbr.obj");
+    File.WriteAllText(pbrObj,
+        "mtllib pbr.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl PbrMaterial\nf 1 2 3\n");
+    string pbrMaterialJson = Path.Combine(temp, "MaterialExport", "pbr.material.json");
+    MaterialConversionResult pbrMaterialExport = new MtlMaterialConversionService().Convert(
+        pbrMtl, pbrMaterialJson, pbrCompatibilityRoot);
+    string pbrMaterialText = File.ReadAllText(pbrMaterialJson);
+    ScanReport pbrScan = await new DirectoryAnalyzer().AnalyzeAsync(pbrCompatibilityRoot);
+    CompatibilityReport pbrCompatibility = new CompatibilityAnalyzer().Analyze(
+        pbrScan, CompatibilityProfile.BuiltIns[0]);
+    Check("PBR material conversion and compatibility analysis recognize extended texture maps",
+        pbrMaterialExport.TextureReferences == 3 &&
+        pbrMaterialText.Contains("\\"Property\\": \\"map_Ns\\"") &&
+        pbrCompatibility.MissingMaterialTextures == 0 &&
+        !pbrCompatibility.Issues.Any(i => i.Category is "Unverified MTL property" or "Unverified MTL texture property"));
+
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
     File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
