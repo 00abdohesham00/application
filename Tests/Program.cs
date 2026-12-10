@@ -205,7 +205,8 @@ try
         "f 1 2 3\nf 4 5 3\n");
     MeshRepairResult tinyDefaultToleranceRepair = new MeshRepairOptimizationService().Repair(
         tinyDefaultToleranceSource,
-        Path.Combine(project, "Models", "repair-tiny-default-tolerance-output.obj"));
+        Path.Combine(project, "Models", "repair-tiny-default-tolerance-output.obj"),
+        new MeshRepairOptions());
     Check("Mesh repair derives a non-zero default welding tolerance for tiny finite models",
         tinyDefaultToleranceRepair.DuplicateVerticesMerged == 1 &&
         tinyDefaultToleranceRepair.OutputTriangles == 2);
@@ -217,7 +218,8 @@ try
         "f 1 2 3\nf 4 5 3\n");
     MeshRepairResult hugeDefaultToleranceRepair = new MeshRepairOptimizationService().Repair(
         hugeDefaultToleranceSource,
-        Path.Combine(project, "Models", "repair-huge-default-tolerance-output.obj"));
+        Path.Combine(project, "Models", "repair-huge-default-tolerance-output.obj"),
+        new MeshRepairOptions());
     Check("Mesh repair derives a finite default welding tolerance for huge finite models",
         hugeDefaultToleranceRepair.DuplicateVerticesMerged == 1 &&
         hugeDefaultToleranceRepair.OutputTriangles == 2);
