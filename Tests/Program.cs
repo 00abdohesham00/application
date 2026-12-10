@@ -121,6 +121,16 @@ try
             double.IsFinite(normal.X) && double.IsFinite(normal.Y) && double.IsFinite(normal.Z) &&
             Math.Abs(normal.Z) > 0.99));
 
+    string homogeneousVertexObj = Path.Combine(project, "Models", "homogeneous-vertices.obj");
+    File.WriteAllText(homogeneousVertexObj,
+        "v 2 0 0 2\nv 0 2 0 1 0 0\nv 0 0 2 1 1 1\nf 1 2 3\n");
+    ObjMeshData homogeneousVertexMesh = new ObjMeshLoader().Load(homogeneousVertexObj);
+    Point3D[] homogeneousPositions = homogeneousVertexMesh.Parts.SelectMany(part => part.Mesh.Positions).ToArray();
+    Check("OBJ importer divides homogeneous xyz by w while preserving extended vertex-color xyz",
+        homogeneousPositions.Any(p => p.X == 1 && p.Y == 0 && p.Z == 0) &&
+        homogeneousPositions.Any(p => p.X == 0 && p.Y == 2 && p.Z == 0) &&
+        homogeneousPositions.Any(p => p.X == 0 && p.Y == 0 && p.Z == 2));
+
     string extremeNormalsObj = Path.Combine(project, "Models", "extreme-normals.obj");
     File.WriteAllText(extremeNormalsObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\n" +
