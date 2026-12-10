@@ -1,0 +1,85 @@
+namespace PortingStudio.Services;
+
+public sealed record ShaderFeatureItem(string Feature, string SourceEvidence, string TranslationStatus, string SuggestedFallback);
+public sealed record MaterialShaderAnalysisReport(
+    int MaterialsAnalyzed,
+    int MaterialsWithTransparency,
+    int MaterialsWithNormalMaps,
+    int MaterialsWithPbrProperties,
+    IReadOnlyList<ShaderFeatureItem> Features,
+    IReadOnlyList<string> BlockingUnknowns,
+    string PlatformNote);
+
+/// <summary>
+/// Describes shader/material features present in engine-neutral converted MTL data.
+/// It proposes translation work; it does not compile or emit Xbox 360 shaders.
+/// </summary>
+public sealed class MaterialShaderFeatureAnalyzer
+{
+    public MaterialShaderAnalysisReport Analyze(IEnumerable<ConvertedMaterialDescription> materials)
+    {
+        ArgumentNullException.ThrowIfNull(materials);
+        ConvertedMaterialDescription[] source = materials.ToArray();
+        if (source.Length > 100_000)
+            throw new InvalidDataException("Material analysis exceeds the 100,000-material limit.");
+
+        var features = new Dictionary<string, ShaderFeatureItem>(StringComparer.OrdinalIgnoreCase);
+        var unknowns = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        int transparent = 0, normalMaps = 0, pbr = 0;
+
+        foreach (ConvertedMaterialDescription material in source)
+        {
+            if (material is null) continue;
+            if (material.Opacity < 0.999) transparent++;
+            bool hasNormal = material.Textures.Any(t =>
+                IsTextureProperty(t.Property, "norm", "bump", "map_Bump"));
+            if (hasNormal) normalMaps++;
+            if (material.Roughness.HasValue || material.Metallic.HasValue) pbr++;
+
+            AddIf(material.Diffuse is not null, "Diffuse/albedo", "Kd color or map_Kd",
+                "Supported conceptually; bind the diffuse texture and preserve color.", "Use a basic diffuse texture/color stage.");
+            AddIf(material.Specular is not null || material.Shininess > 0 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ks", "map_Ns")),
+                "Specular highlight", "Ks, Ns, map_Ks or map_Ns",
+                "Requires a target shader equivalent and parameter remapping.", "Bake or approximate with a lower-cost specular term.");
+            AddIf(material.Emissive is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ke")),
+                "Emissive", "Ke or map_Ke",
+                "Requires a target emissive stage and lighting behavior decision.", "Preserve emissive color where supported; otherwise bake into albedo.");
+            AddIf(material.Opacity < 0.999 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_d")),
+                "Transparency/alpha test", "d, Tr or map_d",
+                "Requires an explicit blend/alpha-test policy and sorting review.", "Prefer alpha test for cutouts; use blending only where needed.");
+            AddIf(hasNormal, "Normal mapping", "norm, bump or map_Bump",
+                "Requires tangent basis generation, normal-map convention validation and target texture encoding.", "Bake lighting into diffuse or use vertex normals if tangent-space support is unavailable.");
+            AddIf(material.Roughness.HasValue || material.Metallic.HasValue ||
+                  material.Textures.Any(t => IsTextureProperty(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA")),
+                "PBR metallic/roughness", "Pr, Pm, map_Pr, map_Pm, map_ORM or map_RMA",
+                "No direct fixed-function equivalence is assumed; requires a deliberate legacy-shader approximation.", "Convert to calibrated diffuse/specular parameters using reference renders.");
+            AddIf(material.Textures.Any(t => IsTextureProperty(t.Property, "disp")),
+                "Displacement", "disp texture",
+                "Requires geometry tessellation/displacement support not established by this pipeline.", "Bake displacement into mesh geometry offline.");
+            AddIf(material.Textures.Any(t => IsTextureProperty(t.Property, "refl")),
+                "Reflection/environment", "refl texture",
+                "Requires an environment/reflection strategy and target shader support.", "Use a baked environment approximation or omit with review.");
+
+            foreach (string unsupported in material.UnsupportedProperties)
+                unknowns.Add($"Material '{material.Name}' has unsupported MTL property '{unsupported}'.");
+
+            foreach (MaterialTextureReference texture in material.Textures.Where(t => !t.Exists))
+                unknowns.Add($"Material '{material.Name}' references missing or unresolved texture '{texture.RelativePath}' ({texture.Property}).");
+        }
+
+        return new MaterialShaderAnalysisReport(
+            source.Length, transparent, normalMaps, pbr,
+            features.Values.OrderBy(x => x.Feature, StringComparer.OrdinalIgnoreCase).ToArray(),
+            unknowns.ToArray(),
+            "Feature inventory only. No Xbox 360 shader bytecode is generated, compiled or validated; each feature needs target-runtime evidence and visual comparison.");
+
+        void AddIf(bool condition, string feature, string evidence, string status, string fallback)
+        {
+            if (condition && !features.ContainsKey(feature))
+                features.Add(feature, new ShaderFeatureItem(feature, evidence, status, fallback));
+        }
+    }
+
+    private static bool IsTextureProperty(string property, params string[] names) =>
+        names.Any(name => property.Equals(name, StringComparison.OrdinalIgnoreCase));
+}
