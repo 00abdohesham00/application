@@ -76,6 +76,23 @@ try
         concaveGeometry.TriangleIndices.Count == 18 &&
         Math.Abs(concaveTriangleArea - 7.0) < 0.000001);
 
+    ObjPreparationResult concavePreparation = await new ObjPreparationService().PrepareAsync(
+        concaveObj, project, Path.Combine(temp, "ConcavePrepared"));
+    ObjMeshData preparedConcaveMesh = new ObjMeshLoader().Load(concavePreparation.Output);
+    MeshGeometry3D preparedConcaveGeometry = preparedConcaveMesh.Parts[0].Mesh;
+    double preparedConcaveArea = 0;
+    for (int i = 0; i < preparedConcaveGeometry.TriangleIndices.Count; i += 3)
+    {
+        Point3D a = preparedConcaveGeometry.Positions[preparedConcaveGeometry.TriangleIndices[i]];
+        Point3D b = preparedConcaveGeometry.Positions[preparedConcaveGeometry.TriangleIndices[i + 1]];
+        Point3D d = preparedConcaveGeometry.Positions[preparedConcaveGeometry.TriangleIndices[i + 2]];
+        preparedConcaveArea += Math.Abs(Vector3D.CrossProduct(b - a, d - a).Z) / 2.0;
+    }
+    Check("OBJ preparation uses ear clipping for concave polygons without filling the notch",
+        concavePreparation.TrianglesWritten == 6 &&
+        preparedConcaveGeometry.TriangleIndices.Count == 18 &&
+        Math.Abs(preparedConcaveArea - 7.0) < 0.000001);
+
     string tinyConcaveObj = Path.Combine(project, "Models", "concave-tiny.obj");
     File.WriteAllText(tinyConcaveObj,
         "v 0 0 0\nv 3e-7 0 0\nv 3e-7 1e-7 0\nv 1e-7 1e-7 0\n" +
