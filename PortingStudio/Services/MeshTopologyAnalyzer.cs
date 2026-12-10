@@ -115,6 +115,7 @@ public sealed class MeshTopologyAnalyzer
         var duplicateFaces = new HashSet<string>(StringComparer.Ordinal);
         int duplicateFaceCount = 0;
         var zeroLengthEdges = new HashSet<(int A, int B)>();
+        var componentParent = new Dictionary<int, int>();
 
         // Inspect original face boundaries as well as generated triangles. A
         // degenerate face may be rejected by the render loader, but its repeated
@@ -181,6 +182,11 @@ public sealed class MeshTopologyAnalyzer
             AddEdge(triangle.A, triangle.B);
             AddEdge(triangle.B, triangle.C);
             AddEdge(triangle.C, triangle.A);
+            AddComponentVertex(triangle.A);
+            AddComponentVertex(triangle.B);
+            AddComponentVertex(triangle.C);
+            UnionComponents(triangle.A, triangle.B);
+            UnionComponents(triangle.B, triangle.C);
 
             int[] sorted = { triangle.A, triangle.B, triangle.C };
             Array.Sort(sorted);
@@ -221,9 +227,13 @@ public sealed class MeshTopologyAnalyzer
             "Vertices not referenced by any valid triangle.");
 
         int zeroLengthEdgeCount = zeroLengthEdges.Count;
+        int connectedComponentCount = componentParent.Keys.Count(index => FindComponent(index) == index);
 
         AddIssue(zeroLengthEdgeCount, "Zero-length triangle edges", "Error",
             "Unique triangle edges whose endpoints occupy the same position.");
+
+        AddIssue(Math.Max(0, connectedComponentCount - 1), "Disconnected mesh components", "Warning",
+            "The triangle mesh contains multiple components that do not share vertices. This may be intentional for a multi-part model; inspect before merging or culling parts.");
 
         return new MeshTopologyResult(
             vertices.Count,
@@ -233,7 +243,38 @@ public sealed class MeshTopologyAnalyzer
             duplicateFaceCount,
             isolatedVertices,
             zeroLengthEdgeCount,
-            issues);
+            issues,
+            connectedComponentCount);
+
+        void AddComponentVertex(int vertex)
+        {
+            if (!componentParent.ContainsKey(vertex))
+                componentParent.Add(vertex, vertex);
+        }
+
+        int FindComponent(int vertex)
+        {
+            int root = vertex;
+            while (componentParent[root] != root)
+                root = componentParent[root];
+
+            while (componentParent[vertex] != vertex)
+            {
+                int next = componentParent[vertex];
+                componentParent[vertex] = root;
+                vertex = next;
+            }
+
+            return root;
+        }
+
+        void UnionComponents(int first, int second)
+        {
+            int firstRoot = FindComponent(first);
+            int secondRoot = FindComponent(second);
+            if (firstRoot != secondRoot)
+                componentParent[secondRoot] = firstRoot;
+        }
 
         void AddEdge(int first, int second)
         {
@@ -283,5 +324,6 @@ public sealed record MeshTopologyResult(
     int DuplicateFaceCount,
     int IsolatedVertexCount,
     int ZeroLengthEdgeCount,
-    IReadOnlyList<MeshTopologyIssue> Issues);
+    IReadOnlyList<MeshTopologyIssue> Issues,
+    int ConnectedComponentCount = 0);
 
