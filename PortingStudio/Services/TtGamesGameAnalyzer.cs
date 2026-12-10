@@ -25,7 +25,8 @@ public sealed record TtGamesDatArchiveCandidate(
     long SizeBytes,
     string HeaderHex,
     bool HasSameNameHdrCompanion,
-    string Assessment,\n    string StructuralAssessment = "Not inspected.");
+    string Assessment,
+    string StructuralAssessment = "Not inspected.");
 
 public sealed record TtGamesGameAnalysisReport(
     string RootPath,
@@ -244,7 +245,9 @@ public sealed class TtGamesGameAnalyzer
         text.AppendLine($"Unknown likely game resources: {report.UnknownLikelyGameFiles.Count:N0}");
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
-            text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");\n        foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)\n            text.AppendLine($"    Structure: {dat.StructuralAssessment}");
+            text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
+        foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
+            text.AppendLine($"    Structure: {dat.StructuralAssessment}");
         text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
         text.AppendLine();
         text.AppendLine("IMPORTANT: DAT/HDR inspection is bounded metadata triage only. It does not parse/decrypt archive payloads, prove a game identity, or establish platform compatibility.");
