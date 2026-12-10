@@ -1528,6 +1528,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS inspector does not claim Xenos-native texture compatibility",
         ddsReport.CompatibilityAssessment.Contains("not validated", StringComparison.OrdinalIgnoreCase));
 
+    byte[] legacyCubeDds = new byte[128 + 144];
+    ddsBytes.AsSpan(0, 128).CopyTo(legacyCubeDds);
+    BinaryPrimitives.WriteUInt32LittleEndian(legacyCubeDds.AsSpan(112, 4), 0x0000fe00);
+    string legacyCubePath = Path.Combine(project, "Textures", "legacy-cube.dds");
+    File.WriteAllBytes(legacyCubePath, legacyCubeDds);
+    DdsTextureInspectionReport legacyCubeReport = new DdsTextureInspector().Inspect(legacyCubePath);
+    Check("DDS legacy cube maps estimate all six declared faces",
+        legacyCubeReport.IsCubeMap && legacyCubeReport.EstimatedPayloadBytes == 144);
+
+    byte[] partialLegacyCubeDds = new byte[128 + 24];
+    ddsBytes.AsSpan(0, 128).CopyTo(partialLegacyCubeDds);
+    BinaryPrimitives.WriteUInt32LittleEndian(partialLegacyCubeDds.AsSpan(112, 4), 0x00000600);
+    string partialLegacyCubePath = Path.Combine(project, "Textures", "partial-legacy-cube.dds");
+    File.WriteAllBytes(partialLegacyCubePath, partialLegacyCubeDds);
+    DdsTextureInspectionReport partialLegacyCubeReport = new DdsTextureInspector().Inspect(partialLegacyCubePath);
+    Check("DDS legacy partial cube maps count declared faces and emit a warning",
+        partialLegacyCubeReport.IsCubeMap && partialLegacyCubeReport.EstimatedPayloadBytes == 24 &&
+        partialLegacyCubeReport.Warnings.Any(w => w.Contains("only 1 of 6 faces", StringComparison.Ordinal)));
+
     string truncatedDds = Path.Combine(project, "Textures", "truncated.dds");
     File.WriteAllBytes(truncatedDds, ddsBytes[..80]);
     bool truncatedDdsRejected = false;
