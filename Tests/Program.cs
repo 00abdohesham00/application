@@ -534,6 +534,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         coincidentDisconnectedTopology.TriangleCount == 2 &&
         coincidentDisconnectedTopology.ConnectedComponentCount == 2);
 
+    string materialSplitConnectedObj = Path.Combine(project, "Models", "topology-material-split-connected.obj");
+    File.WriteAllText(materialSplitConnectedObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nusemtl Upper\nf 1 2 3\nusemtl Lower\nf 2 1 4\n");
+    ObjMeshData materialSplitData = new ObjMeshLoader().Load(materialSplitConnectedObj);
+    MeshTopologyResult materialSplitTopology =
+        new MeshTopologyAnalyzer().Analyze(materialSplitConnectedObj);
+    Check("Topology joins faces that share original OBJ indices across material submeshes",
+        materialSplitData.Parts.Count == 2 &&
+        materialSplitData.Parts.All(part => part.SourcePositionIndices?.Count == part.Mesh.Positions.Count) &&
+        materialSplitTopology.ConnectedComponentCount == 1);
+
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
