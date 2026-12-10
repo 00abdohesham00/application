@@ -47,7 +47,8 @@ public partial class MeshRepairWindow : Window
                 RemoveDegenerateTriangles: RemoveDegenerateCheck.IsChecked == true,
                 RepairFaceWinding: RepairWindingCheck.IsChecked == true,
                 TriangulatePolygons: TriangulateCheck.IsChecked == true,
-                QualityPercent: MergeDuplicatesCheck.IsChecked == true ? (int)QualitySlider.Value : 100);
+                QualityPercent: MergeDuplicatesCheck.IsChecked == true ? (int)QualitySlider.Value : 100,
+                PreserveBoundariesAndSharpEdges: PreserveFeaturesCheck.IsChecked == true);
             MeshRepairResult r = await _service.RepairAsync(_source, output, options);
             ResultText.Text = $"SOURCE: {_source}\nOUTPUT: {r.OutputPath}\n\nVERTICES\nBefore: {r.InputVertices:N0}\nAfter:  {r.OutputVertices:N0}\nMerged: {r.DuplicateVerticesMerged:N0}\nUnused removed: {r.UnusedVerticesRemoved:N0}\nReduction: {r.VertexReductionPercent:0.##}%\n\nTRIANGLES\nBefore: {r.InputTriangles:N0}\nAfter:  {r.OutputTriangles:N0}\nDegenerate removed: {r.DegenerateTrianglesRemoved:N0}\nReduction: {r.TriangleReductionPercent:0.##}%\nFaces reoriented: {r.FacesReoriented:N0}\nInvalid faces commented: {r.InvalidFacesPreservedAsComments:N0}\n\nWARNINGS\n{(r.Warnings.Count == 0 ? "None" : string.Join("\n• ", r.Warnings))}\n\nThe OBJ was written to a new file. UV and normal declarations and material/group/object directives are retained. Material/texture dependency copying is not performed by this operation; keep the source dependencies alongside the output or use the separate preparation pipeline.";
             StatusText.Text = "Completed. Review output before using it in a target build.";
