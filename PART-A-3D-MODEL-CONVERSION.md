@@ -74,3 +74,5 @@ Polygon projection no longer uses a fixed world-unit normal threshold. The impor
 
 
 The OBJ loader accepts finite, non-zero triangles without a fixed world-unit normal threshold, preserving valid small-scale geometry.
+
+Explicit source normals are normalized with component scaling rather than a direct vector-length calculation, preventing overflow for extremely large finite normals and underflow for extremely small non-zero normals.
