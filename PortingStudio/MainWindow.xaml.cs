@@ -2353,7 +2353,7 @@ public partial class MainWindow : Window
                     await Task.Run(() => _ppmInspector.Inspect(fullPath));
                 input = new TextureStorageEstimateInput(
                     Path.GetFileName(fullPath), ppm.Width, ppm.Height, 1,
-                    TextureStorageFormat.Rgba8);
+                    TextureStorageFormat.Rgb8);
             }
 
             TextureStorageEstimate estimate =
