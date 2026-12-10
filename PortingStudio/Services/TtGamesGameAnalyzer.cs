@@ -20,6 +20,13 @@ public sealed record TtGamesGameProfile(
 
 public sealed record TtGamesFileTypeCount(string Extension, int Count, long TotalBytes, string Purpose);
 
+public sealed record TtGamesDatArchiveCandidate(
+    string RelativePath,
+    long SizeBytes,
+    string HeaderHex,
+    bool HasSameNameHdrCompanion,
+    string Assessment);
+
 public sealed record TtGamesGameAnalysisReport(
     string RootPath,
     int FilesScanned,
@@ -27,7 +34,7 @@ public sealed record TtGamesGameAnalysisReport(
     IReadOnlyList<TtGamesFileTypeCount> RecognizedTypes,
     IReadOnlyList<string> UnknownLikelyGameFiles,
     IReadOnlyList<string> Warnings,
-    IReadOnlyList<TtGamesGameProfile> CandidateProfiles)
+    IReadOnlyList<TtGamesGameProfile> CandidateProfiles,\n    IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives)
 {
     public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
 }
@@ -35,7 +42,7 @@ public sealed record TtGamesGameAnalysisReport(
 public sealed class TtGamesGameAnalyzer
 {
     private const int MaximumFiles = 100_000;
-    private const long MaximumTotalBytes = 2L * 1024 * 1024 * 1024 * 1024;
+    private const long MaximumTotalBytes = 2L * 1024 * 1024 * 1024 * 1024;\n    private const int MaximumDatCandidates = 256;\n    private const int DatHeaderPreviewBytes = 32;
 
     private static readonly Dictionary<string, string> KnownExtensions =
         new(StringComparer.OrdinalIgnoreCase)
@@ -86,7 +93,7 @@ public sealed class TtGamesGameAnalyzer
 
         var counts = new Dictionary<string, (int Count, long Bytes)>(StringComparer.OrdinalIgnoreCase);
         var unknown = new List<string>();
-        var warnings = new List<string>();
+        var warnings = new List<string>();\n        var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
         var pending = new Stack<string>();
         pending.Push(root);
         int files = 0;
@@ -144,6 +151,14 @@ public sealed class TtGamesGameAnalyzer
                     throw new InvalidDataException("Game analysis stopped: total scanned file size exceeds 2 TiB.");
 
                 string extension = Path.GetExtension(entry);
+                if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (datPaths.Count < MaximumDatCandidates)
+                        datPaths.Add((entry, MakeRelative(root, entry), length));
+                    else if (datPaths.Count == MaximumDatCandidates)
+                        warnings.Add($"DAT candidate listing was capped at {MaximumDatCandidates} files.");
+                }
+
                 if (KnownExtensions.TryGetValue(extension, out string? purpose))
                 {
                     var current = counts.GetValueOrDefault(extension);
@@ -162,9 +177,38 @@ public sealed class TtGamesGameAnalyzer
                 pair.Key.ToUpperInvariant(), pair.Value.Count, pair.Value.Bytes, KnownExtensions[pair.Key]))
             .ToArray();
 
+        var datCandidates = new List<TtGamesDatArchiveCandidate>(datPaths.Count);
+        foreach (var dat in datPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            byte[] header = new byte[DatHeaderPreviewBytes];
+            int bytesRead = 0;
+            try
+            {
+                await using var stream = new FileStream(
+                    dat.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    bufferSize: DatHeaderPreviewBytes, options: FileOptions.Asynchronous | FileOptions.SequentialScan);
+                bytesRead = await stream.ReadAsync(header.AsMemory(), cancellationToken);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                warnings.Add($"Could not preview DAT header for '{dat.RelativePath}': {ex.Message}");
+            }
+
+            string headerHex = Convert.ToHexString(header.AsSpan(0, bytesRead));
+            string hdrPath = Path.ChangeExtension(dat.FullPath, ".hdr");
+            bool hasHdr = File.Exists(hdrPath) && (File.GetAttributes(hdrPath) & FileAttributes.ReparsePoint) == 0;
+            datCandidates.Add(new TtGamesDatArchiveCandidate(
+                dat.RelativePath,
+                dat.Length,
+                headerHex,
+                hasHdr,
+                "Candidate only: header bytes and companion presence are recorded for later format-specific validation; archive structure is not parsed."));
+        }
+
         return new TtGamesGameAnalysisReport(
             root, files, totalBytes, recognized, unknown.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
-            warnings, KnownProfiles);
+            warnings, KnownProfiles, datCandidates);
     }
 
     public static string BuildSummary(TtGamesGameAnalysisReport report)
@@ -181,6 +225,9 @@ public sealed class TtGamesGameAnalyzer
             text.AppendLine($"  {item.Extension}: {item.Count:N0} file(s), {FormatBytes(item.TotalBytes)} — {item.Purpose}");
         text.AppendLine();
         text.AppendLine($"Unknown likely game resources: {report.UnknownLikelyGameFiles.Count:N0}");
+        text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
+        foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
+            text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
         text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
         text.AppendLine();
         text.AppendLine("IMPORTANT: This is extension-based inventory only. It does not parse/decrypt archives, prove a game identity, or establish platform compatibility.");
