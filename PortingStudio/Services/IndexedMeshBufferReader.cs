@@ -79,6 +79,13 @@ public sealed class IndexedMeshBufferReader
                 if (totalVertices > 10_000_000 || totalIndices > 60_000_000)
                     throw new InvalidDataException("The PSMB file exceeds the total geometry safety limits.");
 
+                // Check the complete fixed-size payload before allocating arrays.
+                // A tiny truncated file must not be able to trigger large allocations
+                // merely by declaring maximum vertex/index counts in its header.
+                long requiredPayloadBytes = checked((long)vertexCount * 32 + (long)indexCount * 2);
+                if (requiredPayloadBytes > stream.Length - stream.Position)
+                    throw new InvalidDataException("A PSMB submesh payload is truncated or exceeds the remaining file length.");
+
                 var vertices = new IndexedMeshVertex[vertexCount];
                 for (int i = 0; i < vertexCount; i++)
                 {
