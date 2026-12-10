@@ -1294,21 +1294,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string turbulenceMtl = Path.Combine(project, "Models", "material-turbulence.mtl");
     File.WriteAllText(turbulenceMtl,
         "newmtl TurbulenceMaterial\n" +
-        "map_Kd -halo -turb 0.1 0.2 0.3 \"../Textures/tiny # diffuse.ppm\"\n");
+        "map_Kd -t 0.1 0.2 0.3 \"../Textures/tiny # diffuse.ppm\"\n");
     string turbulenceManifest = Path.Combine(project, "material-turbulence.json");
     MaterialConversionResult turbulenceConversion = new MtlMaterialConversionService().Convert(turbulenceMtl, turbulenceManifest, project);
     string incompleteTurbulenceMtl = Path.Combine(project, "Models", "material-incomplete-turbulence.mtl");
     File.WriteAllText(incompleteTurbulenceMtl,
         "newmtl IncompleteTurbulence\n" +
-        "map_Kd -turb 0.1 0.2 \"../Textures/tiny # diffuse.ppm\"\n");
+        "map_Kd -t 0.1 0.2 \"../Textures/tiny # diffuse.ppm\"\n");
     string incompleteTurbulenceManifest = Path.Combine(project, "material-incomplete-turbulence.json");
     MaterialConversionResult incompleteTurbulenceConversion = new MtlMaterialConversionService().Convert(
         incompleteTurbulenceMtl, incompleteTurbulenceManifest, project);
-    Check("MTL texture parser rejects incomplete three-component turbulence options rather than misreading the filename",
+    Check("MTL texture parser rejects incomplete three-component -t turbulence options rather than misreading the filename",
         incompleteTurbulenceConversion.TextureReferences == 0 &&
         incompleteTurbulenceConversion.Warnings.Any(w => w.Contains("empty texture reference", StringComparison.OrdinalIgnoreCase)));
 
-    Check("MTL texture parsing consumes zero-argument -halo and three-component -turb options",
+    Check("MTL texture parsing consumes three-component -t turbulence options",
         turbulenceConversion.TextureReferences == 1 &&
         turbulenceConversion.MaterialDescriptions![0].Textures[0].RelativePath == "../Textures/tiny # diffuse.ppm" &&
         turbulenceConversion.MaterialDescriptions[0].Textures[0].Exists);
