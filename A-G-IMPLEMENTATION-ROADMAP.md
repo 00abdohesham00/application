@@ -453,4 +453,4 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Extended homogeneous-weight normalization to the Wavefront-compatible form that appends RGB vertex colors after `w`, while keeping plain xyz+RGB(A) records unchanged.
 - Kept the interpretation consistent across OBJ import, mesh repair, topology diagnostics and mesh-quality analysis.
-- Added importer, repair, topology and quality regression coverage using weighted RGB vertex records. Windows CI verification is pending.
+- Added importer, repair, topology and quality regression coverage using weighted RGB vertex records. Windows .NET 10 CI passed at commit `37c4b14a`: WPF Release build succeeded and **324 regression checks passed, 0 failed** (run [48660463561](https://github.com/00abdohesham00/application/actions/runs/48660463561)).
