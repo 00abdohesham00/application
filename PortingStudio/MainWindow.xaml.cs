@@ -1863,7 +1863,7 @@ public partial class MainWindow : Window
             Title = "Select texture files to convert",
             InitialDirectory = _selectedPath,
             Multiselect = true,
-            Filter = "Supported textures|*.ppm;*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff|All files|*.*"
+            Filter = "Supported textures|*.ppm;*.dds;*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff|All files|*.*"
         };
 
         if (picker.ShowDialog(this) != true || picker.FileNames.Length == 0)
