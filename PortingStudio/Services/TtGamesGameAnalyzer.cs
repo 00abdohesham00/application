@@ -1,0 +1,220 @@
+using System.Security;
+using System.Text;
+
+namespace PortingStudio.Services;
+
+public enum TtGamesEngineFamily
+{
+    CinemaDx9,
+    CinemaDx11,
+    TfaDx11
+}
+
+public sealed record TtGamesGameProfile(
+    string Id,
+    string DisplayName,
+    string Platform,
+    TtGamesEngineFamily EngineFamily,
+    string ConfidenceNote,
+    bool HasXbox360Release);
+
+public sealed record TtGamesFileTypeCount(string Extension, int Count, long TotalBytes, string Purpose);
+
+public sealed record TtGamesGameAnalysisReport(
+    string RootPath,
+    int FilesScanned,
+    long TotalBytes,
+    IReadOnlyList<TtGamesFileTypeCount> RecognizedTypes,
+    IReadOnlyList<string> UnknownLikelyGameFiles,
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<TtGamesGameProfile> CandidateProfiles)
+{
+    public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
+}
+
+public sealed class TtGamesGameAnalyzer
+{
+    private const int MaximumFiles = 100_000;
+    private const long MaximumTotalBytes = 2L * 1024 * 1024 * 1024 * 1024;
+
+    private static readonly Dictionary<string, string> KnownExtensions =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            [".dat"] = "TT Games game archive (layout varies by title/platform)",
+            [".hdr"] = "Archive index/header companion used by some later titles",
+            [".ghg"] = "Model/character resource (game-specific layout)",
+            [".gsc"] = "Scene/model resource (game-specific layout)",
+            [".tsh"] = "Texture sheet/container",
+            [".dds"] = "DirectDraw Surface texture",
+            [".cd"] = "Binary character definition/reference",
+            [".apj"] = "Binary character list/reference",
+            [".an4"] = "Animation resource (layout varies)",
+            [".cu3"] = "Cutscene resource (layout varies)",
+            [".adp"] = "ADPCM audio resource",
+            [".cbx"] = "Compressed voice/audio resource",
+            [".wav"] = "Wave audio",
+            [".ogg"] = "Ogg audio",
+            [".mp3"] = "MP3 audio",
+            [".scp"] = "Script/configuration resource",
+            [".giz"] = "Gizmo/interactive level object resource",
+            [".fnt"] = "Font resource",
+            [".ft2"] = "Font/texture resource"
+        };
+
+    public static IReadOnlyList<TtGamesGameProfile> KnownProfiles { get; } =
+        Array.AsReadOnly(new[]
+        {
+            new TtGamesGameProfile("lb3-x360", "LEGO Batman 3: Beyond Gotham", "Xbox 360", TtGamesEngineFamily.CinemaDx9,
+                "Known Xbox 360 release; Cinema DX9 family. Profile is a research target, not a confirmed binary-format match.", true),
+            new TtGamesGameProfile("lb3-ps4", "LEGO Batman 3: Beyond Gotham", "PlayStation 4", TtGamesEngineFamily.CinemaDx11,
+                "Known PS4 release; Cinema DX11 family. Do not assume its archives match the Xbox 360 build.", true),
+            new TtGamesGameProfile("ldcsv-ps4", "LEGO DC Super-Villains", "PlayStation 4", TtGamesEngineFamily.TfaDx11,
+                "Known PS4 release; TFA DX11 family. No Xbox 360 release is listed in the researched platform matrix.", false)
+        });
+
+    public async Task<TtGamesGameAnalysisReport> AnalyzeAsync(
+        string rootPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(rootPath))
+            throw new ArgumentException("A game folder is required.", nameof(rootPath));
+
+        string root = Path.GetFullPath(rootPath);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException($"Game folder does not exist: {root}");
+        RejectReparsePoint(root);
+
+        var counts = new Dictionary<string, (int Count, long Bytes)>(StringComparer.OrdinalIgnoreCase);
+        var unknown = new List<string>();
+        var warnings = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(root);
+        int files = 0;
+        long totalBytes = 0;
+
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            IEnumerable<string> entries;
+            try { entries = Directory.EnumerateFileSystemEntries(directory).ToArray(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                warnings.Add($"Could not inspect '{MakeRelative(root, directory)}': {ex.Message}");
+                continue;
+            }
+
+            foreach (string entry in entries)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FileAttributes attributes;
+                try { attributes = File.GetAttributes(entry); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+                {
+                    warnings.Add($"Could not read attributes for '{MakeRelative(root, entry)}': {ex.Message}");
+                    continue;
+                }
+
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    warnings.Add($"Skipped reparse point: {MakeRelative(root, entry)}");
+                    continue;
+                }
+
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    pending.Push(entry);
+                    continue;
+                }
+
+                files++;
+                if (files > MaximumFiles)
+                    throw new InvalidDataException($"Game analysis stopped: file count exceeds the safety limit of {MaximumFiles:N0}.");
+
+                long length;
+                try { length = new FileInfo(entry).Length; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+                {
+                    warnings.Add($"Could not read file size for '{MakeRelative(root, entry)}': {ex.Message}");
+                    continue;
+                }
+
+                totalBytes = checked(totalBytes + length);
+                if (totalBytes > MaximumTotalBytes)
+                    throw new InvalidDataException("Game analysis stopped: total scanned file size exceeds 2 TiB.");
+
+                string extension = Path.GetExtension(entry);
+                if (KnownExtensions.TryGetValue(extension, out string? purpose))
+                {
+                    var current = counts.GetValueOrDefault(extension);
+                    counts[extension] = (current.Count + 1, checked(current.Bytes + length));
+                }
+                else if (LooksLikeGameResourcePath(entry))
+                {
+                    unknown.Add(MakeRelative(root, entry));
+                }
+            }
+        }
+
+        var recognized = counts
+            .OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(pair => new TtGamesFileTypeCount(
+                pair.Key.ToUpperInvariant(), pair.Value.Count, pair.Value.Bytes, KnownExtensions[pair.Key]))
+            .ToArray();
+
+        return new TtGamesGameAnalysisReport(
+            root, files, totalBytes, recognized, unknown.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
+            warnings, KnownProfiles);
+    }
+
+    public static string BuildSummary(TtGamesGameAnalysisReport report)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("TT GAMES RESOURCE ANALYSIS");
+        text.AppendLine($"Files scanned: {report.FilesScanned:N0}");
+        text.AppendLine($"Recognized resource files: {report.RecognizedFileCount:N0}");
+        text.AppendLine($"Total scanned size: {FormatBytes(report.TotalBytes)}");
+        text.AppendLine();
+        text.AppendLine("Recognized extensions:");
+        if (report.RecognizedTypes.Count == 0) text.AppendLine("  None detected.");
+        foreach (TtGamesFileTypeCount item in report.RecognizedTypes)
+            text.AppendLine($"  {item.Extension}: {item.Count:N0} file(s), {FormatBytes(item.TotalBytes)} — {item.Purpose}");
+        text.AppendLine();
+        text.AppendLine($"Unknown likely game resources: {report.UnknownLikelyGameFiles.Count:N0}");
+        text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
+        text.AppendLine();
+        text.AppendLine("IMPORTANT: This is extension-based inventory only. It does not parse/decrypt archives, prove a game identity, or establish platform compatibility.");
+        return text.ToString();
+    }
+
+    private static bool LooksLikeGameResourcePath(string path)
+    {
+        string extension = Path.GetExtension(path);
+        return extension.Length > 1 &&
+               (extension.Equals(".bin", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".dat", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".pak", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".fpk", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".pac", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".tex", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".cmo", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string MakeRelative(string root, string path) =>
+        Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '/');
+
+    private static void RejectReparsePoint(string path)
+    {
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("The selected game folder is a reparse point.");
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        int unit = 0;
+        while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        return $"{value:0.##} {units[unit]}";
+    }
+}
