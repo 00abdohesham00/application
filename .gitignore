@@ -1,0 +1,17 @@
+# .NET build output
+**/bin/
+**/obj/
+.vs/
+.vscode/
+*.user
+*.suo
+
+# IDE / OS noise
+.DS_Store
+Thumbs.db
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+secrets/
