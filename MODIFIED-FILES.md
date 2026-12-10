@@ -97,3 +97,12 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/MainWindow.xaml.cs` — added post-package compatibility analysis and included JSON/HTML validation reports in the package before manifest generation and integrity verification.
 - Windows .NET 10 CI verified at `28933da6`: WPF Release build passed with 0 warnings; 165 regression checks passed.
+
+
+## MTL compatibility and prepared-package evidence
+
+- Modified PortingStudio/Services/CompatibilityAnalyzer.cs — aligned recognized MTL properties and texture maps with the engine-neutral material exporter.
+- Modified PortingStudio/Services/MtlMaterialConversionService.cs — added map_Ns texture-reference preservation.
+- Modified PortingStudio/MainWindow.xaml.cs — package output now includes JSON/HTML validation reports and a preparation-warning log before manifest hashing.
+- Modified Tests/Program.cs — added an integrated PBR material/dependency-analysis fixture.
+- Windows .NET 10 CI: 166 regression checks passed, 0 failed at f948b169, with 0 build warnings.
