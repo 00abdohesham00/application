@@ -220,3 +220,9 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — add tiny/huge coordinate tolerance regression fixtures.
 
 - Modified `Tests/Program.cs` — add tiny/huge model fixtures proving the default scale-relative welding tolerance remains active at extreme magnitudes.
+
+
+## MTL option and halo semantics hardening — 11 December 2026
+
+- Modified `PortingStudio/Services/ObjMaterialLoader.cs` — validate supported MTL map option arguments and retain `d -halo` independently from constant opacity.
+- Modified `Tests/Program.cs` — add malformed-option and halo-semantics regression tests in an isolated temporary material project.
