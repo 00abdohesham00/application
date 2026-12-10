@@ -133,10 +133,14 @@ public sealed class Ps4PkgHeaderInspector
             throw new InvalidDataException("PKG file/entry count exceeds the two-million-entry inspection limit.");
 
         ulong entryBytes = checked((ulong)entryCount * EntrySize);
+        bool entryTableStartsAfterHeader = entryCount == 0 || entryTableOffset >= HeaderSize;
         bool entryTableValid =
+            entryTableStartsAfterHeader &&
             entryTableOffset <= (ulong)info.Length &&
-            entryBytes <= (ulong)info.Length - entryTableOffset;
-        if (!entryTableValid)
+            entryBytes <= (ulong)info.Length - Math.Min(entryTableOffset, (ulong)info.Length);
+        if (!entryTableStartsAfterHeader)
+            warnings.Add("The declared entry table overlaps the fixed 0x5A0-byte PKG header.");
+        else if (!entryTableValid)
             warnings.Add("The declared entry table extends beyond the package file.");
 
         if (bodyOffset > (ulong)info.Length || bodySize > (ulong)info.Length - Math.Min(bodyOffset, (ulong)info.Length))
