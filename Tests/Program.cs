@@ -1589,6 +1589,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest, project);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
+    string duplicateMaterialMtl = Path.Combine(project, "Models", "duplicate-materials.mtl");
+    File.WriteAllText(duplicateMaterialMtl,
+        "newmtl DuplicateMaterial\nKd 1 0 0\n" +
+        "newmtl duplicatematerial\nKd 0 1 0\n");
+    string duplicateMaterialManifest = Path.Combine(temp, "MaterialExport", "duplicate-materials.json");
+    MaterialConversionResult duplicateMaterialConversion = new MtlMaterialConversionService().Convert(
+        duplicateMaterialMtl, duplicateMaterialManifest, project);
+    Check("MTL conversion warns on duplicate names and deterministically keeps the later definition",
+        duplicateMaterialConversion.Materials == 1 &&
+        duplicateMaterialConversion.Warnings.Any(w => w.Contains("declared more than once", StringComparison.OrdinalIgnoreCase)) &&
+        duplicateMaterialConversion.MaterialDescriptions![0].Name == "duplicatematerial" &&
+        duplicateMaterialConversion.MaterialDescriptions[0].Diffuse is { Length: 3 } duplicateDiffuse &&
+        duplicateDiffuse[0] == 0 && duplicateDiffuse[1] == 1 && duplicateDiffuse[2] == 0);
     Check("MTL conversion preserves optical density, transmission filter and sharpness", materialJson.Contains("\"OpticalDensity\": 1.45") && materialJson.Contains("\"TransmissionFilter\"") && materialJson.Contains("\"Sharpness\": 60"));
     Check("MTL conversion preserves PBR roughness and metallic values", materialJson.Contains("\"Roughness\": 0.35") && materialJson.Contains("\"Metallic\": 0.8"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 2 && materialJson.Contains("\"Property\": \"map_Pr\"") && materialJson.Contains("../Textures/tiny.ppm") && materialJson.Contains("\"Exists\": true"));
