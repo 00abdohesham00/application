@@ -93,3 +93,6 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 
 | CC4 -12/-11 physical record parsing | Corrected in source; CI pending | Matches public QuickBMS sequence: 64-bit byte offset, compressed size, packed-size field; 16-byte record. Added two-record regression fixtures for both values. Community-derived interpretation; exact title/build samples still needed. |
+
+
+| Non-manifold mesh topology validation | Implemented in source; CI pending | Separately counts edges shared by more than two faces, includes per-asset and aggregate report fields, and emits a warning. Regression checks cover a three-face shared edge and report integration. No automatic geometry changes. |
