@@ -6,12 +6,12 @@ The Windows path supplied in the request (`C:\Users\Bob\Documents\PortingStudio_
 
 The archive includes README, CHANGELOG, developer handoff, requirements coverage and build-status documents. No separate SRS, proposal or standalone architecture document was present in the archive. The requirements coverage document was used as the requirements cross-reference.
 
-The user-reported local baseline is 82 passed / 0 failed. The uploaded archive's README/build-status described 77 regression assertions in its source runner. The updated source now contains 84 assertions after seven package-builder assertions were added. This discrepancy means the uploaded archive may not be byte-for-byte identical to the user's latest local working tree.
+The Windows .NET 10 GitHub Actions workflow now builds the WPF project and runs the current regression harness successfully: **138 passed, 0 failed** (verified code commit `d8fcd127dcec3d66fcb6301484094266de9712ac`). This CI result is distinct from a local run against the user's own game assets.
 
 ## Implemented in this continuation
 
 - Added `PreparedAssetPackageBuilder` to orchestrate the existing OBJ preparation service across one or more selected OBJ files.
-- Each model is triangulated and its referenced MTL libraries and texture-map dependencies are copied using the existing `ObjPreparationService` behavior.
+- Each model is triangulated with the shared projected ear-clipping implementation and its referenced MTL libraries and texture-map dependencies are copied using the hardened `ObjPreparationService`.
 - Prepared outputs are merged while preserving paths relative to the source project.
 - Byte-identical shared dependencies at the same relative path are deduplicated by SHA-256. A same-path/different-content collision stops the operation instead of overwriting.
 - The builder rejects source/output overlap, models outside the selected project root, symbolic-link/reparse-point model and package roots, and non-empty output directories.
@@ -100,6 +100,6 @@ No successful build or regression execution is claimed for this continuation.
    dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
    ```
 
-3. Confirm the final regression summary is `RESULT: 84 passed, 0 failed` (or share the actual output if it differs). Do not assume that result before execution.
+3. Run the Windows build and regression harness after pulling the latest branch; the latest verified CI summary is `RESULT: 138 passed, 0 failed`.
 4. Open the WPF application, open the Xbox 360 Compatibility Engine, select multiple OBJ models with Ctrl/Shift, and test **Build dependency-closed package** into a new empty output folder.
 5. If the user's local project has changes newer than the uploaded Advanced V2 archive, upload that latest ZIP before merging further work. This continuation is based on the uploaded archive, not direct access to the user's C: drive.
