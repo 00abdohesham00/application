@@ -142,13 +142,14 @@ try
             .Append(Math.Sin(angle).ToString("R", System.Globalization.CultureInfo.InvariantCulture))
             .Append(" 0\n");
     }
+    oversizedPolygonText.Append("f 1 2 3\\n");
     oversizedPolygonText.Append("f");
     for (int i = 1; i <= 257; i++) oversizedPolygonText.Append(' ').Append(i);
     oversizedPolygonText.Append('\n');
     File.WriteAllText(oversizedPolygonObj, oversizedPolygonText.ToString());
     ObjMeshData oversizedPolygonMesh = new ObjMeshLoader().Load(oversizedPolygonObj);
     Check("OBJ importer rejects polygons above the 256-corner triangulation safety limit",
-        oversizedPolygonMesh.Parts.Count == 0 &&
+        oversizedPolygonMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 3 &&
         oversizedPolygonMesh.Warnings.Any(warning => warning.Contains("number of vertices", StringComparison.OrdinalIgnoreCase)));
 
     MeshRepairResult oversizedPolygonRepair = new MeshRepairOptimizationService().Repair(
