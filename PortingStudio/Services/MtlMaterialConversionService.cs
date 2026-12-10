@@ -211,6 +211,7 @@ public sealed class MtlMaterialConversionService
             if (option is "-o" or "-s" or "-t" or "-turb")
             {
                 int consumed = 0;
+                int minimum = option == "-turb" ? 3 : 1;
                 while (index < arguments.Length && consumed < 3 &&
                        double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double component) &&
                        double.IsFinite(component))
@@ -218,7 +219,7 @@ public sealed class MtlMaterialConversionService
                     index++;
                     consumed++;
                 }
-                if (consumed == 0) return string.Empty;
+                if (consumed < minimum) return string.Empty;
                 continue;
             }
 
