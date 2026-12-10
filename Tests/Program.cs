@@ -37,7 +37,7 @@ try
     string traversalMtl = Path.Combine(project, "Models", "traversal.mtl");
     File.WriteAllText(traversalMtl, "newmtl Unsafe\nKd 1 1 1\nmap_Kd ../../outside-project.ppm\n");
     Dictionary<string, ObjMaterialDefinition> traversalMaterials =
-        new ObjMaterialLoader().Load(new[] { traversalMtl });
+        new ObjMaterialLoader().Load(new[] { traversalMtl }, project);
     Check("MTL loader rejects texture paths that escape the project directory",
         traversalMaterials.TryGetValue("Unsafe", out ObjMaterialDefinition? unsafeMaterial) &&
         unsafeMaterial.DiffuseTexturePath is null);
