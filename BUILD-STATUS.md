@@ -31,7 +31,7 @@ dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release
 The expected final test line for the currently verified code is:
 
 ```
-RESULT: 138 passed, 0 failed
+RESULT: 142 passed, 0 failed
 ```
 
 A local run is still required on the user's machine before relying on the WPF UI with personal project files.
