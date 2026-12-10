@@ -43,7 +43,7 @@ Winding propagation enforces local consistency across manifold triangle adjacenc
 
 ## Material conversion
 
-Select an MTL file and export an engine-neutral JSON manifest. Common ambient/diffuse/specular/emissive colors, opacity, halo-dissolve factors, shininess, illumination model, texture references and unknown properties are recorded. The OBJ material loader validates supported texture-map option arguments, rejects unknown switches and unterminated quoted paths, and keeps `d -halo` separate from constant opacity. Texture paths are resolved relative to the MTL file but must remain inside the scanned project root; traversal and reparse-point references are rejected. MTL input size, line count, line length and material count are bounded. Missing dependencies are warnings. No Xbox 360 shader bytecode, proprietary material format or GPU state object is generated.
+Select an MTL file and export an engine-neutral JSON manifest. Common ambient/diffuse/specular/emissive colors, opacity, halo-dissolve factors, shininess, illumination model, texture references and unknown properties are recorded. Duplicate material names are reported and the later definition replaces the earlier one. The OBJ material loader validates supported texture-map option arguments, rejects unknown switches and unterminated quoted paths, and keeps `d -halo` separate from constant opacity. Texture paths are resolved relative to the MTL file but must remain inside the scanned project root; traversal and reparse-point references are rejected. MTL input size, line count, line length and material count are bounded. Missing dependencies are warnings. No Xbox 360 shader bytecode, proprietary material format or GPU state object is generated.
 
 ## Texture conversion
 
