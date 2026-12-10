@@ -631,7 +631,7 @@ public sealed class ObjPreparationService
     private static void AddWarning(List<string> warnings, string message)
     {
         if (warnings.Count < MaxWarnings)
-            AddWarning(warnings, message);
+            warnings.Add(message);
     }
 
     private static bool Number(string value)
