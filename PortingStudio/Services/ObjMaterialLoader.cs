@@ -363,8 +363,13 @@ public sealed class ObjMaterialLoader
                 "-clamp" or
                 "-imfchan" or
                 "-type" => 1,
-                _ => 1
+                // Unknown switches cannot be safely skipped: doing so can
+                // mistake an option argument or the map itself for a filename.
+                _ => -1
             };
+
+            if (argumentsToSkip < 0)
+                return null;
 
             int skipped = 0;
 
