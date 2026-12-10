@@ -42,15 +42,18 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 
 - The main texture inspection toolbar action now accepts either PPM or DDS. PPM retains its pixel preview; DDS displays dimensions, format, mip count, DX10 array size, estimated payload, warnings and the explicit non-Xenos compatibility limitation.
 - DDS unknown payload sizes are displayed as unknown rather than a negative byte count.
-- Corrected CC4 physical file-table sizing to 16 bytes per record across the documented table variants. Added a one-record synthetic fixture.
+- Corrected CC4 physical file-table sizing to follow the documented TYPE_BOH variants: 16-byte records for types <= -13, 20-byte records for -12/-11, 12-byte records for -10, and 16-byte records for newer layouts. Synthetic fixtures cover the documented variants.
 - Embedded DAT metadata parsing is now constrained to the declared metadata region; a fixture verifies the inspector cannot consume trailing archive bytes as table data.
 - The parser remains metadata-only. It does not read archive payloads, decompress them, reconstruct names, or establish that a given PS4 title uses this exact layout.
 
 
 ### CC4 record-level inspection (latest increment)
 
-- The read-only inspector now walks each bounded 16-byte CC4 physical file record.
-- It interprets the documented version/type-dependent offset and size fields, counts records that appear packed, and checks each stored payload range against the companion DAT file length.
+- The read-only inspector now walks each bounded CC4 physical file record using the TYPE_BOH-specific record stride (12, 16 or 20 bytes).
+- It interprets the community-documented version/type-dependent offset, size and packed fields, counts records that appear compressed, and checks each stored payload range against the companion DAT file length.
 - Out-of-range payload references are surfaced as warnings. No payload bytes are read, extracted, decrypted or decompressed.
 - Synthetic regression fixtures cover a packed record with an out-of-range payload.
 - This is still a community-derived structural interpretation. Additional authorized samples from the specific target title/build are required before treating these fields as universally valid.
+
+
+- Research correction: the current QuickBMS script does not use a single fixed physical record width. The inspector and synthetic fixtures now distinguish the compact -10 layout and the wider -12/-11 layout rather than assuming all records are 16 bytes. This is a community-derived parser profile and remains subject to per-build validation.
