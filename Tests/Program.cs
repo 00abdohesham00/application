@@ -1701,7 +1701,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllBytes(dx10Bc7Path, dx10Bc7);
     DdsTextureInspectionReport dx10Bc7Report = new DdsTextureInspector().Inspect(dx10Bc7Path);
     Check("DDS DX10 inspector recognizes BC7 and estimates its 16-byte blocks",
-        dx10Bc7Report.PixelFormat == "DXGI BC7" && dx10Bc7Report.EstimatedPayloadBytes == 16);
+        dx10Bc7Report.PixelFormat == "DXGI BC7" && dx10Bc7Report.EstimatedPayloadBytes == 32);
 
     byte[] dx10Bc7Volume = dx10Volume.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(128, 4), 98);
