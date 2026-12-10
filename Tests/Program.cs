@@ -67,6 +67,19 @@ try
         concaveGeometry.TriangleIndices.Count == 18 &&
         Math.Abs(concaveTriangleArea - 7.0) < 0.000001);
 
+    string tinyConcaveObj = Path.Combine(project, "Models", "concave-tiny.obj");
+    File.WriteAllText(tinyConcaveObj,
+        "v 0 0 0\nv 3e-7 0 0\nv 3e-7 1e-7 0\nv 1e-7 1e-7 0\n" +
+        "v 1e-7 2e-7 0\nv 3e-7 2e-7 0\nv 3e-7 3e-7 0\nv 0 3e-7 0\n" +
+        "f 1 2 3 4 5 6 7 8\n");
+    ObjMeshData tinyConcaveMesh = new ObjMeshLoader().Load(tinyConcaveObj);
+    MeshRepairResult tinyConcaveRepair = await new MeshRepairOptimizationService().RepairAsync(
+        tinyConcaveObj, Path.Combine(temp, "MeshRepair", "concave-tiny-repaired.obj"));
+    Check("OBJ importer and repair triangulate tiny concave polygons without a fixed world-unit cutoff",
+        tinyConcaveMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 18 &&
+        tinyConcaveRepair.OutputTriangles == 6 &&
+        tinyConcaveRepair.InvalidFacesPreservedAsComments == 0);
+
     string malformedLoaderObj = Path.Combine(project, "Models", "malformed-face-corners.obj");
     File.WriteAllText(malformedLoaderObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n" +
