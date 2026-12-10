@@ -183,6 +183,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Topology detects boundary edges", boundaryTopology.BoundaryEdgeCount == 4);
     Check("Topology recognizes shared manifold edge", boundaryTopology.NonManifoldEdgeCount == 0);
 
+    string topologyPrecisionObj = Path.Combine(project, "Models", "topology-double-precision.obj");
+    File.WriteAllText(topologyPrecisionObj,
+        "v 1000000000000 1000000000000 0\nv 1000000000001 1000000000000 0\nv 1000000000000 1000000000001 0\nf 1 2 3\n");
+    MeshTopologyResult precisionTopology = new MeshTopologyAnalyzer().Analyze(topologyPrecisionObj);
+    Check("Topology preserves double-precision coordinates at large world offsets",
+        precisionTopology.VertexCount == 3 &&
+        precisionTopology.TriangleCount == 1 &&
+        precisionTopology.BoundaryEdgeCount == 3 &&
+        precisionTopology.ZeroLengthEdgeCount == 0);
+
     string topologyNonManifoldObj = Path.Combine(project, "Models", "topology-nonmanifold.obj");
     File.WriteAllText(topologyNonManifoldObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\nf 1 2 3\nf 2 1 4\nf 1 2 5\n");
