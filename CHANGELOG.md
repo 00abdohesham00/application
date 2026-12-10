@@ -32,7 +32,7 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added regression coverage for concave preparation output and the 256-corner face limit.
 - Added preparation input/dependency limits: 512 MiB OBJ and texture caps, 16 MiB MTL cap, four million lines, 8 MiB lines, two million vertex/UV/normal/face declarations, 256 face corners and material libraries, and 10,000 accumulated warnings.
 - Restricted MTL texture dependencies to the OBJ project root and kept the PSMB exporter material-name limit aligned with its reader.
-- Latest Windows .NET 10 CI verification: WPF build succeeded; **138 regression checks passed, 0 failed**.
+- Latest Windows .NET 10 CI verification: WPF build succeeded; **142 regression checks passed, 0 failed**.
 
 - Added a ten-million-triangle aggregate safety cap to OBJ import, repair and dependency preparation.
 - PSMB export now partitions submeshes by both 16-bit vertex count and the reader's 30-million-index cap, and refuses containers above the reader's 512 MiB file-size limit. Added partitioning/validation regression coverage.
