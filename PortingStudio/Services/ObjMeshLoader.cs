@@ -167,6 +167,28 @@ public sealed class ObjMeshLoader
                         break;
                     }
 
+                    // Wavefront OBJ permits an optional homogeneous weight
+                    // in the exact four-component form: v x y z w. Normalize it
+                    // to Cartesian coordinates; extended vertex-color forms
+                    // contain additional components and keep their xyz values.
+                    if (parts.Length == 5)
+                    {
+                        if (!TryNumber(parts[4], out double weight) || weight == 0)
+                        {
+                            AddWarning(warnings, $"Line {lineNumber}: Invalid homogeneous vertex weight.");
+                            break;
+                        }
+
+                        x /= weight;
+                        y /= weight;
+                        z /= weight;
+                        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+                        {
+                            AddWarning(warnings, $"Line {lineNumber}: Homogeneous vertex conversion produced non-finite coordinates.");
+                            break;
+                        }
+                    }
+
                     if (vertices.Count >= MaxVertices)
                     {
                         throw new InvalidDataException(
