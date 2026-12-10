@@ -525,6 +525,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         disconnectedTopology.ConnectedComponentCount == 2 &&
         disconnectedTopology.Issues.Any(issue => issue.Name == "Disconnected mesh components" && issue.Count == 1));
 
+    string coincidentDisconnectedObj = Path.Combine(project, "Models", "topology-coincident-disconnected.obj");
+    File.WriteAllText(coincidentDisconnectedObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nv -1 0 0\nv 0 -1 0\nf 1 2 3\nf 4 5 6\n");
+    MeshTopologyResult coincidentDisconnectedTopology =
+        new MeshTopologyAnalyzer().Analyze(coincidentDisconnectedObj);
+    Check("Topology keeps separate OBJ vertex identities distinct when coordinates coincide",
+        coincidentDisconnectedTopology.TriangleCount == 2 &&
+        coincidentDisconnectedTopology.ConnectedComponentCount == 2);
+
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
