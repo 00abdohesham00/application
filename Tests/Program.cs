@@ -46,24 +46,28 @@ try
         traversalMaterials.TryGetValue("Unsafe", out ObjMaterialDefinition? unsafeMaterial) &&
         unsafeMaterial.DiffuseTexturePath is null);
 
-    string objLoaderUnknownMapSwitchMtl = Path.Combine(project, "Models", "unsupported-map-option.mtl");
+    string objMaterialOptionRoot = Path.Combine(temp, "ObjMaterialOptionProject");
+    Directory.CreateDirectory(Path.Combine(objMaterialOptionRoot, "Models"));
+    Directory.CreateDirectory(Path.Combine(objMaterialOptionRoot, "Textures"));
+    File.WriteAllText(Path.Combine(objMaterialOptionRoot, "Textures", "tiny.ppm"), "fixture");
+    string objLoaderUnknownMapSwitchMtl = Path.Combine(objMaterialOptionRoot, "Models", "unsupported-map-option.mtl");
     File.WriteAllText(objLoaderUnknownMapSwitchMtl,
         "newmtl UnsupportedSwitch\nmap_Kd -halo \"../Textures/tiny.ppm\"\n" +
         "newmtl SupportedSwitches\nmap_Kd -clamp on -bm 0.2 \"../Textures/tiny.ppm\"\n");
     Dictionary<string, ObjMaterialDefinition> objLoaderMapOptionMaterials =
-        new ObjMaterialLoader().Load(new[] { objLoaderUnknownMapSwitchMtl }, project);
+        new ObjMaterialLoader().Load(new[] { objLoaderUnknownMapSwitchMtl }, objMaterialOptionRoot);
     Check("OBJ material loader rejects unknown map switches without treating their arguments as texture paths",
         objLoaderMapOptionMaterials.TryGetValue("UnsupportedSwitch", out ObjMaterialDefinition? objLoaderUnsupportedSwitch) &&
         objLoaderUnsupportedSwitch.DiffuseTexturePath is null);
     Check("OBJ material loader still resolves supported MTL map switches and quoted texture paths",
         objLoaderMapOptionMaterials.TryGetValue("SupportedSwitches", out ObjMaterialDefinition? supportedSwitch) &&
-        supportedSwitch.DiffuseTexturePath == Path.Combine(project, "Textures", "tiny.ppm"));
-    string incompleteMapOptionsMtl = Path.Combine(project, "Models", "incomplete-map-options.mtl");
+        supportedSwitch.DiffuseTexturePath == Path.Combine(objMaterialOptionRoot, "Textures", "tiny.ppm"));
+    string incompleteMapOptionsMtl = Path.Combine(objMaterialOptionRoot, "Models", "incomplete-map-options.mtl");
     File.WriteAllText(incompleteMapOptionsMtl,
         "newmtl MissingOffsetArguments\nmap_Kd -o \"../Textures/tiny.ppm\"\n" +
         "newmtl MissingMinMaxArguments\nmap_Kd -mm 0.2 \"../Textures/tiny.ppm\"\n");
     Dictionary<string, ObjMaterialDefinition> incompleteMapOptionMaterials =
-        new ObjMaterialLoader().Load(new[] { incompleteMapOptionsMtl }, project);
+        new ObjMaterialLoader().Load(new[] { incompleteMapOptionsMtl }, objMaterialOptionRoot);
     Check("OBJ material loader rejects map options with missing numeric arguments",
         incompleteMapOptionMaterials.TryGetValue("MissingOffsetArguments", out ObjMaterialDefinition? missingOffset) &&
         missingOffset.DiffuseTexturePath is null &&
