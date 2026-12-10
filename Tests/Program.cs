@@ -1301,6 +1301,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialConversion.MaterialDescriptions[0].Name == "Demo" &&
         materialConversion.MaterialDescriptions[0].Roughness == 0.35 &&
         materialConversion.MaterialDescriptions[0].Metallic == 0.8);
+
+    string malformedVectorMtl = Path.Combine(project, "Models", "material-malformed-vector.mtl");
+    File.WriteAllText(malformedVectorMtl,
+        "newmtl MalformedVector\\n" +
+        "Ka 0.1 invalid 0.3\\n" +
+        "Kd 0.2 0.3 NaN\\n" +
+        "Ks 0.4 0.5\\n" +
+        "Ke 0.6 0.7 0.8\\n");
+    string malformedVectorManifest = Path.Combine(project, "material-malformed-vector.json");
+    MaterialConversionResult malformedVectorConversion = new MtlMaterialConversionService().Convert(
+        malformedVectorMtl, malformedVectorManifest, project);
+    Check("MTL vector properties reject incomplete, non-numeric, and non-finite components instead of silently substituting zero",
+        malformedVectorConversion.MaterialDescriptions![0].Ambient == null &&
+        malformedVectorConversion.MaterialDescriptions[0].Diffuse == null &&
+        malformedVectorConversion.MaterialDescriptions[0].Specular == null &&
+        malformedVectorConversion.MaterialDescriptions[0].Emissive is { Length: 3 } &&
+        malformedVectorConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Ka (invalid value)") &&
+        malformedVectorConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Kd (invalid value)") &&
+        malformedVectorConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Ks (invalid value)"));
     string outsideTexture = Path.Combine(temp, "outside-project.ppm");
     File.WriteAllText(outsideTexture, "outside");
     string escapingMtl = Path.Combine(project, "Models", "escaping.mtl");
