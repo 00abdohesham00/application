@@ -1385,6 +1385,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL d -halo preserves its view-dependent dissolve factor and is identified as a shader feature",
         haloConversion.MaterialDescriptions![0].HaloDissolveFactor == 0.35 &&
         haloAnalysis.Features.Any(feature => feature.Feature == "View-dependent halo dissolve") &&
+        haloAnalysis.MaterialsWithTransparency == 1 &&
         !haloConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("d (invalid value)"));
     string outsideTexture = Path.Combine(temp, "outside-project.ppm");
     File.WriteAllText(outsideTexture, "outside");
