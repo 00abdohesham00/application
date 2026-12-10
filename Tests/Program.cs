@@ -698,6 +698,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool overwriteBlocked = false;
     try { await new MeshRepairOptimizationService().RepairAsync(repairObj, repairObj); } catch (IOException) { overwriteBlocked = true; }
     Check("Mesh repair refuses to overwrite source", overwriteBlocked);
+
+    string existingRepairOutput = Path.Combine(temp, "MeshRepair", "existing-output.obj");
+    File.WriteAllText(existingRepairOutput, "keep existing output");
+    bool existingOutputBlocked = false;
+    try { await new MeshRepairOptimizationService().RepairAsync(repairObj, existingRepairOutput); }
+    catch (IOException) { existingOutputBlocked = true; }
+    Check("Mesh repair never overwrites an existing destination",
+        existingOutputBlocked && File.ReadAllText(existingRepairOutput) == "keep existing output");
     string negativeRepairSource = Path.Combine(project, "Models", "repair-negative.obj");
     File.WriteAllText(negativeRepairSource, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\nv 50 50 50\n");
     string negativeRepairOutput = Path.Combine(temp, "MeshRepair", "repair-negative-output.obj");
