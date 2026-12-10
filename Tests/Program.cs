@@ -1309,6 +1309,49 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games inventory summary clearly disclaims archive parsing and platform compatibility",
         TtGamesGameAnalyzer.BuildSummary(ttReport).Contains("does not parse/decrypt archives", StringComparison.Ordinal));
 
+    byte[] cc4Header = new byte[44];
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(0, 4), 44);
+    ".CC4"u8.CopyTo(cc4Header.AsSpan(4, 4));
+    "0TAD"u8.CopyTo(cc4Header.AsSpan(8, 4));
+    BinaryPrimitives.WriteInt32BigEndian(cc4Header.AsSpan(12, 4), -8);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(16, 4), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(20, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(24, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(28, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(32, 4), 0);
+    BinaryPrimitives.WriteInt32BigEndian(cc4Header.AsSpan(36, 4), -8);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(40, 4), 0);
+    string cc4HdrPath = Path.Combine(ttGameFixture, "GAME.hdr");
+    byte[] hdrBytes = new byte[4 + cc4Header.Length];
+    cc4Header.CopyTo(hdrBytes, 4);
+    File.WriteAllBytes(cc4HdrPath, hdrBytes);
+    TtGamesDatHeaderReport cc4Report = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), cc4HdrPath);
+    Check("TT Games DAT inspector recognizes bounded CC4/0TAD HDR metadata",
+        cc4Report.Format == "CC4/0TAD" && cc4Report.IsSeparateHeader &&
+        cc4Report.FormatVersion == 2 && cc4Report.FileCount == 0 &&
+        cc4Report.Assessment.Contains("bounds verified", StringComparison.OrdinalIgnoreCase));
+
+    byte[] brokenHdr = hdrBytes.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(brokenHdr.AsSpan(4 + 20, 4), 0x7fffffff);
+    string brokenHdrPath = Path.Combine(ttGameFixture, "BROKEN.hdr");
+    File.WriteAllBytes(brokenHdrPath, brokenHdr);
+    bool brokenCc4Rejected = false;
+    try { new TtGamesDatHeaderInspector().Inspect(Path.Combine(ttGameFixture, "GAME.DAT"), brokenHdrPath); }
+    catch (InvalidDataException) { brokenCc4Rejected = true; }
+    Check("TT Games DAT inspector rejects oversized CC4 file-table counts", brokenCc4Rejected);
+
+    byte[] embeddedDat = new byte[64 + cc4Header.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(embeddedDat.AsSpan(0, 4), 64);
+    BinaryPrimitives.WriteUInt32LittleEndian(embeddedDat.AsSpan(4, 4), (uint)cc4Header.Length);
+    cc4Header.CopyTo(embeddedDat, 64);
+    string embeddedDatPath = Path.Combine(ttGameFixture, "EMBEDDED.DAT");
+    File.WriteAllBytes(embeddedDatPath, embeddedDat);
+    TtGamesDatHeaderReport embeddedReport = new TtGamesDatHeaderInspector().Inspect(embeddedDatPath);
+    Check("TT Games DAT inspector locates bounded embedded metadata blocks",
+        embeddedReport.Format == "CC4/0TAD" && !embeddedReport.IsSeparateHeader &&
+        embeddedReport.HeaderOffset == 64);
+
     string ddsFixture = Path.Combine(project, "Textures", "fixture-dxt1.dds");
     byte[] ddsBytes = new byte[128 + 24];
     "DDS "u8.CopyTo(ddsBytes);
