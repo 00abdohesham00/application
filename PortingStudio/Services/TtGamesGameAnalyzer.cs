@@ -349,7 +349,7 @@ public sealed class TtGamesGameAnalyzer
         text.AppendLine($"PS4 PKG headers inspected: {report.Ps4Packages?.Count ?? 0:N0}");
         foreach (Ps4PkgHeaderReport pkg in report.Ps4Packages ?? Array.Empty<Ps4PkgHeaderReport>())
         {
-            text.AppendLine($"  {Path.GetFileName(pkg.SourcePath)} — {pkg.ContentId}, entries {pkg.EntryCount:N0}, PFS images {pkg.PfsImageCount:N0}");
+            text.AppendLine($"  {Path.GetFileName(pkg.SourcePath)} — {pkg.ContentId}, entries {pkg.EntryCount:N0} (mirror {pkg.EntryCountMirror:N0}), SC entries {pkg.ScEntryCount:N0}, PFS images {pkg.PfsImageCount:N0}");
             text.AppendLine($"    {pkg.Assessment}");
             text.AppendLine($"    Entry preview: {pkg.EntryPreview.Count:N0}; encrypted entries: {pkg.EncryptedEntryCount:N0}; invalid payload ranges: {pkg.InvalidEntryRangeCount:N0}");
             foreach (Ps4PkgEntryReport entry in pkg.EntryPreview)
