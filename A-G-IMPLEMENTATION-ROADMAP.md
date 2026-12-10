@@ -315,4 +315,4 @@ These are implementation estimates, not measured percentages of a playable port.
 - The workflow validates that DDS inputs are single-surface 2D resources, maps recognized BC1–BC5 formats, and reports per-mip and total linear payload sizes.
 - PPM estimates use RGB8 (three bytes per pixel), avoiding an inflated RGBA assumption.
 - Unsupported DDS formats and arrays/cube maps/3D resources are rejected with explicit messages; the report repeats the Xenos-layout limitations.
-- Added regression coverage for RGB8 payload accounting. Windows CI verification is pending.
+- Added regression coverage for RGB8 payload accounting. Windows .NET 10 CI passed at commit `f2a293d9`: WPF Release build succeeded and **295 regression checks passed, 0 failed** (run [48651321356](https://github.com/00abdohesham00/application/actions/runs/48651321356)).
