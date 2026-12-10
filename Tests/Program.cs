@@ -530,6 +530,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     ObjPreparationResult prep = await new ObjPreparationService().PrepareAsync(obj, project, prepared);
     Check("OBJ triangulation and dependency copying", prep.Success && prep.TrianglesWritten == 2 && prep.InvalidFaces == 0 && prep.DependenciesCopied >= 2 && File.Exists(prep.Output));
 
+    string oversizedPreparationObj = Path.Combine(project, "Models", "oversized-preparation-face.obj");
+    var oversizedPreparation = new System.Text.StringBuilder();
+    for (int vertex = 0; vertex < 257; vertex++)
+        oversizedPreparation.Append("v ").Append(vertex).Append(" 0 0\\n");
+    oversizedPreparation.Append("f ").Append(string.Join(" ", Enumerable.Range(1, 257))).Append('\\n');
+    File.WriteAllText(oversizedPreparationObj, oversizedPreparation.ToString());
+    string oversizedPreparationOutput = Path.Combine(temp, "OversizedPreparation");
+    ObjPreparationResult oversizedPreparationResult = await new ObjPreparationService().PrepareAsync(
+        oversizedPreparationObj, project, oversizedPreparationOutput);
+    Check("OBJ preparation rejects polygons above the 256-corner safety limit",
+        oversizedPreparationResult.InvalidFaces == 1 &&
+        oversizedPreparationResult.TrianglesWritten == 0 &&
+        File.ReadAllText(oversizedPreparationResult.Output).Contains("skipped invalid face"));
+
     string indexedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny.psmb");
     // Keep the reference document in the source coordinate system. The following
     // coordinate-conversion tests compare transformed exports against this baseline.
