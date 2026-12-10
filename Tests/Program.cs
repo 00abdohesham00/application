@@ -1332,13 +1332,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string malformedScalarMtl = Path.Combine(project, "Models", "material-malformed-scalar.mtl");
     File.WriteAllText(malformedScalarMtl,
-        "newmtl MalformedScalar\\n" +
-        "Ns NaN\\n" +
-        "Ni 0\\n" +
-        "sharpness invalid\\n" +
-        "d Infinity\\n" +
-        "Tr nope\\n" +
-        "illum 11\\n");
+        "newmtl MalformedScalar\n" +
+        "Ns NaN\n" +
+        "Ni 0\n" +
+        "sharpness invalid\n" +
+        "d Infinity\n" +
+        "Tr nope\n" +
+        "illum 11\n");
     MaterialConversionResult malformedScalarConversion = new MtlMaterialConversionService().Convert(
         malformedScalarMtl, Path.Combine(project, "material-malformed-scalar.json"), project);
     Check("MTL scalar properties reject non-finite, non-numeric, invalid optical density and out-of-range illumination values",
