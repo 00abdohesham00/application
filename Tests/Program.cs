@@ -1351,7 +1351,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "sharpness invalid\n" +
         "d Infinity\n" +
         "Tr nope\n" +
-        "illum 11\n");
+        "illum 11\n" +
+        "d -halo 1.5\n");
     MaterialConversionResult malformedScalarConversion = new MtlMaterialConversionService().Convert(
         malformedScalarMtl, Path.Combine(project, "material-malformed-scalar.json"), project);
     Check("MTL scalar properties reject non-finite, non-numeric, invalid optical density and out-of-range illumination values",
@@ -1360,7 +1361,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("sharpness (invalid value)") &&
         malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("d (invalid value)") &&
         malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Tr (invalid value)") &&
-        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("illum (invalid value)"));
+        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("illum (invalid value)") &&
+        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("d -halo (invalid value)"));
 
     string haloMtl = Path.Combine(project, "Models", "material-halo.mtl");
     File.WriteAllText(haloMtl,
