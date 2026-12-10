@@ -1993,7 +1993,8 @@ public partial class MainWindow : Window
             StatusText.Text = $"Prepared and verified package: {package.ModelsPrepared} model(s), {package.FilesWritten} files.";
             InspectionText.Text =
                 $"Prepared asset package created. Models: {package.ModelsPrepared}; files: {package.FilesWritten}; " +
-                $"triangles: {package.TrianglesWritten:N0}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
+                $"triangles: {package.TrianglesWritten:N0}; invalid faces: {package.InvalidFaces}; " +
+                $"preparation warnings: {package.Warnings.Count}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
                 $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes; verified {verification.VerifiedFileCount} files. " +
                 $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
@@ -2005,6 +2006,8 @@ public partial class MainWindow : Window
                 $"Prepared {package.ModelsPrepared} model(s) successfully.\n\n" +
                 $"Files: {package.FilesWritten}\n" +
                 $"Triangles: {package.TrianglesWritten:N0}\n" +
+                $"Invalid faces preserved as comments: {package.InvalidFaces}\n" +
+                $"Preparation warnings: {package.Warnings.Count}\n" +
                 $"Shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}\n" +
                 $"Manifest: {Path.GetFileName(manifestPath)} (all {verification.VerifiedFileCount} files verified)\n" +
                 $"Validation reports: {Path.GetRelativePath(folderPicker.FolderName, validationJsonPath)} and " +
@@ -2014,10 +2017,15 @@ public partial class MainWindow : Window
                 $"{structuralValidation.MissingMaterialTextures} missing textures; " +
                 $"{structuralValidation.WarningCount} warnings / {structuralValidation.CriticalCount} critical findings.\n\n" +
                 $"Output: {folderPicker.FolderName}\n\n" +
-                "Important: this is a prepared asset package, not a native Xbox 360 game package or executable.",
+                (package.Warnings.Count == 0 && structuralValidation.WarningCount == 0 && structuralValidation.CriticalCount == 0
+                    ? "No preparation/structural warnings were reported. "
+                    : "Review the preparation and validation warnings in the reports. ") +
+                "This is a prepared asset package, not a native Xbox 360 game package or executable.",
                 "Prepared package",
                 MessageBoxButton.OK,
-                MessageBoxImage.Information);
+                package.Warnings.Count == 0 && structuralValidation.WarningCount == 0 && structuralValidation.CriticalCount == 0
+                    ? MessageBoxImage.Information
+                    : MessageBoxImage.Warning);
         }
         catch (OperationCanceledException)
         {
