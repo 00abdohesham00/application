@@ -96,3 +96,11 @@ Use **Build Prepared Package** in the main toolbar, select one or more OBJ model
 ### Additional signed DDS identifiers
 
 The DDS inspector recognizes legacy `BC4S` and `BC5S` FourCC identifiers as signed-normalized BC4/BC5. They use the same bounded single-surface top-mip decoder and PNG export path as DXGI BC4_SNORM/BC5_SNORM. This remains conventional linear DDS decoding, not Xbox 360 Xenos resource conversion.
+
+### PARAM.SFO metadata analysis
+
+When a standalone `PARAM.SFO` file is already available, the game-folder analyzer reads its metadata without modifying it. It reports string, 32-bit integer and binary entries, highlights common title/build identity fields, and applies strict file/table/value bounds. Retail PKG/PFS decryption or extraction is not performed.
+
+### BC6H and BC7 support boundary
+
+DDS inspection recognizes BC6H and BC7 metadata and estimates their block payload sizes. The current CPU decoder supports BC1/2/3 and BC4/5 paths only; BC6H/BC7 decode and Xbox 360 Xenos resource conversion remain unimplemented.
