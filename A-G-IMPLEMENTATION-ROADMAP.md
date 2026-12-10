@@ -272,6 +272,6 @@ These are implementation estimates, not measured percentages of a playable port.
 - Added a separate conventional linear DDS BC4/BC5 decoder. BC4 is visualized as grayscale; BC5 exposes the stored red/green channels in an RGBA preview (blue=255, alpha=255), suitable for inspecting common two-channel normal-map data without claiming a reconstructed tangent-space normal.
 - Inspector format labels now distinguish BC4_UNORM, BC5_UNORM, BC4_SNORM and BC5_SNORM where DXGI provides signedness. The decoder currently accepts only unsigned UNORM variants and rejects SNORM explicitly rather than silently mis-decoding signed samples.
 - Wired BC4/BC5 UNORM into the selected-texture preview and DDS-to-PNG batch converter.
-- Added synthetic ATI1/ATI2 fixtures for direct channel decode and PNG round-trip validation; updated the legacy BC4 inspector expectation.
-- Still unsupported: SNORM decode, BC6H/BC7 decode, Xenos tiling/endian/mip layout, arrays/cubemaps/volumes, and normal-vector reconstruction.
+- Added synthetic ATI1/ATI2 and DXGI BC4_SNORM/BC5_SNORM fixtures for direct channel decode and PNG round-trip validation; updated the legacy BC4 inspector expectation.
+- Still unsupported: BC6H/BC7 decode, Xenos tiling/endian/mip layout, arrays/cubemaps/volumes, and normal-vector reconstruction.
 - Windows CI is pending for this increment.
