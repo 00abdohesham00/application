@@ -274,10 +274,10 @@ public sealed class ObjPreparationService
                         }
                     }
 
+                    List<(ObjMeshLoader.FaceCorner A, ObjMeshLoader.FaceCorner B, ObjMeshLoader.FaceCorner C)> triangulated = new();
                     if (validFace &&
                         !ObjMeshLoader.TryTriangulatePolygon(
-                            faceCorners, positions,
-                            out List<(ObjMeshLoader.FaceCorner A, ObjMeshLoader.FaceCorner B, ObjMeshLoader.FaceCorner C)> triangulated))
+                            faceCorners, positions, out triangulated))
                     {
                         validFace = false;
                     }
