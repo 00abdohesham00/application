@@ -77,24 +77,14 @@ public partial class MainWindow
             FooterText.Text =
                 "Preparing material-separated submeshes and compact 16-bit index buffers. The source OBJ remains unchanged.";
 
-            IndexedMeshExportResult result = await Task.Run(
-                () => new IndexedMeshBufferExporter().Export(
+            IndexedMeshVerifiedExportResult verifiedExport = await Task.Run(
+                () => new IndexedMeshBufferExporter().ExportWithReadBackValidation(
                     sourcePath,
                     dialog.FileName));
 
             outputCreated = true;
-            StatusText.Text = "Verifying exported mesh buffer...";
-
-            IndexedMeshBufferDocument verified = await Task.Run(
-                () => new IndexedMeshBufferReader().Read(result.OutputPath));
-
-            if (verified.Submeshes.Count != result.PartsWritten ||
-                verified.VertexCount != result.VertexCount ||
-                verified.TriangleCount != result.TriangleCount)
-            {
-                throw new InvalidDataException(
-                    "The exported PSMB file could be read, but its geometry counts do not match the export result.");
-            }
+            IndexedMeshExportResult result = verifiedExport.Export;
+            StatusText.Text = "Read-back validation passed...";
 
             string summary =
                 "PSMB EXPORT COMPLETE\n" +
@@ -105,7 +95,7 @@ public partial class MainWindow
                 $"Triangles: {result.TriangleCount:N0}\n" +
                 $"Indices: {result.IndexCount:N0}\n" +
                 "Index format: unsigned 16-bit\n" +
-                "Read-back validation: PASSED\n" +
+                "Read-back validation: PASSED (full reader validation)\n" +
                 "Coordinate conversion: none (source coordinates preserved)\n\n" +
                 "This is an engine-neutral intermediate mesh format, not a native Xbox 360/Xenos asset.";
 
