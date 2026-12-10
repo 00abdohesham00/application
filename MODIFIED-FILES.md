@@ -201,3 +201,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — normalize homogeneous coordinates during repair analysis while preserving weighted source records.
 - Modified `Tests/Program.cs` — add homogeneous OBJ repair and loader read-back regression coverage.
+
+- Modified `PortingStudio/Services/MeshTopologyAnalyzer.cs` — normalize homogeneous source positions in both topology scans and keep face-index accounting aligned with the importer.
+- Modified `Tests/Program.cs` — add weighted-versus-Cartesian zero-length edge regression coverage.
