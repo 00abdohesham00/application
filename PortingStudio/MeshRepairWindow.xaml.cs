@@ -42,7 +42,7 @@ public partial class MeshRepairWindow : Window
         try
         {
             var options = new MeshRepairOptions(
-                DuplicateTolerance: MergeDuplicatesCheck.IsChecked == true ? 0.000001 : 0,
+                DuplicateTolerance: MergeDuplicatesCheck.IsChecked == true ? (double?)null : 0.0,
                 RemoveUnusedVertices: RemoveUnusedCheck.IsChecked == true,
                 RemoveDegenerateTriangles: RemoveDegenerateCheck.IsChecked == true,
                 RepairFaceWinding: RepairWindingCheck.IsChecked == true,
