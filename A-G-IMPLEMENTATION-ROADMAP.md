@@ -323,3 +323,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - Tightened the bounded PKG header inspector so a non-empty entry table must begin after the fixed 0x5A0-byte header.
 - A table offset inside the header is now reported as an overlap warning and is never parsed as entry records; zero-entry minimal headers remain valid.
 - Added a synthetic malformed-PKG regression fixture. This is structural validation only and does not read or unlock encrypted PFS content. Windows CI verification is pending.
+
+
+## Mesh connected-component diagnostics — 10 December 2026
+
+- Mesh topology analysis now computes connected triangle components using a disjoint-set structure; disconnected parts are reported as a warning rather than automatically merged or removed.
+- The topology report UI, TXT report, and CSV export now include the component count.
+- Added a synthetic two-island OBJ regression fixture. This is diagnostic information only; separate islands may be intentional in multi-part characters and props. Windows CI verification is pending.
