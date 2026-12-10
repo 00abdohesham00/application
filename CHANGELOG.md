@@ -105,3 +105,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - Corrected stale PPM-only report references in the multi-format 3D preview handler; the displayed image dimensions now come from the decoded bitmap.
 - The failing CI run was traced to these stale references. A corrected commit is pushed and awaits its own Windows .NET 10 build.
+
+
+## Prepared package validation reports — 10 December 2026
+
+- The main-window package workflow now runs the compatibility analyzer against the completed prepared folder.
+- It writes JSON and HTML structural validation reports inside the package before creating the SHA-256 manifest, so the reports are included in the verified file inventory.
+- The completion summary reports valid OBJ counts, missing MTL/texture references, warnings and critical findings.
+- Windows .NET 10 CI: WPF Release build passed with 0 warnings/errors; **165 regression checks passed, 0 failed** at `28933da6`.
