@@ -161,3 +161,6 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/TextureStorageEstimator.cs` — add RGB8 payload accounting for PPM sources.
 - Modified `Tests/Program.cs` — verify exact RGB8 payload size for a synthetic PPM-sized texture.
 - Modified `README.md` and `A-G-IMPLEMENTATION-ROADMAP.md` — document the integrated workflow and its Xenos limitations.
+
+- Modified `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — reject non-empty PKG entry tables that overlap the fixed 0x5A0-byte header.
+- Modified `Tests/Program.cs` — add malformed entry-table overlap regression coverage.
