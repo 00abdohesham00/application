@@ -257,3 +257,9 @@ All other application source files and demo assets from the supplied Advanced ar
 ## Mesh repair bounds scan optimization — 11 December 2026
 
 - Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — calculate valid vertex count and bounding-box extrema in a single pass before deriving the scale-safe diagonal.
+
+
+## DAT/HDR path reparse-point hardening — 11 December 2026
+
+- Modified `PortingStudio/Services/TtGamesDatHeaderInspector.cs` — reject symbolic links/reparse points in all existing path components before reading DAT/HDR metadata.
+- Modified `Tests/Program.cs` — add conditional parent-directory symlink rejection coverage.
