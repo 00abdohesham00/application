@@ -40,6 +40,15 @@ public sealed record MeshRepairResult(
 /// </summary>
 public sealed class MeshRepairOptimizationService
 {
+    private const long MaxObjFileSize = 512L * 1024 * 1024;
+    private const int MaxLineLength = 8 * 1024 * 1024;
+    private const int MaxLines = 4_000_000;
+    private const int MaxVertices = 2_000_000;
+    private const int MaxTextureCoordinates = 2_000_000;
+    private const int MaxNormals = 2_000_000;
+    private const int MaxFaces = 2_000_000;
+    private const int MaxFaceVertices = 100_000;
+
     private sealed record FaceCorner(int V, string? Vt, string? Vn);
     private sealed class Triangle
     {
@@ -61,13 +70,24 @@ public sealed class MeshRepairOptimizationService
         if (options.QualityPercent is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(options.QualityPercent));
 
         string source = Path.GetFullPath(sourcePath), output = Path.GetFullPath(outputPath);
+        if (new FileInfo(source).Length > MaxObjFileSize)
+            throw new InvalidDataException($"The OBJ exceeds the repair file-size safety limit of {MaxObjFileSize / (1024 * 1024)} MiB.");
         if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase)) throw new IOException("Output must not overwrite the source OBJ.");
         if (File.Exists(output)) throw new IOException($"Output already exists: {output}");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         string outputDirectory = Path.GetDirectoryName(output)!;
         if (HasReparsePointInPath(outputDirectory)) throw new InvalidOperationException("Output path cannot contain symbolic links or reparse points.");
 
-        var lines = File.ReadAllLines(source).ToList();
+        var lines = new List<string>();
+        foreach (string line in File.ReadLines(source))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (line.Length > MaxLineLength)
+                throw new InvalidDataException($"The OBJ contains a line longer than the {MaxLineLength:N0}-character repair safety limit.");
+            if (lines.Count >= MaxLines)
+                throw new InvalidDataException($"The OBJ exceeds the repair line-count safety limit of {MaxLines:N0}.");
+            lines.Add(line);
+        }
         var positions = new List<Point3D>();
         var positionSourceLines = new List<string>();
         var valid = new List<bool>();
@@ -81,13 +101,22 @@ public sealed class MeshRepairOptimizationService
             string[] p = Tokens(lines[i]);
             if (p.Length > 0 && p[0] == "v")
             {
+                if (vCount >= MaxVertices) throw new InvalidDataException($"The OBJ exceeds the repair vertex safety limit of {MaxVertices:N0}.");
                 vCount++;
                 positionSourceLines.Add(lines[i]);
                 if (p.Length >= 4 && TryDouble(p[1], out double x) && TryDouble(p[2], out double y) && TryDouble(p[3], out double z)) { positions.Add(new Point3D(x,y,z)); valid.Add(true); }
                 else { positions.Add(default); valid.Add(false); }
             }
-            else if (p.Length > 0 && p[0] == "vt") vtCount++;
-            else if (p.Length > 0 && p[0] == "vn") vnCount++;
+            else if (p.Length > 0 && p[0] == "vt")
+            {
+                if (vtCount >= MaxTextureCoordinates) throw new InvalidDataException($"The OBJ exceeds the repair texture-coordinate safety limit of {MaxTextureCoordinates:N0}.");
+                vtCount++;
+            }
+            else if (p.Length > 0 && p[0] == "vn")
+            {
+                if (vnCount >= MaxNormals) throw new InvalidDataException($"The OBJ exceeds the repair normal safety limit of {MaxNormals:N0}.");
+                vnCount++;
+            }
             vCountAtLine[i] = vCount; vtCountAtLine[i] = vtCount; vnCountAtLine[i] = vnCount;
         }
 
@@ -136,11 +165,13 @@ public sealed class MeshRepairOptimizationService
         var triangles = new List<Triangle>();
         var invalidFaceLines = new HashSet<int>();
         int inputTriangles = 0;
+        int inputFaceCount = 0;
         for (int li=0; li<lines.Count; li++)
         {
             ct.ThrowIfCancellationRequested();
             string[] p = Tokens(lines[li]); if (p.Length == 0 || p[0] != "f") continue;
-            if (p.Length < 4) { invalidFaceLines.Add(li); continue; }
+            if (inputFaceCount++ >= MaxFaces) throw new InvalidDataException($"The OBJ exceeds the repair face safety limit of {MaxFaces:N0}.");
+            if (p.Length < 4 || p.Length - 1 > MaxFaceVertices) { invalidFaceLines.Add(li); continue; }
             var corners = new List<FaceCorner>(); bool ok = true;
             foreach (string token in p.Skip(1))
             {
