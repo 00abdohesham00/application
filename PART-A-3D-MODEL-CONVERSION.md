@@ -114,3 +114,6 @@ Manifest generation is bounded to 100,000 package files and 4 GiB of aggregate f
 
 
 The main-window package workflow also runs the compatibility analyzer against the prepared output and saves JSON and HTML validation reports in a dedicated package subfolder. These reports are generated before the SHA-256 manifest, so they are included in the manifest and covered by the final integrity check. The UI summary exposes valid OBJ counts and missing MTL/texture-reference findings. Windows .NET 10 CI verified this integration at `28933da6` with 0 build warnings and 165 passing regression checks.
+
+
+The MTL compatibility analyzer now recognizes the same extended optical/PBR fields and texture-map families supported by the engine-neutral material exporter, including specular exponent (map_Ns), roughness (map_Pr) and metallic (map_Pm) maps. Missing references are checked rather than silently omitted. A regression fixture verifies that these properties are not incorrectly classified as unknown. Prepared packages also include the OBJ preparation warning log in addition to JSON/HTML structural validation reports, all covered by the final SHA-256 manifest. Windows .NET 10 CI verified the latest increment at f948b169: 166 passed, 0 failed, 0 build warnings.
