@@ -135,7 +135,7 @@ public sealed class TtGamesDatHeaderInspector
         uint outOfBoundsRecords = 0;
         for (uint i = 0; i < tableFiles; i++)
         {
-            int entry = checked(recordOffset + (int)(i * 16));
+            int entry = checked(recordOffset + checked((int)(i * (uint)physicalRecordSize)));
             ulong payloadOffset;
             uint compressedSize;
             uint unpackedSize;
