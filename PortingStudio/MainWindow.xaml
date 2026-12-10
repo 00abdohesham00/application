@@ -1,0 +1,711 @@
+<Window x:Class="PortingStudio.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PS4-to-Xbox 360 Porting Studio"
+        Height="950" Width="1550"
+        MinHeight="700" MinWidth="1100"
+        WindowState="Maximized"
+        Background="{StaticResource WindowBrush}"
+        Foreground="{StaticResource MainTextBrush}"
+        WindowStartupLocation="CenterScreen">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- HEADER -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="PORTING STUDIO"
+                           FontSize="12" FontWeight="Bold"
+                           Foreground="{StaticResource AccentBrush}"/>
+                <TextBlock Text="PS4 → Xbox 360"
+                           FontSize="27" FontWeight="Bold"
+                           Margin="0,3,0,0"/>
+                <TextBlock Text="Game analysis and porting workspace"
+                           FontSize="13"
+                           Foreground="{StaticResource MutedTextBrush}"
+                           Margin="0,3,0,0"/>
+            </StackPanel>
+
+            <Border DockPanel.Dock="Right"
+                    Background="#20352D"
+                    CornerRadius="14"
+                    Padding="12,7"
+                    VerticalAlignment="Center">
+                <TextBlock Text="FOUNDATION BUILD · READ-ONLY ANALYSIS"
+                           Foreground="#8BE0B0"
+                           FontSize="10" FontWeight="Bold"/>
+            </Border>
+        </DockPanel>
+
+        <!-- TOOLBAR -->
+        <Border Grid.Row="1"
+                Background="{StaticResource PanelBrush}"
+                CornerRadius="12"
+                Padding="14"
+                Margin="0,0,0,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="SOURCE PROJECT"
+                               Foreground="{StaticResource MutedTextBrush}"
+                               FontSize="11" FontWeight="Bold"/>
+                    <TextBlock x:Name="SelectedPathText"
+                               Text="No folder selected"
+                               FontSize="13"
+                               Margin="0,5,12,0"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <Button Grid.Column="1" Content="Choose Game Folder"
+                        Click="ChooseFolder_Click"
+                        VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Content="Analyze Files"
+                        Click="Analyze_Click"
+                        VerticalAlignment="Center"
+                        Background="#33415F"/>
+                <Button Grid.Column="3" Content="Inspect Selected OBJ"
+                        Click="InspectObj_Click"
+                        VerticalAlignment="Center"
+                        Background="#285B50"/>
+                <Button Grid.Column="4" Content="Inspect Selected PPM"
+                        Click="InspectPpm_Click"
+                        VerticalAlignment="Center"
+                        Background="#66502E"/>
+                <Button Grid.Column="5"
+                        Content="Compatibility Dashboard"
+                        Click="OpenCompatibilityDashboard_Click"
+                        VerticalAlignment="Center"
+                        Background="#674A8E"/>
+                <Button Grid.Column="6"
+                        Content="Xbox 360 Compatibility Engine"
+                        Click="OpenXbox360Engine_Click"
+                        VerticalAlignment="Center"
+                        Background="#3D668B"/>
+            </Grid>
+        </Border>
+
+        <!-- MAIN WORKSPACE -->
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- STATISTICS -->
+            <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,12">
+                <Border Background="{StaticResource PanelBrush}"
+                        CornerRadius="10" Padding="12" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="FILES"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   FontSize="11"/>
+                        <TextBlock x:Name="FileCountText" Text="—"
+                                   FontSize="24" FontWeight="Bold"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="{StaticResource PanelBrush}"
+                        CornerRadius="10" Padding="12" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="TOTAL SIZE"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   FontSize="11"/>
+                        <TextBlock x:Name="TotalSizeText" Text="—"
+                                   FontSize="24" FontWeight="Bold"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="{StaticResource PanelBrush}"
+                        CornerRadius="10" Padding="12" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="DIRECTORIES"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   FontSize="11"/>
+                        <TextBlock x:Name="DirectoryCountText" Text="—"
+                                   FontSize="24" FontWeight="Bold"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="{StaticResource PanelBrush}"
+                        CornerRadius="10" Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="WARNINGS"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   FontSize="11"/>
+                        <TextBlock x:Name="WarningCountText" Text="—"
+                                   FontSize="24" FontWeight="Bold"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- ASSET WORKSPACE -->
+            <Border Grid.Row="1"
+                    Background="{StaticResource PanelBrush}"
+                    CornerRadius="12"
+                    Padding="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- WORKSPACE TITLE -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="Asset Browser"
+                                   FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="StatusText"
+                                   Text="Waiting for a project"
+                                   DockPanel.Dock="Right"
+                                   Foreground="{StaticResource MutedTextBrush}"
+                                   VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <!-- SEARCH AND FILTER -->
+                    <Border Grid.Row="1"
+                            Background="#192230"
+                            CornerRadius="8"
+                            Padding="8"
+                            Margin="0,0,0,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="1.2*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Text="SEARCH"
+                                       Foreground="#8BE0B0"
+                                       FontSize="10" FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+                            <TextBox Grid.Column="1"
+                                     x:Name="AssetSearchBox"
+                                     Height="32"
+                                     VerticalContentAlignment="Center"
+                                     Padding="8,4" FontSize="12"
+                                     ToolTip="Search by file name, folder, extension, or category"
+                                     TextChanged="AssetSearch_TextChanged"/>
+                            <TextBlock Grid.Column="2"
+                                       Text="CATEGORY"
+                                       Foreground="#8BE0B0"
+                                       FontSize="10" FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       Margin="14,0,10,0"/>
+                            <ComboBox Grid.Column="3"
+                                      x:Name="CategoryFilterComboBox"
+                                      Height="32"
+                                      VerticalContentAlignment="Center"
+                                      SelectedIndex="0"
+                                      SelectedValuePath="Content"
+                                      SelectionChanged="AssetCategory_SelectionChanged">
+                                <ComboBoxItem Content="All categories"/>
+                                <ComboBoxItem Content="3D Model"/>
+                                <ComboBoxItem Content="Texture"/>
+                                <ComboBoxItem Content="Material"/>
+                                <ComboBoxItem Content="Audio"/>
+                                <ComboBoxItem Content="Archive / Container"/>
+                                <ComboBoxItem Content="Executable / Binary"/>
+                                <ComboBoxItem Content="Configuration / Text"/>
+                                <ComboBoxItem Content="Shader"/>
+                                <ComboBoxItem Content="Other"/>
+                                <ComboBoxItem Content="No extension"/>
+                            </ComboBox>
+                            <TextBlock Grid.Column="4"
+                                       x:Name="AssetFilterSummaryText"
+                                       Text="No scan loaded"
+                                       Foreground="#B8C7DF"
+                                       FontSize="10"
+                                       VerticalAlignment="Center"
+                                       Margin="12,0,0,0"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- FILE TABLE AND LARGE PREVIEW -->
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="0.85*"/>
+                            <ColumnDefinition Width="1.15*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- FILE TABLE -->
+                        <DataGrid Grid.Column="0"
+                                  x:Name="FilesGrid"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserAddRows="False"
+                                  HeadersVisibility="Column"
+                                  Background="#141A24"
+                                  Foreground="#E8EDF7"
+                                  BorderThickness="0"
+                                  GridLinesVisibility="Horizontal"
+                                  RowBackground="#141A24"
+                                  AlternatingRowBackground="#1B2330"
+                                  Margin="0,0,10,0">
+                            <DataGrid.ColumnHeaderStyle>
+                                <Style TargetType="DataGridColumnHeader">
+                                    <Setter Property="Background" Value="#29364A"/>
+                                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                                    <Setter Property="FontWeight" Value="Bold"/>
+                                    <Setter Property="Padding" Value="8,7"/>
+                                </Style>
+                            </DataGrid.ColumnHeaderStyle>
+                            <DataGrid.CellStyle>
+                                <Style TargetType="DataGridCell">
+                                    <Setter Property="Foreground" Value="#E8EDF7"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Padding" Value="7,5"/>
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="#34445B"/>
+                                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.CellStyle>
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow">
+                                    <Setter Property="MinHeight" Value="34"/>
+                                    <Setter Property="Background" Value="#141A24"/>
+                                    <Setter Property="Foreground" Value="#E8EDF7"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Background" Value="#263448"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter Property="Background" Value="#34445B"/>
+                                            <Setter Property="Foreground" Value="#FFFFFF"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Relative path"
+                                                    Binding="{Binding RelativePath}"
+                                                    Width="*"/>
+                                <DataGridTextColumn Header="Type"
+                                                    Binding="{Binding Category}"
+                                                    Width="170"/>
+                                <DataGridTextColumn Header="Extension"
+                                                    Binding="{Binding Extension}"
+                                                    Width="75"/>
+                                <DataGridTextColumn Header="Size"
+                                                    Binding="{Binding SizeBytes}"
+                                                    Width="85"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- PREVIEW AREA -->
+                        <Border Grid.Column="1"
+                                Background="#101722"
+                                CornerRadius="10"
+                                Padding="12"
+                                ClipToBounds="True">
+                            <Grid>
+
+                                <!-- TEXTURE PREVIEW -->
+                                <Grid x:Name="TexturePreviewPanel">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Text="TEXTURE PREVIEW"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="#8BE0B0"
+                                               Margin="0,0,0,10"/>
+
+                                    <Border Grid.Row="1"
+                                            Background="#202A39"
+                                            CornerRadius="6"
+                                            Padding="6">
+                                        <Image x:Name="TexturePreviewImage"
+                                               Stretch="Uniform"
+                                               SnapsToDevicePixels="True"/>
+                                    </Border>
+
+                                    <ScrollViewer Grid.Row="2"
+                                                  MaxHeight="90"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  Margin="0,8,0,0">
+                                        <TextBlock x:Name="TextureDetailsText"
+                                                   Text="Select a .ppm file and click Inspect Selected PPM."
+                                                   Foreground="#B8C7DF"
+                                                   FontSize="11"
+                                                   TextWrapping="Wrap"/>
+                                    </ScrollViewer>
+                                </Grid>
+
+                                <!-- 3D MODEL PREVIEW -->
+                                <Grid x:Name="ModelPreviewPanel"
+                                      Visibility="Collapsed">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                        <WrapPanel DockPanel.Dock="Right"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center">
+                                            <Button Content="Materials"
+                                                    Click="ShowMaterialInspector_Click"
+                                                    Background="#285B50"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button Content="Apply PPM Texture"
+                                                    Click="ApplyTexture_Click"
+                                                    Background="#66502E"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button Content="Restore Materials"
+                                                    Click="ClearAppliedTexture_Click"
+                                                    Background="#33415F"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button Content="Material Colours"
+                                                    Click="ShowMaterialColors_Click"
+                                                    Background="#285B50"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button Content="Reset Camera"
+                                                    Click="ResetCamera_Click"
+                                                    Background="#3D668B"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button x:Name="PanModeButton"
+                                                    Content="Pan: Off"
+                                                    Click="TogglePan_Click"
+                                                    Background="#674A8E"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button x:Name="WireframeButton"
+                                                    Content="Wireframe: Off"
+                                                    Click="ToggleWireframe_Click"
+                                                    Background="#285B50"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+
+                                            <!-- NEW 3D INSPECTION CONTROLS -->
+                                            <Button x:Name="GridToggleButton"
+                                                    Content="Grid: Off"
+                                                    Click="ToggleGrid_Click"
+                                                    Background="#46536A"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button x:Name="AxesToggleButton"
+                                                    Content="Axes: Off"
+                                                    Click="ToggleAxes_Click"
+                                                    Background="#46536A"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                            <Button x:Name="BoundsToggleButton"
+                                                    Content="Bounds: Off"
+                                                    Click="ToggleBounds_Click"
+                                                    Background="#8A6335"
+                                                    Padding="10,6"
+                                                    Margin="3,2"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="3D MODEL VIEWER"
+                                                   FontSize="13"
+                                                   FontWeight="Bold"
+                                                   Foreground="#8BE0B0"
+                                                   VerticalAlignment="Center"/>
+                                    </DockPanel>
+
+                                    <Border Grid.Row="1"
+                                            Background="#202A39"
+                                            CornerRadius="8"
+                                            BorderBrush="#34445B"
+                                            BorderThickness="1"
+                                            ClipToBounds="True">
+                                        <Viewport3D x:Name="ModelViewport"
+                                                    ClipToBounds="True"
+                                                    Focusable="True"
+                                                    MouseLeftButtonDown="ModelViewport_MouseLeftButtonDown"
+                                                    MouseLeftButtonUp="ModelViewport_MouseLeftButtonUp"
+                                                    MouseRightButtonDown="ModelViewport_MouseRightButtonDown"
+                                                    MouseRightButtonUp="ModelViewport_MouseRightButtonUp"
+                                                    MouseMove="ModelViewport_MouseMove"
+                                                    MouseWheel="ModelViewport_MouseWheel">
+                                            <Viewport3D.Camera>
+                                                <PerspectiveCamera Position="3,3,5"
+                                                                   LookDirection="-3,-3,-5"
+                                                                   UpDirection="0,1,0"
+                                                                   FieldOfView="45"/>
+                                            </Viewport3D.Camera>
+                                        </Viewport3D>
+                                    </Border>
+
+                                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" Margin="0,0,0,7">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <TextBlock Text="Left-drag: Rotate · Right-drag: Pan · Scroll: Zoom"
+                                                       Foreground="#8BE0B0"
+                                                       FontSize="11"
+                                                       VerticalAlignment="Center"/>
+
+                                            <TextBlock Grid.Column="1"
+                                                       Text="LIGHTING"
+                                                       Foreground="#B8C7DF"
+                                                       FontSize="10"
+                                                       VerticalAlignment="Center"
+                                                       Margin="8,0"/>
+
+                                            <Slider Grid.Column="2"
+                                                    x:Name="LightingSlider"
+                                                    Minimum="0"
+                                                    Maximum="200"
+                                                    Value="100"
+                                                    Width="110"
+                                                    VerticalAlignment="Center"
+                                                    ToolTip="Adjust scene lighting from 0% to 200%"
+                                                    ValueChanged="LightingSlider_ValueChanged"/>
+                                        </Grid>
+
+                                        <Border Grid.Row="1"
+                                                Background="#192230"
+                                                CornerRadius="6"
+                                                Padding="8">
+                                            <ScrollViewer MaxHeight="95"
+                                                          VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled">
+                                                <TextBlock x:Name="ModelDetailsText"
+                                                           Text="Select an OBJ file and click Inspect Selected OBJ."
+                                                           Foreground="#B8C7DF"
+                                                           FontSize="11"
+                                                           TextWrapping="Wrap"/>
+                                            </ScrollViewer>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
+
+                                <!-- MATERIAL INSPECTOR -->
+                                <Grid x:Name="MaterialInspectorPanel"
+                                      Visibility="Collapsed">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                                        <Button Content="Back to Model"
+                                                Click="ShowModelPreview_Click"
+                                                DockPanel.Dock="Right"
+                                                Background="#33415F"
+                                                Padding="10,6"/>
+                                        <TextBlock Text="MATERIAL INSPECTOR"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   Foreground="#8BE0B0"
+                                                   VerticalAlignment="Center"/>
+                                    </DockPanel>
+
+                                    <Grid Grid.Row="1">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="0.8*"/>
+                                            <RowDefinition Height="1.2*"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Border Grid.Row="0"
+                                                Background="#202A39"
+                                                CornerRadius="6"
+                                                Padding="8"
+                                                Margin="0,0,0,8">
+                                            <DockPanel>
+                                                <TextBlock Text="MODEL MATERIALS"
+                                                           DockPanel.Dock="Top"
+                                                           Foreground="#8BE0B0"
+                                                           FontSize="10"
+                                                           FontWeight="Bold"
+                                                           Margin="0,0,0,6"/>
+                                                <ListBox x:Name="MaterialListBox"
+                                                         Background="#192230"
+                                                         Foreground="#E8EDF7"
+                                                         BorderThickness="0"
+                                                         SelectionChanged="MaterialListBox_SelectionChanged"
+                                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                                    <ListBox.ItemContainerStyle>
+                                                        <Style TargetType="ListBoxItem">
+                                                            <Setter Property="Padding" Value="8,7"/>
+                                                            <Setter Property="Margin" Value="0,2"/>
+                                                            <Setter Property="Background" Value="#202A39"/>
+                                                            <Setter Property="Foreground" Value="#E8EDF7"/>
+                                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                                        </Style>
+                                                    </ListBox.ItemContainerStyle>
+                                                </ListBox>
+                                            </DockPanel>
+                                        </Border>
+
+                                        <Border Grid.Row="1"
+                                                Background="#202A39"
+                                                CornerRadius="6"
+                                                Padding="10">
+                                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled">
+                                                <StackPanel>
+                                                    <TextBlock Text="MATERIAL PROPERTIES"
+                                                               Foreground="#8BE0B0"
+                                                               FontSize="10"
+                                                               FontWeight="Bold"
+                                                               Margin="0,0,0,10"/>
+
+                                                    <Border Background="#192230"
+                                                            CornerRadius="6"
+                                                            Padding="10"
+                                                            Margin="0,0,0,10">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Border x:Name="MaterialColorSwatch"
+                                                                    Width="48"
+                                                                    Height="48"
+                                                                    Background="#808080"
+                                                                    BorderBrush="#667085"
+                                                                    BorderThickness="1"
+                                                                    CornerRadius="5"
+                                                                    Margin="0,0,12,0"/>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock x:Name="MaterialNameText"
+                                                                           Text="Select a material"
+                                                                           FontSize="14"
+                                                                           FontWeight="Bold"
+                                                                           Foreground="#FFFFFF"/>
+                                                                <TextBlock x:Name="MaterialColorText"
+                                                                           Text="Diffuse colour: —"
+                                                                           FontSize="11"
+                                                                           Foreground="#B8C7DF"
+                                                                           Margin="0,4,0,0"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <TextBlock x:Name="MaterialDetailsText"
+                                                               Text="Load an OBJ model to inspect its materials."
+                                                               Foreground="#B8C7DF"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"/>
+
+                                                    <TextBlock Text="DIFFUSE TEXTURE"
+                                                               Foreground="#8BE0B0"
+                                                               FontSize="10"
+                                                               FontWeight="Bold"
+                                                               Margin="0,14,0,6"/>
+                                                    <Border Background="#192230"
+                                                            CornerRadius="6"
+                                                            Padding="6">
+                                                        <Image x:Name="MaterialTexturePreviewImage"
+                                                               Height="100"
+                                                               Stretch="Uniform"/>
+                                                    </Border>
+                                                    <TextBlock x:Name="MaterialTextureStatusText"
+                                                               Text="No material selected."
+                                                               Foreground="#B8C7DF"
+                                                               FontSize="10"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,6,0,0"/>
+
+                                                    <TextBlock Text="COMPATIBILITY NOTES"
+                                                               Foreground="#8BE0B0"
+                                                               FontSize="10"
+                                                               FontWeight="Bold"
+                                                               Margin="0,14,0,6"/>
+                                                    <TextBlock x:Name="MaterialCompatibilityText"
+                                                               Text="Material compatibility findings will appear here."
+                                                               Foreground="#B8C7DF"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                            </ScrollViewer>
+                                        </Border>
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="2"
+                                               Text="Inspection only · Original model and material files are not modified."
+                                               Foreground="#8BE0B0"
+                                               FontSize="10"
+                                               Margin="0,8,0,0"
+                                               TextWrapping="Wrap"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- GENERAL INSPECTION RESULTS -->
+                    <Border Grid.Row="3"
+                            Background="#192230"
+                            CornerRadius="6"
+                            Padding="8"
+                            Margin="0,8,0,0">
+                        <ScrollViewer MaxHeight="65"
+                                      VerticalScrollBarVisibility="Auto"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock x:Name="InspectionText"
+                                       Text="Asset inventory and inspection results will appear here."
+                                       Foreground="#B8C7DF"
+                                       FontSize="11"
+                                       TextWrapping="Wrap"/>
+                        </ScrollViewer>
+                    </Border>
+
+                    <!-- FOOTER -->
+                    <TextBlock Grid.Row="4"
+                               x:Name="FooterText"
+                               Text="Imported files are only inspected. No source files are modified."
+                               Foreground="{StaticResource MutedTextBrush}"
+                               FontSize="11"
+                               Margin="0,8,0,0"
+                               TextWrapping="Wrap"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- APPLICATION FOOTER -->
+        <DockPanel Grid.Row="3" Margin="0,10,0,0">
+            <TextBlock Text="PORTING STUDIO · WINDOWS"
+                       Foreground="{StaticResource MutedTextBrush}"
+                       FontSize="10"
+                       VerticalAlignment="Center"/>
+            <TextBlock Text=".NET 10 · 3D asset inspection"
+                       DockPanel.Dock="Right"
+                       Foreground="{StaticResource MutedTextBrush}"
+                       FontSize="10"/>
+        </DockPanel>
+    </Grid>
+</Window>

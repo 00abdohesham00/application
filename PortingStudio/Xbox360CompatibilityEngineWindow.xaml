@@ -1,0 +1,422 @@
+<Window x:Class="PortingStudio.Xbox360CompatibilityEngineWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Xbox 360 Compatibility Engine"
+        Width="1420" Height="940"
+        MinWidth="1180" MinHeight="760"
+        WindowStartupLocation="CenterOwner"
+        Background="#10141D" Foreground="#F1F4FA">
+
+    <Window.Resources>
+        <Style TargetType="{x:Type DataGrid}">
+            <Setter Property="Background" Value="#141B26"/>
+            <Setter Property="Foreground" Value="#EAF0FA"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#303C50"/>
+            <Setter Property="VerticalGridLinesBrush" Value="#263246"/>
+            <Setter Property="RowBackground" Value="#192230"/>
+            <Setter Property="AlternatingRowBackground" Value="#202B3B"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="ColumnHeaderStyle">
+                <Setter.Value>
+                    <Style TargetType="{x:Type DataGridColumnHeader}">
+                        <Setter Property="Background" Value="#29364A"/>
+                        <Setter Property="Foreground" Value="#FFFFFF"/>
+                        <Setter Property="FontWeight" Value="Bold"/>
+                        <Setter Property="FontSize" Value="11"/>
+                        <Setter Property="Padding" Value="9,8"/>
+                        <Setter Property="BorderBrush" Value="#3B4A61"/>
+                        <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="CellStyle">
+                <Setter.Value>
+                    <Style TargetType="{x:Type DataGridCell}">
+                        <Setter Property="Foreground" Value="#EAF0FA"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Setter Property="Padding" Value="8,6"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#354B68"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="RowStyle">
+                <Setter.Value>
+                    <Style TargetType="{x:Type DataGridRow}">
+                        <Setter Property="MinHeight" Value="34"/>
+                        <Setter Property="Foreground" Value="#EAF0FA"/>
+                        <Setter Property="Background" Value="#192230"/>
+                        <Style.Triggers>
+                            <Trigger Property="AlternationIndex" Value="1">
+                                <Setter Property="Background" Value="#202B3B"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#29384D"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#354B68"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="WrappingCellText" TargetType="{x:Type TextBlock}">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="2,3"/>
+        </Style>
+
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Background" Value="#303D52"/>
+            <Setter Property="BorderBrush" Value="#465873"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="Margin" Value="0,0,7,0"/>
+            <Setter Property="MinHeight" Value="34"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <Style TargetType="{x:Type ComboBox}">
+            <Setter Property="Background" Value="#F1F4FA"/>
+            <Setter Property="Foreground" Value="#172033"/>
+            <Setter Property="BorderBrush" Value="#7185A3"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="{x:Type ComboBoxItem}">
+                        <Setter Property="Background" Value="#F1F4FA"/>
+                        <Setter Property="Foreground" Value="#172033"/>
+                        <Setter Property="Padding" Value="9,7"/>
+                        <Setter Property="MinHeight" Value="30"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter Property="Background" Value="#DCE7F5"/>
+                                <Setter Property="Foreground" Value="#101827"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#C9D9EF"/>
+                                <Setter Property="Foreground" Value="#101827"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Responsive header -->
+        <Grid Grid.Row="0" Margin="0,0,0,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" VerticalAlignment="Center">
+                <TextBlock Text="PORTING STUDIO / ADVANCED VALIDATION"
+                           Foreground="#8FA8FF" FontSize="11" FontWeight="Bold"/>
+                <TextBlock Text="Xbox 360 Compatibility Engine"
+                           FontSize="26" FontWeight="Bold" Margin="0,3,0,0"/>
+                <TextBlock x:Name="ProjectPathText"
+                           Foreground="#A6B0C2" FontSize="11"
+                           Margin="0,4,8,0" TextWrapping="Wrap"/>
+            </StackPanel>
+
+            <WrapPanel Grid.Row="1" VerticalAlignment="Center"
+                       HorizontalAlignment="Left" Margin="0,10,0,0">
+                <ComboBox x:Name="ProfileCombo" Width="230" Height="34"
+                          DisplayMemberPath="Name" Margin="0,0,8,0"/>
+                <Button x:Name="RunValidationButton" Content="Run Validation"
+                        Click="RunValidation_Click" Background="#285B50"/>
+                <Button x:Name="ExportJsonButton" Content="Export JSON"
+                        Click="ExportJson_Click"/>
+                <Button x:Name="ExportHtmlButton" Content="Export HTML"
+                        Click="ExportHtml_Click" Margin="0"/>
+            </WrapPanel>
+        </Grid>
+
+        <!-- Summary cards -->
+        <Border Grid.Row="1" Background="#191F2B" CornerRadius="9"
+                Padding="12" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="1.15*"/>
+                    <ColumnDefinition Width="1.15*"/>
+                    <ColumnDefinition Width="2.2*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="STRUCTURAL READINESS"
+                               Foreground="#A6B0C2" FontSize="10"/>
+                    <TextBlock x:Name="ScoreText" Text="—"
+                               FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                    <TextBlock Text="VERIFIED CHECKS"
+                               Foreground="#A6B0C2" FontSize="10"/>
+                    <TextBlock x:Name="VerifiedText" Text="—"
+                               FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Margin="0,0,8,0">
+                    <TextBlock Text="WARNINGS / FAILURES"
+                               Foreground="#A6B0C2" FontSize="10"/>
+                    <TextBlock x:Name="WarningText" Text="—"
+                               FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+                <StackPanel Grid.Column="3" Margin="0,0,8,0">
+                    <TextBlock Text="UNKNOWN / UNVERIFIED"
+                               Foreground="#A6B0C2" FontSize="10"/>
+                    <TextBlock x:Name="UnknownText" Text="—"
+                               FontSize="24" FontWeight="Bold"/>
+                </StackPanel>
+                <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                    <TextBlock x:Name="RatingText"
+                               FontSize="15" FontWeight="SemiBold"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="ProfileAssumptionsText"
+                               Foreground="#A6B0C2" FontSize="10"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main workspace -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.45*"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Findings -->
+            <Border Grid.Column="0" Background="#191F2B"
+                    CornerRadius="9" Padding="10" Margin="0,0,10,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Margin="0,0,0,8" LastChildFill="True">
+                        <ComboBox x:Name="IssueFilterCombo"
+                                  DockPanel.Dock="Right" Width="170"
+                                  Height="32" SelectedIndex="0"
+                                  SelectionChanged="IssueFilter_SelectionChanged">
+                            <ComboBoxItem Content="All issues"/>
+                            <ComboBoxItem Content="Critical"/>
+                            <ComboBoxItem Content="Warning"/>
+                            <ComboBoxItem Content="Information"/>
+                            <ComboBoxItem Content="Unknown / unverified"/>
+                        </ComboBox>
+                        <TextBlock Text="Validation findings"
+                                   FontSize="15" FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <DataGrid x:Name="IssueGrid" Grid.Row="1"
+                              AutoGenerateColumns="False"
+                              SelectionChanged="IssueGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Severity"
+                                                Binding="{Binding Severity}"
+                                                Width="85"
+                                                ElementStyle="{StaticResource WrappingCellText}"/>
+                            <DataGridTextColumn Header="Category"
+                                                Binding="{Binding Category}"
+                                                Width="135"
+                                                ElementStyle="{StaticResource WrappingCellText}"/>
+                            <DataGridTextColumn Header="Affected asset"
+                                                Binding="{Binding Asset}"
+                                                Width="175"
+                                                ElementStyle="{StaticResource WrappingCellText}"/>
+                            <DataGridTextColumn Header="Finding"
+                                                Binding="{Binding Message}"
+                                                Width="*"
+                                                MinWidth="180"
+                                                ElementStyle="{StaticResource WrappingCellText}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <!-- Details and preparation -->
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="1.25*" MinHeight="190"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="1.15*" MinHeight="180"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="#191F2B"
+                        CornerRadius="9" Padding="12"
+                        Margin="0,0,0,10">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="Selected finding"
+                                       FontSize="15" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="SelectedIssueText"
+                                       Text="Select a finding to inspect its details."
+                                       TextWrapping="Wrap" Margin="0,9,0,5"/>
+                            <TextBlock x:Name="RecommendationText"
+                                       Foreground="#8BE0B0"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock x:Name="AssetDetailText"
+                                       Foreground="#A6B0C2"
+                                       TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <Border Grid.Row="1" Background="#191F2B"
+                        CornerRadius="9" Padding="12"
+                        Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Preparation tools"
+                                   FontSize="15" FontWeight="SemiBold"
+                                   Margin="0,0,0,8"/>
+
+                        <WrapPanel VerticalAlignment="Center">
+                            <Button x:Name="ConvertTexturesButton"
+                                    Content="Batch convert PPM textures"
+                                    Click="ConvertTextures_Click"
+                                    Background="#66502E"/>
+                            <ComboBox x:Name="TextureFormatCombo"
+                                      Width="95" Height="34"
+                                      SelectedIndex="0"
+                                      Margin="0,0,8,0">
+                                <ComboBoxItem Content="PNG"/>
+                                <ComboBoxItem Content="BMP"/>
+                                <ComboBoxItem Content="JPEG"/>
+                                <ComboBoxItem Content="TIFF"/>
+                            </ComboBox>
+                            <TextBlock Text="Resize max edge"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,5,0"/>
+                            <TextBox x:Name="ResizeDimensionBox"
+                                     Text="0" Width="60" Height="30"
+                                     VerticalContentAlignment="Center"
+                                     Margin="0,0,8,0"/>
+                        </WrapPanel>
+
+                        <WrapPanel Margin="0,8,0,0">
+                            <ComboBox x:Name="ObjCombo"
+                                      Width="240" Height="34"
+                                      DisplayMemberPath="RelativePath"
+                                      Margin="0,0,8,0"/>
+                            <Button x:Name="PrepareObjButton"
+                                    Content="Prepare selected OBJ"
+                                    Click="PrepareObj_Click"
+                                    Background="#285B50"/>
+                            <Button Content="Repair / optimize mesh"
+                                    Click="RepairObj_Click"
+                                    Background="#405B82" Margin="8,0,0,0"/>
+                        </WrapPanel>
+
+                        <StackPanel Margin="0,8,0,0">
+                            <TextBlock Text="Select OBJ models for a dependency-closed package (Ctrl/Shift for multiple)"
+                                       Foreground="#C5CEDB" FontSize="11" Margin="0,0,0,5"/>
+                            <WrapPanel>
+                                <ListBox x:Name="PackageObjList" Width="330" Height="76"
+                                         DisplayMemberPath="RelativePath" SelectionMode="Extended"
+                                         Margin="0,0,8,0"/>
+                                <Button x:Name="BuildPackageButton"
+                                        Content="Build dependency-closed package"
+                                        Click="BuildPreparedPackage_Click"
+                                        Background="#35634D" VerticalAlignment="Top"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Create prepared-package manifest" Click="CreatePackageManifest_Click" Background="#405B82"/>
+                        </WrapPanel>
+
+                        <WrapPanel Margin="0,8,0,0">
+                            <ComboBox x:Name="MaterialCombo" Width="240" Height="34" DisplayMemberPath="RelativePath" Margin="0,0,8,0"/>
+                            <Button Content="Export MTL material manifest" Click="ConvertMaterial_Click" Background="#66502E"/>
+                        </WrapPanel>
+
+                        <ProgressBar x:Name="OperationProgress"
+                                     Height="7" Minimum="0" Maximum="100"
+                                     Margin="0,10,0,0"/>
+                        <TextBlock x:Name="OperationStatusText"
+                                   Foreground="#A6B0C2" FontSize="10"
+                                   Margin="0,5,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Inventory uses Grid sizing, not StackPanel sizing -->
+                <Border Grid.Row="2" Background="#191F2B"
+                        CornerRadius="9" Padding="12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Asset validation inventory"
+                                   FontSize="15" FontWeight="SemiBold"/>
+                        <DataGrid x:Name="AssetGrid" Grid.Row="1"
+                                  Margin="0,8,0,0"
+                                  SelectionChanged="AssetGrid_SelectionChanged"
+                                  AutoGenerateColumns="False">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Asset"
+                                                    Binding="{Binding Asset}"
+                                                    Width="*"
+                                                    MinWidth="120"
+                                                    ElementStyle="{StaticResource WrappingCellText}"/>
+                                <DataGridTextColumn Header="Type"
+                                                    Binding="{Binding AssetType}"
+                                                    Width="90"
+                                                    ElementStyle="{StaticResource WrappingCellText}"/>
+                                <DataGridTextColumn Header="Structure"
+                                                    Binding="{Binding StructuralStatus}"
+                                                    Width="100"
+                                                    ElementStyle="{StaticResource WrappingCellText}"/>
+                                <DataGridTextColumn Header="Platform"
+                                                    Binding="{Binding PlatformStatus}"
+                                                    Width="95"
+                                                    ElementStyle="{StaticResource WrappingCellText}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <TextBlock Grid.Row="3"
+                   Text="Structural checks only. Xbox 360 format acceptance, GPU behavior, executable conversion and runtime performance remain unverified."
+                   Foreground="#A6B0C2" FontSize="10"
+                   Margin="2,8,2,2" TextWrapping="Wrap"/>
+    </Grid>
+</Window>

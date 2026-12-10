@@ -1,0 +1,469 @@
+using PortingStudio.Models;
+using PortingStudio.Services;
+
+int passed = 0, failed = 0;
+string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(temp);
+try
+{
+    if (args.Length > 0 && Directory.Exists(args[0]))
+    {
+        string suppliedDemo = Path.GetFullPath(args[0]);
+        ScanReport suppliedScan = await new DirectoryAnalyzer().AnalyzeAsync(suppliedDemo);
+        Check("Supplied demo project directory scan", suppliedScan.Files.Count == 5);
+        string suppliedObj = Path.Combine(suppliedDemo, "Models", "DemoCube.obj");
+        ObjInspectionReport suppliedGeometry = new ObjModelInspector().Inspect(suppliedObj);
+        Check("Supplied DemoCube OBJ geometry", suppliedGeometry.VertexCount == 8 && suppliedGeometry.FaceCount == 6 && suppliedGeometry.TriangleCount == 12 && suppliedGeometry.InvalidFaceCount == 0);
+        Check("Supplied DemoCube missing UV/normal references detected", suppliedGeometry.MissingUvReferenceCount > 0 && suppliedGeometry.MissingNormalReferenceCount > 0);
+        PpmInspectionReport suppliedTexture = new PpmTextureInspector().Inspect(Path.Combine(suppliedDemo, "Textures", "DemoTexture.ppm"));
+        Check("Supplied demo PPM texture", suppliedTexture.Width == 4 && suppliedTexture.Height == 4 && suppliedTexture.RgbPixels.Length == 48);
+        CompatibilityReport suppliedReport = new CompatibilityAnalyzer().Analyze(suppliedScan, CompatibilityProfile.BuiltIns[0]);
+        Check("Supplied demo game.json manifest references",
+            !suppliedReport.Issues.Any(i =>
+                string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase)));
+        Check("Supplied demo material dependencies", suppliedReport.MissingMaterialLibraries == 0 && suppliedReport.MissingMaterialDefinitions == 0 && suppliedReport.MissingMaterialTextures == 0);
+        ObjPreparationResult suppliedPrep = await new ObjPreparationService().PrepareAsync(suppliedObj, suppliedDemo, Path.Combine(temp, "SuppliedDemoPrepared"));
+        Check("Supplied demo OBJ preparation and dependency copy", suppliedPrep.Success && suppliedPrep.TrianglesWritten == 12 && suppliedPrep.DependenciesCopied >= 2);
+    }
+    else Console.WriteLine("INFO  Supplied demo folder not passed; synthetic regression fixture will still run.");
+
+    string project = Path.Combine(temp, "DemoGame"); Directory.CreateDirectory(project);
+    Directory.CreateDirectory(Path.Combine(project, "Models")); Directory.CreateDirectory(Path.Combine(project, "Textures"));
+    string ppm = Path.Combine(project, "Textures", "tiny.ppm");
+    File.WriteAllText(ppm, "P3\n2 2\n255\n255 0 0  0 255 0\n0 0 255  255 255 255\n");
+    string mtl = Path.Combine(project, "Models", "tiny.mtl");
+    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nmap_Kd ../Textures/tiny.ppm\n");
+    string obj = Path.Combine(project, "Models", "tiny.obj");
+    File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
+    File.WriteAllText(Path.Combine(project, "empty.bin"), "");
+    File.WriteAllText(Path.Combine(project, "copy.txt"), "same"); Directory.CreateDirectory(Path.Combine(project, "other")); File.WriteAllText(Path.Combine(project, "other", "copy.txt"), "same");
+    File.WriteAllText(Path.Combine(project, "opaque.fbx"), "synthetic unsupported model fixture");
+
+    var scanner = new DirectoryAnalyzer();
+    ScanReport scan = await scanner.AnalyzeAsync(project);
+    Check("Directory scanning", scan.Files.Count == 7);
+
+    var inspector = new ObjModelInspector();
+    ObjInspectionReport geometry = inspector.Inspect(obj);
+    Check("OBJ parsing and negative indices", geometry.VertexCount == 4 && geometry.FaceCount == 1 && geometry.TriangleCount == 2 && geometry.InvalidFaceCount == 0);
+    Check("UV and normal references", geometry.MissingUvReferenceCount == 0 && geometry.MissingNormalReferenceCount == 0);
+    Check("Object/group/material declarations", geometry.ObjectDeclarationCount == 1 && geometry.GroupDeclarationCount == 1 && geometry.MaterialAssignmentCount == 1);
+
+    string qualityObj = Path.Combine(project, "Models", "quality.obj");
+    File.WriteAllText(qualityObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
+    MeshQualityResult quality = new MeshQualityAnalyzer().Analyze(qualityObj);
+    Check("Mesh quality detects duplicate positions", quality.DuplicatePositionCount == 1 && quality.UniquePositionCount == 3);
+    Check("Mesh quality detects degenerate triangles", quality.DegenerateTriangleCount == 1 && quality.TriangleCount == 2);
+
+// Additional mesh quality tolerance and winding regression tests.
+string toleranceObj = Path.Combine(project, "Models", "quality-tolerance.obj");
+File.WriteAllText(toleranceObj,
+    "v 0 0 0\nv 0.0000009 0 0\nv 1 0 0\nf 1 2 3\n");
+MeshQualityResult toleranceQuality = new MeshQualityAnalyzer().Analyze(toleranceObj);
+Check("Mesh quality detects close vertices across spatial buckets",
+    toleranceQuality.DuplicatePositionCount == 1);
+
+string outsideToleranceObj = Path.Combine(project, "Models", "quality-outside-tolerance.obj");
+File.WriteAllText(outsideToleranceObj,
+    "v 0 0 0\nv 0.0000011 0 0\nv 1 0 0\nf 1 2 3\n");
+MeshQualityResult outsideToleranceQuality = new MeshQualityAnalyzer().Analyze(outsideToleranceObj);
+Check("Mesh quality preserves vertices outside tolerance",
+    outsideToleranceQuality.DuplicatePositionCount == 0);
+
+string consistentWindingObj = Path.Combine(project, "Models", "quality-consistent-winding.obj");
+File.WriteAllText(consistentWindingObj,
+    "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\n");
+MeshQualityResult consistentWinding = new MeshQualityAnalyzer().Analyze(consistentWindingObj);
+Check("Mesh quality accepts consistent adjacent face winding",
+    consistentWinding.InconsistentWindingEdgeCount == 0);
+
+string inconsistentWindingObj = Path.Combine(project, "Models", "quality-inconsistent-winding.obj");
+File.WriteAllText(inconsistentWindingObj,
+    "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 4 3\n");
+MeshQualityResult inconsistentWinding = new MeshQualityAnalyzer().Analyze(inconsistentWindingObj);
+Check("Mesh quality detects inconsistent adjacent face winding",
+    inconsistentWinding.InconsistentWindingEdgeCount == 1);
+
+string nonManifoldWindingObj = Path.Combine(project, "Models", "quality-nonmanifold-winding.obj");
+File.WriteAllText(nonManifoldWindingObj,
+    "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\nf 1 2 3\nf 1 2 4\nf 1 2 5\n");
+MeshQualityResult nonManifoldWinding = new MeshQualityAnalyzer().Analyze(nonManifoldWindingObj);
+Check("Mesh quality excludes edges shared by more than two faces from winding count",
+    nonManifoldWinding.InconsistentWindingEdgeCount == 0);
+
+string malformedQualityObj = Path.Combine(project, "Models", "quality-malformed.obj");
+File.WriteAllText(malformedQualityObj,
+    "v 0 0 0\nv NaN 1 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\nf 0 2 3\n");
+MeshQualityResult malformedQuality = new MeshQualityAnalyzer().Analyze(malformedQualityObj);
+Check("Mesh quality tolerates malformed vertex declarations and counts invalid faces",
+    malformedQuality.VertexCount == 3 && malformedQuality.InvalidFaceCount == 2 && malformedQuality.TriangleCount == 1);
+
+string largerQualityObj = Path.Combine(project, "Models", "quality-larger.obj");
+using (var largeWriter = new StreamWriter(largerQualityObj))
+{
+    for (int i = 0; i < 10000; i++)
+        largeWriter.WriteLine($"v {i} 0 0");
+    largeWriter.WriteLine("f 1 2 3");
+}
+MeshQualityResult largerQuality = new MeshQualityAnalyzer().Analyze(largerQualityObj);
+Check("Mesh quality processes a larger 10,000-vertex OBJ fixture",
+    largerQuality.VertexCount == 10000 && largerQuality.TriangleCount == 1 && largerQuality.InvalidFaceCount == 0);
+
+ScanReport windingScan = await new DirectoryAnalyzer().AnalyzeAsync(project);
+CompatibilityReport windingReport = new CompatibilityAnalyzer().Analyze(windingScan, CompatibilityProfile.BuiltIns[0]);
+Check("Compatibility report exposes per-asset winding findings",
+    windingReport.Assets.Any(a => a.Asset.EndsWith("quality-inconsistent-winding.obj", StringComparison.OrdinalIgnoreCase) && a.InconsistentWindingEdgeCount == 1));
+Check("Compatibility analyzer emits actionable winding warning",
+    windingReport.Issues.Any(i => i.Category == "Inconsistent face winding" && i.Severity == "Warning" && i.Recommendation.Contains("recalculate", StringComparison.OrdinalIgnoreCase)));
+Check("Compatibility report aggregates winding findings",
+    windingReport.TotalInconsistentWindingEdges >= 1);
+string windingJson = Path.Combine(temp, "winding-report.json");
+string windingHtml = Path.Combine(temp, "winding-report.html");
+CompatibilityReportExporter.ExportJson(windingReport, windingJson);
+CompatibilityReportExporter.ExportHtml(windingReport, windingHtml);
+Check("JSON report includes winding analysis", File.ReadAllText(windingJson).Contains("InconsistentWindingEdgeCount"));
+Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Contains("Inconsistent winding edges"));
+
+    // Advanced mesh topology regression tests.
+    string topologyBoundaryObj = Path.Combine(project, "Models", "topology-boundary.obj");
+    File.WriteAllText(topologyBoundaryObj,
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\n");
+    MeshTopologyResult boundaryTopology = new MeshTopologyAnalyzer().Analyze(topologyBoundaryObj);
+    Check("Topology detects boundary edges", boundaryTopology.BoundaryEdgeCount == 4);
+    Check("Topology recognizes shared manifold edge", boundaryTopology.NonManifoldEdgeCount == 0);
+
+    string topologyNonManifoldObj = Path.Combine(project, "Models", "topology-nonmanifold.obj");
+    File.WriteAllText(topologyNonManifoldObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\nf 1 2 3\nf 2 1 4\nf 1 2 5\n");
+    MeshTopologyResult nonManifoldTopology = new MeshTopologyAnalyzer().Analyze(topologyNonManifoldObj);
+    Check("Topology detects non-manifold edges", nonManifoldTopology.NonManifoldEdgeCount == 1);
+    Check("Topology reports non-manifold severity as Error",
+        nonManifoldTopology.Issues.Any(i => i.Name == "Non-manifold edges" && i.Severity == "Error"));
+
+    string topologyDuplicateObj = Path.Combine(project, "Models", "topology-duplicate.obj");
+    File.WriteAllText(topologyDuplicateObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 3 2 1\n");
+    MeshTopologyResult duplicateTopology = new MeshTopologyAnalyzer().Analyze(topologyDuplicateObj);
+    Check("Topology detects duplicate faces", duplicateTopology.DuplicateFaceCount == 1);
+
+    string topologyIsolatedObj = Path.Combine(project, "Models", "topology-isolated.obj");
+    File.WriteAllText(topologyIsolatedObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 9 9 9\nf 1 2 3\n");
+    MeshTopologyResult isolatedTopology = new MeshTopologyAnalyzer().Analyze(topologyIsolatedObj);
+    Check("Topology detects isolated vertices", isolatedTopology.IsolatedVertexCount == 1);
+
+    string topologyZeroEdgeObj = Path.Combine(project, "Models", "topology-zero-edge.obj");
+    File.WriteAllText(topologyZeroEdgeObj,
+        "v 0 0 0\nv 0 0 0\nv 0 1 0\nf 1 2 3\n");
+    MeshTopologyResult zeroEdgeTopology = new MeshTopologyAnalyzer().Analyze(topologyZeroEdgeObj);
+    Check("Topology detects zero-length edges", zeroEdgeTopology.ZeroLengthEdgeCount == 1);
+    Check("Topology reports zero-length edges as Error",
+        zeroEdgeTopology.Issues.Any(i => i.Name == "Zero-length triangle edges" && i.Severity == "Error"));
+
+    string topologySharedZeroEdgeObj = Path.Combine(project, "Models", "topology-shared-zero-edge.obj");
+    File.WriteAllText(topologySharedZeroEdgeObj,
+        "v 0 0 0\nv 0 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\nf 2 1 4\n");
+    MeshTopologyResult sharedZeroEdgeTopology =
+        new MeshTopologyAnalyzer().Analyze(topologySharedZeroEdgeObj);
+    Check("Topology counts a shared zero-length edge only once",
+        sharedZeroEdgeTopology.ZeroLengthEdgeCount == 1);
+
+    string topologyNegativePolygonObj = Path.Combine(project, "Models", "topology-negative-polygon.obj");
+    File.WriteAllText(topologyNegativePolygonObj,
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\n");
+    MeshTopologyResult negativePolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyNegativePolygonObj);
+    Check("Topology handles negative OBJ indices in polygon faces",
+        negativePolygonTopology.VertexCount == 4 &&
+        negativePolygonTopology.TriangleCount == 2 &&
+        negativePolygonTopology.BoundaryEdgeCount == 4 &&
+        negativePolygonTopology.ZeroLengthEdgeCount == 0);
+
+    string topologyPositivePolygonObj = Path.Combine(project, "Models", "topology-positive-polygon.obj");
+    File.WriteAllText(topologyPositivePolygonObj,
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n");
+    MeshTopologyResult positivePolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyPositivePolygonObj);
+    Check("Topology triangulates a four-sided polygon into two triangles",
+        positivePolygonTopology.TriangleCount == 2 &&
+        positivePolygonTopology.BoundaryEdgeCount == 4);
+    string invalidObj = Path.Combine(project, "Models", "invalid.obj");
+    File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
+    ObjInspectionReport invalid = inspector.Inspect(invalidObj);
+    Check("Invalid geometry detection", invalid.InvalidFaceCount == 1 && invalid.TriangleCount == 0);
+
+    Check("Exact mip-chain calculation", CompatibilityAnalyzer.CalculateMipChainBytes(3, 5, 4) == 72 && CompatibilityAnalyzer.CalculateMipChainBytes(1, 1, 4) == 4);
+    PpmInspectionReport texture = new PpmTextureInspector().Inspect(ppm);
+    Check("PPM P3 inspection", texture.Width == 2 && texture.Height == 2 && texture.UniqueColors == 4 && texture.RgbPixels.Length == 12);
+    string ppm6 = Path.Combine(project, "Textures", "tiny-binary.ppm");
+    byte[] p6Header = System.Text.Encoding.ASCII.GetBytes("P6\n2 1\n255\n");
+    File.WriteAllBytes(ppm6, p6Header.Concat(new byte[] { 255, 0, 0, 0, 255, 0 }).ToArray());
+    PpmInspectionReport binaryTexture = new PpmTextureInspector().Inspect(ppm6);
+    Check("PPM P6 inspection", binaryTexture.Width == 2 && binaryTexture.Height == 1 && binaryTexture.RgbPixels.Length == 6);
+
+    var analyzer = new CompatibilityAnalyzer();
+    CompatibilityReport report = analyzer.Analyze(scan, CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility profile applied", report.ProfileId == "xbox360-conservative" && report.ProfileName.Contains("Xbox 360"));
+    Check("Compatibility scoring and asset inventory", report.ReadinessScore is >= 0 and <= 100 && report.Assets.Count >= 2);
+    Check("MTL dependency resolution", report.MissingMaterialLibraries == 0 && report.MissingMaterialTextures == 0 && report.MissingMaterialDefinitions == 0);
+    Check("Unsupported model format marked unknown", report.Issues.Any(i => i.Severity == "Unknown" && i.Asset.EndsWith("opaque.fbx", StringComparison.OrdinalIgnoreCase)));
+
+    // Game manifest validation regression tests.
+    CompatibilityReport validManifest = await AnalyzeManifestFixture(
+        temp, "ManifestValid",
+        "{\"gameName\":\"Manifest Test\",\"platform\":\"Test\",\"assets\":[\"hero.obj\",\"albedo.ppm\"]}",
+        "Models/hero.obj", "Textures/albedo.ppm");
+
+    Check("Manifest valid filename-only references",
+        !validManifest.Issues.Any(i => string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase)));
+
+    CompatibilityReport missingManifestAsset = await AnalyzeManifestFixture(
+        temp, "ManifestMissing",
+        "{\"gameName\":\"Manifest Test\",\"platform\":\"Test\",\"assets\":[\"Models/missing.obj\"]}",
+        "Models/hero.obj");
+
+    Check("Manifest missing asset detected",
+        missingManifestAsset.Issues.Any(i =>
+            string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase) &&
+            i.Message.Contains("could not be found", StringComparison.OrdinalIgnoreCase)));
+
+    CompatibilityReport wrongFolderManifestAsset = await AnalyzeManifestFixture(
+        temp, "ManifestWrongFolder",
+        "{\"gameName\":\"Manifest Test\",\"platform\":\"Test\",\"assets\":[\"Models/B/hero.obj\"]}",
+        "Models/A/hero.obj");
+
+    Check("Manifest full relative path must match exact folder",
+        wrongFolderManifestAsset.Issues.Any(i =>
+            string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase) &&
+            i.Message.Contains("could not be found", StringComparison.OrdinalIgnoreCase)));
+    CompatibilityReport ambiguousManifestAsset = await AnalyzeManifestFixture(
+        temp, "ManifestAmbiguous",
+        "{\"gameName\":\"Manifest Test\",\"platform\":\"Test\",\"assets\":[\"shared.obj\"]}",
+        "Models/A/shared.obj", "Models/B/shared.obj");
+
+    Check("Manifest ambiguous filename detected",
+        ambiguousManifestAsset.Issues.Any(i =>
+            string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase) &&
+            i.Message.Contains("matches multiple", StringComparison.OrdinalIgnoreCase)));
+
+    CompatibilityReport unsafeManifestAsset = await AnalyzeManifestFixture(
+        temp, "ManifestUnsafe",
+        "{\"gameName\":\"Manifest Test\",\"platform\":\"Test\",\"assets\":[\"../outside.obj\"]}",
+        "Models/hero.obj");
+
+    Check("Manifest unsafe path rejected",
+        unsafeManifestAsset.Issues.Any(i =>
+            string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase) &&
+            i.Message.Contains("escapes the project directory", StringComparison.OrdinalIgnoreCase)));
+
+    CompatibilityReport malformedManifest = await AnalyzeManifestFixture(
+        temp, "ManifestMalformed",
+        "{\"gameName\":",
+        "Models/hero.obj");
+
+    Check("Manifest invalid JSON detected",
+        malformedManifest.Issues.Any(i =>
+            string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase) &&
+            i.Message.Contains("could not be parsed", StringComparison.OrdinalIgnoreCase)));
+    string json = Path.Combine(temp, "report.json"), html = Path.Combine(temp, "report.html");
+    CompatibilityReportExporter.ExportJson(report, json); CompatibilityReportExporter.ExportHtml(report, html);
+    Check("JSON report generation", File.Exists(json) && File.ReadAllText(json).Contains("ProfileName"));
+    Check("HTML report generation", File.Exists(html) && File.ReadAllText(html).Contains("Checks not performed"));
+
+    string converted = Path.Combine(temp, "Converted");
+    var converter = new TextureConversionService();
+    bool textureSafetyBlocked = false;
+    try { await converter.ConvertBatchAsync([ppm], project, project, "PNG"); } catch (InvalidOperationException) { textureSafetyBlocked = true; }
+    Check("Texture conversion blocks using source root as output", textureSafetyBlocked && File.Exists(ppm));
+    foreach (string format in new[] { "PNG", "BMP", "JPEG", "TIFF" })
+    {
+        string output = Path.Combine(converted, format);
+        var results = await converter.ConvertBatchAsync([ppm], output, project, format, maximumDimension: 1);
+        Check($"Texture conversion {format}", results.Count == 1 && results[0].Success && File.Exists(results[0].Output) && results[0].Width == 1 && results[0].Height == 1);
+    }
+
+    string prepared = Path.Combine(temp, "Prepared");
+    ObjPreparationResult prep = await new ObjPreparationService().PrepareAsync(obj, project, prepared);
+    Check("OBJ triangulation and dependency copying", prep.Success && prep.TrianglesWritten == 2 && prep.InvalidFaces == 0 && prep.DependenciesCopied >= 2 && File.Exists(prep.Output));
+    string preparedText = File.ReadAllText(prep.Output);
+    Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
+
+    string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
+    PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
+    Check("Prepared package builder triangulates selected OBJ", builtPackage.ModelsPrepared == 1 && builtPackage.TrianglesWritten == 2 && File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.obj")));
+    Check("Prepared package builder closes MTL and texture dependencies", File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.mtl")) && File.Exists(Path.Combine(packageBuildOutput, "Textures", "tiny.ppm")) && builtPackage.FilesWritten >= 3);
+    Check("Prepared package builder does not modify source assets", File.ReadAllText(obj).Contains("f -4/-4/-1") && File.Exists(ppm));
+    bool nonEmptyPackageBlocked = false;
+    string nonEmptyPackage = Path.Combine(temp, "NonEmptyPackage");
+    Directory.CreateDirectory(nonEmptyPackage);
+    File.WriteAllText(Path.Combine(nonEmptyPackage, "keep.txt"), "keep");
+    try { await new PreparedAssetPackageBuilder().BuildAsync([obj], project, nonEmptyPackage); } catch (IOException) { nonEmptyPackageBlocked = true; }
+    Check("Prepared package builder refuses non-empty output folders", nonEmptyPackageBlocked && File.Exists(Path.Combine(nonEmptyPackage, "keep.txt")));
+    bool outsideModelBlocked = false;
+    try { await new PreparedAssetPackageBuilder().BuildAsync([Path.Combine(temp, "outside.obj")], project, Path.Combine(temp, "OutsidePackage")); } catch (InvalidOperationException) { outsideModelBlocked = true; }
+    Check("Prepared package builder rejects models outside source project", outsideModelBlocked);
+    string secondObj = Path.Combine(project, "Models", "second.obj");
+    File.WriteAllText(secondObj, "mtllib tiny.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    string sharedPackageOutput = Path.Combine(temp, "SharedDependencyPackage");
+    PreparedAssetPackageResult sharedPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj, secondObj], project, sharedPackageOutput);
+    Check("Prepared package builder deduplicates identical shared dependencies", sharedPackage.ModelsPrepared == 2 && sharedPackage.SharedDependenciesDeduplicated == 2 && sharedPackage.FilesWritten == 4);
+    Check("Prepared package contains both prepared models and one shared MTL/texture", File.Exists(Path.Combine(sharedPackageOutput, "Models", "tiny.obj")) && File.Exists(Path.Combine(sharedPackageOutput, "Models", "second.obj")) && File.Exists(Path.Combine(sharedPackageOutput, "Models", "tiny.mtl")) && File.Exists(Path.Combine(sharedPackageOutput, "Textures", "tiny.ppm")));
+
+    bool safetyBlocked = false;
+    try { await new ObjPreparationService().PrepareAsync(obj, project, project); } catch (InvalidOperationException) { safetyBlocked = true; }
+    Check("Output folder safety blocks source overwrite", safetyBlocked && File.Exists(obj));
+    // Dedicated MTL parser regression fixture.
+    string mtlParserProject = Path.Combine(temp, "MtlParserFixture");
+    string mtlParserModels = Path.Combine(mtlParserProject, "Models");
+    string mtlParserTextures = Path.Combine(mtlParserProject, "Textures");
+    Directory.CreateDirectory(mtlParserModels);
+    Directory.CreateDirectory(mtlParserTextures);
+
+    string quotedTexture = Path.Combine(mtlParserTextures, "quoted texture.ppm");
+    string unquotedTexture = Path.Combine(mtlParserTextures, "unquoted texture.ppm");
+    File.WriteAllText(quotedTexture, "quoted texture fixture");
+    File.WriteAllText(unquotedTexture, "unquoted texture fixture");
+
+    string parserMtl = Path.Combine(mtlParserModels, "parser.mtl");
+    File.WriteAllText(parserMtl,
+        "newmtl ParserTest\n" +
+        "map_Kd -clamp on -bm 0.2 \"../Textures/quoted texture.ppm\"\n" +
+        "map_Ks -clamp on ../Textures/unquoted texture.ppm\n");
+
+    string parserObj = Path.Combine(mtlParserModels, "parser.obj");
+    File.WriteAllText(parserObj,
+        "mtllib parser.mtl\n" +
+        "v 0 0 0\n" +
+        "v 1 0 0\n" +
+        "v 0 1 0\n" +
+        "f 1 2 3\n");
+
+    string parserOutput = Path.Combine(temp, "MtlParserPrepared");
+    ObjPreparationResult parserPrep = await new ObjPreparationService()
+        .PrepareAsync(parserObj, mtlParserProject, parserOutput);
+
+    string copiedQuotedTexture = Path.Combine(parserOutput, "Textures", "quoted texture.ppm");
+    string copiedUnquotedTexture = Path.Combine(parserOutput, "Textures", "unquoted texture.ppm");
+    string copiedParserMtl = Path.Combine(parserOutput, "Models", "parser.mtl");
+
+    Check("MTL map options and filenames with spaces",
+        parserPrep.Success &&
+        parserPrep.DependenciesCopied == 3 &&
+        File.Exists(copiedParserMtl) &&
+        File.Exists(copiedQuotedTexture) &&
+        File.Exists(copiedUnquotedTexture));
+
+    Check("MTL spaced texture contents preserved",
+        File.Exists(copiedQuotedTexture) &&
+        File.ReadAllText(copiedQuotedTexture) == "quoted texture fixture" &&
+        File.Exists(copiedUnquotedTexture) &&
+        File.ReadAllText(copiedUnquotedTexture) == "unquoted texture fixture");
+    string invalidPrepared = Path.Combine(temp, "PreparedInvalid");
+    ObjPreparationResult invalidPrep = await new ObjPreparationService().PrepareAsync(invalidObj, project, invalidPrepared);
+    Check("Invalid OBJ face reported without aborting preparation", invalidPrep.Success && invalidPrep.InvalidFaces == 1 && File.ReadAllText(invalidPrep.Output).Contains("skipped invalid face"));
+
+    string broken = Path.Combine(project, "Textures", "broken.ppm"); File.WriteAllText(broken, "P3\n2 2\n255\n1 2");
+    bool invalidHandled = false; try { new PpmTextureInspector().Inspect(broken); } catch (InvalidDataException) { invalidHandled = true; }
+    Check("Invalid PPM handling", invalidHandled);
+
+
+    // Mesh repair/optimization regression coverage.
+    string repairObj = Path.Combine(project, "Models", "repair-input.obj");
+    File.WriteAllText(repairObj,
+        "mtllib tiny.mtl\no RepairFixture\ng Body\nusemtl Demo\n" +
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 0 0 0\nv 9 9 9\n" +
+        "vt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\n" +
+        "f 1/1/1 2/2/1 3/3/1\nf 1/1/1 4/4/1 3/3/1\nf 1/1/1 5/1/1 2/2/1\n");
+    string repairOutput = Path.Combine(temp, "MeshRepair", "repair-output.obj");
+    MeshRepairResult repairResult = await new MeshRepairOptimizationService().RepairAsync(repairObj, repairOutput);
+    Check("Mesh repair writes a separate output and preserves original", repairResult.OutputPath == repairOutput && File.Exists(repairOutput) && File.Exists(repairObj));
+    Check("Mesh repair merges duplicate positions", repairResult.DuplicateVerticesMerged == 1 && repairResult.OutputVertices < repairResult.InputVertices);
+    Check("Mesh repair removes degenerate triangles", repairResult.DegenerateTrianglesRemoved == 1 && repairResult.OutputTriangles == 2);
+    Check("Mesh repair removes unused vertices", repairResult.UnusedVerticesRemoved >= 1);
+    Check("Mesh repair preserves UV, normal and section declarations", File.ReadAllText(repairOutput).Contains("vt 0 0") && File.ReadAllText(repairOutput).Contains("vn 0 0 1") && File.ReadAllText(repairOutput).Contains("usemtl Demo") && File.ReadAllText(repairOutput).Contains("g Body") && File.ReadAllText(repairOutput).Contains("o RepairFixture"));
+    ObjInspectionReport repairedInspection = new ObjModelInspector().Inspect(repairOutput);
+    Check("Repaired OBJ parses with no invalid face references", repairedInspection.InvalidFaceCount == 0 && repairedInspection.TriangleCount == 2);
+    MeshQualityResult repairedQuality = new MeshQualityAnalyzer().Analyze(repairOutput);
+    Check("Mesh repair corrects inconsistent local face winding", repairedQuality.InconsistentWindingEdgeCount == 0);
+    bool overwriteBlocked = false;
+    try { await new MeshRepairOptimizationService().RepairAsync(repairObj, repairObj); } catch (IOException) { overwriteBlocked = true; }
+    Check("Mesh repair refuses to overwrite source", overwriteBlocked);
+    string negativeRepairSource = Path.Combine(project, "Models", "repair-negative.obj");
+    File.WriteAllText(negativeRepairSource, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\nv 50 50 50\n");
+    string negativeRepairOutput = Path.Combine(temp, "MeshRepair", "repair-negative-output.obj");
+    MeshRepairResult negativeRepair = await new MeshRepairOptimizationService().RepairAsync(negativeRepairSource, negativeRepairOutput);
+    ObjInspectionReport negativeRepairInspection = new ObjModelInspector().Inspect(negativeRepairOutput);
+    Check("Mesh repair resolves negative OBJ indices at the face declaration", negativeRepair.OutputTriangles == 1 && negativeRepairInspection.TriangleCount == 1 && negativeRepairInspection.InvalidFaceCount == 0);
+
+
+    string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
+    MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
+    Check("Configurable vertex-cluster simplification runs and reports reduction", simplified.OutputVertices <= repairResult.OutputVertices && simplified.Warnings.Any(w => w.Contains("approximate", StringComparison.OrdinalIgnoreCase)));
+
+
+    // MTL intermediate material conversion regression coverage.
+    string materialManifest = Path.Combine(temp, "MaterialExport", "tiny.material.json");
+    MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest);
+    string materialJson = File.ReadAllText(materialManifest);
+    Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
+    Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
+    bool materialOverwriteBlocked = false;
+    try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
+    Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
+
+    string packageFolder = Path.Combine(temp, "PreparedPackage");
+    Directory.CreateDirectory(packageFolder);
+    File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
+    File.WriteAllText(Path.Combine(packageFolder, "readme.txt"), "prepared fixture");
+    string packageManifestPath = Path.Combine(packageFolder, "portingstudio-package-manifest.json");
+    PreparedPackageManifest packageManifest = new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name);
+    string packageManifestText = File.ReadAllText(packageManifestPath);
+    Check("Prepared package manifest inventories files and SHA-256 hashes", packageManifest.FileCount == 2 && packageManifest.Files.All(f => f.Sha256.Length == 64) && packageManifestText.Contains("SHA-256") == false && packageManifestText.Contains("Sha256"));
+    Check("Prepared package manifest explicitly disclaims executable compatibility", packageManifest.PackageStatus.Contains("NOT an Xbox 360 executable", StringComparison.Ordinal));
+    bool packageOverwriteBlocked = false;
+    try { new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name); } catch (IOException) { packageOverwriteBlocked = true; }
+    Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
+
+
+    Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
+    Environment.ExitCode = failed == 0 ? 0 : 1;
+}
+finally { try { Directory.Delete(temp, true); } catch { } }
+
+async Task<CompatibilityReport> AnalyzeManifestFixture(
+    string tempRoot,
+    string fixtureName,
+    string manifestJson,
+    params string[] assetPaths)
+{
+    string fixtureRoot = Path.Combine(tempRoot, fixtureName);
+    Directory.CreateDirectory(fixtureRoot);
+
+    foreach (string assetPath in assetPaths)
+    {
+        string fullPath = Path.Combine(
+            fixtureRoot,
+            assetPath.Replace('/', Path.DirectorySeparatorChar)
+                     .Replace('\\', Path.DirectorySeparatorChar));
+
+        string? directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory))
+            Directory.CreateDirectory(directory);
+
+        File.WriteAllText(fullPath, "manifest test fixture");
+    }
+
+    File.WriteAllText(Path.Combine(fixtureRoot, "game.json"), manifestJson);
+
+    ScanReport fixtureScan = await new DirectoryAnalyzer().AnalyzeAsync(fixtureRoot);
+    return new CompatibilityAnalyzer().Analyze(fixtureScan, CompatibilityProfile.BuiltIns[0]);
+}
+void Check(string name, bool condition)
+{
+    if (condition) { passed++; Console.WriteLine($"PASS  {name}"); }
+    else { failed++; Console.WriteLine($"FAIL  {name}"); }
+}
+
+
+

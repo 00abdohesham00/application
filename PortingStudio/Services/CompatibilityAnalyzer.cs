@@ -1,0 +1,1546 @@
+﻿
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Windows.Media.Imaging;
+using PortingStudio.Models;
+
+namespace PortingStudio.Services;
+
+/// <summary>
+/// Structural asset validation. Profile values are recommendations,
+/// never console certification.
+/// </summary>
+public sealed class CompatibilityAnalyzer
+{
+    private static readonly HashSet<string> TextureExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".tga", ".dds", ".ktx", ".ktx2",
+        ".bmp", ".tif", ".tiff", ".ppm", ".pgm", ".pbm", ".pnm"
+    };
+
+    private static readonly HashSet<string> RasterExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"
+    };
+
+    private static readonly HashSet<string> MaterialTextureCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "map_Ka", "map_Kd", "map_Ks", "map_Ns", "map_d",
+        "bump", "map_Bump", "disp", "decal", "refl", "norm"
+    };
+
+    private static readonly HashSet<string> SupportedMaterialCommands = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "newmtl", "Ka", "Kd", "Ks", "Ns", "d", "Tr", "illum", "map_Kd"
+    };
+
+    private static readonly HashSet<string> KnownInspectable = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".obj", ".mtl", ".ppm", ".txt", ".json", ".xml", ".ini", ".cfg",
+        ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".tga", ".dds",
+        ".fbx", ".gltf", ".glb", ".wav", ".ogg", ".mp3",
+        ".zip", ".pak", ".xex", ".self", ".sprx"
+    };
+
+    private readonly ObjModelInspector _objInspector = new();
+    private readonly MeshQualityAnalyzer _meshQualityAnalyzer = new();
+    private readonly PpmTextureInspector _ppmInspector = new();
+
+    public CompatibilityReport Analyze(
+        ScanReport scanReport,
+        CancellationToken cancellationToken = default) =>
+        Analyze(scanReport, CompatibilityProfile.BuiltIns[0], cancellationToken);
+
+    public CompatibilityReport Analyze(
+        ScanReport scanReport,
+        CompatibilityProfile profile,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(scanReport);
+        ArgumentNullException.ThrowIfNull(profile);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!Directory.Exists(scanReport.RootPath))
+            throw new DirectoryNotFoundException(
+                $"Project directory does not exist: {scanReport.RootPath}");
+
+        string root = Path.GetFullPath(scanReport.RootPath);
+
+        var report = new CompatibilityReport
+        {
+            RootPath = root,
+            ScannedAtUtc = scanReport.ScannedAtUtc,
+            ProfileId = profile.Id,
+            ProfileName = profile.Name,
+            TargetPlatform = profile.TargetPlatform,
+            ProfileAssumptions = profile.BudgetBasis,
+            RecommendedMaxTextureDimension = profile.RecommendedMaxTextureDimension,
+            RecommendedTextureMemoryBudgetBytes = profile.RecommendedTextureMemoryBudgetBytes,
+            RecommendedMaxTrianglesPerModel = profile.RecommendedMaxTrianglesPerModel
+        };
+
+        report.SupportedPreparationOutputs.AddRange(profile.SupportedPreparationOutputs);
+
+        foreach (var rule in profile.SeverityRules)
+            report.SeverityRules[rule.Key] = rule.Value;
+
+        report.ConversionRecommendations.Add(
+            "Convert inspected PPM textures to PNG, BMP, JPEG or TIFF for downstream tooling; this is not Xbox-specific encoding.");
+
+        report.ConversionRecommendations.Add(
+            "Triangulate structurally valid OBJ polygon faces and copy in-project MTL/texture dependencies; visually review fan-triangulated polygons.");
+
+        report.ConversionRecommendations.Add(
+            "Identify and add dedicated parsers for unverified model, shader, audio, archive and proprietary formats before porting.");
+
+        report.Limitations.Add(
+            "Structural validation does not prove runtime or hardware compatibility with an Xbox 360.");
+
+        report.Limitations.Add(
+            "No PS4 executable, shader, audio, archive/container or proprietary game-package conversion is implemented.");
+
+        report.Limitations.Add(
+            "Texture memory is an uncompressed RGBA estimate; actual allocation depends on format, tiling, alignment, mip policy and runtime use.");
+
+        report.Limitations.Add(
+            "OBJ fan triangulation is suitable for convex/simple polygons; concave or self-intersecting polygons may triangulate incorrectly.");
+
+        report.ChecksNotPerformed.AddRange(
+        [
+            "Xbox 360 GPU format acceptance and texture swizzle validation",
+            "Runtime shader compilation and instruction limits",
+            "Console memory allocation, tiling and residency behavior",
+            "Game-engine scene, animation, physics and scripting compatibility",
+            "Executable and proprietary asset-container conversion"
+        ]);
+
+        var safeFiles = new List<(FileRecord Record, string FullPath)>();
+
+        foreach (FileRecord file in scanReport.Files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!TryResolveInsideRoot(root, file.RelativePath, out string fullPath))
+            {
+                Add(
+                    report,
+                    "Critical",
+                    "Suspicious asset path",
+                    file.RelativePath,
+                    "The relative asset path resolves outside the selected project directory or is invalid.",
+                    "Remove path traversal segments and rescan the project.");
+
+                continue;
+            }
+
+            try
+            {
+                if (File.Exists(fullPath) &&
+                    (File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+                {
+                    Add(
+                        report,
+                        "Critical",
+                        "Symbolic link or reparse-point asset",
+                        file.RelativePath,
+                        "The asset is a filesystem link and may resolve outside the project root.",
+                        "Replace it with a regular in-project file before preparation.");
+
+                    continue;
+                }
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException)
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Asset attributes unavailable",
+                    file.RelativePath,
+                    ex.Message,
+                    "Check file permissions and rescan.");
+
+                continue;
+            }
+
+            safeFiles.Add((file, fullPath));
+
+            if (!File.Exists(fullPath))
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Missing asset",
+                    file.RelativePath,
+                    "The file was listed during scanning but is no longer present.",
+                    "Restore the file or run a fresh scan.");
+
+                continue;
+            }
+
+            try
+            {
+                var info = new FileInfo(fullPath);
+
+                if (info.Length == 0)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Empty file",
+                        file.RelativePath,
+                        "The asset has a zero-byte file length.",
+                        "Confirm that the file is intentionally empty or restore/re-export it.");
+                }
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException)
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Asset metadata unavailable",
+                    file.RelativePath,
+                    ex.Message,
+                    "Check permissions and rescan.");
+            }
+        }
+
+        AnalyzeGameManifest(root, safeFiles, report, cancellationToken);
+
+        foreach (var group in safeFiles
+                     .GroupBy(
+                         x => Path.GetFileName(x.Record.RelativePath),
+                         StringComparer.OrdinalIgnoreCase)
+                     .Where(g => g.Count() > 1))
+        {
+            Add(
+                report,
+                "Info",
+                "Duplicate filename",
+                string.Join("; ", group.Select(x => x.Record.RelativePath)),
+                $"{group.Count()} files share the filename '{group.Key}'. This is not necessarily an error, but can create collisions in flat export pipelines.",
+                "Keep directory structure in exports or rename colliding files before flattening.");
+        }
+
+        AnalyzeModels(root, safeFiles, report, profile, cancellationToken);
+        AnalyzeTextures(root, safeFiles, report, profile, cancellationToken);
+        AnalyzeMaterials(root, safeFiles, report, profile, cancellationToken);
+
+        foreach (var item in safeFiles.Where(x =>
+                     (!KnownInspectable.Contains(x.Record.Extension) &&
+                      (x.Record.Category is "Other" or "No extension")) ||
+                     (x.Record.Category == "3D Model" &&
+                      !x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase)) ||
+                     (x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") ||
+                     (x.Record.Category == "Material" &&
+                      !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase))))
+        {
+            Add(
+                report,
+                Severity(profile, "UnsupportedFormat", "Unknown"),
+                "Unsupported or unverified asset",
+                item.Record.RelativePath,
+                $"No parser or format-specific validator is implemented for '{item.Record.Extension}'.",
+                "Identify the source format and add a dedicated decoder/converter before relying on this asset.");
+        }
+
+        foreach (string warning in scanReport.Warnings)
+        {
+            Add(
+                report,
+                "Warning",
+                "Directory scan warning",
+                root,
+                warning,
+                "Check directory permissions and repeat the scan.");
+        }
+
+        foreach (var item in safeFiles.Where(x =>
+                     report.Assets.All(a =>
+                         !a.Asset.Equals(x.Record.RelativePath, StringComparison.OrdinalIgnoreCase))))
+        {
+            report.Assets.Add(new AssetValidationResult
+            {
+                Asset = item.Record.RelativePath,
+                AssetType = item.Record.Category,
+                StructuralStatus = !File.Exists(item.FullPath)
+                    ? "Missing"
+                    : item.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase)
+                        ? "Dependency checked"
+                        : "Not inspected by current parser",
+                PlatformStatus = "Unverified",
+                SizeBytes = item.Record.SizeBytes,
+                Notes =
+                [
+                    item.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase)
+                        ? "Material definitions and common texture dependencies were inspected."
+                        : "Inventory entry only; no dedicated format validator is implemented for this asset type."
+                ]
+            });
+        }
+
+        // Count distinct assets with an actual structural result.
+        // Do not add issue counts to this number: issues often describe
+        // the same asset and would otherwise inflate the result.
+        report.VerifiedCheckCount = report.Assets
+            .Count(a => IsOneOf(
+                a.StructuralStatus,
+                "Valid",
+                "Needs preparation",
+                "Invalid",
+                "Dimensions inspected",
+                "Dependency checked"));
+
+        // Unknown checks are counted by distinct asset reference.
+        // An asset with several unknown MTL properties is still one asset.
+        var unknownAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var issue in report.Issues.Where(i =>
+                     NormalizeSeverity(i.Severity) == "Unknown"))
+        {
+            unknownAssets.Add(issue.Asset);
+        }
+
+        foreach (var asset in report.Assets.Where(a =>
+                     IsOneOf(a.StructuralStatus, "Not inspected by current parser", "Not decoded")))
+        {
+            unknownAssets.Add(asset.Asset);
+        }
+
+        report.UnknownCheckCount = unknownAssets.Count;
+
+        int deductions = report.Issues.Sum(i =>
+            NormalizeSeverity(i.Severity) switch
+            {
+                "Critical" => 20,
+                "Warning" => 7,
+                "Info" => 1,
+                _ => 0
+            });
+
+        report.ReadinessScore = Math.Clamp(100 - deductions, 0, 100);
+
+        report.Rating = report.ReadinessScore switch
+        {
+            >= 90 => "Good structural readiness",
+            >= 75 => "Mostly ready — review issues",
+            >= 50 => "Needs significant work",
+            >= 25 => "Poor — major repairs required",
+            _ => "Not ready for preparation"
+        };
+
+        return report;
+    }
+
+    private static void AnalyzeGameManifest(
+        string root,
+        List<(FileRecord Record, string FullPath)> files,
+        CompatibilityReport report,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string manifestPath = Path.Combine(root, "game.json");
+
+        if (!File.Exists(manifestPath))
+            return;
+
+        try
+        {
+            // Never read a manifest that is itself a symbolic link.
+            if ((File.GetAttributes(manifestPath) & FileAttributes.ReparsePoint) != 0)
+            {
+                Add(
+                    report,
+                    "Critical",
+                    "Unsafe game manifest",
+                    "game.json",
+                    "The manifest is a symbolic link or reparse point.",
+                    "Replace it with a regular game.json file inside the project directory.");
+
+                return;
+            }
+
+            var info = new FileInfo(manifestPath);
+
+            if (info.Length > 2 * 1024 * 1024)
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Game manifest too large",
+                    "game.json",
+                    "The manifest exceeds the 2 MB inspection limit.",
+                    "Keep the manifest concise and move large data into separate files.");
+
+                return;
+            }
+
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            JsonElement data = document.RootElement;
+
+            if (data.ValueKind != JsonValueKind.Object)
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Invalid game manifest structure",
+                    "game.json",
+                    "The JSON root must be an object.",
+                    "Use an object containing gameName, platform and assets properties.");
+
+                return;
+            }
+
+            if (!TryGetManifestProperty(data, "gameName", out JsonElement gameName) ||
+                gameName.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(gameName.GetString()))
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Missing game name",
+                    "game.json",
+                    "The manifest must contain a non-empty gameName string.",
+                    "Add a descriptive gameName property.");
+            }
+
+            if (!TryGetManifestProperty(data, "platform", out JsonElement platform) ||
+                platform.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(platform.GetString()))
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Missing platform metadata",
+                    "game.json",
+                    "The manifest must contain a non-empty platform string.",
+                    "Identify the source or intended platform. This does not prove compatibility.");
+            }
+
+            if (!TryGetManifestProperty(data, "assets", out JsonElement assets) ||
+                assets.ValueKind != JsonValueKind.Array)
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Invalid asset manifest",
+                    "game.json",
+                    "The manifest must contain an assets array of relative file paths.",
+                    "Add an assets array containing the project files this manifest tracks.");
+
+                return;
+            }
+
+            if (assets.GetArrayLength() == 0)
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Empty asset manifest",
+                    "game.json",
+                    "The assets array contains no entries.",
+                    "Add the project files that should be tracked.");
+
+                return;
+            }
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (JsonElement entry in assets.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (entry.ValueKind != JsonValueKind.String)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Invalid manifest asset entry",
+                        "game.json",
+                        "Every assets entry must be a string containing a relative file path.",
+                        "Replace this entry with a relative path such as Models/DemoCube.obj.");
+
+                    continue;
+                }
+
+                string reference = entry.GetString()?.Trim() ?? "";
+
+                if (string.IsNullOrWhiteSpace(reference))
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Empty manifest asset entry",
+                        "game.json",
+                        "The assets array contains an empty path.",
+                        "Remove the empty entry or replace it with a valid relative path.");
+
+                    continue;
+                }
+
+                string normalized = reference
+                    .Replace('/', Path.DirectorySeparatorChar)
+                    .Replace('\\', Path.DirectorySeparatorChar);
+
+                if (!seen.Add(normalized))
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "Duplicate manifest asset entry",
+                        "game.json",
+                        $"The asset '{reference}' is listed more than once.",
+                        "Keep each asset path only once in the assets array.");
+
+                    continue;
+                }
+
+                if (Path.IsPathRooted(normalized) ||
+                    !TryResolveInsideRoot(root, normalized, out string resolved))
+                {
+                    Add(
+                        report,
+                        "Critical",
+                        "Unsafe manifest asset path",
+                        "game.json",
+                        $"The asset path '{reference}' is absolute, invalid or escapes the project directory.",
+                        "Use a safe project-relative path inside the project folder.");
+
+                    continue;
+                }
+
+                string resolvedRelative = Path.GetRelativePath(root, resolved)
+                    .Replace('\\', '/');
+
+                var exactMatches = files.Where(file =>
+                    string.Equals(
+                        Path.GetRelativePath(root, file.FullPath).Replace('\\', '/'),
+                        resolvedRelative,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    File.Exists(file.FullPath)).ToList();
+
+                if (exactMatches.Count == 1)
+                    continue;
+
+                bool filenameOnly = string.IsNullOrEmpty(Path.GetDirectoryName(normalized));
+                string filename = Path.GetFileName(normalized);
+
+                var filenameMatches = filenameOnly
+                    ? files.Where(file =>
+                        string.Equals(
+                            Path.GetFileName(file.Record.RelativePath),
+                            filename,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        File.Exists(file.FullPath)).ToList()
+                    : new List<(FileRecord Record, string FullPath)>();
+
+                if (filenameMatches.Count == 1)
+                    continue;
+
+                if (filenameMatches.Count > 1)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Ambiguous manifest asset reference",
+                        "game.json",
+                        $"The filename '{reference}' matches multiple project files.",
+                        "Use the complete relative path, including its subfolder.");
+                }
+                else
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Missing manifest asset",
+                        "game.json",
+                        $"The listed asset '{reference}' could not be found in the scanned project.",
+                        "Restore the asset or correct its path in game.json.");
+                }
+            }
+        }
+        catch (JsonException ex)
+        {
+            Add(
+                report,
+                "Critical",
+                "Invalid game manifest JSON",
+                "game.json",
+                $"The manifest could not be parsed: {ex.Message}",
+                "Correct the JSON syntax, then run validation again.");
+        }
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            Add(
+                report,
+                "Warning",
+                "Game manifest inspection failed",
+                "game.json",
+                ex.Message,
+                "Check the manifest permissions and contents, then rescan.");
+        }
+    }
+
+    private static bool TryGetManifestProperty(
+        JsonElement element,
+        string propertyName,
+        out JsonElement value)
+    {
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (property.Name.Equals(propertyName, StringComparison.OrdinalIgnoreCase))
+            {
+                value = property.Value;
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
+    private void AnalyzeModels(
+        string root,
+        List<(FileRecord Record, string FullPath)> files,
+        CompatibilityReport report,
+        CompatibilityProfile profile,
+        CancellationToken ct)
+    {
+        var objs = files
+            .Where(x => x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        report.ObjModelCount = objs.Count;
+
+        foreach (var item in objs)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            try
+            {
+                if (!File.Exists(item.FullPath))
+                    continue;
+
+                ObjInspectionReport r = _objInspector.Inspect(item.FullPath);
+                MeshQualityResult quality = _meshQualityAnalyzer.Analyze(item.FullPath);
+                report.TotalDuplicatePositions += quality.DuplicatePositionCount;
+                report.TotalDegenerateTriangles += quality.DegenerateTriangleCount;
+                report.TotalInconsistentWindingEdges += quality.InconsistentWindingEdgeCount;
+
+                report.TotalVertices += r.VertexCount;
+                report.TotalFaces += r.FaceCount;
+                report.TotalTriangles += r.TriangleCount;
+                report.InvalidFaces += r.InvalidFaceCount;
+
+                string status =
+                    !r.HasBounds || r.FaceCount == 0 || r.InvalidFaceCount > 0
+                        ? "Invalid"
+                        : r.MissingUvReferenceCount > 0 ||
+                          r.InvalidUvReferenceCount > 0 ||
+                          r.MissingNormalReferenceCount > 0 ||
+                          r.InvalidNormalReferenceCount > 0
+                            ? "Needs preparation"
+                            : "Valid";
+
+                if (status == "Valid")
+                    report.ValidObjModelCount++;
+
+                var asset = new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "OBJ model",
+                    StructuralStatus = status,
+                    PlatformStatus = "Unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    VertexCount = r.VertexCount,
+                    FaceCount = r.FaceCount,
+                    TriangleCount = r.TriangleCount,
+                    UniquePositionCount = quality.UniquePositionCount,
+                    DuplicatePositionCount = quality.DuplicatePositionCount,
+                    DegenerateTriangleCount = quality.DegenerateTriangleCount,
+                    InconsistentWindingEdgeCount = quality.InconsistentWindingEdgeCount,
+                    MissingUvReferences = r.MissingUvReferenceCount,
+                    InvalidUvReferences = r.InvalidUvReferenceCount,
+                    MissingNormalReferences = r.MissingNormalReferenceCount,
+                    InvalidNormalReferences = r.InvalidNormalReferenceCount,
+                    FanTriangulationStructurallyPossible = r.CanFanTriangulateStructurally,
+                    Notes = r.Warnings.ToList()
+                };
+
+                report.Assets.Add(asset);
+
+                if (r.VertexCount == 0)
+                {
+                    Add(
+                        report,
+                        "Critical",
+                        "Empty model",
+                        item.Record.RelativePath,
+                        "No valid vertices were found.",
+                        "Repair or replace the model.");
+                }
+
+                if (r.FaceCount == 0)
+                {
+                    Add(
+                        report,
+                        "Critical",
+                        "Model has no faces",
+                        item.Record.RelativePath,
+                        "The OBJ contains no polygon faces.",
+                        "Check that the export contains mesh geometry.");
+                }
+
+                if (r.InvalidFaceCount > 0)
+                {
+                    Add(
+                        report,
+                        Severity(profile, "InvalidGeometry", "Critical"),
+                        "Invalid model geometry",
+                        item.Record.RelativePath,
+                        $"{r.InvalidFaceCount} invalid face(s) were found.",
+                        "Repair vertex indices and malformed face definitions before preparation.");
+                }
+
+                if (r.MissingUvReferenceCount > 0)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Missing UV references",
+                        item.Record.RelativePath,
+                        $"{r.MissingUvReferenceCount} face corner(s) do not provide UV references.",
+                        "Generate UV coordinates before applying texture-dependent materials.");
+                }
+
+                if (r.InvalidUvReferenceCount > 0)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Invalid UV references",
+                        item.Record.RelativePath,
+                        $"{r.InvalidUvReferenceCount} face corner(s) reference undefined or invalid UV entries.",
+                        "Repair the vt declarations or face texture-coordinate indices.");
+                }
+
+                if (r.MissingNormalReferenceCount > 0)
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "Missing normal references",
+                        item.Record.RelativePath,
+                        $"{r.MissingNormalReferenceCount} face corner(s) do not provide normal references.",
+                        "Recalculate/export normals or confirm the destination pipeline generates them.");
+                }
+
+                if (r.InvalidNormalReferenceCount > 0)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Invalid normal references",
+                        item.Record.RelativePath,
+                        $"{r.InvalidNormalReferenceCount} face corner(s) reference undefined or invalid normal entries.",
+                        "Repair the vn declarations or face normal indices.");
+                }
+
+                if (quality.DuplicatePositionCount > 0)
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "Duplicate vertex positions",
+                        item.Record.RelativePath,
+                        $"{quality.DuplicatePositionCount:N0} vertex declaration(s) share a position within 0.000001 model units.",
+                        "Review whether these vertices should be welded. Do not weld automatically because UV seams, hard edges and material boundaries may require separate vertices.");
+                }
+
+                if (quality.DegenerateTriangleCount > 0)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Degenerate triangles",
+                        item.Record.RelativePath,
+                        $"{quality.DegenerateTriangleCount:N0} fan-triangulated triangle(s) have effectively zero area.",
+                        "Inspect the affected geometry in a modelling tool and remove collapsed or duplicate-corner faces. Fan triangulation may also expose invalid polygons.");
+                }
+
+                if (quality.InconsistentWindingEdgeCount > 0)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Inconsistent face winding",
+                        item.Record.RelativePath,
+                        $"{quality.InconsistentWindingEdgeCount:N0} shared edge(s) are traversed in the same direction by exactly two adjacent faces. This can indicate flipped face winding.",
+                        "Inspect adjacent faces and recalculate or correct normals/winding in a modelling tool. Open boundaries and edges shared by more than two faces are not counted by this check.");
+                }
+
+                if (r.TriangleCount > profile.RecommendedMaxTrianglesPerModel)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "High model complexity",
+                        item.Record.RelativePath,
+                        $"{r.TriangleCount:N0} triangles exceed the profile recommendation of {profile.RecommendedMaxTrianglesPerModel:N0}.",
+                        "Consider LODs, mesh splitting or simplification; this is a recommendation, not a hardware limit.");
+                }
+
+                if (r.MaximumPolygonVertices > 4)
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "Polygon triangulation required",
+                        item.Record.RelativePath,
+                        $"The model contains polygons up to {r.MaximumPolygonVertices} vertices.",
+                        "Use OBJ preparation to fan-triangulate valid faces and visually review concave polygons.");
+                }
+
+                foreach (string warning in r.Warnings.Where(w =>
+                             !w.Contains("No valid vertices", StringComparison.OrdinalIgnoreCase) &&
+                             !w.Contains("No faces", StringComparison.OrdinalIgnoreCase) &&
+                             !w.Contains("face corner(s) have missing UV references", StringComparison.OrdinalIgnoreCase) &&
+                             !w.Contains("face corner(s) have invalid UV references", StringComparison.OrdinalIgnoreCase) &&
+                             !w.Contains("face corner(s) have missing normal references", StringComparison.OrdinalIgnoreCase) &&
+                             !w.Contains("face corner(s) have invalid normal references", StringComparison.OrdinalIgnoreCase)))
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "Model validation detail",
+                        item.Record.RelativePath,
+                        warning,
+                        "Review the source line and repair if required.");
+                }
+
+                if (status == "Valid")
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "OBJ structurally valid",
+                        item.Record.RelativePath,
+                        $"Parsed {r.VertexCount:N0} vertices and {r.TriangleCount:N0} triangles; fan triangulation structurally possible: {r.CanFanTriangulateStructurally}.",
+                        "This confirms parser-level structure only; target-platform compatibility remains unverified.");
+                }
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                NotSupportedException or ArgumentException or OverflowException)
+            {
+                Add(
+                    report,
+                    "Critical",
+                    "Model inspection failed",
+                    item.Record.RelativePath,
+                    ex.Message,
+                    "Check that the OBJ is readable and repair malformed content.");
+            }
+        }
+
+        if (objs.Count == 0)
+        {
+            Add(
+                report,
+                "Unknown",
+                "No supported model files",
+                root,
+                "No OBJ models were found; other model formats cannot be structurally validated by this build.",
+                "Add a format-specific importer for the model formats used by this game.");
+        }
+    }
+
+    private void AnalyzeTextures(
+        string root,
+        List<(FileRecord Record, string FullPath)> files,
+        CompatibilityReport report,
+        CompatibilityProfile profile,
+        CancellationToken ct)
+    {
+        long totalMipBytes = 0;
+
+        foreach (var item in files.Where(x => TextureExtensions.Contains(x.Record.Extension)))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (!File.Exists(item.FullPath))
+                continue;
+
+            if (!item.Record.Extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase))
+            {
+                if (RasterExtensions.Contains(item.Record.Extension))
+                {
+                    try
+                    {
+                        BitmapDecoder decoder = BitmapDecoder.Create(
+                            new Uri(item.FullPath),
+                            BitmapCreateOptions.None,
+                            BitmapCacheOption.OnLoad);
+
+                        if (decoder.Frames.Count > 0)
+                        {
+                            BitmapFrame frame = decoder.Frames[0];
+
+                            int width = frame.PixelWidth;
+                            int height = frame.PixelHeight;
+                            int bpp = frame.Format.BitsPerPixel;
+
+                            if (width <= 0 || height <= 0)
+                                throw new InvalidDataException("The decoded image has invalid dimensions.");
+
+                            long baseBytes = checked((long)width * height * 4);
+                            long mipBytes = CalculateMipChainBytes(width, height, 4);
+
+                            report.EstimatedTextureRgbaBytes += baseBytes;
+                            report.EstimatedTextureMipChainBytes += mipBytes;
+                            totalMipBytes = checked(totalMipBytes + mipBytes);
+
+                            string status =
+                                width > profile.RecommendedMaxTextureDimension ||
+                                height > profile.RecommendedMaxTextureDimension
+                                    ? "Needs preparation"
+                                    : "Dimensions inspected";
+
+                            report.Assets.Add(new AssetValidationResult
+                            {
+                                Asset = item.Record.RelativePath,
+                                AssetType = "Raster texture",
+                                StructuralStatus = status,
+                                PlatformStatus = "Unverified",
+                                SizeBytes = item.Record.SizeBytes,
+                                Width = width,
+                                Height = height,
+                                BitsPerPixel = bpp,
+                                EstimatedRgbaBytes = baseBytes,
+                                EstimatedMipChainBytes = mipBytes,
+                                Notes =
+                                [
+                                    "Decoded with the built-in Windows Imaging Component codec.",
+                                    "No conversion from this source format is performed by the current texture preparation pipeline."
+                                ]
+                            });
+
+                            if ((width & (width - 1)) != 0 ||
+                                (height & (height - 1)) != 0)
+                            {
+                                Add(
+                                    report,
+                                    "Info",
+                                    "Non-power-of-two texture",
+                                    item.Record.RelativePath,
+                                    $"Texture is {width} × {height}; one or both dimensions are not powers of two.",
+                                    "Check the target engine's NPOT rules.");
+                            }
+
+                            if (width > profile.RecommendedMaxTextureDimension ||
+                                height > profile.RecommendedMaxTextureDimension)
+                            {
+                                Add(
+                                    report,
+                                    Severity(profile, "TextureDimensionExceeded", "Warning"),
+                                    "Texture dimension recommendation exceeded",
+                                    item.Record.RelativePath,
+                                    $"{width} × {height} exceeds the profile recommendation of {profile.RecommendedMaxTextureDimension}.",
+                                    "Resize or split after reviewing visual quality; this is not an official hardware limit.");
+                            }
+
+                            continue;
+                        }
+
+                        throw new InvalidDataException("The image decoder returned no frames.");
+                    }
+                    catch (Exception ex) when (
+                        ex is IOException or UnauthorizedAccessException or
+                        NotSupportedException or ArgumentException or FormatException or
+                        InvalidOperationException or OverflowException)
+                    {
+                        Add(
+                            report,
+                            "Warning",
+                            "Raster texture inspection failed",
+                            item.Record.RelativePath,
+                            ex.Message,
+                            "Check the image file and its codec support.");
+                    }
+                }
+
+                report.UnsupportedTextureCount++;
+
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "Texture",
+                    StructuralStatus = "Not decoded",
+                    PlatformStatus = "Unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes = ["A decoder for this texture format is not included."]
+                });
+
+                Add(
+                    report,
+                    "Unknown",
+                    "Texture format unverified",
+                    item.Record.RelativePath,
+                    $"'{item.Record.Extension}' is recognized as a texture extension but is not decoded by the current pipeline.",
+                    "Decode and inspect the texture, then convert to a format supported by the target engine/toolchain.");
+
+                continue;
+            }
+
+            report.PpmTextureCount++;
+
+            try
+            {
+                PpmInspectionReport p = _ppmInspector.Inspect(item.FullPath);
+
+                // Do not report an invalid PPM as a valid texture.
+                if (!p.IsValid || p.Width <= 0 || p.Height <= 0)
+                {
+                    string details = p.Warnings.Count > 0
+                        ? string.Join(" ", p.Warnings)
+                        : "The PPM inspector reported invalid image data.";
+
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PPM texture",
+                        StructuralStatus = "Invalid",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [details]
+                    });
+
+                    Add(
+                        report,
+                        "Critical",
+                        "Invalid PPM texture",
+                        item.Record.RelativePath,
+                        details,
+                        "Repair the PPM header, dimensions, maximum channel value or pixel data before conversion.");
+
+                    continue;
+                }
+
+                long baseBytes = checked((long)p.Width * p.Height * 4);
+                long mipBytes = CalculateMipChainBytes(p.Width, p.Height, 4);
+
+                totalMipBytes = checked(totalMipBytes + mipBytes);
+
+                report.EstimatedPpmRgbaBytes += baseBytes;
+                report.EstimatedPpmRgbaWithMipmapsBytes += mipBytes;
+                report.EstimatedTextureRgbaBytes += baseBytes;
+                report.EstimatedTextureMipChainBytes += mipBytes;
+
+                string status =
+                    p.Width > profile.RecommendedMaxTextureDimension ||
+                    p.Height > profile.RecommendedMaxTextureDimension
+                        ? "Needs preparation"
+                        : "Valid";
+
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "PPM texture",
+                    StructuralStatus = status,
+                    PlatformStatus = "Unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Width = p.Width,
+                    Height = p.Height,
+                    BitsPerPixel = 24,
+                    EstimatedRgbaBytes = baseBytes,
+                    EstimatedMipChainBytes = mipBytes,
+                    Notes =
+                    [
+                        $"Max channel value: {p.MaxColorValue}",
+                        $"Unique colors: {p.UniqueColors}",
+                        "PPM-to-PNG/BMP/JPEG/TIFF conversion is implemented; console texture encoding is not."
+                    ]
+                });
+
+                if ((p.Width & (p.Width - 1)) != 0 ||
+                    (p.Height & (p.Height - 1)) != 0)
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "Non-power-of-two texture",
+                        item.Record.RelativePath,
+                        $"Texture is {p.Width} × {p.Height}; one or both dimensions are not powers of two.",
+                        "Check the target engine's NPOT rules or resize while preserving aspect ratio.");
+                }
+
+                if (p.Width > profile.RecommendedMaxTextureDimension ||
+                    p.Height > profile.RecommendedMaxTextureDimension)
+                {
+                    Add(
+                        report,
+                        Severity(profile, "TextureDimensionExceeded", "Warning"),
+                        "Texture dimension recommendation exceeded",
+                        item.Record.RelativePath,
+                        $"{p.Width} × {p.Height} exceeds the profile's recommended maximum dimension of {profile.RecommendedMaxTextureDimension}.",
+                        "Resize or split the texture after reviewing visual quality; the profile value is not an official hardware limit.");
+                }
+
+                if (p.UniqueColors <= 16)
+                {
+                    Add(
+                        report,
+                        "Info",
+                        "Limited texture color variety",
+                        item.Record.RelativePath,
+                        $"Only {p.UniqueColors} unique color(s) detected.",
+                        "Confirm this is intentional (for example a mask or palette texture).");
+                }
+
+                foreach (string warning in p.Warnings)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "PPM inspection detail",
+                        item.Record.RelativePath,
+                        warning,
+                        "Review the PPM inspection warning and confirm the source texture is correct.");
+                }
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                NotSupportedException or ArgumentException or OverflowException)
+            {
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "PPM texture",
+                    StructuralStatus = "Invalid",
+                    PlatformStatus = "Unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes = [ex.Message]
+                });
+
+                Add(
+                    report,
+                    "Critical",
+                    "PPM inspection failed",
+                    item.Record.RelativePath,
+                    ex.Message,
+                    "Check PPM header, dimensions, encoding and pixel data.");
+            }
+        }
+
+        if (totalMipBytes > profile.RecommendedTextureMemoryBudgetBytes)
+        {
+            Add(
+                report,
+                "Warning",
+                "Texture memory recommendation exceeded",
+                root,
+                $"Combined estimated RGBA mip-chain memory for inspected textures is {FormatBytes(totalMipBytes)}, above the profile planning budget of {FormatBytes(profile.RecommendedTextureMemoryBudgetBytes)}.",
+                "Review texture residency, compression, streaming and mip policy. The budget is a configurable planning heuristic, not an official console limit.");
+        }
+    }
+
+    private static void AnalyzeMaterials(
+        string root,
+        List<(FileRecord Record, string FullPath)> files,
+        CompatibilityReport report,
+        CompatibilityProfile profile,
+        CancellationToken ct)
+    {
+        var libraries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var obj in files.Where(x =>
+                     x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase)))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            if (!File.Exists(obj.FullPath))
+                continue;
+
+            var refs = new List<string>();
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            try
+            {
+                foreach (string raw in File.ReadLines(obj.FullPath))
+                {
+                    string[] tokens = Tokenize(raw);
+
+                    if (tokens.Length == 0)
+                        continue;
+
+                    if (tokens[0] == "mtllib")
+                        refs.AddRange(tokens.Skip(1));
+                    else if (tokens[0] == "usemtl" && tokens.Length > 1)
+                        used.Add(string.Join(" ", tokens.Skip(1)));
+                }
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException)
+            {
+                Add(
+                    report,
+                    "Warning",
+                    "Material references unreadable",
+                    obj.Record.RelativePath,
+                    ex.Message,
+                    "Check OBJ read permissions.");
+
+                continue;
+            }
+
+            var defined = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string reference in refs)
+            {
+                if (!TryResolveInsideRoot(
+                        root,
+                        Path.GetDirectoryName(obj.FullPath)!,
+                        reference,
+                        out string mtlPath))
+                {
+                    Add(
+                        report,
+                        "Critical",
+                        "Invalid material library path",
+                        obj.Record.RelativePath,
+                        $"MTL path '{reference}' escapes the project root or is invalid.",
+                        "Use a project-relative MTL path and keep dependencies inside the project.");
+
+                    continue;
+                }
+
+                libraries.Add(mtlPath);
+
+                if (!File.Exists(mtlPath))
+                {
+                    report.MissingMaterialLibraries++;
+
+                    Add(
+                        report,
+                        Severity(profile, "MissingDependency", "Warning"),
+                        "Missing material library",
+                        obj.Record.RelativePath,
+                        $"Referenced MTL library was not found: {reference}",
+                        "Restore the MTL file or correct the mtllib path.");
+
+                    continue;
+                }
+
+                try
+                {
+                    InspectMtl(
+                        mtlPath,
+                        obj.Record.RelativePath,
+                        defined,
+                        report,
+                        root,
+                        profile);
+                }
+                catch (Exception ex) when (
+                    ex is IOException or UnauthorizedAccessException)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Material library unreadable",
+                        reference,
+                        ex.Message,
+                        "Check MTL permissions and contents.");
+                }
+            }
+
+            foreach (string name in used.Where(n => !defined.Contains(n)))
+            {
+                report.MissingMaterialDefinitions++;
+
+                Add(
+                    report,
+                    Severity(profile, "MissingDependency", "Warning"),
+                    "Undefined material",
+                    obj.Record.RelativePath,
+                    $"The OBJ uses material '{name}' but no loaded MTL defines it.",
+                    "Add the missing newmtl definition or correct usemtl.");
+            }
+        }
+
+        report.MaterialLibraryCount = libraries.Count;
+    }
+
+    private static void InspectMtl(
+        string path,
+        string sourceObj,
+        HashSet<string> definitions,
+        CompatibilityReport report,
+        string root,
+        CompatibilityProfile profile)
+    {
+        string? material = null;
+
+        foreach (string raw in File.ReadLines(path))
+        {
+            string[] tokens = Tokenize(raw);
+
+            if (tokens.Length == 0)
+                continue;
+
+            if (tokens[0] == "newmtl" && tokens.Length > 1)
+            {
+                material = string.Join(" ", tokens.Skip(1));
+                definitions.Add(material);
+            }
+
+            if (MaterialTextureCommands.Contains(tokens[0]) && tokens.Length > 1)
+            {
+                string texture = tokens[^1];
+
+                if (!TryResolveInsideRoot(
+                        root,
+                        Path.GetDirectoryName(path)!,
+                        texture,
+                        out string texturePath))
+                {
+                    Add(
+                        report,
+                        "Critical",
+                        "Invalid material texture path",
+                        sourceObj,
+                        $"Material '{material}' texture path '{texture}' escapes the project root or is invalid.",
+                        "Use a valid project-relative texture path.");
+
+                    continue;
+                }
+
+                if (!File.Exists(texturePath))
+                {
+                    report.MissingMaterialTextures++;
+
+                    Add(
+                        report,
+                        Severity(profile, "MissingDependency", "Warning"),
+                        "Missing material texture",
+                        sourceObj,
+                        $"Material '{material}' references missing texture '{texture}'.",
+                        "Restore the texture or correct the corresponding MTL map property.");
+                }
+
+                if (!SupportedMaterialCommands.Contains(tokens[0]))
+                {
+                    Add(
+                        report,
+                        "Unknown",
+                        "Unverified MTL texture property",
+                        sourceObj,
+                        $"MTL map property '{tokens[0]}' is checked for its dependency but is not rendered by the current preview pipeline.",
+                        "Confirm how the destination renderer maps this property.");
+                }
+            }
+            else if (!SupportedMaterialCommands.Contains(tokens[0]))
+            {
+                Add(
+                    report,
+                    "Unknown",
+                    "Unverified MTL property",
+                    sourceObj,
+                    $"MTL property '{tokens[0]}' is not interpreted by the current material preview/export path.",
+                    "Confirm how the destination renderer maps this property.");
+            }
+        }
+    }
+
+    public static long CalculateMipChainBytes(
+        int width,
+        int height,
+        int bytesPerPixel)
+    {
+        if (width <= 0 || height <= 0 || bytesPerPixel <= 0)
+            throw new ArgumentOutOfRangeException(nameof(width));
+
+        long total = 0;
+        int w = width;
+        int h = height;
+
+        while (true)
+        {
+            total = checked(total + (long)w * h * bytesPerPixel);
+
+            if (w == 1 && h == 1)
+                break;
+
+            w = Math.Max(1, w / 2);
+            h = Math.Max(1, h / 2);
+        }
+
+        return total;
+    }
+
+    private static bool TryResolveInsideRoot(
+        string root,
+        string relative,
+        out string full) =>
+        TryResolveInsideRoot(root, root, relative, out full);
+
+    private static bool TryResolveInsideRoot(
+        string projectRoot,
+        string baseDirectory,
+        string relative,
+        out string full)
+    {
+        full = "";
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative))
+                return false;
+
+            string root = Path.GetFullPath(projectRoot);
+            string candidate = Path.GetFullPath(Path.Combine(baseDirectory, relative));
+
+            string prefix = root.TrimEnd(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+
+            if (!candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                !candidate.Equals(root, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (File.Exists(candidate) &&
+                (File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0)
+            {
+                return false;
+            }
+
+            string? directory = Path.GetDirectoryName(candidate);
+
+            while (!string.IsNullOrEmpty(directory) &&
+                   (directory.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                    directory.Equals(root, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (Directory.Exists(directory) &&
+                    (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                {
+                    return false;
+                }
+
+                if (directory.Equals(root, StringComparison.OrdinalIgnoreCase))
+                    break;
+
+                directory = Path.GetDirectoryName(directory);
+            }
+
+            full = candidate;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string[] Tokenize(string line) =>
+        Regex.Matches(line.Split('#')[0], "\\\"([^\\\"]*)\\\"|\\S+")
+            .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Value)
+            .ToArray();
+
+    private static string Severity(
+        CompatibilityProfile profile,
+        string key,
+        string fallback)
+    {
+        if (profile.SeverityRules.TryGetValue(key, out string? value) &&
+            !string.IsNullOrWhiteSpace(value))
+        {
+            return NormalizeSeverity(value);
+        }
+
+        return NormalizeSeverity(fallback);
+    }
+
+    private static string NormalizeSeverity(string? severity)
+    {
+        return severity?.Trim().ToLowerInvariant() switch
+        {
+            "critical" or "error" or "high" => "Critical",
+            "warning" or "medium" => "Warning",
+            "info" or "information" or "low" => "Info",
+            "unknown" or "unverified" => "Unknown",
+            _ => "Unknown"
+        };
+    }
+
+    private static bool IsOneOf(string? value, params string[] options) =>
+        options.Any(option =>
+            string.Equals(value, option, StringComparison.OrdinalIgnoreCase));
+
+    private static void Add(
+        CompatibilityReport report,
+        string severity,
+        string category,
+        string asset,
+        string message,
+        string recommendation)
+    {
+        string normalizedSeverity = NormalizeSeverity(severity);
+
+        bool alreadyExists = report.Issues.Any(issue =>
+            string.Equals(
+                issue.Severity,
+                normalizedSeverity,
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(
+                issue.Category,
+                category,
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(
+                issue.Asset,
+                asset,
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(
+                issue.Message,
+                message,
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(
+                issue.Recommendation,
+                recommendation,
+                StringComparison.OrdinalIgnoreCase));
+
+        if (alreadyExists)
+            return;
+
+        report.Issues.Add(new CompatibilityIssue
+        {
+            Severity = normalizedSeverity,
+            Category = category,
+            Asset = asset,
+            Message = message,
+            Recommendation = recommendation,
+            CheckStatus = normalizedSeverity == "Unknown" ? "Unverified" : "Checked"
+        });
+    }
+
+    private static string FormatBytes(long value)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+
+        double number = Math.Max(0, value);
+        int unitIndex = 0;
+
+        while (number >= 1024 && unitIndex < units.Length - 1)
+        {
+            number /= 1024;
+            unitIndex++;
+        }
+
+        return $"{number:0.##} {units[unitIndex]}";
+    }
+}

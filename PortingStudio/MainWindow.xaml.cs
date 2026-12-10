@@ -1,0 +1,2472 @@
+﻿
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using PortingStudio.Models;
+using PortingStudio.Services;
+
+namespace PortingStudio;
+
+public partial class MainWindow : Window
+{
+    private readonly DirectoryAnalyzer _analyzer = new();
+    private readonly ObjModelInspector _objInspector = new();
+    private readonly ObjMeshLoader _objMeshLoader = new();
+    private readonly PpmTextureInspector _ppmInspector = new();
+
+    private string? _selectedPath;
+    private ScanReport? _lastReport;
+    private ICollectionView? _filesView;
+    private ObjMeshData? _currentObjMesh;
+
+    private readonly List<GeometryModel3D> _currentGeometryModels = new();
+    private readonly Dictionary<GeometryModel3D, Material> _originalMaterials = new();
+
+    private Point _lastMousePosition;
+    private bool _isRotatingModel;
+    private bool _isPanningModel;
+    private bool _panMode;
+
+    private double _cameraYaw = 35.0;
+    private double _cameraPitch = 25.0;
+    private double _cameraDistance = 5.0;
+
+    private Point3D _modelCenter = new(0.0, 0.0, 0.0);
+    private Point3D _initialModelCenter = new(0.0, 0.0, 0.0);
+    private double _modelRadius = 1.0;
+    private double _initialCameraDistance = 5.0;
+
+    private Model3DGroup? _currentSceneGroup;
+    private ModelVisual3D? _wireframeVisual;
+    private bool _wireframeVisible;
+    private bool _wireframeCreated;
+
+    private AmbientLight? _ambientLight;
+    private DirectionalLight? _keyLight;
+    private DirectionalLight? _fillLight;
+
+    private Button? _meshStatisticsButton;
+
+    private const int MaximumWireframeEdges = 20000;
+    private const int WireframeSegments = 6;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        Loaded += (_, _) =>
+        {
+            ApplyAssetFilters();
+            InitializeMeshStatisticsFeature();
+            InitializeMeshDiagnosticsFeature();
+            InitializeMeshPartsFeature();
+            InitializeMeshTopologyFeature();
+        };
+    }
+
+    // ============================================================
+    // PROJECT FOLDER
+    // ============================================================
+
+    private void ChooseFolder_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFolderDialog openFolderDialog = new()
+        {
+            Title = "Select an unpacked, legally accessible game project",
+            Multiselect = false
+        };
+
+        if (openFolderDialog.ShowDialog() == true)
+        {
+            _selectedPath = openFolderDialog.FolderName;
+            _lastReport = null;
+            _filesView = null;
+            _currentObjMesh = null;
+
+            _currentGeometryModels.Clear();
+            _originalMaterials.Clear();
+            _currentSceneGroup = null;
+            _wireframeVisual = null;
+            _wireframeCreated = false;
+            _wireframeVisible = false;
+            RemoveMeshDefectOverlay();
+
+            _isRotatingModel = false;
+            _isPanningModel = false;
+            _panMode = false;
+
+            FilesGrid.ItemsSource = null;
+            SelectedPathText.Text = _selectedPath;
+
+            AssetSearchBox.Clear();
+            CategoryFilterComboBox.SelectedIndex = 0;
+
+            FileCountText.Text = "â€”";
+            TotalSizeText.Text = "â€”";
+            DirectoryCountText.Text = "â€”";
+            WarningCountText.Text = "â€”";
+
+            MaterialListBox.ItemsSource = null;
+            MaterialTexturePreviewImage.Source = null;
+            TexturePreviewImage.Source = null;
+
+            MaterialNameText.Text = "Select a material";
+            MaterialColorText.Text = "Diffuse colour: â€”";
+            MaterialDetailsText.Text = "Load an OBJ model to inspect its materials.";
+            MaterialTextureStatusText.Text = "No material selected.";
+            MaterialCompatibilityText.Text = "Material compatibility findings will appear here.";
+
+            TextureDetailsText.Text = "Select a .ppm file and click Inspect Selected PPM.";
+            ModelDetailsText.Text = "Select an OBJ file and click Inspect Selected OBJ.";
+
+            TexturePreviewPanel.Visibility = Visibility.Visible;
+            ModelPreviewPanel.Visibility = Visibility.Collapsed;
+            MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+
+            PanModeButton.Content = "Pan: Off";
+            WireframeButton.Content = "Wireframe: Off";
+
+            AssetFilterSummaryText.Text = "Ready to scan";
+            StatusText.Text = "Folder selected - ready to analyze";
+            InspectionText.Text = "Click Analyze Files to build the asset inventory.";
+
+            FooterText.Text =
+                "The selected project will be inspected without modifying its source files.";
+        }
+    }
+
+    // ============================================================
+    // ASSET SEARCH AND FILTERING
+    // ============================================================
+
+    private void AssetSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        ApplyAssetFilters();
+    }
+
+    private void AssetCategory_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded)
+            return;
+
+        ApplyAssetFilters();
+    }
+
+    private void ApplyAssetFilters()
+    {
+        if (!IsLoaded ||
+            AssetFilterSummaryText == null ||
+            CategoryFilterComboBox == null ||
+            AssetSearchBox == null)
+        {
+            return;
+        }
+
+        if (_filesView == null)
+        {
+            int total = _lastReport?.Files.Count ?? 0;
+            AssetFilterSummaryText.Text = $"Showing 0 of {total:N0} assets";
+            return;
+        }
+
+        _filesView.Refresh();
+
+        int shown = ((IEnumerable)_filesView).Cast<FileRecord>().Count();
+        int totalFiles = _lastReport?.Files.Count ?? 0;
+
+        AssetFilterSummaryText.Text =
+            $"Showing {shown:N0} of {totalFiles:N0} assets";
+    }
+
+    private bool IsAssetVisible(object item)
+    {
+        if (item is not FileRecord fileRecord)
+            return false;
+
+        string category =
+            CategoryFilterComboBox.SelectedValue?.ToString() ?? "All categories";
+
+        if (!string.Equals(
+                category,
+                "All categories",
+                StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(
+                fileRecord.Category,
+                category,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string search = AssetSearchBox.Text.Trim();
+
+        if (search.Length == 0)
+            return true;
+
+        return fileRecord.RelativePath.Contains(
+                   search,
+                   StringComparison.OrdinalIgnoreCase) ||
+               fileRecord.Extension.Contains(
+                   search,
+                   StringComparison.OrdinalIgnoreCase) ||
+               fileRecord.Category.Contains(
+                   search,
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ============================================================
+    // ASSET ANALYSIS
+    // ============================================================
+
+    private async void Analyze_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPath))
+        {
+            MessageBox.Show(
+                "Choose a game folder first.",
+                "No project selected",
+                MessageBoxButton.OK,
+                MessageBoxImage.Asterisk);
+            return;
+        }
+
+        try
+        {
+            StatusText.Text = "Analyzing assets...";
+            FooterText.Text =
+                "Scanning directory tree and classifying assets. Large projects may take some time.";
+
+            ScanReport report = _lastReport =
+                await _analyzer.AnalyzeAsync(_selectedPath);
+
+            _filesView = CollectionViewSource.GetDefaultView(report.Files);
+            _filesView.Filter = IsAssetVisible;
+
+            FilesGrid.ItemsSource = (IEnumerable)_filesView;
+
+            FileCountText.Text = report.FileCount.ToString("N0");
+            TotalSizeText.Text = FormatBytes(report.TotalBytes);
+            DirectoryCountText.Text = report.DirectoryCount.ToString("N0");
+            WarningCountText.Text = report.Warnings.Count.ToString("N0");
+
+            ApplyAssetFilters();
+
+            StatusText.Text = "Asset analysis complete";
+
+            FooterText.Text = report.Warnings.Count == 0
+                ? "Analysis completed without access warnings. Source files were not modified."
+                : $"Analysis completed with {report.Warnings.Count} access warning(s). See the exported JSON report.";
+
+            InspectionText.Text = BuildAssetInventorySummary(report);
+
+            ExportReport(report);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Analysis failed";
+
+            MessageBox.Show(
+                ex.Message,
+                "Analysis error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Hand);
+        }
+    }
+
+    private static string BuildAssetInventorySummary(ScanReport report)
+    {
+        List<string> lines = new()
+        {
+            "ASSET INVENTORY",
+            $"Total files: {report.FileCount:N0}",
+            $"Total directories: {report.DirectoryCount:N0}",
+            "Total size: " + FormatBytes(report.TotalBytes),
+            "",
+            "CATEGORY BREAKDOWN:"
+        };
+
+        var orderedGroups =
+            from file in report.Files
+            group file by file.Category into groupItems
+            orderby groupItems.Key
+            select groupItems;
+
+        foreach (IGrouping<string, FileRecord> group in orderedGroups)
+            lines.Add($"{group.Key}: {group.Count():N0} file(s)");
+
+        lines.Add("");
+        lines.Add("Use the search box and category filter to explore the scanned assets.");
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    // ============================================================
+    // OBJ MODEL INSPECTION
+    // ============================================================
+
+    private async void InspectObj_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPath))
+        {
+            MessageBox.Show("Choose and analyze a game folder first.");
+            return;
+        }
+
+        if (FilesGrid.SelectedItem is not FileRecord selectedFile)
+        {
+            MessageBox.Show("Select a file from the asset table first.");
+            return;
+        }
+
+        if (!string.Equals(
+                selectedFile.Extension,
+                ".obj",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Please select a .obj model file.");
+            return;
+        }
+
+        string fullPath = Path.Combine(_selectedPath, selectedFile.RelativePath);
+
+        try
+        {
+            StatusText.Text = "Loading 3D model...";
+            InspectionText.Text =
+                "Reading model geometry, materials, and texture relationships...";
+            ModelDetailsText.Text = "Loading model...";
+
+            ObjInspectionReport report =
+                await Task.Run(() => _objInspector.Inspect(fullPath));
+
+            ObjMeshData meshData =
+                await Task.Run(() => _objMeshLoader.Load(fullPath));
+
+            _currentObjMesh = meshData;
+            SetCurrentTopologyObjPath(fullPath);
+
+            DisplayModel(meshData);
+            PopulateMaterialInspector(meshData);
+
+            TexturePreviewPanel.Visibility = Visibility.Collapsed;
+            MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+            ModelPreviewPanel.Visibility = Visibility.Visible;
+
+            string relationshipDetails =
+                BuildAssetRelationshipText(fullPath, meshData);
+
+            string result =
+                $"MODEL: {Path.GetFileName(fullPath)}\n" +
+                $"Vertices: {report.VertexCount:N0}\n" +
+                $"Faces: {report.FaceCount:N0}\n" +
+                $"Triangles: {report.TriangleCount:N0}\n" +
+                $"Dimensions: {report.Width:0.###} Ã— {report.Height:0.###} Ã— {report.Depth:0.###}\n" +
+                $"Invalid faces: {report.InvalidFaceCount}\n" +
+                $"UV coordinates: {(meshData.HasTextureCoordinates ? "Available" : "Missing")}\n" +
+                $"Materials loaded: {meshData.Materials.Count}\n" +
+                $"Mesh sections: {meshData.Parts.Count}\n" +
+                $"Material warnings: {meshData.Warnings.Count}\n" +
+                $"Geometry validation: {(report.IsValid ? "PASSED" : "ISSUES FOUND")}";
+
+            if (report.Warnings.Count > 0)
+            {
+                result += "\n\nGEOMETRY WARNINGS:\n" +
+                          string.Join("\n", report.Warnings.Take(10));
+            }
+
+            if (meshData.Warnings.Count > 0)
+            {
+                result += "\n\nMATERIAL WARNINGS:\n" +
+                          string.Join("\n", meshData.Warnings);
+            }
+
+            InspectionText.Text = result + "\n\n" + relationshipDetails;
+
+            ModelDetailsText.Text =
+                $"{Path.GetFileName(fullPath)}\n" +
+                $"Vertices: {report.VertexCount:N0} | Faces: {report.FaceCount:N0}\n" +
+                $"Triangles: {report.TriangleCount:N0}\n" +
+                $"Size: {report.Width:0.###} Ã— {report.Height:0.###} Ã— {report.Depth:0.###}\n" +
+                $"UV coordinates: {(meshData.HasTextureCoordinates ? "Available" : "Missing")}\n" +
+                $"Materials loaded: {meshData.Materials.Count}\n" +
+                $"Mesh sections: {meshData.Parts.Count}\n" +
+                $"Material warnings: {meshData.Warnings.Count}\n\n" +
+                relationshipDetails;
+
+            StatusText.Text = "3D model and material analysis loaded";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Model inspection failed";
+            InspectionText.Text = "Could not inspect this model: " + ex.Message;
+            ModelDetailsText.Text = "Model loading failed.";
+
+            MessageBox.Show(
+                ex.Message,
+                "OBJ inspection error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Hand);
+        }
+    }
+
+    // ============================================================
+    // MATERIAL INSPECTOR
+    // ============================================================
+
+    private void PopulateMaterialInspector(ObjMeshData meshData)
+    {
+        List<string> materialNames = meshData.Parts
+            .Select(part => part.MaterialName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        MaterialListBox.ItemsSource = materialNames;
+
+        MaterialTexturePreviewImage.Source = null;
+        MaterialNameText.Text = "Select a material";
+        MaterialColorText.Text = "Diffuse colour: â€”";
+
+        MaterialDetailsText.Text = materialNames.Count == 0
+            ? "No named material sections were detected in this OBJ model."
+            : "Select a material above to inspect its properties.";
+
+        MaterialTextureStatusText.Text = "No material selected.";
+
+        MaterialCompatibilityText.Text =
+            "Select a material to see its compatibility findings.";
+
+        MaterialColorSwatch.Background =
+            new SolidColorBrush(Color.FromRgb(128, 128, 128));
+
+        if (materialNames.Count > 0)
+            MaterialListBox.SelectedIndex = 0;
+    }
+
+    private void ShowMaterialInspector_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (_currentObjMesh == null)
+        {
+            MessageBox.Show("Load an OBJ model first.");
+            return;
+        }
+
+        ModelPreviewPanel.Visibility = Visibility.Collapsed;
+        TexturePreviewPanel.Visibility = Visibility.Collapsed;
+        MaterialInspectorPanel.Visibility = Visibility.Visible;
+
+        if (MaterialListBox.SelectedItem == null &&
+            MaterialListBox.Items.Count > 0)
+        {
+            MaterialListBox.SelectedIndex = 0;
+        }
+
+        StatusText.Text = "Material Inspector";
+    }
+
+    private void ShowModelPreview_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+
+        if (_currentObjMesh != null)
+        {
+            ModelPreviewPanel.Visibility = Visibility.Visible;
+            TexturePreviewPanel.Visibility = Visibility.Collapsed;
+            StatusText.Text = "3D model viewer";
+        }
+        else
+        {
+            TexturePreviewPanel.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void MaterialListBox_SelectionChanged(
+        object sender,
+        SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || _currentObjMesh == null)
+            return;
+
+        if (MaterialListBox.SelectedItem is not string materialName)
+            return;
+
+        DisplaySelectedMaterial(materialName);
+    }
+
+    private void DisplaySelectedMaterial(string materialName)
+    {
+        if (_currentObjMesh == null)
+            return;
+
+        if (!_currentObjMesh.Materials.TryGetValue(
+                materialName,
+                out ObjMaterialDefinition? material) ||
+            material == null)
+        {
+            MaterialNameText.Text = materialName;
+            MaterialColorText.Text = "Material definition not found";
+
+            MaterialColorSwatch.Background =
+                new SolidColorBrush(Color.FromRgb(100, 100, 100));
+
+            MaterialDetailsText.Text =
+                "This mesh section references a material that could not be loaded.\n\n" +
+                "Check the OBJ material library reference and the corresponding MTL file.";
+
+            MaterialTexturePreviewImage.Source = null;
+            MaterialTextureStatusText.Text =
+                "No texture information is available.";
+
+            MaterialCompatibilityText.Text =
+                "WARNING: The material definition is missing. The viewer uses a fallback appearance.";
+
+            return;
+        }
+
+        Color diffuse = material.DiffuseColor;
+        Color ambient = material.AmbientColor;
+        Color specular = material.SpecularColor;
+
+        MaterialNameText.Text = material.Name;
+        MaterialColorText.Text = FormatColor(diffuse);
+
+        MaterialColorSwatch.Background = new SolidColorBrush(diffuse);
+
+        MaterialDetailsText.Text =
+            $"MATERIAL: {material.Name}\n\n" +
+            $"Ambient colour: {FormatColor(ambient)}\n" +
+            $"Diffuse colour: {FormatColor(diffuse)}\n" +
+            $"Specular colour: {FormatColor(specular)}\n" +
+            $"Shininess (Ns): {material.Shininess:0.##} / 1000\n" +
+            $"Opacity: {material.Opacity:P1}\n" +
+            $"Illumination model: {material.IlluminationModel}\n" +
+            $"Description: {DescribeIllumination(material.IlluminationModel)}";
+
+        DisplayMaterialTexture(material);
+        DisplayMaterialCompatibility(material);
+    }
+
+    private void DisplayMaterialTexture(ObjMaterialDefinition material)
+    {
+        MaterialTexturePreviewImage.Source = null;
+
+        if (string.IsNullOrWhiteSpace(material.DiffuseTexturePath))
+        {
+            MaterialTextureStatusText.Text =
+                "No diffuse texture is assigned to this material.";
+            return;
+        }
+
+        string texturePath = material.DiffuseTexturePath;
+
+        if (!File.Exists(texturePath))
+        {
+            MaterialTextureStatusText.Text =
+                "MISSING TEXTURE\n" + texturePath;
+            return;
+        }
+
+        try
+        {
+            BitmapSource bitmap = LoadTextureBitmap(texturePath);
+            MaterialTexturePreviewImage.Source = bitmap;
+
+            string relativePath;
+
+            try
+            {
+                relativePath = _selectedPath != null
+                    ? Path.GetRelativePath(_selectedPath, texturePath)
+                    : texturePath;
+            }
+            catch
+            {
+                relativePath = texturePath;
+            }
+
+            MaterialTextureStatusText.Text =
+                "FOUND: " + relativePath + "\n" +
+                $"Dimensions: {bitmap.PixelWidth} Ã— {bitmap.PixelHeight}";
+        }
+        catch (Exception ex)
+        {
+            MaterialTextureStatusText.Text =
+                "TEXTURE FOUND, BUT PREVIEW FAILED\n" +
+                ex.Message;
+        }
+    }
+
+    private BitmapSource LoadTextureBitmap(string texturePath)
+    {
+        string extension = Path.GetExtension(texturePath).ToLowerInvariant();
+
+        if (extension == ".ppm")
+        {
+            PpmInspectionReport report = _ppmInspector.Inspect(texturePath);
+
+            BitmapSource bitmap = BitmapSource.Create(
+                report.Width,
+                report.Height,
+                96.0,
+                96.0,
+                PixelFormats.Rgb24,
+                null,
+                report.RgbPixels,
+                report.Width * 3);
+
+            bitmap.Freeze();
+            return bitmap;
+        }
+
+        BitmapImage bitmapImage = new();
+
+        bitmapImage.BeginInit();
+        bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
+        bitmapImage.UriSource = new Uri(texturePath, UriKind.Absolute);
+        bitmapImage.EndInit();
+        bitmapImage.Freeze();
+
+        return bitmapImage;
+    }
+
+    private void DisplayMaterialCompatibility(
+        ObjMaterialDefinition material)
+    {
+        List<string> notes = new()
+        {
+            "MATERIAL COMPATIBILITY REVIEW"
+        };
+
+        if (material.Opacity < 0.999)
+        {
+            notes.Add("WARNING: Transparency is present.");
+            notes.Add("The destination engine may require a dedicated transparent shader and sorting configuration.");
+        }
+        else
+        {
+            notes.Add("Opacity: Fully opaque.");
+        }
+
+        if (material.SpecularColor != Colors.Black &&
+            material.Shininess > 0)
+        {
+            notes.Add("Specular highlights are configured.");
+            notes.Add("Shininess is remapped for the WPF preview; the target engine may use a different specular model.");
+        }
+        else
+        {
+            notes.Add("No active specular highlight configuration was detected.");
+        }
+
+        if (string.IsNullOrWhiteSpace(material.DiffuseTexturePath))
+        {
+            notes.Add("No diffuse texture assigned. The diffuse colour is used for the preview.");
+        }
+        else if (!File.Exists(material.DiffuseTexturePath))
+        {
+            notes.Add("ERROR: The referenced diffuse texture file is missing.");
+        }
+        else
+        {
+            notes.Add("Referenced diffuse texture exists.");
+        }
+
+        if (material.IlluminationModel == 0)
+        {
+            notes.Add("Illumination model 0: unlit/colour-only material.");
+            notes.Add("The current 3D viewer still uses shared scene lighting.");
+        }
+        else if (material.IlluminationModel < 0 ||
+                 material.IlluminationModel > 10)
+        {
+            notes.Add("WARNING: Unknown illumination model.");
+            notes.Add("The preview uses a basic diffuse/specular interpretation.");
+        }
+        else
+        {
+            notes.Add(
+                $"Illumination model: {DescribeIllumination(material.IlluminationModel)}.");
+        }
+
+        if (_currentObjMesh != null &&
+            !_currentObjMesh.HasTextureCoordinates)
+        {
+            notes.Add("WARNING: The mesh reports missing or incomplete UV coordinates.");
+            notes.Add("Texture mapping may not work correctly.");
+        }
+        else
+        {
+            notes.Add("The mesh reports UV coordinates as available.");
+        }
+
+        notes.Add("");
+        notes.Add("This is an inspection estimate, not a verified Xbox 360 compatibility result.");
+        notes.Add("Actual compatibility depends on the destination engine, shader, texture format, and render pipeline.");
+
+        MaterialCompatibilityText.Text =
+            string.Join(Environment.NewLine, notes);
+    }
+
+    // ============================================================
+    // MATERIAL RELATIONSHIPS
+    // ============================================================
+
+    private string BuildAssetRelationshipText(
+        string modelPath,
+        ObjMeshData meshData)
+    {
+        List<string> lines = new()
+        {
+            "ADVANCED MATERIAL INSPECTION",
+            "Model: " + Path.GetFileName(modelPath),
+            ""
+        };
+
+        List<string> materialNames = meshData.Parts
+            .Select(part => part.MaterialName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name)
+            .ToList();
+
+        if (materialNames.Count == 0)
+            lines.Add("No material sections were detected.");
+
+        foreach (string materialName in materialNames)
+        {
+            if (!meshData.Materials.TryGetValue(
+                    materialName,
+                    out ObjMaterialDefinition? material) ||
+                material == null)
+            {
+                lines.Add($"Material: {materialName} â€” NOT FOUND");
+                lines.Add("");
+                continue;
+            }
+
+            lines.Add($"MATERIAL: {material.Name}");
+            lines.Add($"  Ambient colour:  {FormatColor(material.AmbientColor)}");
+            lines.Add($"  Diffuse colour:  {FormatColor(material.DiffuseColor)}");
+            lines.Add($"  Specular colour: {FormatColor(material.SpecularColor)}");
+            lines.Add($"  Shininess (Ns):  {material.Shininess:0.##} / 1000");
+            lines.Add($"  Opacity:         {material.Opacity:P0}");
+            lines.Add($"  Illumination:    {material.IlluminationModel} â€” {DescribeIllumination(material.IlluminationModel)}");
+
+            if (!string.IsNullOrWhiteSpace(material.DiffuseTexturePath))
+            {
+                string texturePath = material.DiffuseTexturePath;
+                string displayPath;
+
+                try
+                {
+                    displayPath = _selectedPath != null
+                        ? Path.GetRelativePath(_selectedPath, texturePath)
+                        : texturePath;
+                }
+                catch
+                {
+                    displayPath = texturePath;
+                }
+
+                bool textureExists = File.Exists(texturePath);
+
+                lines.Add($"  Diffuse texture: {displayPath}");
+                lines.Add($"  Texture status:  {(textureExists ? "FOUND" : "MISSING")}");
+            }
+            else
+            {
+                lines.Add("  Diffuse texture: Not assigned");
+            }
+
+            if (material.Opacity < 0.999)
+            {
+                lines.Add("  Preview note: Transparency is applied to the viewer brush.");
+                lines.Add("  Compatibility note: Target-engine transparency and sorting may differ.");
+            }
+
+            if (material.SpecularColor != Colors.Black &&
+                material.Shininess > 0)
+            {
+                lines.Add("  Preview note: Specular highlights are enabled.");
+                lines.Add("  Compatibility note: Shininess is remapped to WPF's preview range.");
+            }
+
+            if (material.IlluminationModel == 0)
+            {
+                lines.Add("  Compatibility note: Illumination model 0 indicates an unlit material.");
+                lines.Add("  The current viewer uses its shared scene lighting.");
+            }
+            else if (material.IlluminationModel < 0 ||
+                     material.IlluminationModel > 10)
+            {
+                lines.Add("  Compatibility warning: Unknown illumination model; preview uses basic diffuse/specular interpretation.");
+            }
+
+            lines.Add("");
+        }
+
+        lines.Add("COMPATIBILITY REVIEW");
+
+        if (!meshData.HasTextureCoordinates)
+        {
+            lines.Add("- UV coordinates are missing or incomplete.");
+            lines.Add("- Texture mapping may not work correctly.");
+        }
+        else
+        {
+            lines.Add("- UV coordinates are available for the loaded mesh.");
+        }
+
+        lines.Add("- MTL values are parsed for inspection; this is not a guarantee of target-console rendering.");
+        lines.Add("- Actual compatibility depends on the destination engine, shader, texture formats, and render pipeline.");
+
+        if (meshData.Warnings.Count > 0)
+        {
+            lines.Add("");
+            lines.Add("RELATIONSHIP WARNINGS:");
+
+            foreach (string warning in meshData.Warnings)
+                lines.Add("- " + warning);
+        }
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    // ============================================================
+    // MATERIAL COLOUR AND LIGHTING
+    // ============================================================
+
+    private static string FormatColor(Color color)
+    {
+        return $"RGB({color.R}, {color.G}, {color.B})";
+    }
+
+    private static string DescribeIllumination(int model)
+    {
+        return model switch
+        {
+            0 => "Colour only / unlit",
+            1 => "Diffuse lighting",
+            2 => "Diffuse and specular lighting",
+            3 => "Ray-traced reflection",
+            4 => "Transparency and reflection",
+            5 => "Reflection and Fresnel",
+            6 => "Refraction and Fresnel",
+            7 => "Refraction and reflection",
+            8 => "Reflection",
+            9 => "Glass-like reflection and refraction",
+            10 => "Cast shadows onto invisible surfaces",
+            _ => "Unknown or extended model"
+        };
+    }
+
+    // ============================================================
+    // 3D MODEL VIEWER
+    // ============================================================
+
+    private void DisplayModel(ObjMeshData meshData)
+    {
+        if (meshData.Parts.Count == 0)
+            throw new InvalidDataException(
+                "The model contains no usable geometry.");
+
+        double minX = double.PositiveInfinity;
+        double minY = double.PositiveInfinity;
+        double minZ = double.PositiveInfinity;
+
+        double maxX = double.NegativeInfinity;
+        double maxY = double.NegativeInfinity;
+        double maxZ = double.NegativeInfinity;
+
+        foreach (ObjMeshPart part in meshData.Parts)
+        {
+            foreach (Point3D position in part.Mesh.Positions)
+            {
+                minX = Math.Min(minX, position.X);
+                minY = Math.Min(minY, position.Y);
+                minZ = Math.Min(minZ, position.Z);
+
+                maxX = Math.Max(maxX, position.X);
+                maxY = Math.Max(maxY, position.Y);
+                maxZ = Math.Max(maxZ, position.Z);
+            }
+        }
+
+        _modelCenter = new Point3D(
+            (minX + maxX) / 2.0,
+            (minY + maxY) / 2.0,
+            (minZ + maxZ) / 2.0);
+
+        _initialModelCenter = _modelCenter;
+
+        _modelRadius = Math.Sqrt(
+            Math.Pow(maxX - minX, 2.0) +
+            Math.Pow(maxY - minY, 2.0) +
+            Math.Pow(maxZ - minZ, 2.0)) / 2.0;
+
+        if (_modelRadius < 0.001)
+            _modelRadius = 1.0;
+
+        _cameraYaw = 35.0;
+        _cameraPitch = 25.0;
+
+        double fieldOfView = Math.PI / 4.0;
+
+        _cameraDistance =
+            _modelRadius / Math.Sin(fieldOfView / 2.0) * 1.15;
+
+        _initialCameraDistance = _cameraDistance;
+
+        RemoveMeshDefectOverlay();
+        _currentGeometryModels.Clear();
+        _originalMaterials.Clear();
+
+        _currentSceneGroup = new Model3DGroup();
+
+        _ambientLight = new AmbientLight();
+        _keyLight = new DirectionalLight(
+            Colors.White,
+            new Vector3D(-1.0, -2.0, -3.0));
+        _fillLight = new DirectionalLight(
+            Color.FromRgb(110, 130, 160),
+            new Vector3D(2.0, 1.0, 2.0));
+
+        _currentSceneGroup.Children.Add(_ambientLight);
+        _currentSceneGroup.Children.Add(_keyLight);
+        _currentSceneGroup.Children.Add(_fillLight);
+
+        foreach (ObjMeshPart part in meshData.Parts)
+        {
+            meshData.Materials.TryGetValue(
+                part.MaterialName,
+                out ObjMaterialDefinition? definition);
+
+            Material material = CreateMaterial(definition);
+
+            GeometryModel3D geometryModel = new()
+            {
+                Geometry = part.Mesh,
+                Material = material,
+                BackMaterial = material
+            };
+
+            _currentGeometryModels.Add(geometryModel);
+            _originalMaterials[geometryModel] = material;
+
+            _currentSceneGroup.Children.Add(geometryModel);
+        }
+
+        ModelVisual3D visual = new()
+        {
+            Content = _currentSceneGroup
+        };
+
+        ModelViewport.Children.Clear();
+        ModelViewport.Children.Add(visual);
+
+        _wireframeVisual = null;
+        _wireframeCreated = false;
+        _wireframeVisible = false;
+
+        WireframeButton.Content = "Wireframe: Off";
+
+        _panMode = false;
+        PanModeButton.Content = "Pan: Off";
+
+        if (LightingSlider != null)
+            LightingSlider.Value = 100;
+
+        UpdateLighting();
+        ResetCamera();
+    }
+
+    private Material CreateMaterial(
+        ObjMaterialDefinition? definition)
+    {
+        string? texturePath = definition?.DiffuseTexturePath;
+
+        double opacity = Math.Clamp(
+            definition?.Opacity ?? 1.0,
+            0.0,
+            1.0);
+
+        Brush diffuseBrush;
+
+        if (!string.IsNullOrWhiteSpace(texturePath) &&
+            File.Exists(texturePath))
+        {
+            BitmapSource bitmapSource =
+                LoadTextureBitmap(texturePath);
+
+            ImageBrush imageBrush = new(bitmapSource)
+            {
+                Stretch = Stretch.Fill,
+                Opacity = opacity
+            };
+
+            imageBrush.Freeze();
+            diffuseBrush = imageBrush;
+        }
+        else
+        {
+            Color color = definition?.DiffuseColor ?? Colors.LightGray;
+
+            SolidColorBrush solidBrush = new(color)
+            {
+                Opacity = opacity
+            };
+
+            solidBrush.Freeze();
+            diffuseBrush = solidBrush;
+        }
+
+        MaterialGroup materialGroup = new();
+
+        DiffuseMaterial diffuseMaterial = new(diffuseBrush);
+        materialGroup.Children.Add(diffuseMaterial);
+
+        if (definition != null &&
+            definition.SpecularColor != Colors.Black &&
+            definition.Shininess > 0)
+        {
+            SolidColorBrush specularBrush =
+                new(definition.SpecularColor);
+
+            specularBrush.Opacity = opacity;
+            specularBrush.Freeze();
+
+            double previewPower =
+                1.0 +
+                (Math.Clamp(definition.Shininess, 0.0, 1000.0) /
+                 1000.0) * 127.0;
+
+            SpecularMaterial specularMaterial =
+                new(specularBrush, previewPower);
+
+            materialGroup.Children.Add(specularMaterial);
+        }
+
+        materialGroup.Freeze();
+
+        return materialGroup;
+    }
+
+    // ============================================================
+    // CAMERA CONTROLS
+    // ============================================================
+
+    private void ResetCamera_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentObjMesh == null)
+            return;
+
+        ResetCamera();
+        StatusText.Text = "Camera view reset";
+    }
+
+    private void ResetCamera()
+    {
+        _cameraYaw = 35.0;
+        _cameraPitch = 25.0;
+        _cameraDistance = _initialCameraDistance;
+        _modelCenter = _initialModelCenter;
+
+        UpdateModelCamera();
+    }
+
+    private void UpdateModelCamera()
+    {
+        double yaw = _cameraYaw * Math.PI / 180.0;
+        double pitch = _cameraPitch * Math.PI / 180.0;
+
+        Vector3D direction = new(
+            Math.Cos(pitch) * Math.Sin(yaw),
+            Math.Sin(pitch),
+            Math.Cos(pitch) * Math.Cos(yaw));
+
+        direction *= _cameraDistance;
+
+        Point3D cameraPosition = _modelCenter + direction;
+        Vector3D lookDirection = _modelCenter - cameraPosition;
+
+        ModelViewport.Camera = new PerspectiveCamera(
+            cameraPosition,
+            lookDirection,
+            new Vector3D(0.0, 1.0, 0.0),
+            45.0);
+    }
+
+    // ============================================================
+    // PAN MODE
+    // ============================================================
+
+    private void TogglePan_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentObjMesh == null)
+        {
+            MessageBox.Show("Load an OBJ model first.");
+            return;
+        }
+
+        _panMode = !_panMode;
+
+        PanModeButton.Content = _panMode ? "Pan: On" : "Pan: Off";
+
+        StatusText.Text = _panMode
+            ? "Pan mode enabled - drag with the left mouse button"
+            : "Pan mode disabled - left drag rotates the model";
+    }
+
+    private void PanCamera(double deltaX, double deltaY)
+    {
+        if (ModelViewport.ActualHeight <= 0)
+            return;
+
+        double radians = 45.0 * Math.PI / 180.0;
+
+        double worldUnitsPerPixel =
+            (2.0 * _cameraDistance * Math.Tan(radians / 2.0)) /
+            ModelViewport.ActualHeight;
+
+        double yaw = _cameraYaw * Math.PI / 180.0;
+        double pitch = _cameraPitch * Math.PI / 180.0;
+
+        Vector3D cameraDirection = new(
+            Math.Cos(pitch) * Math.Sin(yaw),
+            Math.Sin(pitch),
+            Math.Cos(pitch) * Math.Cos(yaw));
+
+        cameraDirection.Normalize();
+
+        Vector3D worldUp = new(0.0, 1.0, 0.0);
+
+        Vector3D right = Vector3D.CrossProduct(
+            -cameraDirection,
+            worldUp);
+
+        if (right.Length < 0.0001)
+            return;
+
+        right.Normalize();
+
+        Vector3D up = Vector3D.CrossProduct(
+            right,
+            -cameraDirection);
+
+        up.Normalize();
+
+        Vector3D movement =
+            right * (-deltaX * worldUnitsPerPixel) +
+            up * (deltaY * worldUnitsPerPixel);
+
+        _modelCenter += movement;
+
+        UpdateModelCamera();
+    }
+
+    // ============================================================
+    // MOUSE ROTATION AND PAN
+    // ============================================================
+
+    private void ModelViewport_MouseLeftButtonDown(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (_currentObjMesh == null)
+            return;
+
+        _lastMousePosition = e.GetPosition(ModelViewport);
+
+        if (_panMode)
+        {
+            _isPanningModel = true;
+        }
+        else
+        {
+            _isRotatingModel = true;
+        }
+
+        ModelViewport.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void ModelViewport_MouseLeftButtonUp(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        _isRotatingModel = false;
+        _isPanningModel = false;
+
+        if (ModelViewport.IsMouseCaptured)
+            ModelViewport.ReleaseMouseCapture();
+
+        e.Handled = true;
+    }
+
+    private void ModelViewport_MouseRightButtonDown(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        if (_currentObjMesh == null)
+            return;
+
+        _isPanningModel = true;
+        _lastMousePosition = e.GetPosition(ModelViewport);
+
+        ModelViewport.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void ModelViewport_MouseRightButtonUp(
+        object sender,
+        MouseButtonEventArgs e)
+    {
+        _isPanningModel = false;
+
+        if (ModelViewport.IsMouseCaptured)
+            ModelViewport.ReleaseMouseCapture();
+
+        e.Handled = true;
+    }
+
+    private void ModelViewport_MouseMove(
+        object sender,
+        MouseEventArgs e)
+    {
+        if (!_isRotatingModel && !_isPanningModel)
+            return;
+
+        Point position = e.GetPosition(ModelViewport);
+
+        double deltaX = position.X - _lastMousePosition.X;
+        double deltaY = position.Y - _lastMousePosition.Y;
+
+        if (_isRotatingModel &&
+            e.LeftButton == MouseButtonState.Pressed)
+        {
+            _cameraYaw += deltaX * 0.7;
+            _cameraPitch -= deltaY * 0.7;
+
+            _cameraPitch = Math.Clamp(
+                _cameraPitch,
+                -85.0,
+                85.0);
+
+            UpdateModelCamera();
+        }
+        else if (_isPanningModel &&
+                 (e.LeftButton == MouseButtonState.Pressed ||
+                  e.RightButton == MouseButtonState.Pressed))
+        {
+            PanCamera(deltaX, deltaY);
+        }
+
+        _lastMousePosition = position;
+    }
+
+    private void ModelViewport_MouseWheel(
+        object sender,
+        MouseWheelEventArgs e)
+    {
+        if (_currentObjMesh == null)
+            return;
+
+        _cameraDistance *= e.Delta > 0 ? 0.85 : 1.15;
+
+        double min = Math.Max(0.1, _modelRadius * 0.2);
+        double max = Math.Max(100.0, _modelRadius * 100.0);
+
+        _cameraDistance = Math.Clamp(
+            _cameraDistance,
+            min,
+            max);
+
+        UpdateModelCamera();
+
+        e.Handled = true;
+    }
+
+    // ============================================================
+    // WIREFRAME MODE
+    // ============================================================
+
+    private void ToggleWireframe_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentObjMesh == null)
+        {
+            MessageBox.Show("Load an OBJ model first.");
+            return;
+        }
+
+        try
+        {
+            if (!_wireframeCreated)
+            {
+                CreateWireframeVisual(_currentObjMesh);
+            }
+
+            _wireframeVisible = !_wireframeVisible;
+
+            if (_wireframeVisible)
+            {
+                if (_wireframeVisual != null &&
+                    !ModelViewport.Children.Contains(_wireframeVisual))
+                {
+                    ModelViewport.Children.Add(_wireframeVisual);
+                }
+
+                WireframeButton.Content = "Wireframe: On";
+                StatusText.Text = "Wireframe overlay enabled";
+            }
+            else
+            {
+                if (_wireframeVisual != null &&
+                    ModelViewport.Children.Contains(_wireframeVisual))
+                {
+                    ModelViewport.Children.Remove(_wireframeVisual);
+                }
+
+                WireframeButton.Content = "Wireframe: Off";
+                StatusText.Text = "Wireframe overlay disabled";
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                "Could not generate the wireframe:\n\n" + ex.Message,
+                "Wireframe error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void CreateWireframeVisual(ObjMeshData meshData)
+    {
+        MeshGeometry3D wireMesh = new();
+
+        HashSet<string> uniqueEdges = new(
+            StringComparer.Ordinal);
+
+        int edgeCount = 0;
+        double wireRadius = Math.Max(
+            _modelRadius * 0.0015,
+            0.00001);
+
+        foreach (ObjMeshPart part in meshData.Parts)
+        {
+            MeshGeometry3D sourceMesh = part.Mesh;
+
+            for (int i = 0;
+                 i + 2 < sourceMesh.TriangleIndices.Count;
+                 i += 3)
+            {
+                int indexA = sourceMesh.TriangleIndices[i];
+                int indexB = sourceMesh.TriangleIndices[i + 1];
+                int indexC = sourceMesh.TriangleIndices[i + 2];
+
+                AddUniqueWireEdge(
+                    wireMesh,
+                    sourceMesh.Positions[indexA],
+                    sourceMesh.Positions[indexB],
+                    uniqueEdges,
+                    wireRadius,
+                    ref edgeCount);
+
+                AddUniqueWireEdge(
+                    wireMesh,
+                    sourceMesh.Positions[indexB],
+                    sourceMesh.Positions[indexC],
+                    uniqueEdges,
+                    wireRadius,
+                    ref edgeCount);
+
+                AddUniqueWireEdge(
+                    wireMesh,
+                    sourceMesh.Positions[indexC],
+                    sourceMesh.Positions[indexA],
+                    uniqueEdges,
+                    wireRadius,
+                    ref edgeCount);
+
+                if (edgeCount >= MaximumWireframeEdges)
+                    break;
+            }
+
+            if (edgeCount >= MaximumWireframeEdges)
+                break;
+        }
+
+        if (edgeCount == 0)
+            throw new InvalidDataException(
+                "No usable triangle edges were found.");
+
+        wireMesh.Freeze();
+
+        SolidColorBrush wireBrush =
+            new(Color.FromRgb(45, 225, 180));
+
+        wireBrush.Freeze();
+
+        EmissiveMaterial emissiveMaterial =
+            new(wireBrush);
+
+        emissiveMaterial.Freeze();
+
+        GeometryModel3D wireGeometry = new()
+        {
+            Geometry = wireMesh,
+            Material = emissiveMaterial,
+            BackMaterial = emissiveMaterial
+        };
+
+        wireGeometry.Freeze();
+
+        _wireframeVisual = new ModelVisual3D
+        {
+            Content = wireGeometry
+        };
+
+        _wireframeCreated = true;
+
+        if (edgeCount >= MaximumWireframeEdges)
+        {
+            ModelDetailsText.Text +=
+                "\n\nWireframe note: The display was limited to " +
+                $"{MaximumWireframeEdges:N0} edges to protect performance.";
+        }
+    }
+
+    private static void AddUniqueWireEdge(
+        MeshGeometry3D target,
+        Point3D start,
+        Point3D end,
+        HashSet<string> uniqueEdges,
+        double radius,
+        ref int edgeCount)
+    {
+        if (edgeCount >= MaximumWireframeEdges)
+            return;
+
+        string startKey = GetPointKey(start);
+        string endKey = GetPointKey(end);
+
+        if (string.Equals(
+                startKey,
+                endKey,
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        string edgeKey = string.CompareOrdinal(
+            startKey,
+            endKey) < 0
+            ? startKey + "|" + endKey
+            : endKey + "|" + startKey;
+
+        if (!uniqueEdges.Add(edgeKey))
+            return;
+
+        AddCylinder(target, start, end, radius);
+        edgeCount++;
+    }
+
+    private static string GetPointKey(Point3D point)
+    {
+        return string.Join(
+            ",",
+            point.X.ToString("F6", CultureInfo.InvariantCulture),
+            point.Y.ToString("F6", CultureInfo.InvariantCulture),
+            point.Z.ToString("F6", CultureInfo.InvariantCulture));
+    }
+
+    private static void AddCylinder(
+        MeshGeometry3D mesh,
+        Point3D start,
+        Point3D end,
+        double radius)
+    {
+        Vector3D direction = end - start;
+
+        if (direction.Length < 0.000001)
+            return;
+
+        direction.Normalize();
+
+        Vector3D helper = Math.Abs(direction.Y) < 0.9
+            ? new Vector3D(0.0, 1.0, 0.0)
+            : new Vector3D(1.0, 0.0, 0.0);
+
+        Vector3D axisA =
+            Vector3D.CrossProduct(direction, helper);
+
+        axisA.Normalize();
+
+        Vector3D axisB =
+            Vector3D.CrossProduct(direction, axisA);
+
+        axisB.Normalize();
+
+        int firstIndex = mesh.Positions.Count;
+
+        for (int i = 0; i < WireframeSegments; i++)
+        {
+            double angle =
+                2.0 * Math.PI * i / WireframeSegments;
+
+            Vector3D offset =
+                (axisA * Math.Cos(angle) +
+                 axisB * Math.Sin(angle)) * radius;
+
+            mesh.Positions.Add(start + offset);
+            mesh.Positions.Add(end + offset);
+        }
+
+        for (int i = 0; i < WireframeSegments; i++)
+        {
+            int next = (i + 1) % WireframeSegments;
+
+            int startA = firstIndex + i * 2;
+            int endA = startA + 1;
+
+            int startB = firstIndex + next * 2;
+            int endB = startB + 1;
+
+            mesh.TriangleIndices.Add(startA);
+            mesh.TriangleIndices.Add(startB);
+            mesh.TriangleIndices.Add(endB);
+
+            mesh.TriangleIndices.Add(startA);
+            mesh.TriangleIndices.Add(endB);
+            mesh.TriangleIndices.Add(endA);
+        }
+    }
+
+    // ============================================================
+    // LIGHTING CONTROL
+    // ============================================================
+
+    private void LightingSlider_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded)
+            return;
+
+        UpdateLighting();
+    }
+
+    private void UpdateLighting()
+    {
+        if (_ambientLight == null ||
+            _keyLight == null ||
+            _fillLight == null)
+        {
+            return;
+        }
+
+        double intensity = LightingSlider.Value / 100.0;
+
+        _ambientLight.Color = ScaleColor(
+            Color.FromRgb(105, 105, 105),
+            intensity);
+
+        _keyLight.Color = ScaleColor(
+            Colors.White,
+            intensity);
+
+        _fillLight.Color = ScaleColor(
+            Color.FromRgb(110, 130, 160),
+            intensity);
+    }
+
+    private static Color ScaleColor(Color source, double intensity)
+    {
+        intensity = Math.Clamp(intensity, 0.0, 2.0);
+
+        byte red = (byte)Math.Clamp(
+            source.R * intensity, 0.0, 255.0);
+
+        byte green = (byte)Math.Clamp(
+            source.G * intensity, 0.0, 255.0);
+
+        byte blue = (byte)Math.Clamp(
+            source.B * intensity, 0.0, 255.0);
+
+        return Color.FromRgb(red, green, blue);
+    }
+
+    // ============================================================
+    // APPLY PPM TEXTURE
+    // ============================================================
+
+    private async void ApplyTexture_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (_currentObjMesh == null ||
+            _currentGeometryModels.Count == 0)
+        {
+            MessageBox.Show("Load an OBJ model first.");
+            return;
+        }
+
+        if (!_currentObjMesh.HasTextureCoordinates)
+        {
+            MessageBox.Show(
+                "This model does not have complete UV texture coordinates.",
+                "Missing UV coordinates",
+                MessageBoxButton.OK,
+                MessageBoxImage.Exclamation);
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_selectedPath))
+        {
+            MessageBox.Show("Choose a game folder first.");
+            return;
+        }
+
+        if (FilesGrid.SelectedItem is not FileRecord selectedFile ||
+            !string.Equals(
+                selectedFile.Extension,
+                ".ppm",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(
+                "Select a .ppm texture from the asset table first.");
+
+            return;
+        }
+
+        string fullPath =
+            Path.Combine(_selectedPath, selectedFile.RelativePath);
+
+        try
+        {
+            StatusText.Text = "Applying texture to 3D model...";
+
+            PpmInspectionReport report =
+                await Task.Run(() => _ppmInspector.Inspect(fullPath));
+
+            BitmapSource bitmap = BitmapSource.Create(
+                report.Width,
+                report.Height,
+                96.0,
+                96.0,
+                PixelFormats.Rgb24,
+                null,
+                report.RgbPixels,
+                report.Width * 3);
+
+            bitmap.Freeze();
+
+            ImageBrush imageBrush = new(bitmap)
+            {
+                Stretch = Stretch.Fill
+            };
+
+            imageBrush.Freeze();
+
+            DiffuseMaterial texturedMaterial =
+                new(imageBrush);
+
+            texturedMaterial.Freeze();
+
+            foreach (GeometryModel3D geometryModel
+                     in _currentGeometryModels)
+            {
+                geometryModel.Material = texturedMaterial;
+                geometryModel.BackMaterial = texturedMaterial;
+            }
+
+            ModelDetailsText.Text =
+                $"TEXTURED MODEL\n" +
+                $"Texture: {Path.GetFileName(fullPath)}\n" +
+                $"Texture size: {report.Width} Ã— {report.Height}\n" +
+                $"Unique colors: {report.UniqueColors}\n" +
+                "UV mapping: Applied successfully";
+
+            InspectionText.Text =
+                "Applied " + Path.GetFileName(fullPath) +
+                " to the loaded 3D model. The original files were not modified.";
+
+            StatusText.Text = "3D texture applied successfully";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Texture application failed";
+
+            MessageBox.Show(
+                ex.Message,
+                "Texture mapping error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Hand);
+        }
+    }
+
+    // ============================================================
+    // CLEAR APPLIED TEXTURE / RESTORE ORIGINAL MATERIALS
+    // ============================================================
+
+    private void ClearAppliedTexture_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (_currentGeometryModels.Count == 0)
+        {
+            MessageBox.Show("Load an OBJ model first.");
+            return;
+        }
+
+        foreach (GeometryModel3D model in _currentGeometryModels)
+        {
+            if (_originalMaterials.TryGetValue(
+                    model,
+                    out Material? original))
+            {
+                model.Material = original;
+                model.BackMaterial = original;
+            }
+        }
+
+        ModelDetailsText.Text =
+            "ORIGINAL MATERIALS RESTORED\n\n" +
+            "The original OBJ material appearance and texture assignments have been restored.\n" +
+            "No source files were modified.";
+
+        InspectionText.Text =
+            "Original model materials and textures restored successfully.";
+
+        StatusText.Text = "Original materials restored";
+    }
+
+    // ============================================================
+    // SHOW MATERIAL COLOURS
+    // ============================================================
+
+    private void ShowMaterialColors_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (_currentObjMesh == null ||
+            _currentGeometryModels.Count == 0)
+        {
+            MessageBox.Show("Load an OBJ model first.");
+            return;
+        }
+
+        for (int i = 0;
+             i < _currentGeometryModels.Count &&
+             i < _currentObjMesh.Parts.Count;
+             i++)
+        {
+            ObjMeshPart part = _currentObjMesh.Parts[i];
+
+            _currentObjMesh.Materials.TryGetValue(
+                part.MaterialName,
+                out ObjMaterialDefinition? definition);
+
+            Color color =
+                definition?.DiffuseColor ?? Colors.LightGray;
+
+            double opacity = Math.Clamp(
+                definition?.Opacity ?? 1.0,
+                0.0,
+                1.0);
+
+            SolidColorBrush brush = new(color)
+            {
+                Opacity = opacity
+            };
+
+            brush.Freeze();
+
+            DiffuseMaterial material = new(brush);
+            material.Freeze();
+
+            _currentGeometryModels[i].Material = material;
+            _currentGeometryModels[i].BackMaterial = material;
+        }
+
+        ModelDetailsText.Text =
+            "MATERIAL COLOUR PREVIEW\n\n" +
+            "Textures are temporarily hidden.\n" +
+            "The original material colours are displayed.\n" +
+            "Use Restore Materials to restore the original materials.";
+
+        InspectionText.Text =
+            "Material colour preview enabled. Original material definitions remain unchanged.";
+
+        StatusText.Text = "Material colour preview";
+    }
+
+    // ============================================================
+    // PPM TEXTURE INSPECTION
+    // ============================================================
+
+    private async void InspectPpm_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPath))
+        {
+            MessageBox.Show("Choose and analyze a game folder first.");
+            return;
+        }
+
+        if (FilesGrid.SelectedItem is not FileRecord selectedFile)
+        {
+            MessageBox.Show("Select a file from the asset table first.");
+            return;
+        }
+
+        if (!string.Equals(
+                selectedFile.Extension,
+                ".ppm",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Please select a .ppm texture file.");
+            return;
+        }
+
+        string fullPath =
+            Path.Combine(_selectedPath, selectedFile.RelativePath);
+
+        try
+        {
+            StatusText.Text = "Inspecting PPM texture...";
+            TextureDetailsText.Text = "Reading pixel data...";
+
+            PpmInspectionReport report =
+                await Task.Run(() => _ppmInspector.Inspect(fullPath));
+
+            BitmapSource bitmap = BitmapSource.Create(
+                report.Width,
+                report.Height,
+                96.0,
+                96.0,
+                PixelFormats.Rgb24,
+                null,
+                report.RgbPixels,
+                report.Width * 3);
+
+            bitmap.Freeze();
+
+            TexturePreviewImage.Source = bitmap;
+
+            TexturePreviewPanel.Visibility = Visibility.Visible;
+            ModelPreviewPanel.Visibility = Visibility.Collapsed;
+            MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+
+            TextureDetailsText.Text =
+                $"TEXTURE: {Path.GetFileName(fullPath)}\n" +
+                "Format: P3 ASCII PPM\n" +
+                $"Dimensions: {report.Width} Ã— {report.Height}\n" +
+                $"Pixels: {report.PixelCount:N0}\n" +
+                $"Maximum color value: {report.MaxColorValue}\n" +
+                $"Unique colors: {report.UniqueColors}\n" +
+                $"Validation: {(report.IsValid ? "PASSED" : "ISSUES FOUND")}";
+
+            InspectionText.Text =
+                $"Texture inspection complete: {report.Width} Ã— {report.Height}, " +
+                $"{report.UniqueColors} unique colors. Original file was not modified.";
+
+            StatusText.Text = "Texture inspection complete";
+        }
+        catch (Exception ex)
+        {
+            TexturePreviewImage.Source = null;
+
+            TextureDetailsText.Text =
+                "Texture inspection failed: " + ex.Message;
+
+            InspectionText.Text = "PPM inspection failed.";
+            StatusText.Text = "Texture inspection failed";
+
+            MessageBox.Show(
+                ex.Message,
+                "PPM inspection error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Hand);
+        }
+    }
+
+    // ============================================================
+    // MESH STATISTICS FEATURE
+    // ============================================================
+
+    private void InitializeMeshStatisticsFeature()
+    {
+        if (_meshStatisticsButton != null)
+            return;
+
+        WrapPanel? toolbar = FindVisualChild<WrapPanel>(ModelPreviewPanel);
+
+        if (toolbar == null)
+        {
+            Dispatcher.BeginInvoke(
+                DispatcherPriority.Loaded,
+                new Action(InitializeMeshStatisticsFeature));
+
+            return;
+        }
+
+        _meshStatisticsButton = new Button
+        {
+            Content = "Mesh Statistics",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            ToolTip = "Inspect detailed geometry statistics for the loaded OBJ model."
+        };
+
+        _meshStatisticsButton.Click += MeshStatistics_Click;
+
+        toolbar.Children.Add(_meshStatisticsButton);
+    }
+
+
+    private void MeshStatistics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentObjMesh == null)
+        {
+            MessageBox.Show(
+                "Load an OBJ model before opening Mesh Statistics.",
+                "No model loaded",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+
+            return;
+        }
+
+        try
+        {
+            string statistics = BuildMeshStatisticsReport(_currentObjMesh);
+
+            Window statisticsWindow = new()
+            {
+                Title = "Mesh Statistics - Porting Studio",
+                Width = 850,
+                Height = 750,
+                MinWidth = 600,
+                MinHeight = 450,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                Background = new SolidColorBrush(Color.FromRgb(25, 30, 39))
+            };
+
+            Grid layout = new();
+            layout.RowDefinitions.Add(new RowDefinition
+            {
+                Height = GridLength.Auto
+            });
+            layout.RowDefinitions.Add(new RowDefinition
+            {
+                Height = new GridLength(1, GridUnitType.Star)
+            });
+            layout.RowDefinitions.Add(new RowDefinition
+            {
+                Height = GridLength.Auto
+            });
+
+            TextBlock heading = new()
+            {
+                Text = "MESH GEOMETRY STATISTICS",
+                FontSize = 20,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brushes.White,
+                Margin = new Thickness(18, 18, 18, 12)
+            };
+
+            Grid.SetRow(heading, 0);
+            layout.Children.Add(heading);
+
+            TextBox reportBox = new()
+            {
+                Text = statistics,
+                IsReadOnly = true,
+                AcceptsReturn = true,
+                TextWrapping = TextWrapping.NoWrap,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 13,
+                Padding = new Thickness(14),
+                Margin = new Thickness(18, 0, 18, 12),
+                Background = new SolidColorBrush(Color.FromRgb(17, 21, 29)),
+                Foreground = new SolidColorBrush(Color.FromRgb(220, 228, 238)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(65, 75, 90))
+            };
+
+            Grid.SetRow(reportBox, 1);
+            layout.Children.Add(reportBox);
+
+            StackPanel buttons = new()
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(18, 0, 18, 18)
+            };
+
+            Button copyButton = new()
+            {
+                Content = "Copy Report",
+                Padding = new Thickness(16, 8, 16, 8),
+                Margin = new Thickness(4)
+            };
+
+            copyButton.Click += (_, _) =>
+            {
+                try
+                {
+                    Clipboard.SetText(statistics);
+                    StatusText.Text = "Mesh statistics copied to clipboard";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(
+                        "Could not copy the report:\n" + ex.Message);
+                }
+            };
+
+            Button closeButton = new()
+            {
+                Content = "Close",
+                Padding = new Thickness(16, 8, 16, 8),
+                Margin = new Thickness(4)
+            };
+
+            closeButton.Click += (_, _) => statisticsWindow.Close();
+
+            buttons.Children.Add(copyButton);
+            buttons.Children.Add(closeButton);
+
+            Grid.SetRow(buttons, 2);
+            layout.Children.Add(buttons);
+
+            statisticsWindow.Content = layout;
+            statisticsWindow.ShowDialog();
+
+            StatusText.Text = "Mesh statistics inspected";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                ex.Message,
+                "Mesh statistics error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    private static string BuildMeshStatisticsReport(ObjMeshData meshData)
+    {
+        long displayedVertices = 0;
+        long triangleCount = 0;
+        long triangleIndexCount = 0;
+        long degenerateTriangles = 0;
+        long inconsistentWindingEdges = 0;
+
+        List<Point3D> allPositions = new();
+
+        double minX = double.PositiveInfinity;
+        double minY = double.PositiveInfinity;
+        double minZ = double.PositiveInfinity;
+
+        double maxX = double.NegativeInfinity;
+        double maxY = double.NegativeInfinity;
+        double maxZ = double.NegativeInfinity;
+
+        List<string> partLines = new();
+
+        for (int partIndex = 0;
+             partIndex < meshData.Parts.Count;
+             partIndex++)
+        {
+            ObjMeshPart part = meshData.Parts[partIndex];
+            MeshGeometry3D mesh = part.Mesh;
+
+            long partTriangles = mesh.TriangleIndices.Count / 3;
+            long partDegenerate = 0;
+            int partInconsistentWindingEdges = CountInconsistentWindingEdges(mesh);
+            inconsistentWindingEdges += partInconsistentWindingEdges;
+
+            displayedVertices += mesh.Positions.Count;
+            triangleIndexCount += mesh.TriangleIndices.Count;
+            triangleCount += partTriangles;
+
+            foreach (Point3D position in mesh.Positions)
+            {
+                allPositions.Add(position);
+
+                minX = Math.Min(minX, position.X);
+                minY = Math.Min(minY, position.Y);
+                minZ = Math.Min(minZ, position.Z);
+
+                maxX = Math.Max(maxX, position.X);
+                maxY = Math.Max(maxY, position.Y);
+                maxZ = Math.Max(maxZ, position.Z);
+            }
+
+            for (int i = 0;
+                 i + 2 < mesh.TriangleIndices.Count;
+                 i += 3)
+            {
+                int indexA = mesh.TriangleIndices[i];
+                int indexB = mesh.TriangleIndices[i + 1];
+                int indexC = mesh.TriangleIndices[i + 2];
+
+                if (indexA < 0 || indexB < 0 || indexC < 0 ||
+                    indexA >= mesh.Positions.Count ||
+                    indexB >= mesh.Positions.Count ||
+                    indexC >= mesh.Positions.Count)
+                {
+                    partDegenerate++;
+                    continue;
+                }
+
+                Point3D a = mesh.Positions[indexA];
+                Point3D b = mesh.Positions[indexB];
+                Point3D c = mesh.Positions[indexC];
+
+                Vector3D ab = b - a;
+                Vector3D ac = c - a;
+
+                Vector3D cross = Vector3D.CrossProduct(ab, ac);
+
+                double areaTwice = cross.Length;
+
+                if (double.IsNaN(areaTwice) ||
+                    double.IsInfinity(areaTwice) ||
+                    areaTwice <= 0.0000001)
+                {
+                    partDegenerate++;
+                }
+            }
+
+            degenerateTriangles += partDegenerate;
+
+            string materialName = string.IsNullOrWhiteSpace(part.MaterialName)
+                ? "(unnamed)"
+                : part.MaterialName;
+
+            partLines.Add(
+                $"  Part {partIndex + 1}: {materialName}\n" +
+                $"      Vertices: {mesh.Positions.Count:N0}\n" +
+                $"      Triangle indices: {mesh.TriangleIndices.Count:N0}\n" +
+                $"      Triangles: {partTriangles:N0}\n" +
+                $"      Degenerate triangles: {partDegenerate:N0}\n" +
+                $"      Inconsistent winding edges: {partInconsistentWindingEdges:N0}");
+        }
+
+        bool hasGeometry = displayedVertices > 0;
+        int uniquePositionCount = CountUniquePositionsEuclidean(allPositions, 0.000001);
+
+        double width = hasGeometry ? maxX - minX : 0;
+        double height = hasGeometry ? maxY - minY : 0;
+        double depth = hasGeometry ? maxZ - minZ : 0;
+
+        List<string> lines = new()
+        {
+            "MODEL OVERVIEW",
+            "==============",
+            $"Mesh sections:              {meshData.Parts.Count:N0}",
+            $"Displayed vertices:         {displayedVertices:N0}",
+            $"Unique vertex positions:    {uniquePositionCount:N0}",
+            $"Duplicate positions:        {allPositions.Count - uniquePositionCount:N0}",
+            $"Triangle indices:           {triangleIndexCount:N0}",
+            $"Triangles:                  {triangleCount:N0}",
+            $"Degenerate triangles:       {degenerateTriangles:N0}",
+            $"Inconsistent winding edges: {inconsistentWindingEdges:N0}",
+            $"Loaded materials:           {meshData.Materials.Count:N0}",
+            $"UV coordinates available:   {(meshData.HasTextureCoordinates ? "YES" : "NO")}",
+            "",
+            "DIMENSIONS",
+            "==========",
+            $"Width (X):                   {width:0.######}",
+            $"Height (Y):                  {height:0.######}",
+            $"Depth (Z):                   {depth:0.######}",
+            "",
+            "BOUNDING BOX",
+            "============"
+        };
+
+        if (hasGeometry)
+        {
+            lines.Add($"Minimum:                     ({minX:0.######}, {minY:0.######}, {minZ:0.######})");
+            lines.Add($"Maximum:                     ({maxX:0.######}, {maxY:0.######}, {maxZ:0.######})");
+            lines.Add($"Center:                      ({(minX + maxX) / 2.0:0.######}, {(minY + maxY) / 2.0:0.######}, {(minZ + maxZ) / 2.0:0.######})");
+        }
+        else
+        {
+            lines.Add("No vertex positions are available.");
+        }
+
+        lines.Add("");
+        lines.Add("MESH PART BREAKDOWN");
+        lines.Add("===================");
+
+        lines.AddRange(partLines);
+
+        lines.Add("");
+        lines.Add("MATERIAL INVENTORY");
+        lines.Add("==================");
+
+        if (meshData.Materials.Count == 0)
+        {
+            lines.Add("No material definitions were loaded.");
+        }
+        else
+        {
+            foreach (KeyValuePair<string, ObjMaterialDefinition> entry
+                     in meshData.Materials.OrderBy(
+                         item => item.Key,
+                         StringComparer.OrdinalIgnoreCase))
+            {
+                ObjMaterialDefinition material = entry.Value;
+
+                lines.Add($"  {entry.Key}");
+                lines.Add($"      Diffuse: {FormatColor(material.DiffuseColor)}");
+                lines.Add($"      Opacity: {material.Opacity:P1}");
+                lines.Add($"      Shininess: {material.Shininess:0.##}");
+
+                lines.Add(
+                    $"      Diffuse texture: " +
+                    (string.IsNullOrWhiteSpace(material.DiffuseTexturePath)
+                        ? "Not assigned"
+                        : material.DiffuseTexturePath));
+            }
+        }
+
+        lines.Add("");
+        lines.Add("GEOMETRY HEALTH");
+        lines.Add("===============");
+
+        lines.Add(
+            degenerateTriangles == 0
+                ? "No degenerate triangles were detected by the geometry check."
+                : $"WARNING: {degenerateTriangles:N0} degenerate or invalid triangles were detected.");
+
+        lines.Add(
+            triangleCount > 0
+                ? "Triangle geometry is available for inspection."
+                : "WARNING: No triangles were found.");
+        lines.Add(
+            inconsistentWindingEdges == 0
+                ? "No inconsistent shared-edge winding was detected in the loaded triangle meshes."
+                : $"WARNING: {inconsistentWindingEdges:N0} shared edge(s) have inconsistent adjacent triangle winding.");
+        lines.Add("Unique-position tolerance: 0.000001 model units (Euclidean distance).");
+
+        lines.Add(
+            meshData.HasTextureCoordinates
+                ? "The loader reports texture coordinates as available."
+                : "WARNING: The loader reports missing or incomplete texture coordinates.");
+
+        lines.Add("");
+        lines.Add("LOADER WARNINGS");
+        lines.Add("===============");
+
+        if (meshData.Warnings.Count == 0)
+        {
+            lines.Add("No loader warnings were reported.");
+        }
+        else
+        {
+            foreach (string warning in meshData.Warnings)
+                lines.Add("  - " + warning);
+        }
+
+        lines.Add("");
+        lines.Add("NOTES");
+        lines.Add("=====");
+        lines.Add("- Vertex counts are based on the loaded WPF mesh sections.");
+        lines.Add("- Unique positions use the same Euclidean-distance tolerance (0.000001 model units) as the mesh quality analyzer.");
+        lines.Add("- Inconsistent winding counts shared edges used in the same direction by exactly two loaded triangles in one mesh part.");
+        lines.Add("- Degenerate triangles are identified using triangle area and index validity.");
+        lines.Add("- These statistics describe the loaded OBJ geometry, not the final Xbox 360 runtime representation.");
+        lines.Add("- The original model and material files are not modified.");
+
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private static int CountInconsistentWindingEdges(MeshGeometry3D mesh)
+    {
+        var edges = new Dictionary<(int A, int B), (int Count, int DirectionSum)>();
+
+        for (int i = 0; i + 2 < mesh.TriangleIndices.Count; i += 3)
+        {
+            int a = mesh.TriangleIndices[i];
+            int b = mesh.TriangleIndices[i + 1];
+            int c = mesh.TriangleIndices[i + 2];
+
+            if (a < 0 || b < 0 || c < 0 ||
+                a >= mesh.Positions.Count || b >= mesh.Positions.Count || c >= mesh.Positions.Count)
+                continue;
+
+            AddWindingEdge(a, b, edges);
+            AddWindingEdge(b, c, edges);
+            AddWindingEdge(c, a, edges);
+        }
+
+        return edges.Values.Count(edge => edge.Count == 2 && Math.Abs(edge.DirectionSum) == 2);
+    }
+
+    private static void AddWindingEdge(
+        int start,
+        int end,
+        Dictionary<(int A, int B), (int Count, int DirectionSum)> edges)
+    {
+        if (start == end)
+            return;
+
+        var key = start < end ? (start, end) : (end, start);
+        int direction = start < end ? 1 : -1;
+
+        if (edges.TryGetValue(key, out var current))
+            edges[key] = (current.Count + 1, current.DirectionSum + direction);
+        else
+            edges.Add(key, (1, direction));
+    }
+
+    private static int CountUniquePositionsEuclidean(IReadOnlyList<Point3D> positions, double tolerance)
+    {
+        if (positions.Count == 0)
+            return 0;
+
+        if (!double.IsFinite(tolerance) || tolerance <= 0)
+            throw new ArgumentOutOfRangeException(nameof(tolerance));
+
+        var buckets = new Dictionary<(double X, double Y, double Z), List<Point3D>>();
+        int duplicates = 0;
+        int finitePositionCount = 0;
+        double toleranceSquared = tolerance * tolerance;
+
+        foreach (Point3D point in positions)
+        {
+            if (!double.IsFinite(point.X) || !double.IsFinite(point.Y) || !double.IsFinite(point.Z))
+                continue;
+
+            finitePositionCount++;
+
+            var bucket = (Math.Floor(point.X / tolerance), Math.Floor(point.Y / tolerance), Math.Floor(point.Z / tolerance));
+            bool duplicate = false;
+
+            for (int dx = -1; dx <= 1 && !duplicate; dx++)
+            for (int dy = -1; dy <= 1 && !duplicate; dy++)
+            for (int dz = -1; dz <= 1 && !duplicate; dz++)
+            {
+                var neighbour = (bucket.Item1 + dx, bucket.Item2 + dy, bucket.Item3 + dz);
+                if (!buckets.TryGetValue(neighbour, out List<Point3D>? candidates))
+                    continue;
+
+                foreach (Point3D candidate in candidates)
+                {
+                    double x = point.X - candidate.X;
+                    double y = point.Y - candidate.Y;
+                    double z = point.Z - candidate.Z;
+                    if (x * x + y * y + z * z <= toleranceSquared)
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                }
+            }
+
+            if (duplicate)
+                duplicates++;
+
+            if (!buckets.TryGetValue(bucket, out List<Point3D>? bucketPoints))
+            {
+                bucketPoints = new List<Point3D>();
+                buckets.Add(bucket, bucketPoints);
+            }
+            bucketPoints.Add(point);
+        }
+
+        return finitePositionCount - duplicates;
+    }
+
+    // ============================================================
+    // UTILITIES
+    // ============================================================
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units =
+        {
+            "B",
+            "KB",
+            "MB",
+            "GB",
+            "TB"
+        };
+
+        double size = bytes;
+        int unitIndex = 0;
+
+        while (size >= 1024.0 &&
+               unitIndex < units.Length - 1)
+        {
+            size /= 1024.0;
+            unitIndex++;
+        }
+
+        return $"{size:0.##} {units[unitIndex]}";
+    }
+
+    // ============================================================
+    // JSON REPORT EXPORT
+    // ============================================================
+
+    private static void ExportReport(ScanReport report)
+    {
+        string directory = Path.Combine(
+            Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData),
+            "PortingStudio",
+            "Reports");
+
+        Directory.CreateDirectory(directory);
+
+        string fileName =
+            $"scan-{DateTime.Now:yyyyMMdd-HHmmss}.json";
+
+        string path = Path.Combine(directory, fileName);
+
+        string contents = JsonSerializer.Serialize(
+            report,
+            new JsonSerializerOptions
+            {
+                WriteIndented = true
+            });
+
+        File.WriteAllText(path, contents);
+    }
+}
+
+

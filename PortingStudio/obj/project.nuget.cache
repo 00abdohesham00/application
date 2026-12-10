@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dgSpecHash": "qnq1/nJ/c0o=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\Bob\\Downloads\\PS4_Xbox360_Porting_Studio_Codex_Continuation\\PS4_Xbox360_Porting_Studio_Advanced\\PortingStudio\\PortingStudio.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Bob\\.nuget\\packages\\microsoft.netcore.app.ref\\10.0.15\\microsoft.netcore.app.ref.10.0.15.nupkg.sha512",
+    "C:\\Users\\Bob\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\10.0.15\\microsoft.windowsdesktop.app.ref.10.0.15.nupkg.sha512",
+    "C:\\Users\\Bob\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\10.0.15\\microsoft.aspnetcore.app.ref.10.0.15.nupkg.sha512",
+    "C:\\Users\\Bob\\.nuget\\packages\\microsoft.netcore.app.host.win-x64\\10.0.15\\microsoft.netcore.app.host.win-x64.10.0.15.nupkg.sha512"
+  ],
+  "logs": []
+}

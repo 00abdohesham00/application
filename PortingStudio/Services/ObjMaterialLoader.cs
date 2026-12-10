@@ -1,0 +1,545 @@
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Windows.Media;
+
+namespace PortingStudio.Services;
+
+public sealed record ObjMaterialDefinition(
+    string Name,
+    Color DiffuseColor,
+    string? DiffuseTexturePath)
+{
+    public Color AmbientColor { get; init; } = Colors.Black;
+    public Color SpecularColor { get; init; } = Colors.Black;
+    public double Shininess { get; init; }
+    public double Opacity { get; init; } = 1.0;
+    public int IlluminationModel { get; init; }
+}
+
+public sealed class ObjMaterialLoader
+{
+    private const long MaxMaterialFileSize = 16 * 1024 * 1024;
+    private const int MaxLineLength = 65_536;
+    private const int MaxLinesPerLibrary = 500_000;
+    private const int MaxMaterials = 100_000;
+
+    public Dictionary<string, ObjMaterialDefinition> Load(
+        IEnumerable<string> materialLibraryPaths)
+    {
+        var materials = new Dictionary<string, ObjMaterialDefinition>(
+            StringComparer.OrdinalIgnoreCase);
+
+        if (materialLibraryPaths == null)
+            return materials;
+
+        foreach (string libraryPath in materialLibraryPaths
+                     .Where(path => !string.IsNullOrWhiteSpace(path))
+                     .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (materials.Count >= MaxMaterials)
+                break;
+
+            try
+            {
+                LoadLibrary(libraryPath, materials);
+            }
+            catch (IOException)
+            {
+                // Continue loading other material libraries.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Continue loading other material libraries.
+            }
+            catch (ArgumentException)
+            {
+                // Ignore invalid library paths.
+            }
+            catch (NotSupportedException)
+            {
+                // Ignore unsupported paths.
+            }
+        }
+
+        return materials;
+    }
+
+    private static void LoadLibrary(
+        string libraryPath,
+        Dictionary<string, ObjMaterialDefinition> materials)
+    {
+        string fullLibraryPath = Path.GetFullPath(libraryPath);
+
+        if (!File.Exists(fullLibraryPath))
+            return;
+
+        if (IsReparsePoint(fullLibraryPath))
+            return;
+
+        var fileInfo = new FileInfo(fullLibraryPath);
+
+        if (fileInfo.Length > MaxMaterialFileSize)
+            return;
+
+        string libraryDirectory =
+            Path.GetDirectoryName(fullLibraryPath)!;
+
+        ObjMaterialDefinition? current = null;
+        int lineCount = 0;
+
+        foreach (string rawLine in File.ReadLines(fullLibraryPath))
+        {
+            lineCount++;
+
+            if (lineCount > MaxLinesPerLibrary)
+                break;
+
+            if (rawLine.Length > MaxLineLength)
+                continue;
+
+            string line = RemoveComment(rawLine).Trim();
+
+            if (line.Length == 0)
+                continue;
+
+            int separator = line.IndexOfAny([' ', '\t']);
+
+            string command = separator < 0
+                ? line
+                : line[..separator];
+
+            string value = separator < 0
+                ? string.Empty
+                : line[(separator + 1)..].Trim();
+
+            switch (command)
+            {
+                case "newmtl":
+                {
+                    SaveCurrentMaterial(current, materials);
+
+                    string name = Unquote(value).Trim();
+
+                    current = string.IsNullOrWhiteSpace(name)
+                        ? null
+                        : new ObjMaterialDefinition(
+                            name,
+                            Colors.White,
+                            null);
+
+                    break;
+                }
+
+                case "Ka":
+                    current = UpdateColor(
+                        current,
+                        value,
+                        color => material => material with
+                        {
+                            AmbientColor = color
+                        });
+                    break;
+
+                case "Kd":
+                    current = UpdateColor(
+                        current,
+                        value,
+                        color => material => material with
+                        {
+                            DiffuseColor = color
+                        });
+                    break;
+
+                case "Ks":
+                    current = UpdateColor(
+                        current,
+                        value,
+                        color => material => material with
+                        {
+                            SpecularColor = color
+                        });
+                    break;
+
+                case "Ns":
+                    if (current != null &&
+                        TryGetLastNumber(value, out double shininess))
+                    {
+                        current = current with
+                        {
+                            Shininess = Math.Clamp(shininess, 0, 1000)
+                        };
+                    }
+                    break;
+
+                case "d":
+                    if (current != null &&
+                        TryGetLastNumber(value, out double dissolve))
+                    {
+                        current = current with
+                        {
+                            Opacity = Math.Clamp(dissolve, 0, 1)
+                        };
+                    }
+                    break;
+
+                case "Tr":
+                    if (current != null &&
+                        TryGetLastNumber(value, out double transparency))
+                    {
+                        current = current with
+                        {
+                            Opacity = 1.0 -
+                                Math.Clamp(transparency, 0, 1)
+                        };
+                    }
+                    break;
+
+                case "illum":
+                    if (current != null &&
+                        int.TryParse(
+                            value,
+                            NumberStyles.Integer,
+                            CultureInfo.InvariantCulture,
+                            out int illumination))
+                    {
+                        current = current with
+                        {
+                            IlluminationModel = Math.Clamp(
+                                illumination, 0, 10)
+                        };
+                    }
+                    break;
+
+                case "map_Kd":
+                {
+                    if (current == null)
+                        break;
+
+                    string? textureName =
+                        ExtractTextureFilename(value);
+
+                    if (string.IsNullOrWhiteSpace(textureName))
+                        break;
+
+                    string? texturePath = ResolveTexturePath(
+                        libraryDirectory,
+                        textureName);
+
+                    if (texturePath != null)
+                    {
+                        current = current with
+                        {
+                            DiffuseTexturePath = texturePath
+                        };
+                    }
+
+                    break;
+                }
+            }
+        }
+
+        SaveCurrentMaterial(current, materials);
+    }
+
+    private static void SaveCurrentMaterial(
+        ObjMaterialDefinition? material,
+        Dictionary<string, ObjMaterialDefinition> materials)
+    {
+        if (material == null ||
+            string.IsNullOrWhiteSpace(material.Name))
+        {
+            return;
+        }
+
+        if (materials.Count >= MaxMaterials &&
+            !materials.ContainsKey(material.Name))
+        {
+            return;
+        }
+
+        materials[material.Name] = material;
+    }
+
+    private static ObjMaterialDefinition? UpdateColor(
+        ObjMaterialDefinition? current,
+        string value,
+        Func<Color, Func<ObjMaterialDefinition, ObjMaterialDefinition>> update)
+    {
+        if (current == null)
+            return null;
+
+        string[] values = value.Split(
+            (char[]?)null,
+            StringSplitOptions.RemoveEmptyEntries);
+
+        if (values.Length < 3 ||
+            !TryFloat(values[0], out double r) ||
+            !TryFloat(values[1], out double g) ||
+            !TryFloat(values[2], out double b))
+        {
+            return current;
+        }
+
+        Color color = Color.FromRgb(
+            ToByte(r),
+            ToByte(g),
+            ToByte(b));
+
+        return update(color)(current);
+    }
+
+    private static string RemoveComment(string line)
+    {
+        bool insideQuotes = false;
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '"')
+            {
+                insideQuotes = !insideQuotes;
+            }
+            else if (line[i] == '#' && !insideQuotes)
+            {
+                return line[..i];
+            }
+        }
+
+        return line;
+    }
+
+    private static string Unquote(string value)
+    {
+        value = value.Trim();
+
+        if (value.Length >= 2 &&
+            value[0] == '"' &&
+            value[^1] == '"')
+        {
+            return value[1..^1];
+        }
+
+        return value;
+    }
+
+    private static string? ExtractTextureFilename(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        List<string> tokens = Tokenize(value);
+
+        if (tokens.Count == 0)
+            return null;
+
+        int index = 0;
+
+        while (index < tokens.Count)
+        {
+            string token = tokens[index];
+
+            if (!token.StartsWith("-", StringComparison.Ordinal))
+                break;
+
+            index++;
+
+            int argumentsToSkip = token.ToLowerInvariant() switch
+            {
+                "-o" or "-s" or "-t" => 3,
+                "-mm" => 2,
+                "-bm" or
+                "-boost" or
+                "-texres" or
+                "-blendu" or
+                "-blendv" or
+                "-cc" or
+                "-clamp" or
+                "-imfchan" or
+                "-type" => 1,
+                _ => 1
+            };
+
+            int skipped = 0;
+
+            while (index < tokens.Count &&
+                   skipped < argumentsToSkip)
+            {
+                if (tokens[index].StartsWith(
+                        "-", StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                if ((token.Equals("-o", StringComparison.OrdinalIgnoreCase) ||
+                     token.Equals("-s", StringComparison.OrdinalIgnoreCase) ||
+                     token.Equals("-t", StringComparison.OrdinalIgnoreCase)) &&
+                    !TryFloat(tokens[index], out _))
+                {
+                    break;
+                }
+
+                index++;
+                skipped++;
+            }
+        }
+
+        if (index >= tokens.Count)
+            return null;
+
+        string filename = string.Join(" ", tokens.Skip(index)).Trim();
+
+        return string.IsNullOrWhiteSpace(filename)
+            ? null
+            : filename;
+    }
+
+    private static List<string> Tokenize(string value)
+    {
+        var tokens = new List<string>();
+        var current = new StringBuilder();
+
+        bool insideQuotes = false;
+
+        foreach (char character in value)
+        {
+            if (character == '"')
+            {
+                insideQuotes = !insideQuotes;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(character) && !insideQuotes)
+            {
+                if (current.Length > 0)
+                {
+                    tokens.Add(current.ToString());
+                    current.Clear();
+                }
+
+                continue;
+            }
+
+            current.Append(character);
+        }
+
+        if (current.Length > 0)
+            tokens.Add(current.ToString());
+
+        return tokens;
+    }
+
+    private static string? ResolveTexturePath(
+        string libraryDirectory,
+        string textureName)
+    {
+        try
+        {
+            string normalizedName = textureName
+                .Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar);
+
+            if (Path.IsPathRooted(normalizedName))
+                return null;
+
+            string fullPath = Path.GetFullPath(
+                Path.Combine(libraryDirectory, normalizedName));
+
+            if (HasReparsePointInPath(fullPath))
+                return null;
+
+            return fullPath;
+        }
+        catch (Exception ex) when (
+            ex is ArgumentException ||
+            ex is IOException ||
+            ex is NotSupportedException ||
+            ex is UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static bool HasReparsePointInPath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+
+        if (string.IsNullOrEmpty(root))
+            return true;
+
+        string current = root;
+
+        string relative = fullPath[root.Length..];
+
+        string[] segments = relative.Split(
+            Path.DirectorySeparatorChar,
+            StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (string segment in segments)
+        {
+            current = Path.Combine(current, segment);
+
+            if (File.Exists(current) || Directory.Exists(current))
+            {
+                if (IsReparsePoint(current))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) &
+                    FileAttributes.ReparsePoint) != 0;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+
+    private static bool TryGetLastNumber(
+        string value,
+        out double result)
+    {
+        result = 0;
+
+        string[] tokens = value.Split(
+            (char[]?)null,
+            StringSplitOptions.RemoveEmptyEntries);
+
+        for (int i = tokens.Length - 1; i >= 0; i--)
+        {
+            if (TryFloat(tokens[i], out result))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryFloat(
+        string value,
+        out double result)
+    {
+        return double.TryParse(
+            value,
+            NumberStyles.Float,
+            CultureInfo.InvariantCulture,
+            out result) &&
+            double.IsFinite(result);
+    }
+
+    private static byte ToByte(double value)
+    {
+        return (byte)Math.Round(
+            Math.Clamp(value, 0, 1) * 255);
+    }
+}

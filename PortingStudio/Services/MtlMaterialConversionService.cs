@@ -1,0 +1,73 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace PortingStudio.Services;
+
+public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath);
+public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties);
+public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings);
+
+/// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
+public sealed class MtlMaterialConversionService
+{
+    private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
+    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "d", "Tr", "illum", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
+
+    public MaterialConversionResult Convert(string mtlPath, string outputJsonPath)
+    {
+        if (!File.Exists(mtlPath)) throw new FileNotFoundException("MTL file not found.", mtlPath);
+        string source = Path.GetFullPath(mtlPath), output = Path.GetFullPath(outputJsonPath);
+        if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase)) throw new IOException("Material manifest cannot overwrite its MTL source.");
+        if (File.Exists(output)) throw new IOException("Choose a new output file; existing files are not overwritten.");
+        var materials = new List<MutableMaterial>(); MutableMaterial? current = null;
+        var warnings = new List<string>();
+        foreach (string raw in File.ReadLines(source))
+        {
+            string line = raw.Split('#')[0].Trim(); if (line.Length == 0) continue;
+            string[] parts = Regex.Matches(line, "\"([^\"]*)\"|(\\S+)")
+                .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value)
+                .ToArray();
+            string key = parts[0];
+            if (key.Equals("newmtl", StringComparison.OrdinalIgnoreCase))
+            {
+                if (parts.Length < 2) { warnings.Add("An empty newmtl declaration was ignored."); current = null; continue; }
+                current = new MutableMaterial { Name = string.Join(" ", parts.Skip(1)) }; materials.Add(current); continue;
+            }
+            if (current == null) { warnings.Add($"Property '{key}' occurs before the first newmtl declaration."); continue; }
+            if (!Known.Contains(key)) { current.Unsupported.Add(key); continue; }
+            switch (key.ToLowerInvariant())
+            {
+                case "ka": current.Ambient = Vector(parts); break;
+                case "kd": current.Diffuse = Vector(parts); break;
+                case "ks": current.Specular = Vector(parts); break;
+                case "ke": current.Emissive = Vector(parts); break;
+                case "ns": current.Shininess = Scalar(parts, 0); break;
+                case "d": current.Opacity = Math.Clamp(Scalar(parts, 1), 0, 1); break;
+                case "tr": current.Opacity = 1 - Math.Clamp(Scalar(parts, 1), 0, 1); break;
+                case "illum": if (parts.Length > 1 && int.TryParse(parts[1], out int illum)) current.Illumination = illum; else current.Unsupported.Add("illum (invalid value)"); break;
+                default:
+                    if (key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || key.Equals("bump", StringComparison.OrdinalIgnoreCase) || key.Equals("norm", StringComparison.OrdinalIgnoreCase) || key.Equals("disp", StringComparison.OrdinalIgnoreCase) || key.Equals("decal", StringComparison.OrdinalIgnoreCase) || key.Equals("refl", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string texture = parts[^1].Trim('"');
+                        string resolved = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, texture.Replace('/', Path.DirectorySeparatorChar)));
+                        bool exists = File.Exists(resolved);
+                        current.Textures.Add(new(key, texture, exists, exists ? resolved : null));
+                        if (!exists) warnings.Add($"Material '{current.Name}' references missing texture '{texture}'.");
+                    }
+                    break;
+            }
+        }
+        var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.Illumination,m.Textures,m.Unsupported)).ToList();
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        var document = new { Schema = "PortingStudio.MaterialManifest.v1", Source = Path.GetFileName(source), Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.", Materials = descriptions };
+        File.WriteAllText(output, JsonSerializer.Serialize(document, new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
+        return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
+    }
+
+    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public int? Illumination; public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
+    private static double[]? Vector(string[] p) { if(p.Length<4)return null; return new[]{Parse(p[1]),Parse(p[2]),Parse(p[3])}; }
+    private static double Scalar(string[] p,double fallback)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:fallback;
+    private static double Parse(string s)=>double.TryParse(s,NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:0;
+}

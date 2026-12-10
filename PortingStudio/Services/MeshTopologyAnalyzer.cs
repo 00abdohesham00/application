@@ -1,0 +1,200 @@
+﻿using System.Globalization;
+using System.Numerics;
+
+namespace PortingStudio.Services;
+
+public sealed class MeshTopologyAnalyzer
+{
+    private const int MaximumVertices = 2_000_000;
+    private const int MaximumFaces = 2_000_000;
+
+    public MeshTopologyResult Analyze(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+
+        string fullPath = Path.GetFullPath(filePath);
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("OBJ file was not found.", fullPath);
+
+        if (!Path.GetExtension(fullPath).Equals(".obj", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException("Topology analysis currently supports OBJ files only.");
+
+        var vertices = new List<Vector3>();
+        var triangles = new List<(int A, int B, int C)>();
+
+        foreach (string rawLine in File.ReadLines(fullPath))
+        {
+            string line = rawLine;
+            int comment = line.IndexOf('#');
+            if (comment >= 0) line = line[..comment];
+
+            string[] parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) continue;
+
+            if (parts[0] == "v")
+            {
+                if (parts.Length < 4 ||
+                    !TryFinite(parts[1], out float x) ||
+                    !TryFinite(parts[2], out float y) ||
+                    !TryFinite(parts[3], out float z))
+                    continue;
+
+                if (vertices.Count >= MaximumVertices)
+                    throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
+
+                vertices.Add(new Vector3(x, y, z));
+            }
+            else if (parts[0] == "f")
+            {
+                if (triangles.Count >= MaximumFaces)
+                    throw new InvalidDataException("OBJ exceeds the topology face-analysis limit.");
+
+                int count = parts.Length - 1;
+                if (count < 3) continue;
+
+                var indices = new int[count];
+                bool valid = true;
+
+                for (int i = 0; i < count; i++)
+                {
+                    string token = parts[i + 1].Split('/')[0];
+
+                    if (!int.TryParse(token, NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out int rawIndex) || rawIndex == 0)
+                    {
+                        valid = false;
+                        break;
+                    }
+
+                    int index = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
+                    if (index < 0 || index >= vertices.Count)
+                    {
+                        valid = false;
+                        break;
+                    }
+
+                    indices[i] = index;
+                }
+
+                if (!valid) continue;
+
+                for (int i = 1; i < indices.Length - 1; i++)
+                {
+                    if (triangles.Count >= MaximumFaces)
+                        throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
+
+                    triangles.Add((indices[0], indices[i], indices[i + 1]));
+                }
+            }
+        }
+
+        var usedVertices = new HashSet<int>();
+        var edgeUse = new Dictionary<(int A, int B), int>();
+        var duplicateFaces = new HashSet<string>(StringComparer.Ordinal);
+        int duplicateFaceCount = 0;
+        var zeroLengthEdges = new HashSet<(int A, int B)>();
+
+        foreach (var triangle in triangles)
+        {
+            usedVertices.Add(triangle.A);
+            usedVertices.Add(triangle.B);
+            usedVertices.Add(triangle.C);
+
+            AddEdge(triangle.A, triangle.B);
+            AddEdge(triangle.B, triangle.C);
+            AddEdge(triangle.C, triangle.A);
+
+            int[] sorted = { triangle.A, triangle.B, triangle.C };
+            Array.Sort(sorted);
+            string faceKey = $"{sorted[0]}:{sorted[1]}:{sorted[2]}";
+
+            if (!duplicateFaces.Add(faceKey))
+                duplicateFaceCount++;
+
+            AddZeroLengthEdge(triangle.A, triangle.B);
+            AddZeroLengthEdge(triangle.B, triangle.C);
+            AddZeroLengthEdge(triangle.C, triangle.A);
+        }
+
+        int boundaryEdges = edgeUse.Count(e => e.Value == 1);
+        int nonManifoldEdges = edgeUse.Count(e => e.Value > 2);
+        int isolatedVertices = vertices.Count - usedVertices.Count;
+
+        var issues = new List<MeshTopologyIssue>();
+
+        AddIssue(boundaryEdges, "Boundary edges", "Warning",
+            "Edges belonging to only one triangle. These may indicate open borders or holes.");
+
+        AddIssue(nonManifoldEdges, "Non-manifold edges", "Error",
+            "Edges shared by more than two triangles.");
+
+        AddIssue(duplicateFaceCount, "Duplicate faces", "Warning",
+            "Repeated triangles using the same vertex indices.");
+
+        AddIssue(isolatedVertices, "Isolated vertices", "Warning",
+            "Vertices not referenced by any valid triangle.");
+
+        int zeroLengthEdgeCount = zeroLengthEdges.Count;
+
+        AddIssue(zeroLengthEdgeCount, "Zero-length triangle edges", "Error",
+            "Unique triangle edges whose endpoints occupy the same position.");
+
+        return new MeshTopologyResult(
+            vertices.Count,
+            triangles.Count,
+            boundaryEdges,
+            nonManifoldEdges,
+            duplicateFaceCount,
+            isolatedVertices,
+            zeroLengthEdgeCount,
+            issues);
+
+        void AddEdge(int first, int second)
+        {
+            var key = first < second ? (first, second) : (second, first);
+            edgeUse[key] = edgeUse.GetValueOrDefault(key) + 1;
+        }
+
+        bool SamePosition(int first, int second)
+        {
+            Vector3 difference = vertices[first] - vertices[second];
+            return difference.LengthSquared() <= 1e-20f;
+        }
+
+        void AddZeroLengthEdge(int first, int second)
+        {
+            if (!SamePosition(first, second))
+                return;
+
+            var key = first < second ? (first, second) : (second, first);
+            zeroLengthEdges.Add(key);
+        }
+
+        void AddIssue(int count, string name, string severity, string description)
+        {
+            if (count > 0)
+                issues.Add(new MeshTopologyIssue(name, severity, count, description));
+        }
+    }
+
+    private static bool TryFinite(string value, out float result) =>
+        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
+        float.IsFinite(result);
+}
+
+public sealed record MeshTopologyIssue(
+    string Name,
+    string Severity,
+    int Count,
+    string Description);
+
+public sealed record MeshTopologyResult(
+    int VertexCount,
+    int TriangleCount,
+    int BoundaryEdgeCount,
+    int NonManifoldEdgeCount,
+    int DuplicateFaceCount,
+    int IsolatedVertexCount,
+    int ZeroLengthEdgeCount,
+    IReadOnlyList<MeshTopologyIssue> Issues);
+

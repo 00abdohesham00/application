@@ -1,0 +1,60 @@
+# Requirements coverage — original milestone and current advancement
+
+Statuses: **Implemented in source** = feature exists in the supplied project; **Extended in this increment** = new code/UI added; **Partial** = limited scope or known gaps; **Unverified** = cannot claim without running/building or target toolchain.
+
+## Original SRS / development assignment
+
+| Requirement | Current status | Evidence / limitation |
+|---|---|---|
+| Recursive scan, inventory, search/filter, JSON scan report | Implemented in source | Existing DirectoryAnalyzer and main asset browser retained. |
+| OBJ parsing, positive/negative indices, UVs, normals, triangulation and material splitting | Implemented / partial | Existing inspector/viewer and preparation service; fan triangulation has concave/non-planar limitations. |
+| MTL properties and dependency inspection | Implemented in source | Existing material inspector and compatibility dependency analysis. |
+| PPM P3/P6 inspection and pixel analysis | Implemented in source | Existing PpmTextureInspector and texture workspace. |
+| Compatibility profiles, structural readiness, warnings/unknowns, memory estimates | Implemented in source | Configurable profile values are planning heuristics, not official hardware limits. |
+| Issue filtering and selected-asset detail | Implemented in source | Existing Xbox 360 Compatibility Engine workspace. |
+| JSON and HTML detailed reports | Implemented in source | Existing CompatibilityReportExporter; winding data included. |
+| PPM to PNG/BMP/JPEG/TIFF, resizing, batch logs and failure reporting | Implemented / extended | Existing WPF encoder pipeline; this increment adds read-back decode/dimension validation and memory reporting. Windows runtime verification pending. |
+| OBJ triangulation and dependency copying | Implemented in source | Existing ObjPreparationService copies MTL/texture dependencies. |
+| OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
+| OBJ simplification | Partial | Deterministic spatial vertex clustering with quality slider/presets; not feature-aware QEM and can alter seams/silhouettes. |
+| Material conversion | Partial | MTL to engine-neutral JSON; common fields and texture refs, not Xbox shader/material binary. |
+| Prepared package/build preparation | Partial | SHA-256 package inventory manifest and existing output revalidation; not dependency-closed platform package or executable build. |
+| Xbox 360 format/SDK/runtime compatibility | Not implemented / unverified | Requires legitimate platform SDK/toolchain and target hardware; structural checks are not proof. |
+| Preserve existing UI and architecture | Implemented in source / statically checked | Changes are additive to existing WPF project; runtime regression still pending. |
+
+## Engineering requirements
+
+| Requirement | Status | Notes |
+|---|---|---|
+| Separate services/models/UI components | Implemented | New mesh, MTL and package services; dedicated mesh repair window. |
+| Asynchronous long operations | Partial | Mesh repair runs on background task; texture batch already asynchronous. Directory scan and some analysis are asynchronous. |
+| Progress for batch operations | Implemented in existing pipeline | Texture batch progress is exposed. Mesh repair currently shows indeterminate progress rather than per-face percentage. |
+| Safe output/no source overwrite | Implemented in new services | Mesh output refuses same/existing file; package manifest refuses overwrite; texture/OBJ prep have path protections. |
+| Path traversal/reparse protection | Partial | Existing preparation services have stronger path checks; new package manifest rejects reparse points; MTL texture resolution is read-only. |
+| No unnecessary NuGet dependencies | Implemented | No new package references added. |
+| Backups | Partial | Work performed on a separate extracted copy; no in-place original files changed. No per-file backup snapshots created inside the package. |
+
+## Tests and verification
+
+| Requirement | Status | Notes |
+|---|---|---|
+| Existing custom regression runner | Present | 77 `Check(...)` calls in source. |
+| New mesh repair regression coverage | Added, not executed | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
+| MTL manifest regression coverage | Added, not executed | Material export, texture path and overwrite guard. |
+| Package manifest regression coverage | Added, not executed | SHA-256 inventory, explicit non-executable status and overwrite guard. |
+| Build | Not executed | `dotnet` is not installed in this environment; exact command exited 127. |
+| Runtime/WPF UI tests | Not executed | Requires Windows WPF runtime. |
+| Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied. |
+
+
+## Codex continuation — dependency-closed package stage
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Integrated selected-OBJ preparation workflow | Extended in this increment | New WPF action invokes the package builder, then creates a manifest and revalidates the output. The UI supports multi-selection and the service accepts multiple OBJ paths. |
+| Dependency closure for OBJ → MTL → texture maps | Implemented in source via existing preparation service + orchestration | Existing `ObjPreparationService` copies referenced MTL and map dependencies; new builder merges staged results. Unresolved or out-of-root references remain warnings, not silently included. |
+| Shared dependency deduplication | Extended in this increment | SHA-256 equality is required for same relative path; conflicting content at same path stops packaging. |
+| No-overwrite package output | Extended in this increment | Destination must be new or empty; all files are preflighted; committed files are rolled back if commit fails. |
+| Package output structural revalidation | Integrated in WPF workflow | Runs existing directory scan and compatibility analysis after manifest creation. It does not prove console compatibility. |
+| Multi-model package UI selection | Implemented in source | Extended-selection ListBox supports Ctrl/Shift selection and passes all selected OBJ paths to the package builder. |
+| Xbox 360 executable/package generation | Not implemented | Requires legitimate SDK/toolchain and target build inputs. |

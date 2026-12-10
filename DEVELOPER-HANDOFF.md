@@ -1,0 +1,53 @@
+# Developer handoff — current Advanced increment
+
+## Architecture retained
+
+- WPF app: `PortingStudio/` targeting `net10.0-windows`.
+- Existing main window partial classes, 3D viewer, asset browser, compatibility analyzer/dashboard, OBJ/MTL/PPM inspection and exporters remain present.
+- New independent services live under `PortingStudio/Services/`; UI is in `MeshRepairWindow.xaml` and existing compatibility engine workspace.
+- Regression runner remains a custom console project in `Tests/Program.cs` referencing the WPF project.
+
+## New implementation
+
+1. `MeshRepairOptimizationService`
+   - Resolves positive and negative OBJ vertex indices using declaration counts at each face line.
+   - Welds positions within a configurable Euclidean tolerance.
+   - Optionally performs deterministic spatial vertex clustering for quality levels below 100%.
+   - Removes unused positions and degenerate triangles.
+   - Fan-triangulates polygons.
+   - Propagates local winding constraints across manifold edges shared by exactly two triangles.
+   - Preserves UV/normal declarations, face-corner references and object/group/material directives.
+   - Writes only to a new output file and rejects an existing output or source overwrite.
+   - Limit: output MTL/texture references are not copied/rebased by the repair operation. Use the separate OBJ preparation pipeline and inspect the resulting dependency layout.
+2. `MeshRepairWindow`
+   - Selects output path, repair toggles, quality slider and presets; displays before/after statistics and warnings.
+3. `MtlMaterialConversionService`
+   - Exports common MTL fields and texture dependency status to engine-neutral JSON. No platform shader conversion.
+4. `TextureConversionService`
+   - Performs a read-back decode/dimension check after conversion and reports explicit RGBA base/mip estimates.
+5. `PreparedPackageManifestService`
+   - Generates a SHA-256 inventory manifest for a prepared folder, clearly disclaimed as non-executable.
+
+## Validation added
+
+Regression assertions now cover repair output isolation, duplicate welding, degenerate removal, unused vertex removal, UV/normal/section retention, valid reparsing, local winding repair, overwrite prevention, negative index resolution, approximate clustering, material manifest export and package manifest hashing/safety.
+
+The test source currently has 84 `Check(...)` assertions after the package-builder additions. The user reported a local baseline of 82 passed / 0 failed, but that exact local source tree was not available here. No current test result is claimed because this environment has no `dotnet` executable.
+
+## Known limitations / next work
+
+- Build and run on Windows with .NET 10; resolve any compile/runtime issues before release.
+- Integrate the mesh repair output directly into the dependency-closed package workflow; the current package builder accepts original OBJ paths and uses the existing OBJ preparation service. A repaired OBJ can still be prepared separately through the existing workflow.
+- Replace spatial clustering with optional feature-aware edge-collapse/quadric-error simplification if quality-preserving reduction is required.
+- Add seam-aware welding options and explicit UV/hard-normal boundary protection.
+- Add texture conversion support for additional source formats only when decoders are actually implemented; console-specific formats require a legitimate SDK/toolchain.
+- Extend material translation only with a documented target material/shader representation.
+- Expand package validation to verify semantic references after copying and optionally emit normalized dependency graph reports. The current manifest remains an inventory/checksum manifest; it does not certify semantic correctness or console compatibility.
+- Xbox 360 executable generation and hardware validation remain outside the current implementation.
+
+
+## Latest continuation: dependency-closed package builder
+
+The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs existing OBJ triangulation/dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow.
+
+The UI supports multi-selection (Ctrl/Shift) and the service accepts an enumerable of OBJ paths. The regression fixture exercises two models sharing one MTL and texture. No Xbox 360 SDK packaging or XEX generation is present.

@@ -1,0 +1,26 @@
+# Changelog — Advanced development increment
+
+## Mesh repair, material conversion and package preparation
+
+- Added `MeshRepairOptimizationService` with non-destructive OBJ output, Euclidean position welding, unused-position removal, degenerate triangle removal, polygon fan triangulation, local manifold face-winding propagation, positive/negative OBJ index resolution at face declaration, and before/after counts.
+- Preserves `vt` and `vn` declarations, face-corner UV/normal references, and object/group/material section directives. Original vertex declaration lines are retained for kept positions, including optional vertex fields.
+- Added configurable vertex-cluster simplification quality and Lossless / High / Balanced / Aggressive presets. Simplification is approximate and opt-in; warnings tell users to review silhouettes, seams and thin geometry.
+- Added `MeshRepairWindow` and an entry point from the Xbox 360 Compatibility Engine workspace.
+- Added `MtlMaterialConversionService` to export engine-neutral JSON material descriptions for common MTL properties, texture references/existence and unrecognized properties. This does not generate target-console shaders.
+- Texture conversion now decodes the written output again and validates dimensions, reports RGBA base memory and explicit mip-chain estimates, and records those values in the conversion log.
+- Added `PreparedPackageManifestService` to inventory prepared output files, record SHA-256 hashes and selected profile, and explicitly label the result as an asset package manifest rather than an Xbox 360 executable.
+- Added UI actions for material manifest export and prepared-package manifest creation.
+- Added regression assertions for repair, winding correction, UV/normal/section preservation, negative indices, source overwrite protection, simplification, material manifests and package manifests.
+
+## Preserved prior features
+
+All previously supplied inspection, asset browser, compatibility analysis, texture conversion, OBJ preparation, mesh diagnostics, topology, reporting and 3D viewer source files remain in the project.
+
+
+## Codex continuation — dependency-closed asset package workflow
+
+- Added `PreparedAssetPackageBuilder` to orchestrate OBJ preparation for selected models.
+- Added transactional staging/commit, source/output overlap protection, empty-destination requirement, reparse-point checks, destination preflight, rollback of files created during a failed commit, and SHA-256-based deduplication of identical shared dependencies.
+- Added a WPF **Build dependency-closed package** action and extended-selection OBJ list to the Xbox 360 Compatibility Engine workspace. It packages all selected OBJ models, its referenced MTL files and referenced texture maps, then writes a package manifest and runs structural revalidation.
+- Added regression assertions for OBJ preparation, dependency closure, source preservation, output-folder safety, out-of-root model rejection, and shared dependency deduplication.
+- This remains an asset preparation package, not an Xbox 360 executable or certified console package.

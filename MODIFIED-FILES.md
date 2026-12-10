@@ -1,0 +1,38 @@
+# File change inventory
+
+## New files
+
+- `PortingStudio/Services/MeshRepairOptimizationService.cs`
+- `PortingStudio/Services/MtlMaterialConversionService.cs`
+- `PortingStudio/Services/PreparedPackageManifestService.cs`
+- `PortingStudio/MeshRepairWindow.xaml`
+- `PortingStudio/MeshRepairWindow.xaml.cs`
+- `REQUIREMENTS-COVERAGE.md`
+- `MODIFIED-FILES.md`
+
+## Modified existing files
+
+- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml` — repair, MTL export and package manifest actions.
+- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs` — selection wiring, repair-window launch, material export, package manifest generation, texture memory/read-back summary.
+- `PortingStudio/Services/TextureConversionService.cs` — read-back decode/dimension validation, RGBA/mip estimates and enriched conversion log.
+- `Tests/Program.cs` — regression coverage for repair, optimization, material conversion and package manifest behavior.
+- `README.md` — updated workflows and limitations.
+- `CHANGELOG.md` — this increment's implementation record.
+- `BUILD-STATUS.md` — actual command outcomes and static checks.
+- `DEVELOPER-HANDOFF.md` — architecture and next steps.
+- `Install-UpdatedProject.ps1` — copies the requirements coverage document into the working copy.
+
+All other application source files and demo assets from the supplied Advanced archive are retained in the package.
+
+
+## Codex continuation
+
+### Created
+- `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — multi-model dependency-closed package orchestration with staging, hash deduplication, safe commit and rollback.
+
+### Modified
+- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml` — added the dependency-closed package action.
+- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs` — integrated package build, manifest creation and output revalidation.
+- `Tests/Program.cs` — added package closure, source safety, output safety, path boundary and shared dependency tests.
+- `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `DEVELOPER-HANDOFF.md`, `REQUIREMENTS-COVERAGE.md` — updated implementation and verification status.
+- `CODEX-CONTINUATION-REPORT.md` — source boundary, changes, verification and handoff.

@@ -1,0 +1,828 @@
+
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace PortingStudio.Services;
+
+public sealed record ObjPreparationResult(
+    string Source,
+    string Output,
+    bool Success,
+    int TrianglesWritten,
+    int InvalidFaces,
+    int DependenciesCopied,
+    IReadOnlyList<string> Warnings,
+    string Message);
+
+/// <summary>
+/// Conservatively triangulates OBJ polygon faces and copies
+/// their MTL and texture dependencies into a separate output folder.
+/// Original project files are never modified.
+/// </summary>
+public sealed class ObjPreparationService
+{
+    public Task<ObjPreparationResult> PrepareAsync(
+        string objPath,
+        string projectRoot,
+        string outputRoot,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(
+            () => Prepare(objPath, projectRoot, outputRoot, cancellationToken),
+            cancellationToken);
+    }
+
+    private static ObjPreparationResult Prepare(
+        string objPath,
+        string projectRoot,
+        string outputRoot,
+        CancellationToken ct)
+    {
+        string root = Path.GetFullPath(projectRoot);
+        string source = Path.GetFullPath(objPath);
+        string output = Path.GetFullPath(outputRoot);
+
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException(
+                $"Project directory does not exist: {root}");
+
+        if (!File.Exists(source))
+            throw new FileNotFoundException(
+                "OBJ source file was not found.",
+                source);
+
+        if (!IsWithin(root, source))
+            throw new InvalidOperationException(
+                "The OBJ source is outside the selected project directory.");
+
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException(
+                "The project root cannot be a symbolic link.");
+
+        if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException(
+                "Symbolic-link OBJ sources are not accepted.");
+
+        if (PathsOverlap(root, output))
+            throw new InvalidOperationException(
+                "Choose an output folder completely separate from the original project directory.");
+
+        Directory.CreateDirectory(output);
+
+        if ((File.GetAttributes(output) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException(
+                "Choose a regular output directory, not a symbolic link.");
+
+        string relativeObj = Path.GetRelativePath(root, source);
+        string targetObj = SafeOutputPath(output, relativeObj);
+
+        if (SamePath(source, targetObj))
+            throw new IOException(
+                "Output cannot overwrite the original OBJ file.");
+
+        if (File.Exists(targetObj) || Directory.Exists(targetObj))
+            throw new IOException(
+                $"Prepared OBJ already exists: {targetObj}");
+
+        Directory.CreateDirectory(
+            Path.GetDirectoryName(targetObj)!);
+
+        EnsureNoOutputReparsePoints(output, targetObj);
+
+        int vertices = 0;
+        int uvs = 0;
+        int normals = 0;
+        int triangles = 0;
+        int invalid = 0;
+        int copied = 0;
+        int lineNo = 0;
+
+        var validVertices = new HashSet<int>();
+        var validUvs = new HashSet<int>();
+        var validNormals = new HashSet<int>();
+
+        var warnings = new List<string>();
+
+        var mtlRefs = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase);
+
+        var rewritten = new StringBuilder();
+
+        foreach (string raw in File.ReadLines(source))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            lineNo++;
+
+            string trimmed = raw.Trim();
+            string noComment = trimmed.Split('#')[0].Trim();
+
+            string[] tokens = Regex.Matches(
+                    noComment,
+                    "\"([^\"]*)\"|(\\S+)")
+                .Select(m =>
+                    m.Groups[1].Success
+                        ? m.Groups[1].Value
+                        : m.Groups[2].Value)
+                .ToArray();
+
+            if (tokens.Length == 0)
+            {
+                rewritten.AppendLine(raw);
+                continue;
+            }
+
+            switch (tokens[0])
+            {
+                case "v":
+                    vertices++;
+
+                    if (tokens.Length >= 4 &&
+                        Number(tokens[1]) &&
+                        Number(tokens[2]) &&
+                        Number(tokens[3]))
+                    {
+                        validVertices.Add(vertices);
+                    }
+                    else
+                    {
+                        warnings.Add(
+                            $"Line {lineNo}: invalid vertex declaration. Faces referencing it will be rejected.");
+                    }
+
+                    break;
+
+                case "vt":
+                    uvs++;
+
+                    if (tokens.Length >= 3 &&
+                        Number(tokens[1]) &&
+                        Number(tokens[2]))
+                    {
+                        validUvs.Add(uvs);
+                    }
+                    else
+                    {
+                        warnings.Add(
+                            $"Line {lineNo}: invalid UV declaration. Faces referencing it will be rejected.");
+                    }
+
+                    break;
+
+                case "vn":
+                    normals++;
+
+                    if (tokens.Length >= 4 &&
+                        Number(tokens[1]) &&
+                        Number(tokens[2]) &&
+                        Number(tokens[3]))
+                    {
+                        validNormals.Add(normals);
+                    }
+                    else
+                    {
+                        warnings.Add(
+                            $"Line {lineNo}: invalid normal declaration. Faces referencing it will be rejected.");
+                    }
+
+                    break;
+
+                case "mtllib":
+                    if (tokens.Length < 2)
+                    {
+                        warnings.Add(
+                            $"Line {lineNo}: material library declaration has no filename.");
+                    }
+                    else
+                    {
+                        foreach (string reference in tokens.Skip(1))
+                            mtlRefs.Add(reference);
+                    }
+
+                    break;
+
+                case "f":
+                    string[] face = tokens.Skip(1).ToArray();
+
+                    if (face.Length < 3 ||
+                        face.Any(corner =>
+                            !ValidCorner(
+                                corner,
+                                vertices,
+                                uvs,
+                                normals,
+                                validVertices,
+                                validUvs,
+                                validNormals)))
+                    {
+                        invalid++;
+
+                        warnings.Add(
+                            $"Line {lineNo}: invalid face preserved as a comment.");
+
+                        rewritten.AppendLine(
+                            $"# PORTING STUDIO: skipped invalid face at source line {lineNo}: {raw}");
+                    }
+                    else
+                    {
+                        for (int i = 1; i < face.Length - 1; i++)
+                        {
+                            rewritten
+                                .Append("f ")
+                                .Append(face[0])
+                                .Append(' ')
+                                .Append(face[i])
+                                .Append(' ')
+                                .AppendLine(face[i + 1]);
+
+                            triangles++;
+                        }
+                    }
+
+                    continue;
+            }
+
+            rewritten.AppendLine(raw);
+        }
+
+        // Stage every output before committing anything.
+        string stagingRoot = Path.Combine(
+            output,
+            ".portingstudio-stage-" + Guid.NewGuid().ToString("N"));
+
+        var stagedFiles = new Dictionary<string, string>(
+            StringComparer.OrdinalIgnoreCase);
+
+        var committedFiles = new List<string>();
+
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+
+            Directory.CreateDirectory(stagingRoot);
+
+            string stagedObj = SafeOutputPath(
+                stagingRoot,
+                relativeObj);
+
+            Directory.CreateDirectory(
+                Path.GetDirectoryName(stagedObj)!);
+
+            using (var outputStream = new FileStream(
+                stagedObj,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None))
+            using (var writer = new StreamWriter(
+                outputStream,
+                new UTF8Encoding(false)))
+            {
+                writer.Write(rewritten.ToString());
+            }
+
+            stagedFiles.Add(targetObj, stagedObj);
+
+            foreach (string mtlRef in mtlRefs)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                if (!TryResolve(
+                        root,
+                        Path.GetDirectoryName(source)!,
+                        mtlRef,
+                        out string mtlSource) ||
+                    !File.Exists(mtlSource))
+                {
+                    warnings.Add(
+                        $"MTL dependency missing or outside project root: {mtlRef}");
+
+                    continue;
+                }
+
+                string relativeMtl = Path.GetRelativePath(
+                    root,
+                    mtlSource);
+
+                string targetMtl = SafeOutputPath(
+                    output,
+                    relativeMtl);
+
+                string stagedMtl = SafeOutputPath(
+                    stagingRoot,
+                    relativeMtl);
+
+                if (SamePath(targetMtl, targetObj))
+                    throw new InvalidOperationException(
+                        $"MTL dependency conflicts with the prepared OBJ: {mtlRef}");
+
+                if (!stagedFiles.ContainsKey(targetMtl))
+                {
+                    Directory.CreateDirectory(
+                        Path.GetDirectoryName(stagedMtl)!);
+
+                    File.Copy(
+                        mtlSource,
+                        stagedMtl,
+                        false);
+
+                    stagedFiles.Add(targetMtl, stagedMtl);
+                }
+
+                string mtlText = File.ReadAllText(mtlSource);
+
+                foreach (string textureRef in ExtractMapPaths(mtlText))
+                {
+                    ct.ThrowIfCancellationRequested();
+
+                    if (!TryResolve(
+                            root,
+                            Path.GetDirectoryName(mtlSource)!,
+                            textureRef,
+                            out string textureSource) ||
+                        !File.Exists(textureSource))
+                    {
+                        warnings.Add(
+                            $"Texture dependency missing or outside project root: {textureRef} (MTL: {mtlRef})");
+
+                        continue;
+                    }
+
+                    string relativeTexture = Path.GetRelativePath(
+                        root,
+                        textureSource);
+
+                    string targetTexture = SafeOutputPath(
+                        output,
+                        relativeTexture);
+
+                    string stagedTexture = SafeOutputPath(
+                        stagingRoot,
+                        relativeTexture);
+
+                    if (SamePath(targetTexture, targetObj))
+                        throw new InvalidOperationException(
+                            $"Texture dependency conflicts with the prepared OBJ: {textureRef}");
+
+                    if (!stagedFiles.ContainsKey(targetTexture))
+                    {
+                        Directory.CreateDirectory(
+                            Path.GetDirectoryName(stagedTexture)!);
+
+                        File.Copy(
+                            textureSource,
+                            stagedTexture,
+                            false);
+
+                        stagedFiles.Add(
+                            targetTexture,
+                            stagedTexture);
+                    }
+                }
+            }
+
+            // Verify all destinations before committing.
+            foreach (string destination in stagedFiles.Keys)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                if (File.Exists(destination) ||
+                    Directory.Exists(destination))
+                {
+                    throw new IOException(
+                        $"Preparation stopped because a destination already exists: {destination}");
+                }
+
+                EnsureNoOutputReparsePoints(
+                    output,
+                    destination);
+            }
+
+            // Commit staged files. Never overwrite existing files.
+            foreach (var entry in stagedFiles)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                string destination = entry.Key;
+                string stagedFile = entry.Value;
+
+                Directory.CreateDirectory(
+                    Path.GetDirectoryName(destination)!);
+
+                EnsureNoOutputReparsePoints(
+                    output,
+                    destination);
+
+                if (File.Exists(destination) ||
+                    Directory.Exists(destination))
+                {
+                    throw new IOException(
+                        $"Destination appeared during preparation: {destination}");
+                }
+
+                File.Move(stagedFile, destination);
+
+                committedFiles.Add(destination);
+            }
+
+            copied = Math.Max(
+                0,
+                stagedFiles.Count - 1);
+        }
+        catch
+        {
+            // Roll back only files committed by this operation.
+            foreach (string committed in committedFiles.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    if (File.Exists(committed))
+                        File.Delete(committed);
+                }
+                catch
+                {
+                    // Do not hide the original preparation error.
+                }
+            }
+
+            throw;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(stagingRoot))
+                    Directory.Delete(stagingRoot, true);
+            }
+            catch
+            {
+                // Preserve the original operation result.
+            }
+        }
+
+        if (invalid > 0)
+        {
+            warnings.Add(
+                "Invalid faces were not converted. They are preserved as comments in the output OBJ, not as active geometry.");
+        }
+
+        warnings.Add(
+            "Fan triangulation can produce incorrect results for concave, non-planar or self-intersecting polygons. Visually validate prepared models.");
+
+        string message = invalid == 0
+            ? "OBJ triangulation and dependency copying completed."
+            : "OBJ preparation completed with skipped invalid faces.";
+
+        return new ObjPreparationResult(
+            source,
+            targetObj,
+            true,
+            triangles,
+            invalid,
+            copied,
+            warnings,
+            message);
+    }
+
+    private static bool ValidCorner(
+        string corner,
+        int vCount,
+        int vtCount,
+        int vnCount,
+        HashSet<int> validV,
+        HashSet<int> validVt,
+        HashSet<int> validVn)
+    {
+        string[] parts = corner.Split('/');
+
+        if (parts.Length is < 1 or > 3)
+            return false;
+
+        if (!Resolve(parts[0], vCount, validV))
+            return false;
+
+        if (parts.Length == 1)
+            return true;
+
+        if (parts.Length == 2)
+        {
+            // v/vt requires a valid texture coordinate.
+            return parts[1].Length > 0 &&
+                   Resolve(parts[1], vtCount, validVt);
+        }
+
+        // v//vn or v/vt/vn
+        if (parts[1].Length == 0 && parts[2].Length == 0)
+            return false;
+
+        if (parts[1].Length > 0 &&
+            !Resolve(parts[1], vtCount, validVt))
+        {
+            return false;
+        }
+
+        if (parts[2].Length > 0 &&
+            !Resolve(parts[2], vnCount, validVn))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool Resolve(
+        string value,
+        int count,
+        HashSet<int> valid)
+    {
+        if (!int.TryParse(
+                value,
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out int index) ||
+            index == 0)
+        {
+            return false;
+        }
+
+        int resolved = index > 0
+            ? index
+            : count + index + 1;
+
+        return resolved >= 1 &&
+               resolved <= count &&
+               valid.Contains(resolved);
+    }
+
+    private static bool Number(string value)
+    {
+        return double.TryParse(
+                   value,
+                   NumberStyles.Float,
+                   CultureInfo.InvariantCulture,
+                   out double number) &&
+               double.IsFinite(number);
+    }
+
+    private static IEnumerable<string> ExtractMapPaths(string text)
+    {
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = raw.Split('#')[0].Trim();
+
+            if (line.Length == 0)
+                continue;
+
+            MatchCollection matches = Regex.Matches(
+                line,
+                "\"([^\"]*)\"|(\\S+)");
+
+            if (matches.Count < 2)
+                continue;
+
+            string command = matches[0].Groups[2].Value;
+
+            bool isMapDirective =
+                command.StartsWith(
+                    "map_",
+                    StringComparison.OrdinalIgnoreCase) ||
+                command.Equals(
+                    "bump",
+                    StringComparison.OrdinalIgnoreCase) ||
+                command.Equals(
+                    "disp",
+                    StringComparison.OrdinalIgnoreCase) ||
+                command.Equals(
+                    "decal",
+                    StringComparison.OrdinalIgnoreCase) ||
+                command.Equals(
+                    "refl",
+                    StringComparison.OrdinalIgnoreCase) ||
+                command.Equals(
+                    "norm",
+                    StringComparison.OrdinalIgnoreCase);
+
+            if (!isMapDirective)
+                continue;
+
+            var tokens = new List<string>();
+
+            for (int i = 1; i < matches.Count; i++)
+            {
+                Match match = matches[i];
+
+                tokens.Add(
+                    match.Groups[1].Success
+                        ? match.Groups[1].Value
+                        : match.Groups[2].Value);
+            }
+
+            int index = 0;
+
+            while (index < tokens.Count &&
+                   tokens[index].StartsWith("-", StringComparison.Ordinal))
+            {
+                string option = tokens[index].ToLowerInvariant();
+                index++;
+
+                int fixedArguments = option switch
+                {
+                    "-mm" => 2,
+                    "-turb" => 3,
+
+                    "-bm" or "-boost" or "-texres" or
+                    "-clamp" or "-blendu" or "-blendv" or
+                    "-cc" or "-imfchan" or "-type" => 1,
+
+                    "-halo" => 0,
+
+                    "-o" or "-s" or "-t" => -1,
+
+                    _ => -2
+                };
+
+                if (fixedArguments == -2)
+                {
+                    // Unknown option syntax: do not guess the filename.
+                    index = tokens.Count;
+                    break;
+                }
+
+                if (fixedArguments == -1)
+                {
+                    int consumed = 0;
+
+                    while (index < tokens.Count &&
+                           consumed < 3 &&
+                           double.TryParse(
+                               tokens[index],
+                               NumberStyles.Float,
+                               CultureInfo.InvariantCulture,
+                               out double value) &&
+                           double.IsFinite(value))
+                    {
+                        index++;
+                        consumed++;
+                    }
+
+                    if (consumed == 0)
+                    {
+                        index = tokens.Count;
+                        break;
+                    }
+                }
+                else
+                {
+                    if (tokens.Count - index < fixedArguments)
+                    {
+                        index = tokens.Count;
+                        break;
+                    }
+
+                    index += fixedArguments;
+                }
+            }
+
+            if (index >= tokens.Count)
+                continue;
+
+            string path = string.Join(
+                " ",
+                tokens.Skip(index)).Trim();
+
+            if (path.Length > 0)
+                yield return path;
+        }
+    }
+
+    private static bool TryResolve(
+        string root,
+        string baseDir,
+        string relative,
+        out string full)
+    {
+        full = string.Empty;
+
+        try
+        {
+            if (Path.IsPathRooted(relative))
+                return false;
+
+            string candidate = Path.GetFullPath(
+                Path.Combine(baseDir, relative));
+
+            if (!IsWithin(root, candidate))
+                return false;
+
+            if (File.Exists(candidate) &&
+                (File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0)
+            {
+                return false;
+            }
+
+            string? directory = Path.GetDirectoryName(candidate);
+
+            while (!string.IsNullOrEmpty(directory) &&
+                   IsWithin(root, directory))
+            {
+                if (Directory.Exists(directory) &&
+                    (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                {
+                    return false;
+                }
+
+                if (SamePath(directory, root))
+                    break;
+
+                directory = Path.GetDirectoryName(directory);
+            }
+
+            full = candidate;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string SafeOutputPath(
+        string output,
+        string relative)
+    {
+        string path = Path.GetFullPath(
+            Path.Combine(output, relative));
+
+        if (!IsWithin(output, path))
+        {
+            throw new InvalidOperationException(
+                "Output dependency path escapes the preparation folder.");
+        }
+
+        return path;
+    }
+
+    private static bool IsWithin(
+        string root,
+        string path)
+    {
+        string fullRoot = Path.GetFullPath(root);
+        string fullPath = Path.GetFullPath(path);
+
+        string relative = Path.GetRelativePath(
+            fullRoot,
+            fullPath);
+
+        return relative == "." ||
+               (!Path.IsPathRooted(relative) &&
+                relative != ".." &&
+                !relative.StartsWith(
+                    ".." + Path.DirectorySeparatorChar,
+                    StringComparison.Ordinal) &&
+                !relative.StartsWith(
+                    ".." + Path.AltDirectorySeparatorChar,
+                    StringComparison.Ordinal));
+    }
+
+    private static bool PathsOverlap(
+        string first,
+        string second)
+    {
+        return IsWithin(first, second) ||
+               IsWithin(second, first);
+    }
+
+    private static void EnsureNoOutputReparsePoints(
+        string outputRoot,
+        string target)
+    {
+        string root = Path.GetFullPath(outputRoot);
+
+        string? current = Path.GetDirectoryName(
+            Path.GetFullPath(target));
+
+        while (!string.IsNullOrEmpty(current) &&
+               IsWithin(root, current))
+        {
+            if (Directory.Exists(current) &&
+                (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Output path contains a symbolic-link directory: {current}");
+            }
+
+            if (SamePath(current, root))
+                break;
+
+            current = Path.GetDirectoryName(current);
+        }
+    }
+
+    private static bool SamePath(string first, string second)
+    {
+        return string.Equals(
+            Path.GetFullPath(first),
+            Path.GetFullPath(second),
+            StringComparison.OrdinalIgnoreCase);
+    }
+}

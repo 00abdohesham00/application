@@ -1,0 +1,505 @@
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Security;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using PortingStudio.Models;
+
+namespace PortingStudio.Services;
+
+public sealed record TextureConversionResult(
+    string Source,
+    string Output,
+    bool Success,
+    string Message,
+    int Width = 0,
+    int Height = 0,
+    long EstimatedRgbaBytes = 0,
+    long EstimatedRgbaMipChainBytes = 0,
+    string Validation = "Not validated");
+
+/// <summary>
+/// Converts PPM textures into common image formats.
+/// Source files are never modified.
+/// </summary>
+public sealed class TextureConversionService
+{
+    private readonly PpmTextureInspector _inspector = new();
+
+    public async Task<IReadOnlyList<TextureConversionResult>> ConvertBatchAsync(
+        IEnumerable<string> sourceFiles,
+        string outputDirectory,
+        string sourceRoot,
+        string format,
+        int? maximumDimension = null,
+        int jpegQuality = 90,
+        IProgress<(int Completed, int Total, string Current)>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sourceFiles);
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(format);
+
+        string root = Path.GetFullPath(sourceRoot);
+        string output = Path.GetFullPath(outputDirectory);
+
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException(root);
+
+        if (HasReparsePointInPath(root))
+        {
+            throw new InvalidOperationException(
+                "The source project path cannot contain symbolic links or reparse points.");
+        }
+
+        if (maximumDimension is <= 0 or > 32768)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(maximumDimension),
+                "Maximum dimension must be between 1 and 32768.");
+        }
+
+        if (PathsOverlap(root, output))
+        {
+            throw new InvalidOperationException(
+                "Choose an output folder completely separate from the source project.");
+        }
+
+        string extension = format.Trim().ToUpperInvariant() switch
+        {
+            "PNG" => ".png",
+            "BMP" => ".bmp",
+            "JPEG" or "JPG" => ".jpg",
+            "TIFF" or "TIF" => ".tif",
+            _ => throw new NotSupportedException(
+                "Choose PNG, BMP, JPEG or TIFF.")
+        };
+
+        if (HasReparsePointInPath(output))
+        {
+            throw new InvalidOperationException(
+                "The output path cannot contain symbolic links or reparse points.");
+        }
+
+        Directory.CreateDirectory(output);
+
+        if (HasReparsePointInPath(output))
+        {
+            throw new InvalidOperationException(
+                "The output path cannot contain symbolic links or reparse points.");
+        }
+
+        List<string> sources = sourceFiles.ToList();
+        var results = new List<TextureConversionResult>();
+
+        int completed = 0;
+
+        foreach (string? source in sources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            string sourcePath = source ?? string.Empty;
+            string fullSource = sourcePath;
+            string target = string.Empty;
+            bool outputCreated = false;
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(sourcePath))
+                {
+                    throw new ArgumentException(
+                        "Source filename cannot be empty.");
+                }
+
+                fullSource = Path.GetFullPath(sourcePath);
+
+                if (!File.Exists(fullSource))
+                {
+                    throw new FileNotFoundException(
+                        "Source texture not found.",
+                        fullSource);
+                }
+
+                if (!IsInside(root, fullSource))
+                {
+                    throw new InvalidOperationException(
+                        "Texture source is outside the selected project directory.");
+                }
+
+                if (HasReparsePointInPath(fullSource))
+                {
+                    throw new InvalidOperationException(
+                        "Symbolic-link texture sources are not accepted.");
+                }
+
+                if (!string.Equals(
+                    Path.GetExtension(fullSource),
+                    ".ppm",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new NotSupportedException(
+                        "Only PPM source textures are supported.");
+                }
+
+                PpmInspectionReport ppm = await Task.Run(
+                    () => _inspector.Inspect(fullSource),
+                    cancellationToken).ConfigureAwait(false);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                BitmapSource bitmap = BitmapSource.Create(
+                    ppm.Width,
+                    ppm.Height,
+                    96,
+                    96,
+                    PixelFormats.Rgb24,
+                    null,
+                    ppm.RgbPixels,
+                    ppm.Width * 3);
+
+                bitmap.Freeze();
+
+                if (maximumDimension.HasValue &&
+                    Math.Max(bitmap.PixelWidth, bitmap.PixelHeight) >
+                    maximumDimension.Value)
+                {
+                    double scale = maximumDimension.Value /
+                        (double)Math.Max(
+                            bitmap.PixelWidth,
+                            bitmap.PixelHeight);
+
+                    var transformed = new TransformedBitmap(
+                        bitmap,
+                        new ScaleTransform(scale, scale));
+
+                    transformed.Freeze();
+                    bitmap = transformed;
+                }
+
+                BitmapEncoder encoder = extension switch
+                {
+                    ".png" => new PngBitmapEncoder(),
+                    ".bmp" => new BmpBitmapEncoder(),
+                    ".jpg" => new JpegBitmapEncoder
+                    {
+                        QualityLevel = Math.Clamp(jpegQuality, 1, 100)
+                    },
+                    ".tif" => new TiffBitmapEncoder(),
+                    _ => throw new NotSupportedException(
+                        "The selected image encoder is not supported.")
+                };
+
+                encoder.Frames.Add(BitmapFrame.Create(bitmap));
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                (target, FileStream outputStream) = CreateUniqueOutput(
+                    output,
+                    Path.GetFileNameWithoutExtension(fullSource),
+                    extension);
+
+                outputCreated = true;
+
+                using (outputStream)
+                {
+                    encoder.Save(outputStream);
+                }
+
+                // Decode the emitted file again: a successful encoder call alone is not
+                // sufficient evidence that the saved image can be read back.
+                BitmapDecoder verificationDecoder;
+                using (var verificationStream = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    verificationDecoder = BitmapDecoder.Create(
+                        verificationStream,
+                        BitmapCreateOptions.PreservePixelFormat,
+                        BitmapCacheOption.OnLoad);
+                    if (verificationDecoder.Frames.Count == 0 ||
+                        verificationDecoder.Frames[0].PixelWidth != bitmap.PixelWidth ||
+                        verificationDecoder.Frames[0].PixelHeight != bitmap.PixelHeight)
+                        throw new InvalidDataException("Converted image failed dimension/read-back validation.");
+                }
+
+                long baseBytes = checked((long)bitmap.PixelWidth * bitmap.PixelHeight * 4);
+                long mipBytes = EstimateRgbaMipChain(bitmap.PixelWidth, bitmap.PixelHeight);
+                results.Add(new TextureConversionResult(
+                    fullSource,
+                    target,
+                    true,
+                    "Converted and decoded successfully.",
+                    bitmap.PixelWidth,
+                    bitmap.PixelHeight,
+                    baseBytes,
+                    mipBytes,
+                    "Read-back decode and dimensions verified; platform encoding remains unverified."));
+            }
+            catch (Exception ex) when (
+                ex is IOException or
+                UnauthorizedAccessException or
+                InvalidDataException or
+                NotSupportedException or
+                ArgumentException or
+                OverflowException or
+                InvalidOperationException or
+                SecurityException)
+            {
+                // Delete only an output file created by this conversion.
+                if (outputCreated && !string.IsNullOrWhiteSpace(target))
+                {
+                    try
+                    {
+                        if (File.Exists(target))
+                            File.Delete(target);
+                    }
+                    catch
+                    {
+                        // Preserve the original conversion error.
+                    }
+                }
+
+                results.Add(new TextureConversionResult(
+                    fullSource,
+                    string.Empty,
+                    false,
+                    ex.Message));
+            }
+
+            completed++;
+
+            progress?.Report((
+                completed,
+                sources.Count,
+                Path.GetFileName(sourcePath) ?? string.Empty));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var log = new StringBuilder();
+
+        log.AppendLine(
+            $"Porting Studio texture conversion - {DateTimeOffset.Now:O}");
+
+        log.AppendLine($"Format: {format}");
+        log.AppendLine($"Source root: {root}");
+        log.AppendLine($"Output folder: {output}");
+        log.AppendLine($"Total: {results.Count}");
+        log.AppendLine($"Successful: {results.Count(r => r.Success)}");
+        log.AppendLine($"Failed: {results.Count(r => !r.Success)}");
+        log.AppendLine();
+
+        foreach (TextureConversionResult result in results)
+        {
+            log.AppendLine(
+                $"{(result.Success ? "SUCCESS" : "FAILED")} | " +
+                $"{result.Source} | {result.Output} | {result.Message} | " +
+                $"{result.Width}x{result.Height} | RGBA base {result.EstimatedRgbaBytes} bytes | " +
+                $"RGBA mip chain {result.EstimatedRgbaMipChainBytes} bytes | {result.Validation}");
+        }
+
+        await WriteLogAtomicallyAsync(
+            output,
+            log.ToString(),
+            cancellationToken).ConfigureAwait(false);
+
+        return results;
+    }
+
+    private static long EstimateRgbaMipChain(int width, int height)
+    {
+        long total = 0;
+        int w = width, h = height;
+        while (true)
+        {
+            total = checked(total + (long)w * h * 4);
+            if (w == 1 && h == 1) break;
+            w = Math.Max(1, w / 2);
+            h = Math.Max(1, h / 2);
+        }
+        return total;
+    }
+
+    private static (string Path, FileStream Stream) CreateUniqueOutput(
+        string directory,
+        string name,
+        string extension)
+    {
+        for (int i = 0; i < 10000; i++)
+        {
+            string fileName = i == 0
+                ? name + extension
+                : $"{name}_{i}{extension}";
+
+            string candidate = Path.Combine(directory, fileName);
+
+            try
+            {
+                var stream = new FileStream(
+                    candidate,
+                    FileMode.CreateNew,
+                    FileAccess.Write,
+                    FileShare.None);
+
+                return (candidate, stream);
+            }
+            catch (IOException) when (File.Exists(candidate))
+            {
+                // Another file or conversion already claimed this name.
+                // Try the next unique name.
+            }
+        }
+
+        throw new IOException(
+            "Could not create a unique output filename.");
+    }
+
+    private static async Task WriteLogAtomicallyAsync(
+        string outputDirectory,
+        string content,
+        CancellationToken cancellationToken)
+    {
+        string logPath = Path.Combine(
+            outputDirectory,
+            "texture-conversion.log");
+
+        if (HasReparsePointInPath(logPath))
+        {
+            throw new IOException(
+                "The conversion log path cannot be a symbolic link or reparse point.");
+        }
+
+        string temporaryPath = Path.Combine(
+            outputDirectory,
+            $".texture-conversion-{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            await File.WriteAllTextAsync(
+                temporaryPath,
+                content,
+                new UTF8Encoding(false),
+                cancellationToken).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (HasReparsePointInPath(logPath))
+            {
+                throw new IOException(
+                    "The conversion log path cannot be a symbolic link or reparse point.");
+            }
+
+            File.Move(
+                temporaryPath,
+                logPath,
+                overwrite: true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            catch
+            {
+                // Do not hide the original log-writing error.
+            }
+        }
+    }
+
+    private static bool PathsOverlap(string first, string second)
+    {
+        return IsInside(first, second) ||
+               IsInside(second, first);
+    }
+
+    private static bool IsInside(string parent, string candidate)
+    {
+        string relative = Path.GetRelativePath(parent, candidate);
+
+        return relative == "." ||
+               (!Path.IsPathRooted(relative) &&
+                relative != ".." &&
+                !relative.StartsWith(
+                    ".." + Path.DirectorySeparatorChar,
+                    StringComparison.Ordinal) &&
+                !relative.StartsWith(
+                    ".." + Path.AltDirectorySeparatorChar,
+                    StringComparison.Ordinal));
+    }
+
+    private static bool HasReparsePointInPath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+
+        if (string.IsNullOrEmpty(root))
+            return true;
+
+        string current = root;
+
+        if (PathExists(current) && IsReparsePoint(current))
+            return true;
+
+        string relative = fullPath[root.Length..];
+
+        string[] segments = relative.Split(
+            new[]
+            {
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar
+            },
+            StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (string segment in segments)
+        {
+            current = Path.Combine(current, segment);
+
+            if (PathExists(current) && IsReparsePoint(current))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool PathExists(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+        catch
+        {
+            // Treat inaccessible paths as unsafe.
+            return true;
+        }
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) &
+                    FileAttributes.ReparsePoint) != 0;
+        }
+        catch
+        {
+            return true;
+        }
+    }
+}

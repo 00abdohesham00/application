@@ -1,0 +1,38 @@
+# Build and test status — 10 December 2026
+
+## Commands attempted in this execution
+
+- `dotnet build ./PortingStudio/PortingStudio.csproj` — **blocked / not executed** because `dotnet` is not installed in this execution environment (`dotnet: command not found`, exit code 127).
+- `dotnet run --project ./Tests/PortingStudio.RegressionTests.csproj -- ./DemoAssets/PortingStudioDemoGame` — **blocked / not executed** for the same reason.
+- WPF runtime/UI tests — unavailable in this Linux execution environment.
+
+## Changes in this continuation
+
+- Added `PreparedAssetPackageBuilder`, which stages each selected OBJ using the existing `ObjPreparationService`, merges the prepared outputs, preserves source-relative paths, deduplicates byte-identical shared dependencies by SHA-256, rejects conflicting paths, refuses non-empty output folders, rejects source/output overlap and reparse-point files, preflights destinations, and rolls back files committed during a failed commit.
+- Added a **Build dependency-closed package** action to the Xbox 360 Compatibility Engine window. It prepares all selected OBJ models and their referenced MTL/texture dependencies, creates the existing SHA-256 manifest, and runs structural output revalidation.
+- Added seven package-builder regression assertions (selected model preparation, MTL/texture dependency closure, source preservation, non-empty output refusal, out-of-project model rejection, shared dependency deduplication and both model/dependency presence).
+
+## Static checks actually performed
+
+- XML parsing: **7 XAML/MSBuild XML files parsed successfully**.
+- C# lexical delimiter/string/comment sanity: **36 `.cs` files passed**. This is not a C# compilation.
+- XAML event-handler cross-check: **43 XAML event handlers resolved** against the code-behind/partial-class source files.
+- Regression runner source: **84 `Check(...)` assertions are present**. This is a source count, not an execution result.
+- ZIP integrity: **passed** (`unzip -t`, no compressed-data errors).
+- Required project paths: **14/14 checked paths present**, including the WPF project, new package builder, compatibility window/code-behind, custom regression project/runner, demo OBJ, installer and handoff documents.
+- Archive contains 65 entries total.
+
+## Regression results
+
+**No new regression test execution is claimed.** The user-provided previous Windows baseline of 82 passed / 0 failed applies to the user's local project state and cannot be independently verified from this environment. The supplied Advanced V2 archive documentation described 77 assertions in its runner; this updated source now contains 84 assertions after seven package-builder checks were added. This execution environment has no .NET SDK, so neither baseline nor new tests were run here.
+
+## Required Windows verification
+
+Run from the extracted project root in PowerShell:
+
+```powershell
+dotnet build .\PortingStudio\PortingStudio.csproj
+dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
+```
+
+Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler or test failures before treating this package as release-ready.
