@@ -95,15 +95,23 @@ public sealed class DdsTextureInspector
             uint declaredArraySize = ReadUInt32(dx10Header, 12);
             if (declaredArraySize == 0 || declaredArraySize > 2048)
                 throw new InvalidDataException("DDS DX10 array size is invalid or exceeds the inspection limit.");
-            if (dimension is not (2 or 3))
-                throw new NotSupportedException("DDS DX10 3D or unknown resource dimensions are not estimated; only 1D/2D resources are supported.");
-            resourceDimension = dimension == 2 ? "Texture1D" : "Texture2D";
+            if (dimension is not (2 or 3 or 4))
+                throw new NotSupportedException("DDS DX10 resource dimension is not supported by this inspector.");
+            resourceDimension = dimension switch { 2 => "Texture1D", 3 => "Texture2D", _ => "Texture3D" };
             if (dimension == 2 && height != 1)
                 throw new InvalidDataException("DDS DX10 1D textures must declare a height of one.");
             isCubeMap = (miscFlag & 0x4) != 0;
             cubeFaceCount = isCubeMap ? 6 : 1;
             if (isCubeMap && dimension != 3)
                 throw new InvalidDataException("DDS cube-map flag requires a 2D resource.");
+            if (dimension == 4)
+            {
+                if ((ReadUInt32(header, 8) & 0x00800000) == 0)
+                    throw new InvalidDataException("DDS DX10 3D texture is missing the DDSD_DEPTH flag.");
+                if (declaredArraySize != 1)
+                    throw new InvalidDataException("DDS DX10 3D textures cannot declare an array size greater than one.");
+                depth = CheckedDimension(ReadUInt32(header, 24), "depth");
+            }
             arraySize = checked((int)declaredArraySize);
             (format, compressed, blockBytes, bytesPerPixel) = MapDxgiFormat(dxgi);
             dataOffset += Dx10HeaderLength;
