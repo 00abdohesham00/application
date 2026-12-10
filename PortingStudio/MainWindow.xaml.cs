@@ -259,6 +259,9 @@ public partial class MainWindow : Window
             ScanReport report = _lastReport =
                 await _analyzer.AnalyzeAsync(_selectedPath);
 
+            TtGamesGameAnalysisReport ttGamesReport =
+                await new TtGamesGameAnalyzer().AnalyzeAsync(_selectedPath);
+
             _filesView = CollectionViewSource.GetDefaultView(report.Files);
             _filesView.Filter = IsAssetVisible;
 
@@ -277,7 +280,10 @@ public partial class MainWindow : Window
                 ? "Analysis completed without access warnings. Source files were not modified."
                 : $"Analysis completed with {report.Warnings.Count} access warning(s). See the exported JSON report.";
 
-            InspectionText.Text = BuildAssetInventorySummary(report);
+            InspectionText.Text =
+                BuildAssetInventorySummary(report) +
+                Environment.NewLine + Environment.NewLine +
+                TtGamesGameAnalyzer.BuildSummary(ttGamesReport);
 
             ExportReport(report);
         }
