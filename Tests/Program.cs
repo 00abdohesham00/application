@@ -1343,6 +1343,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         badPayloadReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         badPayloadReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] legacyPackedHdr = hdrBytes.ToArray();
+    BinaryPrimitives.WriteInt32BigEndian(legacyPackedHdr.AsSpan(4 + 36, 4), -13);
+    BinaryPrimitives.WriteUInt16BigEndian(legacyPackedHdr.AsSpan(4 + 44, 2), 1);
+    BinaryPrimitives.WriteUInt32BigEndian(legacyPackedHdr.AsSpan(4 + 48, 4), 128);
+    string legacyPackedPath = Path.Combine(ttGameFixture, "LEGACY-PACKED.hdr");
+    File.WriteAllBytes(legacyPackedPath, legacyPackedHdr);
+    TtGamesDatHeaderReport legacyPackedReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), legacyPackedPath);
+    Check("TT Games CC4 <= -13 records use packed-short and 32-bit offset fields",
+        legacyPackedReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
+        legacyPackedReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
+    byte[] wideOffsetHdr = hdrBytes.ToArray();
+    BinaryPrimitives.WriteInt32BigEndian(wideOffsetHdr.AsSpan(4 + 36, 4), -11);
+    BinaryPrimitives.WriteUInt64BigEndian(wideOffsetHdr.AsSpan(4 + 44, 8), 128);
+    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 56, 4), 0x80000010);
+    string wideOffsetPath = Path.Combine(ttGameFixture, "WIDE-OFFSET.hdr");
+    File.WriteAllBytes(wideOffsetPath, wideOffsetHdr);
+    TtGamesDatHeaderReport wideOffsetReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), wideOffsetPath);
+    Check("TT Games CC4 -11 records use 64-bit offsets and packed-size flags",
+        wideOffsetReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
+        wideOffsetReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
     byte[] brokenHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(brokenHdr.AsSpan(4 + 20, 4), 0x7fffffff);
     string brokenHdrPath = Path.Combine(ttGameFixture, "BROKEN.hdr");
