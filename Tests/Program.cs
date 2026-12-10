@@ -2463,6 +2463,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new[] { "clearcoat" });
     MaterialShaderAnalysisReport shaderReport =
         new MaterialShaderFeatureAnalyzer().Analyze(new[] { shaderFixture });
+    MaterialShaderAnalysisReport nullEntryShaderReport =
+        new MaterialShaderFeatureAnalyzer().Analyze(
+            new ConvertedMaterialDescription[] { null!, shaderFixture });
+    Check("Material shader analysis counts only non-null material entries",
+        nullEntryShaderReport.MaterialsAnalyzed == 1 &&
+        nullEntryShaderReport.MaterialsWithNormalMaps == 1);
     Check("Material shader analysis detects alpha, normal and PBR feature requirements",
         shaderReport.MaterialsWithTransparency == 1 &&
         shaderReport.MaterialsWithNormalMaps == 1 &&
