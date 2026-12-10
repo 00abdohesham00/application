@@ -71,3 +71,6 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 
 | Multi-format 3D texture preview | Implemented in source; latest correction pending CI | Main model preview accepts PPM, PNG, BMP, JPEG and TIFF through bounded raster decoding; latest Windows compile issue from stale PPM-only summary fields has been corrected and awaits CI confirmation. |
+
+
+| Prepared-package validation evidence | Implemented in source; Windows CI build/test passed | Main-window workflow scans and analyzes the completed package, emits JSON/HTML validation reports, includes them in the manifest, then verifies all package files by SHA-256. CI at `28933da6`: 165 passed, 0 failed. |
