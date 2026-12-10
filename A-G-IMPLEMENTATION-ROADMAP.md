@@ -209,3 +209,12 @@ These are implementation estimates, not measured percentages of a playable port.
 - Synthetic fixtures cover a consistent header and a deliberately mismatched secondary count. This is metadata consistency checking only; it does not inspect or unlock PFS payloads.
 - Public structure references: [PS4 Developer Wiki — PKG files](https://www.psdevwiki.com/ps4/PKG_files) and [LibOrbisPkg PS4PKG.bt](https://github.com/maxton/LibOrbisPkg/blob/master/PS4PKG.bt).
 - CI verification for this increment is pending; do not count it as verified until the Windows workflow passes.
+
+
+## PS4 PKG content-range and entry-catalog follow-up — 10 December 2026
+
+- **D:** extended the read-only PKG report with the public content offset/size fields and bounds validation, independently of the package body and PFS image ranges.
+- The analysis summary now displays body and content ranges. Synthetic fixtures cover a valid content range and a deliberately out-of-bounds content range.
+- Expanded known entry-ID labels for self/image metadata, app PlayGo files and the trophy entry; a synthetic app PlayGo entry verifies the mapping.
+- **Verification:** this follow-up is queued for Windows .NET 10 CI. Do not mark the increment verified until its build and regression run pass.
+- References: [PS4 Developer Wiki — PKG files](https://www.psdevwiki.com/ps4/PKG_files), [LibOrbisPkg PS4PKG.bt](https://github.com/maxton/LibOrbisPkg/blob/master/PS4PKG.bt), and [shadPS4 PKG information](https://github.com/shadps4-emu/shadPS4/wiki/PKG-Information).
