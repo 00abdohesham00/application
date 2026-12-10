@@ -80,8 +80,8 @@ public sealed class TtGamesDatHeaderInspector
             if (prefixLength == prefix.Length && prefix.SequenceEqual("CMP2CMP2CMP2CMP2"u8))
                 return Unknown(source, false, 0, "Whole-DAT CMP2 compression is present; decompression is not performed by this inspector.");
 
-            uint rawOffset = U32LE(prefix.ToArray(), 0);
-            uint infoSize = U32LE(prefix.ToArray(), 4);
+            uint rawOffset = U32LE(prefix, 0);
+            uint infoSize = U32LE(prefix, 4);
             ulong decodedOffset = (rawOffset & 0x80000000) != 0
                 ? ((ulong)(rawOffset ^ 0xffffffffu) << 8) + 0x100UL
                 : rawOffset;
@@ -262,8 +262,8 @@ public sealed class TtGamesDatHeaderInspector
             throw new InvalidDataException("DAT/HDR metadata source cannot be a symbolic link or reparse point.");
     }
 
-    private static uint U32LE(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
+    private static uint U32LE(ReadOnlySpan<byte> data, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
     private static uint U32BE(byte[] data, int offset) =>
         BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, 4));
 }
