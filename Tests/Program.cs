@@ -1655,10 +1655,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { invalidLegacyVolumeRejected = true; }
     Check("DDS legacy volume textures require the declared depth flag", invalidLegacyVolumeRejected);
 
-    byte[] dx10Volume = new byte[148 + 32];
+    byte[] dx10Volume = new byte[148 + 120];
     dx10Array.AsSpan(0, 148).CopyTo(dx10Volume);
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(8, 4), 0x008A1007);
-    BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(24, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(24, 4), 8);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(28, 4), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(132, 4), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(140, 4), 1);
     string dx10VolumePath = Path.Combine(project, "Textures", "volume-bc1.dds");
@@ -1667,7 +1668,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS DX10 3D BC1 textures account for depth and validate their single-volume array rule",
         dx10VolumeReport.ResourceDimension == "Texture3D" &&
         dx10VolumeReport.ArraySize == 1 &&
-        dx10VolumeReport.EstimatedPayloadBytes == 32);
+        dx10VolumeReport.EstimatedPayloadBytes == 120);
 
     byte[] invalidDx10VolumeArray = dx10Volume.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(invalidDx10VolumeArray.AsSpan(140, 4), 2);
