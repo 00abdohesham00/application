@@ -6,7 +6,7 @@ using System.Windows.Media.Media3D;
 namespace PortingStudio.Services;
 
 public sealed record MeshRepairOptions(
-    double DuplicateTolerance = 0.000001,
+    double? DuplicateTolerance = null,
     bool RemoveUnusedVertices = true,
     bool RemoveDegenerateTriangles = true,
     bool RepairFaceWinding = true,
@@ -57,7 +57,7 @@ public sealed class MeshRepairOptimizationService
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         if (!File.Exists(sourcePath)) throw new FileNotFoundException("OBJ source was not found.", sourcePath);
         if (!Path.GetExtension(sourcePath).Equals(".obj", StringComparison.OrdinalIgnoreCase)) throw new NotSupportedException("Only OBJ mesh repair is supported.");
-        if (options.DuplicateTolerance < 0 || !double.IsFinite(options.DuplicateTolerance)) throw new ArgumentOutOfRangeException(nameof(options.DuplicateTolerance));
+        if (options.DuplicateTolerance is double requestedTolerance && (requestedTolerance < 0 || !double.IsFinite(requestedTolerance))) throw new ArgumentOutOfRangeException(nameof(options.DuplicateTolerance));
         if (options.QualityPercent is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(options.QualityPercent));
 
         string source = Path.GetFullPath(sourcePath), output = Path.GetFullPath(outputPath);
@@ -94,8 +94,8 @@ public sealed class MeshRepairOptimizationService
         if (positions.Count == 0) throw new InvalidDataException("OBJ contains no vertex declarations.");
         int inputVertices = valid.Count(v => v);
         var remap = Enumerable.Range(0, positions.Count).ToArray();
-        double clusterTolerance = options.DuplicateTolerance;
-        if (options.QualityPercent < 100)
+        double diagonal = 0;
+        if (inputVertices > 0)
         {
             double minX = positions.Where((_, i) => valid[i]).Min(v => v.X);
             double minY = positions.Where((_, i) => valid[i]).Min(v => v.Y);
@@ -104,9 +104,17 @@ public sealed class MeshRepairOptimizationService
             double maxY = positions.Where((_, i) => valid[i]).Max(v => v.Y);
             double maxZ = positions.Where((_, i) => valid[i]).Max(v => v.Z);
             double dx = maxX - minX, dy = maxY - minY, dz = maxZ - minZ;
-            double diagonal = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            diagonal = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+            if (!double.IsFinite(diagonal)) diagonal = 0;
+        }
+
+        // An omitted tolerance scales with model bounds; an explicit value
+        // remains an absolute distance in the OBJ coordinate system.
+        double clusterTolerance = options.DuplicateTolerance ?? diagonal * 1e-6;
+        if (options.QualityPercent < 100)
+        {
             // Quality 99 => 0.01% of diagonal; quality 1 => 0.99% of diagonal.
-            if (double.IsFinite(diagonal)) clusterTolerance = Math.Max(clusterTolerance, diagonal * (100 - options.QualityPercent) / 10000d);
+            clusterTolerance = Math.Max(clusterTolerance, diagonal * (100 - options.QualityPercent) / 10000d);
         }
         var buckets = new Dictionary<(long,long,long), List<int>>();
         for (int i = 0; i < positions.Count; i++)
