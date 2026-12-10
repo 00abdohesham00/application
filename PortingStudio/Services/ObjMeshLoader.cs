@@ -683,7 +683,7 @@ public sealed class ObjMeshLoader
                     if (candidate == previous || candidate == current || candidate == next)
                         continue;
 
-                    if (PointInTriangle(projected[candidate], a, b, d, orientation))
+                    if (PointInTriangle(projected[candidate], a, b, d, orientation, areaEpsilon))
                     {
                         containsOtherPoint = true;
                         break;
@@ -746,13 +746,11 @@ public sealed class ObjMeshLoader
         point.Y <= Math.Max(start.Y, end.Y) + epsilon;
 
     private static bool PointInTriangle(
-        Point point, Point a, Point b, Point c, double orientation)
-    {
-        const double epsilon = 1e-12;
-        return orientation * Cross2D(a, b, point) >= -epsilon &&
-               orientation * Cross2D(b, c, point) >= -epsilon &&
-               orientation * Cross2D(c, a, point) >= -epsilon;
-    }
+        Point point, Point a, Point b, Point c,
+        double orientation, double areaEpsilon) =>
+        orientation * Cross2D(a, b, point) >= -areaEpsilon &&
+        orientation * Cross2D(b, c, point) >= -areaEpsilon &&
+        orientation * Cross2D(c, a, point) >= -areaEpsilon;
 
     private static int GetOrCreateVertex(
         MeshBuilder builder,
