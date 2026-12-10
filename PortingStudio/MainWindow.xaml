@@ -37,7 +37,7 @@
                     CornerRadius="14"
                     Padding="12,7"
                     VerticalAlignment="Center">
-                <TextBlock Text="FOUNDATION BUILD · READ-ONLY ANALYSIS"
+                <TextBlock Text="ASSET ANALYSIS · PREPARATION WORKSPACE"
                            Foreground="#8BE0B0"
                            FontSize="10" FontWeight="Bold"/>
             </Border>
@@ -708,7 +708,7 @@
                     <!-- FOOTER -->
                     <TextBlock Grid.Row="4"
                                x:Name="FooterText"
-                               Text="Imported files are only inspected. No source files are modified."
+                               Text="Source assets remain unchanged; generated outputs are written to separate folders."
                                Foreground="{StaticResource MutedTextBrush}"
                                FontSize="11"
                                Margin="0,8,0,0"
