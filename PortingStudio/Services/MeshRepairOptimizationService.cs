@@ -11,7 +11,8 @@ public sealed record MeshRepairOptions(
     bool RemoveDegenerateTriangles = true,
     bool RepairFaceWinding = true,
     bool TriangulatePolygons = true,
-    int QualityPercent = 100);
+    int QualityPercent = 100,
+    bool PreserveBoundariesAndSharpEdges = false);
 
 public sealed record MeshRepairResult(
     string OutputPath,
@@ -49,8 +50,11 @@ public sealed class MeshRepairOptimizationService
     private const int MaxFaces = 2_000_000;
     private const int MaxTriangles = 10_000_000;
     private const int MaxFaceVertices = 256;
+    private const int MaxFeatureEdges = 10_000_000;
+    private const double SharpEdgeNormalDotThreshold = 0.7071067811865476;
 
     private sealed record FaceCorner(int V, string? Vt, string? Vn);
+    private readonly record struct FeatureEdgeUse(int Count, double Nx, double Ny, double Nz, bool Sharp);
     private sealed class Triangle
     {
         public required FaceCorner[] Corners { get; set; }
@@ -146,6 +150,9 @@ public sealed class MeshRepairOptimizationService
             // Quality 99 => 0.01% of diagonal; quality 1 => 0.99% of diagonal.
             clusterTolerance = Math.Max(clusterTolerance, diagonal * (100 - options.QualityPercent) / 10000d);
         }
+        HashSet<int> featureVertices = options.PreserveBoundariesAndSharpEdges && options.QualityPercent < 100
+            ? FindFeatureVertices(lines, vCountAtLine, positions, valid, ct)
+            : new HashSet<int>();
         var buckets = new Dictionary<(long,long,long), List<int>>();
         for (int i = 0; i < positions.Count; i++)
         {
@@ -157,7 +164,7 @@ public sealed class MeshRepairOptimizationService
             {
                 for (int dx=-1; dx<=1 && match<0; dx++) for (int dy=-1; dy<=1 && match<0; dy++) for (int dz=-1; dz<=1 && match<0; dz++)
                     if (buckets.TryGetValue((key.Item1+dx,key.Item2+dy,key.Item3+dz), out var candidates))
-                        foreach (int candidate in candidates) if (DistanceSquared(v, positions[candidate]) <= clusterTolerance * clusterTolerance) { match = remap[candidate]; break; }
+                        foreach (int candidate in candidates) if (!featureVertices.Contains(i) && !featureVertices.Contains(candidate) && DistanceSquared(v, positions[candidate]) <= clusterTolerance * clusterTolerance) { match = remap[candidate]; break; }
             }
             if (match >= 0) remap[i] = match;
             else { remap[i] = i; if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new(); list.Add(i); }
@@ -292,6 +299,8 @@ public sealed class MeshRepairOptimizationService
 
         var warnings=new List<string>();
         if(options.QualityPercent<100) warnings.Add("Vertex-cluster simplification is approximate; inspect silhouettes, UV seams and thin features before use.");
+        if(options.QualityPercent<100 && options.PreserveBoundariesAndSharpEdges)
+            warnings.Add($"Feature-aware clustering protected {featureVertices.Count:N0} vertices on open boundaries, non-manifold edges and sharp edges; this may reduce the achieved simplification ratio.");
         if (!string.Equals(Path.GetDirectoryName(source), Path.GetDirectoryName(output), StringComparison.OrdinalIgnoreCase) && lines.Any(line => Tokens(line).FirstOrDefault() == "mtllib"))
             warnings.Add("MTL and texture dependencies were not copied or rebased. Keep the original relative dependency layout or run the OBJ preparation pipeline and validate the prepared folder.");
         if(invalidFaceLines.Count>0) warnings.Add($"{invalidFaceLines.Count} invalid face declarations were preserved as comments for manual review.");
@@ -305,6 +314,78 @@ public sealed class MeshRepairOptimizationService
         return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings);
     }
 
+    private static HashSet<int> FindFeatureVertices(
+        IReadOnlyList<string> lines, IReadOnlyList<int> vertexCountsAtLine,
+        IReadOnlyList<Point3D> positions, IReadOnlyList<bool> validPositions, CancellationToken cancellationToken)
+    {
+        var edges = new Dictionary<(int A, int B), FeatureEdgeUse>();
+        var protectedVertices = new HashSet<int>();
+        int faceCount = 0;
+        for (int lineIndex = 0; lineIndex < lines.Count; lineIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string[] tokens = Tokens(lines[lineIndex]);
+            if (tokens.Length == 0 || tokens[0] != "f") continue;
+            if (faceCount++ >= MaxFaces) throw new InvalidDataException($"The OBJ exceeds the repair face safety limit of {MaxFaces:N0}.");
+            if (tokens.Length < 4 || tokens.Length - 1 > MaxFaceVertices) continue;
+            var vertices = new List<int>(tokens.Length - 1);
+            bool validFace = true;
+            foreach (string token in tokens.Skip(1))
+            {
+                string[] parts = token.Split('/');
+                if (parts.Length is < 1 or > 3 || !TryResolve(parts[0], vertexCountsAtLine[lineIndex], out int index) || !validPositions[index]) { validFace = false; break; }
+                vertices.Add(index);
+            }
+            if (!validFace || vertices.Distinct().Count() < 3)
+            { foreach (int vertex in vertices) protectedVertices.Add(vertex); continue; }
+            if (!TryGetPolygonNormal(vertices, positions, out double nx, out double ny, out double nz))
+            { foreach (int vertex in vertices) protectedVertices.Add(vertex); continue; }
+            for (int corner = 0; corner < vertices.Count; corner++)
+            {
+                int first = vertices[corner], second = vertices[(corner + 1) % vertices.Count];
+                if (first == second) { protectedVertices.Add(first); continue; }
+                var key = first < second ? (first, second) : (second, first);
+                if (edges.TryGetValue(key, out FeatureEdgeUse previous))
+                {
+                    double alignment = Math.Abs(previous.Nx * nx + previous.Ny * ny + previous.Nz * nz);
+                    bool sharp = previous.Sharp || (previous.Count == 1 && alignment < SharpEdgeNormalDotThreshold);
+                    edges[key] = previous with { Count = Math.Min(3, previous.Count + 1), Sharp = sharp };
+                }
+                else
+                {
+                    if (edges.Count >= MaxFeatureEdges) throw new InvalidDataException($"Feature-aware simplification exceeds the {MaxFeatureEdges:N0}-edge safety limit.");
+                    edges.Add(key, new FeatureEdgeUse(1, nx, ny, nz, false));
+                }
+            }
+        }
+        foreach (var edge in edges)
+            if (edge.Value.Count != 2 || edge.Value.Sharp) { protectedVertices.Add(edge.Key.A); protectedVertices.Add(edge.Key.B); }
+        return protectedVertices;
+    }
+
+    private static bool TryGetPolygonNormal(IReadOnlyList<int> vertices, IReadOnlyList<Point3D> positions, out double nx, out double ny, out double nz)
+    {
+        nx = ny = nz = 0;
+        Point3D origin = positions[vertices[0]];
+        double scale = 0;
+        foreach (int index in vertices)
+        {
+            Point3D point = positions[index];
+            scale = Math.Max(scale, Math.Max(Math.Abs(point.X - origin.X), Math.Max(Math.Abs(point.Y - origin.Y), Math.Abs(point.Z - origin.Z))));
+        }
+        if (!double.IsFinite(scale) || scale == 0) return false;
+        for (int i = 0; i < vertices.Count; i++)
+        {
+            Point3D a = positions[vertices[i]], b = positions[vertices[(i + 1) % vertices.Count]];
+            double ax = (a.X - origin.X) / scale, ay = (a.Y - origin.Y) / scale, az = (a.Z - origin.Z) / scale;
+            double bx = (b.X - origin.X) / scale, by = (b.Y - origin.Y) / scale, bz = (b.Z - origin.Z) / scale;
+            nx += (ay - by) * (az + bz); ny += (az - bz) * (ax + bx); nz += (ax - bx) * (ay + by);
+        }
+        double magnitude = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+        if (!double.IsFinite(magnitude) || magnitude <= 1e-15) return false;
+        nx /= magnitude; ny /= magnitude; nz /= magnitude;
+        return true;
+    }
     private static bool TryTriangulatePolygon(
         IReadOnlyList<FaceCorner> corners,
         IReadOnlyList<Point3D> positions,
