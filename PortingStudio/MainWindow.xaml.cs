@@ -1853,8 +1853,8 @@ public partial class MainWindow : Window
 
         var folderPicker = new OpenFolderDialog
         {
-            Title = "Choose a separate output folder for converted PNG textures",
-            FolderName = Path.Combine(_selectedPath, "ConvertedTextures")
+            Title = "Choose a separate output folder outside the source project",
+            FolderName = Path.GetDirectoryName(_selectedPath) ?? _selectedPath
         };
 
         if (folderPicker.ShowDialog(this) != true)
