@@ -1,0 +1,25 @@
+name: .NET 10 WPF build and regression tests
+
+on:
+  push:
+    branches:
+      - main
+      - part-a-development
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build WPF application
+        run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
+      - name: Run regression tests
+        run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release
