@@ -555,6 +555,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         readBack.VertexCount == 4 && readBack.TriangleCount == 2 &&
         readBack.Submeshes[0].Indices.Count == 6);
 
+    string truncatedLargeMeshPath = Path.Combine(temp, "IndexedMesh", "truncated-large-mesh.psmb");
+    using (var malformedStream = File.Create(truncatedLargeMeshPath))
+    using (var malformedWriter = new BinaryWriter(malformedStream))
+    {
+        malformedWriter.Write(System.Text.Encoding.ASCII.GetBytes("PSMB"));
+        malformedWriter.Write((ushort)1);
+        malformedWriter.Write((ushort)0);
+        malformedWriter.Write(1);
+        malformedWriter.Write("Large");
+        malformedWriter.Write(ushort.MaxValue);
+        malformedWriter.Write(30_000_000);
+        malformedWriter.Write((byte)2);
+        malformedWriter.Write((byte)0);
+        malformedWriter.Write((ushort)0);
+    }
+    bool truncatedLargeMeshRejected = false;
+    try { new IndexedMeshBufferReader().Read(truncatedLargeMeshPath); }
+    catch (InvalidDataException ex) { truncatedLargeMeshRejected = ex.Message.Contains("payload", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB reader rejects declared large payloads before allocating mesh arrays", truncatedLargeMeshRejected);
+
     IndexedMeshSubmesh roundTripPart = readBack.Submeshes[0];
     // Ear clipping starts at the final corner for this convex quad, then
     // clips the first valid ear. Verify the exact resulting vertex payload.
