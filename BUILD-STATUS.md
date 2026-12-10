@@ -4,9 +4,9 @@
 
 - Target: Windows runner, .NET 10 SDK.
 - WPF Release build: **passed**.
-- Regression harness with the supplied demo project: **150 passed, 0 failed**.
-- Verified commit: `664c8633e3443e04e6547b7f134002fd8c786cb0`.
-- CI now passes `DemoAssets/PortingStudioDemoGame` to the regression runner, covering generated fixtures and the repository's supplied OBJ/MTL/PPM demo assets.
+- Regression harness with the supplied demo project: **151 passed, 0 failed**.
+- Verified code commit: `c29d7bed0ac9b9a1528fcde2cfe12dce69ccee24`.
+- CI runs the custom fixtures and `DemoAssets/PortingStudioDemoGame`, covering the supplied OBJ/MTL/PPM sample assets as well as synthetic edge cases.
 - CI compilation and regression tests do not replace a local UI walkthrough or testing against the user's own game assets.
 
 ## Latest Part A changes
@@ -14,9 +14,10 @@
 - OBJ importing, mesh repair, topology analysis and dependency preparation share validated projected ear-clipping for concave polygons while preserving winding and original face-corner UV/normal references.
 - Invalid, self-intersecting, duplicate-corner and degenerate polygons are rejected with warnings/comments rather than emitted as guessed geometry.
 - OBJ preparation enforces bounded file, line, declaration, polygon, material-library, warning, dependency and aggregate-triangle limits.
-- MTL texture resolution is constrained to the selected project root. The material-manifest converter rejects traversal outside that root, rejects reparse points along source/texture paths, bounds input size/lines/materials/warnings, and allows legitimate references such as `../Textures/tiny.ppm` when the project root is supplied.
+- MTL texture resolution is constrained to the selected project root. The material-manifest converter rejects traversal outside that root, rejects reparse points along source/texture paths, bounds input size/lines/materials/warnings, and supports legitimate references such as `../Textures/tiny.ppm`.
+- MTL material manifests now preserve optical density (`Ni`), transmission filter (`Tf`) and sharpness in addition to the previously supported common material fields.
 - PSMB export enforces the reader's material-name, 16-bit vertex, per-submesh index, submesh-count and 512 MiB container limits.
-- CI regression coverage includes positive in-project relative texture resolution and negative path-traversal cases.
+- Regression coverage includes positive and negative texture-path cases and the additional MTL material properties.
 
 ## Run locally on Windows
 
@@ -31,7 +32,7 @@ dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release -- 
 Expected final test line:
 
 ```
-RESULT: 150 passed, 0 failed
+RESULT: 151 passed, 0 failed
 ```
 
 The WPF app still needs local visual testing with the user's own game assets before claiming full end-to-end validation.

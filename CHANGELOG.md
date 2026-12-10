@@ -48,3 +48,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Wired the WPF material-export action to pass the scanned project root, preserving legitimate paths such as `../Textures/tiny.ppm`.
 - Added positive and negative regression coverage for safe relative texture resolution and project-root traversal rejection.
 - Updated Windows CI to run the supplied demo project in addition to synthetic fixtures; latest verification: **150 passed, 0 failed**.
+
+
+## MTL material coverage extension — 10 December 2026
+
+- Added Wavefront `Ni` optical density, `Tf` transmission-filter color and `sharpness` preservation to the engine-neutral material manifest.
+- Added a regression assertion covering all three properties.
+- Latest Windows .NET 10 CI: WPF Release build passed; **151 regression checks passed, 0 failed**, including the supplied demo project.

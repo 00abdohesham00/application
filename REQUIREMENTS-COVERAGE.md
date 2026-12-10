@@ -17,7 +17,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | OBJ triangulation and dependency copying | Implemented in source | Existing ObjPreparationService copies MTL/texture dependencies. |
 | OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
 | OBJ simplification | Partial | Deterministic spatial vertex clustering with quality slider/presets; not feature-aware QEM and can alter seams/silhouettes. |
-| Material conversion | Extended / partial | MTL to engine-neutral JSON with common fields and texture references. Paths are constrained to the selected project root with reparse-point and bounded-input checks; Xbox shader/material binaries are not generated. |
+| Material conversion | Extended / partial | MTL to engine-neutral JSON with ambient/diffuse/specular/emissive colors, opacity, shininess, optical density (Ni), transmission filter (Tf), sharpness, illumination model and texture references. Paths are constrained to the selected project root with reparse-point and bounded-input checks; Xbox shader/material binaries are not generated. |
 | Prepared package/build preparation | Implemented for engine-neutral asset preparation | Multi-OBJ dependency-closed preparation, shared-dependency hash deduplication, staged commit/rollback, SHA-256 inventory and structural revalidation are implemented. This is not an Xbox 360 platform package or executable build. |
 | Xbox 360 format/SDK/runtime compatibility | Not implemented / unverified | Requires legitimate platform SDK/toolchain and target hardware; structural checks are not proof. |
 | Preserve existing UI and architecture | Implemented in source / statically checked | Changes are additive to existing WPF project; runtime regression still pending. |
@@ -38,11 +38,11 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 | Requirement | Status | Notes |
 |---|---|---|
-| Custom regression runner | Verified | Windows .NET 10 CI runs synthetic fixtures and the supplied demo project: 150 checks passed, 0 failed at commit `664c8633`. |
+| Custom regression runner | Verified | Windows .NET 10 CI runs synthetic fixtures and the supplied demo project: 151 checks passed, 0 failed at commit `c29d7bed`. |
 | Mesh repair regression coverage | Verified in CI | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
-| MTL manifest regression coverage | Verified in CI | Material export, valid relative texture references, project-root traversal rejection and overwrite guard. |
+| MTL manifest regression coverage | Verified in CI | Material export, valid relative texture references, project-root traversal rejection, optical density/transmission-filter/sharpness preservation and overwrite guard. |
 | Package manifest regression coverage | Verified in CI | SHA-256 inventory, explicit non-executable status and overwrite guard. |
-| Release build | Verified in Windows CI | .NET 10 WPF Release build passed at commit `664c8633`. |
+| Release build | Verified in Windows CI | .NET 10 WPF Release build passed at commit `c29d7bed`. |
 | Runtime/WPF UI tests | Partially verified | User reports the WPF application works locally; CI compiles the app but does not automate visual UI interactions. |
 | Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied. |
 

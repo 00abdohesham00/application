@@ -44,4 +44,6 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs` — pass the scanned project root to material conversion.
 - Modified `Tests/Program.cs` — positive in-project relative texture and negative traversal regression cases.
 - Modified `.github/workflows/dotnet.yml` — run regression tests with the supplied demo project path.
-- Updated `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, and `REQUIREMENTS-COVERAGE.md` with implementation and verified 150-check CI status.
+- Updated `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, and `REQUIREMENTS-COVERAGE.md` with implementation and verified 151-check CI status.
+
+- Extended `PortingStudio/Services/MtlMaterialConversionService.cs` and `Tests/Program.cs` to preserve and verify Wavefront `Ni`, `Tf` and `sharpness` properties.
