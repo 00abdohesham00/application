@@ -85,10 +85,11 @@
                         Click="InspectObj_Click"
                         VerticalAlignment="Center"
                         Background="#285B50"/>
-                <Button Grid.Column="4" Content="Inspect Selected PPM"
+                <Button Grid.Column="4" Content="Inspect Selected Texture"
                         Click="InspectPpm_Click"
                         VerticalAlignment="Center"
-                        Background="#66502E"/>
+                        Background="#66502E"
+                        ToolTip="Inspect PPM pixel data or DDS format metadata"/>
                 <Button Grid.Column="5"
                         Content="Compatibility Dashboard"
                         Click="OpenCompatibilityDashboard_Click"
