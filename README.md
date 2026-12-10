@@ -47,7 +47,7 @@ Select an MTL file and export an engine-neutral JSON manifest. Common ambient/di
 
 ## Texture conversion
 
-PPM P3/P6, supported single-surface BC1/BC2/BC3 DDS top mips, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. The DDS-to-PNG batch-conversion addition is verified by the latest Windows CI run. DDS conversion decodes only the top mip and rejects arrays, cube maps, volume textures and BC4/BC5/BC6H/BC7. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. The selected-texture preview supports BC1/BC2/BC3/BC4/BC5 UNORM/SNORM for single 2D DDS surfaces, and the batch converter can export those decoded top mips to PNG. These are conventional linear DDS decoders only, not Xbox 360 Xenos texture decoders.
+PPM P3/P6, supported single-surface BC1/BC2/BC3/BC4/BC5 DDS top mips, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. DDS conversion decodes only the top mip and rejects arrays, cube maps, volume textures, BC6H and BC7. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. The selected-texture preview and batch converter support conventional linear BC1/BC2/BC3/BC4/BC5 UNORM/SNORM single-2D DDS surfaces. This is not Xbox 360 Xenos texture decoding or native resource generation.
 
 ## Integrated prepared asset package workflow
 
