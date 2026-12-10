@@ -14,7 +14,7 @@
    - Welds positions within a configurable Euclidean tolerance.
    - Optionally performs deterministic spatial vertex clustering for quality levels below 100%.
    - Removes unused positions and degenerate triangles.
-   - Fan-triangulates polygons.
+   - Triangulates validated simple concave polygons with projected ear-clipping; invalid/self-intersecting polygons are retained as explanatory comments.
    - Propagates local winding constraints across manifold edges shared by exactly two triangles.
    - Preserves UV/normal declarations, face-corner references and object/group/material directives.
    - Writes only to a new output file and rejects an existing output or source overwrite.
@@ -32,7 +32,7 @@
 
 Regression assertions now cover repair output isolation, duplicate welding, degenerate removal, unused vertex removal, UV/normal/section retention, valid reparsing, local winding repair, overwrite prevention, negative index resolution, approximate clustering, material manifest export and package manifest hashing/safety.
 
-The test source currently has 84 `Check(...)` assertions after the package-builder additions. The user reported a local baseline of 82 passed / 0 failed, but that exact local source tree was not available here. No current test result is claimed because this environment has no `dotnet` executable.
+The current Windows .NET 10 GitHub Actions workflow builds the WPF application and runs the regression harness successfully: **138 passed, 0 failed** (verified code commit `d8fcd127dcec3d66fcb6301484094266de9712ac`). A local run on the user's machine is still needed to validate the WPF UI and the user's own assets.
 
 ## Known limitations / next work
 
@@ -48,6 +48,6 @@ The test source currently has 84 `Check(...)` assertions after the package-build
 
 ## Latest continuation: dependency-closed package builder
 
-The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs existing OBJ triangulation/dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow.
+The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs the shared projected ear-clipping OBJ triangulation and hardened dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow.
 
 The UI supports multi-selection (Ctrl/Shift) and the service accepts an enumerable of OBJ paths. The regression fixture exercises two models sharing one MTL and texture. No Xbox 360 SDK packaging or XEX generation is present.
