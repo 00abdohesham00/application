@@ -163,3 +163,14 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - Added regression cases for legacy ATI1/BC4 payload sizing, DXT2/DXT4 premultiplied-alpha identity, and DXGI BC6H payload sizing.
 - Latest Windows .NET 10 CI: WPF Release build passed; **228 regression checks passed, 0 failed** at `84a09886` ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).
+
+
+## 10 December 2026 — A–D robustness and format research
+
+- Part A: OBJ quality analysis now normalizes homogeneous vertex coordinates and rejects zero or invalid weights; added regression coverage.
+- Part B: expanded DDS format recognition for legacy ATI1/BC4, DXT2/DXT4 and DXGI BC6H/BC7, with depth-aware volume mip accounting and oversized-volume rejection.
+- Part C: MTL map parsing now handles zero-argument `-halo` and three-component `-turb`; incomplete turbulence vectors are rejected instead of corrupting the referenced filename.
+- Part D: added whole-archive CMP2 recognition, a 64 MiB embedded metadata cap, bounded reads from large DAT files and high-bit metadata-offset decoding coverage.
+- Added `RESEARCH-NOTES-A-D.md` documenting community CC4 record-layout evidence, Xenos texture layout/endian references, and explicit PS4 compatibility validation requirements.
+- Windows .NET 10 CI: WPF Release build passed; **234 regression checks passed, 0 failed** at `5b46c98f` ([run 48634627635](https://github.com/00abdohesham00/application/actions/runs/48634627635)).
+- No PS4 payload decryption, Xenos-native texture output, Xbox shader bytecode, XEX generation or playable-port result is claimed.

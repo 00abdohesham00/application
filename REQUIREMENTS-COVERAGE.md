@@ -143,3 +143,17 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 - Legacy ATI1/BC4, DXT2 and DXT4 identity/payload estimation and DXGI BC6H recognition have dedicated regression coverage.
 - Windows .NET 10 CI: WPF Release build passed; **228 passed, 0 failed** at `84a09886` ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).
+
+
+## Latest A–D coverage increment — 10 December 2026
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| OBJ homogeneous coordinate handling | Verified in Windows .NET 10 CI | `v x y z w` is normalized to Cartesian coordinates; zero/invalid weights are rejected. |
+| MTL map-option parsing | Verified in Windows .NET 10 CI | Handles `-halo` and three-component `-turb`; incomplete turbulence vectors are not misparsed as filenames. |
+| Whole-DAT CMP2 identification | Verified in Windows .NET 10 CI | Recognizes the CMP2 repeated prefix as a compressed archive case and reports unknown/unverified rather than parsing it as an index. No decompression performed. |
+| Bounded DAT metadata reads | Verified in Windows .NET 10 CI | Embedded metadata is capped at 64 MiB before allocation; large DAT test reads only the declared metadata block. |
+| Encoded DAT metadata offset | Verified in Windows .NET 10 CI | High-bit offset encoding has a regression fixture with a decoded offset of 512 bytes. |
+| Latest code build and regression suite | Verified | Windows .NET 10 WPF Release build passed; **234 passed, 0 failed** at `5b46c98f` ([run 48634627635](https://github.com/00abdohesham00/application/actions/runs/48634627635)). |
+| Exact Batman 3 PS4 archive/model compatibility | Unverified | Public PC tool coverage does not establish PS4 binary compatibility; authorized exact-build samples are still required. |
+| Xenos-native texture conversion | Not implemented / unverified | DDS metadata inspection is present; Xenos tiling, per-format endian conversion, mip layout and native resource writing are not. |

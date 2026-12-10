@@ -181,3 +181,15 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 
 - Added dedicated legacy-format tests for ATI1/BC4 and premultiplied-alpha DXT2/DXT4, plus DXGI BC6H.
 - Latest Windows .NET 10 CI on code commit `84a09886`: WPF Release build succeeded; **228 regression checks passed, 0 failed** ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).
+
+
+## Latest A–D implementation and research pass — 10 December 2026
+
+- Latest verified code commit: `5b46c98f`; Windows .NET 10 WPF Release build passed and **234 regression checks passed, 0 failed** ([run 48634627635](https://github.com/00abdohesham00/application/actions/runs/48634627635)).
+- **A:** OBJ quality analysis now normalizes optional homogeneous `v x y z w` coordinates and rejects zero/invalid weights; double-precision scale-independent geometry checks remain covered.
+- **B:** DDS metadata inspection recognizes additional BC4/BC6H/BC7 and legacy DXT variants, accounts for arrays/cubes/3D volume mip depth, and rejects oversized volumes. This is not Xenos swizzle/endian conversion.
+- **C:** MTL texture-map option parsing handles zero-argument `-halo`, three-component `-turb`, and rejects incomplete turbulence vectors rather than treating their remaining numeric values as a filename.
+- **D:** DAT inspection detects whole-archive CMP2 without misclassifying it as an index, bounds embedded metadata to 64 MiB before allocation, reads only the declared metadata region from large archives, and tests the high-bit encoded offset path.
+- Added [RESEARCH-NOTES-A-D.md](RESEARCH-NOTES-A-D.md), separating public community format observations from unverified PS4-specific assumptions and listing the compact sample evidence needed next.
+- Public TTGames-Workshop coverage for Batman 3 and DC Super-Villains is described as PC tooling/partial workflows, not PS4 importer/exporter proof. Exact Batman 3 PS4 DAT/HDR/model/texture samples remain necessary before title-specific format claims.
+- A documentation-only CI run for the research note is processing separately; the 234-check result above is from the verified code commit.

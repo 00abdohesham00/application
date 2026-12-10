@@ -163,3 +163,21 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 
 - Added regression cases for legacy ATI1/BC4, premultiplied-alpha DXT2/DXT4 and DXGI BC6H alongside BC7 2D/3D cases.
 - Windows .NET 10 CI: WPF Release build passed; **228 regression checks passed, 0 failed** at `84a09886` ([run 48631430649](https://github.com/00abdohesham00/application/actions/runs/48631430649)).
+
+
+## A–D progress snapshot — 10 December 2026
+
+| Part | Estimated implementation | Latest verified increment |
+|---|---:|---|
+| A — 3D model conversion | 63% | OBJ homogeneous coordinate normalization; double-precision and scale-independent mesh quality checks. |
+| B — Texture conversion | 50% | DDS BC4/BC6H/BC7 and legacy DXT recognition; array/cube/volume mip sizing and volume safety limits. |
+| C — Materials and shaders | 57% | MTL `-halo` and `-turb` map-option handling; incomplete turbulence vectors rejected. |
+| D — PS4 game analysis | 56% | CMP2 detection, 64 MiB embedded metadata cap, large-DAT bounded reads and high-bit metadata-offset regression. |
+
+These are implementation estimates, not measured percentages of a playable port. Exact PS4 title/build format compatibility remains unverified.
+
+### Latest CI evidence
+
+- Windows .NET 10 WPF Release build passed; **234 regression checks passed, 0 failed** at code commit `5b46c98f` ([run 48634627635](https://github.com/00abdohesham00/application/actions/runs/48634627635)).
+- The research note [RESEARCH-NOTES-A-D.md](RESEARCH-NOTES-A-D.md) records the public QuickBMS CC4 record variants, Xenos texture layout/endian references, and the limits of PC-only TT Games tooling evidence.
+- Next A–D gates: validate DAT/HDR layouts with authorized Batman 3 PS4 samples; expand model attribute/skeleton/skin/animation support; implement separately tested texture decoding/layout stages; expand MTL-to-target material policy and visual comparisons.
