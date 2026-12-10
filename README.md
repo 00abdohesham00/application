@@ -76,3 +76,8 @@ The runner reports each assertion and a final `RESULT: ... passed, ... failed` l
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
 
 The PSMB exporter partitions submeshes to satisfy both the unsigned 16-bit vertex limit and the reader's 30-million-index per-submesh limit. It refuses to leave a temporary PSMB output larger than the reader's 512 MiB file-size limit.
+
+
+### Texture conversion
+
+The batch converter accepts PPM, PNG, BMP, JPEG and TIFF source images and can emit PNG, BMP, JPEG or TIFF. The main window exposes a multi-file **Convert Textures to PNG** workflow; choose a destination folder outside the source project. Inputs are size-bounded and raster dimensions are checked before full decoding. Successful outputs are decoded again for basic read-back validation. This does not generate Xbox 360-native texture containers, swizzled layouts, mipmaps or platform-specific compression.
