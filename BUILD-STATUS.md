@@ -99,3 +99,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Windows .NET 10 CI: WPF Release build and regression harness **passed** at `ce7a59a8` (run [48620349480](https://github.com/00abdohesham00/application/actions/runs/48620349480)).
 - A subsequent refinement includes package, material-conversion and shader-analysis findings in the detailed warning log; that refinement is awaiting its own CI result.
 - This is engine-neutral analysis only; Xbox 360 shader compilation and native material resources remain unimplemented.
+
+
+## TT Games cross-platform profile assessment — CI pending
+
+- Added a source/target profile comparison for known TT Games releases.
+- The LEGO Batman 3 comparison explicitly flags PS4 Cinema DX11 → Xbox 360 Cinema DX9 as an engine-family mismatch; the assessment warns that matching game identity does not prove binary asset compatibility.
+- Unknown profile IDs are rejected rather than silently falling back to a guessed game.
+- Regression checks cover the Batman 3 mismatch and invalid profile IDs. Windows .NET 10 CI is pending for this increment.
+- Research basis: [TTModding engine variant matrix](https://ttmodding.com/engine.html). It lists LEGO Batman 3 under both Cinema DX9 (Xbox 360) and Cinema DX11 (PS4).
