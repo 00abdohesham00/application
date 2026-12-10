@@ -374,7 +374,7 @@ These are implementation estimates, not measured percentages of a playable port.
 ## PARAM.SFO strict text decoding — 10 December 2026
 
 - The bounded SFO parser now uses strict UTF-8 decoding for both keys and string values; malformed byte sequences are rejected with an explicit invalid-data error instead of silently becoming replacement characters.
-- Added a synthetic invalid-UTF-8 string fixture. Integer and binary SFO formats are unchanged. Windows CI verification is pending.
+- Added synthetic invalid-UTF-8 string and key fixtures. Integer and binary SFO formats are unchanged. Windows .NET 10 CI passed at commit `da1fb74e`: WPF Release build succeeded and **309 regression checks passed, 0 failed** (run [48655682969](https://github.com/00abdohesham00/application/actions/runs/48655682969)).
 
 
 ## PARAM.SFO duplicate-key regression coverage — 10 December 2026
@@ -387,4 +387,4 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Expanded strict UTF-8 regression coverage to malformed SFO keys as well as string values.
 - Added a duplicate-key fixture confirming the parser emits a warning and returns the first value deterministically.
-- These checks harden metadata inspection only; no encrypted package data is accessed. Windows CI verification is pending.
+- These checks harden metadata inspection only; no encrypted package data is accessed. Windows .NET 10 CI passed at commit `da1fb74e`: WPF Release build succeeded and **309 regression checks passed, 0 failed** (run [48655682969](https://github.com/00abdohesham00/application/actions/runs/48655682969)).
