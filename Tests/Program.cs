@@ -2415,6 +2415,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { malformedSfoRejected = true; }
     Check("PS4 PARAM.SFO rejects value offsets outside the file", malformedSfoRejected);
 
+    byte[] invalidUtf8KeySfo = (byte[])sfoFixture.Clone();
+    invalidUtf8KeySfo[sfoKeyTable] = 0xFF;
+    string invalidUtf8KeySfoPath = Path.Combine(temp, "PARAM-invalid-utf8-key.SFO");
+    File.WriteAllBytes(invalidUtf8KeySfoPath, invalidUtf8KeySfo);
+    bool invalidUtf8KeyRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(invalidUtf8KeySfoPath); }
+    catch (InvalidDataException ex) { invalidUtf8KeyRejected = ex.Message.Contains("key", StringComparison.OrdinalIgnoreCase); }
+    Check("PS4 PARAM.SFO rejects malformed UTF-8 metadata keys",
+        invalidUtf8KeyRejected);
+
     byte[] duplicateKeySfo = (byte[])sfoFixture.Clone();
     BinaryPrimitives.WriteUInt16LittleEndian(duplicateKeySfo.AsSpan(sfoIndexStart + 16), 0);
     string duplicateKeySfoPath = Path.Combine(temp, "PARAM-duplicate-key.SFO");
