@@ -60,6 +60,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -110,6 +111,12 @@
                         VerticalAlignment="Center"
                         Background="#526C48"
                         ToolTip="Convert selected PPM, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
+                <Button Grid.Column="9"
+                        Content="Build Prepared Package"
+                        Click="BuildPreparedPackage_Click"
+                        VerticalAlignment="Center"
+                        Background="#765A36"
+                        ToolTip="Prepare selected OBJ models and collect their MTL/texture dependencies into a separate package"/>
             </Grid>
         </Border>
 
