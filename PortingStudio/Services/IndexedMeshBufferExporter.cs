@@ -134,6 +134,58 @@ public sealed class IndexedMeshBufferExporter
             model.Warnings);
     }
 
+
+    /// <summary>
+    /// Exports an engine-neutral PSMB intermediate and immediately validates it
+    /// by reading the complete file back through the production reader.
+    /// This is a serialization/round-trip gate, not Xbox 360 runtime validation.
+    /// </summary>
+    public IndexedMeshVerifiedExportResult ExportWithReadBackValidation(
+        string objPath,
+        string outputPath,
+        MeshCoordinateTransform? transform = null,
+        IndexedMeshExportOptions? options = null)
+    {
+        IndexedMeshExportResult export = Export(objPath, outputPath, transform, options);
+        IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(outputPath);
+        var issues = new List<string>();
+
+        if (document.Submeshes.Count != export.PartsWritten)
+            issues.Add($"Submesh count mismatch: exporter wrote {export.PartsWritten}, reader found {document.Submeshes.Count}.");
+
+        if (document.VertexCount != export.VertexCount)
+            issues.Add($"Vertex count mismatch: exporter wrote {export.VertexCount}, reader found {document.VertexCount}.");
+
+        if (document.TriangleCount != export.TriangleCount)
+            issues.Add($"Triangle count mismatch: exporter wrote {export.TriangleCount}, reader found {document.TriangleCount}.");
+
+        long indexCount = 0;
+        foreach (IndexedMeshSubmesh submesh in document.Submeshes)
+        {
+            if (submesh.Vertices.Count < 3 || submesh.Indices.Count == 0 || submesh.Indices.Count % 3 != 0)
+                issues.Add($"Submesh '{submesh.MaterialName}' has an invalid vertex or triangle-index payload.");
+
+            indexCount = checked(indexCount + submesh.Indices.Count);
+            foreach (ushort index in submesh.Indices)
+            {
+                if (index >= submesh.Vertices.Count)
+                {
+                    issues.Add($"Submesh '{submesh.MaterialName}' contains an out-of-range index.");
+                    break;
+                }
+            }
+        }
+
+        if (indexCount != export.IndexCount)
+            issues.Add($"Index count mismatch: exporter wrote {export.IndexCount}, reader found {indexCount}.");
+
+        if (issues.Count > 0)
+            throw new InvalidDataException(
+                "PSMB read-back validation failed: " + string.Join(" ", issues));
+
+        return new IndexedMeshVerifiedExportResult(export, document, true, issues);
+    }
+
     private static List<ExportSubmesh> Partition(
         IReadOnlyList<ObjMeshPart> sourceParts,
         int maxVerticesPerSubmesh,
