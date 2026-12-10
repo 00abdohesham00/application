@@ -96,3 +96,6 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 
 | Non-manifold mesh topology validation | Verified in Windows .NET 10 CI | Separately counts edges shared by more than two faces, includes per-asset and aggregate report fields, and emits a warning. Regression checks cover a three-face shared edge and report integration. CI at `aee1eac3`: 208 passed, 0 failed. No automatic geometry changes. |
+
+
+| Legacy DDS cube-map metadata | Verified in Windows .NET 10 CI | Reads legacy caps2 face flags, accounts for the declared face count in payload estimates across mip levels, and warns for partial cube maps. Complete and partial fixtures passed at `0f8410ec` (210 passed, 0 failed). No Xenos conversion is claimed. |
