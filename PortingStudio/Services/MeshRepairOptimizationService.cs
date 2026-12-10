@@ -277,14 +277,17 @@ public sealed class MeshRepairOptimizationService
             return true;
         }
 
+        Point3D origin = positions[corners[0].V];
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < corners.Count; i++)
         {
             Point3D a = positions[corners[i].V];
             Point3D b = positions[corners[(i + 1) % corners.Count].V];
-            nx += (a.Y - b.Y) * (a.Z + b.Z);
-            ny += (a.Z - b.Z) * (a.X + b.X);
-            nz += (a.X - b.X) * (a.Y + b.Y);
+            double ax = a.X - origin.X, ay = a.Y - origin.Y, az = a.Z - origin.Z;
+            double bx = b.X - origin.X, by = b.Y - origin.Y, bz = b.Z - origin.Z;
+            nx += (ay - by) * (az + bz);
+            ny += (az - bz) * (ax + bx);
+            nz += (ax - bx) * (ay + by);
         }
 
         double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz);
@@ -297,10 +300,10 @@ public sealed class MeshRepairOptimizationService
         {
             Point3D p = positions[corners[i].V];
             projected[i] = ax >= ay && ax >= az
-                ? new Point(p.Y, p.Z)
+                ? new Point(p.Y - origin.Y, p.Z - origin.Z)
                 : ay >= ax && ay >= az
-                    ? new Point(p.X, p.Z)
-                    : new Point(p.X, p.Y);
+                    ? new Point(p.X - origin.X, p.Z - origin.Z)
+                    : new Point(p.X - origin.X, p.Y - origin.Y);
         }
 
         double minX = projected.Min(p => p.X), maxX = projected.Max(p => p.X);
