@@ -2044,6 +2044,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("PS4 PKG inspection explicitly avoids claiming encrypted PFS extraction",
         pkgReport.Assessment.Contains("does not unlock or extract", StringComparison.Ordinal));
 
+    string minimumPkg = Path.Combine(temp, "minimum-header.pkg");
+    byte[] minimumHeader = new byte[0x5A0];
+    BinaryPrimitives.WriteUInt32BigEndian(minimumHeader.AsSpan(0x00), 0x7F434E54);
+    BinaryPrimitives.WriteUInt32BigEndian(minimumHeader.AsSpan(0x04), 0x81000001);
+    Encoding.ASCII.GetBytes("UP0000-CUSA00000_00-SYNTHETICPKG0000").CopyTo(minimumHeader, 0x40);
+    BinaryPrimitives.WriteUInt64BigEndian(minimumHeader.AsSpan(0x430), 0x5A0);
+    File.WriteAllBytes(minimumPkg, minimumHeader);
+    Ps4PkgHeaderReport minimumReport = new Ps4PkgHeaderInspector().Inspect(minimumPkg);
+    Check("PS4 PKG inspector accepts the documented 0x5A0-byte minimum header",
+        minimumReport.ActualPackageSize == 0x5A0 &&
+        minimumReport.DeclaredPackageSize == 0x5A0 &&
+        minimumReport.Warnings.Count == 0);
+
     string badMagicPkg = Path.Combine(temp, "bad-magic.pkg");
     byte[] badMagic = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt32BigEndian(badMagic.AsSpan(0x00), 0x12345678);
