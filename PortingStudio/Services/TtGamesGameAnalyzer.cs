@@ -113,6 +113,7 @@ public sealed class TtGamesGameAnalyzer
         var warnings = new List<string>();
         var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
         var pkgPaths = new List<(string FullPath, string RelativePath)>();
+        bool pkgLimitWarningAdded = false;
         var pending = new Stack<string>();
         pending.Push(root);
         int files = 0;
@@ -172,8 +173,11 @@ public sealed class TtGamesGameAnalyzer
                 string extension = Path.GetExtension(entry);
                 if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && pkgPaths.Count < 64)
                     pkgPaths.Add((entry, MakeRelative(root, entry)));
-                else if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && pkgPaths.Count == 64)
+                else if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && !pkgLimitWarningAdded)
+                {
                     warnings.Add("PS4 PKG header inspection was capped at 64 package files.");
+                    pkgLimitWarningAdded = true;
+                }
 
                 if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase))
                 {
