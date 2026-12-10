@@ -137,7 +137,7 @@ public sealed class MeshRepairOptimizationService
                 string? uv = parts.Length > 1 && parts[1].Length > 0 ? ResolveAttribute(parts[1], vtCountAtLine[li]) : null;
                 string? normal = parts.Length > 2 && parts[2].Length > 0 ? ResolveAttribute(parts[2], vnCountAtLine[li]) : null;
                 if ((parts.Length > 1 && parts[1].Length > 0 && uv == null) || (parts.Length > 2 && parts[2].Length > 0 && normal == null)) { ok=false; break; }
-                corners.Add(new(remap[vi], uv, normal));
+                corners.Add(new(vi, uv, normal));
             }
             if (!ok) { invalidFaceLines.Add(li); continue; }
             if (options.TriangulatePolygons)
@@ -150,12 +150,20 @@ public sealed class MeshRepairOptimizationService
 
                 inputTriangles += faceTriangles.Count;
                 foreach (FaceCorner[] faceTriangle in faceTriangles)
-                    triangles.Add(new() { Corners = faceTriangle, LineIndex = li });
+                {
+                    FaceCorner[] remappedTriangle = faceTriangle
+                        .Select(corner => corner with { V = remap[corner.V] })
+                        .ToArray();
+                    triangles.Add(new() { Corners = remappedTriangle, LineIndex = li });
+                }
             }
             else if (corners.Count == 3)
             {
                 inputTriangles++;
-                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
+                FaceCorner[] remappedTriangle = corners
+                    .Select(corner => corner with { V = remap[corner.V] })
+                    .ToArray();
+                triangles.Add(new() { Corners = remappedTriangle, LineIndex = li });
             }
             else
             {
