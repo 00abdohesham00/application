@@ -4,10 +4,10 @@
 
 - WPF application targets .NET 10 on Windows.
 - Active development branch: `part-a-development`.
-- Latest verified code commit: `36d631f777a9936d074145af739377412493b37`.
-- Windows GitHub Actions run: `48603353692`.
+- Latest verified code commit: `f948b169cc3cc935d0f2ee39a524b68af974668c`.
+- Windows GitHub Actions run: `48605566658`.
 - WPF Release build: **passed, 0 warnings, 0 errors**.
-- Custom regression runner: **165 passed, 0 failed**, including the supplied `DemoAssets/PortingStudioDemoGame`.
+- Custom regression runner: **166 passed, 0 failed**, including the supplied `DemoAssets/PortingStudioDemoGame`.
 - Documentation commits may be newer than the verified code commit. Later documentation-only updates do not change the verified application source.
 
 The CI result confirms compilation and regression behavior on a Windows runner. It does not replace a local visual walkthrough or testing with the user's own game assets.
@@ -32,7 +32,7 @@ The CI result confirms compilation and regression behavior on a Windows runner. 
 
 ### Materials and textures
 - MTL-to-JSON material descriptions preserve common legacy properties, optical density, transmission filters, sharpness, PBR roughness/metallic values and texture-map references.
-- MTL texture references are constrained to the selected project root and reparse-point/input limits are enforced.
+- MTL texture references are constrained to the selected project root and reparse-point/input limits are enforced. Compatibility analysis recognizes extended optical/PBR fields and map_Ns/map_Pr/map_Pm dependencies.
 - Texture conversion accepts PPM, PNG, BMP, JPEG and TIFF inputs; outputs PNG, BMP, JPEG or TIFF. Raster dimensions are checked before full decode, and written outputs are decoded again for read-back validation.
 - The main window can preview supported raster textures directly on the loaded 3D model.
 
