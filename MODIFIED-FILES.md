@@ -226,3 +226,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/ObjMaterialLoader.cs` — validate supported MTL map option arguments and retain `d -halo` independently from constant opacity.
 - Modified `Tests/Program.cs` — add malformed-option and halo-semantics regression tests in an isolated temporary material project.
+
+- Modified `PortingStudio/Services/ObjMaterialLoader.cs` — reject unterminated quoted texture-map paths.
+- Modified `Tests/Program.cs` — add malformed quoted-path regression coverage.
