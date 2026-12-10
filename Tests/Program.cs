@@ -2032,6 +2032,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x410), 0x2000);
     BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x418), 0x1000);
     BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x430), 0x3000);
+    // Public PKG entry-table records are 0x20-byte big-endian structures.
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x1000), 0x1000); // param.sfo
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x1010), 0x1200);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x1014), 0x80);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x1020), 0x0401); // license.info
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x1028), 0x80000000); // encrypted
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x1030), 0x1300);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x1034), 0x40);
     File.WriteAllBytes(syntheticPkg, pkgHeader);
     Ps4PkgHeaderReport pkgReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
     Check("PS4 PKG header recognizes big-endian magic and content ID",
@@ -2041,6 +2049,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pkgReport.EntryTableOffset == 0x1000 && pkgReport.BodyOffset == 0x1100 &&
         pkgReport.PfsImageOffset == 0x2000 && pkgReport.PfsImageSize == 0x1000 &&
         pkgReport.Warnings.Count == 0);
+    Check("PS4 PKG entry table maps known metadata IDs and counts encrypted entries",
+        pkgReport.EntryPreview.Count == 2 &&
+        pkgReport.EntryPreview[0].KnownName == "param.sfo" &&
+        pkgReport.EntryPreview[1].KnownName == "license.info" &&
+        pkgReport.EncryptedEntryCount == 1 &&
+        pkgReport.InvalidEntryRangeCount == 0);
     Check("PS4 PKG inspection explicitly avoids claiming encrypted PFS extraction",
         pkgReport.Assessment.Contains("does not unlock or extract", StringComparison.Ordinal));
 
@@ -2089,6 +2103,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Ps4PkgHeaderReport outOfRangeReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
     Check("PS4 PKG inspector reports out-of-bounds PFS metadata without reading payload",
         outOfRangeReport.Warnings.Any(w => w.Contains("PFS image range", StringComparison.Ordinal)));
+
+    byte[] badEntryRangePkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(badEntryRangePkg.AsSpan(0x1010), 0x2F00);
+    BinaryPrimitives.WriteUInt32BigEndian(badEntryRangePkg.AsSpan(0x1014), 0x300);
+    File.WriteAllBytes(syntheticPkg, badEntryRangePkg);
+    Ps4PkgHeaderReport badEntryReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
+    Check("PS4 PKG inspector flags entry payloads that exceed package bounds",
+        badEntryReport.InvalidEntryRangeCount == 1 &&
+        badEntryReport.Warnings.Any(w => w.Contains("entry data range", StringComparison.Ordinal)));
 
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
