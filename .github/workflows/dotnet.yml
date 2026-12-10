@@ -22,4 +22,4 @@ jobs:
       - name: Build WPF application
         run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
       - name: Run regression tests
-        run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release
+        run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
