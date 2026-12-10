@@ -48,7 +48,7 @@ public sealed class MaterialShaderFeatureAnalyzer
                 "Ambient term", "Ka or map_Ka",
                 "Requires a target ambient/indirect-lighting policy; ambient material values are not a substitute for scene lighting.",
                 "Fold the ambient contribution into a calibrated diffuse or baked-lighting term.");
-            AddIf(material.Diffuse is not null, "Diffuse/albedo", "Kd color or map_Kd",
+            AddIf(material.Diffuse is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Kd")), "Diffuse/albedo", "Kd color or map_Kd",
                 "Supported conceptually; bind the diffuse texture and preserve color.", "Use a basic diffuse texture/color stage.");
             AddIf(material.Specular is not null || material.Shininess > 0 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ks", "map_Ns")),
                 "Specular highlight", "Ks, Ns, map_Ks or map_Ns",
