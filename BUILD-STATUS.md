@@ -4,8 +4,8 @@
 
 - Target: Windows runner, .NET 10 SDK.
 - WPF Release build: **passed**.
-- Regression harness with the supplied demo project: **160 passed, 0 failed**.
-- Verified code commit: `737eb5e6`.
+- Regression harness with the supplied demo project: **165 passed, 0 failed**.
+- Verified code commit: `2fc7fc40`.
 - CI runs the custom fixtures and `DemoAssets/PortingStudioDemoGame`, covering the supplied OBJ/MTL/PPM sample assets as well as synthetic edge cases.
 - CI compilation and regression tests do not replace a local UI walkthrough or testing against the user's own game assets.
 
@@ -31,10 +31,10 @@ dotnet build .\PortingStudio\PortingStudio.csproj -c Release
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-Expected final test line:
+Expected latest verified baseline:
 
 ```
-RESULT: 160 passed, 0 failed
+RESULT: 165 passed, 0 failed
 ```
 
 The WPF app still needs local visual testing with the user's own game assets before claiming full end-to-end validation.
