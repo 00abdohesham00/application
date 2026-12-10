@@ -80,3 +80,12 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — added raster-source round-trip and malformed-image regression checks.
 - Updated `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `REQUIREMENTS-COVERAGE.md` and `PART-A-3D-MODEL-CONVERSION.md`.
 - Windows .NET 10 CI verified: WPF Release build passed; 160 regression checks passed, 0 failed at `737eb5e6`; the subsequent output-folder default change passed at `29bbeff3`.
+
+
+## Main-window prepared package and integrity verification
+
+- Modified `PortingStudio/MainWindow.xaml` — added the **Build Prepared Package** toolbar action.
+- Modified `PortingStudio/MainWindow.xaml.cs` — connected multi-model selection, dependency-closed package generation, SHA-256 manifest creation and immediate verification.
+- Modified `PortingStudio/Services/PreparedPackageManifestService.cs` — added bounded package manifest verification for safe paths, missing/extra files, sizes and SHA-256 content.
+- Modified `Tests/Program.cs` — added valid-package, tamper-detection and unexpected-file regression checks.
+- Windows .NET 10 CI verification is pending.
