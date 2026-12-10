@@ -279,3 +279,9 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MtlMaterialConversionService.cs` — replace regex token splitting with a quote-aware tokenizer that rejects unterminated quoted lines.
 - Modified `Tests/Program.cs` — add malformed quoted texture reference regression coverage.
+
+
+## Atomic MTL manifest output — 11 December 2026
+
+- Modified `PortingStudio/Services/MtlMaterialConversionService.cs` — reject reparse-point output directories and write manifests through a flushed same-directory temporary file followed by a no-overwrite move.
+- Modified `Tests/Program.cs` — extend conditional symlink output-path regression coverage.
