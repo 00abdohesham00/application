@@ -98,7 +98,7 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The action invokes the dependency-closed package builder, writes a SHA-256 manifest, then verifies the package before reporting success.
 - Added manifest verification for schema, safe relative paths, duplicate entries, missing files, unexpected files, file sizes and SHA-256 content hashes; verification is bounded to 100,000 entries and 4 GiB.
 - Added regression checks for valid packages, modified file content and unlisted extra files.
-- Windows .NET 10 CI verified the WPF Release build and **165 regression checks passed, 0 failed** at `2fc7fc40`. Follow-up nullable-warning and manifest-input safety hardening is pending CI.
+- Windows .NET 10 CI verified the WPF Release build with 0 warnings and **165 regression checks passed, 0 failed** at `36d631f7`. The follow-up manifest-size and package-enumeration limits are included in this verified build.
 
 
 ## Raster 3D preview build correction — 10 December 2026
