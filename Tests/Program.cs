@@ -370,6 +370,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (ArgumentOutOfRangeException) { invalidPartitionLimitRejected = true; }
     Check("Indexed mesh exporter rejects partition limits too small for a triangle",
         invalidPartitionLimitRejected);
+    IndexedMeshBufferDocument readBack = new IndexedMeshBufferReader().Read(indexedMeshPath);
+    Check("PSMB reader round-trips exported material, vertices, indices and counts",
+        readBack.Version == 1 && readBack.Submeshes.Count == 1 &&
+        readBack.Submeshes[0].MaterialName == "Demo" &&
+        readBack.VertexCount == 4 && readBack.TriangleCount == 2 &&
+        readBack.Submeshes[0].Indices.Count == 6);
+
+    string corruptMeshPath = Path.Combine(temp, "IndexedMesh", "corrupt-index.psmb");
+    File.Copy(indexedMeshPath, corruptMeshPath);
+    using (var corruptStream = new FileStream(corruptMeshPath, FileMode.Open, FileAccess.Write))
+    {
+        corruptStream.Seek(-2, SeekOrigin.End);
+        corruptStream.WriteByte(0xff);
+        corruptStream.WriteByte(0xff);
+    }
+    bool invalidIndexRejected = false;
+    try { new IndexedMeshBufferReader().Read(corruptMeshPath); }
+    catch (InvalidDataException) { invalidIndexRejected = true; }
+    Check("PSMB reader rejects out-of-range vertex indices", invalidIndexRejected);
+
     string preparedText = File.ReadAllText(prep.Output);
     Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
 
