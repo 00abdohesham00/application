@@ -2,7 +2,7 @@
 
 ## Mesh repair, material conversion and package preparation
 
-- Added `MeshRepairOptimizationService` with non-destructive OBJ output, Euclidean position welding, unused-position removal, degenerate triangle removal, polygon fan triangulation, local manifold face-winding propagation, positive/negative OBJ index resolution at face declaration, and before/after counts.
+- Added `MeshRepairOptimizationService` with non-destructive OBJ output, Euclidean position welding, unused-position removal, degenerate triangle removal, validated projected ear-clipping triangulation for concave polygons, local manifold face-winding propagation, positive/negative OBJ index resolution at face declaration, and before/after counts.
 - Preserves `vt` and `vn` declarations, face-corner UV/normal references, and object/group/material section directives. Original vertex declaration lines are retained for kept positions, including optional vertex fields.
 - Added configurable vertex-cluster simplification quality and Lossless / High / Balanced / Aggressive presets. Simplification is approximate and opt-in; warnings tell users to review silhouettes, seams and thin geometry.
 - Added `MeshRepairWindow` and an entry point from the Xbox 360 Compatibility Engine workspace.
@@ -24,3 +24,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a WPF **Build dependency-closed package** action and extended-selection OBJ list to the Xbox 360 Compatibility Engine workspace. It packages all selected OBJ models, its referenced MTL files and referenced texture maps, then writes a package manifest and runs structural revalidation.
 - Added regression assertions for OBJ preparation, dependency closure, source preservation, output-folder safety, out-of-root model rejection, and shared dependency deduplication.
 - This remains an asset preparation package, not an Xbox 360 executable or certified console package.
+
+
+## Part A hardening — 10 December 2026
+
+- Shared the OBJ importer's validated projected ear-clipping triangulator with the dependency-preparation pipeline; concave polygons now retain their correct filled area instead of being split with an unsafe triangle fan.
+- Added regression coverage for concave preparation output and the 256-corner face limit.
+- Added preparation input/dependency limits: 512 MiB OBJ and texture caps, 16 MiB MTL cap, four million lines, 8 MiB lines, two million vertex/UV/normal/face declarations, 256 face corners and material libraries, and 10,000 accumulated warnings.
+- Restricted MTL texture dependencies to the OBJ project root and kept the PSMB exporter material-name limit aligned with its reader.
+- Latest Windows .NET 10 CI verification: WPF build succeeded; **138 regression checks passed, 0 failed**.
