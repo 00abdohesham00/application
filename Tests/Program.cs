@@ -1670,6 +1670,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dx10VolumeReport.ArraySize == 1 &&
         dx10VolumeReport.EstimatedPayloadBytes == 120);
 
+    byte[] oversizedLegacyVolume = legacyVolume.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(oversizedLegacyVolume.AsSpan(12, 4), 4096);
+    BinaryPrimitives.WriteUInt32LittleEndian(oversizedLegacyVolume.AsSpan(16, 4), 4096);
+    BinaryPrimitives.WriteUInt32LittleEndian(oversizedLegacyVolume.AsSpan(24, 4), 5);
+    string oversizedLegacyVolumePath = Path.Combine(project, "Textures", "oversized-legacy-volume.dds");
+    File.WriteAllBytes(oversizedLegacyVolumePath, oversizedLegacyVolume);
+    bool oversizedLegacyVolumeRejected = false;
+    try { new DdsTextureInspector().Inspect(oversizedLegacyVolumePath); }
+    catch (InvalidDataException) { oversizedLegacyVolumeRejected = true; }
+    Check("DDS legacy volume inspection rejects voxel counts above its resource limit", oversizedLegacyVolumeRejected);
+
+    byte[] oversizedDx10Volume = dx10Volume.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(oversizedDx10Volume.AsSpan(12, 4), 4096);
+    BinaryPrimitives.WriteUInt32LittleEndian(oversizedDx10Volume.AsSpan(16, 4), 4096);
+    BinaryPrimitives.WriteUInt32LittleEndian(oversizedDx10Volume.AsSpan(24, 4), 5);
+    string oversizedDx10VolumePath = Path.Combine(project, "Textures", "oversized-dx10-volume.dds");
+    File.WriteAllBytes(oversizedDx10VolumePath, oversizedDx10Volume);
+    bool oversizedDx10VolumeRejected = false;
+    try { new DdsTextureInspector().Inspect(oversizedDx10VolumePath); }
+    catch (InvalidDataException) { oversizedDx10VolumeRejected = true; }
+    Check("DDS DX10 volume inspection rejects voxel counts above its resource limit", oversizedDx10VolumeRejected);
+
     byte[] invalidDx10VolumeArray = dx10Volume.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(invalidDx10VolumeArray.AsSpan(140, 4), 2);
     string invalidDx10VolumeArrayPath = Path.Combine(project, "Textures", "invalid-volume-array.dds");
