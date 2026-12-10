@@ -104,3 +104,7 @@ When a standalone `PARAM.SFO` file is already available, the game-folder analyze
 ### BC6H and BC7 support boundary
 
 DDS inspection recognizes BC6H and BC7 metadata and estimates their block payload sizes. The current CPU decoder supports BC1/2/3 and BC4/5 paths only; BC6H/BC7 decode and Xbox 360 Xenos resource conversion remain unimplemented.
+
+### Texture storage estimates
+
+The format-aware storage estimator reports per-mip linear payload sizes for RGBA8 and BC1/BC2/BC3/BC4/BC5, including block rounding for small and non-multiple-of-four dimensions. It rejects impossible mip counts. These figures are format payload estimates only, not Xenos tiled/pitched allocations or native Xbox 360 resource sizes.
