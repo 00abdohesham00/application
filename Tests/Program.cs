@@ -797,6 +797,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tinyTriangleRepair.OutputTriangles == 1 &&
         tinyTriangleRepair.DegenerateTrianglesRemoved == 0);
 
+    string uvSeamSource = Path.Combine(project, "Models", "repair-uv-seam.obj");
+    File.WriteAllText(uvSeamSource,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 0 0\nv 1 1 0\n" +
+        "vt 0 0\nvt 1 0\nvt 0 1\nvt 0.5 0\nvt 1 1\n" +
+        "f 1/1 2/2 3/3\nf 4/4 5/5 3/3\n");
+    string uvSeamOutput = Path.Combine(temp, "MeshRepair", "repair-uv-seam-output.obj");
+    MeshRepairResult uvSeamRepair = await new MeshRepairOptimizationService().RepairAsync(
+        uvSeamSource, uvSeamOutput,
+        new MeshRepairOptions(DuplicateTolerance: 0.000001, RepairFaceWinding: false));
+    string uvSeamText = File.ReadAllText(uvSeamOutput);
+    Check("Mesh repair merges duplicate positions without destroying UV seams",
+        uvSeamRepair.DuplicateVerticesMerged == 1 &&
+        uvSeamRepair.OutputVertices == 4 &&
+        uvSeamRepair.OutputTriangles == 2 &&
+        uvSeamText.Contains("f 2/4") &&
+        uvSeamText.Contains("f 1/1 2/2 3/3"));
+
     string malformedCornerSource = Path.Combine(project, "Models", "repair-malformed-corners.obj");
     File.WriteAllText(malformedCornerSource,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n" +
