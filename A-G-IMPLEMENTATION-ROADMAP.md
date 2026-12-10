@@ -434,3 +434,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Extended mesh-repair coverage to confirm the automatically derived bounding-box tolerance remains useful for models around 1e-200 and 1e200 in scale.
 - Both fixtures contain a pair of positions separated by less than the intended relative tolerance and verify exactly one merge while preserving both triangles. Windows CI verification is pending.
+
+
+## MTL option and halo semantics hardening — 11 December 2026
+
+- Tightened OBJ material-loader validation for Wavefront texture-map options: numeric vector/scalar options must have valid numeric arguments, boolean switches must use on/off, and unsupported switches are rejected rather than mistaken for texture filenames.
+- Preserved `d -halo` as a separate halo-dissolve factor instead of incorrectly overwriting the material's constant opacity.
+- Regression fixtures now live in an isolated temporary project so they do not change the file count of the supplied demo scan. Windows CI verification is pending.
