@@ -1867,7 +1867,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             datParentSymlinkRejected = ex.Message.Contains("parent directories", StringComparison.OrdinalIgnoreCase);
         }
     }
-    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException or NotSupportedException)
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
     {
         // Some Windows environments do not grant the test process symlink creation privileges.
     }
