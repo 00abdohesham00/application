@@ -695,6 +695,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Repaired OBJ parses with no invalid face references", repairedInspection.InvalidFaceCount == 0 && repairedInspection.TriangleCount == 2);
     MeshQualityResult repairedQuality = new MeshQualityAnalyzer().Analyze(repairOutput);
     Check("Mesh repair corrects inconsistent local face winding", repairedQuality.InconsistentWindingEdgeCount == 0);
+    Check("Mesh repair warns that preserved explicit normals may need regeneration",
+        repairResult.FacesReoriented > 0 &&
+        repairResult.Warnings.Any(w => w.Contains("vertex normals", StringComparison.OrdinalIgnoreCase)));
     bool overwriteBlocked = false;
     try { await new MeshRepairOptimizationService().RepairAsync(repairObj, repairObj); } catch (IOException) { overwriteBlocked = true; }
     Check("Mesh repair refuses to overwrite source", overwriteBlocked);
