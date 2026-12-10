@@ -351,6 +351,9 @@ public sealed class TtGamesGameAnalyzer
         {
             text.AppendLine($"  {Path.GetFileName(pkg.SourcePath)} — {pkg.ContentId}, entries {pkg.EntryCount:N0}, PFS images {pkg.PfsImageCount:N0}");
             text.AppendLine($"    {pkg.Assessment}");
+            text.AppendLine($"    Entry preview: {pkg.EntryPreview.Count:N0}; encrypted entries: {pkg.EncryptedEntryCount:N0}; invalid payload ranges: {pkg.InvalidEntryRangeCount:N0}");
+            foreach (Ps4PkgEntryReport entry in pkg.EntryPreview)
+                text.AppendLine($"      {entry.KnownName}: offset 0x{entry.Offset:X}, size 0x{entry.Size:X}, encrypted: {(entry.IsEncrypted ? "yes" : "no")}");
             foreach (string warning in pkg.Warnings) text.AppendLine($"    WARNING: {warning}");
         }
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
