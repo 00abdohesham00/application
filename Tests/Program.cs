@@ -133,7 +133,7 @@ try
 
 
     string excessiveLineCountObj = Path.Combine(project, "Models", "excessive-line-count.obj");
-    File.WriteAllText(excessiveLineCountObj, new string('\\n', 4_000_001));
+    File.WriteAllText(excessiveLineCountObj, new string('\n', 4_000_001));
     bool excessiveObjLinesRejected = false;
     try { new ObjMeshLoader().Load(excessiveLineCountObj); }
     catch (InvalidDataException ex) { excessiveObjLinesRejected = ex.Message.Contains("line-count", StringComparison.OrdinalIgnoreCase); }
