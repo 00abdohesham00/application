@@ -122,3 +122,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added regression coverage confirming PBR map references resolve and are not incorrectly reported as unverified MTL properties.
 - Prepared packages now include a preparation-warning log alongside JSON/HTML structural validation reports; all are included in the SHA-256 manifest.
 - Windows .NET 10 CI: WPF Release build passed with 0 warnings/errors; **166 passed, 0 failed** at f948b169.
+
+
+## 10 December 2026 — A–D continued
+
+- Added distinct non-manifold edge reporting and PS4/target engine-variant assessment for Part A.
+- Improved Part B DDS cubemap and truncated-payload diagnostics.
+- Improved Part C MTL texture option and quoted-filename parsing, with regression coverage.
+- Corrected Part D CC4 -12/-11 physical record parsing to use 16-byte records and full 64-bit offsets.
+- Verified on Windows .NET 10: WPF Release build passed; 212 regression checks passed, 0 failed (run 48625400890).
