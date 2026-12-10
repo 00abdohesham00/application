@@ -1721,8 +1721,7 @@ public partial class MainWindow : Window
             ModelDetailsText.Text =
                 $"TEXTURED MODEL\n" +
                 $"Texture: {Path.GetFileName(fullPath)}\n" +
-                $"Texture size: {report.Width} Ã— {report.Height}\n" +
-                $"Unique colors: {report.UniqueColors}\n" +
+                $"Texture size: {bitmap.PixelWidth} × {bitmap.PixelHeight}\n" +
                 "UV mapping: Applied successfully";
 
             InspectionText.Text =
