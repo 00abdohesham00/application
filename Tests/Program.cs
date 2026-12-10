@@ -132,6 +132,34 @@ try
     Check("Mesh repair rejects individual lines above its 8 MiB safety limit", oversizedRepairLineRejected);
 
 
+    string oversizedPolygonObj = Path.Combine(project, "Models", "oversized-polygon.obj");
+    var oversizedPolygonText = new System.Text.StringBuilder();
+    for (int i = 0; i < 257; i++)
+    {
+        double angle = 2.0 * Math.PI * i / 257;
+        oversizedPolygonText.Append("v ")
+            .Append(Math.Cos(angle).ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(' ')
+            .Append(Math.Sin(angle).ToString("R", System.Globalization.CultureInfo.InvariantCulture))
+            .Append(" 0\\n");
+    }
+    oversizedPolygonText.Append("f");
+    for (int i = 1; i <= 257; i++) oversizedPolygonText.Append(' ').Append(i);
+    oversizedPolygonText.Append('\\n');
+    File.WriteAllText(oversizedPolygonObj, oversizedPolygonText.ToString());
+    ObjMeshData oversizedPolygonMesh = new ObjMeshLoader().Load(oversizedPolygonObj);
+    Check("OBJ importer rejects polygons above the 256-corner triangulation safety limit",
+        oversizedPolygonMesh.Parts.Count == 0 &&
+        oversizedPolygonMesh.Warnings.Any(warning => warning.Contains("number of vertices", StringComparison.OrdinalIgnoreCase)));
+
+    MeshRepairResult oversizedPolygonRepair = new MeshRepairOptimizationService().Repair(
+        oversizedPolygonObj,
+        Path.Combine(project, "Models", "oversized-polygon.repaired.obj"),
+        new MeshRepairOptions());
+    string oversizedPolygonOutput = File.ReadAllText(oversizedPolygonRepair.OutputPath);
+    Check("Mesh repair preserves polygons above the 256-corner safety limit as comments",
+        oversizedPolygonRepair.InvalidFacesPreservedAsComments == 1 &&
+        oversizedPolygonOutput.Contains("invalid source face preserved as comment", StringComparison.OrdinalIgnoreCase));
+
     string tinyUvObj = Path.Combine(project, "Models", "tiny-generated-uv.obj");
     File.WriteAllText(tinyUvObj,
         "v 0 0 0\nv 0.000000001 0 0\nv 0 0.000000001 0\nf 1 2 3\n");
