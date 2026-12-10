@@ -3,6 +3,16 @@ using System.Text;
 
 namespace PortingStudio.Services;
 
+public sealed record Ps4PkgEntryReport(
+    uint Id,
+    string KnownName,
+    uint NameTableOffset,
+    uint Flags1,
+    uint Flags2,
+    uint Offset,
+    uint Size,
+    bool IsEncrypted);
+
 public sealed record Ps4PkgHeaderReport(
     string SourcePath,
     uint PackageType,
@@ -20,11 +30,14 @@ public sealed record Ps4PkgHeaderReport(
     ulong PfsImageSize,
     ulong DeclaredPackageSize,
     long ActualPackageSize,
+    int InvalidEntryRangeCount,
+    int EncryptedEntryCount,
+    IReadOnlyList<Ps4PkgEntryReport> EntryPreview,
     string Assessment,
     IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Bounded, read-only inspection of the public PS4 PKG header.
+/// Bounded, read-only inspection of public PS4 PKG header and entry-table metadata.
 /// It does not decrypt, extract, bypass licensing, or modify package data.
 /// </summary>
 public sealed class Ps4PkgHeaderInspector
@@ -32,6 +45,37 @@ public sealed class Ps4PkgHeaderInspector
     private const int HeaderSize = 0x5A0;
     private const uint PkgMagic = 0x7F434E54;
     private const uint MaximumEntries = 2_000_000;
+    private const int MaximumPreviewEntries = 128;
+    private const int EntrySize = 0x20;
+
+    private static readonly IReadOnlyDictionary<uint, string> KnownEntryNames =
+        new Dictionary<uint, string>
+        {
+            [0x0001] = "digests",
+            [0x0010] = "entry_keys",
+            [0x0020] = "image_key",
+            [0x0080] = "general_digests",
+            [0x0100] = "metas",
+            [0x0200] = "entry_names",
+            [0x0400] = "license.dat",
+            [0x0401] = "license.info",
+            [0x0402] = "nptitle.dat",
+            [0x0403] = "npbind.dat",
+            [0x0409] = "psreserved.dat",
+            [0x1000] = "param.sfo",
+            [0x1001] = "playgo-chunk.dat",
+            [0x1002] = "playgo-chunk.sha",
+            [0x1003] = "playgo-manifest.xml",
+            [0x1004] = "pronunciation.xml",
+            [0x1005] = "pronunciation.sig",
+            [0x1006] = "pic1.png",
+            [0x1200] = "icon0.png",
+            [0x1220] = "pic0.png",
+            [0x1240] = "snd0.at9",
+            [0x1260] = "changeinfo/changeinfo.xml",
+            [0x1280] = "icon0.dds",
+            [0x12A0] = "pic0.dds"
+        };
 
     public Ps4PkgHeaderReport Inspect(string pkgPath)
     {
@@ -72,9 +116,11 @@ public sealed class Ps4PkgHeaderInspector
         if (fileCount > MaximumEntries || entryCount > MaximumEntries)
             throw new InvalidDataException("PKG file/entry count exceeds the two-million-entry inspection limit.");
 
-        const ulong entrySize = 0x20;
-        ulong entryBytes = checked((ulong)entryCount * entrySize);
-        if (entryTableOffset > (ulong)info.Length || entryBytes > (ulong)info.Length - entryTableOffset)
+        ulong entryBytes = checked((ulong)entryCount * EntrySize);
+        bool entryTableValid =
+            entryTableOffset <= (ulong)info.Length &&
+            entryBytes <= (ulong)info.Length - entryTableOffset;
+        if (!entryTableValid)
             warnings.Add("The declared entry table extends beyond the package file.");
 
         if (bodyOffset > (ulong)info.Length || bodySize > (ulong)info.Length - Math.Min(bodyOffset, (ulong)info.Length))
@@ -90,14 +136,54 @@ public sealed class Ps4PkgHeaderInspector
         if (string.IsNullOrWhiteSpace(contentId))
             warnings.Add("The package content ID is empty or unavailable in the public header.");
 
+        var preview = new List<Ps4PkgEntryReport>(Math.Min((int)entryCount, MaximumPreviewEntries));
+        int invalidEntryRangeCount = 0;
+        int encryptedEntryCount = 0;
+
+        if (entryTableValid && entryCount > 0)
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            byte[] entry = new byte[EntrySize];
+            for (uint index = 0; index < entryCount; index++)
+            {
+                stream.Position = checked((long)(entryTableOffset + (ulong)index * EntrySize));
+                stream.ReadExactly(entry);
+
+                uint id = U32(entry, 0x00);
+                uint nameTableOffset = U32(entry, 0x04);
+                uint flags1 = U32(entry, 0x08);
+                uint flags2 = U32(entry, 0x0C);
+                uint dataOffset = U32(entry, 0x10);
+                uint dataSize = U32(entry, 0x14);
+                bool encrypted = (flags1 & 0x80000000) != 0;
+
+                if (encrypted) encryptedEntryCount++;
+                if (dataOffset > (ulong)info.Length || dataSize > (ulong)info.Length - Math.Min((ulong)dataOffset, (ulong)info.Length))
+                    invalidEntryRangeCount++;
+
+                if (preview.Count < MaximumPreviewEntries)
+                {
+                    string name = KnownEntryNames.TryGetValue(id, out string? known)
+                        ? known
+                        : $"entry-id-0x{id:X4}";
+                    preview.Add(new Ps4PkgEntryReport(
+                        id, name, nameTableOffset, flags1, flags2, dataOffset, dataSize, encrypted));
+                }
+            }
+        }
+
+        if (invalidEntryRangeCount > 0)
+            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) extend beyond the package file.");
+
         string assessment = pfsImageCount > 0
-            ? "Recognized PS4 PKG header with a declared PFS image. The PFS payload may be encrypted; this report does not unlock or extract it."
-            : "Recognized PS4 PKG header. No external PFS image is declared in the inspected header fields.";
+            ? "Recognized PS4 PKG header and bounded entry-table metadata. The PFS payload may be encrypted; this report does not unlock or extract it."
+            : "Recognized PS4 PKG header and bounded entry-table metadata. No external PFS image is declared in the inspected header fields.";
 
         return new Ps4PkgHeaderReport(
             path, packageType, fileCount, entryCount, entryTableOffset, bodyOffset, bodySize,
             contentId, drmType, contentType, contentFlags, pfsImageCount, pfsImageOffset,
-            pfsImageSize, declaredPackageSize, info.Length, assessment, warnings.AsReadOnly());
+            pfsImageSize, declaredPackageSize, info.Length, invalidEntryRangeCount,
+            encryptedEntryCount, preview.AsReadOnly(), assessment, warnings.AsReadOnly());
     }
 
     private static uint U32(byte[] data, int offset) =>
