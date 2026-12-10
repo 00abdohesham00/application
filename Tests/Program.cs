@@ -1304,11 +1304,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string malformedVectorMtl = Path.Combine(project, "Models", "material-malformed-vector.mtl");
     File.WriteAllText(malformedVectorMtl,
-        "newmtl MalformedVector\\n" +
-        "Ka 0.1 invalid 0.3\\n" +
-        "Kd 0.2 0.3 NaN\\n" +
-        "Ks 0.4 0.5\\n" +
-        "Ke 0.6 0.7 0.8\\n");
+        "newmtl MalformedVector\n" +
+        "Ka 0.1 invalid 0.3\n" +
+        "Kd 0.2 0.3 NaN\n" +
+        "Ks 0.4 0.5\n" +
+        "Ke 0.6 0.7 0.8\n");
     string malformedVectorManifest = Path.Combine(project, "material-malformed-vector.json");
     MaterialConversionResult malformedVectorConversion = new MtlMaterialConversionService().Convert(
         malformedVectorMtl, malformedVectorManifest, project);
