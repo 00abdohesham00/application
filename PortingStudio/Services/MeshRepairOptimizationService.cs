@@ -67,6 +67,7 @@ public sealed class MeshRepairOptimizationService
 
     public MeshRepairResult Repair(string sourcePath, string outputPath, MeshRepairOptions options, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         if (!File.Exists(sourcePath)) throw new FileNotFoundException("OBJ source was not found.", sourcePath);
@@ -156,6 +157,7 @@ public sealed class MeshRepairOptimizationService
         var buckets = new Dictionary<(long,long,long), List<int>>();
         for (int i = 0; i < positions.Count; i++)
         {
+            if ((i & 1023) == 0) ct.ThrowIfCancellationRequested();
             if (!valid[i]) continue;
             Point3D v = positions[i];
             var key = Bucket(v, clusterTolerance);
@@ -276,6 +278,7 @@ public sealed class MeshRepairOptimizationService
         var sb = new StringBuilder(); bool wroteVertices = false;
         for (int li=0;li<lines.Count;li++)
         {
+            if ((li & 1023) == 0) ct.ThrowIfCancellationRequested();
             string[] p=Tokens(lines[li]);
             if (p.Length>0 && p[0]=="v")
             {
@@ -358,8 +361,12 @@ public sealed class MeshRepairOptimizationService
                 }
             }
         }
+        int processedEdges = 0;
         foreach (var edge in edges)
+        {
+            if ((processedEdges++ & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
             if (edge.Value.Count != 2 || edge.Value.Sharp) { protectedVertices.Add(edge.Key.A); protectedVertices.Add(edge.Key.B); }
+        }
         return protectedVertices;
     }
 
