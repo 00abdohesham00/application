@@ -2272,6 +2272,135 @@ public partial class MainWindow : Window
     }
 
     // ============================================================
+    // TEXTURE STORAGE ESTIMATION
+    // ============================================================
+
+    private async void EstimateTextureStorage_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPath) || !Directory.Exists(_selectedPath))
+        {
+            MessageBox.Show("Choose and analyze a game folder first.", "Texture storage estimate",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (FilesGrid.SelectedItem is not FileRecord selectedFile)
+        {
+            MessageBox.Show("Select a .dds or .ppm texture in the asset table first.",
+                "Texture storage estimate", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        string extension = selectedFile.Extension ?? string.Empty;
+        if (!extension.Equals(".dds", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("The estimator currently accepts DDS and PPM textures.",
+                "Texture storage estimate", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        string root = Path.GetFullPath(_selectedPath)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) +
+            Path.DirectorySeparatorChar;
+        string fullPath = Path.GetFullPath(Path.Combine(root, selectedFile.RelativePath));
+        if (!fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Selected texture is outside the analyzed project folder.",
+                "Texture storage estimate", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            StatusText.Text = "Estimating texture storage...";
+            TextureStorageEstimateInput input;
+
+            if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
+            {
+                DdsTextureInspectionReport dds =
+                    await Task.Run(() => new DdsTextureInspector().Inspect(fullPath));
+
+                if (dds.ArraySize != 1 || dds.IsCubeMap ||
+                    string.Equals(dds.ResourceDimension, "Texture3D", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException(
+                        "This first estimator integration accepts only single-surface 2D DDS textures. Arrays, cube maps and 3D textures need separate slice/depth accounting.");
+                }
+
+                string pixelFormat = dds.PixelFormat ?? string.Empty;
+                TextureStorageFormat format;
+                if (pixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
+                    format = TextureStorageFormat.Bc1;
+                else if (pixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase))
+                    format = TextureStorageFormat.Bc2;
+                else if (pixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase))
+                    format = TextureStorageFormat.Bc3;
+                else if (pixelFormat.Contains("BC4", StringComparison.OrdinalIgnoreCase))
+                    format = TextureStorageFormat.Bc4;
+                else if (pixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase))
+                    format = TextureStorageFormat.Bc5;
+                else
+                    throw new NotSupportedException(
+                        $"The current estimator does not map DDS format '{pixelFormat}' to a supported storage format.");
+
+                input = new TextureStorageEstimateInput(
+                    Path.GetFileName(fullPath), dds.Width, dds.Height, dds.MipCount, format);
+            }
+            else
+            {
+                PpmInspectionReport ppm =
+                    await Task.Run(() => _ppmInspector.Inspect(fullPath));
+                input = new TextureStorageEstimateInput(
+                    Path.GetFileName(fullPath), ppm.Width, ppm.Height, 1,
+                    TextureStorageFormat.Rgba8);
+            }
+
+            TextureStorageEstimate estimate =
+                await Task.Run(() => new TextureStorageEstimator().Estimate(input));
+
+            List<string> lines = new()
+            {
+                "LINEAR TEXTURE STORAGE ESTIMATE",
+                $"Texture: {estimate.Name}",
+                $"Format: {estimate.Format}",
+                $"Mip levels: {estimate.Mips.Count}",
+                "",
+                "PER-MIP PAYLOAD:"
+            };
+
+            foreach (TextureMipStorageEstimate mip in estimate.Mips)
+            {
+                lines.Add($"Mip {mip.Level}: {mip.Width} × {mip.Height} — {FormatBytes(mip.LinearPayloadBytes)}");
+            }
+
+            lines.Add("");
+            lines.Add($"Total linear payload: {FormatBytes(estimate.TotalLinearPayloadBytes)}");
+            lines.Add("");
+            lines.Add("IMPORTANT LIMITATION:");
+            lines.Add(estimate.Limitation);
+            lines.Add("");
+            lines.Add("This is a format payload estimate, not an Xbox 360 allocation size or proof of target compatibility.");
+
+            TextureDetailsText.Text = string.Join(Environment.NewLine, lines);
+            TexturePreviewImage.Source = null;
+            TexturePreviewPanel.Visibility = Visibility.Visible;
+            ModelPreviewPanel.Visibility = Visibility.Collapsed;
+            MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+            InspectionText.Text =
+                $"Linear storage estimate complete: {FormatBytes(estimate.TotalLinearPayloadBytes)}. No source files were modified.";
+            StatusText.Text = "Texture storage estimate complete";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Texture storage estimate failed";
+            TextureDetailsText.Text = "Texture storage estimate failed: " + ex.Message;
+            MessageBox.Show(ex.Message, "Texture storage estimate",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    // ============================================================
     // MESH STATISTICS FEATURE
     // ============================================================
 
