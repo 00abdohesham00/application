@@ -69,6 +69,8 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) != true)
             return;
 
+        bool outputCreated = false;
+
         try
         {
             StatusText.Text = "Exporting indexed mesh buffer...";
@@ -80,6 +82,20 @@ public partial class MainWindow
                     sourcePath,
                     dialog.FileName));
 
+            outputCreated = true;
+            StatusText.Text = "Verifying exported mesh buffer...";
+
+            IndexedMeshBufferDocument verified = await Task.Run(
+                () => new IndexedMeshBufferReader().Read(result.OutputPath));
+
+            if (verified.Submeshes.Count != result.PartsWritten ||
+                verified.VertexCount != result.VertexCount ||
+                verified.TriangleCount != result.TriangleCount)
+            {
+                throw new InvalidDataException(
+                    "The exported PSMB file could be read, but its geometry counts do not match the export result.");
+            }
+
             string summary =
                 "PSMB EXPORT COMPLETE\n" +
                 $"Source: {Path.GetFileName(sourcePath)}\n" +
@@ -89,6 +105,8 @@ public partial class MainWindow
                 $"Triangles: {result.TriangleCount:N0}\n" +
                 $"Indices: {result.IndexCount:N0}\n" +
                 "Index format: unsigned 16-bit\n" +
+                "Index format: unsigned 16-bit\n" +
+                "Read-back validation: PASSED\n" +
                 "Coordinate conversion: none (source coordinates preserved)\n\n" +
                 "This is an engine-neutral intermediate mesh format, not a native Xbox 360/Xenos asset.";
 
@@ -111,11 +129,19 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            StatusText.Text = "Indexed mesh export failed";
-            FooterText.Text = "The source OBJ was not modified.";
+            StatusText.Text = outputCreated
+                ? "PSMB export created; verification failed"
+                : "Indexed mesh export failed";
+            FooterText.Text = outputCreated
+                ? "A PSMB file was created, but read-back validation failed. The file was kept for inspection. The source OBJ was not modified."
+                : "The source OBJ was not modified.";
+
+            string errorMessage = outputCreated
+                ? $"The PSMB file was created at:\n{dialog.FileName}\n\nHowever, read-back validation failed:\n{ex.Message}\n\nThe file was kept for inspection."
+                : ex.Message;
 
             MessageBox.Show(
-                ex.Message,
+                errorMessage,
                 "PSMB export error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
