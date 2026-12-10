@@ -718,6 +718,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         precisionRepair.DegenerateTrianglesRemoved == 0 &&
         precisionRepairInspection.TriangleCount == 1);
 
+    string tinyTriangleSource = Path.Combine(project, "Models", "repair-tiny-triangle.obj");
+    File.WriteAllText(tinyTriangleSource,
+        "v 0 0 0\nv 0.000001 0 0\nv 0 0.000001 0\nf 1 2 3\n");
+    string tinyTriangleOutput = Path.Combine(temp, "MeshRepair", "repair-tiny-triangle-output.obj");
+    MeshRepairResult tinyTriangleRepair = await new MeshRepairOptimizationService().RepairAsync(
+        tinyTriangleSource, tinyTriangleOutput,
+        new MeshRepairOptions(DuplicateTolerance: 0, RepairFaceWinding: false));
+    Check("Mesh repair keeps valid tiny triangles instead of applying a fixed world-unit area cutoff",
+        tinyTriangleRepair.OutputTriangles == 1 &&
+        tinyTriangleRepair.DegenerateTrianglesRemoved == 0);
+
 
     string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
     MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
