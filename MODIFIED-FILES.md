@@ -123,3 +123,11 @@ All other application source files and demo assets from the supplied Advanced ar
 - `Tests/Program.cs` — synthetic PKG, BC decoder and DDS-to-PNG regression fixtures.
 - `README.md`, `A-G-IMPLEMENTATION-ROADMAP.md` — updated supported formats, limitations, research gates and CI status.
 - Windows .NET 10 CI verified at `f66488d5`: WPF Release build succeeded with 0 warnings and 0 errors; 268 regression checks passed, 0 failed (run [48644606842](https://github.com/00abdohesham00/application/actions/runs/48644606842)).
+
+
+## BC4/BC5 decode and conversion expansion — 10 December 2026
+
+- Added `PortingStudio/Services/DdsBc45Decoder.cs` for conventional BC4/BC5 UNORM and DXGI SNORM top-mip decode.
+- Updated `DdsTextureInspector.cs` to preserve signedness in format labels.
+- Updated selected-texture preview and `TextureConversionService.cs` for BC4/BC5 PNG export.
+- Added ATI1/ATI2 and DXGI BC4_SNORM/BC5_SNORM synthetic fixtures for channel decode and PNG round-trip checks.
