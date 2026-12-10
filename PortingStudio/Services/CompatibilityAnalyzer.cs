@@ -50,6 +50,7 @@ public sealed class CompatibilityAnalyzer
     private readonly ObjModelInspector _objInspector = new();
     private readonly MeshQualityAnalyzer _meshQualityAnalyzer = new();
     private readonly PpmTextureInspector _ppmInspector = new();
+    private readonly DdsTextureInspector _ddsInspector = new();
 
     public CompatibilityReport Analyze(
         ScanReport scanReport,
@@ -882,6 +883,54 @@ public sealed class CompatibilityAnalyzer
 
             if (!item.Record.Extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase))
             {
+                if (item.Record.Extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        DdsTextureInspectionReport dds = _ddsInspector.Inspect(item.FullPath);
+                        if (dds.EstimatedPayloadBytes >= 0)
+                            totalMipBytes = checked(totalMipBytes + dds.EstimatedPayloadBytes);
+
+                        report.Assets.Add(new AssetValidationResult
+                        {
+                            Asset = item.Record.RelativePath,
+                            AssetType = "DDS texture",
+                            StructuralStatus = dds.Warnings.Count == 0 ? "Metadata inspected" : "Metadata inspected with warnings",
+                            PlatformStatus = "Unverified",
+                            SizeBytes = item.Record.SizeBytes,
+                            Width = dds.Width,
+                            Height = dds.Height,
+                            EstimatedMipChainBytes = dds.EstimatedPayloadBytes >= 0 ? dds.EstimatedPayloadBytes : null,
+                            Notes =
+                            [
+                                $"Pixel format: {dds.PixelFormat}; mip levels: {dds.MipCount}; array size: {dds.ArraySize}; cube map: {dds.IsCubeMap}.",
+                                dds.CompatibilityAssessment,
+                                .. dds.Warnings
+                            ]
+                        });
+
+                        foreach (string warning in dds.Warnings)
+                            Add(report, "Warning", "DDS metadata warning", item.Record.RelativePath,
+                                warning, "Check the DDS header and confirm the texture payload is complete.");
+
+                        if (dds.Width > profile.RecommendedMaxTextureDimension ||
+                            dds.Height > profile.RecommendedMaxTextureDimension)
+                            Add(report, Severity(profile, "TextureDimensionExceeded", "Warning"),
+                                "Texture dimension recommendation exceeded", item.Record.RelativePath,
+                                $"{dds.Width} × {dds.Height} exceeds the profile recommendation of {profile.RecommendedMaxTextureDimension}.",
+                                "Review texture resizing and target-runtime constraints; this profile value is not an official hardware limit.");
+
+                        continue;
+                    }
+                    catch (Exception ex) when (
+                        ex is IOException or UnauthorizedAccessException or NotSupportedException or
+                        ArgumentException or FormatException or InvalidOperationException or OverflowException)
+                    {
+                        Add(report, "Warning", "DDS texture inspection failed", item.Record.RelativePath,
+                            ex.Message, "Check the DDS header and file integrity.");
+                    }
+                }
+
                 if (RasterExtensions.Contains(item.Record.Extension))
                 {
                     try
