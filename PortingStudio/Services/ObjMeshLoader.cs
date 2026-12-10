@@ -167,11 +167,10 @@ public sealed class ObjMeshLoader
                         break;
                     }
 
-                    // Wavefront OBJ permits an optional homogeneous weight
-                    // in the exact four-component form: v x y z w. Normalize it
-                    // to Cartesian coordinates; extended vertex-color forms
-                    // contain additional components and keep their xyz values.
-                    if (parts.Length == 5)
+                    // Wavefront OBJ permits v x y z w and implementations may
+                    // append RGB vertex colors after the weight. Plain RGB(A)
+                    // extensions without a weight keep their xyz coordinates.
+                    if (parts.Length is 5 or 8)
                     {
                         if (!TryNumber(parts[4], out double weight) || weight == 0)
                         {
