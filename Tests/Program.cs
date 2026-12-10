@@ -1191,6 +1191,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verification detects unlisted files",
         !extraFilePackage.IsValid && extraFilePackage.Issues.Any(i => i.Contains("Unexpected package file", StringComparison.Ordinal)));
     File.Delete(Path.Combine(packageFolder, "unexpected.bin"));
+    string unsafeManifestText = packageManifestText.Replace(
+        "\\"RelativePath\\": \\"model.obj\\"",
+        "\\"RelativePath\\": \\"../escape.obj\\"",
+        StringComparison.Ordinal);
+    File.WriteAllText(packageManifestPath, unsafeManifestText);
+    PreparedPackageVerificationResult unsafePackageManifest = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification rejects path traversal entries",
+        !unsafePackageManifest.IsValid && unsafePackageManifest.Issues.Any(i => i.Contains("Unsafe manifest path", StringComparison.Ordinal)));
+    File.WriteAllText(packageManifestPath, "{");
+    PreparedPackageVerificationResult malformedPackageManifest = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification reports malformed manifest JSON",
+        !malformedPackageManifest.IsValid && malformedPackageManifest.Issues.Any(i => i.Contains("Manifest could not be read", StringComparison.Ordinal)));
+    File.WriteAllText(packageManifestPath, packageManifestText);
     bool packageOverwriteBlocked = false;
     try { new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name); } catch (IOException) { packageOverwriteBlocked = true; }
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
