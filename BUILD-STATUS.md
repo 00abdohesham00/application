@@ -106,7 +106,7 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Added a source/target profile comparison for known TT Games releases.
 - The LEGO Batman 3 comparison explicitly flags PS4 Cinema DX11 → Xbox 360 Cinema DX9 as an engine-family mismatch; the assessment warns that matching game identity does not prove binary asset compatibility.
 - Unknown profile IDs are rejected rather than silently falling back to a guessed game.
-- Regression checks cover the Batman 3 mismatch and invalid profile IDs. Windows .NET 10 CI is pending for this increment.
+- Regression checks cover the Batman 3 mismatch and invalid profile IDs. Windows .NET 10 CI passed: WPF Release build and regression harness succeeded at `aee1eac3` (run [48623626072](https://github.com/00abdohesham00/application/actions/runs/48623626072)).
 - Research basis: [TTModding engine variant matrix](https://ttmodding.com/engine.html). It lists LEGO Batman 3 under both Cinema DX9 (Xbox 360) and Cinema DX11 (PS4).
 
 
@@ -122,4 +122,11 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 
 - Mesh quality analysis now counts non-manifold edges separately from inconsistent winding. An edge shared by more than two faces is reported as a distinct topology finding rather than silently excluded.
 - Compatibility analysis records per-asset and aggregate non-manifold counts and emits an actionable warning. It does not automatically alter geometry; some intentional intersections may need manual review.
-- Added regression checks for a three-face shared edge and report integration. Windows .NET 10 CI is pending.
+- Added regression checks for a three-face shared edge and report integration. Windows .NET 10 CI passed: WPF Release build succeeded and **208 regression checks passed, 0 failed** at `aee1eac3` (run [48623626072](https://github.com/00abdohesham00/application/actions/runs/48623626072)).
+
+
+## Verification of current A/D increments — 10 December 2026
+
+- CC4 -12/-11 16-byte layout and full 64-bit byte offsets passed regression CI. The full-width offset fixture was verified at run [48623441888](https://github.com/00abdohesham00/application/actions/runs/48623441888).
+- The combined latest Part A topology and TT Games profile checks passed at run [48623626072](https://github.com/00abdohesham00/application/actions/runs/48623626072): WPF Release build succeeded; **208 passed, 0 failed**.
+- External tooling notes are documentation-only and make no claim that third-party PC/other-title extractors work on the PS4 Batman 3 build.
