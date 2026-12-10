@@ -3,6 +3,7 @@ namespace PortingStudio.Services;
 public enum TextureStorageFormat
 {
     Rgba8,
+    Rgb8,
     Bc1,
     Bc2,
     Bc3,
@@ -59,6 +60,7 @@ public sealed class TextureStorageEstimator
         (int blockWidth, int blockHeight, int bytesPerBlock) = input.Format switch
         {
             TextureStorageFormat.Rgba8 => (1, 1, 4),
+            TextureStorageFormat.Rgb8 => (1, 1, 3),
             TextureStorageFormat.Bc1 or TextureStorageFormat.Bc4 => (4, 4, 8),
             TextureStorageFormat.Bc2 or TextureStorageFormat.Bc3 or TextureStorageFormat.Bc5 => (4, 4, 16),
             _ => throw new NotSupportedException($"Texture format {input.Format} is not supported.")
