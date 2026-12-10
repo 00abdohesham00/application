@@ -402,3 +402,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - Mesh repair now uses the same Cartesian interpretation of `v x y z w` records as the importer when computing bounds, clustering and face geometry.
 - The repaired OBJ preserves its original weighted source vertex records; the importer resolves those weights on read-back.
 - Added a repair/read-back regression fixture for a weighted mesh. Windows CI verification is pending.
+
+
+## Homogeneous OBJ topology consistency — 10 December 2026
+
+- Topology source scans now normalize finite non-zero homogeneous weights exactly like the OBJ loader and mesh-repair analysis.
+- Face-index accounting also excludes malformed homogeneous declarations consistently, and zero-length edge checks compare Cartesian positions.
+- Added a weighted-versus-Cartesian coincident-edge regression fixture. Windows CI verification is pending.
