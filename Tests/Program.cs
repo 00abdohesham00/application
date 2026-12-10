@@ -654,6 +654,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Indexed mesh exporter partitions material meshes to configured 16-bit vertex limit",
         partitionedExport.PartsWritten == 2 && partitionedExport.TriangleCount == 2 &&
         partitionedExport.IndexCount == 6 && partitionDataValid);
+
+    string indexLimitedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-index-limited.psmb");
+    IndexedMeshExportResult indexLimitedExport = new IndexedMeshBufferExporter().Export(
+        obj, indexLimitedMeshPath,
+        options: new IndexedMeshExportOptions(MaxIndicesPerSubmesh: 3));
+    IndexedMeshBufferDocument indexLimitedDocument = new IndexedMeshBufferReader().Read(indexLimitedMeshPath);
+    Check("Indexed mesh exporter partitions submeshes at the reader's index-count limit",
+        indexLimitedExport.PartsWritten == 2 &&
+        indexLimitedDocument.Submeshes.Count == 2 &&
+        indexLimitedDocument.Submeshes.All(part => part.Indices.Count == 3));
+
     bool invalidPartitionLimitRejected = false;
     try
     {
@@ -664,6 +675,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (ArgumentOutOfRangeException) { invalidPartitionLimitRejected = true; }
     Check("Indexed mesh exporter rejects partition limits too small for a triangle",
         invalidPartitionLimitRejected);
+    bool invalidIndexPartitionLimitRejected = false;
+    try
+    {
+        new IndexedMeshBufferExporter().Export(
+            obj, Path.Combine(temp, "IndexedMesh", "invalid-index-limit.psmb"),
+            options: new IndexedMeshExportOptions(MaxIndicesPerSubmesh: 4));
+    }
+    catch (ArgumentOutOfRangeException) { invalidIndexPartitionLimitRejected = true; }
+    Check("Indexed mesh exporter rejects index partition limits that split a triangle",
+        invalidIndexPartitionLimitRejected);
     IndexedMeshBufferDocument readBack = new IndexedMeshBufferReader().Read(indexedMeshPath);
     Check("PSMB reader round-trips exported material, vertices, indices and counts",
         readBack.Version == 1 && readBack.Submeshes.Count == 1 &&
