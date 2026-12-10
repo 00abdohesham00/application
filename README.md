@@ -13,6 +13,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `Tests/` — custom console regression runner; execute it directly with `dotnet run`, not `dotnet test` alone.
 - `DemoAssets/PortingStudioDemoGame/` — supplied small OBJ/MTL/PPM test project.
 - `REQUIREMENTS-COVERAGE.md` — comparison against the original development assignment/SRS.
+- `A-G-IMPLEMENTATION-ROADMAP.md` — cross-workstream implementation gates and status for Parts A through G.
 - `MODIFIED-FILES.md` — exact new/modified file inventory.
 
 ## New mesh repair workflow
