@@ -94,6 +94,8 @@ public sealed class DdsTextureInspector
             if (dimension is not (2 or 3))
                 throw new NotSupportedException("DDS DX10 3D or unknown resource dimensions are not estimated; only 1D/2D resources are supported.");
             resourceDimension = dimension == 2 ? "Texture1D" : "Texture2D";
+            if (dimension == 2 && height != 1)
+                throw new InvalidDataException("DDS DX10 1D textures must declare a height of one.");
             isCubeMap = (miscFlag & 0x4) != 0;
             if (isCubeMap && dimension != 3)
                 throw new InvalidDataException("DDS cube-map flag requires a 2D resource.");
