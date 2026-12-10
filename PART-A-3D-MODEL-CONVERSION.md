@@ -78,3 +78,5 @@ The OBJ loader accepts finite, non-zero triangles without a fixed world-unit nor
 Explicit source normals are normalized with component scaling rather than a direct vector-length calculation, preventing overflow for extremely large finite normals and underflow for extremely small non-zero normals.
 
 The PSMB reader verifies that each declared vertex/index payload fits in the remaining file before allocating its arrays, so truncated headers cannot force large avoidable allocations.
+
+The repair parser now applies bounded input handling before processing: OBJ files above 512 MiB, lines above 8 MiB, more than four million lines, or vertex/UV/normal/face declarations beyond the configured safety caps are rejected with an explanatory error. The desktop repair workflow uses the model-relative default duplicate tolerance rather than forcing a fixed world-space threshold.
