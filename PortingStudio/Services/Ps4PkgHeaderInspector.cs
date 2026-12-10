@@ -29,7 +29,7 @@ public sealed record Ps4PkgHeaderReport(
 /// </summary>
 public sealed class Ps4PkgHeaderInspector
 {
-    private const int HeaderSize = 0x1000;
+    private const int HeaderSize = 0x5A0;
     private const uint PkgMagic = 0x7F434E54;
     private const uint MaximumEntries = 2_000_000;
 
@@ -43,7 +43,7 @@ public sealed class Ps4PkgHeaderInspector
         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("Refusing to inspect a symbolic link or reparse-point package.");
         if (info.Length < HeaderSize)
-            throw new InvalidDataException("PS4 PKG is shorter than the 0x1000-byte public header.");
+            throw new InvalidDataException("PS4 PKG is shorter than the documented 0x5A0-byte public header.");
 
         byte[] header = new byte[HeaderSize];
         using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
