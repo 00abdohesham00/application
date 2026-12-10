@@ -89,3 +89,13 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Compatibility analysis now recognizes MTL optical/PBR properties and checks specular-exponent, roughness and metallic texture references consistently with the material exporter.
 - Added a regression fixture for MTL PBR map conversion and compatibility dependency analysis.
 - Windows .NET 10 CI: Release build passed with 0 warnings/errors; **166 passed, 0 failed** at `f948b169`.
+
+
+## Material-analysis integration — verified 10 December 2026
+
+- The prepared-package workflow now converts discovered MTL libraries to engine-neutral JSON material manifests.
+- It runs the material shader-feature analyzer and writes `Xbox360-Preparation/Materials/shader-feature-analysis.json`.
+- The WPF package summary reports library/material counts, identified features, unresolved findings and conversion warnings.
+- Windows .NET 10 CI: WPF Release build and regression harness **passed** at `ce7a59a8` (run [48620349480](https://github.com/00abdohesham00/application/actions/runs/48620349480)).
+- A subsequent refinement includes package, material-conversion and shader-analysis findings in the detailed warning log; that refinement is awaiting its own CI result.
+- This is engine-neutral analysis only; Xbox 360 shader compilation and native material resources remain unimplemented.
