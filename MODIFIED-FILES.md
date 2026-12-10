@@ -168,3 +168,5 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/MeshTopologyAnalyzer.cs` — count disconnected triangle components and report multi-island topology.
 - Modified `PortingStudio/MainWindow.MeshTopology.cs` — display component count in the UI, TXT report and CSV export.
 - Modified `Tests/Program.cs` — add a synthetic two-component mesh regression fixture.
+
+- Verified Windows CI run `48652555807`: WPF Release build succeeded; **297 regression checks passed, 0 failed** after connected-component diagnostics.
