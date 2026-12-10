@@ -102,3 +102,11 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - The public NTT-Dat-Exporter documents CC4/legacy DAT support and DFLT, ZLIB, LZMA, LZ2K and ZIPX decoding, but its README states that extraction was tested with LEGO City Undercover DX11 and remains work in progress. It is a useful cross-check, not proof of LEGO Batman 3 PS4 support: https://github.com/Divengerss/NTT-Dat-Exporter.
 - TTGames Workshop lists PC LEGO Batman 3 character/model and cutscene tooling, but those PC workflows are not evidence that PS4 DX11 assets can be imported or converted directly: https://github.com/Loomirr/TTGames-Workshop.
 - The public QuickBMS script remains the current reference for CC4 field-order/record-size hypotheses. Our inspector remains read-only and synthetic fixtures must not be mistaken for real-title validation.
+
+
+## Part B — legacy DDS cube-map accounting
+
+- The DDS inspector now recognizes legacy cube-map flags in caps2, counts the declared face bits, and multiplies the full mip-chain estimate by the actual face count.
+- Complete six-face and partial one-face synthetic fixtures validate the estimates; partial cube maps receive a warning.
+- Windows .NET 10 CI passed at `0f8410ec`: WPF Release build succeeded; 210 regression checks passed, 0 failed (run https://github.com/00abdohesham00/application/actions/runs/48624141163).
+- This remains metadata/payload estimation only; no texture decode, Xbox 360 Xenos swizzle or endian conversion is implemented.
