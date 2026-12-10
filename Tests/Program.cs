@@ -559,6 +559,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     try { new IndexedMeshBufferExporter().Export(obj, indexedMeshPath); } catch (IOException) { indexedOverwriteBlocked = true; }
     Check("Indexed mesh exporter refuses to overwrite an existing output", indexedOverwriteBlocked);
 
+    string longMaterialName = new string('M', 1_025);
+    string longMaterialObj = Path.Combine(project, "Models", "long-material-name.obj");
+    File.WriteAllText(longMaterialObj, File.ReadAllText(obj).Replace("usemtl Demo", "usemtl " + longMaterialName));
+    bool longMaterialNameRejected = false;
+    try
+    {
+        new IndexedMeshBufferExporter().Export(
+            longMaterialObj,
+            Path.Combine(temp, "IndexedMesh", "long-material-name.psmb"));
+    }
+    catch (InvalidDataException ex)
+    {
+        longMaterialNameRejected = ex.Message.Contains("material name", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("Indexed mesh exporter rejects material names that exceed the PSMB reader limit",
+        longMaterialNameRejected);
+
+
     string partitionedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-partitioned.psmb");
     IndexedMeshExportResult partitionedExport = new IndexedMeshBufferExporter().Export(
         obj, partitionedMeshPath, options: new IndexedMeshExportOptions(MaxVerticesPerSubmesh: 3));
