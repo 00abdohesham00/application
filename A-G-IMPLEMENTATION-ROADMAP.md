@@ -305,3 +305,5 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Added explicit regression checks that BC6H and BC7 remain recognized by DDS metadata inspection but are rejected by the BC4/BC5 decoder with a clear unsupported-format result.
 - Metadata recognition and payload-size estimation are not texture decoding or Xbox 360 conversion.
+
+- **B — Texture storage planning:** added format-aware per-mip linear payload estimates for RGBA8 and BC1–BC5. BC block rounding is applied independently at each mip; impossible mip counts are rejected. This deliberately does not claim Xenos tiling, pitch alignment, endian conversion, packed-mip placement or native resource creation.
