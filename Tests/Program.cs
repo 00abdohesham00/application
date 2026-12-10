@@ -1309,27 +1309,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games inventory summary clearly disclaims archive parsing and platform compatibility",
         TtGamesGameAnalyzer.BuildSummary(ttReport).Contains("does not parse/decrypt archives", StringComparison.Ordinal));
 
-    byte[] cc4Header = new byte[44];
+    byte[] cc4Header = new byte[60];
     BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(0, 4), 44);
     ".CC4"u8.CopyTo(cc4Header.AsSpan(4, 4));
     "0TAD"u8.CopyTo(cc4Header.AsSpan(8, 4));
     BinaryPrimitives.WriteInt32BigEndian(cc4Header.AsSpan(12, 4), -8);
     BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(16, 4), 2);
-    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(20, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(20, 4), 1);
     BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(24, 4), 0);
     BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(28, 4), 0);
     BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(32, 4), 0);
     BinaryPrimitives.WriteInt32BigEndian(cc4Header.AsSpan(36, 4), -8);
-    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(40, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(40, 4), 1);
     string cc4HdrPath = Path.Combine(ttGameFixture, "GAME.hdr");
     byte[] hdrBytes = new byte[4 + cc4Header.Length];
     cc4Header.CopyTo(hdrBytes, 4);
     File.WriteAllBytes(cc4HdrPath, hdrBytes);
     TtGamesDatHeaderReport cc4Report = new TtGamesDatHeaderInspector().Inspect(
         Path.Combine(ttGameFixture, "GAME.DAT"), cc4HdrPath);
-    Check("TT Games DAT inspector recognizes bounded CC4/0TAD HDR metadata",
+    Check("TT Games DAT inspector recognizes CC4/0TAD and validates 16-byte physical records",
         cc4Report.Format == "CC4/0TAD" && cc4Report.IsSeparateHeader &&
-        cc4Report.FormatVersion == 2 && cc4Report.FileCount == 0 &&
+        cc4Report.FormatVersion == 2 && cc4Report.FileCount == 1 &&
         cc4Report.Assessment.Contains("bounds verified", StringComparison.OrdinalIgnoreCase));
 
     byte[] brokenHdr = hdrBytes.ToArray();
