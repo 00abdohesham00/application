@@ -85,3 +85,5 @@ Both the importer and repair parser cap a single polygon at 256 corners before t
 
 
 The dependency-preparation pipeline applies its own matching OBJ resource caps before rewriting or staging files: 512 MiB maximum OBJ size, 8 MiB maximum line length, four million lines, two million declarations per vertex/UV/normal/face category, 256 corners per face, and 256 material-library references. Warning accumulation is capped at 10,000 entries. MTL files are limited to 16 MiB before they are read or staged, and individual copied texture dependencies are limited to 512 MiB. These checks also protect the multi-model prepared-package workflow, which calls this preparation service for each selected model.
+
+The dependency-preparation service now calls the same projected ear-clipping triangulator as the OBJ importer. It preserves each triangulated corner's original vertex/UV/normal token, including negative-index notation, and skips invalid or self-intersecting faces as comments rather than applying an unsafe triangle fan. A regression test prepares a concave C-shaped polygon and checks that the output still covers the correct area without filling the notch.
