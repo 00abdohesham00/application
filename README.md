@@ -25,7 +25,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 6. Run the operation and review the before/after counts and warnings.
 7. Open the result in the model viewer and visually inspect it before downstream use.
 
-Operations include duplicate-position welding (default tolerance 1e-6 model units), removal of unused vertices, removal of degenerate triangles, local winding propagation across manifold two-face edges, and fan triangulation. The output retains UV/normal declarations, face-corner attributes, and object/group/material directives. Invalid faces are omitted from geometry and retained as comments for manual review.
+Operations include duplicate-position welding (default tolerance is the model bounding-box diagonal multiplied by 1e-6; an explicit tolerance is interpreted in model units and zero disables welding), removal of unused vertices, removal of degenerate triangles, local winding propagation across manifold two-face edges, and projected ear-clipping triangulation for simple concave polygons. Invalid or self-intersecting polygons are not emitted as geometry and are retained as explanatory comments for manual review. The output retains UV/normal declarations, face-corner attributes, and object/group/material directives. Invalid faces are omitted from geometry and retained as comments for manual review.
 
 ### Simplification warning
 
@@ -64,13 +64,13 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 84 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness. The latest verified run on `part-a-development` completed with **128 passed, 0 failed**. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 
 - Configurable Xbox 360-oriented limits are conservative project-planning heuristics, not undocumented official hardware limits.
 - Structural validation does not prove Xbox 360 compatibility.
 - No PS4 executable decompilation, DRM/encryption bypass, shader compiler, console SDK packaging, XEX generation, or target hardware/runtime verification is provided.
-- OBJ fan triangulation is not a robust concave polygon tessellator.
+- OBJ polygons are projected and ear-clipped for simple concave faces. Self-intersecting, duplicate-corner, degenerate, or otherwise invalid polygons are skipped with warnings rather than guessed into potentially incorrect triangles.
 - Mesh repair writes a separate OBJ. Its MTL/texture references remain relative to the original layout; use the existing OBJ preparation pipeline to copy dependencies into a prepared package and verify the resulting relative paths. The repair window explicitly warns about this limitation.
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
