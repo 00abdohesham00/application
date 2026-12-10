@@ -256,7 +256,7 @@ These are implementation estimates, not measured percentages of a playable port.
 - The existing batch workflow now includes `.dds` in its file picker; PNG output is decoded again and dimension-checked using the existing read-back validation.
 - Added regression fixtures that build synthetic DXT1, DXT3 and DXT5 files, convert each to PNG and assert successful output/read-back dimensions.
 - DDS arrays, cube maps, volume textures, BC4/BC5/BC6H/BC7 and Xenos-native tiling/endian layouts remain unsupported by this export path. Only the top mip is exported.
-- Initial CI run 542 caught a C# local-variable name collision in the new DDS branch (the WPF project did not build). Renamed the DDS-specific dimensions and pushed the fix; corrected build and conversion regression run 545 is pending.
+- Initial CI run 542 caught a C# local-variable name collision in the new DDS branch. Renamed the DDS-specific dimensions; corrected Windows .NET 10 CI run 545 passed with **268 regression checks, 0 failures**, WPF build succeeded with **0 warnings and 0 errors** at commit `f66488d5` (run [48644606842](https://github.com/00abdohesham00/application/actions/runs/48644606842)).
 
 
 ## Xenos texture layout research gate — 10 December 2026
