@@ -140,11 +140,11 @@ try
         oversizedPolygonText.Append("v ")
             .Append(Math.Cos(angle).ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(' ')
             .Append(Math.Sin(angle).ToString("R", System.Globalization.CultureInfo.InvariantCulture))
-            .Append(" 0\\n");
+            .Append(" 0\n");
     }
     oversizedPolygonText.Append("f");
     for (int i = 1; i <= 257; i++) oversizedPolygonText.Append(' ').Append(i);
-    oversizedPolygonText.Append('\\n');
+    oversizedPolygonText.Append('\n');
     File.WriteAllText(oversizedPolygonObj, oversizedPolygonText.ToString());
     ObjMeshData oversizedPolygonMesh = new ObjMeshLoader().Load(oversizedPolygonObj);
     Check("OBJ importer rejects polygons above the 256-corner triangulation safety limit",
