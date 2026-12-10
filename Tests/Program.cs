@@ -1300,11 +1300,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string incompleteTurbulenceMtl = Path.Combine(project, "Models", "material-incomplete-turbulence.mtl");
     File.WriteAllText(incompleteTurbulenceMtl,
         "newmtl IncompleteTurbulence\n" +
-        "map_Kd -t 0.1 0.2 \"../Textures/tiny # diffuse.ppm\"\n");
+        "map_Kd -t NaN \"../Textures/tiny # diffuse.ppm\"\n");
     string incompleteTurbulenceManifest = Path.Combine(project, "material-incomplete-turbulence.json");
     MaterialConversionResult incompleteTurbulenceConversion = new MtlMaterialConversionService().Convert(
         incompleteTurbulenceMtl, incompleteTurbulenceManifest, project);
-    Check("MTL texture parser rejects incomplete three-component -t turbulence options rather than misreading the filename",
+    Check("MTL texture parser rejects non-finite -t turbulence values rather than misreading the filename",
         incompleteTurbulenceConversion.TextureReferences == 0 &&
         incompleteTurbulenceConversion.Warnings.Any(w => w.Contains("empty texture reference", StringComparison.OrdinalIgnoreCase)));
 
