@@ -58,14 +58,18 @@ public sealed class DdsTextureInspector
         uint pixelFlags = ReadUInt32(header, 80);
         uint fourCc = ReadUInt32(header, 84);
         uint rgbBits = ReadUInt32(header, 88);
-        uint declaredMipCount = ReadUInt32(header, 28);\n        if (declaredMipCount > 32)\n            throw new InvalidDataException("DDS mip count exceeds the 32-level inspection limit.");\n        int mipCount = Math.Max(1, checked((int)declaredMipCount));
+        uint declaredMipCount = ReadUInt32(header, 28);
+        if (declaredMipCount > 32)
+            throw new InvalidDataException("DDS mip count exceeds the 32-level inspection limit.");
+        int mipCount = Math.Max(1, checked((int)declaredMipCount));
         bool dx10 = (pixelFlags & 0x4) != 0 && fourCc == FourCc("DX10");
         string format;
         bool compressed;
         int blockBytes = 0;
         int bytesPerPixel = 0;
         long dataOffset = LegacyHeaderLength;
-        bool hasDx10 = dx10;\n        int arraySize = 1;
+        bool hasDx10 = dx10;
+        int arraySize = 1;
 
         if (dx10)
         {
@@ -74,9 +78,10 @@ public sealed class DdsTextureInspector
             Span<byte> dx10Header = stackalloc byte[Dx10HeaderLength];
             stream.ReadExactly(dx10Header);
             uint dxgi = ReadUInt32(dx10Header, 0);
-            uint arraySize = ReadUInt32(dx10Header, 12);
-            if (arraySize == 0 || arraySize > 2048)
+            uint declaredArraySize = ReadUInt32(dx10Header, 12);
+            if (declaredArraySize == 0 || declaredArraySize > 2048)
                 throw new InvalidDataException("DDS DX10 array size is invalid or exceeds the inspection limit.");
+            arraySize = checked((int)declaredArraySize);
             (format, compressed, blockBytes, bytesPerPixel) = MapDxgiFormat(dxgi);
             dataOffset += Dx10HeaderLength;
         }
@@ -91,7 +96,9 @@ public sealed class DdsTextureInspector
                 ? EstimateLinearPayload(width, height, mipCount, bytesPerPixel)
                 : -1;
 
-        if (payload >= 0) payload = checked(payload * arraySize);\n\n        var warnings = new List<string>();
+        if (payload >= 0) payload = checked(payload * arraySize);
+
+        var warnings = new List<string>();
         if (payload < 0)
             warnings.Add("Pixel format is not recognized by this inspector; payload size is unknown.");
         else if (payload > stream.Length - dataOffset)
