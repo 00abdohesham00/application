@@ -2322,6 +2322,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         alphaMapOnlyReport.MaterialsWithTransparency == 1 &&
         alphaMapOnlyReport.Features.Any(feature => feature.Feature == "Transparency/alpha test"));
 
+    var pbrMapOnlyFixture = new ConvertedMaterialDescription(
+        "PbrMapOnly", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
+        new[] { new MaterialTextureReference("map_ORM", "surface_orm.png", true, "surface_orm.png") },
+        Array.Empty<string>());
+    MaterialShaderAnalysisReport pbrMapOnlyReport =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { pbrMapOnlyFixture });
+    Check("Material shader analysis counts PBR-map-only materials in its summary",
+        pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
+        pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
+
     Check("Material shader analysis reports missing textures and unsupported shader properties",
         shaderReport.BlockingUnknowns.Count == 2 &&
         shaderReport.BlockingUnknowns.Any(x => x.Contains("suit_roughness.png")) &&
