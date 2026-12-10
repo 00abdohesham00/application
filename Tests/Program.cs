@@ -2014,7 +2014,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllBytes(legacyAti1Path, legacyAti1);
     DdsTextureInspectionReport legacyAti1Report = new DdsTextureInspector().Inspect(legacyAti1Path);
     Check("DDS legacy ATI1 inspector recognizes BC4 block payloads",
-        legacyAti1Report.PixelFormat == "BC4" && legacyAti1Report.EstimatedPayloadBytes == 24);
+        legacyAti1Report.PixelFormat == "BC4_UNORM" && legacyAti1Report.EstimatedPayloadBytes == 24);
 
     byte[] legacyDxt2 = ddsBytes.ToArray();
     "DXT2"u8.CopyTo(legacyDxt2.AsSpan(84, 4));
