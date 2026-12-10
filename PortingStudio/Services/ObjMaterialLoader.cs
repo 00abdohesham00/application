@@ -447,6 +447,16 @@ public sealed class ObjMaterialLoader
 
             string fullPath = Path.GetFullPath(
                 Path.Combine(libraryDirectory, normalizedName));
+            string baseDirectory = Path.GetFullPath(libraryDirectory);
+            string relativePath = Path.GetRelativePath(baseDirectory, fullPath);
+
+            if (Path.IsPathRooted(relativePath) ||
+                relativePath == ".." ||
+                relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                return null;
+            }
 
             if (HasReparsePointInPath(fullPath))
                 return null;
