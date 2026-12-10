@@ -355,6 +355,17 @@ MeshQualityResult malformedQuality = new MeshQualityAnalyzer().Analyze(malformed
 Check("Mesh quality tolerates malformed vertex declarations and counts invalid faces",
     malformedQuality.VertexCount == 3 && malformedQuality.InvalidFaceCount == 2 && malformedQuality.TriangleCount == 1);
 
+string scaleInvariantQualityObj = Path.Combine(project, "Models", "quality-scale-invariant.obj");
+File.WriteAllText(scaleInvariantQualityObj,
+    "v 0 0 0\nv 1e-100 0 0\nv 0 1e-100 0\n" +
+    "v 0 0 0\nv 1e200 0 0\nv 0 1e200 0\n" +
+    "f 1 2 3\nf 4 5 6\n");
+MeshQualityResult scaleInvariantQuality = new MeshQualityAnalyzer().Analyze(scaleInvariantQualityObj);
+Check("Mesh quality accepts tiny and huge finite triangles without scale-based false degeneracy",
+    scaleInvariantQuality.VertexCount == 6 &&
+    scaleInvariantQuality.TriangleCount == 2 &&
+    scaleInvariantQuality.DegenerateTriangleCount == 0);
+
 string largerQualityObj = Path.Combine(project, "Models", "quality-larger.obj");
 using (var largeWriter = new StreamWriter(largerQualityObj))
 {
