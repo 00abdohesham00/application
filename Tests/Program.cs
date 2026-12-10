@@ -553,6 +553,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Topology does not hide an unused vertex merely because another vertex has identical coordinates",
         coincidentUnusedTopology.IsolatedVertexCount == 1);
 
+    string overlongTopologyObj = Path.Combine(project, "Models", "topology-overlong-line.obj");
+    File.WriteAllText(overlongTopologyObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
+        "v " + new string('9', 8 * 1024 * 1024) + "\n" +
+        "f 1 2 3\n");
+    MeshTopologyResult overlongTopology = new MeshTopologyAnalyzer().Analyze(overlongTopologyObj);
+    Check("Topology source scans skip overlong OBJ lines consistently with the production loader",
+        overlongTopology.VertexCount == 3 && overlongTopology.TriangleCount == 1);
+
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
