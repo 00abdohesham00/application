@@ -80,3 +80,5 @@ Explicit source normals are normalized with component scaling rather than a dire
 The PSMB reader verifies that each declared vertex/index payload fits in the remaining file before allocating its arrays, so truncated headers cannot force large avoidable allocations.
 
 The repair parser now applies bounded input handling before processing: OBJ files above 512 MiB, lines above 8 MiB, more than four million lines, or vertex/UV/normal/face declarations beyond the configured safety caps are rejected with an explanatory error. The desktop repair workflow uses the model-relative default duplicate tolerance rather than forcing a fixed world-space threshold.
+
+Both the importer and repair parser cap a single polygon at 256 corners before triangulation. This bounds the quadratic boundary-intersection and ear-clipping work for malformed or adversarial faces; oversized faces are reported or retained as invalid-face comments rather than sent through expensive triangulation.
