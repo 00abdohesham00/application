@@ -47,7 +47,7 @@ public sealed class MeshRepairOptimizationService
     private const int MaxTextureCoordinates = 2_000_000;
     private const int MaxNormals = 2_000_000;
     private const int MaxFaces = 2_000_000;
-    private const int MaxFaceVertices = 100_000;
+    private const int MaxFaceVertices = 256;
 
     private sealed record FaceCorner(int V, string? Vt, string? Vn);
     private sealed class Triangle
