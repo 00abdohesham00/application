@@ -1950,11 +1950,29 @@ public partial class MainWindow : Window
                 _selectedPath,
                 folderPicker.FolderName);
 
+            StatusText.Text = "Running structural validation on the prepared package...";
+            ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName);
+            CompatibilityReport structuralValidation = await Task.Run(() =>
+                new CompatibilityAnalyzer().Analyze(
+                    packageScan,
+                    CompatibilityProfile.BuiltIns[0]));
+
+            string reportDirectory = Path.Combine(folderPicker.FolderName, "PortingStudio-Validation");
+            for (int suffix = 2; Directory.Exists(reportDirectory) || File.Exists(reportDirectory); suffix++)
+                reportDirectory = Path.Combine(folderPicker.FolderName, $"PortingStudio-Validation-{suffix}");
+            string validationJsonPath = Path.Combine(reportDirectory, "validation-report.json");
+            string validationHtmlPath = Path.Combine(reportDirectory, "validation-report.html");
+
+            StatusText.Text = "Writing structural validation reports and package manifest...";
             string manifestPath = Path.Combine(
                 folderPicker.FolderName,
                 "portingstudio-package-manifest.json");
             var packageMetadata = await Task.Run(() =>
             {
+                Directory.CreateDirectory(reportDirectory);
+                CompatibilityReportExporter.ExportJson(structuralValidation, validationJsonPath);
+                CompatibilityReportExporter.ExportHtml(structuralValidation, validationHtmlPath);
+
                 var manifestService = new PreparedPackageManifestService();
                 PreparedPackageManifest createdManifest = manifestService.Create(
                     folderPicker.FolderName,
@@ -1971,13 +1989,6 @@ public partial class MainWindow : Window
                 throw new InvalidDataException(
                     "The prepared package failed its SHA-256 integrity check: " +
                     string.Join("; ", verification.Issues));
-
-            StatusText.Text = "Running structural validation on the prepared package...";
-            ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName);
-            CompatibilityReport structuralValidation = await Task.Run(() =>
-                new CompatibilityAnalyzer().Analyze(
-                    packageScan,
-                    CompatibilityProfile.BuiltIns[0]));
 
             StatusText.Text = $"Prepared and verified package: {package.ModelsPrepared} model(s), {package.FilesWritten} files.";
             InspectionText.Text =
@@ -1996,6 +2007,8 @@ public partial class MainWindow : Window
                 $"Triangles: {package.TrianglesWritten:N0}\n" +
                 $"Shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}\n" +
                 $"Manifest: {Path.GetFileName(manifestPath)} (all {verification.VerifiedFileCount} files verified)\n" +
+                $"Validation reports: {Path.GetRelativePath(folderPicker.FolderName, validationJsonPath)} and " +
+                $"{Path.GetRelativePath(folderPicker.FolderName, validationHtmlPath)}\n" +
                 $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
                 $"{structuralValidation.MissingMaterialTextures} missing textures; " +
