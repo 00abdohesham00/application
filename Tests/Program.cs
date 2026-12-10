@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Text;
 using System.Windows.Media.Media3D;
 using PortingStudio.Models;
 using PortingStudio.Services;
@@ -1306,6 +1308,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         TtGamesGameAnalyzer.KnownProfiles.Any(profile => profile.Id == "ldcsv-ps4" && profile.EngineFamily == TtGamesEngineFamily.TfaDx11 && !profile.HasXbox360Release));
     Check("TT Games inventory summary clearly disclaims archive parsing and platform compatibility",
         TtGamesGameAnalyzer.BuildSummary(ttReport).Contains("does not parse/decrypt archives", StringComparison.Ordinal));
+
+    string ddsFixture = Path.Combine(project, "Textures", "fixture-dxt1.dds");
+    byte[] ddsBytes = new byte[128 + 24];
+    "DDS "u8.CopyTo(ddsBytes);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(4, 4), 124);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(8, 4), 0x000A1007);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(12, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(16, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(28, 4), 3);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(76, 4), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(80, 4), 4);
+    "DXT1"u8.CopyTo(ddsBytes.AsSpan(84, 4));
+    File.WriteAllBytes(ddsFixture, ddsBytes);
+    DdsTextureInspectionReport ddsReport = new DdsTextureInspector().Inspect(ddsFixture);
+    Check("DDS inspector identifies legacy DXT1 and estimates complete mip payload",
+        ddsReport.Width == 4 && ddsReport.Height == 4 && ddsReport.MipCount == 3 &&
+        ddsReport.PixelFormat == "BC1/DXT1" && ddsReport.IsBlockCompressed &&
+        ddsReport.EstimatedPayloadBytes == 24 && !ddsReport.HasDx10Header);
+    Check("DDS inspector does not claim Xenos-native texture compatibility",
+        ddsReport.CompatibilityAssessment.Contains("not validated", StringComparison.OrdinalIgnoreCase));
+
+    string truncatedDds = Path.Combine(project, "Textures", "truncated.dds");
+    File.WriteAllBytes(truncatedDds, ddsBytes[..80]);
+    bool truncatedDdsRejected = false;
+    try { new DdsTextureInspector().Inspect(truncatedDds); }
+    catch (InvalidDataException) { truncatedDdsRejected = true; }
+    Check("DDS inspector rejects truncated headers", truncatedDdsRejected);
 
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
