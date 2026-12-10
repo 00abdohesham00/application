@@ -25,8 +25,42 @@ public sealed class MeshTopologyAnalyzer
         ObjMeshData meshData = new ObjMeshLoader().Load(fullPath);
 
         var vertices = new List<Vector3>();
+        var sourcePositions = new List<(double X, double Y, double Z)>();
         var triangles = new List<(int A, int B, int C)>();
-        var positionLookup = new Dictionary<(double X, double Y, double Z), int>();
+        var positionLookup = new Dictionary<(double X, double Y, double Z), List<int>>();
+
+        // Keep unreferenced source vertices in the report. The loader's mesh
+        // contains only vertices that survived face validation and triangulation.
+        foreach (string rawLine in File.ReadLines(fullPath))
+        {
+            string line = rawLine;
+            int comment = line.IndexOf('#');
+            if (comment >= 0) line = line[..comment];
+
+            string[] parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0 || parts[0] != "v")
+                continue;
+
+            if (parts.Length < 4 ||
+                !TryFinite(parts[1], out float x) ||
+                !TryFinite(parts[2], out float y) ||
+                !TryFinite(parts[3], out float z))
+                continue;
+
+            if (vertices.Count >= MaximumVertices)
+                throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
+
+            int index = vertices.Count;
+            vertices.Add(new Vector3(x, y, z));
+            var key = ((double)x, (double)y, (double)z);
+            sourcePositions.Add(key);
+            if (!positionLookup.TryGetValue(key, out List<int>? matching))
+            {
+                matching = new List<int>();
+                positionLookup.Add(key, matching);
+            }
+            matching.Add(index);
+        }
 
         foreach (ObjMeshPart part in meshData.Parts)
         {
@@ -36,19 +70,12 @@ public sealed class MeshTopologyAnalyzer
             for (int i = 0; i < mesh.Positions.Count; i++)
             {
                 Point3D position = mesh.Positions[i];
-                var key = (position.X, position.Y, position.Z);
+                var key = ((double)(float)position.X, (double)(float)position.Y, (double)(float)position.Z);
 
-                if (!positionLookup.TryGetValue(key, out int globalIndex))
-                {
-                    if (vertices.Count >= MaximumVertices)
-                        throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
+                if (!positionLookup.TryGetValue(key, out List<int>? matching) || matching.Count == 0)
+                    throw new InvalidDataException("OBJ loader produced a vertex absent from the source position list.");
 
-                    globalIndex = vertices.Count;
-                    positionLookup.Add(key, globalIndex);
-                    vertices.Add(new Vector3((float)position.X, (float)position.Y, (float)position.Z));
-                }
-
-                localToGlobal[i] = globalIndex;
+                localToGlobal[i] = matching[0];
             }
 
             for (int i = 0; i + 2 < mesh.TriangleIndices.Count; i += 3)
@@ -95,6 +122,14 @@ public sealed class MeshTopologyAnalyzer
             AddZeroLengthEdge(triangle.A, triangle.B);
             AddZeroLengthEdge(triangle.B, triangle.C);
             AddZeroLengthEdge(triangle.C, triangle.A);
+        }
+
+        // Mark all coincident source vertex records as used when their position
+        // participates in a loaded triangle; OBJ seams can duplicate a position.
+        foreach (int usedIndex in usedVertices.ToArray())
+        {
+            if (positionLookup.TryGetValue(sourcePositions[usedIndex], out List<int>? matching))
+                usedVertices.UnionWith(matching);
         }
 
         int boundaryEdges = edgeUse.Count(e => e.Value == 1);
