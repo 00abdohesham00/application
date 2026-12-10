@@ -81,10 +81,20 @@ public sealed class MtlMaterialConversionService
                     current = null;
                     continue;
                 }
+                string materialName = string.Join(" ", parts.Skip(1));
+                int duplicateIndex = materials.FindIndex(material =>
+                    material.Name.Equals(materialName, StringComparison.OrdinalIgnoreCase));
+                if (duplicateIndex >= 0)
+                {
+                    AddWarning(warnings,
+                        $"Line {lineNumber}: material '{materialName}' is declared more than once; the later definition replaces the earlier one.");
+                    materials.RemoveAt(duplicateIndex);
+                }
+
                 if (materials.Count >= MaxMaterials)
                     throw new InvalidDataException($"The MTL exceeds the {MaxMaterials:N0}-material safety limit.");
 
-                current = new MutableMaterial { Name = string.Join(" ", parts.Skip(1)) };
+                current = new MutableMaterial { Name = materialName };
                 materials.Add(current);
                 continue;
             }
