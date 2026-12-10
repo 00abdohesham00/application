@@ -18,6 +18,14 @@ public sealed record TtGamesGameProfile(
     string ConfidenceNote,
     bool HasXbox360Release);
 
+public sealed record TtGamesPortingAssessment(
+    TtGamesGameProfile Source,
+    TtGamesGameProfile Target,
+    bool SameGame,
+    bool SameEngineFamily,
+    string Assessment,
+    IReadOnlyList<string> Warnings);
+
 public sealed record TtGamesFileTypeCount(string Extension, int Count, long TotalBytes, string Purpose);
 
 public sealed record TtGamesDatArchiveCandidate(
@@ -239,6 +247,39 @@ public sealed class TtGamesGameAnalyzer
             warnings, KnownProfiles, datCandidates);
     }
 
+    public static TtGamesPortingAssessment AssessPorting(string sourceProfileId, string targetProfileId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceProfileId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetProfileId);
+
+        TtGamesGameProfile source = KnownProfiles.FirstOrDefault(
+            profile => profile.Id.Equals(sourceProfileId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"Unknown TT Games source profile '{sourceProfileId}'.", nameof(sourceProfileId));
+        TtGamesGameProfile target = KnownProfiles.FirstOrDefault(
+            profile => profile.Id.Equals(targetProfileId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"Unknown TT Games target profile '{targetProfileId}'.", nameof(targetProfileId));
+
+        bool sameGame = source.DisplayName.Equals(target.DisplayName, StringComparison.OrdinalIgnoreCase);
+        bool sameEngine = source.EngineFamily == target.EngineFamily;
+        var warnings = new List<string>();
+
+        if (!sameGame)
+            warnings.Add("The selected source and target profiles refer to different games; game-specific asset reuse cannot be assumed.");
+
+        if (!sameEngine)
+            warnings.Add($"Engine-family mismatch: source is {source.EngineFamily}, while target is {target.EngineFamily}. Direct asset reuse is unverified and target-specific conversion plus validation is required.");
+
+        warnings.Add("Engine-family labels are research classifications, not proof that archive, model, texture, material or executable formats are interchangeable.");
+
+        string assessment = !sameGame
+            ? "Different game profiles; no direct porting compatibility is established."
+            : !sameEngine
+                ? "Same game across different engine variants; treat the source assets as requiring target-specific conversion and validation."
+                : "Same game and engine-family classification; binary-format and runtime compatibility still require independent validation.";
+
+        return new TtGamesPortingAssessment(source, target, sameGame, sameEngine, assessment, warnings);
+    }
+
     public static string BuildSummary(TtGamesGameAnalysisReport report)
     {
         var text = new StringBuilder();
@@ -253,6 +294,20 @@ public sealed class TtGamesGameAnalyzer
             text.AppendLine($"  {item.Extension}: {item.Count:N0} file(s), {FormatBytes(item.TotalBytes)} — {item.Purpose}");
         text.AppendLine();
         text.AppendLine($"Unknown likely game resources: {report.UnknownLikelyGameFiles.Count:N0}");
+        text.AppendLine("Known TT Games platform profiles (research catalog):");
+        foreach (TtGamesGameProfile profile in report.CandidateProfiles)
+            text.AppendLine($"  {profile.DisplayName} — {profile.Platform}, {profile.EngineFamily}. {profile.ConfidenceNote}");
+
+        TtGamesGameProfile? lb3Source = report.CandidateProfiles.FirstOrDefault(profile => profile.Id == "lb3-ps4");
+        TtGamesGameProfile? lb3Target = report.CandidateProfiles.FirstOrDefault(profile => profile.Id == "lb3-x360");
+        if (lb3Source is not null && lb3Target is not null)
+        {
+            TtGamesPortingAssessment assessment = AssessPorting(lb3Source.Id, lb3Target.Id);
+            text.AppendLine($"LEGO Batman 3 PS4 → Xbox 360 profile assessment: {assessment.Assessment}");
+            foreach (string warning in assessment.Warnings)
+                text.AppendLine($"  WARNING: {warning}");
+        }
+
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
             text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
