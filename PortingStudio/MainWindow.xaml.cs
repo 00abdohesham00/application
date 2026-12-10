@@ -2109,6 +2109,7 @@ public partial class MainWindow : Window
                     $"Mip levels: {dds.MipCount}\\n" +
                     $"DX10 header: {(dds.HasDx10Header ? "yes" : "no")}\\n" +
                     $"Array size: {dds.ArraySize}\\n" +
+                    $"Resource: {dds.ResourceDimension}{(dds.IsCubeMap ? " cube map" : string.Empty)}\\n" +
                     $"Block compressed: {(dds.IsBlockCompressed ? "yes" : "no")}\\n" +
                     $"Estimated payload: {(dds.EstimatedPayloadBytes >= 0 ? FormatBytes(dds.EstimatedPayloadBytes) : "unknown")}\\n" +
                     $"Warnings: {dds.Warnings.Count}\\n" +
