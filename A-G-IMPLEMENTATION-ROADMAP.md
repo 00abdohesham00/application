@@ -428,3 +428,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - Replaced squared-distance duplicate welding with a scale-normalized Euclidean comparison, avoiding false merges when coordinate squares or tolerance squares underflow/overflow.
 - Bounding-box diagonal estimation now uses scaled components, preserving useful default tolerances for very small and very large finite models instead of collapsing overflow/underflow results to zero.
 - Added regression fixtures with coordinates around 1e-200 and 1e200, verifying vertices outside the selected tolerance remain distinct. Windows CI verification is pending.
+
+
+## Extreme-scale default welding regression — 11 December 2026
+
+- Extended mesh-repair coverage to confirm the automatically derived bounding-box tolerance remains useful for models around 1e-200 and 1e200 in scale.
+- Both fixtures contain a pair of positions separated by less than the intended relative tolerance and verify exactly one merge while preserving both triangles. Windows CI verification is pending.
