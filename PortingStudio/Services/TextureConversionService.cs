@@ -146,8 +146,8 @@ public sealed class TextureConversionService
                     throw new InvalidDataException($"Texture source exceeds the {MaxSourceFileBytes / (1024 * 1024)} MiB safety limit.");
 
                 string sourceExtension = Path.GetExtension(fullSource).ToLowerInvariant();
-                if (sourceExtension is not (".ppm" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff"))
-                    throw new NotSupportedException("Supported source textures are PPM, PNG, BMP, JPEG and TIFF.");
+                if (sourceExtension is not (".ppm" or ".dds" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff"))
+                    throw new NotSupportedException("Supported source textures are PPM, supported BC1/BC2/BC3 DDS, PNG, BMP, JPEG and TIFF.");
 
                 BitmapSource bitmap = await Task.Run(
                     () => LoadSourceBitmap(fullSource, sourceExtension, cancellationToken),
@@ -304,6 +304,51 @@ public sealed class TextureConversionService
     private BitmapSource LoadSourceBitmap(string path, string extension, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (extension == ".dds")
+        {
+            DdsTextureInspectionReport dds = new DdsTextureInspector().Inspect(path);
+            if (dds.ArraySize != 1 || dds.IsCubeMap || dds.ResourceDimension == "Texture3D")
+                throw new NotSupportedException("DDS conversion currently supports only a single 2D texture surface.");
+            byte[] rgba;
+            int width;
+            int height;
+            if (dds.PixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
+            {
+                DdsDecodedTexture decoded = new DdsBc1Decoder().DecodeTopMip(path);
+                rgba = decoded.RgbaPixels;
+                width = decoded.Width;
+                height = decoded.Height;
+            }
+            else if (dds.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) ||
+                     dds.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase))
+            {
+                DdsBc23DecodedTexture decoded = new DdsBc23Decoder().DecodeTopMip(path);
+                rgba = decoded.RgbaPixels;
+                width = decoded.Width;
+                height = decoded.Height;
+            }
+            else
+            {
+                throw new NotSupportedException("DDS PNG conversion currently supports BC1, BC2 and BC3 only.");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            byte[] bgra = new byte[rgba.Length];
+            for (int i = 0; i < rgba.Length; i += 4)
+            {
+                bgra[i] = rgba[i + 2];
+                bgra[i + 1] = rgba[i + 1];
+                bgra[i + 2] = rgba[i];
+                bgra[i + 3] = rgba[i + 3];
+            }
+
+            var ddsBitmap = BitmapSource.Create(
+                width, height, 96, 96, PixelFormats.Bgra32, null,
+                bgra, checked(width * 4));
+            ddsBitmap.Freeze();
+            return ddsBitmap;
+        }
 
         if (extension == ".ppm")
         {
