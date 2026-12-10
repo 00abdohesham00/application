@@ -5,17 +5,17 @@
 
 - Target: Windows runner, .NET 10 SDK.
 - WPF application build: **passed**.
-- Regression harness: **138 passed, 0 failed**.
-- Verified code commit: `d8fcd127dcec3d66fcb6301484094266de9712ac`.
+- Regression harness: **140 passed, 0 failed**.
+- Verified code commit: `2b1d9dac310a61ddeac4522fa51ee5ee799f6e19`.
 - The CI run validates compilation and the custom regression harness. It does not replace a local UI walkthrough or testing with the user's own game assets.
 
 ## Latest Part A changes
 
 - The OBJ importer, mesh repair service, topology analyzer and dependency-preparation pipeline now use validated projected ear-clipping for concave polygons. The preparation pipeline preserves each original face-corner token (including UV/normal references and negative-index notation) when emitting triangles.
 - Self-intersecting, duplicate-corner, degenerate or otherwise invalid polygons are skipped with warnings/comments rather than guessed into overlapping geometry.
-- The OBJ preparation pipeline enforces file-size, line-count, line-length, declaration-count, polygon-corner, material-library, warning-accumulation and dependency-size limits.
+- The OBJ preparation pipeline enforces file-size, line-count, line-length, declaration-count, polygon-corner, material-library, warning-accumulation, dependency-size and aggregate ten-million-triangle limits.
 - MTL diffuse texture references are constrained to the OBJ project directory, including reparse-point checks.
-- PSMB exporter material-name limits are aligned with the strict PSMB reader.
+- PSMB exporter material-name limits are aligned with the strict PSMB reader. Export partitions at both 16-bit vertex and 30-million-index submesh limits and refuses files larger than the reader's 512 MiB limit.
 - README, technical documentation and changelog were updated to match the implementation.
 
 ## Run locally on Windows
