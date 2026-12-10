@@ -110,15 +110,15 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Research basis: [TTModding engine variant matrix](https://ttmodding.com/engine.html). It lists LEGO Batman 3 under both Cinema DX9 (Xbox 360) and Cinema DX11 (PS4).
 
 
-## CC4 archive parser correction — CI pending
+## CC4 archive parser correction — verified
 
 - Corrected the CC4 -12/-11 record parser to the public QuickBMS field sequence: 64-bit byte offset + 32-bit compressed size + 32-bit size/packed flag (16 bytes total).
 - Removed the previous incorrect 20-byte stride and packed-byte/offset-low interpretation.
-- Added two-record regression fixtures for both -11 and -12. The newest Windows .NET 10 build and regression run are pending.
+- Added two-record regression fixtures for both -11 and -12. Windows .NET 10 CI passed: full 64-bit offset regression at run [48623441888](https://github.com/00abdohesham00/application/actions/runs/48623441888), and the combined current test suite passed 208/208 at run [48623626072](https://github.com/00abdohesham00/application/actions/runs/48623626072).
 - Reference: https://github.com/linterniGamer/Tt-Games-quickbms-scripts/blob/main/files/ttgames.bms.
 
 
-## Mesh topology validation — CI pending
+## Mesh topology validation — verified
 
 - Mesh quality analysis now counts non-manifold edges separately from inconsistent winding. An edge shared by more than two faces is reported as a distinct topology finding rather than silently excluded.
 - Compatibility analysis records per-asset and aggregate non-manifold counts and emits an actionable warning. It does not automatically alter geometry; some intentional intersections may need manual review.
