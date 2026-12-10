@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 
 namespace PortingStudio.Services;
 
@@ -77,6 +78,7 @@ public sealed class DdsTextureInspector
         bool hasDx10 = dx10;
         int arraySize = 1;
         bool isCubeMap = false;
+        int cubeFaceCount = 1;
         string resourceDimension = "Legacy";
 
         if (dx10)
@@ -97,6 +99,7 @@ public sealed class DdsTextureInspector
             if (dimension == 2 && height != 1)
                 throw new InvalidDataException("DDS DX10 1D textures must declare a height of one.");
             isCubeMap = (miscFlag & 0x4) != 0;
+            cubeFaceCount = isCubeMap ? 6 : 1;
             if (isCubeMap && dimension != 3)
                 throw new InvalidDataException("DDS cube-map flag requires a 2D resource.");
             arraySize = checked((int)declaredArraySize);
@@ -106,6 +109,14 @@ public sealed class DdsTextureInspector
         else
         {
             (format, compressed, blockBytes, bytesPerPixel) = MapLegacyFormat(pixelFlags, fourCc, rgbBits);
+            uint caps2 = ReadUInt32(header, 112);
+            isCubeMap = (caps2 & 0x200) != 0; // DDSCAPS2_CUBEMAP
+            if (isCubeMap)
+            {
+                cubeFaceCount = BitOperations.PopCount(caps2 & 0x0000fc00u);
+                if (cubeFaceCount == 0)
+                    throw new InvalidDataException("DDS legacy cube-map flag is set but no cube faces are declared.");
+            }
         }
 
         long payload = compressed
@@ -114,9 +125,11 @@ public sealed class DdsTextureInspector
                 ? EstimateLinearPayload(width, height, mipCount, bytesPerPixel)
                 : -1;
 
-        if (payload >= 0) payload = checked(payload * arraySize * (isCubeMap ? 6 : 1));
+        if (payload >= 0) payload = checked(payload * arraySize * cubeFaceCount);
 
         var warnings = new List<string>();
+        if (!dx10 && isCubeMap && cubeFaceCount != 6)
+            warnings.Add($"Legacy DDS cube map declares only {cubeFaceCount} of 6 faces; payload estimate includes only the declared faces.");
         if (payload < 0)
             warnings.Add("Pixel format is not recognized by this inspector; payload size is unknown.");
         else if (payload > stream.Length - dataOffset)
