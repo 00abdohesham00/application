@@ -67,6 +67,10 @@ public sealed class MaterialShaderFeatureAnalyzer
             AddIf(material.Opacity < 0.999 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_d")),
                 "Transparency/alpha test", "d, Tr or map_d",
                 "Requires an explicit blend/alpha-test policy and sorting review.", "Prefer alpha test for cutouts; use blending only where needed.");
+            AddIf(material.HaloDissolveFactor.HasValue,
+                "View-dependent halo dissolve", "d -halo factor",
+                "Requires a view-angle-dependent transparency term; a constant opacity stage is not equivalent.",
+                "Bake the appearance from reference views or omit only after visual review.");
             AddIf(hasNormal, "Normal mapping", "norm, bump or map_Bump",
                 "Requires tangent basis generation, normal-map convention validation and target texture encoding.", "Bake lighting into diffuse or use vertex normals if tangent-space support is unavailable.");
             AddIf(material.Roughness.HasValue || material.Metallic.HasValue ||
