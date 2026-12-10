@@ -1851,8 +1851,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         cc4Report.FormatVersion == 2 && cc4Report.FileCount == 1 &&
         cc4Report.Assessment.Contains("1 physical records inspected", StringComparison.OrdinalIgnoreCase));
 
+    File.WriteAllBytes(Path.Combine(ttGameFixture, "PATH-GUARD.SFO"), new byte[20]);
+    File.WriteAllBytes(Path.Combine(ttGameFixture, "PATH-GUARD.PKG"), new byte[0x5A0]);
     bool datParentSymlinkSupported = false;
     bool datParentSymlinkRejected = false;
+    bool sfoParentSymlinkRejected = false;
+    bool pkgParentSymlinkRejected = false;
     string datParentSymlink = Path.Combine(temp, "tt-game-parent-link");
     try
     {
@@ -1866,13 +1870,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         {
             datParentSymlinkRejected = ex.Message.Contains("parent directories", StringComparison.OrdinalIgnoreCase);
         }
+        try
+        {
+            _ = new Ps4SfoInspector().Inspect(Path.Combine(datParentSymlink, "PATH-GUARD.SFO"));
+        }
+        catch (InvalidDataException ex)
+        {
+            sfoParentSymlinkRejected = ex.Message.Contains("parent directories", StringComparison.OrdinalIgnoreCase);
+        }
+        try
+        {
+            _ = new Ps4PkgHeaderInspector().Inspect(Path.Combine(datParentSymlink, "PATH-GUARD.PKG"));
+        }
+        catch (InvalidDataException ex)
+        {
+            pkgParentSymlinkRejected = ex.Message.Contains("parent directories", StringComparison.OrdinalIgnoreCase);
+        }
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
     {
         // Some Windows environments do not grant the test process symlink creation privileges.
     }
-    Check("TT Games DAT inspector rejects reparse-point parent directories when symlink creation is supported",
-        !datParentSymlinkSupported || datParentSymlinkRejected);
+    Check("DAT, SFO and PKG inspectors reject reparse-point parent directories when symlink creation is supported",
+        !datParentSymlinkSupported ||
+        (datParentSymlinkRejected && sfoParentSymlinkRejected && pkgParentSymlinkRejected));
 
     byte[] badPayloadHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 44, 4), 128);
