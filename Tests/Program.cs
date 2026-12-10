@@ -836,8 +836,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string defaultToleranceSource = Path.Combine(project, "Models", "repair-default-tolerance.obj");
     File.WriteAllText(defaultToleranceSource,
-        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 1.0000005 0 0\\nv 1 1 0\\n" +
-        "f 1 2 3\\nf 4 5 3\\n");
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1.0000005 0 0\nv 1 1 0\n" +
+        "f 1 2 3\nf 4 5 3\n");
     string defaultToleranceOutput = Path.Combine(temp, "MeshRepair", "repair-default-tolerance-output.obj");
     MeshRepairResult defaultToleranceRepair = await new MeshRepairOptimizationService().RepairAsync(
         defaultToleranceSource, defaultToleranceOutput,
