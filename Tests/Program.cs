@@ -161,7 +161,7 @@ try
 
     string homogeneousVertexObj = Path.Combine(project, "Models", "homogeneous-vertices.obj");
     File.WriteAllText(homogeneousVertexObj,
-        "v 2 0 0 2\nv 0 2 0 1 0 0\nv 0 0 2 1 1 1\nf 1 2 3\n");
+        "v 2 0 0 2 1 0 0\nv 0 2 0 1 0 0\nv 0 0 2 1 1 1\nf 1 2 3\n");
     ObjMeshData homogeneousVertexMesh = new ObjMeshLoader().Load(homogeneousVertexObj);
     Point3D[] homogeneousPositions = homogeneousVertexMesh.Parts.SelectMany(part => part.Mesh.Positions).ToArray();
     Check("OBJ importer divides homogeneous xyz by w while preserving extended vertex-color xyz",
@@ -504,6 +504,13 @@ MeshQualityResult homogeneousQuality = new MeshQualityAnalyzer().Analyze(homogen
 Check("Mesh quality analyzer normalizes OBJ homogeneous coordinates and rejects zero weights",
     homogeneousQuality.VertexCount == 2 && homogeneousQuality.DuplicatePositionCount == 1);
 
+string homogeneousColorQualityObj = Path.Combine(project, "Models", "quality-homogeneous-color.obj");
+File.WriteAllText(homogeneousColorQualityObj,
+    "v 1 2 3\nv 2 4 6 2 1 0 0\n");
+MeshQualityResult homogeneousColorQuality = new MeshQualityAnalyzer().Analyze(homogeneousColorQualityObj);
+Check("Mesh quality normalizes homogeneous OBJ vertices followed by RGB color components",
+    homogeneousColorQuality.VertexCount == 2 && homogeneousColorQuality.DuplicatePositionCount == 1);
+
 string extremeBucketQualityObj = Path.Combine(project, "Models", "quality-extreme-bucket.obj");
 File.WriteAllText(extremeBucketQualityObj,
     "v 1e305 0 0\nv 1e305 0 0\nv -1e305 0 0\nv 0 1 0\nf 1 3 4\n");
@@ -677,6 +684,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MeshTopologyResult homogeneousTopology = new MeshTopologyAnalyzer().Analyze(homogeneousTopologyObj);
     Check("Topology compares homogeneous OBJ vertices in normalized Cartesian space",
         homogeneousTopology.ZeroLengthEdgeCount == 1);
+    string homogeneousColorTopologyObj = Path.Combine(project, "Models", "topology-homogeneous-color.obj");
+    File.WriteAllText(homogeneousColorTopologyObj,
+        "v 2 0 0 2 1 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    MeshTopologyResult homogeneousColorTopology = new MeshTopologyAnalyzer().Analyze(homogeneousColorTopologyObj);
+    Check("Topology normalizes homogeneous OBJ vertices followed by RGB color components",
+        homogeneousColorTopology.ZeroLengthEdgeCount == 1);
     MeshQualityResult homogeneousTopologyQuality = new MeshQualityAnalyzer().Analyze(homogeneousTopologyObj);
     Check("Mesh quality detects duplicate positions after homogeneous coordinate normalization",
         homogeneousTopologyQuality.DuplicatePositionCount == 1);
