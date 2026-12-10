@@ -152,3 +152,7 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — add SFO typed-value, malformed-range and analyzer-integration fixtures; add explicit BC6H/BC7 decoder-boundary checks.
 - Updated `README.md` and `A-G-IMPLEMENTATION-ROADMAP.md` with behavior and limitations.
 - Windows CI verification pending.
+
+## Format-aware texture storage estimation
+- Added `PortingStudio/Services/TextureStorageEstimator.cs` — bounded per-mip linear payload estimates for RGBA8 and BC1/BC2/BC3/BC4/BC5; block dimensions round up at every mip and invalid mip counts/formats are rejected.
+- Added synthetic regression checks for odd-sized BC1 dimensions, BC3 block sizes, tiny BC4 textures, RGBA8 mip chains, Xenos limitation labeling and impossible mip counts.
