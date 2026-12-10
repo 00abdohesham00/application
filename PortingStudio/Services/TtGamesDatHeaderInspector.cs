@@ -258,8 +258,30 @@ public sealed class TtGamesDatHeaderInspector
 
     private static void RejectReparse(string path)
     {
-        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("DAT/HDR metadata source cannot be a symbolic link or reparse point.");
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+            throw new InvalidDataException("DAT/HDR metadata source has no verifiable filesystem root.");
+
+        string current = root;
+        foreach (string segment in fullPath[root.Length..].Split(
+            new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+            StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (!File.Exists(current) && !Directory.Exists(current))
+                continue;
+
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(current); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                throw new InvalidDataException("DAT/HDR metadata source path could not be verified safely.", ex);
+            }
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("DAT/HDR metadata source or one of its parent directories is a symbolic link or reparse point.");
+        }
     }
 
     private static uint U32LE(ReadOnlySpan<byte> data, int offset) =>
