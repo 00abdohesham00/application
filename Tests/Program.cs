@@ -1099,10 +1099,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     // MTL intermediate material conversion regression coverage.
     string materialManifest = Path.Combine(temp, "MaterialExport", "tiny.material.json");
-    MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest);
+    MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest, project);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
+    string outsideTexture = Path.Combine(temp, "outside-project.ppm");
+    File.WriteAllText(outsideTexture, "outside");
+    string escapingMtl = Path.Combine(project, "Models", "escaping.mtl");
+    File.WriteAllText(escapingMtl, "newmtl Escape\nKd 1 1 1\nmap_Kd ../../outside-project.ppm\n");
+    string escapingManifest = Path.Combine(temp, "MaterialExport", "escaping.material.json");
+    MaterialConversionResult escapingConversion = new MtlMaterialConversionService().Convert(escapingMtl, escapingManifest, project);
+    string escapingJson = File.ReadAllText(escapingManifest);
+    Check("MTL conversion rejects texture references that escape the selected project root",
+        escapingConversion.Warnings.Any(w => w.Contains("outside the selected project directory", StringComparison.OrdinalIgnoreCase)) &&
+        escapingJson.Contains("\"Exists\": false") && !escapingJson.Contains(outsideTexture));
     bool materialOverwriteBlocked = false;
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
