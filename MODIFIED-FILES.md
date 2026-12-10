@@ -156,3 +156,8 @@ All other application source files and demo assets from the supplied Advanced ar
 ## Format-aware texture storage estimation
 - Added `PortingStudio/Services/TextureStorageEstimator.cs` — bounded per-mip linear payload estimates for RGBA8 and BC1/BC2/BC3/BC4/BC5; block dimensions round up at every mip and invalid mip counts/formats are rejected.
 - Added synthetic regression checks for odd-sized BC1 dimensions, BC3 block sizes, tiny BC4 textures, RGBA8 mip chains, Xenos limitation labeling and impossible mip counts.
+
+- Modified `PortingStudio/MainWindow.xaml` and `PortingStudio/MainWindow.xaml.cs` — add selected-texture linear storage estimate workflow with explicit 2D/format validation and per-mip output.
+- Modified `PortingStudio/Services/TextureStorageEstimator.cs` — add RGB8 payload accounting for PPM sources.
+- Modified `Tests/Program.cs` — verify exact RGB8 payload size for a synthetic PPM-sized texture.
+- Modified `README.md` and `A-G-IMPLEMENTATION-ROADMAP.md` — document the integrated workflow and its Xenos limitations.
