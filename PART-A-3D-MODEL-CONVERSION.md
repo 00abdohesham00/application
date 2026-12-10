@@ -90,3 +90,5 @@ The dependency-preparation service now calls the same projected ear-clipping tri
 
 
 Aggregate geometry growth is bounded across all three OBJ processing paths: the importer, repair service and dependency-preparation service each stop after ten million generated triangles. This prevents a large collection of individually valid 256-corner faces from expanding into an excessive index buffer. The PSMB exporter also partitions each submesh at both the 65,535-vertex 16-bit index limit and the reader's 30-million-index limit, and stops if the complete container would exceed the reader's 512 MiB file-size limit.
+
+The PSMB writer also enforces the reader's maximum of 100,000 submeshes. This is checked during partition construction, before the temporary container is written, so it cannot emit a file whose declared submesh count the reader will reject.
