@@ -61,6 +61,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -112,6 +113,12 @@
                         VerticalAlignment="Center"
                         Background="#526C48"
                         ToolTip="Convert PPM, supported BC1/BC2/BC3/BC4/BC5 UNORM/SNORM DDS, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
+                <Button Grid.Column="10"
+                        Content="Estimate Texture Storage"
+                        Click="EstimateTextureStorage_Click"
+                        VerticalAlignment="Center"
+                        Background="#5B6578"
+                        ToolTip="Estimate per-mip linear payload for supported 2D DDS formats or PPM; excludes Xbox 360 Xenos layout"/>
                 <Button Grid.Column="9"
                         Content="Build Prepared Package"
                         Click="BuildPreparedPackage_Click"
