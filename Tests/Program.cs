@@ -1352,6 +1352,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         embeddedReport.Format == "CC4/0TAD" && !embeddedReport.IsSeparateHeader &&
         embeddedReport.HeaderOffset == 64);
 
+    byte[] shortDeclaredRegion = embeddedDat.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(shortDeclaredRegion.AsSpan(4, 4), 36);
+    string shortDeclaredPath = Path.Combine(ttGameFixture, "SHORT-REGION.DAT");
+    File.WriteAllBytes(shortDeclaredPath, shortDeclaredRegion);
+    bool shortRegionRejected = false;
+    try { new TtGamesDatHeaderInspector().Inspect(shortDeclaredPath); }
+    catch (InvalidDataException) { shortRegionRejected = true; }
+    Check("TT Games DAT inspector never reads table bytes beyond the declared embedded metadata region",
+        shortRegionRejected);
+
     string ddsFixture = Path.Combine(project, "Textures", "fixture-dxt1.dds");
     byte[] ddsBytes = new byte[128 + 24];
     "DDS "u8.CopyTo(ddsBytes);
