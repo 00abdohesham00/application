@@ -1976,7 +1976,7 @@ public partial class MainWindow : Window
                 File.WriteAllLines(
                     preparationWarningsPath,
                     package.Warnings.Count == 0
-                        ? ["No preparation warnings were reported."]
+                        ? new[] { "No preparation warnings were reported." }
                         : package.Warnings);
 
                 var manifestService = new PreparedPackageManifestService();
