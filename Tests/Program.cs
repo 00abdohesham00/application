@@ -545,6 +545,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialSplitData.Parts.All(part => part.SourcePositionIndices?.Count == part.Mesh.Positions.Count) &&
         materialSplitTopology.ConnectedComponentCount == 1);
 
+    string coincidentUnusedObj = Path.Combine(project, "Models", "topology-coincident-unused.obj");
+    File.WriteAllText(coincidentUnusedObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\n");
+    MeshTopologyResult coincidentUnusedTopology =
+        new MeshTopologyAnalyzer().Analyze(coincidentUnusedObj);
+    Check("Topology does not hide an unused vertex merely because another vertex has identical coordinates",
+        coincidentUnusedTopology.IsolatedVertexCount == 1);
+
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
