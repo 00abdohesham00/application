@@ -1788,6 +1788,42 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         decodedEdgeBc1.RgbaPixels[2] == 0 && decodedEdgeBc1.RgbaPixels[16] == 0 &&
         decodedEdgeBc1.RgbaPixels[17] == 255 && decodedEdgeBc1.RgbaPixels[18] == 0);
 
+    byte[] bc2Dds = new byte[128 + 16];
+    ddsBytes.AsSpan(0, 128).CopyTo(bc2Dds);
+    "DXT3"u8.CopyTo(bc2Dds.AsSpan(84, 4));
+    BinaryPrimitives.WriteUInt32LittleEndian(bc2Dds.AsSpan(28), 1);
+    for (int i = 0; i < 8; i++) bc2Dds[128 + i] = 0xFF;
+    BinaryPrimitives.WriteUInt16LittleEndian(bc2Dds.AsSpan(136), 0xF800);
+    BinaryPrimitives.WriteUInt16LittleEndian(bc2Dds.AsSpan(138), 0x07E0);
+    string bc2Path = Path.Combine(project, "Textures", "fixture-bc2.dds");
+    File.WriteAllBytes(bc2Path, bc2Dds);
+    DdsBc23DecodedTexture decodedBc2 = new DdsBc23Decoder().DecodeTopMip(bc2Path);
+    Check("BC2 decoder expands explicit four-bit alpha and RGB565 color endpoints",
+        decodedBc2.SourceFormat == "BC2/DXT3" && decodedBc2.RgbaPixels.Length == 64 &&
+        decodedBc2.RgbaPixels[0] == 255 && decodedBc2.RgbaPixels[1] == 0 &&
+        decodedBc2.RgbaPixels[2] == 0 && decodedBc2.RgbaPixels[3] == 255);
+
+    byte[] bc3Dds = new byte[128 + 16];
+    ddsBytes.AsSpan(0, 128).CopyTo(bc3Dds);
+    "DXT5"u8.CopyTo(bc3Dds.AsSpan(84, 4));
+    BinaryPrimitives.WriteUInt32LittleEndian(bc3Dds.AsSpan(28), 1);
+    bc3Dds[128] = 255;
+    bc3Dds[129] = 0;
+    BinaryPrimitives.WriteUInt16LittleEndian(bc3Dds.AsSpan(144), 0xF800);
+    BinaryPrimitives.WriteUInt16LittleEndian(bc3Dds.AsSpan(146), 0x07E0);
+    string bc3Path = Path.Combine(project, "Textures", "fixture-bc3.dds");
+    File.WriteAllBytes(bc3Path, bc3Dds);
+    DdsBc23DecodedTexture decodedBc3 = new DdsBc23Decoder().DecodeTopMip(bc3Path);
+    Check("BC3 decoder expands interpolated alpha endpoints and RGB565 color endpoints",
+        decodedBc3.SourceFormat == "BC3/DXT5" && decodedBc3.RgbaPixels.Length == 64 &&
+        decodedBc3.RgbaPixels[0] == 255 && decodedBc3.RgbaPixels[1] == 0 &&
+        decodedBc3.RgbaPixels[2] == 0 && decodedBc3.RgbaPixels[3] == 255);
+
+    bool bc2CubeRejected = false;
+    try { new DdsBc23Decoder().DecodeTopMip(legacyCubePath); }
+    catch (NotSupportedException) { bc2CubeRejected = true; }
+    Check("BC2/BC3 decoder rejects unsupported cube-map subresources", bc2CubeRejected);
+
 
     string truncatedPayloadPath = Path.Combine(project, "Textures", "truncated-payload.dds");
     File.WriteAllBytes(truncatedPayloadPath, ddsBytes[..(128 + 8)]);
