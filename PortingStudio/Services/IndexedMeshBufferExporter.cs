@@ -46,7 +46,7 @@ public sealed class IndexedMeshBufferExporter
         options.Validate();
 
         ObjMeshData model = new ObjMeshLoader().Load(source);
-        List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh, options.MaxIndicesPerSubmesh);
+        List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh, options.MaxIndicesPerSubmesh, options.MaxSubmeshes);
         string? directory = Path.GetDirectoryName(destination);
         if (string.IsNullOrEmpty(directory))
             throw new InvalidOperationException("The output directory could not be determined.");
@@ -137,7 +137,8 @@ public sealed class IndexedMeshBufferExporter
     private static List<ExportSubmesh> Partition(
         IReadOnlyList<ObjMeshPart> sourceParts,
         int maxVerticesPerSubmesh,
-        int maxIndicesPerSubmesh)
+        int maxIndicesPerSubmesh,
+        int maxSubmeshes)
     {
         var result = new List<ExportSubmesh>();
 
@@ -165,6 +166,10 @@ public sealed class IndexedMeshBufferExporter
             {
                 if (indices.Count == 0)
                     return;
+
+                if (result.Count >= maxSubmeshes)
+                    throw new InvalidDataException(
+                        $"The PSMB output exceeds the supported submesh limit of {maxSubmeshes:N0}.");
 
                 result.Add(new ExportSubmesh(
                     sourcePart.MaterialName,
@@ -242,7 +247,8 @@ public sealed class IndexedMeshBufferExporter
 
 public sealed record IndexedMeshExportOptions(
     int MaxVerticesPerSubmesh = ushort.MaxValue,
-    int MaxIndicesPerSubmesh = 30_000_000)
+    int MaxIndicesPerSubmesh = 30_000_000,
+    int MaxSubmeshes = 100_000)
 {
     internal void Validate()
     {
@@ -255,6 +261,11 @@ public sealed record IndexedMeshExportOptions(
             throw new ArgumentOutOfRangeException(
                 nameof(MaxIndicesPerSubmesh),
                 "A PSMB v1 submesh must contain between 3 and 30,000,000 indices, in complete triangles.");
+
+        if (MaxSubmeshes is < 1 or > 100_000)
+            throw new ArgumentOutOfRangeException(
+                nameof(MaxSubmeshes),
+                "A PSMB v1 container must contain between 1 and 100,000 submeshes.");
     }
 }
 
