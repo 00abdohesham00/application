@@ -156,8 +156,24 @@ public sealed class MeshRepairOptimizationService
             double maxY = positions.Where((_, i) => valid[i]).Max(v => v.Y);
             double maxZ = positions.Where((_, i) => valid[i]).Max(v => v.Z);
             double dx = maxX - minX, dy = maxY - minY, dz = maxZ - minZ;
-            diagonal = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-            if (!double.IsFinite(diagonal)) diagonal = 0;
+            double scale = Math.Max(Math.Abs(dx), Math.Max(Math.Abs(dy), Math.Abs(dz)));
+            if (!double.IsFinite(scale))
+            {
+                // The true range exceeds the representable double range. Keep
+                // the largest finite scale rather than collapsing the model
+                // diagonal to zero and disabling the default tolerance.
+                diagonal = double.MaxValue;
+            }
+            else if (scale > 0)
+            {
+                double normalizedLength = Math.Sqrt(
+                    (dx / scale) * (dx / scale) +
+                    (dy / scale) * (dy / scale) +
+                    (dz / scale) * (dz / scale));
+                diagonal = scale * normalizedLength;
+                if (!double.IsFinite(diagonal))
+                    diagonal = double.MaxValue;
+            }
         }
 
         // An omitted tolerance scales with model bounds; an explicit value
@@ -183,7 +199,7 @@ public sealed class MeshRepairOptimizationService
             {
                 for (int dx=-1; dx<=1 && match<0; dx++) for (int dy=-1; dy<=1 && match<0; dy++) for (int dz=-1; dz<=1 && match<0; dz++)
                     if (buckets.TryGetValue((key.Item1+dx,key.Item2+dy,key.Item3+dz), out var candidates))
-                        foreach (int candidate in candidates) if (!featureVertices.Contains(i) && !featureVertices.Contains(candidate) && DistanceSquared(v, positions[candidate]) <= clusterTolerance * clusterTolerance) { match = remap[candidate]; break; }
+                        foreach (int candidate in candidates) if (!featureVertices.Contains(i) && !featureVertices.Contains(candidate) && WithinTolerance(v, positions[candidate], clusterTolerance)) { match = remap[candidate]; break; }
             }
             if (match >= 0) remap[i] = match;
             else { remap[i] = i; if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new(); list.Add(i); }
@@ -636,10 +652,27 @@ public sealed class MeshRepairOptimizationService
         for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}}} }
         foreach(var t in triangles)if(t.Flip)changed++; return changed;
     }
-    private static double DistanceSquared(Point3D a, Point3D b)
+    private static bool WithinTolerance(Point3D a, Point3D b, double tolerance)
     {
-        double x=(double)a.X-b.X, y=(double)a.Y-b.Y, z=(double)a.Z-b.Z;
-        return x*x+y*y+z*z;
+        double x = (double)a.X - b.X;
+        double y = (double)a.Y - b.Y;
+        double z = (double)a.Z - b.Z;
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+            return false;
+
+        double scale = Math.Max(Math.Abs(x), Math.Max(Math.Abs(y), Math.Abs(z)));
+        if (scale == 0)
+            return true;
+        if (scale > tolerance)
+            return false;
+
+        // Compare normalized lengths so squaring tiny/huge coordinates or the
+        // tolerance cannot underflow to zero or overflow to infinity.
+        double normalizedLength = Math.Sqrt(
+            (x / scale) * (x / scale) +
+            (y / scale) * (y / scale) +
+            (z / scale) * (z / scale));
+        return normalizedLength <= tolerance / scale;
     }
     private static bool IsDegenerateTriangle(Point3D a, Point3D b, Point3D c)
     {
