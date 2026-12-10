@@ -7,6 +7,7 @@ public sealed class MeshTopologyAnalyzer
 {
     private const int MaximumVertices = 2_000_000;
     private const int MaximumFaces = 2_000_000;
+    private const int MaximumLineLength = 8 * 1024 * 1024;
 
     public MeshTopologyResult Analyze(string filePath)
     {
@@ -45,6 +46,9 @@ public sealed class MeshTopologyAnalyzer
         // contains only vertices that survived face validation and triangulation.
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            if (rawLine.Length > MaximumLineLength)
+                continue;
+
             string line = rawLine;
             int comment = line.IndexOf('#');
             if (comment >= 0) line = line[..comment];
@@ -115,6 +119,9 @@ public sealed class MeshTopologyAnalyzer
         int verticesDeclaredAtCurrentLine = 0;
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            if (rawLine.Length > MaximumLineLength)
+                continue;
+
             string line = rawLine;
             int comment = line.IndexOf('#');
             if (comment >= 0) line = line[..comment];
