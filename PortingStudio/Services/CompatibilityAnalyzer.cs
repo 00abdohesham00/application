@@ -34,7 +34,7 @@ public sealed class CompatibilityAnalyzer
     {
         "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "Tf", "sharpness",
         "Pr", "Pm", "d", "Tr", "illum",
-        "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d",
+        "map_Ka", "map_Kd", "map_Ks", "map_Ns", "map_Ke", "map_d",
         "map_Pr", "map_Pm", "map_ORM", "map_RMA",
         "bump", "map_Bump", "norm", "disp", "decal", "refl"
     };
