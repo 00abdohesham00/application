@@ -73,3 +73,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added regression cases for an open UV-seamed surface and a closed tetrahedral mesh with sharp edges.
 - This improves the existing vertex-cluster simplifier but does not turn it into a quadric-error-metric (QEM) decimator; smooth-surface fidelity and triangle-count reduction remain approximate.
 - Windows .NET 10 CI: WPF Release build passed; **155 regression checks passed, 0 failed** at `272a5618`.
+
+
+## Mesh repair cancellation responsiveness — 10 December 2026
+
+- Added bounded-interval cancellation checks to the vertex-clustering pass, feature-edge finalization and output serialization, in addition to existing line/face parsing checks.
+- A pre-cancelled repair now exits before path validation, directory creation or file work.
+- This is a responsiveness/safety improvement; output remains written atomically and cancellation must not leave a partial destination.
+- CI verification for this increment is pending.

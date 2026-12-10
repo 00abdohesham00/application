@@ -97,3 +97,6 @@ The PSMB writer also enforces the reader's maximum of 100,000 submeshes. This is
 ## Prepared-package resource limits
 
 The multi-model dependency-closed package builder rejects selections above 256 OBJ models, more than 100,000 unique output files, more than 4 GiB of staged package data, or more than 20 million aggregate triangles. It retains at most 10,000 warnings plus a single truncation notice. These caps bound disk, memory and diagnostic growth when processing unusually large projects. The package remains an engine-neutral prepared asset folder and does not create Xbox 360-native resources.
+
+
+Mesh repair now checks cancellation before starting and periodically during vertex clustering, feature-edge finalization and output serialization. This complements cancellation checks in source reading, feature-edge discovery and face processing, helping long operations stop without waiting for a complete pass. Output is still committed atomically only after successful completion.

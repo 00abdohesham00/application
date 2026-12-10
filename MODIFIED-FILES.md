@@ -65,3 +65,9 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — added open-boundary and closed sharp-edge regression fixtures.
 - Updated `README.md`, `PART-A-3D-MODEL-CONVERSION.md`, `CHANGELOG.md`, `BUILD-STATUS.md` and `REQUIREMENTS-COVERAGE.md`.
 - Windows .NET 10 CI verified: WPF Release build passed; 155 regression checks passed, 0 failed at `272a5618`.
+
+
+## Mesh repair cancellation responsiveness
+
+- Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — added cancellation checks before work and during vertex clustering, feature-edge finalization and output serialization.
+- CI verification for this increment is pending.
