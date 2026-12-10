@@ -2108,12 +2108,10 @@ public partial class MainWindow : Window
         }
     }
 
-    // PPM TEXTURE INSPECTION
+    // PPM AND DDS TEXTURE INSPECTION
     // ============================================================
 
-    private async void InspectPpm_Click(
-        object sender,
-        RoutedEventArgs e)
+    private async void InspectPpm_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_selectedPath))
         {
@@ -2127,117 +2125,111 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!string.Equals(
-                selectedFile.Extension,
-                ".ppm",
-                StringComparison.OrdinalIgnoreCase))
-        {
-            MessageBox.Show("Please select a .ppm texture file.");
-            return;
-        }
-
-        string fullPath =
-            Path.Combine(_selectedPath, selectedFile.RelativePath);
-
-        if (string.Equals(selectedFile.Extension, ".dds", StringComparison.OrdinalIgnoreCase))
-        {
-            try
-            {
-                StatusText.Text = "Inspecting DDS metadata...";
-                DdsTextureInspectionReport dds =
-                    await Task.Run(() => new DdsTextureInspector().Inspect(fullPath));
-                TexturePreviewImage.Source = null;
-                TexturePreviewPanel.Visibility = Visibility.Visible;
-                ModelPreviewPanel.Visibility = Visibility.Collapsed;
-                MaterialInspectorPanel.Visibility = Visibility.Collapsed;
-                TextureDetailsText.Text =
-                    $"DDS TEXTURE: {Path.GetFileName(fullPath)}\\n" +
-                    $"Dimensions: {dds.Width} × {dds.Height}\\n" +
-                    $"Format: {dds.PixelFormat}\\n" +
-                    $"Mip levels: {dds.MipCount}\\n" +
-                    $"DX10 header: {(dds.HasDx10Header ? "yes" : "no")}\\n" +
-                    $"Array size: {dds.ArraySize}\\n" +
-                    $"Resource: {dds.ResourceDimension}{(dds.IsCubeMap ? " cube map" : string.Empty)}\\n" +
-                    $"Block compressed: {(dds.IsBlockCompressed ? "yes" : "no")}\\n" +
-                    $"Estimated payload: {(dds.EstimatedPayloadBytes >= 0 ? FormatBytes(dds.EstimatedPayloadBytes) : "unknown")}\\n" +
-                    $"Warnings: {dds.Warnings.Count}\\n" +
-                    string.Join(Environment.NewLine, dds.Warnings) + "\\n\\n" +
-                    dds.CompatibilityAssessment;
-                InspectionText.Text = "DDS metadata inspection completed. This is not an Xbox 360-native texture conversion.";
-                StatusText.Text = "DDS inspection complete";
-            }
-            catch (Exception ex)
-            {
-                TexturePreviewImage.Source = null;
-                TextureDetailsText.Text = "DDS inspection failed: " + ex.Message;
-                StatusText.Text = "DDS inspection failed";
-                MessageBox.Show(ex.Message, "DDS inspection error", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-            return;
-        }
-
-        if (!string.Equals(selectedFile.Extension, ".ppm", StringComparison.OrdinalIgnoreCase))
+        string extension = selectedFile.Extension ?? string.Empty;
+        if (!extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
         {
             MessageBox.Show("Select a .ppm or .dds texture file.");
             return;
         }
 
+        string fullPath = Path.GetFullPath(Path.Combine(_selectedPath, selectedFile.RelativePath));
+        string rootPath = Path.GetFullPath(_selectedPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Selected texture is outside the analyzed project folder.");
+            return;
+        }
+
         try
         {
-            StatusText.Text = "Inspecting PPM texture...";
-            TextureDetailsText.Text = "Reading pixel data...";
+            StatusText.Text = extension.Equals(".dds", StringComparison.OrdinalIgnoreCase)
+                ? "Inspecting DDS texture..."
+                : "Inspecting PPM texture...";
+            TextureDetailsText.Text = "Reading texture data...";
 
-            PpmInspectionReport report =
-                await Task.Run(() => _ppmInspector.Inspect(fullPath));
+            if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
+            {
+                DdsTextureInspectionReport dds =
+                    await Task.Run(() => new DdsTextureInspector().Inspect(fullPath));
 
-            BitmapSource bitmap = BitmapSource.Create(
-                report.Width,
-                report.Height,
-                96.0,
-                96.0,
-                PixelFormats.Rgb24,
-                null,
-                report.RgbPixels,
-                report.Width * 3);
+                TexturePreviewImage.Source = null;
+                string previewStatus = "Preview unavailable for this DDS format.";
+                if (dds.IsBlockCompressed &&
+                    (dds.PixelFormat.Equals("BC1/DXT1", StringComparison.OrdinalIgnoreCase) ||
+                     dds.PixelFormat.Equals("DXGI BC1", StringComparison.OrdinalIgnoreCase)) &&
+                    dds.ArraySize == 1 && !dds.IsCubeMap && dds.ResourceDimension != "Texture3D")
+                {
+                    DdsDecodedTexture decoded =
+                        await Task.Run(() => new DdsBc1Decoder().DecodeTopMip(fullPath));
+                    byte[] bgra = new byte[decoded.RgbaPixels.Length];
+                    for (int i = 0; i < decoded.RgbaPixels.Length; i += 4)
+                    {
+                        bgra[i] = decoded.RgbaPixels[i + 2];
+                        bgra[i + 1] = decoded.RgbaPixels[i + 1];
+                        bgra[i + 2] = decoded.RgbaPixels[i];
+                        bgra[i + 3] = decoded.RgbaPixels[i + 3];
+                    }
 
-            bitmap.Freeze();
+                    BitmapSource bitmap = BitmapSource.Create(
+                        decoded.Width, decoded.Height, 96, 96,
+                        PixelFormats.Bgra32, null, bgra, checked(decoded.Width * 4));
+                    bitmap.Freeze();
+                    TexturePreviewImage.Source = bitmap;
+                    previewStatus = "Top-mip BC1 preview decoded to RGBA and displayed. This is not an Xbox 360 Xenos texture conversion.";
+                }
 
-            TexturePreviewImage.Source = bitmap;
+                TexturePreviewPanel.Visibility = Visibility.Visible;
+                ModelPreviewPanel.Visibility = Visibility.Collapsed;
+                MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+                TextureDetailsText.Text =
+                    $"DDS TEXTURE: {Path.GetFileName(fullPath)}{Environment.NewLine}" +
+                    $"Dimensions: {dds.Width} × {dds.Height}{Environment.NewLine}" +
+                    $"Format: {dds.PixelFormat}{Environment.NewLine}" +
+                    $"Mip levels: {dds.MipCount}{Environment.NewLine}" +
+                    $"DX10 header: {(dds.HasDx10Header ? "yes" : "no")}{Environment.NewLine}" +
+                    $"Array size: {dds.ArraySize}{Environment.NewLine}" +
+                    $"Resource: {dds.ResourceDimension}{(dds.IsCubeMap ? " cube map" : string.Empty)}{Environment.NewLine}" +
+                    $"Block compressed: {(dds.IsBlockCompressed ? "yes" : "no")}{Environment.NewLine}" +
+                    $"Estimated payload: {(dds.EstimatedPayloadBytes >= 0 ? FormatBytes(dds.EstimatedPayloadBytes) : "unknown")}{Environment.NewLine}" +
+                    $"Warnings: {dds.Warnings.Count}{Environment.NewLine}" +
+                    string.Join(Environment.NewLine, dds.Warnings) + Environment.NewLine + Environment.NewLine +
+                    previewStatus + Environment.NewLine + dds.CompatibilityAssessment;
+                InspectionText.Text = previewStatus;
+                StatusText.Text = "DDS inspection complete";
+                return;
+            }
 
+            PpmInspectionReport report = await Task.Run(() => _ppmInspector.Inspect(fullPath));
+            BitmapSource ppmBitmap = BitmapSource.Create(
+                report.Width, report.Height, 96, 96,
+                PixelFormats.Rgb24, null, report.RgbPixels, checked(report.Width * 3));
+            ppmBitmap.Freeze();
+
+            TexturePreviewImage.Source = ppmBitmap;
             TexturePreviewPanel.Visibility = Visibility.Visible;
             ModelPreviewPanel.Visibility = Visibility.Collapsed;
             MaterialInspectorPanel.Visibility = Visibility.Collapsed;
-
             TextureDetailsText.Text =
-                $"TEXTURE: {Path.GetFileName(fullPath)}\n" +
-                "Format: P3 ASCII PPM\n" +
-                $"Dimensions: {report.Width} Ã— {report.Height}\n" +
-                $"Pixels: {report.PixelCount:N0}\n" +
-                $"Maximum color value: {report.MaxColorValue}\n" +
-                $"Unique colors: {report.UniqueColors}\n" +
+                $"TEXTURE: {Path.GetFileName(fullPath)}{Environment.NewLine}" +
+                "Format: P3 ASCII PPM" + Environment.NewLine +
+                $"Dimensions: {report.Width} × {report.Height}{Environment.NewLine}" +
+                $"Pixels: {report.PixelCount:N0}{Environment.NewLine}" +
+                $"Maximum color value: {report.MaxColorValue}{Environment.NewLine}" +
+                $"Unique colors: {report.UniqueColors}{Environment.NewLine}" +
                 $"Validation: {(report.IsValid ? "PASSED" : "ISSUES FOUND")}";
-
             InspectionText.Text =
-                $"Texture inspection complete: {report.Width} Ã— {report.Height}, " +
-                $"{report.UniqueColors} unique colors. Original file was not modified.";
-
+                $"Texture inspection complete: {report.Width} × {report.Height}, {report.UniqueColors} unique colors. Original file was not modified.";
             StatusText.Text = "Texture inspection complete";
         }
         catch (Exception ex)
         {
             TexturePreviewImage.Source = null;
-
-            TextureDetailsText.Text =
-                "Texture inspection failed: " + ex.Message;
-
-            InspectionText.Text = "PPM inspection failed.";
+            TextureDetailsText.Text = "Texture inspection failed: " + ex.Message;
+            InspectionText.Text = "Texture inspection failed.";
             StatusText.Text = "Texture inspection failed";
-
-            MessageBox.Show(
-                ex.Message,
-                "PPM inspection error",
-                MessageBoxButton.OK,
-                MessageBoxImage.Hand);
+            MessageBox.Show(ex.Message, "Texture inspection error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
