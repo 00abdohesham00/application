@@ -1950,7 +1950,11 @@ public partial class MainWindow : Window
                 _selectedPath,
                 folderPicker.FolderName);
 
-            StatusText.Text = "Running structural validation on the prepared package...";
+            StatusText.Text = "Converting prepared OBJ models to validated intermediate mesh buffers...";
+            PreparedPackageMeshConversionResult meshConversion =
+                await new PreparedPackageMeshConversionService().ConvertAsync(folderPicker.FolderName);
+
+            StatusText.Text = "Running structural validation on the prepared package and mesh outputs...";
             ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName);
             CompatibilityReport structuralValidation = await Task.Run(() =>
                 new CompatibilityAnalyzer().Analyze(
@@ -2001,12 +2005,14 @@ public partial class MainWindow : Window
                 $"Prepared asset package created. Models: {package.ModelsPrepared}; files: {package.FilesWritten}; " +
                 $"triangles: {package.TrianglesWritten:N0}; invalid faces: {package.InvalidFaces}; " +
                 $"preparation warnings: {package.Warnings.Count}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
+                $"Validated intermediate meshes: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered}; " +
+                $"{meshConversion.TotalSubmeshes:N0} submeshes, {meshConversion.TotalVertices:N0} vertices, {meshConversion.TotalTriangles:N0} triangles. " +
                 $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes; verified {verification.VerifiedFileCount} files. " +
                 $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
                 $"{structuralValidation.MissingMaterialTextures} missing texture references; " +
                 $"{structuralValidation.WarningCount} warnings, {structuralValidation.CriticalCount} critical findings. " +
-                "This is an engine-neutral prepared asset package, not an Xbox 360-native package.";
+                "PSMB intermediates passed read-back validation. They remain engine-neutral and are not Xbox 360-native resources.";
 
             MessageBox.Show(
                 $"Prepared {package.ModelsPrepared} model(s) successfully.\n\n" +
@@ -2015,6 +2021,8 @@ public partial class MainWindow : Window
                 $"Invalid faces preserved as comments: {package.InvalidFaces}\n" +
                 $"Preparation warnings: {package.Warnings.Count}\n" +
                 $"Shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}\n" +
+                $"Validated PSMB intermediates: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered} models; " +
+                $"{meshConversion.TotalTriangles:N0} triangles; read-back validated\n" +
                 $"Manifest: {Path.GetFileName(manifestPath)} (all {verification.VerifiedFileCount} files verified)\n" +
                 $"Validation reports: {Path.GetRelativePath(folderPicker.FolderName, validationJsonPath)} and " +
                 $"{Path.GetRelativePath(folderPicker.FolderName, validationHtmlPath)}\n" +
@@ -2027,7 +2035,7 @@ public partial class MainWindow : Window
                 (package.Warnings.Count == 0 && structuralValidation.WarningCount == 0 && structuralValidation.CriticalCount == 0
                     ? "No preparation/structural warnings were reported. "
                     : "Review the preparation and validation warnings in the reports. ") +
-                "This is a prepared asset package, not a native Xbox 360 game package or executable.",
+                "The PSMB meshes are validated intermediates only, not native Xbox 360 resources, a game package, or an executable.",
                 "Prepared package",
                 MessageBoxButton.OK,
                 package.Warnings.Count == 0 && structuralValidation.WarningCount == 0 && structuralValidation.CriticalCount == 0
