@@ -685,6 +685,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (ArgumentOutOfRangeException) { invalidIndexPartitionLimitRejected = true; }
     Check("Indexed mesh exporter rejects index partition limits that split a triangle",
         invalidIndexPartitionLimitRejected);
+
+    string multiMaterialObj = Path.Combine(project, "Models", "multi-material.obj");
+    File.WriteAllText(multiMaterialObj,
+        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\n" +
+        "usemtl First\\nf 1 2 3\\nusemtl Second\\nf 1 3 2\\n");
+    bool submeshLimitRejected = false;
+    try
+    {
+        new IndexedMeshBufferExporter().Export(
+            multiMaterialObj, Path.Combine(temp, "IndexedMesh", "submesh-limit.psmb"),
+            options: new IndexedMeshExportOptions(MaxSubmeshes: 1));
+    }
+    catch (InvalidDataException ex)
+    {
+        submeshLimitRejected = ex.Message.Contains("submesh limit", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("Indexed mesh exporter rejects submesh counts above the reader limit",
+        submeshLimitRejected);
     IndexedMeshBufferDocument readBack = new IndexedMeshBufferReader().Read(indexedMeshPath);
     Check("PSMB reader round-trips exported material, vertices, indices and counts",
         readBack.Version == 1 && readBack.Submeshes.Count == 1 &&
