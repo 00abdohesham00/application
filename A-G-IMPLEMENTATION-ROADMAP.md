@@ -496,4 +496,4 @@ These are implementation estimates, not measured percentages of a playable port.
 ## MTL converter quote validation — 11 December 2026
 
 - Replaced regex token splitting in the engine-neutral MTL converter with a bounded line tokenizer that detects unterminated quotes. Malformed property lines are skipped with an explicit warning rather than being misread as partial filenames.
-- Added regression coverage confirming malformed quoted texture paths do not create texture dependencies. Windows CI verification is pending.
+- Added regression coverage confirming malformed quoted texture paths do not create texture dependencies. Windows .NET 10 CI passed at commit `d5212468`: WPF Release build succeeded and **328 regression checks passed, 0 failed** (run [48663258504](https://github.com/00abdohesham00/application/actions/runs/48663258504)).
