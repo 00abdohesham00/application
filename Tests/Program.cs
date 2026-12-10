@@ -366,6 +366,13 @@ Check("Mesh quality accepts tiny and huge finite triangles without scale-based f
     scaleInvariantQuality.TriangleCount == 2 &&
     scaleInvariantQuality.DegenerateTriangleCount == 0);
 
+string homogeneousQualityObj = Path.Combine(project, "Models", "quality-homogeneous.obj");
+File.WriteAllText(homogeneousQualityObj,
+    "v 1 2 3\nv 2 4 6 2\nv 0 0 0 0\n");
+MeshQualityResult homogeneousQuality = new MeshQualityAnalyzer().Analyze(homogeneousQualityObj);
+Check("Mesh quality analyzer normalizes OBJ homogeneous coordinates and rejects zero weights",
+    homogeneousQuality.VertexCount == 2 && homogeneousQuality.DuplicatePositionCount == 1);
+
 string extremeBucketQualityObj = Path.Combine(project, "Models", "quality-extreme-bucket.obj");
 File.WriteAllText(extremeBucketQualityObj,
     "v 1e305 0 0\nv 1e305 0 0\nv -1e305 0 0\nv 0 1 0\nf 1 3 4\n");
