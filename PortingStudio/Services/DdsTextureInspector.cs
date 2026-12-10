@@ -79,6 +79,8 @@ public sealed class DdsTextureInspector
         int arraySize = 1;
         bool isCubeMap = false;
         int cubeFaceCount = 1;
+        int depth = 1;
+        bool isVolumeTexture = false;
         string resourceDimension = "Legacy";
 
         if (dx10)
@@ -111,6 +113,16 @@ public sealed class DdsTextureInspector
             (format, compressed, blockBytes, bytesPerPixel) = MapLegacyFormat(pixelFlags, fourCc, rgbBits);
             uint caps2 = ReadUInt32(header, 112);
             isCubeMap = (caps2 & 0x200) != 0; // DDSCAPS2_CUBEMAP
+            isVolumeTexture = (caps2 & 0x00200000) != 0; // DDSCAPS2_VOLUME
+            if (isCubeMap && isVolumeTexture)
+                throw new InvalidDataException("DDS legacy resource cannot be both a cube map and a volume texture.");
+            if (isVolumeTexture)
+            {
+                if ((ReadUInt32(header, 8) & 0x00800000) == 0) // DDSD_DEPTH
+                    throw new InvalidDataException("DDS legacy volume texture is missing the DDSD_DEPTH flag.");
+                depth = CheckedDimension(ReadUInt32(header, 24), "depth");
+                resourceDimension = "Texture3D";
+            }
             if (isCubeMap)
             {
                 cubeFaceCount = BitOperations.PopCount(caps2 & 0x0000fc00u);
@@ -120,9 +132,9 @@ public sealed class DdsTextureInspector
         }
 
         long payload = compressed
-            ? EstimateBlockPayload(width, height, mipCount, blockBytes)
+            ? EstimateBlockPayload(width, height, depth, mipCount, blockBytes)
             : bytesPerPixel > 0
-                ? EstimateLinearPayload(width, height, mipCount, bytesPerPixel)
+                ? EstimateLinearPayload(width, height, depth, mipCount, bytesPerPixel)
                 : -1;
 
         if (payload >= 0) payload = checked(payload * arraySize * cubeFaceCount);
@@ -178,28 +190,30 @@ public sealed class DdsTextureInspector
         _ => ($"Unknown DXGI format {format}", false, 0, 0)
     };
 
-    private static long EstimateBlockPayload(int width, int height, int mipCount, int blockBytes)
+    private static long EstimateBlockPayload(int width, int height, int depth, int mipCount, int blockBytes)
     {
         long total = 0;
         for (int mip = 0; mip < mipCount; mip++)
         {
             long blocksWide = Math.Max(1, (width + 3L) / 4);
             long blocksHigh = Math.Max(1, (height + 3L) / 4);
-            total = checked(total + checked(blocksWide * blocksHigh * blockBytes));
+            total = checked(total + checked(blocksWide * blocksHigh * depth * blockBytes));
             width = Math.Max(1, width / 2);
             height = Math.Max(1, height / 2);
+            depth = Math.Max(1, depth / 2);
         }
         return total;
     }
 
-    private static long EstimateLinearPayload(int width, int height, int mipCount, int bytesPerPixel)
+    private static long EstimateLinearPayload(int width, int height, int depth, int mipCount, int bytesPerPixel)
     {
         long total = 0;
         for (int mip = 0; mip < mipCount; mip++)
         {
-            total = checked(total + checked((long)width * height * bytesPerPixel));
+            total = checked(total + checked((long)width * height * depth * bytesPerPixel));
             width = Math.Max(1, width / 2);
             height = Math.Max(1, height / 2);
+            depth = Math.Max(1, depth / 2);
         }
         return total;
     }
