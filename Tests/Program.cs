@@ -111,6 +111,16 @@ try
         tinyConcaveRepair.OutputTriangles == 6 &&
         tinyConcaveRepair.InvalidFacesPreservedAsComments == 0);
 
+    string hugeCoordinatesObj = Path.Combine(project, "Models", "huge-coordinates.obj");
+    File.WriteAllText(hugeCoordinatesObj,
+        "v 0 0 0\\nv 1e200 0 0\\nv 1e200 1e200 0\\nv 0 1e200 0\\nf 1 2 3 4\\n");
+    ObjMeshData hugeCoordinatesMesh = new ObjMeshLoader().Load(hugeCoordinatesObj);
+    Check("OBJ importer triangulates large finite coordinates without normal overflow",
+        hugeCoordinatesMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 6 &&
+        hugeCoordinatesMesh.Parts.SelectMany(part => part.Mesh.Normals).All(normal =>
+            double.IsFinite(normal.X) && double.IsFinite(normal.Y) && double.IsFinite(normal.Z) &&
+            Math.Abs(normal.Z) > 0.99));
+
     string extremeNormalsObj = Path.Combine(project, "Models", "extreme-normals.obj");
     File.WriteAllText(extremeNormalsObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\n" +
