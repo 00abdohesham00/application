@@ -179,3 +179,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MaterialShaderFeatureAnalyzer.cs` — include PBR texture maps in material summary counts.
 - Modified `Tests/Program.cs` — add ORM-only material summary regression coverage.
+
+- Modified `PortingStudio/Services/MaterialShaderFeatureAnalyzer.cs` — count alpha/PBR texture-only materials and recognize diffuse-map-only materials.
+- Modified `Tests/Program.cs` — add map_d-only, ORM-only and map_Kd-only material regression fixtures.
