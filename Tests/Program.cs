@@ -80,6 +80,25 @@ try
         tinyConcaveRepair.OutputTriangles == 6 &&
         tinyConcaveRepair.InvalidFacesPreservedAsComments == 0);
 
+    string offsetConcaveObj = Path.Combine(project, "Models", "concave-large-offset.obj");
+    File.WriteAllText(offsetConcaveObj,
+        "v 1000000000000 1000000000000 0\n" +
+        "v 1000000000003 1000000000000 0\n" +
+        "v 1000000000003 1000000000001 0\n" +
+        "v 1000000000001 1000000000001 0\n" +
+        "v 1000000000001 1000000000002 0\n" +
+        "v 1000000000003 1000000000002 0\n" +
+        "v 1000000000003 1000000000003 0\n" +
+        "v 1000000000000 1000000000003 0\n" +
+        "f 1 2 3 4 5 6 7 8\n");
+    ObjMeshData offsetConcaveMesh = new ObjMeshLoader().Load(offsetConcaveObj);
+    MeshRepairResult offsetConcaveRepair = await new MeshRepairOptimizationService().RepairAsync(
+        offsetConcaveObj, Path.Combine(temp, "MeshRepair", "concave-large-offset-repaired.obj"));
+    Check("Concave triangulation remains stable at large world-coordinate offsets",
+        offsetConcaveMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 18 &&
+        offsetConcaveRepair.OutputTriangles == 6 &&
+        offsetConcaveRepair.InvalidFacesPreservedAsComments == 0);
+
     string malformedLoaderObj = Path.Combine(project, "Models", "malformed-face-corners.obj");
     File.WriteAllText(malformedLoaderObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n" +
