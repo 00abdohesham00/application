@@ -110,3 +110,19 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - Complete six-face and partial one-face synthetic fixtures validate the estimates; partial cube maps receive a warning.
 - Windows .NET 10 CI passed at `0f8410ec`: WPF Release build succeeded; 210 regression checks passed, 0 failed (run https://github.com/00abdohesham00/application/actions/runs/48624141163).
 - This remains metadata/payload estimation only; no texture decode, Xbox 360 Xenos swizzle or endian conversion is implemented.
+
+
+## A–D progress increment — verified 10 December 2026
+
+- **A:** added non-manifold topology counts separately from inconsistent edge winding; integrated per-asset and aggregate reporting and actionable compatibility warnings. Added source/target engine-variant assessment for the known Batman 3 PS4 DX11 → Xbox 360 DX9 mismatch.
+- **B:** expanded DDS cube-map accounting for legacy face flags and DX10 cube-map arrays; added explicit regression coverage for incomplete compressed payloads.
+- **C:** expanded MTL feature inventory and hardened texture-map argument parsing for common numeric options, quoted paths, spaces, and # characters inside quoted filenames.
+- **D:** corrected CC4 -12/-11 record stride and offset parsing to the researched 16-byte form with a full 64-bit offset; retained distinct -10 and <= -13 layouts and bounded record-range validation.
+- Verification: Windows .NET 10 WPF Release build passed; 212 regression checks passed, 0 failed at run 48625400890.
+
+## Remaining A–D gates
+
+- A: validate exported intermediate meshes against authorized real source assets and define the target skeleton/skin/animation/LOD/collision contracts.
+- B: validate additional DDS formats and build a separately specified Xenos texture-layout stage only when reliable format evidence and test vectors exist.
+- C: resolve material texture dependencies from real converted game assets and compare material approximations against reference renders; target shader bytecode remains unimplemented.
+- D: validate community-derived archive fields against authorized samples from the exact Batman 3 PS4 build before implementing any further archive interpretation. No decryption or unsupported extraction is planned.
