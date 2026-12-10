@@ -243,8 +243,9 @@ public sealed class MeshTopologyAnalyzer
 
         bool SamePosition(int first, int second)
         {
-            Vector3D difference = vertices[first] - vertices[second];
-            return difference.LengthSquared <= 1e-20;
+            Point3D a = vertices[first];
+            Point3D b = vertices[second];
+            return a.X == b.X && a.Y == b.Y && a.Z == b.Z;
         }
 
         void AddZeroLengthEdge(int first, int second)
