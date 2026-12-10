@@ -477,4 +477,4 @@ These are implementation estimates, not measured percentages of a playable port.
 ## Mesh repair bounds scan optimization — 11 December 2026
 
 - Consolidated valid-vertex counting and bounding-box min/max collection into one pass, replacing six filtered LINQ scans over the same vertex array. This reduces repeated traversal and iterator overhead on large OBJ meshes while preserving the scale-safe diagonal calculation.
-- Existing tiny/huge scale and malformed-vertex regression fixtures cover the behavior. Windows CI verification is pending.
+- Existing tiny/huge scale and malformed-vertex regression fixtures cover the behavior. Windows .NET 10 CI passed at commit `81e5f386`: WPF Release build succeeded and **326 regression checks passed, 0 failed** (run [48661914690](https://github.com/00abdohesham00/application/actions/runs/48661914690)).
