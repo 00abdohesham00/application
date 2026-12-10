@@ -641,6 +641,39 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             File.Exists(imported[0].Output) && imported[0].Width == 1 && imported[0].Height == 1);
     }
 
+    foreach (string ddsFourCc in new[] { "DXT1", "DXT3", "DXT5" })
+    {
+        byte[] ddsSourceBytes = new byte[128 + (ddsFourCc == "DXT1" ? 8 : 16)];
+        "DDS "u8.CopyTo(ddsSourceBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(ddsSourceBytes.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(ddsSourceBytes.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(ddsSourceBytes.AsSpan(12), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(ddsSourceBytes.AsSpan(16), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(ddsSourceBytes.AsSpan(28), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(ddsSourceBytes.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(ddsSourceBytes.AsSpan(80), 4);
+        System.Text.Encoding.ASCII.GetBytes(ddsFourCc).CopyTo(ddsSourceBytes, 84);
+        int colorOffset = ddsFourCc == "DXT1" ? 128 : 136;
+        if (ddsFourCc == "DXT3")
+            for (int i = 0; i < 8; i++) ddsSourceBytes[128 + i] = 0xFF;
+        if (ddsFourCc == "DXT5")
+        {
+            ddsSourceBytes[128] = 255;
+            ddsSourceBytes[129] = 0;
+        }
+        BinaryPrimitives.WriteUInt16LittleEndian(ddsSourceBytes.AsSpan(colorOffset), 0xF800);
+        BinaryPrimitives.WriteUInt16LittleEndian(ddsSourceBytes.AsSpan(colorOffset + 2), 0x07E0);
+        string ddsSource = Path.Combine(project, $"convert-{ddsFourCc}.dds");
+        File.WriteAllBytes(ddsSource, ddsSourceBytes);
+        string ddsOutput = Path.Combine(temp, "ConvertedDDS", ddsFourCc);
+        var ddsConverted = await converter.ConvertBatchAsync(
+            [ddsSource], ddsOutput, project, "PNG");
+        Check($"Texture conversion exports {ddsFourCc} DDS to validated PNG",
+            ddsConverted.Count == 1 && ddsConverted[0].Success &&
+            File.Exists(ddsConverted[0].Output) && ddsConverted[0].Width == 4 &&
+            ddsConverted[0].Height == 4 && ddsConverted[0].Validation.Contains("verified", StringComparison.OrdinalIgnoreCase));
+    }
+
     string invalidPng = Path.Combine(project, "invalid-texture.png");
     File.WriteAllText(invalidPng, "not an image");
     var invalidImageResult = await converter.ConvertBatchAsync(
