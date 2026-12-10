@@ -390,6 +390,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { invalidIndexRejected = true; }
     Check("PSMB reader rejects out-of-range vertex indices", invalidIndexRejected);
 
+    string truncatedMeshPath = Path.Combine(temp, "IndexedMesh", "truncated.psmb");
+    File.Copy(indexedMeshPath, truncatedMeshPath);
+    using (var truncatedStream = new FileStream(truncatedMeshPath, FileMode.Open, FileAccess.Write))
+        truncatedStream.SetLength(truncatedStream.Length - 1);
+    bool truncatedFileRejected = false;
+    try { new IndexedMeshBufferReader().Read(truncatedMeshPath); }
+    catch (InvalidDataException) { truncatedFileRejected = true; }
+    Check("PSMB reader rejects truncated vertex/index payloads", truncatedFileRejected);
+
+    string trailingMeshPath = Path.Combine(temp, "IndexedMesh", "trailing-data.psmb");
+    File.Copy(indexedMeshPath, trailingMeshPath);
+    using (var trailingStream = new FileStream(trailingMeshPath, FileMode.Append, FileAccess.Write))
+        trailingStream.WriteByte(0x7f);
+    bool trailingDataRejected = false;
+    try { new IndexedMeshBufferReader().Read(trailingMeshPath); }
+    catch (InvalidDataException) { trailingDataRejected = true; }
+    Check("PSMB reader rejects unexpected trailing bytes", trailingDataRejected);
+
     string preparedText = File.ReadAllText(prep.Output);
     Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
 
