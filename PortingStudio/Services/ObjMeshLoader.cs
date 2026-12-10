@@ -598,6 +598,28 @@ public sealed class ObjMeshLoader
                     : new Point(p.X, p.Y);
         }
 
+        double minX = projected.Min(point => point.X);
+        double maxX = projected.Max(point => point.X);
+        double minY = projected.Min(point => point.Y);
+        double maxY = projected.Max(point => point.Y);
+        double span = Math.Max(maxX - minX, maxY - minY);
+        if (!double.IsFinite(span) || span <= 0)
+            return false;
+
+        // Scale the area tolerance to the polygon instead of using a fixed
+        // world-unit threshold, so tiny and very large models behave alike.
+        double areaEpsilon = Math.Max(span * span * 1e-12, 1e-300);
+        double coordinateEpsilon = Math.Max(span * 1e-12, 1e-150);
+
+        for (int i = 0; i < projected.Length; i++)
+        {
+            Point current = projected[i];
+            Point next = projected[(i + 1) % projected.Length];
+            if (Math.Abs(current.X - next.X) <= coordinateEpsilon &&
+                Math.Abs(current.Y - next.Y) <= coordinateEpsilon)
+                return false;
+        }
+
         double signedAreaTwice = 0;
         for (int i = 0; i < projected.Length; i++)
         {
@@ -606,8 +628,31 @@ public sealed class ObjMeshLoader
             signedAreaTwice += a.X * b.Y - b.X * a.Y;
         }
 
-        if (Math.Abs(signedAreaTwice) < 1e-12)
+        if (!double.IsFinite(signedAreaTwice) ||
+            Math.Abs(signedAreaTwice) <= areaEpsilon)
             return false;
+
+        // Ear clipping assumes a simple polygon. Reject crossing or touching
+        // non-adjacent edges rather than producing overlapping triangles.
+        for (int i = 0; i < projected.Length; i++)
+        {
+            Point a = projected[i];
+            Point b = projected[(i + 1) % projected.Length];
+
+            for (int j = i + 1; j < projected.Length; j++)
+            {
+                if (j == i ||
+                    j == (i + 1) % projected.Length ||
+                    (j + 1) % projected.Length == i)
+                    continue;
+
+                Point c = projected[j];
+                Point d = projected[(j + 1) % projected.Length];
+
+                if (SegmentsIntersect(a, b, c, d, areaEpsilon, coordinateEpsilon))
+                    return false;
+            }
+        }
 
         double orientation = Math.Sign(signedAreaTwice);
         var remaining = Enumerable.Range(0, corners.Count).ToList();
@@ -629,7 +674,7 @@ public sealed class ObjMeshLoader
                 Point d = projected[next];
 
                 double cross = Cross2D(a, b, d);
-                if (orientation * cross <= 1e-12)
+                if (orientation * cross <= areaEpsilon)
                     continue;
 
                 bool containsOtherPoint = false;
@@ -667,6 +712,38 @@ public sealed class ObjMeshLoader
 
     private static double Cross2D(Point a, Point b, Point c) =>
         (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+
+    private static bool SegmentsIntersect(
+        Point a, Point b, Point c, Point d,
+        double areaEpsilon, double coordinateEpsilon)
+    {
+        double abC = Cross2D(a, b, c);
+        double abD = Cross2D(a, b, d);
+        double cdA = Cross2D(c, d, a);
+        double cdB = Cross2D(c, d, b);
+
+        bool oppositeSidesAB =
+            (abC > areaEpsilon && abD < -areaEpsilon) ||
+            (abC < -areaEpsilon && abD > areaEpsilon);
+        bool oppositeSidesCD =
+            (cdA > areaEpsilon && cdB < -areaEpsilon) ||
+            (cdA < -areaEpsilon && cdB > areaEpsilon);
+
+        if (oppositeSidesAB && oppositeSidesCD)
+            return true;
+
+        return Math.Abs(abC) <= areaEpsilon && IsPointOnSegment(c, a, b, coordinateEpsilon) ||
+               Math.Abs(abD) <= areaEpsilon && IsPointOnSegment(d, a, b, coordinateEpsilon) ||
+               Math.Abs(cdA) <= areaEpsilon && IsPointOnSegment(a, c, d, coordinateEpsilon) ||
+               Math.Abs(cdB) <= areaEpsilon && IsPointOnSegment(b, c, d, coordinateEpsilon);
+    }
+
+    private static bool IsPointOnSegment(
+        Point point, Point start, Point end, double epsilon) =>
+        point.X >= Math.Min(start.X, end.X) - epsilon &&
+        point.X <= Math.Max(start.X, end.X) + epsilon &&
+        point.Y >= Math.Min(start.Y, end.Y) - epsilon &&
+        point.Y <= Math.Max(start.Y, end.Y) + epsilon;
 
     private static bool PointInTriangle(
         Point point, Point a, Point b, Point c, double orientation)
