@@ -470,6 +470,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Compatibility scoring and asset inventory", report.ReadinessScore is >= 0 and <= 100 && report.Assets.Count >= 2);
     Check("MTL dependency resolution", report.MissingMaterialLibraries == 0 && report.MissingMaterialTextures == 0 && report.MissingMaterialDefinitions == 0);
     Check("Unsupported model format marked unknown", report.Issues.Any(i => i.Severity == "Unknown" && i.Asset.EndsWith("opaque.fbx", StringComparison.OrdinalIgnoreCase)));
+    string compatibilityDdsPath = Path.Combine(project, "Textures", "compatibility-test.dds");
+    byte[] compatibilityDds = new byte[136];
+    "DDS "u8.CopyTo(compatibilityDds);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(compatibilityDds.AsSpan(4, 4), 124);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(compatibilityDds.AsSpan(12, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(compatibilityDds.AsSpan(16, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(compatibilityDds.AsSpan(76, 4), 32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(compatibilityDds.AsSpan(80, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(compatibilityDds.AsSpan(84, 4), 0x31545844);
+    File.WriteAllBytes(compatibilityDdsPath, compatibilityDds);
+    ScanReport ddsScan = await new DirectoryAnalyzer().AnalyzeAsync(project);
+    CompatibilityReport ddsCompatibility = analyzer.Analyze(ddsScan, CompatibilityProfile.BuiltIns[0]);
+    AssetValidationResult? ddsAsset = ddsCompatibility.Assets.FirstOrDefault(x => x.Asset.EndsWith("compatibility-test.dds", StringComparison.OrdinalIgnoreCase));
+    Check("Compatibility analysis uses DDS metadata instead of marking supported DDS as unknown",
+        ddsAsset is not null && ddsAsset.Width == 4 && ddsAsset.Height == 4 &&
+        ddsAsset.StructuralStatus == "Metadata inspected" &&
+        !ddsCompatibility.Issues.Any(x => x.Asset.EndsWith("compatibility-test.dds", StringComparison.OrdinalIgnoreCase) &&
+            x.Category == "Texture format unverified"));
 
     // Game manifest validation regression tests.
     CompatibilityReport validManifest = await AnalyzeManifestFixture(
