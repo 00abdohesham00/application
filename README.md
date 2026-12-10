@@ -5,7 +5,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 ## Structure
 
 - `PortingStudio/` — WPF application, existing viewers/inspectors, compatibility workspace and preparation services.
-- `PortingStudio/Services/MeshRepairOptimizationService.cs` — non-destructive OBJ repair and approximate vertex-cluster optimization.
+- `PortingStudio/Services/MeshRepairOptimizationService.cs` — non-destructive OBJ repair and approximate vertex-cluster optimization with optional open-boundary, non-manifold-edge and sharp-edge protection.
 - `PortingStudio/MeshRepairWindow.xaml` — UI for mesh repair/optimization.
 - `PortingStudio/Services/MtlMaterialConversionService.cs` — engine-neutral MTL-to-JSON material manifest conversion.
 - `PortingStudio/Services/PreparedPackageManifestService.cs` — deterministic file inventory and SHA-256 package manifest.
@@ -29,7 +29,7 @@ Operations include duplicate-position welding (default tolerance is the model bo
 
 ### Simplification warning
 
-Quality presets below 100% use deterministic spatial vertex clustering. This is a real geometry reduction/preparation operation, but it is not a feature-aware quadric-error decimator. It can collapse thin features, alter silhouettes and merge positions across UV seams or hard-normal boundaries. Inspect the output. No claim is made that this preserves visual fidelity.
+Quality presets below 100% use deterministic spatial vertex clustering. The **Preserve open boundaries and sharp edges** option is enabled by default in the repair window; it protects vertices on open boundaries, non-manifold edges and edges whose adjacent face normals differ by more than 45 degrees. This is not a quadric-error-metric (QEM) decimator and does not guarantee silhouette or smooth-surface fidelity. UV seams remain represented by face-corner UV indices, but inspect all simplified output, especially thin features and material/normal transitions.
 
 ### Winding warning
 
@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. The latest verified run on `part-a-development` completed with **151 passed, 0 failed**. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. The latest verified run on `part-a-development` completed with **155 passed, 0 failed**. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 

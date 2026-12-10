@@ -56,3 +56,12 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — PBR material/map coverage and package model-count limit regression.
 - Updated `README.md`, `PART-A-3D-MODEL-CONVERSION.md`, `CHANGELOG.md`, `BUILD-STATUS.md` and `REQUIREMENTS-COVERAGE.md`.
 - Windows .NET 10 CI verified: Release build passed; 153 regression checks passed, 0 failed at `236d8bb4`.
+
+
+## Feature-aware simplification — 10 December 2026
+
+- Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — added adjacency/normal-based protection of open boundaries, non-manifold edges and sharp-edge vertices during spatial clustering.
+- Modified `PortingStudio/MeshRepairWindow.xaml` and `.xaml.cs` — added a default-enabled feature-preservation option and passed it into the repair service.
+- Modified `Tests/Program.cs` — added open-boundary and closed sharp-edge regression fixtures.
+- Updated `README.md`, `PART-A-3D-MODEL-CONVERSION.md`, `CHANGELOG.md`, `BUILD-STATUS.md` and `REQUIREMENTS-COVERAGE.md`.
+- Windows .NET 10 CI verified: WPF Release build passed; 155 regression checks passed, 0 failed at `272a5618`.

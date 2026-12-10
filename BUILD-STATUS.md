@@ -4,13 +4,14 @@
 
 - Target: Windows runner, .NET 10 SDK.
 - WPF Release build: **passed**.
-- Regression harness with the supplied demo project: **153 passed, 0 failed**.
-- Verified code commit: `236d8bb494314db0fd28172149fc15539b142271`.
+- Regression harness with the supplied demo project: **155 passed, 0 failed**.
+- Verified code commit: `272a56183de8d76a8afe404668d245ae77544036`.
 - CI runs the custom fixtures and `DemoAssets/PortingStudioDemoGame`, covering the supplied OBJ/MTL/PPM sample assets as well as synthetic edge cases.
 - CI compilation and regression tests do not replace a local UI walkthrough or testing against the user's own game assets.
 
 ## Latest Part A changes
 
+- Mesh simplification now offers opt-in feature-aware clustering that protects vertices on open boundaries, non-manifold edges and sharp edges (45-degree normal-change threshold); the UI enables this option by default when simplification is selected. This remains spatial clustering, not quadric-error edge collapse.
 - OBJ importing, mesh repair, topology analysis and dependency preparation share validated projected ear-clipping for concave polygons while preserving winding and original face-corner UV/normal references.
 - Invalid, self-intersecting, duplicate-corner and degenerate polygons are rejected with warnings/comments rather than emitted as guessed geometry.
 - OBJ preparation enforces bounded file, line, declaration, polygon, material-library, warning, dependency and aggregate-triangle limits.

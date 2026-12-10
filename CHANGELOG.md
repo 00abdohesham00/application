@@ -64,3 +64,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Prepared multi-model package building now caps selected models (256), unique files (100,000), aggregate staged data (4 GiB), aggregate triangles (20 million) and retained warnings (10,000).
 - Regression coverage verifies the model-count guard rejects oversized selections before creating output.
 - Windows .NET 10 CI: WPF Release build passed; **153 regression checks passed, 0 failed** at `236d8bb4`.
+
+
+## Feature-aware mesh simplification — 10 December 2026
+
+- Added opt-in feature-aware spatial clustering. The feature pass examines OBJ polygon adjacency and face normals, then protects vertices on open boundaries, non-manifold edges and sharp edges (normal alignment below cos 45°).
+- The Mesh Repair window exposes the option and enables it by default; callers can disable it when intentionally welding across those features.
+- Added regression cases for an open UV-seamed surface and a closed tetrahedral mesh with sharp edges.
+- This improves the existing vertex-cluster simplifier but does not turn it into a quadric-error-metric (QEM) decimator; smooth-surface fidelity and triangle-count reduction remain approximate.
+- Windows .NET 10 CI: WPF Release build passed; **155 regression checks passed, 0 failed** at `272a5618`.

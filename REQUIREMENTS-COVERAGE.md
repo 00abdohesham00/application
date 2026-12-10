@@ -16,7 +16,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | PPM to PNG/BMP/JPEG/TIFF, resizing, batch logs and failure reporting | Implemented / extended | Existing WPF encoder pipeline; this increment adds read-back decode/dimension validation and memory reporting. Windows runtime verification pending. |
 | OBJ triangulation and dependency copying | Implemented in source | Existing ObjPreparationService copies MTL/texture dependencies. |
 | OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
-| OBJ simplification | Partial | Deterministic spatial vertex clustering with quality slider/presets; not feature-aware QEM and can alter seams/silhouettes. |
+| OBJ simplification | Partial / extended | Deterministic spatial vertex clustering with quality slider/presets and optional feature-aware protection for open boundaries, non-manifold edges and sharp edges. Still not QEM; can alter smooth surfaces and thin features. |
 | Material conversion | Extended / partial | MTL to engine-neutral JSON with ambient/diffuse/specular/emissive colors, opacity, shininess, optical density (Ni), transmission filter (Tf), sharpness, PBR roughness (Pr), metallic (Pm), illumination model and texture references including PBR texture maps. Paths are constrained to the selected project root with reparse-point and bounded-input checks; Xbox shader/material binaries are not generated. |
 | Prepared package/build preparation | Implemented for engine-neutral asset preparation | Multi-OBJ dependency-closed preparation, shared-dependency hash deduplication, staged commit/rollback, SHA-256 inventory and structural revalidation are implemented. Builder bounds selections to 256 models, 100,000 files, 4 GiB aggregate staged bytes, 20 million triangles and 10,000 warnings. This is not an Xbox 360 platform package or executable build. |
 | Xbox 360 format/SDK/runtime compatibility | Not implemented / unverified | Requires legitimate platform SDK/toolchain and target hardware; structural checks are not proof. |
@@ -38,8 +38,8 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 | Requirement | Status | Notes |
 |---|---|---|
-| Custom regression runner | Verified | Windows .NET 10 CI runs synthetic fixtures and the supplied demo project: 153 checks passed, 0 failed at commit `236d8bb4`. |
-| Mesh repair regression coverage | Verified in CI | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
+| Custom regression runner | Verified | Windows .NET 10 CI runs synthetic fixtures and the supplied demo project: 155 checks passed, 0 failed at commit `272a5618`. |
+| Mesh repair regression coverage | Verified in CI | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard, simplification, open-boundary protection and sharp-edge protection. |
 | MTL manifest regression coverage | Verified in CI | Material export, valid relative texture references, project-root traversal rejection, optical density/transmission-filter/sharpness and PBR roughness/metallic preservation, PBR texture references and overwrite guard. |
 | Package manifest regression coverage | Verified in CI | SHA-256 inventory, explicit non-executable status and overwrite guard; package-builder model-count safety limit. |
 | Release build | Verified in Windows CI | .NET 10 WPF Release build passed at commit `236d8bb4`. |
