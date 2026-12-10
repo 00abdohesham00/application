@@ -1851,6 +1851,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         cc4Report.FormatVersion == 2 && cc4Report.FileCount == 1 &&
         cc4Report.Assessment.Contains("1 physical records inspected", StringComparison.OrdinalIgnoreCase));
 
+    bool datParentSymlinkSupported = false;
+    bool datParentSymlinkRejected = false;
+    string datParentSymlink = Path.Combine(temp, "tt-game-parent-link");
+    try
+    {
+        Directory.CreateSymbolicLink(datParentSymlink, ttGameFixture);
+        datParentSymlinkSupported = true;
+        try
+        {
+            _ = new TtGamesDatHeaderInspector().Inspect(Path.Combine(datParentSymlink, "GAME.DAT"));
+        }
+        catch (InvalidDataException ex)
+        {
+            datParentSymlinkRejected = ex.Message.Contains("parent directories", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException or NotSupportedException)
+    {
+        // Some Windows environments do not grant the test process symlink creation privileges.
+    }
+    Check("TT Games DAT inspector rejects reparse-point parent directories when symlink creation is supported",
+        !datParentSymlinkSupported || datParentSymlinkRejected);
+
     byte[] badPayloadHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 44, 4), 128);
     badPayloadHdr[4 + 44 + 12] = 1;
