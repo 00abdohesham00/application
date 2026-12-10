@@ -154,6 +154,31 @@ try
         homogeneousRepairedMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 3 &&
         homogeneousRepairedMesh.Parts.SelectMany(part => part.Mesh.Positions).Any(p => p.X == 1 && p.Y == 0 && p.Z == 0));
 
+    string tinyToleranceRepairSource = Path.Combine(project, "Models", "repair-tiny-tolerance.obj");
+    File.WriteAllText(tinyToleranceRepairSource,
+        "v 0 0 0\nv 1.5e-200 0 0\nv 0 1.5e-200 0\nf 1 2 3\n");
+    MeshRepairResult tinyToleranceRepair = new MeshRepairOptimizationService().Repair(
+        tinyToleranceRepairSource,
+        Path.Combine(project, "Models", "repair-tiny-tolerance-output.obj"),
+        new MeshRepairOptions(DuplicateTolerance: 1e-200));
+    Check("Mesh repair does not merge vertices farther than tolerance when squared distances underflow",
+        tinyToleranceRepair.DuplicateVerticesMerged == 0 &&
+        tinyToleranceRepair.OutputVertices == 3 &&
+        tinyToleranceRepair.OutputTriangles == 1);
+
+    string hugeToleranceRepairSource = Path.Combine(project, "Models", "repair-huge-tolerance.obj");
+    File.WriteAllText(hugeToleranceRepairSource,
+        "v 0 0 0\nv 1.5e200 0 0\nv 0 1.5e200 0\nf 1 2 3\n");
+    MeshRepairResult hugeToleranceRepair = new MeshRepairOptimizationService().Repair(
+        hugeToleranceRepairSource,
+        Path.Combine(project, "Models", "repair-huge-tolerance-output.obj"),
+        new MeshRepairOptions(DuplicateTolerance: 1e200));
+    Check("Mesh repair does not merge vertices farther than tolerance when squared distances overflow",
+        hugeToleranceRepair.DuplicateVerticesMerged == 0 &&
+        hugeToleranceRepair.OutputVertices == 3 &&
+        hugeToleranceRepair.OutputTriangles == 1);
+
+
     string extremeNormalsObj = Path.Combine(project, "Models", "extreme-normals.obj");
     File.WriteAllText(extremeNormalsObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\n" +
