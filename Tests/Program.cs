@@ -1749,6 +1749,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS inspector does not claim Xenos-native texture compatibility",
         ddsReport.CompatibilityAssessment.Contains("not validated", StringComparison.OrdinalIgnoreCase));
 
+    BinaryPrimitives.WriteUInt16LittleEndian(ddsBytes.AsSpan(128), 0xF800);
+    BinaryPrimitives.WriteUInt16LittleEndian(ddsBytes.AsSpan(130), 0x07E0);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(132), 0);
+    File.WriteAllBytes(ddsFixture, ddsBytes);
+    DdsDecodedTexture decodedBc1 = new DdsBc1Decoder().DecodeTopMip(ddsFixture);
+    Check("BC1 decoder expands a red RGB565 endpoint block to opaque RGBA pixels",
+        decodedBc1.Width == 4 && decodedBc1.Height == 4 && decodedBc1.RgbaPixels.Length == 64 &&
+        Enumerable.Range(0, 16).All(i => decodedBc1.RgbaPixels[i * 4] == 255 &&
+            decodedBc1.RgbaPixels[i * 4 + 1] == 0 && decodedBc1.RgbaPixels[i * 4 + 2] == 0 &&
+            decodedBc1.RgbaPixels[i * 4 + 3] == 255));
+
+    byte[] transparentBc1 = ddsBytes.ToArray();
+    BinaryPrimitives.WriteUInt16LittleEndian(transparentBc1.AsSpan(128), 0x0000);
+    BinaryPrimitives.WriteUInt16LittleEndian(transparentBc1.AsSpan(130), 0xFFFF);
+    BinaryPrimitives.WriteUInt32LittleEndian(transparentBc1.AsSpan(132), uint.MaxValue);
+    string transparentBc1Path = Path.Combine(project, "Textures", "transparent-bc1.dds");
+    File.WriteAllBytes(transparentBc1Path, transparentBc1);
+    DdsDecodedTexture decodedTransparentBc1 = new DdsBc1Decoder().DecodeTopMip(transparentBc1Path);
+    Check("BC1 decoder preserves the transparent fourth color in three-color mode",
+        Enumerable.Range(0, 16).All(i => decodedTransparentBc1.RgbaPixels[i * 4 + 3] == 0));
+
+    bool bc1CubeRejected = false;
+    try { new DdsBc1Decoder().DecodeTopMip(legacyCubePath); }
+    catch (NotSupportedException) { bc1CubeRejected = true; }
+    Check("BC1 decoder rejects cube maps until per-face extraction is implemented", bc1CubeRejected);
+
     string truncatedPayloadPath = Path.Combine(project, "Textures", "truncated-payload.dds");
     File.WriteAllBytes(truncatedPayloadPath, ddsBytes[..(128 + 8)]);
     DdsTextureInspectionReport truncatedPayloadReport = new DdsTextureInspector().Inspect(truncatedPayloadPath);
