@@ -330,3 +330,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - Mesh topology analysis now computes connected triangle components using a disjoint-set structure; disconnected parts are reported as a warning rather than automatically merged or removed.
 - The topology report UI, TXT report, and CSV export now include the component count.
 - Added a synthetic two-island OBJ regression fixture. This is diagnostic information only; separate islands may be intentional in multi-part characters and props. Windows .NET 10 CI passed at commit `5383894c`: WPF Release build succeeded and **297 regression checks passed, 0 failed** (run [48652555807](https://github.com/00abdohesham00/application/actions/runs/48652555807)).
+
+
+## PKG entry payload overlap validation — 10 December 2026
+
+- The read-only PKG inspector now checks each declared entry payload against the fixed 0x5A0-byte header and the declared entry-table interval, in addition to package-file bounds.
+- Non-empty payloads that overlap either metadata region are counted as invalid entry ranges and reported; payload bytes are still not extracted or decrypted.
+- Added synthetic header-overlap and entry-table-overlap fixtures. Windows CI verification is pending.
