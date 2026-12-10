@@ -110,7 +110,22 @@ public sealed class MeshRepairOptimizationService
                 if (vCount >= MaxVertices) throw new InvalidDataException($"The OBJ exceeds the repair vertex safety limit of {MaxVertices:N0}.");
                 vCount++;
                 positionSourceLines.Add(lines[i]);
-                if (p.Length >= 4 && TryDouble(p[1], out double x) && TryDouble(p[2], out double y) && TryDouble(p[3], out double z)) { positions.Add(new Point3D(x,y,z)); valid.Add(true); }
+                bool validPosition = p.Length >= 4 &&
+                    TryDouble(p[1], out double x) &&
+                    TryDouble(p[2], out double y) &&
+                    TryDouble(p[3], out double z);
+                if (validPosition && p.Length == 5)
+                {
+                    validPosition = TryDouble(p[4], out double weight) && weight != 0;
+                    if (validPosition)
+                    {
+                        x /= weight;
+                        y /= weight;
+                        z /= weight;
+                        validPosition = double.IsFinite(x) && double.IsFinite(y) && double.IsFinite(z);
+                    }
+                }
+                if (validPosition) { positions.Add(new Point3D(x,y,z)); valid.Add(true); }
                 else { positions.Add(default); valid.Add(false); }
             }
             else if (p.Length > 0 && p[0] == "vt")
