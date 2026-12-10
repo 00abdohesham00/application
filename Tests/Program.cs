@@ -587,9 +587,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MeshTopologyResult homogeneousTopology = new MeshTopologyAnalyzer().Analyze(homogeneousTopologyObj);
     Check("Topology compares homogeneous OBJ vertices in normalized Cartesian space",
         homogeneousTopology.ZeroLengthEdgeCount == 1);
-    MeshQualityResult homogeneousQuality = new MeshQualityAnalyzer().Analyze(homogeneousTopologyObj);
+    MeshQualityResult homogeneousTopologyQuality = new MeshQualityAnalyzer().Analyze(homogeneousTopologyObj);
     Check("Mesh quality detects duplicate positions after homogeneous coordinate normalization",
-        homogeneousQuality.DuplicatePositionCount == 1);
+        homogeneousTopologyQuality.DuplicatePositionCount == 1);
 
 
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
