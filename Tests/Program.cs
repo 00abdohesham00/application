@@ -85,8 +85,8 @@ try
 
     string oversizedLineObj = Path.Combine(project, "Models", "oversized-line.obj");
     File.WriteAllText(oversizedLineObj,
-        "#" + new string('x', 8 * 1024 * 1024) + "\\n" +
-        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3\\n");
+        "#" + new string('x', 8 * 1024 * 1024) + "\n" +
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     ObjMeshData oversizedLineMesh = new ObjMeshLoader().Load(oversizedLineObj);
     Check("OBJ importer skips oversized lines safely and continues parsing",
         oversizedLineMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 3 &&
