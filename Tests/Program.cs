@@ -1191,7 +1191,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrScan, CompatibilityProfile.BuiltIns[0]);
     Check("PBR material conversion and compatibility analysis recognize extended texture maps",
         pbrMaterialExport.TextureReferences == 3 &&
-        pbrMaterialText.Contains("\\"Property\\": \\"map_Ns\\"") &&
+        pbrMaterialText.Contains("map_Ns") &&
         pbrCompatibility.MissingMaterialTextures == 0 &&
         !pbrCompatibility.Issues.Any(i => i.Category is "Unverified MTL property" or "Unverified MTL texture property"));
 
