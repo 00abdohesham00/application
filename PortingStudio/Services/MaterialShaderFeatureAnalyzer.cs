@@ -30,7 +30,7 @@ public sealed class MaterialShaderFeatureAnalyzer
         foreach (ConvertedMaterialDescription material in source)
         {
             if (material is null) continue;
-            if (material.Opacity < 0.999) transparent++;
+            if (material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue) transparent++;
             bool hasNormal = material.Textures.Any(t =>
                 IsTextureProperty(t.Property, "norm", "bump", "map_Bump"));
             if (hasNormal) normalMaps++;
@@ -64,7 +64,8 @@ public sealed class MaterialShaderFeatureAnalyzer
                 "Specular highlight sharpness", "sharpness",
                 "Requires calibration against the target specular response; do not assume the source numeric range matches the destination.",
                 "Approximate with a remapped specular exponent after reference-render comparison.");
-            AddIf(material.Opacity < 0.999 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_d")),
+            AddIf(material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue ||
+                  material.Textures.Any(t => IsTextureProperty(t.Property, "map_d")),
                 "Transparency/alpha test", "d, Tr or map_d",
                 "Requires an explicit blend/alpha-test policy and sorting review.", "Prefer alpha test for cutouts; use blending only where needed.");
             AddIf(material.HaloDissolveFactor.HasValue,
