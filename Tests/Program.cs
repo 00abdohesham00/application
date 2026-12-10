@@ -1346,6 +1346,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         budgetReport.Warnings.Count >= 3 &&
         budgetReport.Limitation.Contains("not official Xbox 360 limits", StringComparison.OrdinalIgnoreCase));
 
+    var shaderFixture = new ConvertedMaterialDescription(
+        "BatmanSuit", new[] { 0.1, 0.1, 0.1 }, new[] { 0.7, 0.7, 0.7 },
+        new[] { 0.4, 0.4, 0.4 }, new[] { 0.0, 0.0, 0.0 },
+        0.5, 48, 1.0, null, 60, 0.35, 0.8, 2,
+        new[]
+        {
+            new MaterialTextureReference("map_Kd", "suit_diffuse.png", true, "suit_diffuse.png"),
+            new MaterialTextureReference("norm", "suit_normal.png", true, "suit_normal.png"),
+            new MaterialTextureReference("map_Pr", "suit_roughness.png", false, null)
+        },
+        new[] { "clearcoat" });
+    MaterialShaderAnalysisReport shaderReport =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { shaderFixture });
+    Check("Material shader analysis detects alpha, normal and PBR feature requirements",
+        shaderReport.MaterialsWithTransparency == 1 &&
+        shaderReport.MaterialsWithNormalMaps == 1 &&
+        shaderReport.MaterialsWithPbrProperties == 1 &&
+        shaderReport.Features.Any(x => x.Feature == "Normal mapping") &&
+        shaderReport.Features.Any(x => x.Feature == "PBR metallic/roughness"));
+    Check("Material shader analysis reports missing textures and unsupported shader properties",
+        shaderReport.BlockingUnknowns.Count == 2 &&
+        shaderReport.BlockingUnknowns.Any(x => x.Contains("suit_roughness.png")) &&
+        shaderReport.BlockingUnknowns.Any(x => x.Contains("clearcoat")));
+    Check("Material shader analysis does not claim to generate Xbox 360 shaders",
+        shaderReport.PlatformNote.Contains("No Xbox 360 shader bytecode is generated", StringComparison.Ordinal));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
