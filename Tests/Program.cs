@@ -67,6 +67,22 @@ try
         concaveGeometry.TriangleIndices.Count == 18 &&
         Math.Abs(concaveTriangleArea - 7.0) < 0.000001);
 
+    string concaveRepairOutput = Path.Combine(temp, "MeshRepair", "concave-repaired.obj");
+    MeshRepairResult concaveRepair = await new MeshRepairOptimizationService().RepairAsync(concaveObj, concaveRepairOutput);
+    MeshGeometry3D repairedConcaveGeometry = new ObjMeshLoader().Load(concaveRepairOutput).Parts[0].Mesh;
+    double repairedConcaveArea = 0;
+    for (int i = 0; i < repairedConcaveGeometry.TriangleIndices.Count; i += 3)
+    {
+        Point3D a = repairedConcaveGeometry.Positions[repairedConcaveGeometry.TriangleIndices[i]];
+        Point3D b = repairedConcaveGeometry.Positions[repairedConcaveGeometry.TriangleIndices[i + 1]];
+        Point3D c = repairedConcaveGeometry.Positions[repairedConcaveGeometry.TriangleIndices[i + 2]];
+        repairedConcaveArea += Math.Abs(Vector3D.CrossProduct(b - a, c - a).Z) / 2.0;
+    }
+    Check("Mesh repair ear-clips concave polygons without filling the notch",
+        concaveRepair.OutputTriangles == 6 &&
+        repairedConcaveGeometry.TriangleIndices.Count == 18 &&
+        Math.Abs(repairedConcaveArea - 7.0) < 0.000001);
+
     MeshTopologyResult concaveTopology = new MeshTopologyAnalyzer().Analyze(concaveObj);
     Check("Topology analysis uses the same concave ear-clipped triangles as OBJ loading",
         concaveTopology.TriangleCount == 6 &&
