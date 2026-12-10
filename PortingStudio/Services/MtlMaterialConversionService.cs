@@ -64,7 +64,7 @@ public sealed class MtlMaterialConversionService
                 continue;
             }
 
-            string line = raw.Split('#')[0].Trim();
+            string line = StripComment(raw).Trim();
             if (line.Length == 0) continue;
 
             string[] parts = Regex.Matches(line, "\"([^\"]*)\"|(\\S+)")
@@ -136,7 +136,7 @@ public sealed class MtlMaterialConversionService
                 default:
                     if (IsTextureProperty(key))
                     {
-                        string texture = parts[^1].Trim('"');
+                        string texture = ExtractTexturePath(parts.Skip(1).ToArray());
                         if (string.IsNullOrWhiteSpace(texture))
                         {
                             AddWarning(warnings, $"Line {lineNumber}: material '{current.Name}' has an empty texture reference.");
@@ -185,6 +185,48 @@ public sealed class MtlMaterialConversionService
 
         return new(source, output, descriptions.Count, descriptions.Sum(m => m.Textures.Count),
             descriptions.Sum(m => m.UnsupportedProperties.Count), warnings, descriptions);
+    }
+
+
+    private static string StripComment(string line)
+    {
+        bool quoted = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '"') quoted = !quoted;
+            else if (line[i] == '#' && !quoted) return line[..i];
+        }
+        return line;
+    }
+
+    private static string ExtractTexturePath(string[] arguments)
+    {
+        int index = 0;
+        while (index < arguments.Length && arguments[index].StartsWith("-", StringComparison.Ordinal))
+        {
+            string option = arguments[index++].ToLowerInvariant();
+            if (option is "-o" or "-s" or "-t")
+            {
+                int consumed = 0;
+                while (index < arguments.Length && consumed < 3 &&
+                       double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double component) &&
+                       double.IsFinite(component))
+                {
+                    index++;
+                    consumed++;
+                }
+                if (consumed == 0) return string.Empty;
+                continue;
+            }
+
+            int required = option == "-mm" ? 2 : 1;
+            if (arguments.Length - index < required) return string.Empty;
+            index += required;
+        }
+
+        return index >= arguments.Length
+            ? string.Empty
+            : string.Join(" ", arguments.Skip(index)).Trim().Trim('"');
     }
 
     private sealed class MutableMaterial
