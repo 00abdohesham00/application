@@ -756,6 +756,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tinyTriangleRepair.OutputTriangles == 1 &&
         tinyTriangleRepair.DegenerateTrianglesRemoved == 0);
 
+    string malformedCornerSource = Path.Combine(project, "Models", "repair-malformed-corners.obj");
+    File.WriteAllText(malformedCornerSource,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n" +
+        "f 1 2 3\nf 1/ 2/1 3/1\nf 1// 2//1 3//1\nf 1/1/1/2 2/1/1 3/1/1\n");
+    string malformedCornerOutput = Path.Combine(temp, "MeshRepair", "repair-malformed-corners-output.obj");
+    MeshRepairResult malformedCornerRepair = await new MeshRepairOptimizationService().RepairAsync(
+        malformedCornerSource, malformedCornerOutput);
+    string malformedCornerText = File.ReadAllText(malformedCornerOutput);
+    Check("Mesh repair rejects malformed OBJ face-corner syntax without dropping source evidence",
+        malformedCornerRepair.OutputTriangles == 1 &&
+        malformedCornerRepair.InvalidFacesPreservedAsComments == 3 &&
+        malformedCornerText.Contains("invalid source face preserved as comment") &&
+        new ObjModelInspector().Inspect(malformedCornerOutput).InvalidFaceCount == 0);
+
 
     string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
     MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
