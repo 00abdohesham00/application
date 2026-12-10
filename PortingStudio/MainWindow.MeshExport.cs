@@ -105,7 +105,6 @@ public partial class MainWindow
                 $"Triangles: {result.TriangleCount:N0}\n" +
                 $"Indices: {result.IndexCount:N0}\n" +
                 "Index format: unsigned 16-bit\n" +
-                "Index format: unsigned 16-bit\n" +
                 "Read-back validation: PASSED\n" +
                 "Coordinate conversion: none (source coordinates preserved)\n\n" +
                 "This is an engine-neutral intermediate mesh format, not a native Xbox 360/Xenos asset.";
