@@ -188,3 +188,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MeshTopologyAnalyzer.cs` — apply the production loader's 8 MiB line-length ceiling to both topology source scans.
 - Modified `Tests/Program.cs` — add an oversized OBJ line regression fixture.
+
+- Modified `PortingStudio/Services/Ps4SfoInspector.cs` — decode SFO keys and string values using strict UTF-8 and reject malformed sequences.
+- Modified `Tests/Program.cs` — add malformed UTF-8 SFO value regression coverage.
