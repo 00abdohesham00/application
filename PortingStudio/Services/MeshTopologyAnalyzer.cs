@@ -22,7 +22,22 @@ public sealed class MeshTopologyAnalyzer
 
         // Reuse the production OBJ loader so topology analysis sees the same
         // validated polygons and ear-clipped triangles as preview and export.
-        ObjMeshData meshData = new ObjMeshLoader().Load(fullPath);
+        ObjMeshData meshData;
+        try
+        {
+            meshData = new ObjMeshLoader().Load(fullPath);
+        }
+        catch (InvalidDataException ex) when (
+            ex.Message == "No valid triangles could be generated from this OBJ file.")
+        {
+            // Keep analyzing source-level defects (notably zero-length face edges)
+            // even when every face is degenerate and the render loader has no mesh.
+            meshData = new ObjMeshData(
+                Array.Empty<ObjMeshPart>(),
+                new Dictionary<string, ObjMaterialDefinition>(StringComparer.OrdinalIgnoreCase),
+                false,
+                Array.Empty<string>());
+        }
 
         var vertices = new List<Vector3>();
         var sourcePositions = new List<(double X, double Y, double Z)>();
@@ -101,6 +116,48 @@ public sealed class MeshTopologyAnalyzer
         var duplicateFaces = new HashSet<string>(StringComparer.Ordinal);
         int duplicateFaceCount = 0;
         var zeroLengthEdges = new HashSet<(int A, int B)>();
+
+        // Inspect original face boundaries as well as generated triangles. A
+        // degenerate face may be rejected by the render loader, but its repeated
+        // source positions are still important topology diagnostics.
+        foreach (string rawLine in File.ReadLines(fullPath))
+        {
+            string line = rawLine;
+            int comment = line.IndexOf('#');
+            if (comment >= 0) line = line[..comment];
+
+            string[] tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length < 4 || tokens[0] != "f")
+                continue;
+
+            var faceIndices = new List<int>(tokens.Length - 1);
+            bool validFace = true;
+            for (int i = 1; i < tokens.Length; i++)
+            {
+                string vertexToken = tokens[i].Split('/')[0];
+                if (!int.TryParse(vertexToken, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rawIndex) ||
+                    rawIndex == 0)
+                {
+                    validFace = false;
+                    break;
+                }
+
+                int resolved = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
+                if ((uint)resolved >= (uint)vertices.Count)
+                {
+                    validFace = false;
+                    break;
+                }
+
+                faceIndices.Add(resolved);
+            }
+
+            if (!validFace || faceIndices.Count < 3)
+                continue;
+
+            for (int i = 0; i < faceIndices.Count; i++)
+                AddZeroLengthEdge(faceIndices[i], faceIndices[(i + 1) % faceIndices.Count]);
+        }
 
         foreach (var triangle in triangles)
         {
