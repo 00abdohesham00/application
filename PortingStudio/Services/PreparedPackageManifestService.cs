@@ -10,6 +10,9 @@ public sealed record PreparedPackageVerificationResult(bool IsValid, int Verifie
 /// <summary>Creates a reproducible inventory/checksum manifest for a prepared asset folder; it does not create an executable console build.</summary>
 public sealed class PreparedPackageManifestService
 {
+    private const int MaximumPackageFiles = 100_000;
+    private const long MaximumPackageBytes = 4L * 1024 * 1024 * 1024;
+
     public PreparedPackageManifest Create(string preparedRoot, string outputJson, string sourceProject, string profileName)
     {
         if (!Directory.Exists(preparedRoot)) throw new DirectoryNotFoundException(preparedRoot);
@@ -20,11 +23,17 @@ public sealed class PreparedPackageManifestService
         if (!IsWithin(root, output)) throw new InvalidOperationException("Package manifest must be written inside the prepared package folder.");
         if (HasReparsePoint(root)) throw new InvalidOperationException("Prepared package cannot contain symbolic links or reparse points.");
         var files = new List<PreparedPackageFile>();
+        long totalBytes = 0;
         foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
         {
             if (string.Equals(Path.GetFullPath(file), output, StringComparison.OrdinalIgnoreCase)) continue;
+            if (files.Count >= MaximumPackageFiles)
+                throw new InvalidDataException($"Package manifest exceeds the {MaximumPackageFiles:N0}-file safety limit.");
             var info = new FileInfo(file);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"Reparse-point file is not accepted: {file}");
+            totalBytes = checked(totalBytes + info.Length);
+            if (totalBytes > MaximumPackageBytes)
+                throw new InvalidDataException("Package manifest exceeds the 4 GiB safety limit.");
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
             string hash = Convert.ToHexString(SHA256.HashData(stream));
             files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),info.Length,hash,info.Extension.ToLowerInvariant()));
@@ -33,10 +42,23 @@ public sealed class PreparedPackageManifestService
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
             source, profileName,
             "Prepared asset inventory only — NOT an Xbox 360 executable or certified console package.",
-            files.Sum(f=>f.SizeBytes),files.Count,files,
+            totalBytes,files.Count,files,
             ["Hashes establish package file identity, not semantic correctness.","Xbox 360 resource encoding, shader conversion, SDK packaging, executable generation and hardware/runtime validation are not performed.","Use only assets and development tools you are authorized to use."]);
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        File.WriteAllText(output,JsonSerializer.Serialize(manifest,new JsonSerializerOptions{WriteIndented=true}));
+        string temporary = output + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, manifest, new JsonSerializerOptions { WriteIndented = true });
+                stream.Flush(true);
+            }
+            File.Move(temporary, output, false);
+        }
+        finally
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+        }
         return manifest;
     }
 
@@ -54,8 +76,8 @@ public sealed class PreparedPackageManifestService
         if (HasReparsePoint(root))
             throw new InvalidOperationException("Prepared package cannot contain symbolic links or reparse points.");
 
-        const int maximumFiles = 100_000;
-        const long maximumBytes = 4L * 1024 * 1024 * 1024;
+        const int maximumFiles = MaximumPackageFiles;
+        const long maximumBytes = MaximumPackageBytes;
         var issues = new List<string>();
         PreparedPackageManifest? manifest;
         try
