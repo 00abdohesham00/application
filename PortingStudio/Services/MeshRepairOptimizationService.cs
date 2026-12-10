@@ -115,7 +115,7 @@ public sealed class MeshRepairOptimizationService
                     TryDouble(p[1], out x) &&
                     TryDouble(p[2], out y) &&
                     TryDouble(p[3], out z);
-                if (validPosition && p.Length == 5)
+                if (validPosition && p.Length is 5 or 8)
                 {
                     double weight = 0;
                     validPosition = TryDouble(p[4], out weight) && weight != 0;
