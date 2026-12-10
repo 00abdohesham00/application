@@ -126,3 +126,11 @@ This is **not Xbox 360-native asset generation**. PSMB remains a host-side, engi
 
 A real native backend therefore remains gated on an identified target game/engine and a documented or authorized asset-build specification (including vertex formats/declarations, index format, texture formats and tiling, alignment, endianness rules, material/shader mapping, and resource/container metadata). Until those are supplied, the application must report native-runtime acceptance as **Unverified/Blocked**, not Passed. End-to-end validation currently proves the OBJ-to-PSMB serialization/read-back path and prepared-package integrity; it does not prove that an Xbox 360 game can load or render the result.
 
+## Prepared-package batch mesh conversion
+
+The prepared-package workflow now continues beyond OBJ triangulation and dependency copying. It discovers every prepared OBJ in the package (with a 256-model cap and reparse-point rejection), exports each model to a mirrored path under `Xbox360-Preparation/IntermediateMeshes`, and validates every PSMB file through the production reader before committing the batch. Conversion is staged first; cancellation or a conversion/commit failure removes the batch output rather than leaving a partial set. Aggregate intermediate output is capped at 2 GiB.
+
+The WPF `Build Prepared Package` action invokes this batch stage before structural analysis and before generating the SHA-256 package manifest. The manifest therefore inventories the generated PSMB intermediates alongside the prepared OBJ/MTL/texture dependencies. The UI summary reports converted model, submesh, vertex, and triangle totals.
+
+This strengthens the OBJ → prepared dependency package → PSMB intermediate → production-reader validation chain. It still does **not** establish Xbox 360-native resource compatibility or runtime acceptance; native conversion remains engine-specific and blocked until the target engine/resource specification is identified.
+
