@@ -1332,6 +1332,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         cc4Report.FormatVersion == 2 && cc4Report.FileCount == 1 &&
         cc4Report.Assessment.Contains("1 physical records inspected", StringComparison.OrdinalIgnoreCase));
 
+    byte[] badPayloadHdr = hdrBytes.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 48 + 4, 4), 128);
+    badPayloadHdr[4 + 48 + 12] = 1;
+    string badPayloadHdrPath = Path.Combine(ttGameFixture, "BAD-PAYLOAD.hdr");
+    File.WriteAllBytes(badPayloadHdrPath, badPayloadHdr);
+    TtGamesDatHeaderReport badPayloadReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), badPayloadHdrPath);
+    Check("TT Games CC4 record inspection flags out-of-range payloads and packed records",
+        badPayloadReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
+        badPayloadReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
     byte[] brokenHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(brokenHdr.AsSpan(4 + 20, 4), 0x7fffffff);
     string brokenHdrPath = Path.Combine(ttGameFixture, "BROKEN.hdr");
