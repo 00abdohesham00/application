@@ -1984,8 +1984,12 @@ public partial class MainWindow : Window
                     materialLibrary, materialManifestPath, folderPicker.FolderName);
                 if (materialResult.MaterialDescriptions is not null)
                     convertedMaterials.AddRange(materialResult.MaterialDescriptions);
-                materialWarnings.AddRange(materialResult.Warnings.Select(
-                    warning => Path.GetRelativePath(folderPicker.FolderName, materialLibrary) + ": " + warning));
+                foreach (string warning in materialResult.Warnings)
+                {
+                    if (materialWarnings.Count >= 10_000) break;
+                    materialWarnings.Add(
+                        Path.GetRelativePath(folderPicker.FolderName, materialLibrary) + ": " + warning);
+                }
             }
             MaterialShaderAnalysisReport shaderAnalysis =
                 new MaterialShaderFeatureAnalyzer().Analyze(convertedMaterials);
@@ -2017,11 +2021,15 @@ public partial class MainWindow : Window
                 Directory.CreateDirectory(reportDirectory);
                 CompatibilityReportExporter.ExportJson(structuralValidation, validationJsonPath);
                 CompatibilityReportExporter.ExportHtml(structuralValidation, validationHtmlPath);
-                File.WriteAllLines(
-                    preparationWarningsPath,
-                    package.Warnings.Count == 0
-                        ? new[] { "No preparation warnings were reported." }
-                        : package.Warnings);
+                var detailedWarnings = new List<string>();
+                detailedWarnings.AddRange(package.Warnings.Select(warning => "PACKAGE: " + warning));
+                detailedWarnings.AddRange(materialWarnings.Select(warning => "MATERIAL: " + warning));
+                detailedWarnings.AddRange(shaderAnalysis.BlockingUnknowns.Select(warning => "SHADER ANALYSIS: " + warning));
+                if (materialWarnings.Count >= 10_000)
+                    detailedWarnings.Add("MATERIAL: Warning log reached the 10,000-entry safety limit; additional material warnings were omitted.");
+                if (detailedWarnings.Count == 0)
+                    detailedWarnings.Add("No package or material preparation warnings were reported.");
+                File.WriteAllLines(preparationWarningsPath, detailedWarnings);
 
                 var manifestService = new PreparedPackageManifestService();
                 PreparedPackageManifest createdManifest = manifestService.Create(
