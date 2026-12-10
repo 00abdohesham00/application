@@ -336,7 +336,7 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - The read-only PKG inspector now checks each declared entry payload against the fixed 0x5A0-byte header and the declared entry-table interval, in addition to package-file bounds.
 - Non-empty payloads that overlap either metadata region are counted as invalid entry ranges and reported; payload bytes are still not extracted or decrypted.
-- Added synthetic header-overlap and entry-table-overlap fixtures. Windows CI verification is pending.
+- Added synthetic header-overlap and entry-table-overlap fixtures. Windows .NET 10 CI passed at commit `7c04716d`: WPF Release build succeeded and **322 regression checks passed, 0 failed** (run [48660015670](https://github.com/00abdohesham00/application/actions/runs/48660015670)).
 
 
 ## Alpha-map-only material transparency accounting — 10 December 2026
@@ -420,33 +420,33 @@ These are implementation estimates, not measured percentages of a playable port.
 ## OBJ material map-option validation — 11 December 2026
 
 - The OBJ material loader now rejects unknown Wavefront MTL texture-map switches instead of assuming every unrecognized switch takes one argument. This prevents unsupported switches and their arguments from being misinterpreted as a diffuse texture filename.
-- Added regression coverage for an unsupported `-halo` map switch and a supported `-clamp`/`-bm` map with a quoted path. Windows CI verification is pending.
+- Added regression coverage for an unsupported `-halo` map switch and a supported `-clamp`/`-bm` map with a quoted path. Windows .NET 10 CI passed at commit `7c04716d`: WPF Release build succeeded and **322 regression checks passed, 0 failed** (run [48660015670](https://github.com/00abdohesham00/application/actions/runs/48660015670)).
 
 
 ## Scale-safe mesh repair welding — 11 December 2026
 
 - Replaced squared-distance duplicate welding with a scale-normalized Euclidean comparison, avoiding false merges when coordinate squares or tolerance squares underflow/overflow.
 - Bounding-box diagonal estimation now uses scaled components, preserving useful default tolerances for very small and very large finite models instead of collapsing overflow/underflow results to zero.
-- Added regression fixtures with coordinates around 1e-200 and 1e200, verifying vertices outside the selected tolerance remain distinct. Windows CI verification is pending.
+- Added regression fixtures with coordinates around 1e-200 and 1e200, verifying vertices outside the selected tolerance remain distinct. Windows .NET 10 CI passed at commit `7c04716d`: WPF Release build succeeded and **322 regression checks passed, 0 failed** (run [48660015670](https://github.com/00abdohesham00/application/actions/runs/48660015670)).
 
 
 ## Extreme-scale default welding regression — 11 December 2026
 
 - Extended mesh-repair coverage to confirm the automatically derived bounding-box tolerance remains useful for models around 1e-200 and 1e200 in scale.
-- Both fixtures contain a pair of positions separated by less than the intended relative tolerance and verify exactly one merge while preserving both triangles. Windows CI verification is pending.
+- Both fixtures contain a pair of positions separated by less than the intended relative tolerance and verify exactly one merge while preserving both triangles. Windows .NET 10 CI passed at commit `7c04716d`: WPF Release build succeeded and **322 regression checks passed, 0 failed** (run [48660015670](https://github.com/00abdohesham00/application/actions/runs/48660015670)).
 
 
 ## MTL option and halo semantics hardening — 11 December 2026
 
 - Tightened OBJ material-loader validation for Wavefront texture-map options: numeric vector/scalar options must have valid numeric arguments, boolean switches must use on/off, and unsupported switches are rejected rather than mistaken for texture filenames.
 - Preserved `d -halo` as a separate halo-dissolve factor instead of incorrectly overwriting the material's constant opacity.
-- Regression fixtures now live in an isolated temporary project so they do not change the file count of the supplied demo scan. Windows CI verification is pending.
+- Regression fixtures now live in an isolated temporary project so they do not change the file count of the supplied demo scan. Windows .NET 10 CI passed at commit `7c04716d`: WPF Release build succeeded and **322 regression checks passed, 0 failed** (run [48660015670](https://github.com/00abdohesham00/application/actions/runs/48660015670)).
 
 
 ## Malformed MTL quoting guard — 11 December 2026
 
 - The OBJ material map tokenizer now rejects unterminated quoted paths instead of returning a partial filename that could resolve to an unintended file.
-- Added a malformed-quote regression fixture. Windows CI verification is pending.
+- Added a malformed-quote regression fixture. Windows .NET 10 CI passed at commit `7c04716d`: WPF Release build succeeded and **322 regression checks passed, 0 failed** (run [48660015670](https://github.com/00abdohesham00/application/actions/runs/48660015670)).
 
 
 ## Homogeneous OBJ vertices with RGB extensions — 11 December 2026
