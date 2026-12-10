@@ -18,6 +18,8 @@ public sealed record Ps4PkgHeaderReport(
     uint PackageType,
     uint FileCount,
     uint EntryCount,
+    ushort ScEntryCount,
+    ushort EntryCountMirror,
     ulong EntryTableOffset,
     ulong BodyOffset,
     ulong BodySize,
@@ -100,6 +102,8 @@ public sealed class Ps4PkgHeaderInspector
         uint packageType = U32(header, 0x04);
         uint fileCount = U32(header, 0x0C);
         uint entryCount = U32(header, 0x10);
+        ushort scEntryCount = U16(header, 0x14);
+        ushort entryCountMirror = U16(header, 0x16);
         ulong entryTableOffset = U32(header, 0x18);
         ulong bodyOffset = U64(header, 0x20);
         ulong bodySize = U64(header, 0x28);
@@ -113,6 +117,8 @@ public sealed class Ps4PkgHeaderInspector
         ulong declaredPackageSize = U64(header, 0x430);
 
         var warnings = new List<string>();
+        if (entryCount > ushort.MaxValue || entryCountMirror != entryCount)
+            warnings.Add($"The secondary 16-bit entry-count field ({entryCountMirror}) does not match the primary entry count ({entryCount}).");
         if (fileCount > MaximumEntries || entryCount > MaximumEntries)
             throw new InvalidDataException("PKG file/entry count exceeds the two-million-entry inspection limit.");
 
@@ -180,11 +186,15 @@ public sealed class Ps4PkgHeaderInspector
             : "Recognized PS4 PKG header and bounded entry-table metadata. No external PFS image is declared in the inspected header fields.";
 
         return new Ps4PkgHeaderReport(
-            path, packageType, fileCount, entryCount, entryTableOffset, bodyOffset, bodySize,
+            path, packageType, fileCount, entryCount, scEntryCount, entryCountMirror,
+            entryTableOffset, bodyOffset, bodySize,
             contentId, drmType, contentType, contentFlags, pfsImageCount, pfsImageOffset,
             pfsImageSize, declaredPackageSize, info.Length, invalidEntryRangeCount,
             encryptedEntryCount, preview.AsReadOnly(), assessment, warnings.AsReadOnly());
     }
+
+    private static ushort U16(byte[] data, int offset) =>
+        BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(offset, sizeof(ushort)));
 
     private static uint U32(byte[] data, int offset) =>
         BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, sizeof(uint)));
