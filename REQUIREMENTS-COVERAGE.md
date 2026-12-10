@@ -92,7 +92,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | TT Games source/target variant assessment | Implemented in source; CI pending | Compares known source and target profile IDs, flags the LEGO Batman 3 PS4 Cinema DX11 → Xbox 360 Cinema DX9 mismatch, and warns that engine-family labels do not prove binary compatibility. Regression checks added. Research: [TTModding engine matrix](https://ttmodding.com/engine.html). |
 
 
-| CC4 -12/-11 physical record parsing | Corrected in source; CI pending | Matches public QuickBMS sequence: 64-bit byte offset, compressed size, packed-size field; 16-byte record. Added two-record regression fixtures for both values. Community-derived interpretation; exact title/build samples still needed. |
+| CC4 -12/-11 physical record parsing | Verified in Windows .NET 10 CI | Matches public QuickBMS sequence: 64-bit byte offset, compressed size, packed-size field; 16-byte record. Added two-record regression fixtures for both values. Community-derived interpretation; exact title/build samples still needed. |
 
 
-| Non-manifold mesh topology validation | Implemented in source; CI pending | Separately counts edges shared by more than two faces, includes per-asset and aggregate report fields, and emits a warning. Regression checks cover a three-face shared edge and report integration. No automatic geometry changes. |
+| Non-manifold mesh topology validation | Verified in Windows .NET 10 CI | Separately counts edges shared by more than two faces, includes per-asset and aggregate report fields, and emits a warning. Regression checks cover a three-face shared edge and report integration. CI at `aee1eac3`: 208 passed, 0 failed. No automatic geometry changes. |
