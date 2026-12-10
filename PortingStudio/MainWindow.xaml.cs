@@ -1972,11 +1972,22 @@ public partial class MainWindow : Window
                     "The prepared package failed its SHA-256 integrity check: " +
                     string.Join("; ", verification.Issues));
 
+            StatusText.Text = "Running structural validation on the prepared package...";
+            ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName);
+            CompatibilityReport structuralValidation = await Task.Run(() =>
+                new CompatibilityAnalyzer().Analyze(
+                    packageScan,
+                    CompatibilityProfile.BuiltIns[0]));
+
             StatusText.Text = $"Prepared and verified package: {package.ModelsPrepared} model(s), {package.FilesWritten} files.";
             InspectionText.Text =
                 $"Prepared asset package created. Models: {package.ModelsPrepared}; files: {package.FilesWritten}; " +
                 $"triangles: {package.TrianglesWritten:N0}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
                 $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes; verified {verification.VerifiedFileCount} files. " +
+                $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
+                $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
+                $"{structuralValidation.MissingMaterialTextures} missing texture references; " +
+                $"{structuralValidation.WarningCount} warnings, {structuralValidation.CriticalCount} critical findings. " +
                 "This is an engine-neutral prepared asset package, not an Xbox 360-native package.";
 
             MessageBox.Show(
@@ -1984,7 +1995,11 @@ public partial class MainWindow : Window
                 $"Files: {package.FilesWritten}\n" +
                 $"Triangles: {package.TrianglesWritten:N0}\n" +
                 $"Shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}\n" +
-                $"Manifest: {Path.GetFileName(manifestPath)}\n\n" +
+                $"Manifest: {Path.GetFileName(manifestPath)} (all {verification.VerifiedFileCount} files verified)\n" +
+                $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
+                $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
+                $"{structuralValidation.MissingMaterialTextures} missing textures; " +
+                $"{structuralValidation.WarningCount} warnings / {structuralValidation.CriticalCount} critical findings.\n\n" +
                 $"Output: {folderPicker.FolderName}\n\n" +
                 "Important: this is a prepared asset package, not a native Xbox 360 game package or executable.",
                 "Prepared package",
