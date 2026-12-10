@@ -377,6 +377,60 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         readBack.VertexCount == 4 && readBack.TriangleCount == 2 &&
         readBack.Submeshes[0].Indices.Count == 6);
 
+    string flipXMeshPath = Path.Combine(temp, "IndexedMesh", "flip-x.psmb");
+    new IndexedMeshBufferExporter().Export(obj, flipXMeshPath,
+        new MeshCoordinateTransform(FlipX: true));
+    IndexedMeshBufferDocument flipXDocument = new IndexedMeshBufferReader().Read(flipXMeshPath);
+    IndexedMeshSubmesh originalPart = readBack.Submeshes[0];
+    IndexedMeshSubmesh flipXPart = flipXDocument.Submeshes[0];
+    bool flipXPositionsValid = originalPart.Vertices.Count == flipXPart.Vertices.Count &&
+        originalPart.Vertices.Zip(flipXPart.Vertices).All(pair =>
+            Math.Abs(pair.First.PositionX + pair.Second.PositionX) < 0.00001 &&
+            Math.Abs(pair.First.PositionY - pair.Second.PositionY) < 0.00001 &&
+            Math.Abs(pair.First.PositionZ - pair.Second.PositionZ) < 0.00001);
+    bool flipXNormalsValid = originalPart.Vertices.Zip(flipXPart.Vertices).All(pair =>
+        Math.Abs(pair.First.NormalX + pair.Second.NormalX) < 0.00001 &&
+        Math.Abs(pair.First.NormalY - pair.Second.NormalY) < 0.00001 &&
+        Math.Abs(pair.First.NormalZ - pair.Second.NormalZ) < 0.00001);
+    bool flipXWindingValid = Enumerable.Range(0, originalPart.Indices.Count / 3).All(triangle =>
+        flipXPart.Indices[triangle * 3] == originalPart.Indices[triangle * 3] &&
+        flipXPart.Indices[triangle * 3 + 1] == originalPart.Indices[triangle * 3 + 2] &&
+        flipXPart.Indices[triangle * 3 + 2] == originalPart.Indices[triangle * 3 + 1]);
+    Check("Mesh coordinate conversion flips positions and inverse-transpose normals",
+        flipXPositionsValid && flipXNormalsValid);
+    Check("Mesh coordinate conversion reverses triangle winding for one axis flip",
+        flipXWindingValid);
+
+    string twoFlipMeshPath = Path.Combine(temp, "IndexedMesh", "flip-xy.psmb");
+    new IndexedMeshBufferExporter().Export(obj, twoFlipMeshPath,
+        new MeshCoordinateTransform(FlipX: true, FlipY: true));
+    IndexedMeshSubmesh twoFlipPart = new IndexedMeshBufferReader().Read(twoFlipMeshPath).Submeshes[0];
+    bool twoFlipWindingPreserved = Enumerable.Range(0, originalPart.Indices.Count / 3).All(triangle =>
+        twoFlipPart.Indices[triangle * 3] == originalPart.Indices[triangle * 3] &&
+        twoFlipPart.Indices[triangle * 3 + 1] == originalPart.Indices[triangle * 3 + 1] &&
+        twoFlipPart.Indices[triangle * 3 + 2] == originalPart.Indices[triangle * 3 + 2]);
+    Check("Mesh coordinate conversion preserves winding for two axis flips", twoFlipWindingPreserved);
+
+    string threeFlipMeshPath = Path.Combine(temp, "IndexedMesh", "flip-xyz.psmb");
+    new IndexedMeshBufferExporter().Export(obj, threeFlipMeshPath,
+        new MeshCoordinateTransform(FlipX: true, FlipY: true, FlipZ: true));
+    IndexedMeshSubmesh threeFlipPart = new IndexedMeshBufferReader().Read(threeFlipMeshPath).Submeshes[0];
+    bool threeFlipWindingValid = Enumerable.Range(0, originalPart.Indices.Count / 3).All(triangle =>
+        threeFlipPart.Indices[triangle * 3] == originalPart.Indices[triangle * 3] &&
+        threeFlipPart.Indices[triangle * 3 + 1] == originalPart.Indices[triangle * 3 + 2] &&
+        threeFlipPart.Indices[triangle * 3 + 2] == originalPart.Indices[triangle * 3 + 1]);
+    Check("Mesh coordinate conversion reverses winding for three axis flips", threeFlipWindingValid);
+
+    bool invalidScaleRejected = false;
+    try
+    {
+        new IndexedMeshBufferExporter().Export(obj,
+            Path.Combine(temp, "IndexedMesh", "invalid-scale.psmb"),
+            new MeshCoordinateTransform(Scale: double.PositiveInfinity));
+    }
+    catch (ArgumentOutOfRangeException) { invalidScaleRejected = true; }
+    Check("Mesh coordinate conversion rejects non-finite scale", invalidScaleRejected);
+
     string corruptMeshPath = Path.Combine(temp, "IndexedMesh", "corrupt-index.psmb");
     File.Copy(indexedMeshPath, corruptMeshPath);
     using (var corruptStream = new FileStream(corruptMeshPath, FileMode.Open, FileAccess.Write))
