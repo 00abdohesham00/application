@@ -2241,9 +2241,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
 
     // PARAM.SFO inspection uses a standalone synthetic metadata file; no encrypted PKG payload is needed.
-    byte[] sfoKeys = Encoding.UTF8.GetBytes("TITLE\\0TITLE_ID\\0APP_VER\\0");
-    byte[] sfoTitle = Encoding.UTF8.GetBytes("LEGO Test\\0");
-    byte[] sfoTitleId = Encoding.UTF8.GetBytes("CUSA00000\\0");
+    byte[] sfoKeys = Encoding.UTF8.GetBytes("TITLE\0TITLE_ID\0APP_VER\0");
+    byte[] sfoTitle = Encoding.UTF8.GetBytes("LEGO Test\0");
+    byte[] sfoTitleId = Encoding.UTF8.GetBytes("CUSA00000\0");
     byte[] sfoVersion = new byte[4];
     BinaryPrimitives.WriteUInt32LittleEndian(sfoVersion, 0x00010002);
     const int sfoIndexStart = 20;
