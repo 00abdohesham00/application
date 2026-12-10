@@ -2415,6 +2415,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { malformedSfoRejected = true; }
     Check("PS4 PARAM.SFO rejects value offsets outside the file", malformedSfoRejected);
 
+    byte[] duplicateKeySfo = (byte[])sfoFixture.Clone();
+    BinaryPrimitives.WriteUInt16LittleEndian(duplicateKeySfo.AsSpan(sfoIndexStart + 16), 0);
+    string duplicateKeySfoPath = Path.Combine(temp, "PARAM-duplicate-key.SFO");
+    File.WriteAllBytes(duplicateKeySfoPath, duplicateKeySfo);
+    Ps4SfoReport duplicateKeySfoReport = new Ps4SfoInspector().Inspect(duplicateKeySfoPath);
+    Check("PS4 PARAM.SFO warns about duplicate keys and keeps GetValue deterministic",
+        duplicateKeySfoReport.Warnings.Any(w => w.Contains("Duplicate SFO key", StringComparison.Ordinal)) &&
+        duplicateKeySfoReport.GetValue("TITLE") == "LEGO Test");
+
     byte[] invalidUtf8Sfo = (byte[])sfoFixture.Clone();
     invalidUtf8Sfo[sfoDataTable] = 0xFF;
     string invalidUtf8SfoPath = Path.Combine(temp, "PARAM-invalid-utf8.SFO");
