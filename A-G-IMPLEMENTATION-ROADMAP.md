@@ -307,3 +307,12 @@ These are implementation estimates, not measured percentages of a playable port.
 - Metadata recognition and payload-size estimation are not texture decoding or Xbox 360 conversion.
 
 - **B — Texture storage planning:** added format-aware per-mip linear payload estimates for RGBA8 and BC1–BC5. BC block rounding is applied independently at each mip; impossible mip counts are rejected. This deliberately does not claim Xenos tiling, pitch alignment, endian conversion, packed-mip placement or native resource creation.
+
+
+## Main-window texture storage estimate integration — 10 December 2026
+
+- Added an **Estimate Texture Storage** action to the main toolbar for a selected DDS or PPM asset.
+- The workflow validates that DDS inputs are single-surface 2D resources, maps recognized BC1–BC5 formats, and reports per-mip and total linear payload sizes.
+- PPM estimates use RGB8 (three bytes per pixel), avoiding an inflated RGBA assumption.
+- Unsupported DDS formats and arrays/cube maps/3D resources are rejected with explicit messages; the report repeats the Xenos-layout limitations.
+- Added regression coverage for RGB8 payload accounting. Windows CI verification is pending.
