@@ -25,12 +25,14 @@ public sealed record TextureConversionResult(
     string Validation = "Not validated");
 
 /// <summary>
-/// Converts PPM textures into common image formats.
+/// Converts PPM, PNG, BMP, JPEG and TIFF textures into common image formats.
 /// Source files are never modified.
 /// </summary>
 public sealed class TextureConversionService
 {
     private readonly PpmTextureInspector _inspector = new();
+    private const long MaxSourceFileBytes = 512L * 1024 * 1024;
+    private const long MaxDecodedPixels = 64L * 1024 * 1024;
 
     public async Task<IReadOnlyList<TextureConversionResult>> ConvertBatchAsync(
         IEnumerable<string> sourceFiles,
@@ -139,32 +141,19 @@ public sealed class TextureConversionService
                         "Symbolic-link texture sources are not accepted.");
                 }
 
-                if (!string.Equals(
-                    Path.GetExtension(fullSource),
-                    ".ppm",
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new NotSupportedException(
-                        "Only PPM source textures are supported.");
-                }
+                var sourceInfo = new FileInfo(fullSource);
+                if (sourceInfo.Length > MaxSourceFileBytes)
+                    throw new InvalidDataException($"Texture source exceeds the {MaxSourceFileBytes / (1024 * 1024)} MiB safety limit.");
 
-                PpmInspectionReport ppm = await Task.Run(
-                    () => _inspector.Inspect(fullSource),
+                string sourceExtension = Path.GetExtension(fullSource).ToLowerInvariant();
+                if (sourceExtension is not (".ppm" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff"))
+                    throw new NotSupportedException("Supported source textures are PPM, PNG, BMP, JPEG and TIFF.");
+
+                BitmapSource bitmap = await Task.Run(
+                    () => LoadSourceBitmap(fullSource, sourceExtension, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
 
                 cancellationToken.ThrowIfCancellationRequested();
-
-                BitmapSource bitmap = BitmapSource.Create(
-                    ppm.Width,
-                    ppm.Height,
-                    96,
-                    96,
-                    PixelFormats.Rgb24,
-                    null,
-                    ppm.RgbPixels,
-                    ppm.Width * 3);
-
-                bitmap.Freeze();
 
                 if (maximumDimension.HasValue &&
                     Math.Max(bitmap.PixelWidth, bitmap.PixelHeight) >
@@ -309,6 +298,54 @@ public sealed class TextureConversionService
             cancellationToken).ConfigureAwait(false);
 
         return results;
+    }
+
+    private BitmapSource LoadSourceBitmap(string path, string extension, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (extension == ".ppm")
+        {
+            PpmInspectionReport ppm = _inspector.Inspect(path);
+            cancellationToken.ThrowIfCancellationRequested();
+            var ppmBitmap = BitmapSource.Create(
+                ppm.Width, ppm.Height, 96, 96, PixelFormats.Rgb24, null,
+                ppm.RgbPixels, checked(ppm.Width * 3));
+            ppmBitmap.Freeze();
+            return ppmBitmap;
+        }
+
+        // Inspect dimensions before asking WPF to fully decode pixel data. This
+        // prevents decompression-bomb images from allocating unbounded buffers.
+        using var metadataStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        BitmapDecoder metadataDecoder = BitmapDecoder.Create(
+            metadataStream,
+            BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.DelayCreation,
+            BitmapCacheOption.None);
+        if (metadataDecoder.Frames.Count == 0)
+            throw new InvalidDataException("Texture contains no decodable image frames.");
+
+        BitmapFrame metadataFrame = metadataDecoder.Frames[0];
+        int width = metadataFrame.PixelWidth;
+        int height = metadataFrame.PixelHeight;
+        if (width <= 0 || height <= 0 || (long)width * height > MaxDecodedPixels)
+            throw new InvalidDataException($"Texture dimensions exceed the supported decoded-pixel limit of {MaxDecodedPixels:N0} pixels.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        metadataStream.Position = 0;
+        BitmapDecoder decoder = BitmapDecoder.Create(
+            metadataStream,
+            BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnLoad);
+        if (decoder.Frames.Count == 0)
+            throw new InvalidDataException("Texture contains no decodable image frames.");
+
+        BitmapSource bitmap = decoder.Frames[0];
+        if (bitmap.PixelWidth != width || bitmap.PixelHeight != height)
+            throw new InvalidDataException("Texture dimensions changed during decoding.");
+        bitmap.Freeze();
+        cancellationToken.ThrowIfCancellationRequested();
+        return bitmap;
     }
 
     private static long EstimateRgbaMipChain(int width, int height)
