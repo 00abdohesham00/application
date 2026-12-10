@@ -1329,6 +1329,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         malformedVectorConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Ka (invalid value)") &&
         malformedVectorConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Kd (invalid value)") &&
         malformedVectorConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Ks (invalid value)"));
+
+    string malformedScalarMtl = Path.Combine(project, "Models", "material-malformed-scalar.mtl");
+    File.WriteAllText(malformedScalarMtl,
+        "newmtl MalformedScalar\\n" +
+        "Ns NaN\\n" +
+        "Ni 0\\n" +
+        "sharpness invalid\\n" +
+        "d Infinity\\n" +
+        "Tr nope\\n" +
+        "illum 11\\n");
+    MaterialConversionResult malformedScalarConversion = new MtlMaterialConversionService().Convert(
+        malformedScalarMtl, Path.Combine(project, "material-malformed-scalar.json"), project);
+    Check("MTL scalar properties reject non-finite, non-numeric, invalid optical density and out-of-range illumination values",
+        malformedScalarConversion.MaterialDescriptions![0].UnsupportedProperties.Contains("Ns (invalid value)") &&
+        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Ni (invalid value)") &&
+        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("sharpness (invalid value)") &&
+        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("d (invalid value)") &&
+        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Tr (invalid value)") &&
+        malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("illum (invalid value)"));
     string outsideTexture = Path.Combine(temp, "outside-project.ppm");
     File.WriteAllText(outsideTexture, "outside");
     string escapingMtl = Path.Combine(project, "Models", "escaping.mtl");
