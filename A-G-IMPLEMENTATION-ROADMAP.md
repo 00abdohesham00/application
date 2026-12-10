@@ -484,3 +484,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - The TT Games DAT/HDR inspector now rejects reparse points in every existing path component, not just the final DAT/HDR file. This closes a parent-directory symlink gap before any metadata bytes are read.
 - Added a conditional symlink regression check that runs when the Windows test environment permits symbolic-link creation. Windows CI verification is pending.
+
+
+## Shared PS4/TT Games path safety — 11 December 2026
+
+- Consolidated filesystem reparse-point validation into `FileSystemPathSafety` and applied it to TT Games DAT/HDR, PS4 PARAM.SFO and PS4 PKG inspection.
+- All three readers now reject a symlink/reparse point anywhere in the existing source path, including parent directories, before reading metadata.
+- Expanded conditional symlink coverage to exercise all three inspectors when the test environment permits link creation. Windows CI verification is pending.
