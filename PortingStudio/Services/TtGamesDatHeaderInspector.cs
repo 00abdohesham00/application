@@ -120,9 +120,11 @@ public sealed class TtGamesDatHeaderInspector
         if (tableFiles != files)
             warnings.Add($"CC4 declared file count ({files}) differs from physical table count ({tableFiles}).");
 
-        // Record width follows the community-documented TYPE_BOH variants:
-        // -13 and lower: 16 bytes; -12/-11: 20 bytes; -10 and newer: 16 bytes.
-        int physicalRecordSize = unchecked((int)tableType) is <= -11 and > -13 ? 20 : 16;
+        // Record width follows the QuickBMS TYPE_BOH branches:
+        // <= -13: 16 bytes; -12/-11: 20 bytes; -10: 12 bytes; newer: 16 bytes.
+        int recordType = unchecked((int)tableType);
+        int physicalRecordSize = recordType <= -13 ? 16 :
+            recordType <= -11 ? 20 : recordType <= -10 ? 12 : 16;
         ulong tableBytes = checked((ulong)tableFiles * (uint)physicalRecordSize);
         if (tableBytes > (ulong)metadataEnd - tableStart - 8)
             throw new InvalidDataException("CC4 physical file table is truncated or exceeds the metadata source.");
@@ -157,6 +159,14 @@ public sealed class TtGamesDatHeaderInspector
                     ? (rawOffset << 8) | lowOffset
                     : ulong.MaxValue;
                 if (packedFlag != 0 || compressedSize != unpackedSize) compressedRecords++;
+            }
+            else if (type <= -10)
+            {
+                payloadOffset = U32BE(data, entry);
+                compressedSize = U32BE(data, entry + 4);
+                uint packedSize = U32BE(data, entry + 8);
+                unpackedSize = packedSize & 0x7fffffff;
+                if ((packedSize & 0x80000000) != 0 || compressedSize != unpackedSize) compressedRecords++;
             }
             else
             {
