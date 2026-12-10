@@ -120,9 +120,10 @@ public sealed class TtGamesDatHeaderInspector
         if (tableFiles != files)
             warnings.Add($"CC4 declared file count ({files}) differs from physical table count ({tableFiles}).");
 
-        // Every documented CC4 physical record occupies 16 bytes. The fields
-        // vary by table type, but the record width does not.
-        ulong tableBytes = checked((ulong)tableFiles * 16UL);
+        // Record width follows the community-documented TYPE_BOH variants:
+        // -13 and lower: 16 bytes; -12/-11: 20 bytes; -10 and newer: 16 bytes.
+        int physicalRecordSize = unchecked((int)tableType) is <= -11 and > -13 ? 20 : 16;
+        ulong tableBytes = checked((ulong)tableFiles * (uint)physicalRecordSize);
         if (tableBytes > (ulong)metadataEnd - tableStart - 8)
             throw new InvalidDataException("CC4 physical file table is truncated or exceeds the metadata source.");
 
@@ -147,11 +148,15 @@ public sealed class TtGamesDatHeaderInspector
             }
             else if (type <= -11)
             {
-                payloadOffset = BinaryPrimitives.ReadUInt64BigEndian(data.AsSpan(entry, 8));
+                ulong rawOffset = BinaryPrimitives.ReadUInt64BigEndian(data.AsSpan(entry, 8));
                 compressedSize = U32BE(data, entry + 8);
-                uint packedSize = U32BE(data, entry + 12);
-                unpackedSize = packedSize & 0x7fffffff;
-                if ((packedSize & 0x80000000) != 0 || compressedSize != unpackedSize) compressedRecords++;
+                unpackedSize = U32BE(data, entry + 12);
+                byte packedFlag = data[entry + 16];
+                byte lowOffset = data[entry + 19];
+                payloadOffset = rawOffset <= (ulong.MaxValue >> 8)
+                    ? (rawOffset << 8) | lowOffset
+                    : ulong.MaxValue;
+                if (packedFlag != 0 || compressedSize != unpackedSize) compressedRecords++;
             }
             else
             {
