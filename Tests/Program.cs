@@ -406,17 +406,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         readBack.Submeshes[0].Indices.Count == 6);
 
     IndexedMeshSubmesh roundTripPart = readBack.Submeshes[0];
+    // Ear clipping starts at the final corner for this convex quad, then
+    // clips the first valid ear. Verify the exact resulting vertex payload.
     bool exactVertexPayloadValid =
         roundTripPart.Vertices.Count == 4 &&
-        roundTripPart.Vertices[0] == new IndexedMeshVertex(0, 0, 0, 0, 0, 1, 0, 1) &&
-        roundTripPart.Vertices[1] == new IndexedMeshVertex(1, 0, 0, 0, 0, 1, 1, 1) &&
-        roundTripPart.Vertices[2] == new IndexedMeshVertex(1, 1, 0, 0, 0, 1, 1, 0) &&
-        roundTripPart.Vertices[3] == new IndexedMeshVertex(0, 1, 0, 0, 0, 1, 0, 0);
+        roundTripPart.Vertices[0] == new IndexedMeshVertex(0, 1, 0, 0, 0, 1, 0, 0) &&
+        roundTripPart.Vertices[1] == new IndexedMeshVertex(0, 0, 0, 0, 0, 1, 0, 1) &&
+        roundTripPart.Vertices[2] == new IndexedMeshVertex(1, 0, 0, 0, 0, 1, 1, 1) &&
+        roundTripPart.Vertices[3] == new IndexedMeshVertex(1, 1, 0, 0, 0, 1, 1, 0);
     Check("PSMB round-trip preserves every expected position, normal and UV component",
         exactVertexPayloadValid);
 
     bool exactIndexPayloadValid =
-        roundTripPart.Indices.SequenceEqual(new ushort[] { 0, 1, 2, 0, 2, 3 });
+        roundTripPart.Indices.SequenceEqual(new ushort[] { 0, 1, 2, 2, 3, 0 });
     Check("PSMB round-trip preserves exact triangulated index order",
         exactIndexPayloadValid);
 
