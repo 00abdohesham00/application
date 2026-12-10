@@ -335,74 +335,90 @@ public sealed class ObjMaterialLoader
             return null;
 
         List<string> tokens = Tokenize(value);
-
         if (tokens.Count == 0)
             return null;
 
         int index = 0;
-
-        while (index < tokens.Count)
+        while (index < tokens.Count && tokens[index].StartsWith("-", StringComparison.Ordinal))
         {
-            string token = tokens[index];
+            string option = tokens[index++].ToLowerInvariant();
 
-            if (!token.StartsWith("-", StringComparison.Ordinal))
-                break;
-
-            index++;
-
-            int argumentsToSkip = token.ToLowerInvariant() switch
+            if (option is "-o" or "-s" or "-t")
             {
-                "-o" or "-s" or "-t" => 3,
-                "-mm" => 2,
-                "-bm" or
-                "-boost" or
-                "-texres" or
-                "-blendu" or
-                "-blendv" or
-                "-cc" or
-                "-clamp" or
-                "-imfchan" or
-                "-type" => 1,
-                // Unknown switches cannot be safely skipped: doing so can
-                // mistake an option argument or the map itself for a filename.
-                _ => -1
-            };
-
-            if (argumentsToSkip < 0)
-                return null;
-
-            int skipped = 0;
-
-            while (index < tokens.Count &&
-                   skipped < argumentsToSkip)
-            {
-                if (tokens[index].StartsWith(
-                        "-", StringComparison.Ordinal))
+                int consumed = 0;
+                while (index < tokens.Count && consumed < 3 &&
+                       TryFloat(tokens[index], out _))
                 {
-                    break;
+                    index++;
+                    consumed++;
                 }
 
-                if ((token.Equals("-o", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-s", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-t", StringComparison.OrdinalIgnoreCase)) &&
-                    !TryFloat(tokens[index], out _))
-                {
-                    break;
-                }
+                if (consumed == 0)
+                    return null;
+                continue;
+            }
+
+            if (option == "-mm")
+            {
+                if (index + 1 >= tokens.Count ||
+                    !TryFloat(tokens[index], out _) ||
+                    !TryFloat(tokens[index + 1], out _))
+                    return null;
+
+                index += 2;
+                continue;
+            }
+
+            if (option is "-bm" or "-boost" or "-texres")
+            {
+                if (index >= tokens.Count || !TryFloat(tokens[index], out _))
+                    return null;
 
                 index++;
-                skipped++;
+                continue;
             }
+
+            if (option is "-blendu" or "-blendv" or "-cc" or "-clamp")
+            {
+                if (index >= tokens.Count ||
+                    !(tokens[index].Equals("on", StringComparison.OrdinalIgnoreCase) ||
+                      tokens[index].Equals("off", StringComparison.OrdinalIgnoreCase)))
+                    return null;
+
+                index++;
+                continue;
+            }
+
+            if (option == "-imfchan")
+            {
+                if (index >= tokens.Count ||
+                    !new[] { "r", "g", "b", "m", "l", "z" }.Contains(
+                        tokens[index], StringComparer.OrdinalIgnoreCase))
+                    return null;
+
+                index++;
+                continue;
+            }
+
+            if (option == "-type")
+            {
+                if (index >= tokens.Count || tokens[index].StartsWith("-", StringComparison.Ordinal))
+                    return null;
+
+                index++;
+                continue;
+            }
+
+            // Unknown switches cannot be safely skipped: doing so can mistake
+            // an option argument or the map itself for a filename.
+            return null;
         }
 
         if (index >= tokens.Count)
             return null;
 
         string filename = string.Join(" ", tokens.Skip(index)).Trim();
-
-        return string.IsNullOrWhiteSpace(filename)
-            ? null
-            : filename;
+        return string.IsNullOrWhiteSpace(filename) ? null : filename;
     }
 
     private static List<string> Tokenize(string value)
