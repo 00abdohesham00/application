@@ -118,9 +118,9 @@ public sealed class TtGamesDatHeaderInspector
         if (tableFiles != files)
             warnings.Add($"CC4 declared file count ({files}) differs from physical table count ({tableFiles}).");
 
-        ulong recordSize = unchecked((int)tableType) <= -11 ? 16UL :
-            unchecked((int)tableType) <= -10 ? 16UL : 12UL;
-        ulong tableBytes = checked((ulong)tableFiles * recordSize);
+        // Every documented CC4 physical record occupies 16 bytes. The fields
+        // vary by table type, but the record width does not.
+        ulong tableBytes = checked((ulong)tableFiles * 16UL);
         if (tableBytes > (ulong)data.Length - tableStart - 8)
             throw new InvalidDataException("CC4 physical file table is truncated or exceeds the metadata source.");
 
