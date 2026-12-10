@@ -401,7 +401,7 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Mesh repair now uses the same Cartesian interpretation of `v x y z w` records as the importer when computing bounds, clustering and face geometry.
 - The repaired OBJ preserves its original weighted source vertex records; the importer resolves those weights on read-back.
-- Added a repair/read-back regression fixture for a weighted mesh. Windows CI verification is pending.
+- Added a repair/read-back regression fixture for a weighted mesh. Windows .NET 10 CI passed at commit `68bd952d`: WPF Release build succeeded and **311 regression checks passed, 0 failed** (run [48656582963](https://github.com/00abdohesham00/application/actions/runs/48656582963)).
 
 
 ## Homogeneous OBJ topology consistency — 10 December 2026
