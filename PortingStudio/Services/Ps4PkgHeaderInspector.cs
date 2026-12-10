@@ -63,6 +63,8 @@ public sealed class Ps4PkgHeaderInspector
             [0x0401] = "license.info",
             [0x0402] = "nptitle.dat",
             [0x0403] = "npbind.dat",
+            [0x0404] = "selfinfo.dat",
+            [0x0406] = "imageinfo.dat",
             [0x0409] = "psreserved.dat",
             [0x1000] = "param.sfo",
             [0x1001] = "playgo-chunk.dat",
@@ -71,12 +73,16 @@ public sealed class Ps4PkgHeaderInspector
             [0x1004] = "pronunciation.xml",
             [0x1005] = "pronunciation.sig",
             [0x1006] = "pic1.png",
+            [0x1008] = "app/playgo-chunk.dat",
+            [0x1009] = "app/playgo-chunk.sha",
+            [0x100A] = "app/playgo-manifest.xml",
             [0x1200] = "icon0.png",
             [0x1220] = "pic0.png",
             [0x1240] = "snd0.at9",
             [0x1260] = "changeinfo/changeinfo.xml",
             [0x1280] = "icon0.dds",
-            [0x12A0] = "pic0.dds"
+            [0x12A0] = "pic0.dds",
+            [0x1400] = "trophy/trophy00.trp"
         };
 
     public Ps4PkgHeaderReport Inspect(string pkgPath)
