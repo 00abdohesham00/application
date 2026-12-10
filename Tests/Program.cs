@@ -75,9 +75,11 @@ try
     ObjMeshData tinyConcaveMesh = new ObjMeshLoader().Load(tinyConcaveObj);
     MeshRepairResult tinyConcaveRepair = await new MeshRepairOptimizationService().RepairAsync(
         tinyConcaveObj, Path.Combine(temp, "MeshRepair", "concave-tiny-repaired.obj"));
-    Check("OBJ importer and repair triangulate tiny concave polygons without a fixed world-unit cutoff",
-        tinyConcaveMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 18 &&
-        tinyConcaveMesh.Parts.SelectMany(part => part.Mesh.Normals).All(normal => Math.Abs(normal.Z) > 0.99) &&
+    Check("OBJ importer triangulates tiny concave polygons without a fixed world-unit cutoff",
+        tinyConcaveMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 18);
+    Check("OBJ importer generates correctly oriented normals for tiny concave polygons",
+        tinyConcaveMesh.Parts.SelectMany(part => part.Mesh.Normals).All(normal => Math.Abs(normal.Z) > 0.99));
+    Check("Mesh repair triangulates tiny concave polygons without invalid-face fallbacks",
         tinyConcaveRepair.OutputTriangles == 6 &&
         tinyConcaveRepair.InvalidFacesPreservedAsComments == 0);
 
