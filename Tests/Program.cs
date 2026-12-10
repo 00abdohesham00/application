@@ -581,6 +581,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Topology source scans skip overlong OBJ lines consistently with the production loader",
         overlongTopology.VertexCount == 3 && overlongTopology.TriangleCount == 1);
 
+    string homogeneousTopologyObj = Path.Combine(project, "Models", "topology-homogeneous-zero-edge.obj");
+    File.WriteAllText(homogeneousTopologyObj,
+        "v 2 0 0 2\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    MeshTopologyResult homogeneousTopology = new MeshTopologyAnalyzer().Analyze(homogeneousTopologyObj);
+    Check("Topology compares homogeneous OBJ vertices in normalized Cartesian space",
+        homogeneousTopology.ZeroLengthEdgeCount == 1);
+
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
