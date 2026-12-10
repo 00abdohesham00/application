@@ -245,7 +245,6 @@ public sealed class MtlMaterialConversionService
             if (option is "-o" or "-s" or "-t")
             {
                 int consumed = 0;
-                int minimum = 1;
                 while (index < arguments.Length && consumed < 3 &&
                        double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double component) &&
                        double.IsFinite(component))
@@ -253,13 +252,74 @@ public sealed class MtlMaterialConversionService
                     index++;
                     consumed++;
                 }
-                if (consumed < minimum) return string.Empty;
+                if (consumed == 0) return string.Empty;
                 continue;
             }
 
-            int required = option == "-mm" ? 2 : 1;
-            if (arguments.Length - index < required) return string.Empty;
-            index += required;
+            if (option == "-mm")
+            {
+                if (arguments.Length - index < 2 ||
+                    !double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double baseValue) ||
+                    !double.IsFinite(baseValue) ||
+                    !double.TryParse(arguments[index + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out double gain) ||
+                    !double.IsFinite(gain))
+                    return string.Empty;
+                index += 2;
+                continue;
+            }
+
+            if (option is "-blendu" or "-blendv" or "-cc" or "-clamp")
+            {
+                if (index >= arguments.Length ||
+                    !(arguments[index].Equals("on", StringComparison.OrdinalIgnoreCase) ||
+                      arguments[index].Equals("off", StringComparison.OrdinalIgnoreCase)))
+                    return string.Empty;
+                index++;
+                continue;
+            }
+
+            if (option == "-imfchan")
+            {
+                if (index >= arguments.Length ||
+                    !new[] { "r", "g", "b", "m", "l", "z" }.Contains(arguments[index], StringComparer.OrdinalIgnoreCase))
+                    return string.Empty;
+                index++;
+                continue;
+            }
+
+            if (option == "-texres")
+            {
+                if (index >= arguments.Length ||
+                    !int.TryParse(arguments[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out int resolution) ||
+                    resolution <= 0)
+                    return string.Empty;
+                index++;
+                continue;
+            }
+
+            if (option is "-bm" or "-boost")
+            {
+                if (index >= arguments.Length ||
+                    !double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double scalar) ||
+                    !double.IsFinite(scalar) || (option == "-boost" && scalar < 0))
+                    return string.Empty;
+                index++;
+                continue;
+            }
+
+            if (option == "-type")
+            {
+                if (index >= arguments.Length ||
+                    !new[] { "sphere", "cube_side", "cube_top", "cube_bottom", "cube_front", "cube_back", "cube_left", "cube_right" }
+                        .Contains(arguments[index], StringComparer.OrdinalIgnoreCase))
+                    return string.Empty;
+                index++;
+                continue;
+            }
+
+            // Unknown options are not guessed as one-argument switches: doing so
+            // can silently consume the filename and misidentify the remaining text.
+            return string.Empty;
         }
 
         return index >= arguments.Length
