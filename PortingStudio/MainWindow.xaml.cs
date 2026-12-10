@@ -2091,6 +2091,48 @@ public partial class MainWindow : Window
         string fullPath =
             Path.Combine(_selectedPath, selectedFile.RelativePath);
 
+        if (string.Equals(selectedFile.Extension, ".dds", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                StatusText.Text = "Inspecting DDS metadata...";
+                DdsTextureInspectionReport dds =
+                    await Task.Run(() => new DdsTextureInspector().Inspect(fullPath));
+                TexturePreviewImage.Source = null;
+                TexturePreviewPanel.Visibility = Visibility.Visible;
+                ModelPreviewPanel.Visibility = Visibility.Collapsed;
+                MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+                TextureDetailsText.Text =
+                    $"DDS TEXTURE: {Path.GetFileName(fullPath)}\\n" +
+                    $"Dimensions: {dds.Width} × {dds.Height}\\n" +
+                    $"Format: {dds.PixelFormat}\\n" +
+                    $"Mip levels: {dds.MipCount}\\n" +
+                    $"DX10 header: {(dds.HasDx10Header ? "yes" : "no")}\\n" +
+                    $"Array size: {dds.ArraySize}\\n" +
+                    $"Block compressed: {(dds.IsBlockCompressed ? "yes" : "no")}\\n" +
+                    $"Estimated payload: {FormatBytes(dds.EstimatedPayloadBytes)}\\n" +
+                    $"Warnings: {dds.Warnings.Count}\\n" +
+                    string.Join(Environment.NewLine, dds.Warnings) + "\\n\\n" +
+                    dds.CompatibilityAssessment;
+                InspectionText.Text = "DDS metadata inspection completed. This is not an Xbox 360-native texture conversion.";
+                StatusText.Text = "DDS inspection complete";
+            }
+            catch (Exception ex)
+            {
+                TexturePreviewImage.Source = null;
+                TextureDetailsText.Text = "DDS inspection failed: " + ex.Message;
+                StatusText.Text = "DDS inspection failed";
+                MessageBox.Show(ex.Message, "DDS inspection error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            return;
+        }
+
+        if (!string.Equals(selectedFile.Extension, ".ppm", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Select a .ppm or .dds texture file.");
+            return;
+        }
+
         try
         {
             StatusText.Text = "Inspecting PPM texture...";
