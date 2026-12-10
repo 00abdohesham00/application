@@ -67,6 +67,15 @@ try
         concaveGeometry.TriangleIndices.Count == 18 &&
         Math.Abs(concaveTriangleArea - 7.0) < 0.000001);
 
+    string malformedLoaderObj = Path.Combine(project, "Models", "malformed-face-corners.obj");
+    File.WriteAllText(malformedLoaderObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\n" +
+        "f 1 2 3\nf 1/ 2/1 3/1\nf 1// 2//1 3//1\nf 1/1/1/2 2/1/1 3/1/1\n");
+    ObjMeshData malformedLoaderMesh = new ObjMeshLoader().Load(malformedLoaderObj);
+    Check("OBJ loader rejects malformed face-corner forms while keeping valid geometry",
+        malformedLoaderMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 3 &&
+        malformedLoaderMesh.Warnings.Any(w => w.Contains("invalid face", StringComparison.OrdinalIgnoreCase)));
+
     string concaveRepairOutput = Path.Combine(temp, "MeshRepair", "concave-repaired.obj");
     MeshRepairResult concaveRepair = await new MeshRepairOptimizationService().RepairAsync(concaveObj, concaveRepairOutput);
     MeshGeometry3D repairedConcaveGeometry = new ObjMeshLoader().Load(concaveRepairOutput).Parts[0].Mesh;
