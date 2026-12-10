@@ -9,7 +9,8 @@ namespace PortingStudio.Services;
 
 public sealed record ObjMeshPart(
     string MaterialName,
-    MeshGeometry3D Mesh);
+    MeshGeometry3D Mesh,
+    IReadOnlyList<int>? SourcePositionIndices = null);
 
 public sealed record ObjMeshData(
     IReadOnlyList<ObjMeshPart> Parts,
@@ -54,6 +55,8 @@ public sealed class ObjMeshLoader
         public List<Vector3D> GeneratedNormalSums { get; } = new();
 
         public List<bool> HasExplicitNormal { get; } = new();
+
+        public List<int> SourcePositionIndices { get; } = new();
     }
 
     public ObjMeshData Load(string filePath)
@@ -475,7 +478,7 @@ public sealed class ObjMeshLoader
             mesh.Freeze();
 
             partsResult.Add(
-                new ObjMeshPart(entry.Key, mesh));
+                new ObjMeshPart(entry.Key, mesh, builder.SourcePositionIndices.ToArray()));
         }
 
         if (partsResult.Count == 0)
@@ -841,6 +844,7 @@ public sealed class ObjMeshLoader
 
         builder.Mesh.Positions.Add(
             vertices[corner.VertexIndex]);
+        builder.SourcePositionIndices.Add(corner.VertexIndex);
 
         builder.Mesh.Normals.Add(new Vector3D(0, 1, 0));
 
