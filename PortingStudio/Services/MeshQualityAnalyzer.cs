@@ -8,6 +8,9 @@ namespace PortingStudio.Services;
 /// </summary>
 public sealed class MeshQualityAnalyzer
 {
+    private const long MaximumFileBytes = 512L * 1024 * 1024;
+    private const int MaximumLineLength = 8 * 1024 * 1024;
+    private const int MaximumLines = 4_000_000;
     private const int MaximumVertices = 2_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 100_000;
@@ -21,6 +24,8 @@ public sealed class MeshQualityAnalyzer
 
         if (!File.Exists(fullPath))
             throw new FileNotFoundException("OBJ file was not found.", fullPath);
+        if (new FileInfo(fullPath).Length > MaximumFileBytes)
+            throw new InvalidDataException($"OBJ exceeds the {MaximumFileBytes / (1024 * 1024)} MiB mesh-quality analysis limit.");
 
         if (!Path.GetExtension(fullPath).Equals(".obj", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Mesh quality analysis currently supports OBJ files only.");
@@ -33,9 +38,16 @@ public sealed class MeshQualityAnalyzer
 
         int duplicateVertices = 0;
         int invalidFaces = 0;
+        int lineNumber = 0;
 
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            lineNumber++;
+            if (lineNumber > MaximumLines)
+                throw new InvalidDataException($"OBJ exceeds the {MaximumLines:N0}-line mesh-quality analysis limit.");
+            if (rawLine.Length > MaximumLineLength)
+                throw new InvalidDataException($"OBJ line {lineNumber} exceeds the {MaximumLineLength:N0}-character mesh-quality analysis limit.");
+
             string line = rawLine;
             int comment = line.IndexOf('#');
 
