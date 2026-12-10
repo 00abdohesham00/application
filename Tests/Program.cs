@@ -2241,6 +2241,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new TextureStorageEstimateInput("rgba", 4, 2, 3, TextureStorageFormat.Rgba8));
     Check("Texture storage estimator calculates RGBA8 mip bytes",
         rgbaStorage.Mips.Select(mip => mip.LinearPayloadBytes).SequenceEqual(new long[] { 32, 8, 4 }));
+    TextureStorageEstimate rgbStorage = textureStorageEstimator.Estimate(
+        new TextureStorageEstimateInput("ppm-rgb", 3, 2, 1, TextureStorageFormat.Rgb8));
+    Check("Texture storage estimator calculates RGB8 PPM payload without RGBA padding",
+        rgbStorage.TotalLinearPayloadBytes == 18);
     Check("Texture storage estimate explicitly excludes Xenos-native layout",
         bc1Storage.Limitation.Contains("Xenos tiling", StringComparison.OrdinalIgnoreCase));
     bool excessiveTextureMipsRejected = false;
