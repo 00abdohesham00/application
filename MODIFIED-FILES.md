@@ -185,3 +185,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MeshTopologyAnalyzer.cs` — preserve source vertex identity when counting used/isolated vertices; remove coordinate-based unioning.
 - Modified `Tests/Program.cs` — add regression coverage for an unused vertex sharing coordinates with a used vertex.
+
+- Modified `PortingStudio/Services/MeshTopologyAnalyzer.cs` — apply the production loader's 8 MiB line-length ceiling to both topology source scans.
+- Modified `Tests/Program.cs` — add an oversized OBJ line regression fixture.
