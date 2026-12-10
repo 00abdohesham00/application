@@ -106,3 +106,20 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified PortingStudio/MainWindow.xaml.cs — package output now includes JSON/HTML validation reports and a preparation-warning log before manifest hashing.
 - Modified Tests/Program.cs — added an integrated PBR material/dependency-analysis fixture.
 - Windows .NET 10 CI: 166 regression checks passed, 0 failed at f948b169, with 0 build warnings.
+
+
+## DDS decoding, preview and PS4 package metadata — 10 December 2026
+
+### New files
+- `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — bounded, read-only PS4 PKG header and entry-table metadata inspection.
+- `PortingStudio/Services/DdsBc1Decoder.cs` — conventional linear BC1/DXT1 top-mip decoder.
+- `PortingStudio/Services/DdsBc23Decoder.cs` — conventional linear BC2/DXT3 and BC3/DXT5 top-mip decoder.
+- `RESEARCH-XBOX360-TEXTURE-LAYOUT.md` — research notes and evidence gates for Xenos layout normalization.
+
+### Modified files
+- `PortingStudio/Services/TtGamesGameAnalyzer.cs` — inventories and summarizes PS4 PKG header metadata.
+- `PortingStudio/Services/TextureConversionService.cs` — supports PNG export from supported BC1/BC2/BC3 DDS top mips.
+- `PortingStudio/MainWindow.xaml` and `PortingStudio/MainWindow.xaml.cs` — accept DDS selection, preview BC1/BC2/BC3 and include DDS in the conversion picker.
+- `Tests/Program.cs` — synthetic PKG, BC decoder and DDS-to-PNG regression fixtures.
+- `README.md`, `A-G-IMPLEMENTATION-ROADMAP.md` — updated supported formats, limitations, research gates and CI status.
+- Windows .NET 10 CI verified at `f66488d5`: WPF Release build succeeded with 0 warnings and 0 errors; 268 regression checks passed, 0 failed (run [48644606842](https://github.com/00abdohesham00/application/actions/runs/48644606842)).
