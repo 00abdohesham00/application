@@ -409,3 +409,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - Topology source scans now normalize finite non-zero homogeneous weights exactly like the OBJ loader and mesh-repair analysis.
 - Face-index accounting also excludes malformed homogeneous declarations consistently, and zero-length edge checks compare Cartesian positions.
 - Added a weighted-versus-Cartesian coincident-edge regression fixture. Windows .NET 10 CI passed at commit `6bc78b6a`: WPF Release build succeeded and **312 regression checks passed, 0 failed** (run [48656859845](https://github.com/00abdohesham00/application/actions/runs/48656859845)).
+
+
+## Homogeneous OBJ quality-analysis regression — 10 December 2026
+
+- Added coverage confirming the mesh-quality analyzer recognizes duplicate Cartesian positions when one OBJ vertex uses a homogeneous weight and another uses ordinary xyz coordinates.
+- This locks consistency between import, repair, topology and quality diagnostics. Windows CI verification is pending.
