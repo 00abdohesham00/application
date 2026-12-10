@@ -70,7 +70,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI: WPF Release build succeeded and **297 regression checks passed, 0 failed** at commit `5383894c` (run [48652555807](https://github.com/00abdohesham00/application/actions/runs/48652555807)). This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI: WPF Release build succeeded and **306 regression checks passed, 0 failed** at commit `8707faeb` (run [48655096097](https://github.com/00abdohesham00/application/actions/runs/48655096097)). Newer PARAM.SFO strict UTF-8 and duplicate-key regression changes are awaiting verification. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 
