@@ -42,7 +42,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Custom regression runner | Verified | Windows .NET 10 CI runs synthetic fixtures and the supplied demo project: 155 checks passed, 0 failed at commit `272a5618`. |
 | Mesh repair regression coverage | Verified in CI | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard, simplification, open-boundary protection and sharp-edge protection. |
 | MTL manifest regression coverage | Verified in CI | Material export, valid relative texture references, project-root traversal rejection, optical density/transmission-filter/sharpness and PBR roughness/metallic preservation, PBR texture references and overwrite guard. |
-| Package manifest regression coverage | Verified in CI | SHA-256 inventory, explicit non-executable status and overwrite guard; package-builder model-count safety limit. |
+| Package manifest regression coverage | Verified in CI | SHA-256 inventory, explicit non-executable status and overwrite guard; package-builder model-count safety limit. New verifier tests cover unchanged packages, tampering and unlisted files; latest increment awaits CI. |
 | Release build | Verified in Windows CI | .NET 10 WPF Release build passed at commit `236d8bb4`. |
 | Runtime/WPF UI tests | Partially verified | User reports the WPF application works locally; CI compiles the app but does not automate visual UI interactions. |
 | Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied. |
@@ -59,3 +59,12 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Package output structural revalidation | Integrated in WPF workflow | Runs existing directory scan and compatibility analysis after manifest creation. It does not prove console compatibility. |
 | Multi-model package UI selection | Implemented in source | Extended-selection ListBox supports Ctrl/Shift selection and passes all selected OBJ paths to the package builder. |
 | Xbox 360 executable/package generation | Not implemented | Requires legitimate SDK/toolchain and target build inputs. |
+
+
+## Additional package-integrity increment
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Main-window dependency-closed package action | Extended in source; CI pending | Select multiple OBJ files, choose a separate output folder, prepare dependencies, generate manifest and verify before success is reported. |
+| Package manifest verification | Extended in source; CI pending | Checks schema, safe relative paths, duplicate entries, missing and unexpected files, byte sizes and SHA-256 hashes; bounded by 100,000 files and 4 GiB. |
+| Tamper and unexpected-file detection | Regression tests added; CI pending | Tests cover an unchanged package, changed file content and an extra file absent from the manifest. |
