@@ -107,4 +107,9 @@ DDS inspection recognizes BC6H and BC7 metadata and estimates their block payloa
 
 ### Texture storage estimates
 
-The format-aware storage estimator reports per-mip linear payload sizes for RGBA8 and BC1/BC2/BC3/BC4/BC5, including block rounding for small and non-multiple-of-four dimensions. It rejects impossible mip counts. These figures are format payload estimates only, not Xenos tiled/pitched allocations or native Xbox 360 resource sizes.
+The format-aware storage estimator reports per-mip linear payload sizes for RGB8, RGBA8 and BC1/BC2/BC3/BC4/BC5, including block rounding for small and non-multiple-of-four dimensions. It rejects impossible mip counts. These figures are format payload estimates only, not Xenos tiled/pitched allocations or native Xbox 360 resource sizes.
+
+
+### Main-window texture storage estimator
+
+Select a scanned single-surface 2D DDS or PPM file and choose **Estimate Texture Storage**. The view lists every mip's linear payload and the total. DDS BC1–BC5 formats use 4×4 block rounding; PPM uses RGB8 (three bytes per pixel). Arrays, cube maps, 3D textures and unsupported DDS formats are rejected rather than silently undercounted. The result explicitly excludes Xbox 360 Xenos tiling, pitch/alignment, endian conversion, packed mip tails and native headers; it is not a console allocation size.
