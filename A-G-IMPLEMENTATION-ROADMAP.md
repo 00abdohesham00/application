@@ -248,3 +248,12 @@ These are implementation estimates, not measured percentages of a playable port.
 - **Verified baseline:** Windows .NET 10 WPF build succeeded and **263 regression checks passed, 0 failed** at commit `e9d1e28d` (Actions run [48643727854](https://github.com/00abdohesham00/application/actions/runs/48643727854)). This run includes BC2/BC3 decoding and cube-map rejection tests; subsequent alpha-index fixture additions and final UI tooltip/docs commits are awaiting their own CI run.
 - **Limitations:** these are conventional DDS decoders only. Premultiplied-alpha DXT2/DXT4 data is not unpremultiplied. No Xenos tiling, endian conversion, packed mip, cube-face/array handling, GPU-native texture construction or PS4-native texture extraction is implemented.
 - Windows CI for the decoder and UI follow-up is running; see the linked Actions workflows before treating the latest BC2/BC3 increment as verified.
+
+
+## DDS-to-PNG batch conversion — 10 December 2026
+
+- Extended `TextureConversionService` to accept supported single-surface BC1, BC2 and BC3 DDS files as inputs and decode their top mip into WPF BGRA32 bitmaps before encoding the requested output format.
+- The existing batch workflow now includes `.dds` in its file picker; PNG output is decoded again and dimension-checked using the existing read-back validation.
+- Added regression fixtures that build synthetic DXT1, DXT3 and DXT5 files, convert each to PNG and assert successful output/read-back dimensions.
+- DDS arrays, cube maps, volume textures, BC4/BC5/BC6H/BC7 and Xenos-native tiling/endian layouts remain unsupported by this export path. Only the top mip is exported.
+- Windows .NET 10 CI for this conversion increment is pending (run 542).
