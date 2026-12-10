@@ -621,6 +621,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private static bool IsSupportedTextureExtension(string? extension)
+    {
+        return extension?.ToLowerInvariant() is
+            ".ppm" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff";
+    }
+
     private BitmapSource LoadTextureBitmap(string texturePath)
     {
         string extension = Path.GetExtension(texturePath).ToLowerInvariant();
@@ -643,15 +649,37 @@ public partial class MainWindow : Window
             return bitmap;
         }
 
-        BitmapImage bitmapImage = new();
+        var sourceInfo = new FileInfo(texturePath);
+        if (sourceInfo.Length > 512L * 1024 * 1024)
+            throw new InvalidDataException("Texture exceeds the 512 MiB preview safety limit.");
 
-        bitmapImage.BeginInit();
-        bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
-        bitmapImage.UriSource = new Uri(texturePath, UriKind.Absolute);
-        bitmapImage.EndInit();
-        bitmapImage.Freeze();
+        using var metadataStream = new FileStream(texturePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        BitmapDecoder metadataDecoder = BitmapDecoder.Create(
+            metadataStream,
+            BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.DelayCreation,
+            BitmapCacheOption.None);
+        if (metadataDecoder.Frames.Count == 0)
+            throw new InvalidDataException("Texture contains no decodable image frames.");
 
-        return bitmapImage;
+        BitmapFrame metadataFrame = metadataDecoder.Frames[0];
+        int width = metadataFrame.PixelWidth;
+        int height = metadataFrame.PixelHeight;
+        if (width <= 0 || height <= 0 || (long)width * height > 64L * 1024 * 1024)
+            throw new InvalidDataException("Texture exceeds the 64-million-pixel preview safety limit.");
+
+        metadataStream.Position = 0;
+        BitmapDecoder decoder = BitmapDecoder.Create(
+            metadataStream,
+            BitmapCreateOptions.PreservePixelFormat,
+            BitmapCacheOption.OnLoad);
+        if (decoder.Frames.Count == 0)
+            throw new InvalidDataException("Texture contains no decodable image frames.");
+
+        BitmapSource bitmap = decoder.Frames[0];
+        if (bitmap.PixelWidth != width || bitmap.PixelHeight != height)
+            throw new InvalidDataException("Texture dimensions changed during preview decoding.");
+        bitmap.Freeze();
+        return bitmap;
     }
 
     private void DisplayMaterialCompatibility(
@@ -1653,13 +1681,10 @@ public partial class MainWindow : Window
         }
 
         if (FilesGrid.SelectedItem is not FileRecord selectedFile ||
-            !string.Equals(
-                selectedFile.Extension,
-                ".ppm",
-                StringComparison.OrdinalIgnoreCase))
+            !IsSupportedTextureExtension(selectedFile.Extension))
         {
             MessageBox.Show(
-                "Select a .ppm texture from the asset table first.");
+                "Select a PPM, PNG, BMP, JPEG or TIFF texture from the asset table first.");
 
             return;
         }
@@ -1671,20 +1696,8 @@ public partial class MainWindow : Window
         {
             StatusText.Text = "Applying texture to 3D model...";
 
-            PpmInspectionReport report =
-                await Task.Run(() => _ppmInspector.Inspect(fullPath));
-
-            BitmapSource bitmap = BitmapSource.Create(
-                report.Width,
-                report.Height,
-                96.0,
-                96.0,
-                PixelFormats.Rgb24,
-                null,
-                report.RgbPixels,
-                report.Width * 3);
-
-            bitmap.Freeze();
+            BitmapSource bitmap =
+                await Task.Run(() => LoadTextureBitmap(fullPath));
 
             ImageBrush imageBrush = new(bitmap)
             {
