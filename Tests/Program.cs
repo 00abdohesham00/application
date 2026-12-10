@@ -536,12 +536,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool textureSafetyBlocked = false;
     try { await converter.ConvertBatchAsync([ppm], project, project, "PNG"); } catch (InvalidOperationException) { textureSafetyBlocked = true; }
     Check("Texture conversion blocks using source root as output", textureSafetyBlocked && File.Exists(ppm));
+    var generatedTextureSources = new List<(string Format, string Path)>();
     foreach (string format in new[] { "PNG", "BMP", "JPEG", "TIFF" })
     {
         string output = Path.Combine(converted, format);
         var results = await converter.ConvertBatchAsync([ppm], output, project, format, maximumDimension: 1);
         Check($"Texture conversion {format}", results.Count == 1 && results[0].Success && File.Exists(results[0].Output) && results[0].Width == 1 && results[0].Height == 1);
+        if (results.Count == 1 && results[0].Success) generatedTextureSources.Add((format, results[0].Output));
     }
+
+    foreach (var generated in generatedTextureSources)
+    {
+        string sourceDirectory = Path.GetDirectoryName(generated.Path)!;
+        string importOutput = Path.Combine(temp, "ImportedTextures", generated.Format);
+        var imported = await converter.ConvertBatchAsync(
+            [generated.Path], importOutput, sourceDirectory, "PNG");
+        Check($"Texture conversion reads {generated.Format} source",
+            imported.Count == 1 && imported[0].Success &&
+            File.Exists(imported[0].Output) && imported[0].Width == 1 && imported[0].Height == 1);
+    }
+
+    string invalidPng = Path.Combine(project, "invalid-texture.png");
+    File.WriteAllText(invalidPng, "not an image");
+    var invalidImageResult = await converter.ConvertBatchAsync(
+        [invalidPng], Path.Combine(temp, "InvalidTextureOutput"), project, "PNG");
+    Check("Texture conversion rejects malformed raster source",
+        invalidImageResult.Count == 1 && !invalidImageResult[0].Success &&
+        !Directory.GetFiles(Path.Combine(temp, "InvalidTextureOutput"), "*.png").Any());
 
     string prepared = Path.Combine(temp, "Prepared");
     ObjPreparationResult prep = await new ObjPreparationService().PrepareAsync(obj, project, prepared);
