@@ -191,9 +191,18 @@ public sealed class MeshQualityAnalyzer
     private static (double X, double Y, double Z) GetPositionBucket((double X, double Y, double Z) vertex)
     {
         return (
-            Math.Floor(vertex.X / DuplicatePositionTolerance),
-            Math.Floor(vertex.Y / DuplicatePositionTolerance),
-            Math.Floor(vertex.Z / DuplicatePositionTolerance));
+            GetBucketCoordinate(vertex.X),
+            GetBucketCoordinate(vertex.Y),
+            GetBucketCoordinate(vertex.Z));
+    }
+
+    private static double GetBucketCoordinate(double coordinate)
+    {
+        double scaled = coordinate / DuplicatePositionTolerance;
+        // At extreme finite magnitudes, scaling can overflow to infinity. Keep
+        // the original coordinate as the bucket key instead: distinct doubles
+        // at that magnitude cannot be within the tiny duplicate tolerance.
+        return double.IsFinite(scaled) ? Math.Floor(scaled) : coordinate;
     }
 
     private static bool IsDegenerateTriangle(
