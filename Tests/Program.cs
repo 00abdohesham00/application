@@ -1570,6 +1570,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { excessiveMipsRejected = true; }
     Check("DDS inspector rejects excessive declared mip levels", excessiveMipsRejected);
 
+    byte[] impossibleMipChain = ddsBytes.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(impossibleMipChain.AsSpan(28, 4), 4);
+    string impossibleMipChainPath = Path.Combine(project, "Textures", "impossible-mip-chain.dds");
+    File.WriteAllBytes(impossibleMipChainPath, impossibleMipChain);
+    bool impossibleMipChainRejected = false;
+    try { new DdsTextureInspector().Inspect(impossibleMipChainPath); }
+    catch (InvalidDataException) { impossibleMipChainRejected = true; }
+    Check("DDS inspector rejects mip chains longer than the texture dimensions allow", impossibleMipChainRejected);
+
     Xbox360AssetBudgetReport budgetReport = new Xbox360AssetBudgetEstimator().Estimate(
         CompatibilityProfile.BuiltIns[0], 3, 100_001,
         new[] { new Xbox360TextureBudgetInput("oversized-atlas", 4096, 4096, 2) });
