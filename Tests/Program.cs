@@ -1372,6 +1372,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         wideOffsetReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         wideOffsetReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] compactHdr = new byte[4 + 56];
+    Array.Copy(hdrBytes, compactHdr, 4 + 44);
+    BinaryPrimitives.WriteUInt32BigEndian(compactHdr.AsSpan(4, 4), 56);
+    BinaryPrimitives.WriteInt32BigEndian(compactHdr.AsSpan(4 + 36, 4), -10);
+    BinaryPrimitives.WriteUInt32BigEndian(compactHdr.AsSpan(4 + 44, 4), 128);
+    BinaryPrimitives.WriteUInt32BigEndian(compactHdr.AsSpan(4 + 48, 4), 16);
+    BinaryPrimitives.WriteUInt32BigEndian(compactHdr.AsSpan(4 + 52, 4), 0x80000010);
+    string compactPath = Path.Combine(ttGameFixture, "COMPACT.hdr");
+    File.WriteAllBytes(compactPath, compactHdr);
+    TtGamesDatHeaderReport compactReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), compactPath);
+    Check("TT Games CC4 -10 records use compact 12-byte offsets and packed-size flags",
+        compactReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
+        compactReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
     byte[] brokenHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(brokenHdr.AsSpan(4 + 20, 4), 0x7fffffff);
     string brokenHdrPath = Path.Combine(ttGameFixture, "BROKEN.hdr");
