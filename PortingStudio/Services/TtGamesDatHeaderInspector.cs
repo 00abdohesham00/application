@@ -136,18 +136,20 @@ public sealed class TtGamesDatHeaderInspector
             ulong payloadOffset;
             uint compressedSize;
             uint unpackedSize;
-            if (unchecked((int)tableType) <= -11)
+            int type = unchecked((int)tableType);
+            if (type <= -13)
+            {
+                ushort packedFlag = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(entry, 2));
+                payloadOffset = U32BE(data, entry + 4);
+                compressedSize = U32BE(data, entry + 8);
+                unpackedSize = U32BE(data, entry + 12);
+                if (packedFlag != 0 || compressedSize != unpackedSize) compressedRecords++;
+            }
+            else if (type <= -11)
             {
                 payloadOffset = BinaryPrimitives.ReadUInt64BigEndian(data.AsSpan(entry, 8));
                 compressedSize = U32BE(data, entry + 8);
-                unpackedSize = U32BE(data, entry + 12);
-                if (compressedSize != unpackedSize) compressedRecords++;
-            }
-            else if (unchecked((int)tableType) <= -10)
-            {
-                payloadOffset = U32BE(data, entry);
-                compressedSize = U32BE(data, entry + 4);
-                uint packedSize = U32BE(data, entry + 8);
+                uint packedSize = U32BE(data, entry + 12);
                 unpackedSize = packedSize & 0x7fffffff;
                 if ((packedSize & 0x80000000) != 0 || compressedSize != unpackedSize) compressedRecords++;
             }
@@ -156,9 +158,10 @@ public sealed class TtGamesDatHeaderInspector
                 uint highOffset = U32BE(data, entry);
                 compressedSize = U32BE(data, entry + 4);
                 unpackedSize = U32BE(data, entry + 8);
+                byte packedFlag = data[entry + 12];
                 byte lowOffset = data[entry + 15];
                 payloadOffset = ((ulong)highOffset << 8) | lowOffset;
-                if (data[entry + 12] != 0) compressedRecords++;
+                if (packedFlag != 0 || compressedSize != unpackedSize) compressedRecords++;
             }
 
             if (payloadOffset > (ulong)datLength ||
