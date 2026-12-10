@@ -465,4 +465,4 @@ These are implementation estimates, not measured percentages of a playable port.
 ## Material feature-analysis count accuracy — 11 December 2026
 
 - Corrected the material shader-feature summary so `MaterialsAnalyzed` counts only non-null material entries actually inspected, matching the analyzer's existing null-entry skip behavior.
-- Added a regression fixture containing a null entry and one valid material. Windows CI verification is pending.
+- Added a regression fixture containing a null entry and one valid material. Windows .NET 10 CI passed at commit `84b1cb86`: WPF Release build succeeded and **326 regression checks passed, 0 failed** (run [48661482030](https://github.com/00abdohesham00/application/actions/runs/48661482030)).
