@@ -46,7 +46,8 @@ public sealed record TtGamesGameAnalysisReport(
     IReadOnlyList<string> UnknownLikelyGameFiles,
     IReadOnlyList<string> Warnings,
     IReadOnlyList<TtGamesGameProfile> CandidateProfiles,
-    IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives)
+    IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives,
+    IReadOnlyList<Ps4PkgHeaderReport>? Ps4Packages = null)
 {
     public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
 }
@@ -62,6 +63,7 @@ public sealed class TtGamesGameAnalyzer
     private static readonly Dictionary<string, string> KnownExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
+            [".pkg"] = "PlayStation 4 package container (public header metadata only)",
             [".dat"] = "TT Games game archive (layout varies by title/platform)",
             [".hdr"] = "Archive index/header companion used by some later titles",
             [".ghg"] = "Model/character resource (game-specific layout)",
@@ -110,6 +112,7 @@ public sealed class TtGamesGameAnalyzer
         var unknown = new List<string>();
         var warnings = new List<string>();
         var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
+        var pkgPaths = new List<(string FullPath, string RelativePath)>();
         var pending = new Stack<string>();
         pending.Push(root);
         int files = 0;
@@ -167,6 +170,11 @@ public sealed class TtGamesGameAnalyzer
                     throw new InvalidDataException("Game analysis stopped: total scanned file size exceeds 2 TiB.");
 
                 string extension = Path.GetExtension(entry);
+                if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && pkgPaths.Count < 64)
+                    pkgPaths.Add((entry, MakeRelative(root, entry)));
+                else if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && pkgPaths.Count == 64)
+                    warnings.Add("PS4 PKG header inspection was capped at 64 package files.");
+
                 if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase))
                 {
                     if (datPaths.Count < MaximumDatCandidates)
@@ -254,9 +262,23 @@ public sealed class TtGamesGameAnalyzer
                 prefixSha256));
         }
 
+        var pkgReports = new List<Ps4PkgHeaderReport>(pkgPaths.Count);
+        foreach (var pkg in pkgPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                pkgReports.Add(new Ps4PkgHeaderInspector().Inspect(pkg.FullPath));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or OverflowException)
+            {
+                warnings.Add($"PS4 PKG '{pkg.RelativePath}' could not be inspected safely: {ex.Message}");
+            }
+        }
+
         return new TtGamesGameAnalysisReport(
             root, files, totalBytes, recognized, unknown.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
-            warnings, KnownProfiles, datCandidates);
+            warnings, KnownProfiles, datCandidates, pkgReports);
     }
 
     public static TtGamesPortingAssessment AssessPorting(string sourceProfileId, string targetProfileId)
@@ -320,6 +342,13 @@ public sealed class TtGamesGameAnalyzer
                 text.AppendLine($"  WARNING: {warning}");
         }
 
+        text.AppendLine($"PS4 PKG headers inspected: {report.Ps4Packages?.Count ?? 0:N0}");
+        foreach (Ps4PkgHeaderReport pkg in report.Ps4Packages ?? Array.Empty<Ps4PkgHeaderReport>())
+        {
+            text.AppendLine($"  {Path.GetFileName(pkg.SourcePath)} — {pkg.ContentId}, entries {pkg.EntryCount:N0}, PFS images {pkg.PfsImageCount:N0}");
+            text.AppendLine($"    {pkg.Assessment}");
+            foreach (string warning in pkg.Warnings) text.AppendLine($"    WARNING: {warning}");
+        }
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
             text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], prefix SHA-256 (first up to 64 KiB): {dat.PrefixSha256}, HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
