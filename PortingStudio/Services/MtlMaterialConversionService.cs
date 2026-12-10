@@ -118,17 +118,24 @@ public sealed class MtlMaterialConversionService
                     current.Emissive = Vector(parts);
                     if (current.Emissive == null) current.Unsupported.Add("Ke (invalid value)");
                     break;
-                case "ns": current.Shininess = Math.Max(0, Scalar(parts, 0)); break;
+                case "ns":
+                    if (TryScalar(parts, out double shininess)) current.Shininess = Math.Max(0, shininess);
+                    else current.Unsupported.Add("Ns (invalid value)");
+                    break;
                 case "ni":
-                    double opticalDensity = Scalar(parts, 1);
-                    if (opticalDensity > 0) current.OpticalDensity = opticalDensity;
-                    else current.Unsupported.Add("Ni (invalid value)");
+                    if (TryScalar(parts, out double opticalDensity) && opticalDensity > 0)
+                        current.OpticalDensity = opticalDensity;
+                    else
+                        current.Unsupported.Add("Ni (invalid value)");
                     break;
                 case "tf":
                     current.TransmissionFilter = Vector(parts);
                     if (current.TransmissionFilter == null) current.Unsupported.Add("Tf (invalid value)");
                     break;
-                case "sharpness": current.Sharpness = Math.Clamp(Scalar(parts, 0), 0, 1000); break;
+                case "sharpness":
+                    if (TryScalar(parts, out double sharpness)) current.Sharpness = Math.Clamp(sharpness, 0, 1000);
+                    else current.Unsupported.Add("sharpness (invalid value)");
+                    break;
                 case "pr":
                     if (TryScalar(parts, out double roughness)) current.Roughness = Math.Clamp(roughness, 0, 1);
                     else current.Unsupported.Add("Pr (invalid value)");
@@ -137,10 +144,18 @@ public sealed class MtlMaterialConversionService
                     if (TryScalar(parts, out double metallic)) current.Metallic = Math.Clamp(metallic, 0, 1);
                     else current.Unsupported.Add("Pm (invalid value)");
                     break;
-                case "d": current.Opacity = Math.Clamp(Scalar(parts, 1), 0, 1); break;
-                case "tr": current.Opacity = 1 - Math.Clamp(Scalar(parts, 1), 0, 1); break;
+                case "d":
+                    if (TryScalar(parts, out double dissolve)) current.Opacity = Math.Clamp(dissolve, 0, 1);
+                    else current.Unsupported.Add("d (invalid value)");
+                    break;
+                case "tr":
+                    if (TryScalar(parts, out double transparency)) current.Opacity = 1 - Math.Clamp(transparency, 0, 1);
+                    else current.Unsupported.Add("Tr (invalid value)");
+                    break;
                 case "illum":
-                    if (parts.Length > 1 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int illum))
+                    if (parts.Length > 1 &&
+                        int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int illum) &&
+                        illum is >= 0 and <= 10)
                         current.Illumination = illum;
                     else
                         current.Unsupported.Add("illum (invalid value)");
@@ -349,12 +364,4 @@ public sealed class MtlMaterialConversionService
             && double.IsFinite(value);
     }
 
-    private static double Scalar(string[] parts, double fallback)
-        => parts.Length > 1
-            && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-            && double.IsFinite(value) ? value : fallback;
-
-    private static double Parse(string value)
-        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
-            && double.IsFinite(parsed) ? parsed : 0;
 }
