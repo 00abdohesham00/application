@@ -148,3 +148,12 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - **B:** extended DDS payload estimation for legacy and DX10 3D textures, including depth reduction across mip levels. DX10 volume array-size rules and depth-aware maximum mip-chain validation are covered.
 - **D:** regression coverage includes maximum-width unsigned 64-bit CC4 payload offsets.
 - **Verified:** Windows .NET 10 WPF Release build and 218 regression checks passed (run 48628653746).
+
+
+## Latest A–D hardening — verified 10 December 2026
+
+- **A:** Mesh quality analysis now retains double-precision OBJ positions, uses scale-independent triangle degeneracy checks, and avoids infinite spatial buckets for extreme finite coordinates.
+- **B:** DDS metadata inspection now recognizes legacy DXT2/DXT4 and ATI1/BC4 plus DXGI BC6H/BC7; it estimates array, cube and 3D-volume mip payloads with depth halving and rejects volumes above the 64-million-voxel safety limit. This remains metadata/payload-size inspection, not Xenos texture conversion.
+- **D:** Large embedded DAT files are inspected by reading only the small pointer prefix and bounded declared metadata region (maximum 64 MiB), not the full archive. Original archive offsets are retained in reports.
+- Windows .NET 10 CI: WPF Release build passed; **224 regression checks passed, 0 failed** at commit `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)).
+- Next gates: validate parser assumptions against authorized Batman 3 PS4 samples; expand A to skinning/skeleton/animation/LOD/collision; decode additional texture formats and define a separately validated Xenos layout; then establish target-runtime and native-output contracts.

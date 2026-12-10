@@ -146,3 +146,14 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - DDS inspection now estimates legacy and DX10 3D volume payloads with depth-aware mip calculations, and validates DX10 3D array constraints.
 - CC4 inspection safely handles maximum-width unsigned 64-bit payload offsets.
 - Windows .NET 10 CI: WPF Release build passed; 218 regression checks passed, 0 failed (run 48628653746).
+
+
+## A–D robustness and archive-scale inspection — 10 December 2026
+
+- Mesh quality analysis now parses OBJ positions in double precision, uses normalized edge vectors for scale-independent triangle degeneracy checks, and avoids infinite spatial buckets for extreme finite coordinates.
+- DDS inspection recognizes legacy DXT2/DXT4 and ATI1/BC4 tags, DXGI BC6H/BC7, and calculates depth-aware 3D mip payload estimates alongside array/cube-map sizing.
+- Added a 64-million-voxel inspection limit for 3D DDS resources and regression fixtures for invalid oversized volumes.
+- Refactored embedded TT Games DAT inspection to read only the declared metadata region (maximum 64 MiB) instead of reading the complete DAT archive. Original DAT offsets are retained in reports.
+- Added a 128 MiB sparse-DAT regression fixture proving bounded metadata reads, plus BC7 2D/3D, volume-limit and extreme-coordinate mesh tests.
+- Windows .NET 10 CI: WPF Release build passed; **224 regression checks passed, 0 failed** at `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)).
+- These changes do not implement Xenos texture tiling/swizzling/endian conversion, native shader compilation, executable generation or a playable game port.

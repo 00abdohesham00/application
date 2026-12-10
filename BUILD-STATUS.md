@@ -166,3 +166,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - **D — CC4:** maximum unsigned 64-bit payload-offset bounds are covered by regression tests and safely reported.
 - Windows .NET 10 CI run 48628653746: WPF Release build passed; **218 regression checks passed, 0 failed**.
 - Limitations remain: no Xenos tiling/swizzle/endian conversion, native target shader compilation, proprietary decryption, or playable Xbox 360 output.
+
+
+## Latest verified A–D hardening — 10 December 2026
+
+- **Part A — mesh quality:** OBJ position parsing and duplicate-position checks use double precision. Degenerate-triangle checks normalize edge vectors before measuring angular collapse, avoiding fixed world-unit thresholds. Spatial-bucket construction now falls back safely for extreme finite coordinates whose scaled values would overflow.
+- **Part B — DDS inspection:** recognizes additional legacy DXT2/DXT4 and ATI1/BC4 tags plus DXGI BC6H and BC7. Payload estimates include arrays, cube faces, 3D depth and depth-reduced mip levels. 3D volumes are capped at 64 million voxels before estimation.
+- **Part D — large DAT support:** embedded metadata inspection now reads the 8–16 byte DAT prefix and only the declared metadata region (capped at 64 MiB), rather than loading the entire archive. Reported metadata offsets remain relative to the original DAT. A 128 MiB sparse-DAT regression fixture verifies the bounded-read path.
+- Latest verified Windows .NET 10 CI: WPF Release build succeeded; **224 regression checks passed, 0 failed** at `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)).
+- These are structural inspection and intermediate-format improvements. DDS payloads are not decoded or converted to Xenos tiling/endian layout. TT Games record interpretations remain community-derived until validated against authorized samples from the exact PS4 game build. No proprietary payload extraction, decryption, Xbox shader compilation, XEX generation or playable-port claim is made.

@@ -124,3 +124,16 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 - B: DDS legacy and DX10 3D texture metadata includes depth-aware payload estimation at every mip; DX10 3D array constraints and mip-chain limits are validated against all three dimensions.
 - D: maximum unsigned 64-bit CC4 payload offsets are safely bounds-checked.
 - Verification: Windows .NET 10 WPF Release build passed; **218/218 regression checks** passed in run 48628653746.
+
+
+## Latest A–D verification increment — 10 December 2026
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Extreme-coordinate mesh quality analysis | Verified in Windows .NET 10 CI | Double-precision OBJ position analysis, scale-independent triangle degeneracy checks and finite fallback spatial buckets; synthetic tiny/large/extreme-coordinate fixtures. |
+| DDS BC4, BC6H and BC7 metadata recognition | Verified in Windows .NET 10 CI | Legacy ATI1/BC4 and DXGI BC6H/BC7 plus DXT2/DXT4 recognition; payload sizing remains metadata-only. |
+| DDS volume and mip accounting | Verified in Windows .NET 10 CI | Legacy/DX10 3D volume depth is included at each mip; arrays/cube faces are included; 64-million-voxel safety bound and invalid 3D array checks. No Xenos swizzle/endian conversion or native texture writer. |
+| Large embedded DAT metadata inspection | Verified in Windows .NET 10 CI | Reads only the declared metadata region (maximum 64 MiB) from large DAT files; a 128 MiB sparse archive fixture verifies the full archive is not loaded. |
+| Latest Windows Release build and regression suite | Verified | WPF .NET 10 Release build passed; **224 passed, 0 failed** at `dd42c994` ([run 48630679031](https://github.com/00abdohesham00/application/actions/runs/48630679031)). |
+| Exact Batman 3 PS4 archive compatibility | Unverified | Community-derived CC4 layouts still require validation against authorized samples from the exact title/build. |
+| Xbox 360 native assets and playable output | Not implemented / unverified | No Xenos-native texture output, target shader bytecode, XEX generation or game boot is claimed. |
