@@ -222,7 +222,7 @@ public sealed class MeshRepairOptimizationService
             sb.AppendLine(lines[li]);
         }
         if(!wroteVertices) foreach(var v in outputPositions) sb.AppendLine(v.SourceLine);
-        File.WriteAllText(output,sb.ToString(),new UTF8Encoding(false));
+        WriteOutputAtomically(output, sb.ToString(), ct);
 
         var warnings=new List<string>();
         if(options.QualityPercent<100) warnings.Add("Vertex-cluster simplification is approximate; inspect silhouettes, UV seams and thin features before use.");
@@ -405,6 +405,34 @@ public sealed class MeshRepairOptimizationService
         orientation * Cross2D(a, b, p) >= -epsilon &&
         orientation * Cross2D(b, c, p) >= -epsilon &&
         orientation * Cross2D(c, a, p) >= -epsilon;
+
+    private static void WriteOutputAtomically(string outputPath, string content, CancellationToken cancellationToken)
+    {
+        string directory = Path.GetDirectoryName(outputPath)!;
+        string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(outputPath)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using (var stream = new FileStream(
+                temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+            {
+                writer.Write(content);
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            // Same-directory move keeps the final path invisible until the
+            // complete file is ready and fails if another process created it.
+            File.Move(temporaryPath, outputPath);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+                File.Delete(temporaryPath);
+        }
+    }
 
     private static bool HasReparsePointInPath(string path)
     {
