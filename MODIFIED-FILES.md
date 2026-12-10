@@ -131,3 +131,7 @@ All other application source files and demo assets from the supplied Advanced ar
 - Updated `DdsTextureInspector.cs` to preserve signedness in format labels.
 - Updated selected-texture preview and `TextureConversionService.cs` for BC4/BC5 PNG export.
 - Added ATI1/ATI2 and DXGI BC4_SNORM/BC5_SNORM synthetic fixtures for channel decode and PNG round-trip checks.
+
+
+- Updated `DdsBc45Decoder.cs` to decode DXGI BC4_SNORM and BC5_SNORM, including signed interpolation and normalized display values.
+- Updated texture workspace guidance, Part B roadmap and README to include BC4/BC5 UNORM/SNORM.
