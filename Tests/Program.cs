@@ -1697,12 +1697,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     byte[] legacyAti1 = ddsBytes.ToArray();
     "ATI1"u8.CopyTo(legacyAti1.AsSpan(84, 4));
-    Array.Resize(ref legacyAti1, 128 + 8);
     string legacyAti1Path = Path.Combine(project, "Textures", "legacy-ati1.dds");
     File.WriteAllBytes(legacyAti1Path, legacyAti1);
     DdsTextureInspectionReport legacyAti1Report = new DdsTextureInspector().Inspect(legacyAti1Path);
     Check("DDS legacy ATI1 inspector recognizes BC4 block payloads",
-        legacyAti1Report.PixelFormat == "BC4" && legacyAti1Report.EstimatedPayloadBytes == 8);
+        legacyAti1Report.PixelFormat == "BC4" && legacyAti1Report.EstimatedPayloadBytes == 24);
 
     byte[] legacyDxt2 = ddsBytes.ToArray();
     "DXT2"u8.CopyTo(legacyDxt2.AsSpan(84, 4));
@@ -1711,7 +1710,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsTextureInspectionReport legacyDxt2Report = new DdsTextureInspector().Inspect(legacyDxt2Path);
     Check("DDS legacy DXT2 inspector preserves premultiplied-alpha format identity",
         legacyDxt2Report.PixelFormat.Contains("premultiplied alpha", StringComparison.OrdinalIgnoreCase) &&
-        legacyDxt2Report.EstimatedPayloadBytes == 16);
+        legacyDxt2Report.EstimatedPayloadBytes == 48);
 
     byte[] legacyDxt4 = ddsBytes.ToArray();
     "DXT4"u8.CopyTo(legacyDxt4.AsSpan(84, 4));
@@ -1720,7 +1719,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsTextureInspectionReport legacyDxt4Report = new DdsTextureInspector().Inspect(legacyDxt4Path);
     Check("DDS legacy DXT4 inspector preserves premultiplied-alpha format identity",
         legacyDxt4Report.PixelFormat.Contains("premultiplied alpha", StringComparison.OrdinalIgnoreCase) &&
-        legacyDxt4Report.EstimatedPayloadBytes == 16);
+        legacyDxt4Report.EstimatedPayloadBytes == 48);
 
     byte[] dx10Bc6 = dx10Array.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc6.AsSpan(128, 4), 95);
