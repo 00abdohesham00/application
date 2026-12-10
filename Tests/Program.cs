@@ -1387,6 +1387,52 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         compactReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         compactReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
+    // Multi-record fixtures ensure the inspector advances by the selected physical
+    // record stride rather than assuming every CC4 variant uses 16-byte records.
+    byte[] wideTwoRecords = new byte[4 + 36 + 8 + 40];
+    Array.Copy(hdrBytes, wideTwoRecords, 4 + 44);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4, 4), 84);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 20, 4), 2);
+    BinaryPrimitives.WriteInt32BigEndian(wideTwoRecords.AsSpan(4 + 36, 4), -11);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 40, 4), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 44 + 8, 4), 16);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 44 + 12, 4), 16);
+    int wideSecondRecord = 4 + 44 + 20;
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(wideSecondRecord + 8, 4), 16);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(wideSecondRecord + 12, 4), 16);
+    wideTwoRecords[wideSecondRecord + 16] = 1;
+    wideTwoRecords[wideSecondRecord + 19] = 128;
+    string wideTwoPath = Path.Combine(ttGameFixture, "WIDE-TWO-RECORDS.hdr");
+    File.WriteAllBytes(wideTwoPath, wideTwoRecords);
+    TtGamesDatHeaderReport wideTwoReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), wideTwoPath);
+    Check("TT Games CC4 -11 parser advances by the full 20-byte record stride",
+        wideTwoReport.Assessment.Contains("2 physical records inspected", StringComparison.OrdinalIgnoreCase) &&
+        wideTwoReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
+        wideTwoReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
+    byte[] compactTwoRecords = new byte[4 + 36 + 8 + 24];
+    Array.Copy(hdrBytes, compactTwoRecords, 4 + 44);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(4, 4), 68);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(4 + 20, 4), 2);
+    BinaryPrimitives.WriteInt32BigEndian(compactTwoRecords.AsSpan(4 + 36, 4), -10);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(4 + 40, 4), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(4 + 44, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(4 + 48, 4), 16);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(4 + 52, 4), 16);
+    int compactSecondRecord = 4 + 44 + 12;
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(compactSecondRecord, 4), 128);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(compactSecondRecord + 4, 4), 16);
+    BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(compactSecondRecord + 8, 4), 0x80000010);
+    string compactTwoPath = Path.Combine(ttGameFixture, "COMPACT-TWO-RECORDS.hdr");
+    File.WriteAllBytes(compactTwoPath, compactTwoRecords);
+    TtGamesDatHeaderReport compactTwoReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), compactTwoPath);
+    Check("TT Games CC4 -10 parser advances by the full 12-byte record stride",
+        compactTwoReport.Assessment.Contains("2 physical records inspected", StringComparison.OrdinalIgnoreCase) &&
+        compactTwoReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
+        compactTwoReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
     byte[] brokenHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(brokenHdr.AsSpan(4 + 20, 4), 0x7fffffff);
     string brokenHdrPath = Path.Combine(ttGameFixture, "BROKEN.hdr");
