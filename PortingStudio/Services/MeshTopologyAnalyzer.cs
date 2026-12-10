@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using System.Numerics;
 using System.Windows.Media.Media3D;
 
 namespace PortingStudio.Services;
@@ -39,7 +38,7 @@ public sealed class MeshTopologyAnalyzer
                 Array.Empty<string>());
         }
 
-        var vertices = new List<Vector3>();
+        var vertices = new List<Point3D>();
         var sourcePositions = new List<(double X, double Y, double Z)>();
         var triangles = new List<(int A, int B, int C)>();
         var positionLookup = new Dictionary<(double X, double Y, double Z), List<int>>();
@@ -57,17 +56,17 @@ public sealed class MeshTopologyAnalyzer
                 continue;
 
             if (parts.Length < 4 ||
-                !TryFinite(parts[1], out float x) ||
-                !TryFinite(parts[2], out float y) ||
-                !TryFinite(parts[3], out float z))
+                !TryFinite(parts[1], out double x) ||
+                !TryFinite(parts[2], out double y) ||
+                !TryFinite(parts[3], out double z))
                 continue;
 
             if (vertices.Count >= MaximumVertices)
                 throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
 
             int index = vertices.Count;
-            vertices.Add(new Vector3(x, y, z));
-            var key = ((double)x, (double)y, (double)z);
+            vertices.Add(new Point3D(x, y, z));
+            var key = (x, y, z);
             sourcePositions.Add(key);
             if (!positionLookup.TryGetValue(key, out List<int>? matching))
             {
@@ -85,7 +84,7 @@ public sealed class MeshTopologyAnalyzer
             for (int i = 0; i < mesh.Positions.Count; i++)
             {
                 Point3D position = mesh.Positions[i];
-                var key = ((double)(float)position.X, (double)(float)position.Y, (double)(float)position.Z);
+                var key = (position.X, position.Y, position.Z);
 
                 if (!positionLookup.TryGetValue(key, out List<int>? matching) || matching.Count == 0)
                     throw new InvalidDataException("OBJ loader produced a vertex absent from the source position list.");
@@ -157,7 +156,7 @@ public sealed class MeshTopologyAnalyzer
                 }
 
                 int resolved = rawIndex > 0 ? rawIndex - 1 : verticesDeclaredAtCurrentLine + rawIndex;
-                if ((uint)resolved >= (uint)vertices.Count)
+                if ((uint)resolved >= (uint)verticesDeclaredAtCurrentLine)
                 {
                     validFace = false;
                     break;
@@ -244,8 +243,8 @@ public sealed class MeshTopologyAnalyzer
 
         bool SamePosition(int first, int second)
         {
-            Vector3 difference = vertices[first] - vertices[second];
-            return difference.LengthSquared() <= 1e-20f;
+            Vector3D difference = vertices[first] - vertices[second];
+            return difference.LengthSquared <= 1e-20;
         }
 
         void AddZeroLengthEdge(int first, int second)
@@ -264,9 +263,9 @@ public sealed class MeshTopologyAnalyzer
         }
     }
 
-    private static bool TryFinite(string value, out float result) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
-        float.IsFinite(result);
+    private static bool TryFinite(string value, out double result) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
+        double.IsFinite(result);
 }
 
 public sealed record MeshTopologyIssue(
