@@ -147,6 +147,15 @@ try
     try { new ObjMeshLoader().Load(oversizedObj); }
     catch (InvalidDataException) { oversizedFileRejected = true; }
     Check("OBJ importer rejects files above its 512 MiB safety limit", oversizedFileRejected);
+    bool oversizedQualityFileRejected = false;
+    try { new MeshQualityAnalyzer().Analyze(oversizedObj); }
+    catch (InvalidDataException) { oversizedQualityFileRejected = true; }
+    Check("Mesh quality analysis rejects files above its 512 MiB safety limit", oversizedQualityFileRejected);
+
+    bool oversizedQualityLineRejected = false;
+    try { new MeshQualityAnalyzer().Analyze(oversizedLineObj); }
+    catch (InvalidDataException) { oversizedQualityLineRejected = true; }
+    Check("Mesh quality analysis rejects lines above its 8 MiB safety limit", oversizedQualityLineRejected);
     bool oversizedRepairFileRejected = false;
     try
     {
