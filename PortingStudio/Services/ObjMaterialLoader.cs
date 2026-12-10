@@ -466,6 +466,9 @@ public sealed class ObjMaterialLoader
             current.Append(character);
         }
 
+        if (insideQuotes)
+            return new List<string>();
+
         if (current.Length > 0)
             tokens.Add(current.ToString());
 
