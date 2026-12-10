@@ -9,7 +9,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Recursive scan, inventory, search/filter, JSON scan report | Implemented in source | Existing DirectoryAnalyzer and main asset browser retained. |
 | OBJ parsing, positive/negative indices, UVs, normals, concave triangulation and material splitting | Implemented / partial | Import, repair and preparation share validated projected ear-clipping for simple concave polygons. Non-planar/self-intersecting or otherwise invalid faces are rejected with warnings; this is not a general polygon tessellator. |
 | MTL properties and dependency inspection | Implemented in source | Existing material inspector and compatibility dependency analysis. |
-| PPM P3/P6 inspection and pixel analysis | Implemented in source | Existing PpmTextureInspector and texture workspace. |
+| PPM P3/P6 inspection and pixel analysis | Implemented in source | Existing PpmTextureInspector and texture workspace. |\n| Batch texture conversion | Extended in source; CI verification pending | PPM, PNG, BMP, JPEG and TIFF inputs; PNG/BMP/JPEG/TIFF outputs; source-size and decoded-pixel limits; multi-file PNG conversion entry point in the main window. No Xbox-native texture container, swizzle or compression output is claimed. |
 | Compatibility profiles, structural readiness, warnings/unknowns, memory estimates | Implemented in source | Configurable profile values are planning heuristics, not official hardware limits. |
 | Issue filtering and selected-asset detail | Implemented in source | Existing Xbox 360 Compatibility Engine workspace. |
 | JSON and HTML detailed reports | Implemented in source | Existing CompatibilityReportExporter; winding data included. |
