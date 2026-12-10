@@ -23,7 +23,7 @@ public sealed class ObjMeshLoader
     private const int MaxTextureCoordinates = 2_000_000;
     private const int MaxNormals = 2_000_000;
     private const int MaxFaces = 2_000_000;
-    private const int MaxFaceVertices = 100_000;
+    private const int MaxFaceVertices = 256;
     private const int MaxMaterialLibraries = 256;
     private const int MaxWarnings = 10_000;
     private const long MaxObjFileSize = 512L * 1024 * 1024;
