@@ -183,7 +183,9 @@ public sealed class DdsTextureInspector
                 "DXT4" => ("BC3/DXT4 (premultiplied alpha)", true, 16, 0),
                 "DXT5" => ("BC3/DXT5", true, 16, 0),
                 "ATI1" or "BC4U" => ("BC4_UNORM", true, 8, 0),
+                "BC4S" => ("BC4_SNORM", true, 8, 0),
                 "ATI2" or "BC5U" => ("BC5_UNORM", true, 16, 0),
+                "BC5S" => ("BC5_SNORM", true, 16, 0),
                 _ => ($"FourCC {code}", false, 0, 0)
             };
         }
