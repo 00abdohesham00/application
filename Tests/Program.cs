@@ -113,7 +113,7 @@ try
 
     string hugeCoordinatesObj = Path.Combine(project, "Models", "huge-coordinates.obj");
     File.WriteAllText(hugeCoordinatesObj,
-        "v 0 0 0\\nv 1e200 0 0\\nv 1e200 1e200 0\\nv 0 1e200 0\\nf 1 2 3 4\\n");
+        "v 0 0 0\nv 1e200 0 0\nv 1e200 1e200 0\nv 0 1e200 0\nf 1 2 3 4\n");
     ObjMeshData hugeCoordinatesMesh = new ObjMeshLoader().Load(hugeCoordinatesObj);
     Check("OBJ importer triangulates large finite coordinates without normal overflow",
         hugeCoordinatesMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 6 &&
