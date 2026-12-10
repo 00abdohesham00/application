@@ -349,3 +349,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Material shader analysis now counts materials using `map_Pr`, `map_Pm`, `map_ORM` or `map_RMA` as PBR users even when no scalar Pr/Pm value is present.
 - Added a synthetic ORM-only material fixture. This improves feature inventory counts only; it does not implement a PBR-to-legacy shader conversion. Windows CI verification is pending.
+
+
+## Texture-only material feature detection — 10 December 2026
+
+- Corrected material summaries so `map_d` alpha maps and `map_Pr`/`map_Pm`/`map_ORM`/`map_RMA` PBR maps are counted even without scalar material properties.
+- Corrected the diffuse feature inventory to recognize `map_Kd` when no explicit `Kd` color is present.
+- Added alpha-only, ORM-only and diffuse-only material fixtures. These are feature-inventory corrections, not shader compilation or rendering support. Windows CI verification is pending.
