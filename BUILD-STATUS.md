@@ -116,3 +116,10 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Removed the previous incorrect 20-byte stride and packed-byte/offset-low interpretation.
 - Added two-record regression fixtures for both -11 and -12. The newest Windows .NET 10 build and regression run are pending.
 - Reference: https://github.com/linterniGamer/Tt-Games-quickbms-scripts/blob/main/files/ttgames.bms.
+
+
+## Mesh topology validation — CI pending
+
+- Mesh quality analysis now counts non-manifold edges separately from inconsistent winding. An edge shared by more than two faces is reported as a distinct topology finding rather than silently excluded.
+- Compatibility analysis records per-asset and aggregate non-manifold counts and emits an actionable warning. It does not automatically alter geometry; some intentional intersections may need manual review.
+- Added regression checks for a three-face shared edge and report integration. Windows .NET 10 CI is pending.
