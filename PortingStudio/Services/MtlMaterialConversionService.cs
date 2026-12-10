@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PortingStudio.Services;
 
 public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath);
-public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties);
+public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, double? Roughness, double? Metallic, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings);
 
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
@@ -19,7 +19,7 @@ public sealed class MtlMaterialConversionService
     private const int MaxWarnings = 10_000;
 
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
-    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "Tf", "sharpness", "d", "Tr", "illum", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
+    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "Tf", "sharpness", "Pr", "Pm", "d", "Tr", "illum", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Pr", "map_Pm", "map_ORM", "map_RMA", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
     /// <param name="allowedRootDirectory">
     /// Root within which referenced textures may resolve. When omitted, the MTL directory is the allowed root.
@@ -117,6 +117,14 @@ public sealed class MtlMaterialConversionService
                     if (current.TransmissionFilter == null) current.Unsupported.Add("Tf (invalid value)");
                     break;
                 case "sharpness": current.Sharpness = Math.Clamp(Scalar(parts, 0), 0, 1000); break;
+                case "pr":
+                    if (TryScalar(parts, out double roughness)) current.Roughness = Math.Clamp(roughness, 0, 1);
+                    else current.Unsupported.Add("Pr (invalid value)");
+                    break;
+                case "pm":
+                    if (TryScalar(parts, out double metallic)) current.Metallic = Math.Clamp(metallic, 0, 1);
+                    else current.Unsupported.Add("Pm (invalid value)");
+                    break;
                 case "d": current.Opacity = Math.Clamp(Scalar(parts, 1), 0, 1); break;
                 case "tr": current.Opacity = 1 - Math.Clamp(Scalar(parts, 1), 0, 1); break;
                 case "illum":
@@ -162,7 +170,7 @@ public sealed class MtlMaterialConversionService
         var descriptions = materials.Select(m => new ConvertedMaterialDescription(
             m.Name, m.Ambient, m.Diffuse, m.Specular, m.Emissive, m.Opacity,
             m.Shininess, m.OpticalDensity, m.TransmissionFilter, m.Sharpness,
-            m.Illumination, m.Textures, m.Unsupported)).ToList();
+            m.Roughness, m.Metallic, m.Illumination, m.Textures, m.Unsupported)).ToList();
 
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         var document = new
@@ -184,6 +192,7 @@ public sealed class MtlMaterialConversionService
         public string Name = "";
         public double[]? Ambient, Diffuse, Specular, Emissive;
         public double Opacity = 1, Shininess, OpticalDensity = 1, Sharpness;
+        public double? Roughness, Metallic;
         public double[]? TransmissionFilter;
         public int? Illumination;
         public List<MaterialTextureReference> Textures = new();
@@ -265,6 +274,14 @@ public sealed class MtlMaterialConversionService
     {
         if (parts.Length < 4) return null;
         return new[] { Parse(parts[1]), Parse(parts[2]), Parse(parts[3]) };
+    }
+
+    private static bool TryScalar(string[] parts, out double value)
+    {
+        value = 0;
+        return parts.Length > 1
+            && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            && double.IsFinite(value);
     }
 
     private static double Scalar(string[] parts, double fallback)
