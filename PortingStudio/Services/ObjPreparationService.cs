@@ -32,6 +32,7 @@ public sealed class ObjPreparationService
     private const int MaxTextureCoordinates = 2_000_000;
     private const int MaxNormals = 2_000_000;
     private const int MaxFaces = 2_000_000;
+    private const int MaxTriangles = 10_000_000;
     private const int MaxFaceVertices = 256;
     private const int MaxMaterialLibraries = 256;
     private const int MaxWarnings = 10_000;
@@ -283,6 +284,10 @@ public sealed class ObjPreparationService
                     }
                     else if (validFace)
                     {
+                        if (triangles > MaxTriangles - triangulated.Count)
+                            throw new InvalidDataException(
+                                $"The OBJ exceeds the preparation generated-triangle safety limit of {MaxTriangles:N0}.");
+
                         foreach (var triangle in triangulated)
                         {
                             rewritten.Append("f ")
