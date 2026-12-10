@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. The latest verified run on `part-a-development` completed with **155 passed, 0 failed**. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. The latest completed Windows verification before the newest package-integrity increment completed with **160 passed, 0 failed**; the latest package-integrity and main-window integration changes are awaiting their own CI run. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 
@@ -81,3 +81,8 @@ The PSMB exporter partitions submeshes to satisfy both the unsigned 16-bit verte
 ### Texture conversion
 
 The batch converter accepts PPM, PNG, BMP, JPEG and TIFF source images and can emit PNG, BMP, JPEG or TIFF. The main window exposes a multi-file **Convert Textures to PNG** workflow; choose a destination folder outside the source project. Windows .NET 10 CI verified the WPF build and 160 regression checks. Inputs are size-bounded and raster dimensions are checked before full decoding. Successful outputs are decoded again for basic read-back validation. This does not generate Xbox 360-native texture containers, swizzled layouts, mipmaps or platform-specific compression.
+
+
+## Main-window prepared package workflow
+
+Use **Build Prepared Package** in the main toolbar, select one or more OBJ models, then choose a new or empty output folder outside the source project. The workflow prepares each model, copies referenced MTL/texture dependencies, deduplicates identical shared dependencies, writes `portingstudio-package-manifest.json`, and immediately verifies every listed file's size and SHA-256 hash. The verifier also detects missing, changed and unlisted files. This workflow creates a prepared asset folder only; it does not generate native Xbox 360 resources or an executable. The newest UI and integrity-verification increment is pending Windows CI.
