@@ -85,13 +85,13 @@ public sealed class TtGamesDatHeaderInspector
             bytes.AsSpan((int)baseOffset + 4, 4).SequenceEqual(".CC4"u8) &&
             bytes.AsSpan((int)baseOffset + 8, 4).SequenceEqual("0TAD"u8))
         {
-            return InspectCc4(source, bytes, baseOffset, metadataEnd, hdr is not null, warnings);
+            return InspectCc4(source, bytes, baseOffset, metadataEnd, hdr is not null, new FileInfo(dat).Length, warnings);
         }
 
         return InspectLegacy(source, bytes, baseOffset, metadataEnd, hdr is not null);
     }
 
-    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, long metadataEnd, bool separate, List<string> warnings)
+    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, long metadataEnd, bool separate, long datLength, List<string> warnings)
     {
         long remaining = metadataEnd - start;
         if (remaining < 32) throw new InvalidDataException("CC4 header prefix is truncated.");
@@ -126,7 +126,50 @@ public sealed class TtGamesDatHeaderInspector
         if (tableBytes > (ulong)metadataEnd - tableStart - 8)
             throw new InvalidDataException("CC4 physical file table is truncated or exceeds the metadata source.");
 
-        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. File table bounds verified; payload records are not extracted or validated.";
+        int recordOffset = checked((int)tableStart + 8);
+        uint inspectedRecords = 0;
+        uint compressedRecords = 0;
+        uint outOfBoundsRecords = 0;
+        for (uint i = 0; i < tableFiles; i++)
+        {
+            int entry = checked(recordOffset + (int)(i * 16));
+            ulong payloadOffset;
+            uint compressedSize;
+            uint unpackedSize;
+            if (unchecked((int)tableType) <= -11)
+            {
+                payloadOffset = BinaryPrimitives.ReadUInt64BigEndian(data.AsSpan(entry, 8));
+                compressedSize = U32BE(data, entry + 8);
+                unpackedSize = U32BE(data, entry + 12);
+                if (compressedSize != unpackedSize) compressedRecords++;
+            }
+            else if (unchecked((int)tableType) <= -10)
+            {
+                payloadOffset = U32BE(data, entry);
+                compressedSize = U32BE(data, entry + 4);
+                uint packedSize = U32BE(data, entry + 8);
+                unpackedSize = packedSize & 0x7fffffff;
+                if ((packedSize & 0x80000000) != 0 || compressedSize != unpackedSize) compressedRecords++;
+            }
+            else
+            {
+                uint highOffset = U32BE(data, entry);
+                compressedSize = U32BE(data, entry + 4);
+                unpackedSize = U32BE(data, entry + 8);
+                byte lowOffset = data[entry + 15];
+                payloadOffset = ((ulong)highOffset << 8) | lowOffset;
+                if (data[entry + 12] != 0) compressedRecords++;
+            }
+
+            if (payloadOffset > (ulong)datLength ||
+                compressedSize > (ulong)datLength - payloadOffset)
+                outOfBoundsRecords++;
+            inspectedRecords++;
+        }
+
+        if (outOfBoundsRecords > 0)
+            warnings.Add($"{outOfBoundsRecords:N0} of {inspectedRecords:N0} physical records point outside the DAT file bounds.");
+        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds. No payloads were read or decompressed.";
         if (headerSize != 0 && headerSize > remaining)
             warnings.Add("CC4 header-size field exceeds the available metadata source; field semantics may vary by title.");
         return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, start, remaining,
