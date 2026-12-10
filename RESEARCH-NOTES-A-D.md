@@ -61,8 +61,8 @@ Reference: https://github.com/JeremyAnsel/JeremyAnsel.Media.WavefrontObj/blob/ma
 
 ## Evidence required to move A–D toward title-specific compatibility
 
-A compact authorized sample set is sufficient; the full game need not be uploaded. Useful evidence includes:
-- DAT/HDR file sizes, hashes, first 64 bytes and any metadata/header sample the user is authorized to share.
+A compact authorized sample set is sufficient; the full game need not be uploaded. The game scanner now records the first 32 DAT header bytes and a SHA-256 prefix fingerprint over up to the first 64 KiB. This is a sample fingerprint, not a full-file hash or proof of game identity. Useful evidence includes:
+- DAT/HDR file sizes, full-file hashes when available, the scanner's 32-byte DAT header preview and 64 KiB prefix hash, plus any metadata/header sample the user is authorized to share.
 - A few extracted, non-sensitive sample asset files with extensions, sizes and first 64 bytes.
 - For models: a small mesh sample or parser report containing vertex/index counts, vertex stride, attribute declarations and coordinate bounds.
 - For textures: header fields, dimensions, format identifiers, mip count, array/depth fields and payload byte count.
