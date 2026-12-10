@@ -49,6 +49,31 @@ try
     Check("UV and normal references", geometry.MissingUvReferenceCount == 0 && geometry.MissingNormalReferenceCount == 0);
     Check("Object/group/material declarations", geometry.ObjectDeclarationCount == 1 && geometry.GroupDeclarationCount == 1 && geometry.MaterialAssignmentCount == 1);
 
+    string concaveObj = Path.Combine(project, "Models", "concave.obj");
+    File.WriteAllText(concaveObj,
+        "v 0 0 0\nv 3 0 0\nv 3 1 0\nv 1 1 0\nv 1 2 0\nv 3 2 0\nv 3 3 0\nv 0 3 0\nf 1 2 3 4 5 6 7 8\n");
+    ObjMeshData concaveMesh = new ObjMeshLoader().Load(concaveObj);
+    MeshGeometry3D concaveGeometry = concaveMesh.Parts[0].Mesh;
+    double concaveTriangleArea = 0;
+    for (int i = 0; i < concaveGeometry.TriangleIndices.Count; i += 3)
+    {
+        Point3D a = concaveGeometry.Positions[concaveGeometry.TriangleIndices[i]];
+        Point3D b = concaveGeometry.Positions[concaveGeometry.TriangleIndices[i + 1]];
+        Point3D d = concaveGeometry.Positions[concaveGeometry.TriangleIndices[i + 2]];
+        concaveTriangleArea += Math.Abs(Vector3D.CrossProduct(b - a, d - a).Z) / 2.0;
+    }
+    Check("OBJ ear clipping triangulates concave polygons without filling the notch",
+        concaveGeometry.TriangleIndices.Count == 18 &&
+        Math.Abs(concaveTriangleArea - 7.0) < 0.000001);
+
+    string clockwiseConcaveObj = Path.Combine(project, "Models", "concave-clockwise.obj");
+    File.WriteAllText(clockwiseConcaveObj,
+        "v 0 3 0\nv 3 3 0\nv 3 2 0\nv 1 2 0\nv 1 1 0\nv 3 1 0\nv 3 0 0\nv 0 0 0\nf 1 2 3 4 5 6 7 8\n");
+    ObjMeshData clockwiseConcaveMesh = new ObjMeshLoader().Load(clockwiseConcaveObj);
+    Check("OBJ ear clipping preserves clockwise polygon winding",
+        clockwiseConcaveMesh.Parts[0].Mesh.TriangleIndices.Count == 18 &&
+        clockwiseConcaveMesh.Parts[0].Mesh.Normals.All(n => n.Z < -0.99));
+
     string qualityObj = Path.Combine(project, "Models", "quality.obj");
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
