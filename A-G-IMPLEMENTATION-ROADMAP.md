@@ -337,3 +337,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - The read-only PKG inspector now checks each declared entry payload against the fixed 0x5A0-byte header and the declared entry-table interval, in addition to package-file bounds.
 - Non-empty payloads that overlap either metadata region are counted as invalid entry ranges and reported; payload bytes are still not extracted or decrypted.
 - Added synthetic header-overlap and entry-table-overlap fixtures. Windows CI verification is pending.
+
+
+## Alpha-map-only material transparency accounting — 10 December 2026
+
+- Material shader feature analysis now counts a material with a `map_d` alpha/dissolve texture as a transparency user even when scalar opacity is 1.0.
+- Added a synthetic cutout-material regression fixture so summary counts match the alpha-test feature inventory. Windows CI verification is pending.
