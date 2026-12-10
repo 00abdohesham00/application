@@ -75,11 +75,9 @@ public sealed class MeshQualityAnalyzer
                     continue;
                 }
 
-                // Wavefront OBJ permits an optional homogeneous vertex weight
-                // (v x y z w). Normalize that form so geometric checks operate
-                // on Cartesian coordinates. Color-extended vertices with more
-                // than one trailing component are left in their xyz space.
-                if (parts.Length == 5)
+                // A homogeneous weight may be followed by RGB vertex colors.
+                // Plain RGB(A) extensions without a weight retain their xyz values.
+                if (parts.Length is 5 or 8)
                 {
                     if (!TryFinite(parts[4], out double weight) || weight == 0)
                     {
