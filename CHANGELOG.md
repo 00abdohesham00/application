@@ -99,3 +99,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added manifest verification for schema, safe relative paths, duplicate entries, missing files, unexpected files, file sizes and SHA-256 content hashes; verification is bounded to 100,000 entries and 4 GiB.
 - Added regression checks for valid packages, modified file content and unlisted extra files.
 - Windows .NET 10 CI for this increment is pending; no passing result is claimed yet.
+
+
+## Raster 3D preview build correction — 10 December 2026
+
+- Corrected stale PPM-only report references in the multi-format 3D preview handler; the displayed image dimensions now come from the decoded bitmap.
+- The failing CI run was traced to these stale references. A corrected commit is pushed and awaits its own Windows .NET 10 build.
