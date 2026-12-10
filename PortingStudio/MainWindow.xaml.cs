@@ -2110,7 +2110,7 @@ public partial class MainWindow : Window
                     $"DX10 header: {(dds.HasDx10Header ? "yes" : "no")}\\n" +
                     $"Array size: {dds.ArraySize}\\n" +
                     $"Block compressed: {(dds.IsBlockCompressed ? "yes" : "no")}\\n" +
-                    $"Estimated payload: {FormatBytes(dds.EstimatedPayloadBytes)}\\n" +
+                    $"Estimated payload: {(dds.EstimatedPayloadBytes >= 0 ? FormatBytes(dds.EstimatedPayloadBytes) : "unknown")}\\n" +
                     $"Warnings: {dds.Warnings.Count}\\n" +
                     string.Join(Environment.NewLine, dds.Warnings) + "\\n\\n" +
                     dds.CompatibilityAssessment;
