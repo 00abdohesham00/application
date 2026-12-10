@@ -573,14 +573,17 @@ public sealed class ObjMeshLoader
             return false;
 
         // Newell's method gives a stable polygon normal for concave polygons.
+        Point3D origin = vertices[corners[0].VertexIndex];
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < corners.Count; i++)
         {
             Point3D current = vertices[corners[i].VertexIndex];
             Point3D next = vertices[corners[(i + 1) % corners.Count].VertexIndex];
-            nx += (current.Y - next.Y) * (current.Z + next.Z);
-            ny += (current.Z - next.Z) * (current.X + next.X);
-            nz += (current.X - next.X) * (current.Y + next.Y);
+            double cx = current.X - origin.X, cy = current.Y - origin.Y, cz = current.Z - origin.Z;
+            double nxp = next.X - origin.X, nyp = next.Y - origin.Y, nzp = next.Z - origin.Z;
+            nx += (cy - nyp) * (cz + nzp);
+            ny += (cz - nzp) * (cx + nxp);
+            nz += (cx - nxp) * (cy + nyp);
         }
 
         double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz);
@@ -593,10 +596,10 @@ public sealed class ObjMeshLoader
         {
             Point3D p = vertices[corners[i].VertexIndex];
             projected[i] = ax >= ay && ax >= az
-                ? new Point(p.Y, p.Z)
+                ? new Point(p.Y - origin.Y, p.Z - origin.Z)
                 : ay >= ax && ay >= az
-                    ? new Point(p.X, p.Z)
-                    : new Point(p.X, p.Y);
+                    ? new Point(p.X - origin.X, p.Z - origin.Z)
+                    : new Point(p.X - origin.X, p.Y - origin.Y);
         }
 
         double minX = projected.Min(point => point.X);
