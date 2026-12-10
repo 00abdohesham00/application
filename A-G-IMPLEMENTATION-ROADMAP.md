@@ -201,3 +201,11 @@ These are implementation estimates, not measured percentages of a playable port.
 - **Boundary:** this does not decrypt retail PKGs, read encrypted PFS contents, reconstruct the game filesystem, or bypass platform licensing. It is package metadata triage only.
 - Public format references: [PS4 Developer Wiki — PKG files](https://www.psdevwiki.com/ps4/PKG_files), [LibOrbisPkg PS4PKG.bt](https://github.com/maxton/LibOrbisPkg/blob/master/PS4PKG.bt), and [shadPS4 PKG file-table documentation](https://github.com/shadps4-emu/shadPS4/wiki/PKG-Information).
 - **Verification:** the initial PKG-header and scanner integration commits passed Windows .NET 10 CI. The newer 0x5A0 minimum-header and entry-table parsing/validation increments are awaiting their own CI runs; do not count them as verified until those runs finish.
+
+## PS4 PKG header consistency follow-up — 10 December 2026
+
+- **D:** exposed the 16-bit special-content entry count and secondary 16-bit entry-count mirror alongside the primary 32-bit entry count.
+- The inspector now warns when the secondary count disagrees with the primary count (or the primary count cannot be represented by the documented 16-bit mirror). The game-analysis summary displays all three values.
+- Synthetic fixtures cover a consistent header and a deliberately mismatched secondary count. This is metadata consistency checking only; it does not inspect or unlock PFS payloads.
+- Public structure references: [PS4 Developer Wiki — PKG files](https://www.psdevwiki.com/ps4/PKG_files) and [LibOrbisPkg PS4PKG.bt](https://github.com/maxton/LibOrbisPkg/blob/master/PS4PKG.bt).
+- CI verification for this increment is pending; do not count it as verified until the Windows workflow passes.
