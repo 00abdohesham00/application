@@ -164,3 +164,7 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — reject non-empty PKG entry tables that overlap the fixed 0x5A0-byte header.
 - Modified `Tests/Program.cs` — add malformed entry-table overlap regression coverage.
+
+- Modified `PortingStudio/Services/MeshTopologyAnalyzer.cs` — count disconnected triangle components and report multi-island topology.
+- Modified `PortingStudio/MainWindow.MeshTopology.cs` — display component count in the UI, TXT report and CSV export.
+- Modified `Tests/Program.cs` — add a synthetic two-component mesh regression fixture.
