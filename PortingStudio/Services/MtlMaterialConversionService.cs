@@ -147,8 +147,8 @@ public sealed class MtlMaterialConversionService
                 case "d":
                     if (parts.Length == 3 && parts[1].Equals("-halo", StringComparison.OrdinalIgnoreCase))
                     {
-                        if (TryScalar(parts.Skip(1).ToArray()[1..], out double haloDissolve) &&
-                            haloDissolve is >= 0 and <= 1)
+                        if (double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double haloDissolve) &&
+                            double.IsFinite(haloDissolve) && haloDissolve is >= 0 and <= 1)
                             current.HaloDissolveFactor = haloDissolve;
                         else
                             current.Unsupported.Add("d -halo (invalid value)");
