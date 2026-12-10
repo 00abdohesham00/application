@@ -32,7 +32,7 @@
 
 Regression assertions now cover repair output isolation, duplicate welding, degenerate removal, unused vertex removal, UV/normal/section retention, valid reparsing, local winding repair, overwrite prevention, negative index resolution, approximate clustering, material manifest export and package manifest hashing/safety.
 
-The current Windows .NET 10 GitHub Actions workflow builds the WPF application and runs the regression harness successfully: **138 passed, 0 failed** (verified code commit `d8fcd127dcec3d66fcb6301484094266de9712ac`). A local run on the user's machine is still needed to validate the WPF UI and the user's own assets.
+The current Windows .NET 10 GitHub Actions workflow builds the WPF application and runs the regression harness successfully: **140 passed, 0 failed** (verified code commit `2b1d9dac310a61ddeac4522fa51ee5ee799f6e19`). A local run on the user's machine is still needed to validate the WPF UI and the user's own assets.
 
 ## Known limitations / next work
 
@@ -48,6 +48,6 @@ The current Windows .NET 10 GitHub Actions workflow builds the WPF application a
 
 ## Latest continuation: dependency-closed package builder
 
-The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs the shared projected ear-clipping OBJ triangulation and hardened dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow.
+The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs the shared projected ear-clipping OBJ triangulation and hardened dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow. OBJ import, repair and preparation all enforce a ten-million-generated-triangle safety cap.
 
 The UI supports multi-selection (Ctrl/Shift) and the service accepts an enumerable of OBJ paths. The regression fixture exercises two models sharing one MTL and texture. No Xbox 360 SDK packaging or XEX generation is present.
