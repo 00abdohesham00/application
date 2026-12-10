@@ -202,7 +202,17 @@ public sealed class TtGamesGameAnalyzer
 
             string headerHex = Convert.ToHexString(header.AsSpan(0, bytesRead));
             string hdrPath = Path.ChangeExtension(dat.FullPath, ".hdr");
-            bool hasHdr = File.Exists(hdrPath) && (File.GetAttributes(hdrPath) & FileAttributes.ReparsePoint) == 0;
+            bool hasHdr = false;
+            try
+            {
+                hasHdr = File.Exists(hdrPath) &&
+                    (File.GetAttributes(hdrPath) & FileAttributes.ReparsePoint) == 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+            {
+                warnings.Add($"Could not inspect HDR companion for '{dat.RelativePath}': {ex.Message}");
+            }
+
             string structuralAssessment;
             try
             {
@@ -211,7 +221,7 @@ public sealed class TtGamesGameAnalyzer
                 if (metadata.Warnings.Count > 0)
                     warnings.AddRange(metadata.Warnings.Select(w => $"DAT '{dat.RelativePath}': {w}"));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or OverflowException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or OverflowException)
             {
                 structuralAssessment = $"Metadata inspection rejected this candidate safely: {ex.Message}";
             }
