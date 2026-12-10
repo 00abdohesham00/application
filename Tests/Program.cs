@@ -834,6 +834,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tinyTriangleRepair.OutputTriangles == 1 &&
         tinyTriangleRepair.DegenerateTrianglesRemoved == 0);
 
+    string defaultToleranceSource = Path.Combine(project, "Models", "repair-default-tolerance.obj");
+    File.WriteAllText(defaultToleranceSource,
+        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 1.0000005 0 0\\nv 1 1 0\\n" +
+        "f 1 2 3\\nf 4 5 3\\n");
+    string defaultToleranceOutput = Path.Combine(temp, "MeshRepair", "repair-default-tolerance-output.obj");
+    MeshRepairResult defaultToleranceRepair = await new MeshRepairOptimizationService().RepairAsync(
+        defaultToleranceSource, defaultToleranceOutput,
+        new MeshRepairOptions(RepairFaceWinding: false));
+    Check("Mesh repair default duplicate tolerance scales with model bounds",
+        defaultToleranceRepair.DuplicateVerticesMerged == 1 &&
+        defaultToleranceRepair.OutputVertices == 4 &&
+        defaultToleranceRepair.OutputTriangles == 2);
+
+    string explicitZeroToleranceOutput = Path.Combine(temp, "MeshRepair", "repair-zero-tolerance-output.obj");
+    MeshRepairResult explicitZeroToleranceRepair = await new MeshRepairOptimizationService().RepairAsync(
+        defaultToleranceSource, explicitZeroToleranceOutput,
+        new MeshRepairOptions(DuplicateTolerance: 0, RepairFaceWinding: false));
+    Check("Mesh repair honors an explicitly zero duplicate tolerance",
+        explicitZeroToleranceRepair.DuplicateVerticesMerged == 0 &&
+        explicitZeroToleranceRepair.OutputVertices == 5);
+
     string uvSeamSource = Path.Combine(project, "Models", "repair-uv-seam.obj");
     File.WriteAllText(uvSeamSource,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 0 0\nv 1 1 0\n" +
