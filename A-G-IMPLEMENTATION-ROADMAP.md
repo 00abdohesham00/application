@@ -381,3 +381,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Added a synthetic duplicate-key SFO fixture to lock in the parser's existing behavior: it warns when a key repeats and `GetValue` deterministically returns the first occurrence.
 - This is regression coverage only; it does not change SFO parsing behavior. Windows CI verification is pending.
+
+
+## PARAM.SFO key and duplicate handling coverage — 10 December 2026
+
+- Expanded strict UTF-8 regression coverage to malformed SFO keys as well as string values.
+- Added a duplicate-key fixture confirming the parser emits a warning and returns the first value deterministically.
+- These checks harden metadata inspection only; no encrypted package data is accessed. Windows CI verification is pending.
