@@ -1484,6 +1484,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         ttReport.DatArchives.Count == 1 &&
         ttReport.DatArchives[0].RelativePath == "GAME.DAT" &&
         ttReport.DatArchives[0].HeaderHex == Convert.ToHexString(System.Text.Encoding.UTF8.GetBytes("synthetic archive placeholder")) &&
+        ttReport.DatArchives[0].PrefixSha256 == Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes("synthetic archive placeholder"))) &&
         !ttReport.DatArchives[0].HasSameNameHdrCompanion &&
         ttReport.DatArchives[0].Assessment.Contains("not parsed", StringComparison.OrdinalIgnoreCase));
     Check("TT Games scanner retains unknown likely resource extensions for follow-up",
