@@ -491,3 +491,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - Consolidated filesystem reparse-point validation into `FileSystemPathSafety` and applied it to TT Games DAT/HDR, PS4 PARAM.SFO and PS4 PKG inspection.
 - All three readers now reject a symlink/reparse point anywhere in the existing source path, including parent directories, before reading metadata.
 - Expanded conditional symlink coverage to exercise all three inspectors when the test environment permits link creation. Windows CI verification is pending.
+
+
+## MTL converter quote validation — 11 December 2026
+
+- Replaced regex token splitting in the engine-neutral MTL converter with a bounded line tokenizer that detects unterminated quotes. Malformed property lines are skipped with an explicit warning rather than being misread as partial filenames.
+- Added regression coverage confirming malformed quoted texture paths do not create texture dependencies. Windows CI verification is pending.
