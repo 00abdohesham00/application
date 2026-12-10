@@ -78,3 +78,12 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 | MTL PBR dependency validation | Verified in Windows CI | Compatibility analysis recognizes optical/PBR fields and validates map_Ns, map_Pr and map_Pm texture dependencies consistently with the material exporter. Regression suite: 166 passed, 0 failed at f948b169. |
 | Package preparation evidence | Implemented and verified | Prepared output includes JSON/HTML compatibility reports and a preparation-warning log; the SHA-256 manifest includes and verifies these files. |
+
+
+## Latest material-analysis package integration
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| MTL conversion during prepared-package creation | Implemented in source; latest Windows CI passed | Discovers up to 256 package MTL libraries and writes engine-neutral material JSON under `Xbox360-Preparation/Materials`. |
+| Shader feature analysis in package workflow | Implemented in source; latest Windows CI passed | Runs `MaterialShaderFeatureAnalyzer` over parsed material descriptions and writes `shader-feature-analysis.json`; no native shader bytecode is claimed. |
+| Material findings retained in package warning log | Implemented in source; latest CI pending | Package warning log now includes package warnings, MTL conversion warnings and unresolved shader-analysis findings; material warning aggregation is capped at 10,000. |
