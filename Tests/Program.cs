@@ -142,7 +142,7 @@ try
             .Append(Math.Sin(angle).ToString("R", System.Globalization.CultureInfo.InvariantCulture))
             .Append(" 0\n");
     }
-    oversizedPolygonText.Append("f 1 2 3\\n");
+    oversizedPolygonText.Append("f 1 2 3\n");
     oversizedPolygonText.Append("f");
     for (int i = 1; i <= 257; i++) oversizedPolygonText.Append(' ').Append(i);
     oversizedPolygonText.Append('\n');
