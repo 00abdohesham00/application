@@ -895,6 +895,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool outsideModelBlocked = false;
     try { await new PreparedAssetPackageBuilder().BuildAsync([Path.Combine(temp, "outside.obj")], project, Path.Combine(temp, "OutsidePackage")); } catch (InvalidOperationException) { outsideModelBlocked = true; }
     Check("Prepared package builder rejects models outside source project", outsideModelBlocked);
+    bool excessiveModelCountBlocked = false;
+    try
+    {
+        string[] excessiveModels = Enumerable.Range(0, 257).Select(i => Path.Combine(project, "Models", $"model-{i}.obj")).ToArray();
+        await new PreparedAssetPackageBuilder().BuildAsync(excessiveModels, project, Path.Combine(temp, "TooManyModelsPackage"));
+    }
+    catch (InvalidDataException) { excessiveModelCountBlocked = true; }
+    Check("Prepared package builder enforces selected-model safety limit", excessiveModelCountBlocked && !Directory.Exists(Path.Combine(temp, "TooManyModelsPackage")));
     string secondObj = Path.Combine(project, "Models", "second.obj");
     File.WriteAllText(secondObj, "mtllib tiny.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     string sharedPackageOutput = Path.Combine(temp, "SharedDependencyPackage");
