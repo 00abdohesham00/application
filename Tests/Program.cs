@@ -1181,7 +1181,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verification accepts unchanged files and hashes",
         packageVerified.IsValid && packageVerified.VerifiedFileCount == 2 && packageVerified.Issues.Count == 0);
     string packageReadme = Path.Combine(packageFolder, "readme.txt");
-    File.WriteAllText(packageReadme, "tampered package fixture");
+    File.WriteAllText(packageReadme, "modified fixture");
     PreparedPackageVerificationResult tamperedPackage = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
     Check("Prepared package verification detects modified file content",
         !tamperedPackage.IsValid && tamperedPackage.Issues.Any(i => i.Contains("SHA-256 mismatch", StringComparison.Ordinal)));
