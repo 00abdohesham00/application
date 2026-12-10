@@ -221,13 +221,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string topologyNegativePolygonObj = Path.Combine(project, "Models", "topology-negative-polygon.obj");
     File.WriteAllText(topologyNegativePolygonObj,
-        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\n");
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf -4 -3 -2 -1\nv 9 9 9\n");
     MeshTopologyResult negativePolygonTopology =
         new MeshTopologyAnalyzer().Analyze(topologyNegativePolygonObj);
     Check("Topology handles negative OBJ indices in polygon faces",
-        negativePolygonTopology.VertexCount == 4 &&
+        negativePolygonTopology.VertexCount == 5 &&
         negativePolygonTopology.TriangleCount == 2 &&
         negativePolygonTopology.BoundaryEdgeCount == 4 &&
+        negativePolygonTopology.IsolatedVertexCount == 1 &&
         negativePolygonTopology.ZeroLengthEdgeCount == 0);
 
     string topologyPositivePolygonObj = Path.Combine(project, "Models", "topology-positive-polygon.obj");
