@@ -18,6 +18,12 @@ public sealed record PreparedAssetPackageResult(
 /// </summary>
 public sealed class PreparedAssetPackageBuilder
 {
+    private const int MaxModels = 256;
+    private const int MaxPackageFiles = 100_000;
+    private const long MaxPackageBytes = 4L * 1024 * 1024 * 1024;
+    private const int MaxPackageTriangles = 20_000_000;
+    private const int MaxWarnings = 10_000;
+
     private readonly ObjPreparationService _objPreparation;
 
     public PreparedAssetPackageBuilder(ObjPreparationService? objPreparation = null)
@@ -37,7 +43,11 @@ public sealed class PreparedAssetPackageBuilder
         if (PathsOverlap(root, output)) throw new InvalidOperationException("Prepared output must be completely separate from the source project.");
 
         string[] models = selectedObjPaths.Select(Path.GetFullPath)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxModels + 1)
+            .ToArray();
+        if (models.Length > MaxModels)
+            throw new InvalidDataException($"A prepared package may contain at most {MaxModels} selected OBJ models.");
         if (models.Length == 0) throw new ArgumentException("Select at least one OBJ model.", nameof(selectedObjPaths));
         foreach (string model in models)
         {
@@ -58,6 +68,7 @@ public sealed class PreparedAssetPackageBuilder
         Directory.CreateDirectory(mergedRoot);
         var warnings = new List<string>();
         int triangles = 0, invalidFaces = 0, deduplicated = 0;
+        long packageBytes = 0;
         var stagedByRelativePath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var stagedHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var committed = new List<string>();
@@ -71,9 +82,17 @@ public sealed class PreparedAssetPackageBuilder
                 ObjPreparationResult result = await _objPreparation.PrepareAsync(
                     models[i], root, modelStage, cancellationToken).ConfigureAwait(false);
                 if (!result.Success) throw new InvalidOperationException($"OBJ preparation failed for '{models[i]}': {result.Message}");
-                triangles += result.TrianglesWritten;
-                invalidFaces += result.InvalidFaces;
-                warnings.AddRange(result.Warnings.Select(w => $"{Path.GetRelativePath(root, models[i])}: {w}"));
+                triangles = checked(triangles + result.TrianglesWritten);
+                if (triangles > MaxPackageTriangles)
+                    throw new InvalidDataException($"The prepared package exceeds the {MaxPackageTriangles:N0}-triangle aggregate safety limit.");
+                invalidFaces = checked(invalidFaces + result.InvalidFaces);
+                foreach (string warning in result.Warnings)
+                {
+                    if (warnings.Count < MaxWarnings)
+                        warnings.Add($"{Path.GetRelativePath(root, models[i])}: {warning}");
+                    else if (warnings.Count == MaxWarnings)
+                        warnings.Add("Additional package warnings were omitted after reaching the safety limit.");
+                }
 
                 foreach (string stagedFile in Directory.EnumerateFiles(modelStage, "*", SearchOption.AllDirectories))
                 {
@@ -81,6 +100,7 @@ public sealed class PreparedAssetPackageBuilder
                     if (IsReparsePoint(stagedFile)) throw new InvalidOperationException($"Staged reparse-point file is not accepted: {stagedFile}");
                     string relative = Path.GetRelativePath(modelStage, stagedFile).Replace('\\', '/');
                     string normalizedKey = relative.Replace('/', Path.DirectorySeparatorChar);
+                    long fileSize = new FileInfo(stagedFile).Length;
                     string hash = HashFile(stagedFile);
                     if (stagedHashes.TryGetValue(normalizedKey, out string? existingHash))
                     {
@@ -89,6 +109,11 @@ public sealed class PreparedAssetPackageBuilder
                         deduplicated++;
                         continue;
                     }
+                    if (stagedByRelativePath.Count >= MaxPackageFiles)
+                        throw new InvalidDataException($"The prepared package exceeds the {MaxPackageFiles:N0}-file safety limit.");
+                    packageBytes = checked(packageBytes + fileSize);
+                    if (packageBytes > MaxPackageBytes)
+                        throw new InvalidDataException($"The prepared package exceeds the {MaxPackageBytes / (1024 * 1024 * 1024)} GiB aggregate size limit.");
                     string stagedDestination = SafePath(mergedRoot, normalizedKey);
                     Directory.CreateDirectory(Path.GetDirectoryName(stagedDestination)!);
                     File.Copy(stagedFile, stagedDestination, false);
