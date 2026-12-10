@@ -1670,6 +1670,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dx10VolumeReport.ArraySize == 1 &&
         dx10VolumeReport.EstimatedPayloadBytes == 120);
 
+    byte[] dx10Bc7 = dx10Array.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7.AsSpan(128, 4), 98);
+    string dx10Bc7Path = Path.Combine(project, "Textures", "bc7.dds");
+    File.WriteAllBytes(dx10Bc7Path, dx10Bc7);
+    DdsTextureInspectionReport dx10Bc7Report = new DdsTextureInspector().Inspect(dx10Bc7Path);
+    Check("DDS DX10 inspector recognizes BC7 and estimates its 16-byte blocks",
+        dx10Bc7Report.PixelFormat == "DXGI BC7" && dx10Bc7Report.EstimatedPayloadBytes == 16);
+
+    byte[] dx10Bc7Volume = dx10Volume.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(128, 4), 98);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(12, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(16, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(24, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(28, 4), 3);
+    string dx10Bc7VolumePath = Path.Combine(project, "Textures", "bc7-volume.dds");
+    File.WriteAllBytes(dx10Bc7VolumePath, dx10Bc7Volume);
+    DdsTextureInspectionReport dx10Bc7VolumeReport = new DdsTextureInspector().Inspect(dx10Bc7VolumePath);
+    Check("DDS DX10 BC7 volume mip estimates include 3D block slices",
+        dx10Bc7VolumeReport.PixelFormat == "DXGI BC7" &&
+        dx10Bc7VolumeReport.ResourceDimension == "Texture3D" &&
+        dx10Bc7VolumeReport.EstimatedPayloadBytes == 112);
+
     byte[] oversizedLegacyVolume = legacyVolume.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(oversizedLegacyVolume.AsSpan(12, 4), 4096);
     BinaryPrimitives.WriteUInt32LittleEndian(oversizedLegacyVolume.AsSpan(16, 4), 4096);
