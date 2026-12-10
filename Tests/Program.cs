@@ -2508,6 +2508,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         overlappingEntryTableReport.EntryPreview.Count == 0 &&
         overlappingEntryTableReport.Warnings.Any(w => w.Contains("overlaps the fixed", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] headerOverlappingEntryPkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(headerOverlappingEntryPkg.AsSpan(0x1010), 0x100);
+    BinaryPrimitives.WriteUInt32BigEndian(headerOverlappingEntryPkg.AsSpan(0x1014), 0x40);
+    File.WriteAllBytes(syntheticPkg, headerOverlappingEntryPkg);
+    Ps4PkgHeaderReport headerOverlappingEntryReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
+    Check("PS4 PKG inspector flags entry payloads overlapping the fixed header",
+        headerOverlappingEntryReport.InvalidEntryRangeCount == 1 &&
+        headerOverlappingEntryReport.Warnings.Any(w => w.Contains("overlap fixed header/entry-table", StringComparison.OrdinalIgnoreCase)));
+
+    byte[] tableOverlappingEntryPkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(tableOverlappingEntryPkg.AsSpan(0x1010), 0x1000);
+    BinaryPrimitives.WriteUInt32BigEndian(tableOverlappingEntryPkg.AsSpan(0x1014), 0x40);
+    File.WriteAllBytes(syntheticPkg, tableOverlappingEntryPkg);
+    Ps4PkgHeaderReport tableOverlappingEntryReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
+    Check("PS4 PKG inspector flags entry payloads overlapping the entry table",
+        tableOverlappingEntryReport.InvalidEntryRangeCount == 1 &&
+        tableOverlappingEntryReport.Warnings.Any(w => w.Contains("overlap fixed header/entry-table", StringComparison.OrdinalIgnoreCase)));
+
     byte[] badEntryRangePkg = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt32BigEndian(badEntryRangePkg.AsSpan(0x1010), 0x2F00);
     BinaryPrimitives.WriteUInt32BigEndian(badEntryRangePkg.AsSpan(0x1014), 0x300);
