@@ -120,7 +120,8 @@ public sealed class PreparedPackageManifestService
                     issues.Add($"Size mismatch: {entry.RelativePath}");
                     continue;
                 }
-                if (entry.Sha256.Length != 64 ||
+                if (string.IsNullOrEmpty(entry.Sha256) ||
+                    entry.Sha256.Length != 64 ||
                     !entry.Sha256.All(Uri.IsHexDigit))
                 {
                     issues.Add($"Invalid SHA-256 value: {entry.RelativePath}");
@@ -142,8 +143,8 @@ public sealed class PreparedPackageManifestService
             }
         }
 
-        if (manifest.FileCount != manifest.Files.Count || manifest.TotalBytes != manifest.Files.Sum(f => f.SizeBytes))
-            issues.Add("Manifest summary totals do not match its file entries.");
+        if (manifest.FileCount != manifest.Files.Count || manifest.TotalBytes != declaredBytes)
+            issues.Add("Manifest summary totals do not match the verified package contents.");
 
         var actualPaths = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
             .Where(path => !string.Equals(Path.GetFullPath(path), manifestFile, StringComparison.OrdinalIgnoreCase))
