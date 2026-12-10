@@ -191,3 +191,13 @@ These are implementation estimates, not measured percentages of a playable port.
 - **B — Research:** Xenos resource layout notes now distinguish format, endian mode, pitch, tiling, depth/array and packed-mip state. Current DDS work remains metadata inspection only; Xenos untile/endian/mip-tail/native output is not implemented.
 - **Verification:** Windows .NET 10 WPF Release build passed and **241 regression checks passed, 0 failed** at code commit `e1c1b25b` ([CI run 48639109628](https://github.com/00abdohesham00/application/actions/runs/48639109628)). The branch-head documentation-only run is separate.
 - **Boundaries:** exact Batman 3 PS4 asset-format compatibility, native Xbox resources, Xbox shader bytecode, XEX packaging and a bootable port remain unverified/not implemented. `main` remains untouched.
+
+## PS4 PKG metadata and entry-table triage — 10 December 2026
+
+- **D:** added a bounded, read-only PS4 PKG header inspector using the documented 0x5A0-byte header minimum and big-endian public fields.
+- The game-folder analyzer inventories `.pkg` files and reports content ID, package type, entry count, body/PFS ranges and declared package size.
+- The inspector walks the 0x20-byte entry table without loading payloads, previews up to 128 known metadata entries, counts encrypted entries, and flags entry ranges that extend beyond the package.
+- Added synthetic regression fixtures for minimum-size headers, known metadata IDs, encrypted flags, malformed signatures, truncated headers, out-of-bounds PFS metadata and out-of-bounds entry payloads.
+- **Boundary:** this does not decrypt retail PKGs, read encrypted PFS contents, reconstruct the game filesystem, or bypass platform licensing. It is package metadata triage only.
+- Public format references: [PS4 Developer Wiki — PKG files](https://www.psdevwiki.com/ps4/PKG_files), [LibOrbisPkg PS4PKG.bt](https://github.com/maxton/LibOrbisPkg/blob/master/PS4PKG.bt), and [shadPS4 PKG file-table documentation](https://github.com/shadps4-emu/shadPS4/wiki/PKG-Information).
+- **Verification:** the initial PKG-header and scanner integration commits passed Windows .NET 10 CI. The newer 0x5A0 minimum-header and entry-table parsing/validation increments are awaiting their own CI runs; do not count them as verified until those runs finish.
