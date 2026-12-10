@@ -1,4 +1,4 @@
-# A–G implementation roadmap and progress gates
+# A–H implementation roadmap and progress gates
 
 This roadmap restores the original seven workstreams so development can proceed in parallel where dependencies allow. Status describes implemented source and verified evidence separately. A green structural test is not a claim of a playable game port.
 
@@ -8,11 +8,12 @@ This roadmap restores the original seven workstreams so development can proceed 
 |---|---|---|---|
 | A — 3D model conversion | Geometry parsing, indexed buffers, validation, repair, mesh intermediate | Strong engine-neutral OBJ → PSMB pipeline; batch conversion and strict read-back validation; repair/topology and dependency packaging | Add skeleton/skin/animation/LOD/collision handling and a real target-engine resource writer once format evidence exists |
 | B — Texture conversion | Image decoding, format inspection, texture conversion, mip and memory planning, target texture representation | PPM/PNG/BMP/JPEG/TIFF conversion and preview; DDS metadata inspector added for legacy/DX10 headers, BC1–BC5 and mip-size estimates; Xbox 360-oriented RGBA/mip memory estimator now flags profile thresholds | Validate DDS array/cubemap semantics, add more formats, then implement a documented Xenos-specific layout only with a lawful format specification and test vectors |
-| C — Materials and shaders | Material property mapping, shader feature inventory, target shader strategy | MTL → engine-neutral JSON preserves common legacy and PBR properties/maps; compatibility analysis checks references and unsupported properties; new shader-feature analyzer inventories alpha, specular, emissive, normal, PBR, displacement and reflection requirements with fallback guidance | Integrate the shader-feature report into the main analysis workflow and add target-specific material translation tests; native shader compilation remains dependent on legitimate SDK/toolchain and source shader semantics |
-| D — PS4 game analysis | Local game-folder inventory, title/profile identification, archive and asset inspection | TT Games profile references, bounded extension inventory, DAT header preview and HDR companion triage | Implement format-specific, read-only DAT index inspection with real authorized sample validation; then safe extraction |
+| C — Materials and shaders | Material property mapping, shader feature inventory, target shader strategy | MTL → engine-neutral JSON preserves common legacy and PBR properties/maps; package preparation converts each discovered MTL, runs shader-feature analysis, writes a JSON report, and includes material findings in the package warning log | Add target-specific material translation tests and reference-render comparisons; native shader compilation remains dependent on legitimate SDK/toolchain and source shader semantics |
+| D — PS4 game analysis | Local game-folder inventory, title/profile identification, archive and asset inspection | TT Games profile references, bounded extension inventory, DAT/HDR metadata inspection, CC4 record-layout handling for 12/16/20-byte variants, payload-bound checks | Validate the community-derived record fields against authorized samples from the exact game/build; only then consider safe index reconstruction/extraction |
 | E — Xbox 360 adaptation | Hardware-oriented limits, memory/format planning, platform profile, runtime adaptation | Conservative configurable planning profile and structural compatibility report; limitations explicitly stated | Use the new transparent mesh/texture memory estimator as an early planning gate; replace heuristics with verified title/runtime constraints and define resource conversion contracts for Xenos/runtime |
 | F — Xbox 360 output | Package assembly, build orchestration, executable/runtime integration | Dependency-closed prepared asset packages, SHA-256 manifest, validation reports and engine-neutral PSMB outputs | Build a separate homebrew/runtime packaging target; XEX generation requires legitimate SDK/toolchain and a defined runtime, not just assets |
 | G — automated testing | Unit/regression tests, malformed-input tests, pipeline checks, target validation | Windows .NET 10 CI builds WPF app and runs custom regression harness; synthetic fixtures cover core mesh/material/package and TT scanner behavior | Expand golden-file tests for real authorized assets, fuzz malformed binary readers, then test emulator/hardware where lawful tooling is available |
+| H — interface and workflow | WPF navigation, previews, conversion actions, progress, reports and usability | Existing asset browser, mesh/material/texture workspaces, package-preparation workflow, validation summaries and report output; latest package workflow reports material-analysis findings | Run a local visual walkthrough with real authorized sample assets; improve per-stage progress/cancellation and surface detailed findings without modal-only workflows |
 
 ## Latest increment
 
@@ -57,3 +58,13 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 
 
 - Research correction: the current QuickBMS script does not use a single fixed physical record width. The inspector and synthetic fixtures now distinguish the compact -10 layout and the wider -12/-11 layout rather than assuming all records are 16 bytes. This is a community-derived parser profile and remains subject to per-build validation.
+
+
+## Latest package material-analysis integration
+
+- Prepared-package creation now discovers up to 256 MTL libraries outside its own generated preparation directory.
+- Each MTL is converted to an engine-neutral JSON manifest under `Xbox360-Preparation/Materials`.
+- Parsed material descriptions are passed into `MaterialShaderFeatureAnalyzer`; the resulting `shader-feature-analysis.json` is written into the prepared package.
+- Material conversion warnings and shader-analysis unknowns are included in the package's detailed warning log, with material warning aggregation bounded to 10,000 entries.
+- The material analysis report is covered by the package SHA-256 manifest and verification.
+- This remains material feature inventory and preparation only; no Xbox 360 shader bytecode is generated.
