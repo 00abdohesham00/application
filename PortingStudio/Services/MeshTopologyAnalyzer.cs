@@ -39,9 +39,7 @@ public sealed class MeshTopologyAnalyzer
         }
 
         var vertices = new List<Point3D>();
-        var sourcePositions = new List<(double X, double Y, double Z)>();
         var triangles = new List<(int A, int B, int C)>();
-        var positionLookup = new Dictionary<(double X, double Y, double Z), List<int>>();
 
         // Keep unreferenced source vertices in the report. The loader's mesh
         // contains only vertices that survived face validation and triangulation.
@@ -66,14 +64,6 @@ public sealed class MeshTopologyAnalyzer
 
             int index = vertices.Count;
             vertices.Add(new Point3D(x, y, z));
-            var key = (x, y, z);
-            sourcePositions.Add(key);
-            if (!positionLookup.TryGetValue(key, out List<int>? matching))
-            {
-                matching = new List<int>();
-                positionLookup.Add(key, matching);
-            }
-            matching.Add(index);
         }
 
         foreach (ObjMeshPart part in meshData.Parts)
@@ -200,14 +190,6 @@ public sealed class MeshTopologyAnalyzer
             AddZeroLengthEdge(triangle.A, triangle.B);
             AddZeroLengthEdge(triangle.B, triangle.C);
             AddZeroLengthEdge(triangle.C, triangle.A);
-        }
-
-        // Mark all coincident source vertex records as used when their position
-        // participates in a loaded triangle; OBJ seams can duplicate a position.
-        foreach (int usedIndex in usedVertices.ToArray())
-        {
-            if (positionLookup.TryGetValue(sourcePositions[usedIndex], out List<int>? matching))
-                usedVertices.UnionWith(matching);
         }
 
         int boundaryEdges = edgeUse.Count(e => e.Value == 1);
