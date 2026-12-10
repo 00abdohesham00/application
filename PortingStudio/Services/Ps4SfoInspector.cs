@@ -28,6 +28,7 @@ public sealed class Ps4SfoInspector
     private const int MaximumEntries = 4096;
     private const int MaximumKeyBytes = 4096;
     private const int MaximumValueBytes = 1024 * 1024;
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     public Ps4SfoReport Inspect(string filePath)
     {
@@ -78,7 +79,12 @@ public sealed class Ps4SfoInspector
                 checked((int)((ulong)dataTableOffset - keyStart)));
             if (keyEnd < 0 || keyEnd - keyStartIndex > MaximumKeyBytes)
                 throw new InvalidDataException($"PARAM.SFO entry {index} has an unterminated or oversized key.");
-            string key = Encoding.UTF8.GetString(data, keyStartIndex, keyEnd - keyStartIndex);
+            string key;
+            try { key = StrictUtf8.GetString(data, keyStartIndex, keyEnd - keyStartIndex); }
+            catch (DecoderFallbackException ex)
+            {
+                throw new InvalidDataException($"PARAM.SFO entry {index} key is not valid UTF-8.", ex);
+            }
             if (string.IsNullOrWhiteSpace(key))
                 throw new InvalidDataException($"PARAM.SFO entry {index} has an empty key.");
             if (!seenKeys.Add(key))
@@ -103,7 +109,11 @@ public sealed class Ps4SfoInspector
                     type = "string";
                     int terminator = valueBytes.IndexOf((byte)0);
                     if (terminator >= 0) valueBytes = valueBytes[..terminator];
-                    value = Encoding.UTF8.GetString(valueBytes);
+                    try { value = StrictUtf8.GetString(valueBytes); }
+                    catch (DecoderFallbackException ex)
+                    {
+                        throw new InvalidDataException($"PARAM.SFO string '{key}' is not valid UTF-8.", ex);
+                    }
                     break;
                 case 0x0404:
                     type = "integer";
