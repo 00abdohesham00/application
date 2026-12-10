@@ -388,3 +388,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - Expanded strict UTF-8 regression coverage to malformed SFO keys as well as string values.
 - Added a duplicate-key fixture confirming the parser emits a warning and returns the first value deterministically.
 - These checks harden metadata inspection only; no encrypted package data is accessed. Windows .NET 10 CI passed at commit `da1fb74e`: WPF Release build succeeded and **309 regression checks passed, 0 failed** (run [48655682969](https://github.com/00abdohesham00/application/actions/runs/48655682969)).
+
+
+## Homogeneous OBJ vertex support — 10 December 2026
+
+- The OBJ loader now handles the Wavefront `v x y z w` form by dividing xyz by a finite non-zero homogeneous weight before mesh generation.
+- Extended vertex-color records with additional components retain their xyz coordinates rather than being misinterpreted as homogeneous coordinates.
+- Added a mixed homogeneous/vertex-color regression fixture. Windows CI verification is pending.
