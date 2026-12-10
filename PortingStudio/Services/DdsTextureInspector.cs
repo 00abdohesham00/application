@@ -136,6 +136,9 @@ public sealed class DdsTextureInspector
             }
         }
 
+        if (resourceDimension == "Texture3D" && (long)width * height * depth > MaximumPixels)
+            throw new InvalidDataException("DDS volume dimensions exceed the 64-million-voxel inspection limit.");
+
         int maximumMipDimension = Math.Max(width, Math.Max(height, depth));
         int maximumMipCount = 1 + (int)Math.Floor(Math.Log2(maximumMipDimension));
         if (mipCount > maximumMipCount)
