@@ -1379,6 +1379,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { truncatedDdsRejected = true; }
     Check("DDS inspector rejects truncated headers", truncatedDdsRejected);
 
+    byte[] dx10Array = new byte[148 + 16];
+    "DDS "u8.CopyTo(dx10Array);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(4, 4), 124);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(12, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(16, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(28, 4), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(76, 4), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(80, 4), 4);
+    "DX10"u8.CopyTo(dx10Array.AsSpan(84, 4));
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(128, 4), 71);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(132, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(140, 4), 2);
+    string dx10ArrayPath = Path.Combine(project, "Textures", "array-bc1.dds");
+    File.WriteAllBytes(dx10ArrayPath, dx10Array);
+    DdsTextureInspectionReport dx10ArrayReport = new DdsTextureInspector().Inspect(dx10ArrayPath);
+    Check("DDS DX10 inspector accounts for BC1 array surfaces in payload estimates",
+        dx10ArrayReport.HasDx10Header && dx10ArrayReport.ArraySize == 2 &&
+        dx10ArrayReport.PixelFormat == "DXGI BC1" &&
+        dx10ArrayReport.EstimatedPayloadBytes == 16);
+
+    byte[] excessiveMips = ddsBytes.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(excessiveMips.AsSpan(28, 4), 33);
+    string excessiveMipsPath = Path.Combine(project, "Textures", "excessive-mips.dds");
+    File.WriteAllBytes(excessiveMipsPath, excessiveMips);
+    bool excessiveMipsRejected = false;
+    try { new DdsTextureInspector().Inspect(excessiveMipsPath); }
+    catch (InvalidDataException) { excessiveMipsRejected = true; }
+    Check("DDS inspector rejects excessive declared mip levels", excessiveMipsRejected);
+
     Xbox360AssetBudgetReport budgetReport = new Xbox360AssetBudgetEstimator().Estimate(
         CompatibilityProfile.BuiltIns[0], 3, 100_001,
         new[] { new Xbox360TextureBudgetInput("oversized-atlas", 4096, 4096, 2) });
