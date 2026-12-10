@@ -1655,14 +1655,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { invalidLegacyVolumeRejected = true; }
     Check("DDS legacy volume textures require the declared depth flag", invalidLegacyVolumeRejected);
 
-    byte[] dx10Volume = dx10Array.ToArray();
+    byte[] dx10Volume = new byte[148 + 32];
+    dx10Array.AsSpan(0, 148).CopyTo(dx10Volume);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(8, 4), 0x008A1007);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(24, 4), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(132, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(140, 4), 1);
     string dx10VolumePath = Path.Combine(project, "Textures", "volume-bc1.dds");
     File.WriteAllBytes(dx10VolumePath, dx10Volume);
-    bool dx10VolumeRejected = false;
-    try { new DdsTextureInspector().Inspect(dx10VolumePath); }
-    catch (NotSupportedException) { dx10VolumeRejected = true; }
-    Check("DDS inspector explicitly rejects unsupported DX10 3D texture dimensions", dx10VolumeRejected);
+    DdsTextureInspectionReport dx10VolumeReport = new DdsTextureInspector().Inspect(dx10VolumePath);
+    Check("DDS DX10 3D BC1 textures account for depth and validate their single-volume array rule",
+        dx10VolumeReport.ResourceDimension == "Texture3D" &&
+        dx10VolumeReport.ArraySize == 1 &&
+        dx10VolumeReport.EstimatedPayloadBytes == 32);
+
+    byte[] invalidDx10VolumeArray = dx10Volume.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidDx10VolumeArray.AsSpan(140, 4), 2);
+    string invalidDx10VolumeArrayPath = Path.Combine(project, "Textures", "invalid-volume-array.dds");
+    File.WriteAllBytes(invalidDx10VolumeArrayPath, invalidDx10VolumeArray);
+    bool invalidDx10VolumeArrayRejected = false;
+    try { new DdsTextureInspector().Inspect(invalidDx10VolumeArrayPath); }
+    catch (InvalidDataException) { invalidDx10VolumeArrayRejected = true; }
+    Check("DDS DX10 3D textures reject array sizes greater than one", invalidDx10VolumeArrayRejected);
 
     byte[] invalidOneDimensionalTexture = dx10Array.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(invalidOneDimensionalTexture.AsSpan(132, 4), 2);
