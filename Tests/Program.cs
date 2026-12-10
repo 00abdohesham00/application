@@ -1329,6 +1329,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         TtGamesGameAnalyzer.KnownProfiles.Any(profile => profile.Id == "lb3-x360" && profile.EngineFamily == TtGamesEngineFamily.CinemaDx9) &&
         TtGamesGameAnalyzer.KnownProfiles.Any(profile => profile.Id == "lb3-ps4" && profile.EngineFamily == TtGamesEngineFamily.CinemaDx11) &&
         TtGamesGameAnalyzer.KnownProfiles.Any(profile => profile.Id == "ldcsv-ps4" && profile.EngineFamily == TtGamesEngineFamily.TfaDx11 && !profile.HasXbox360Release));
+    TtGamesPortingAssessment lb3PortingAssessment = TtGamesGameAnalyzer.AssessPorting("lb3-ps4", "lb3-x360");
+    Check("TT Games porting assessment flags the Batman 3 PS4 DX11 to Xbox 360 DX9 engine-family mismatch",
+        lb3PortingAssessment.SameGame && !lb3PortingAssessment.SameEngineFamily &&
+        lb3PortingAssessment.Warnings.Any(warning => warning.Contains("Engine-family mismatch", StringComparison.Ordinal)));
+    bool unknownTtProfileRejected = false;
+    try { TtGamesGameAnalyzer.AssessPorting("unknown-source", "lb3-x360"); }
+    catch (ArgumentException) { unknownTtProfileRejected = true; }
+    Check("TT Games porting assessment rejects unknown profile identifiers", unknownTtProfileRejected);
     Check("TT Games inventory summary clearly disclaims archive parsing and platform compatibility",
         TtGamesGameAnalyzer.BuildSummary(ttReport).Contains("does not parse/decrypt archives", StringComparison.Ordinal));
 
