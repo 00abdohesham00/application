@@ -131,6 +131,15 @@ try
         homogeneousPositions.Any(p => p.X == 0 && p.Y == 2 && p.Z == 0) &&
         homogeneousPositions.Any(p => p.X == 0 && p.Y == 0 && p.Z == 2));
 
+    string homogeneousRepairPath = Path.Combine(project, "Models", "homogeneous-vertices.repaired.obj");
+    MeshRepairResult homogeneousRepair = new MeshRepairOptimizationService().Repair(
+        homogeneousVertexObj, homogeneousRepairPath, new MeshRepairOptions(QualityPercent: 100));
+    ObjMeshData homogeneousRepairedMesh = new ObjMeshLoader().Load(homogeneousRepairPath);
+    Check("Mesh repair uses homogeneous Cartesian positions and preserves a valid weighted OBJ output",
+        homogeneousRepair.OutputTriangles == 1 &&
+        homogeneousRepairedMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 3 &&
+        homogeneousRepairedMesh.Parts.SelectMany(part => part.Mesh.Positions).Any(p => p.X == 1 && p.Y == 0 && p.Z == 0));
+
     string extremeNormalsObj = Path.Combine(project, "Models", "extreme-normals.obj");
     File.WriteAllText(extremeNormalsObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\n" +
