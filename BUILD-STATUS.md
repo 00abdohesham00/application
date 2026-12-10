@@ -149,3 +149,11 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Part D: CC4 TYPE_BOH -12/-11 records use the researched 16-byte layout with a full 64-bit byte offset; -10 remains 12 bytes and <= -13 retains its separate 16-byte layout. Bounds checks and regression fixtures cover the corrected records.
 - These are structural inspection/preparation improvements only. No PS4 proprietary payload extraction/decryption, Xenos-native texture conversion, Xbox 360 shader compilation, or playable game build is claimed.
 - All work remains on part-a-development; main is untouched.
+
+
+## A–D continuation — verified 10 December 2026
+
+- Part A: OBJ polygon triangulation now projects geometry using scaled coordinates and computes face normals from scaled edge vectors. This avoids intermediate cross-product/area overflow for large but finite coordinate values while preserving generated normals. Added a regression fixture with coordinates around 1e200.
+- Part D: added a CC4 -11 record fixture with the maximum unsigned 64-bit payload offset. The inspector safely reports the payload range as outside the DAT bounds without arithmetic overflow.
+- Windows .NET 10 CI run 48627137083: WPF Release build passed; **214 regression checks passed, 0 failed**.
+- This remains an engine-neutral OBJ/PSMB pipeline and read-only DAT metadata inspection. No native Xbox 360 mesh or executable output is claimed.
