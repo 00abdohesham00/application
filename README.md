@@ -44,7 +44,7 @@ Select an MTL file and export an engine-neutral JSON manifest. Common ambient/di
 
 ## Texture conversion
 
-PPM P3/P6, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. DDS and Xbox 360-specific tiled/compressed formats are not implemented and require a legitimate external toolchain/SDK where applicable.
+PPM P3/P6, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. The code also includes a bounded conventional BC1/DXT1 top-mip decoder that returns CPU RGBA bytes for a single 2D surface; it is not yet wired into the texture UI or PNG export. DDS formats other than BC1 and Xbox 360-specific tiled/swizzled/endian resource layouts remain unsupported by this decode path and require additional format work and legitimate target tooling.
 
 ## Integrated prepared asset package workflow
 
