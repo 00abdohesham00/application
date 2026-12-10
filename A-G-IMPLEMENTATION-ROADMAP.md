@@ -237,3 +237,13 @@ These are implementation estimates, not measured percentages of a playable port.
 - Other DDS formats continue to show metadata with an explicit preview-unavailable note. PPM inspection remains available.
 - Added a project-root containment check before inspecting the selected file; source files remain read-only.
 - Windows .NET 10 build and regression verification for the UI integration is pending (run 526).
+
+
+## Part B — BC2/BC3 CPU decode support — 10 December 2026
+
+- Added a bounded decoder for conventional linear BC2/DXT3 and BC3/DXT5 top-mip surfaces, including legacy DXT2/DXT4 premultiplied-alpha variants as stored.
+- BC2 expands its explicit 4-bit alpha channel; BC3 expands its interpolated alpha endpoints and 3-bit indices. Both decode the RGB565 color block and clip partial 4×4 edge blocks.
+- The selected-texture preview now uses the BC1 decoder for BC1 and the new BC2/BC3 decoder for BC2/BC3 single 2D surfaces.
+- Synthetic regression fixtures cover BC2 alpha/color decoding, BC3 interpolated alpha/color decoding and rejection of unsupported cube-map subresources.
+- **Limitations:** these are conventional DDS decoders only. Premultiplied-alpha DXT2/DXT4 data is not unpremultiplied. No Xenos tiling, endian conversion, packed mip, cube-face/array handling, GPU-native texture construction or PS4-native texture extraction is implemented.
+- Windows CI for the decoder and UI follow-up is running; see the linked Actions workflows before treating the latest BC2/BC3 increment as verified.
