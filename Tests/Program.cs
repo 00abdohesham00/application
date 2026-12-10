@@ -788,6 +788,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("PSMB round-trip preserves exact triangulated index order",
         exactIndexPayloadValid);
 
+    string verifiedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-verified.psmb");
+    IndexedMeshVerifiedExportResult verifiedMeshExport =
+        new IndexedMeshBufferExporter().ExportWithReadBackValidation(obj, verifiedMeshPath);
+    Check("Xbox 360 preparation pipeline gates intermediate export on production-reader read-back",
+        verifiedMeshExport.IsValid &&
+        verifiedMeshExport.ValidationIssues.Count == 0 &&
+        verifiedMeshExport.ReadBack.VertexCount == verifiedMeshExport.Export.VertexCount &&
+        verifiedMeshExport.ReadBack.TriangleCount == verifiedMeshExport.Export.TriangleCount &&
+        File.Exists(verifiedMeshPath));
+
+    string verifiedFlippedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-verified-flipped.psmb");
+    IndexedMeshVerifiedExportResult verifiedFlippedExport =
+        new IndexedMeshBufferExporter().ExportWithReadBackValidation(
+            obj, verifiedFlippedMeshPath, new MeshCoordinateTransform(Scale: 0.01, FlipX: true));
+    Check("Target-preparation read-back gate validates transformed geometry and reversed winding",
+        verifiedFlippedExport.IsValid &&
+        verifiedFlippedExport.ReadBack.TriangleCount == verifiedFlippedExport.Export.TriangleCount &&
+        verifiedFlippedExport.ReadBack.Submeshes.All(part =>
+            part.Indices.All(index => index < part.Vertices.Count)));
+
     string deterministicMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-deterministic.psmb");
     new IndexedMeshBufferExporter().Export(obj, deterministicMeshPath);
     Check("PSMB export is byte-for-byte deterministic for identical OBJ input",
