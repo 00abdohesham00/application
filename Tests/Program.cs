@@ -408,6 +408,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { trailingDataRejected = true; }
     Check("PSMB reader rejects unexpected trailing bytes", trailingDataRejected);
 
+    string oversizedMaterialPath = Path.Combine(temp, "IndexedMesh", "oversized-material.psmb");
+    byte[] oversizedMaterialBytes = File.ReadAllBytes(indexedMeshPath);
+    // The first material string starts at byte 12. 0x81 0x20 encodes 4,097 bytes.
+    oversizedMaterialBytes[12] = 0x81;
+    oversizedMaterialBytes[13] = 0x20;
+    File.WriteAllBytes(oversizedMaterialPath, oversizedMaterialBytes);
+    bool oversizedMaterialRejected = false;
+    try { new IndexedMeshBufferReader().Read(oversizedMaterialPath); }
+    catch (InvalidDataException) { oversizedMaterialRejected = true; }
+    Check("PSMB reader rejects oversized material strings before allocation", oversizedMaterialRejected);
+
+    string malformedMaterialPath = Path.Combine(temp, "IndexedMesh", "malformed-material.psmb");
+    byte[] malformedMaterialBytes = File.ReadAllBytes(indexedMeshPath);
+    malformedMaterialBytes[12] = 0x01;
+    malformedMaterialBytes[13] = 0xff;
+    File.WriteAllBytes(malformedMaterialPath, malformedMaterialBytes);
+    bool malformedMaterialRejected = false;
+    try { new IndexedMeshBufferReader().Read(malformedMaterialPath); }
+    catch (InvalidDataException) { malformedMaterialRejected = true; }
+    Check("PSMB reader rejects invalid UTF-8 material names", malformedMaterialRejected);
+
     string preparedText = File.ReadAllText(prep.Output);
     Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
 
