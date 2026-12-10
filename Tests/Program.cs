@@ -1386,20 +1386,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         legacyPackedReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         legacyPackedReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
-    byte[] wideOffsetHdr = new byte[hdrBytes.Length + 4];
-    hdrBytes.CopyTo(wideOffsetHdr, 0);
-    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4, 4), 64);
+    byte[] wideOffsetHdr = hdrBytes.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4, 4), 60);
     BinaryPrimitives.WriteInt32BigEndian(wideOffsetHdr.AsSpan(4 + 36, 4), -11);
-    BinaryPrimitives.WriteUInt64BigEndian(wideOffsetHdr.AsSpan(4 + 44, 8), 0);
+    BinaryPrimitives.WriteUInt64BigEndian(wideOffsetHdr.AsSpan(4 + 44, 8), 128);
     BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 52, 4), 16);
-    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 56, 4), 16);
-    wideOffsetHdr[4 + 44 + 16] = 1;
-    wideOffsetHdr[4 + 44 + 19] = 128;
+    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 56, 4), 0x80000010);
     string wideOffsetPath = Path.Combine(ttGameFixture, "WIDE-OFFSET.hdr");
     File.WriteAllBytes(wideOffsetPath, wideOffsetHdr);
     TtGamesDatHeaderReport wideOffsetReport = new TtGamesDatHeaderInspector().Inspect(
         Path.Combine(ttGameFixture, "GAME.DAT"), wideOffsetPath);
-    Check("TT Games CC4 -11 records use 64-bit offsets and packed-size flags",
+    Check("TT Games CC4 -11 records use 16-byte records, 64-bit byte offsets and packed-size flags",
         wideOffsetReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         wideOffsetReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
@@ -1420,24 +1417,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     // Multi-record fixtures ensure the inspector advances by the selected physical
     // record stride rather than assuming every CC4 variant uses 16-byte records.
-    byte[] wideTwoRecords = new byte[4 + 36 + 8 + 40];
+    byte[] wideTwoRecords = new byte[4 + 36 + 8 + 32];
     Array.Copy(hdrBytes, wideTwoRecords, 4 + 44);
-    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4, 4), 84);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4, 4), 76);
     BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 20, 4), 2);
     BinaryPrimitives.WriteInt32BigEndian(wideTwoRecords.AsSpan(4 + 36, 4), -11);
     BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 40, 4), 2);
-    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 44 + 8, 4), 16);
-    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 44 + 12, 4), 16);
-    int wideSecondRecord = 4 + 44 + 20;
+    BinaryPrimitives.WriteUInt64BigEndian(wideTwoRecords.AsSpan(4 + 44, 8), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 52, 4), 16);
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 56, 4), 16);
+    int wideSecondRecord = 4 + 44 + 16;
+    BinaryPrimitives.WriteUInt64BigEndian(wideTwoRecords.AsSpan(wideSecondRecord, 8), 128);
     BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(wideSecondRecord + 8, 4), 16);
-    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(wideSecondRecord + 12, 4), 16);
-    wideTwoRecords[wideSecondRecord + 16] = 1;
-    wideTwoRecords[wideSecondRecord + 19] = 128;
+    BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(wideSecondRecord + 12, 4), 0x80000010);
     string wideTwoPath = Path.Combine(ttGameFixture, "WIDE-TWO-RECORDS.hdr");
     File.WriteAllBytes(wideTwoPath, wideTwoRecords);
     TtGamesDatHeaderReport wideTwoReport = new TtGamesDatHeaderInspector().Inspect(
         Path.Combine(ttGameFixture, "GAME.DAT"), wideTwoPath);
-    Check("TT Games CC4 -11 parser advances by the full 20-byte record stride",
+    Check("TT Games CC4 -11 parser advances by the documented 16-byte record stride",
         wideTwoReport.Assessment.Contains("2 physical records inspected", StringComparison.OrdinalIgnoreCase) &&
         wideTwoReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         wideTwoReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
