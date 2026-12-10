@@ -564,7 +564,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         malformedWriter.Write((ushort)0);
         malformedWriter.Write(1);
         malformedWriter.Write("Large");
-        malformedWriter.Write(ushort.MaxValue);
+        malformedWriter.Write((int)ushort.MaxValue);
         malformedWriter.Write(30_000_000);
         malformedWriter.Write((byte)2);
         malformedWriter.Write((byte)0);
