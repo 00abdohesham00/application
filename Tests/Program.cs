@@ -1076,7 +1076,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string uvSeamOutput = Path.Combine(temp, "MeshRepair", "repair-uv-seam-output.obj");
     MeshRepairResult uvSeamRepair = await new MeshRepairOptimizationService().RepairAsync(
         uvSeamSource, uvSeamOutput,
-        new MeshRepairOptions(DuplicateTolerance: 0.000001, RepairFaceWinding: false));
+        new MeshRepairOptions(DuplicateTolerance: 0.000001, RepairFaceWinding: false, PreserveBoundariesAndSharpEdges: false));
     string uvSeamText = File.ReadAllText(uvSeamOutput);
     Check("Mesh repair merges duplicate positions without destroying UV seams",
         uvSeamRepair.DuplicateVerticesMerged == 1 &&
@@ -1084,6 +1084,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         uvSeamRepair.OutputTriangles == 2 &&
         uvSeamText.Contains("f 2/4") &&
         uvSeamText.Contains("f 1/1 2/2 3/3"));
+    string boundaryPreservedOutput = Path.Combine(temp, "MeshRepair", "repair-boundary-preserved.obj");
+    MeshRepairResult boundaryPreserved = await new MeshRepairOptimizationService().RepairAsync(
+        uvSeamSource, boundaryPreservedOutput,
+        new MeshRepairOptions(QualityPercent: 50, PreserveBoundariesAndSharpEdges: true, RepairFaceWinding: false));
+    Check("Feature-aware simplification preserves open boundary vertices",
+        boundaryPreserved.DuplicateVerticesMerged == 0 && boundaryPreserved.OutputVertices == 5 &&
+        boundaryPreserved.Warnings.Any(w => w.Contains("open boundaries", StringComparison.OrdinalIgnoreCase)));
+
+    string sharpFeatureSource = Path.Combine(project, "Models", "repair-sharp-feature.obj");
+    File.WriteAllText(sharpFeatureSource,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nv 0.0001 0 0\n" +
+        "f 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\n");
+    string sharpFeatureOutput = Path.Combine(temp, "MeshRepair", "repair-sharp-feature-output.obj");
+    MeshRepairResult sharpFeature = await new MeshRepairOptimizationService().RepairAsync(
+        sharpFeatureSource, sharpFeatureOutput,
+        new MeshRepairOptions(QualityPercent: 50, PreserveBoundariesAndSharpEdges: true, RepairFaceWinding: false));
+    Check("Feature-aware simplification protects sharp-edge vertices on closed meshes",
+        sharpFeature.DuplicateVerticesMerged == 0 &&
+        sharpFeature.Warnings.Any(w => w.Contains("sharp edges", StringComparison.OrdinalIgnoreCase)));
+
 
     string malformedCornerSource = Path.Combine(project, "Models", "repair-malformed-corners.obj");
     File.WriteAllText(malformedCornerSource,
