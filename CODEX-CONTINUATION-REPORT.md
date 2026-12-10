@@ -6,7 +6,7 @@ The Windows path supplied in the request (`C:\Users\Bob\Documents\PortingStudio_
 
 The archive includes README, CHANGELOG, developer handoff, requirements coverage and build-status documents. No separate SRS, proposal or standalone architecture document was present in the archive. The requirements coverage document was used as the requirements cross-reference.
 
-The Windows .NET 10 GitHub Actions workflow now builds the WPF project and runs the current regression harness successfully: **138 passed, 0 failed** (verified code commit `d8fcd127dcec3d66fcb6301484094266de9712ac`). This CI result is distinct from a local run against the user's own game assets.
+The Windows .NET 10 GitHub Actions workflow now builds the WPF project and runs the current regression harness successfully: **140 passed, 0 failed** (verified code commit `2b1d9dac310a61ddeac4522fa51ee5ee799f6e19`). This CI result is distinct from a local run against the user's own game assets.
 
 ## Implemented in this continuation
 
