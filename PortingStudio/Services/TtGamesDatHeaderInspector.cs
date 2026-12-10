@@ -54,6 +54,7 @@ public sealed class TtGamesDatHeaderInspector
 
         byte[] bytes = File.ReadAllBytes(source);
         long baseOffset;
+        long metadataEnd = bytes.Length;
         var warnings = new List<string>();
         if (hdr is not null)
         {
@@ -72,6 +73,7 @@ public sealed class TtGamesDatHeaderInspector
             if (decodedOffset > (ulong)bytes.Length || infoSize > (ulong)bytes.Length - decodedOffset)
                 return Unknown(source, false, 0, "Embedded metadata pointer/size is outside the DAT bounds.");
             baseOffset = checked((long)decodedOffset);
+            metadataEnd = checked(baseOffset + infoSize);
             if (infoSize < 8) return Unknown(source, false, baseOffset, "Embedded metadata block is too short for a common header.");
         }
 
@@ -83,15 +85,15 @@ public sealed class TtGamesDatHeaderInspector
             bytes.AsSpan((int)baseOffset + 4, 4).SequenceEqual(".CC4"u8) &&
             bytes.AsSpan((int)baseOffset + 8, 4).SequenceEqual("0TAD"u8))
         {
-            return InspectCc4(source, bytes, baseOffset, hdr is not null, warnings);
+            return InspectCc4(source, bytes, baseOffset, metadataEnd, hdr is not null, warnings);
         }
 
-        return InspectLegacy(source, bytes, baseOffset, hdr is not null);
+        return InspectLegacy(source, bytes, baseOffset, metadataEnd, hdr is not null);
     }
 
-    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, bool separate, List<string> warnings)
+    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, long metadataEnd, bool separate, List<string> warnings)
     {
-        long remaining = data.Length - start;
+        long remaining = metadataEnd - start;
         if (remaining < 32) throw new InvalidDataException("CC4 header prefix is truncated.");
         int offset = checked((int)start);
         uint headerSize = U32BE(data, offset);
@@ -108,7 +110,7 @@ public sealed class TtGamesDatHeaderInspector
         ulong entriesStart = checked(namesStart + namesSize);
         ulong entryBytes = checked((ulong)names * (version >= 2 ? 12UL : 10UL));
         ulong tableStart = checked(entriesStart + 4UL + entryBytes);
-        if (tableStart > (ulong)data.Length || (ulong)data.Length - tableStart < 8)
+        if (tableStart > (ulong)metadataEnd || (ulong)metadataEnd - tableStart < 8)
             throw new InvalidDataException("CC4 name block/table header extends beyond the metadata source.");
 
         uint tableType = U32BE(data, checked((int)tableStart));
@@ -121,7 +123,7 @@ public sealed class TtGamesDatHeaderInspector
         // Every documented CC4 physical record occupies 16 bytes. The fields
         // vary by table type, but the record width does not.
         ulong tableBytes = checked((ulong)tableFiles * 16UL);
-        if (tableBytes > (ulong)data.Length - tableStart - 8)
+        if (tableBytes > (ulong)metadataEnd - tableStart - 8)
             throw new InvalidDataException("CC4 physical file table is truncated or exceeds the metadata source.");
 
         string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. File table bounds verified; payload records are not extracted or validated.";
@@ -131,7 +133,7 @@ public sealed class TtGamesDatHeaderInspector
             files, names, namesSize, assessment, warnings);
     }
 
-    private static TtGamesDatHeaderReport InspectLegacy(string source, byte[] data, long start, bool separate)
+    private static TtGamesDatHeaderReport InspectLegacy(string source, byte[] data, long start, long metadataEnd, bool separate)
     {
         int offset = checked((int)start);
         uint rawType = U32LE(data, offset);
@@ -141,11 +143,11 @@ public sealed class TtGamesDatHeaderInspector
             throw new InvalidDataException("Legacy DAT file count exceeds the two-million-entry inspection limit.");
         ulong tableStart = (ulong)start + 8;
         ulong tableBytes = checked((ulong)files * 16UL);
-        if (tableStart > (ulong)data.Length || tableBytes > (ulong)data.Length - tableStart)
+        if (tableStart > (ulong)metadataEnd || tableBytes > (ulong)metadataEnd - tableStart)
             throw new InvalidDataException("Legacy DAT file table is truncated or exceeds the metadata source.");
 
         ulong nameInfo = tableStart + tableBytes;
-        if (nameInfo + 4 > (ulong)data.Length)
+        if (nameInfo + 4 > (ulong)metadataEnd)
             return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, start, data.Length - start,
                 files, 0, 0, $"Legacy 16-byte file table bounds verified ({files:N0} entries); name table is absent or outside this metadata source.",
                 new[] { "Legacy table field variants are title/version dependent; file names and payloads are not parsed." });
@@ -156,7 +158,7 @@ public sealed class TtGamesDatHeaderInspector
         int nameRecordSize = type <= -5 ? 12 : 8;
         ulong namesStart = nameInfo + 4;
         ulong namesBytes = checked((ulong)names * (uint)nameRecordSize);
-        if (namesBytes > (ulong)data.Length - namesStart)
+        if (namesBytes > (ulong)metadataEnd - namesStart)
             throw new InvalidDataException("Legacy DAT name table is truncated or exceeds the metadata source.");
 
         return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, start, data.Length - start,
