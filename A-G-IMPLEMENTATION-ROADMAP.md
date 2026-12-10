@@ -45,3 +45,12 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - Corrected CC4 physical file-table sizing to 16 bytes per record across the documented table variants. Added a one-record synthetic fixture.
 - Embedded DAT metadata parsing is now constrained to the declared metadata region; a fixture verifies the inspector cannot consume trailing archive bytes as table data.
 - The parser remains metadata-only. It does not read archive payloads, decompress them, reconstruct names, or establish that a given PS4 title uses this exact layout.
+
+
+### CC4 record-level inspection (latest increment)
+
+- The read-only inspector now walks each bounded 16-byte CC4 physical file record.
+- It interprets the documented version/type-dependent offset and size fields, counts records that appear packed, and checks each stored payload range against the companion DAT file length.
+- Out-of-range payload references are surfaced as warnings. No payload bytes are read, extracted, decrypted or decompressed.
+- Synthetic regression fixtures cover a packed record with an out-of-range payload.
+- This is still a community-derived structural interpretation. Additional authorized samples from the specific target title/build are required before treating these fields as universally valid.
