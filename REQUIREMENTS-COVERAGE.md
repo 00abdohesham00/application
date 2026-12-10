@@ -68,3 +68,6 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Main-window dependency-closed package action | Extended in source; CI pending | Select multiple OBJ files, choose a separate output folder, prepare dependencies, generate manifest and verify before success is reported. |
 | Package manifest verification | Extended in source; CI pending | Checks schema, safe relative paths, duplicate entries, missing and unexpected files, byte sizes and SHA-256 hashes; bounded by 100,000 files and 4 GiB. |
 | Tamper and unexpected-file detection | Regression tests added; CI pending | Tests cover an unchanged package, changed file content and an extra file absent from the manifest. |
+
+
+| Multi-format 3D texture preview | Implemented in source; latest correction pending CI | Main model preview accepts PPM, PNG, BMP, JPEG and TIFF through bounded raster decoding; latest Windows compile issue from stale PPM-only summary fields has been corrected and awaits CI confirmation. |
