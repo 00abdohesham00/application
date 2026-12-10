@@ -709,6 +709,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (IOException) { existingOutputBlocked = true; }
     Check("Mesh repair never overwrites an existing destination",
         existingOutputBlocked && File.ReadAllText(existingRepairOutput) == "keep existing output");
+
+    string cancelledRepairOutput = Path.Combine(temp, "MeshRepair", "cancelled-output.obj");
+    using (var cancelledRepairToken = new CancellationTokenSource())
+    {
+        cancelledRepairToken.Cancel();
+        bool repairCancelled = false;
+        try
+        {
+            new MeshRepairOptimizationService().Repair(
+                repairObj, cancelledRepairOutput, new MeshRepairOptions(), cancelledRepairToken.Token);
+        }
+        catch (OperationCanceledException) { repairCancelled = true; }
+        Check("Cancelled mesh repair does not create a partial destination",
+            repairCancelled && !File.Exists(cancelledRepairOutput) &&
+            !Directory.GetFiles(Path.GetDirectoryName(cancelledRepairOutput)!, "*.tmp").Any());
+    }
     string negativeRepairSource = Path.Combine(project, "Models", "repair-negative.obj");
     File.WriteAllText(negativeRepairSource, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\nv 50 50 50\n");
     string negativeRepairOutput = Path.Combine(temp, "MeshRepair", "repair-negative-output.obj");
