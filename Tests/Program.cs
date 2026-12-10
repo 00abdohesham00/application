@@ -288,8 +288,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("OBJ triangulation and dependency copying", prep.Success && prep.TrianglesWritten == 2 && prep.InvalidFaces == 0 && prep.DependenciesCopied >= 2 && File.Exists(prep.Output));
 
     string indexedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny.psmb");
+    // Keep the reference document in the source coordinate system. The following
+    // coordinate-conversion tests compare transformed exports against this baseline.
     IndexedMeshExportResult indexedExport = new IndexedMeshBufferExporter().Export(
-        obj, indexedMeshPath, new MeshCoordinateTransform(Scale: 2, FlipX: true));
+        obj, indexedMeshPath);
     bool indexedHeaderValid = false;
     bool indexedCountsValid = false;
     bool indexedPayloadValid = false;
