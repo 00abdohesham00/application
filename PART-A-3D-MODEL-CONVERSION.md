@@ -12,7 +12,7 @@ The Part A development branch adds an indexed mesh-buffer exporter and a strict 
 - Triangle winding correction when the coordinate transform changes handedness.
 - Output safety checks and same-directory temporary-file publication so a failed export does not leave a partial final file.
 
-The reader validates the magic/version, reserved flags, submesh and buffer limits, finite vertex values, 16-bit index ranges, triangle alignment, truncation, and unexpected trailing bytes. It returns typed material-separated submeshes for later conversion stages.
+The reader validates the magic/version, rejects empty containers, reserved flags, submesh and buffer limits, finite vertex values, 16-bit index ranges, triangle alignment, truncation, and unexpected trailing bytes. It returns typed material-separated submeshes for later conversion stages.
 
 ## Important limitation
 
