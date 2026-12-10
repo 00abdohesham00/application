@@ -245,5 +245,6 @@ These are implementation estimates, not measured percentages of a playable port.
 - BC2 expands its explicit 4-bit alpha channel; BC3 expands its interpolated alpha endpoints and 3-bit indices. Both decode the RGB565 color block and clip partial 4×4 edge blocks.
 - The selected-texture preview now uses the BC1 decoder for BC1 and the new BC2/BC3 decoder for BC2/BC3 single 2D surfaces.
 - Synthetic regression fixtures cover BC2 alpha/color decoding, BC3 interpolated alpha/color decoding and rejection of unsupported cube-map subresources.
+- **Verified baseline:** Windows .NET 10 WPF build succeeded and **263 regression checks passed, 0 failed** at commit `e9d1e28d` (Actions run [48643727854](https://github.com/00abdohesham00/application/actions/runs/48643727854)). This run includes BC2/BC3 decoding and cube-map rejection tests; subsequent alpha-index fixture additions and final UI tooltip/docs commits are awaiting their own CI run.
 - **Limitations:** these are conventional DDS decoders only. Premultiplied-alpha DXT2/DXT4 data is not unpremultiplied. No Xenos tiling, endian conversion, packed mip, cube-face/array handling, GPU-native texture construction or PS4-native texture extraction is implemented.
 - Windows CI for the decoder and UI follow-up is running; see the linked Actions workflows before treating the latest BC2/BC3 increment as verified.
