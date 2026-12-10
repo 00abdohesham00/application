@@ -12,6 +12,8 @@ public sealed class IndexedMeshBufferExporter
 {
     private static readonly byte[] Magic = "PSMB"u8.ToArray();
     private const ushort FormatVersion = 1;
+    private const int MaxIndicesPerSubmesh = 30_000_000;
+    private const long MaxOutputFileLength = 512L * 1024 * 1024;
 
     private sealed record ExportSubmesh(
         string MaterialName,
@@ -45,7 +47,7 @@ public sealed class IndexedMeshBufferExporter
         options.Validate();
 
         ObjMeshData model = new ObjMeshLoader().Load(source);
-        List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh);
+        List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh, options.MaxIndicesPerSubmesh);
         string? directory = Path.GetDirectoryName(destination);
         if (string.IsNullOrEmpty(directory))
             throw new InvalidOperationException("The output directory could not be determined.");
@@ -107,6 +109,8 @@ public sealed class IndexedMeshBufferExporter
 
                     totalVertices = checked(totalVertices + part.Positions.Count);
                     totalIndices = checked(totalIndices + part.Indices.Count);
+                    if (stream.Position > MaxOutputFileLength)
+                        throw new InvalidDataException("The PSMB output exceeds the reader's 512 MiB file-size limit.");
                 }
 
                 writer.Flush();
@@ -133,7 +137,8 @@ public sealed class IndexedMeshBufferExporter
 
     private static List<ExportSubmesh> Partition(
         IReadOnlyList<ObjMeshPart> sourceParts,
-        int maxVerticesPerSubmesh)
+        int maxVerticesPerSubmesh,
+        int maxIndicesPerSubmesh)
     {
         var result = new List<ExportSubmesh>();
 
@@ -192,7 +197,8 @@ public sealed class IndexedMeshBufferExporter
                     (c == a || c == b || remap.ContainsKey(c) ? 0 : 1);
 
                 if (indices.Count > 0 &&
-                    positions.Count + additionalVertices > maxVerticesPerSubmesh)
+                    (positions.Count + additionalVertices > maxVerticesPerSubmesh ||
+                     indices.Count > maxIndicesPerSubmesh - 3))
                 {
                     Flush();
                 }
@@ -236,7 +242,8 @@ public sealed class IndexedMeshBufferExporter
 }
 
 public sealed record IndexedMeshExportOptions(
-    int MaxVerticesPerSubmesh = ushort.MaxValue)
+    int MaxVerticesPerSubmesh = ushort.MaxValue,
+    int MaxIndicesPerSubmesh = 30_000_000)
 {
     internal void Validate()
     {
@@ -244,6 +251,11 @@ public sealed record IndexedMeshExportOptions(
             throw new ArgumentOutOfRangeException(
                 nameof(MaxVerticesPerSubmesh),
                 "A 16-bit indexed submesh must contain between 3 and 65,535 vertices.");
+
+        if (MaxIndicesPerSubmesh is < 3 or > 30_000_000 || MaxIndicesPerSubmesh % 3 != 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(MaxIndicesPerSubmesh),
+                "A PSMB v1 submesh must contain between 3 and 30,000,000 indices, in complete triangles.");
     }
 }
 
