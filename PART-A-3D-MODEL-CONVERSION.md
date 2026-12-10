@@ -2,7 +2,7 @@
 
 ## Current intermediate mesh pipeline
 
-The OBJ loader reads geometry into material-separated mesh parts, resolves positive and negative OBJ indices, and uses projected ear-clipping triangulation for concave polygon faces while preserving clockwise/counter-clockwise winding. Polygons that cannot be triangulated safely are skipped with a warning. The triangulator uses scale-aware tolerances and rejects consecutive duplicate corners and self-intersecting polygon boundaries rather than generating overlapping or unreliable triangles. Supplied UVs and normals are preserved, and missing normals/UVs are generated for preview and preparation. Generated normals are normalized with a scale-safe calculation, and generated box-projection UVs use the actual non-zero coordinate range instead of treating small models as zero-sized. The importer rejects OBJ files larger than 512 MiB and skips individual lines longer than 8 MiB with a warning, limiting resource use when parsing malformed or hostile inputs.
+The OBJ loader reads geometry into material-separated mesh parts, resolves positive and negative OBJ indices, and uses projected ear-clipping triangulation for concave polygon faces while preserving clockwise/counter-clockwise winding. Polygons that cannot be triangulated safely are skipped with a warning. The triangulator uses scale-aware tolerances and rejects consecutive duplicate corners and self-intersecting polygon boundaries rather than generating overlapping or unreliable triangles. Supplied UVs and normals are preserved, and missing normals/UVs are generated for preview and preparation. Generated normals are normalized with a scale-safe calculation, and generated box-projection UVs use the actual non-zero coordinate range instead of treating small models as zero-sized. The importer rejects OBJ files larger than 512 MiB, files with more than four million lines, and skips individual lines longer than 8 MiB with a warning, limiting resource use when parsing malformed or hostile inputs.
 
 The Part A development branch adds an indexed mesh-buffer exporter and a strict PSMB v1 reader. The exporter writes a versioned `PSMB` intermediate binary container with:
 - One submesh record per material part.
@@ -10,7 +10,7 @@ The Part A development branch adds an indexed mesh-buffer exporter and a strict 
 - Configurable submesh partitioning so every exported part fits an unsigned 16-bit index buffer (default maximum: 65,535 vertices). Oversized source material meshes are split on triangle boundaries, with a local vertex remap and copied position/normal/UV attributes.
 - Optional uniform scale and axis reflections.
 - Triangle winding correction when the coordinate transform changes handedness.
-- Output safety checks and temporary-file replacement so a failed export does not leave a partial final file.
+- Output safety checks and same-directory temporary-file publication so a failed export does not leave a partial final file.
 
 The reader validates the magic/version, reserved flags, submesh and buffer limits, finite vertex values, 16-bit index ranges, triangle alignment, truncation, and unexpected trailing bytes. It returns typed material-separated submeshes for later conversion stages.
 
@@ -36,7 +36,7 @@ Each submesh:
 5. 1 byte: flags (currently zero).
 6. 2 bytes: reserved.
 7. Vertex records: 8 float32 values (position XYZ, normal XYZ, UV).
-8. Index array: unsigned 16-bit or unsigned 32-bit values, according to the index-size field.
+8. Index array: unsigned 16-bit values (version 1 requires index-size field 2).
 
 This format is versioned so it can be replaced or translated by a later Xbox 360-specific backend without confusing intermediate data with native game assets.
 
