@@ -2181,6 +2181,16 @@ public partial class MainWindow : Window
                         rgbaPixels = decoded.RgbaPixels;
                         decodedFormat = decoded.SourceFormat;
                     }
+                    else if (dds.PixelFormat.Contains("BC4", StringComparison.OrdinalIgnoreCase) ||
+                             dds.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase))
+                    {
+                        DdsBc45DecodedTexture decoded =
+                            await Task.Run(() => new DdsBc45Decoder().DecodeTopMip(fullPath));
+                        decodedWidth = decoded.Width;
+                        decodedHeight = decoded.Height;
+                        rgbaPixels = decoded.RgbaPixels;
+                        decodedFormat = decoded.SourceFormat;
+                    }
                     else
                     {
                         rgbaPixels = Array.Empty<byte>();
