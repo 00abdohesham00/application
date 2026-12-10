@@ -93,3 +93,7 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/MainWindow.xaml.cs` — corrected the multi-format preview details to use the decoded bitmap dimensions rather than the removed PPM-only inspection report.
 - CI for the corrected preview is pending.
+
+
+- Modified `PortingStudio/MainWindow.xaml.cs` — added post-package compatibility analysis and included JSON/HTML validation reports in the package before manifest generation and integrity verification.
+- Windows .NET 10 CI verified at `28933da6`: WPF Release build passed with 0 warnings; 165 regression checks passed.
