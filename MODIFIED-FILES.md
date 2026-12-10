@@ -206,3 +206,9 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — add weighted-versus-Cartesian zero-length edge regression coverage.
 
 - Modified `Tests/Program.cs` — add homogeneous-coordinate duplicate-position regression coverage for mesh quality analysis.
+
+
+## OBJ material map-option validation — 11 December 2026
+
+- Modified `PortingStudio/Services/ObjMaterialLoader.cs` — reject unsupported map switches rather than silently consuming one following token.
+- Modified `Tests/Program.cs` — add negative unknown-switch and positive supported-switch/quoted-path tests.
