@@ -14,6 +14,7 @@ public sealed class MeshQualityAnalyzer
     private const int MaximumVertices = 2_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 100_000;
+    private const int MaximumTotalFaceCorners = 1_000_000;
     private const double DuplicatePositionTolerance = 0.000001;
     private const double DegenerateAngularCrossSquaredThreshold = 1e-24;
 
@@ -38,6 +39,7 @@ public sealed class MeshQualityAnalyzer
 
         int duplicateVertices = 0;
         int invalidFaces = 0;
+        int totalFaceCorners = 0;
         int lineNumber = 0;
 
         foreach (string rawLine in File.ReadLines(fullPath))
@@ -150,6 +152,9 @@ public sealed class MeshQualityAnalyzer
                     invalidFaces++;
                     continue;
                 }
+                if (cornerCount > MaximumTotalFaceCorners - totalFaceCorners)
+                    throw new InvalidDataException($"OBJ exceeds the {MaximumTotalFaceCorners:N0}-corner aggregate topology-analysis limit.");
+                totalFaceCorners += cornerCount;
 
                 var indices = new int[cornerCount];
                 bool valid = true;
