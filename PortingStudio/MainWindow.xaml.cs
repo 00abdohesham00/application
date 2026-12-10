@@ -2049,7 +2049,7 @@ public partial class MainWindow : Window
                 $"{meshConversion.TotalSubmeshes:N0} submeshes, {meshConversion.TotalVertices:N0} vertices, {meshConversion.TotalTriangles:N0} triangles. " +
                 $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
                 $"shader features identified: {shaderAnalysis.Features.Count}; unresolved material findings: {shaderAnalysis.BlockingUnknowns.Count}; " +
-                $"material warnings: {materialWarnings.Count}. "
+                $"material warnings: {materialWarnings.Count}. " +
                 $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes; verified {verification.VerifiedFileCount} files. " +
                 $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
