@@ -74,3 +74,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 
 | Prepared-package validation evidence | Implemented in source; Windows CI build/test passed | Main-window workflow scans and analyzes the completed package, emits JSON/HTML validation reports, includes them in the manifest, then verifies all package files by SHA-256. CI at `28933da6`: 165 passed, 0 failed. |
+
+
+| MTL PBR dependency validation | Verified in Windows CI | Compatibility analysis recognizes optical/PBR fields and validates map_Ns, map_Pr and map_Pm texture dependencies consistently with the material exporter. Regression suite: 166 passed, 0 failed at f948b169. |
+| Package preparation evidence | Implemented and verified | Prepared output includes JSON/HTML compatibility reports and a preparation-warning log; the SHA-256 manifest includes and verifies these files. |
