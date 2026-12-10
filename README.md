@@ -9,7 +9,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `PortingStudio/MeshRepairWindow.xaml` — UI for mesh repair/optimization.
 - `PortingStudio/Services/MtlMaterialConversionService.cs` — engine-neutral MTL-to-JSON material manifest conversion.
 - `PortingStudio/Services/PreparedPackageManifestService.cs` — deterministic file inventory and SHA-256 package manifest.
-- `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — integrated multi-model preparation with dependency closure, shared-dependency deduplication, transactional staging and no-overwrite output.
+- `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — integrated multi-model preparation with dependency closure, shared-dependency deduplication, transactional staging, no-overwrite output and bounded package size/complexity.
 - `Tests/` — custom console regression runner; execute it directly with `dotnet run`, not `dotnet test` alone.
 - `DemoAssets/PortingStudioDemoGame/` — supplied small OBJ/MTL/PPM test project.
 - `REQUIREMENTS-COVERAGE.md` — comparison against the original development assignment/SRS.

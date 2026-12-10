@@ -47,3 +47,12 @@ All other application source files and demo assets from the supplied Advanced ar
 - Updated `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, and `REQUIREMENTS-COVERAGE.md` with implementation and verified 151-check CI status.
 
 - Extended `PortingStudio/Services/MtlMaterialConversionService.cs` and `Tests/Program.cs` to preserve and verify Wavefront `Ni`, `Tf` and `sharpness` properties.
+
+
+## Part A hardening — PBR materials and bounded packages
+
+- Modified `PortingStudio/Services/MtlMaterialConversionService.cs` — added PBR roughness/metallic values and PBR texture-map references.
+- Modified `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — bounded model count, unique file count, aggregate bytes, triangle count and warnings.
+- Modified `Tests/Program.cs` — PBR material/map coverage and package model-count limit regression.
+- Updated `README.md`, `PART-A-3D-MODEL-CONVERSION.md`, `CHANGELOG.md`, `BUILD-STATUS.md` and `REQUIREMENTS-COVERAGE.md`.
+- Windows .NET 10 CI verified: Release build passed; 153 regression checks passed, 0 failed at `236d8bb4`.

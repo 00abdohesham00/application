@@ -55,3 +55,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added Wavefront `Ni` optical density, `Tf` transmission-filter color and `sharpness` preservation to the engine-neutral material manifest.
 - Added a regression assertion covering all three properties.
 - Latest Windows .NET 10 CI: WPF Release build passed; **151 regression checks passed, 0 failed**, including the supplied demo project.
+
+
+## PBR material fields and package safety limits — 10 December 2026
+
+- MTL conversion now preserves the common PBR extension properties `Pr` (roughness) and `Pm` (metallic), clamped to normalized 0–1 values, and recognizes `map_Pr`, `map_Pm`, `map_ORM` and `map_RMA` texture references.
+- Regression coverage verifies roughness, metallic and PBR texture-map references.
+- Prepared multi-model package building now caps selected models (256), unique files (100,000), aggregate staged data (4 GiB), aggregate triangles (20 million) and retained warnings (10,000).
+- Regression coverage verifies the model-count guard rejects oversized selections before creating output.
+- Windows .NET 10 CI: WPF Release build passed; **153 regression checks passed, 0 failed** at `236d8bb4`.

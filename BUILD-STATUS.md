@@ -4,8 +4,8 @@
 
 - Target: Windows runner, .NET 10 SDK.
 - WPF Release build: **passed**.
-- Regression harness with the supplied demo project: **151 passed, 0 failed**.
-- Verified code commit: `c29d7bed0ac9b9a1528fcde2cfe12dce69ccee24`.
+- Regression harness with the supplied demo project: **153 passed, 0 failed**.
+- Verified code commit: `236d8bb494314db0fd28172149fc15539b142271`.
 - CI runs the custom fixtures and `DemoAssets/PortingStudioDemoGame`, covering the supplied OBJ/MTL/PPM sample assets as well as synthetic edge cases.
 - CI compilation and regression tests do not replace a local UI walkthrough or testing against the user's own game assets.
 
@@ -15,9 +15,10 @@
 - Invalid, self-intersecting, duplicate-corner and degenerate polygons are rejected with warnings/comments rather than emitted as guessed geometry.
 - OBJ preparation enforces bounded file, line, declaration, polygon, material-library, warning, dependency and aggregate-triangle limits.
 - MTL texture resolution is constrained to the selected project root. The material-manifest converter rejects traversal outside that root, rejects reparse points along source/texture paths, bounds input size/lines/materials/warnings, and supports legitimate references such as `../Textures/tiny.ppm`.
-- MTL material manifests now preserve optical density (`Ni`), transmission filter (`Tf`) and sharpness in addition to the previously supported common material fields.
+- MTL material manifests now preserve optical density (`Ni`), transmission filter (`Tf`), sharpness, and common PBR roughness (`Pr`) and metallic (`Pm`) factors, including texture-map references such as `map_Pr` and `map_Pm`.
+- Prepared multi-model packages now enforce limits of 256 selected models, 100,000 unique files, 4 GiB total staged data, 20 million aggregate triangles and 10,000 retained warnings.
 - PSMB export enforces the reader's material-name, 16-bit vertex, per-submesh index, submesh-count and 512 MiB container limits.
-- Regression coverage includes positive and negative texture-path cases and the additional MTL material properties.
+- Regression coverage includes positive and negative texture-path cases, PBR material properties, and package model-count limits.
 
 ## Run locally on Windows
 
