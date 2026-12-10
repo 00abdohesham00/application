@@ -1551,7 +1551,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (NotSupportedException) { dx10VolumeRejected = true; }
     Check("DDS inspector explicitly rejects unsupported DX10 3D texture dimensions", dx10VolumeRejected);
 
+    byte[] invalidOneDimensionalTexture = dx10Array.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidOneDimensionalTexture.AsSpan(132, 4), 2);
+    string invalidOneDimensionalPath = Path.Combine(project, "Textures", "invalid-one-dimensional.dds");
+    File.WriteAllBytes(invalidOneDimensionalPath, invalidOneDimensionalTexture);
+    bool invalidOneDimensionalRejected = false;
+    try { new DdsTextureInspector().Inspect(invalidOneDimensionalPath); }
+    catch (InvalidDataException) { invalidOneDimensionalRejected = true; }
+    Check("DDS DX10 inspector rejects 1D textures with a non-unit height", invalidOneDimensionalRejected);
+
     byte[] invalidCubeDimension = dx10Array.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidCubeDimension.AsSpan(12, 4), 1);
     BinaryPrimitives.WriteUInt32LittleEndian(invalidCubeDimension.AsSpan(132, 4), 2);
     BinaryPrimitives.WriteUInt32LittleEndian(invalidCubeDimension.AsSpan(136, 4), 4);
     string invalidCubePath = Path.Combine(project, "Textures", "invalid-cube-dimension.dds");
