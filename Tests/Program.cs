@@ -1366,8 +1366,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string haloMtl = Path.Combine(project, "Models", "material-halo.mtl");
     File.WriteAllText(haloMtl,
-        "newmtl Halo\\n" +
-        "d -halo 0.35\\n");
+        "newmtl Halo\n" +
+        "d -halo 0.35\n");
     MaterialConversionResult haloConversion = new MtlMaterialConversionService().Convert(
         haloMtl, Path.Combine(project, "material-halo.json"), project);
     MaterialShaderAnalysisReport haloAnalysis = new MaterialShaderFeatureAnalyzer().Analyze(
