@@ -29,7 +29,8 @@ public sealed class ObjMaterialLoader
     private const int MaxMaterials = 100_000;
 
     public Dictionary<string, ObjMaterialDefinition> Load(
-        IEnumerable<string> materialLibraryPaths)
+        IEnumerable<string> materialLibraryPaths,
+        string? allowedRootDirectory = null)
     {
         var materials = new Dictionary<string, ObjMaterialDefinition>(
             StringComparer.OrdinalIgnoreCase);
@@ -46,7 +47,7 @@ public sealed class ObjMaterialLoader
 
             try
             {
-                LoadLibrary(libraryPath, materials);
+                LoadLibrary(libraryPath, materials, allowedRootDirectory);
             }
             catch (IOException)
             {
@@ -71,7 +72,8 @@ public sealed class ObjMaterialLoader
 
     private static void LoadLibrary(
         string libraryPath,
-        Dictionary<string, ObjMaterialDefinition> materials)
+        Dictionary<string, ObjMaterialDefinition> materials,
+        string? allowedRootDirectory)
     {
         string fullLibraryPath = Path.GetFullPath(libraryPath);
 
@@ -228,7 +230,8 @@ public sealed class ObjMaterialLoader
 
                     string? texturePath = ResolveTexturePath(
                         libraryDirectory,
-                        textureName);
+                        textureName,
+                        allowedRootDirectory);
 
                     if (texturePath != null)
                     {
@@ -434,7 +437,8 @@ public sealed class ObjMaterialLoader
 
     private static string? ResolveTexturePath(
         string libraryDirectory,
-        string textureName)
+        string textureName,
+        string? allowedRootDirectory)
     {
         try
         {
@@ -447,7 +451,7 @@ public sealed class ObjMaterialLoader
 
             string fullPath = Path.GetFullPath(
                 Path.Combine(libraryDirectory, normalizedName));
-            string baseDirectory = Path.GetFullPath(libraryDirectory);
+            string baseDirectory = Path.GetFullPath(allowedRootDirectory ?? libraryDirectory);
             string relativePath = Path.GetRelativePath(baseDirectory, fullPath);
 
             if (Path.IsPathRooted(relativePath) ||
