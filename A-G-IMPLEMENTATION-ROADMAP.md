@@ -363,3 +363,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - Removed coordinate-based unioning from the topology analyzer's used-vertex accounting.
 - Vertices are now considered used only when their original OBJ position indices participate in accepted triangles; a separate, unreferenced vertex at identical coordinates remains isolated.
 - Added a regression fixture with one unused coincident vertex. Windows CI verification is pending.
+
+
+## OBJ topology scan line-length safety — 10 December 2026
+
+- Both source scans in mesh topology analysis now skip lines exceeding the same 8 MiB line limit used by the production OBJ loader.
+- Added a synthetic oversized-line OBJ fixture to ensure valid geometry on other lines is still analyzed without tokenizing the oversized record. Windows CI verification is pending.
