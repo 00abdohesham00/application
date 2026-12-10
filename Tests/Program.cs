@@ -1310,7 +1310,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         TtGamesGameAnalyzer.BuildSummary(ttReport).Contains("does not parse/decrypt archives", StringComparison.Ordinal));
 
     byte[] cc4Header = new byte[60];
-    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(0, 4), 44);
+    BinaryPrimitives.WriteUInt32BigEndian(cc4Header.AsSpan(0, 4), 60);
     ".CC4"u8.CopyTo(cc4Header.AsSpan(4, 4));
     "0TAD"u8.CopyTo(cc4Header.AsSpan(8, 4));
     BinaryPrimitives.WriteInt32BigEndian(cc4Header.AsSpan(12, 4), -8);
