@@ -322,7 +322,7 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Tightened the bounded PKG header inspector so a non-empty entry table must begin after the fixed 0x5A0-byte header.
 - A table offset inside the header is now reported as an overlap warning and is never parsed as entry records; zero-entry minimal headers remain valid.
-- Added a synthetic malformed-PKG regression fixture. This is structural validation only and does not read or unlock encrypted PFS content. Windows CI verification is pending.
+- Added a synthetic malformed-PKG regression fixture. This is structural validation only and does not read or unlock encrypted PFS content. Windows .NET 10 CI passed at commit `b86d84b4`: WPF Release build succeeded and **301 regression checks passed, 0 failed** (run [48653781899](https://github.com/00abdohesham00/application/actions/runs/48653781899)).
 
 
 ## Mesh connected-component diagnostics — 10 December 2026
@@ -342,33 +342,33 @@ These are implementation estimates, not measured percentages of a playable port.
 ## Alpha-map-only material transparency accounting — 10 December 2026
 
 - Material shader feature analysis now counts a material with a `map_d` alpha/dissolve texture as a transparency user even when scalar opacity is 1.0.
-- Added a synthetic cutout-material regression fixture so summary counts match the alpha-test feature inventory. Windows CI verification is pending.
+- Added a synthetic cutout-material regression fixture so summary counts match the alpha-test feature inventory. Windows .NET 10 CI passed at commit `2bfd1854`: WPF Release build succeeded and **304 regression checks passed, 0 failed** (run [48654522985](https://github.com/00abdohesham00/application/actions/runs/48654522985)).
 
 
 ## PBR-map-only material summary accounting — 10 December 2026
 
 - Material shader analysis now counts materials using `map_Pr`, `map_Pm`, `map_ORM` or `map_RMA` as PBR users even when no scalar Pr/Pm value is present.
-- Added a synthetic ORM-only material fixture. This improves feature inventory counts only; it does not implement a PBR-to-legacy shader conversion. Windows CI verification is pending.
+- Added a synthetic ORM-only material fixture. This improves feature inventory counts only; it does not implement a PBR-to-legacy shader conversion. Windows .NET 10 CI passed at commit `2bfd1854`: WPF Release build succeeded and **304 regression checks passed, 0 failed** (run [48654522985](https://github.com/00abdohesham00/application/actions/runs/48654522985)).
 
 
 ## Texture-only material feature detection — 10 December 2026
 
 - Corrected material summaries so `map_d` alpha maps and `map_Pr`/`map_Pm`/`map_ORM`/`map_RMA` PBR maps are counted even without scalar material properties.
 - Corrected the diffuse feature inventory to recognize `map_Kd` when no explicit `Kd` color is present.
-- Added alpha-only, ORM-only and diffuse-only material fixtures. These are feature-inventory corrections, not shader compilation or rendering support. Windows CI verification is pending.
+- Added alpha-only, ORM-only and diffuse-only material fixtures. These are feature-inventory corrections, not shader compilation or rendering support. Windows .NET 10 CI passed at commit `2bfd1854`: WPF Release build succeeded and **304 regression checks passed, 0 failed** (run [48654522985](https://github.com/00abdohesham00/application/actions/runs/48654522985)).
 
 
 ## Isolated coincident-vertex diagnostic correction — 10 December 2026
 
 - Removed coordinate-based unioning from the topology analyzer's used-vertex accounting.
 - Vertices are now considered used only when their original OBJ position indices participate in accepted triangles; a separate, unreferenced vertex at identical coordinates remains isolated.
-- Added a regression fixture with one unused coincident vertex. Windows CI verification is pending.
+- Added a regression fixture with one unused coincident vertex. Windows .NET 10 CI passed at commit `48f1b33e`: WPF Release build succeeded and **305 regression checks passed, 0 failed** (run [48654773606](https://github.com/00abdohesham00/application/actions/runs/48654773606)).
 
 
 ## OBJ topology scan line-length safety — 10 December 2026
 
 - Both source scans in mesh topology analysis now skip lines exceeding the same 8 MiB line limit used by the production OBJ loader.
-- Added a synthetic oversized-line OBJ fixture to ensure valid geometry on other lines is still analyzed without tokenizing the oversized record. Windows CI verification is pending.
+- Added a synthetic oversized-line OBJ fixture to ensure valid geometry on other lines is still analyzed without tokenizing the oversized record. Windows .NET 10 CI passed at commit `8707faeb`: WPF Release build succeeded and **306 regression checks passed, 0 failed** (run [48655096097](https://github.com/00abdohesham00/application/actions/runs/48655096097)).
 
 
 ## PARAM.SFO strict text decoding — 10 December 2026
@@ -380,7 +380,7 @@ These are implementation estimates, not measured percentages of a playable port.
 ## PARAM.SFO duplicate-key regression coverage — 10 December 2026
 
 - Added a synthetic duplicate-key SFO fixture to lock in the parser's existing behavior: it warns when a key repeats and `GetValue` deterministically returns the first occurrence.
-- This is regression coverage only; it does not change SFO parsing behavior. Windows CI verification is pending.
+- This is regression coverage only; it does not change SFO parsing behavior. Windows .NET 10 CI passed at commit `319ba966`: WPF Release build succeeded and **308 regression checks passed, 0 failed** (run [48655465996](https://github.com/00abdohesham00/application/actions/runs/48655465996)).
 
 
 ## PARAM.SFO key and duplicate handling coverage — 10 December 2026
@@ -394,7 +394,7 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - The OBJ loader now handles the Wavefront `v x y z w` form by dividing xyz by a finite non-zero homogeneous weight before mesh generation.
 - Extended vertex-color records with additional components retain their xyz coordinates rather than being misinterpreted as homogeneous coordinates.
-- Added a mixed homogeneous/vertex-color regression fixture. Windows CI verification is pending.
+- Added a mixed homogeneous/vertex-color regression fixture. Windows .NET 10 CI passed at commit `662535ef`: WPF Release build succeeded and **310 regression checks passed, 0 failed** (run [48656269213](https://github.com/00abdohesham00/application/actions/runs/48656269213)).
 
 
 ## Homogeneous OBJ repair consistency — 10 December 2026
