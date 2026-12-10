@@ -1333,8 +1333,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         cc4Report.Assessment.Contains("1 physical records inspected", StringComparison.OrdinalIgnoreCase));
 
     byte[] badPayloadHdr = hdrBytes.ToArray();
-    BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 48 + 4, 4), 128);
-    badPayloadHdr[4 + 48 + 12] = 1;
+    BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 44, 4), 128);
+    badPayloadHdr[4 + 44 + 12] = 1;
     string badPayloadHdrPath = Path.Combine(ttGameFixture, "BAD-PAYLOAD.hdr");
     File.WriteAllBytes(badPayloadHdrPath, badPayloadHdr);
     TtGamesDatHeaderReport badPayloadReport = new TtGamesDatHeaderInspector().Inspect(
