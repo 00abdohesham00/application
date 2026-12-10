@@ -1566,6 +1566,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games DAT inspector reads a small embedded metadata region from a large archive without loading the full DAT",
         largeEmbeddedReport.Format == "CC4/0TAD" && largeEmbeddedReport.HeaderOffset == 64);
 
+    string cmp2DatPath = Path.Combine(ttGameFixture, "CMP2-COMPRESSED.DAT");
+    File.WriteAllBytes(cmp2DatPath, "CMP2CMP2CMP2CMP2"u8.ToArray());
+    TtGamesDatHeaderReport cmp2Report = new TtGamesDatHeaderInspector().Inspect(cmp2DatPath);
+    Check("TT Games DAT inspector identifies whole-archive CMP2 compression without treating it as an index", 
+        cmp2Report.Format == "Unknown/unverified" && cmp2Report.Assessment.Contains("CMP2", StringComparison.Ordinal));
+
+    string oversizedMetadataDatPath = Path.Combine(ttGameFixture, "OVERSIZED-METADATA.DAT");
+    using (var oversizedMetadataStream = new FileStream(oversizedMetadataDatPath, FileMode.CreateNew, FileAccess.ReadWrite))
+    {
+        oversizedMetadataStream.SetLength(64L * 1024 * 1024 + 256);
+        byte[] pointer = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(pointer.AsSpan(0, 4), 128);
+        BinaryPrimitives.WriteUInt32LittleEndian(pointer.AsSpan(4, 4), 64 * 1024 * 1024 + 1);
+        oversizedMetadataStream.Position = 0;
+        oversizedMetadataStream.Write(pointer);
+    }
+    bool oversizedMetadataRejected = false;
+    try { new TtGamesDatHeaderInspector().Inspect(oversizedMetadataDatPath); }
+    catch (InvalidDataException) { oversizedMetadataRejected = true; }
+    Check("TT Games DAT inspector rejects embedded metadata above 64 MiB before allocating its buffer", oversizedMetadataRejected);
+
     byte[] shortDeclaredRegion = embeddedDat.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(shortDeclaredRegion.AsSpan(4, 4), 36);
     string shortDeclaredPath = Path.Combine(ttGameFixture, "SHORT-REGION.DAT");
