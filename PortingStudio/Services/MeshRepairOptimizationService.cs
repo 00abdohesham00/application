@@ -47,6 +47,7 @@ public sealed class MeshRepairOptimizationService
     private const int MaxTextureCoordinates = 2_000_000;
     private const int MaxNormals = 2_000_000;
     private const int MaxFaces = 2_000_000;
+    private const int MaxTriangles = 10_000_000;
     private const int MaxFaceVertices = 256;
 
     private sealed record FaceCorner(int V, string? Vt, string? Vn);
@@ -211,6 +212,9 @@ public sealed class MeshRepairOptimizationService
                     continue;
                 }
 
+                if (inputTriangles > MaxTriangles - faceTriangles.Count)
+                    throw new InvalidDataException(
+                        $"The OBJ exceeds the repair generated-triangle safety limit of {MaxTriangles:N0}.");
                 inputTriangles += faceTriangles.Count;
                 foreach (FaceCorner[] faceTriangle in faceTriangles)
                 {
@@ -222,6 +226,9 @@ public sealed class MeshRepairOptimizationService
             }
             else if (corners.Count == 3)
             {
+                if (inputTriangles >= MaxTriangles)
+                    throw new InvalidDataException(
+                        $"The OBJ exceeds the repair generated-triangle safety limit of {MaxTriangles:N0}.");
                 inputTriangles++;
                 FaceCorner[] remappedTriangle = corners
                     .Select(corner => corner with { V = remap[corner.V] })
