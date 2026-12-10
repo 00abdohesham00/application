@@ -2155,28 +2155,56 @@ public partial class MainWindow : Window
 
                 TexturePreviewImage.Source = null;
                 string previewStatus = "Preview unavailable for this DDS format.";
-                if (dds.IsBlockCompressed &&
-                    (dds.PixelFormat.Equals("BC1/DXT1", StringComparison.OrdinalIgnoreCase) ||
-                     dds.PixelFormat.Equals("DXGI BC1", StringComparison.OrdinalIgnoreCase)) &&
-                    dds.ArraySize == 1 && !dds.IsCubeMap && dds.ResourceDimension != "Texture3D")
+                if (dds.IsBlockCompressed && dds.ArraySize == 1 &&
+                    !dds.IsCubeMap && dds.ResourceDimension != "Texture3D")
                 {
-                    DdsDecodedTexture decoded =
-                        await Task.Run(() => new DdsBc1Decoder().DecodeTopMip(fullPath));
-                    byte[] bgra = new byte[decoded.RgbaPixels.Length];
-                    for (int i = 0; i < decoded.RgbaPixels.Length; i += 4)
+                    int decodedWidth = dds.Width;
+                    int decodedHeight = dds.Height;
+                    byte[] rgbaPixels;
+                    string decodedFormat;
+                    if (dds.PixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
                     {
-                        bgra[i] = decoded.RgbaPixels[i + 2];
-                        bgra[i + 1] = decoded.RgbaPixels[i + 1];
-                        bgra[i + 2] = decoded.RgbaPixels[i];
-                        bgra[i + 3] = decoded.RgbaPixels[i + 3];
+                        DdsDecodedTexture decoded =
+                            await Task.Run(() => new DdsBc1Decoder().DecodeTopMip(fullPath));
+                        decodedWidth = decoded.Width;
+                        decodedHeight = decoded.Height;
+                        rgbaPixels = decoded.RgbaPixels;
+                        decodedFormat = decoded.SourceFormat;
+                    }
+                    else if (dds.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) ||
+                             dds.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase))
+                    {
+                        DdsBc23DecodedTexture decoded =
+                            await Task.Run(() => new DdsBc23Decoder().DecodeTopMip(fullPath));
+                        decodedWidth = decoded.Width;
+                        decodedHeight = decoded.Height;
+                        rgbaPixels = decoded.RgbaPixels;
+                        decodedFormat = decoded.SourceFormat;
+                    }
+                    else
+                    {
+                        rgbaPixels = Array.Empty<byte>();
+                        decodedFormat = string.Empty;
                     }
 
-                    BitmapSource bitmap = BitmapSource.Create(
-                        decoded.Width, decoded.Height, 96, 96,
-                        PixelFormats.Bgra32, null, bgra, checked(decoded.Width * 4));
-                    bitmap.Freeze();
-                    TexturePreviewImage.Source = bitmap;
-                    previewStatus = "Top-mip BC1 preview decoded to RGBA and displayed. This is not an Xbox 360 Xenos texture conversion.";
+                    if (rgbaPixels.Length > 0)
+                    {
+                        byte[] bgra = new byte[rgbaPixels.Length];
+                        for (int i = 0; i < rgbaPixels.Length; i += 4)
+                        {
+                            bgra[i] = rgbaPixels[i + 2];
+                            bgra[i + 1] = rgbaPixels[i + 1];
+                            bgra[i + 2] = rgbaPixels[i];
+                            bgra[i + 3] = rgbaPixels[i + 3];
+                        }
+
+                        BitmapSource bitmap = BitmapSource.Create(
+                            decodedWidth, decodedHeight, 96, 96,
+                            PixelFormats.Bgra32, null, bgra, checked(decodedWidth * 4));
+                        bitmap.Freeze();
+                        TexturePreviewImage.Source = bitmap;
+                        previewStatus = $"Top-mip {decodedFormat} preview decoded and displayed. This is not an Xbox 360 Xenos texture conversion.";
+                    }
                 }
 
                 TexturePreviewPanel.Visibility = Visibility.Visible;
