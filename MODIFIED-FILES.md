@@ -137,3 +137,10 @@ All other application source files and demo assets from the supplied Advanced ar
 - Updated texture workspace guidance, Part B roadmap and README to include BC4/BC5 UNORM/SNORM.
 
 - Corrected Windows .NET 10 CI run 572 at `79c736a2`: WPF Release build succeeded with 0 warnings/errors; 276 regression checks passed, 0 failed (run [48646046413](https://github.com/00abdohesham00/application/actions/runs/48646046413)).
+
+## Legacy signed BC4S/BC5S texture support
+
+- Modified `PortingStudio/Services/DdsTextureInspector.cs` — recognize legacy `BC4S` and `BC5S` FourCC identifiers as BC4_SNORM and BC5_SNORM.
+- Modified `Tests/Program.cs` — add synthetic inspection, decode and validated PNG-export coverage for both legacy signed formats.
+- Updated `README.md` and `A-G-IMPLEMENTATION-ROADMAP.md` with format scope and limitations.
+- Windows CI verification is pending for this increment.
