@@ -414,4 +414,4 @@ These are implementation estimates, not measured percentages of a playable port.
 ## Homogeneous OBJ quality-analysis regression — 10 December 2026
 
 - Added coverage confirming the mesh-quality analyzer recognizes duplicate Cartesian positions when one OBJ vertex uses a homogeneous weight and another uses ordinary xyz coordinates.
-- This locks consistency between import, repair, topology and quality diagnostics. Windows CI verification is pending.
+- This locks consistency between import, repair, topology and quality diagnostics. Windows .NET 10 CI passed at commit `0e35d5fe`: WPF Release build succeeded and **313 regression checks passed, 0 failed** (run [48657555450](https://github.com/00abdohesham00/application/actions/runs/48657555450)).
