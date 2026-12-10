@@ -31,7 +31,7 @@
 - It invokes the dependency-closed package builder, preserving source-relative layout and collecting referenced MTL/texture files.
 - Shared byte-identical dependencies are deduplicated by SHA-256; conflicting same-path files stop the package operation.
 - Package generation requires a new or empty output folder outside the source project, stages outputs, preflights paths and rolls back files committed by a failed operation.
-- The workflow generates a package manifest and verifies it before reporting success.
+- The workflow structurally analyzes the package, writes JSON/HTML validation reports, generates a manifest that includes those reports, and verifies it before reporting success.
 
 ### Package manifest integrity
 - Added verification for schema, safe relative paths, duplicate entries, missing files, unexpected files, file sizes and SHA-256 hashes.
