@@ -58,6 +58,17 @@ try
     Check("OBJ material loader still resolves supported MTL map switches and quoted texture paths",
         objLoaderMapOptionMaterials.TryGetValue("SupportedSwitches", out ObjMaterialDefinition? supportedSwitch) &&
         supportedSwitch.DiffuseTexturePath == Path.Combine(project, "Textures", "tiny.ppm"));
+    string incompleteMapOptionsMtl = Path.Combine(project, "Models", "incomplete-map-options.mtl");
+    File.WriteAllText(incompleteMapOptionsMtl,
+        "newmtl MissingOffsetArguments\nmap_Kd -o \"../Textures/tiny.ppm\"\n" +
+        "newmtl MissingMinMaxArguments\nmap_Kd -mm 0.2 \"../Textures/tiny.ppm\"\n");
+    Dictionary<string, ObjMaterialDefinition> incompleteMapOptionMaterials =
+        new ObjMaterialLoader().Load(new[] { incompleteMapOptionsMtl }, project);
+    Check("OBJ material loader rejects map options with missing numeric arguments",
+        incompleteMapOptionMaterials.TryGetValue("MissingOffsetArguments", out ObjMaterialDefinition? missingOffset) &&
+        missingOffset.DiffuseTexturePath is null &&
+        incompleteMapOptionMaterials.TryGetValue("MissingMinMaxArguments", out ObjMaterialDefinition? missingMinMax) &&
+        missingMinMax.DiffuseTexturePath is null);
 
     string obj = Path.Combine(project, "Models", "tiny.obj");
     File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
