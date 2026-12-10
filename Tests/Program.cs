@@ -1102,7 +1102,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest, project);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
-    Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
+    Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm") && materialJson.Contains("\"Exists\": true"));
     string outsideTexture = Path.Combine(temp, "outside-project.ppm");
     File.WriteAllText(outsideTexture, "outside");
     string escapingMtl = Path.Combine(project, "Models", "escaping.mtl");
