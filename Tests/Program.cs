@@ -33,7 +33,7 @@ try
     string ppm = Path.Combine(project, "Textures", "tiny.ppm");
     File.WriteAllText(ppm, "P3\n2 2\n255\n255 0 0  0 255 0\n0 0 255  255 255 255\n");
     string mtl = Path.Combine(project, "Models", "tiny.mtl");
-    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nmap_Kd ../Textures/tiny.ppm\n");
+    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nNi 1.45\nTf 0.1 0.2 0.3\nsharpness 60\nmap_Kd ../Textures/tiny.ppm\n");
     string traversalProject = Path.Combine(temp, "TraversalProject");
     Directory.CreateDirectory(Path.Combine(traversalProject, "Models"));
     string traversalMtl = Path.Combine(traversalProject, "Models", "traversal.mtl");
