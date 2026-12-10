@@ -156,6 +156,19 @@ try
     try { new MeshQualityAnalyzer().Analyze(oversizedLineObj); }
     catch (InvalidDataException) { oversizedQualityLineRejected = true; }
     Check("Mesh quality analysis rejects lines above its 8 MiB safety limit", oversizedQualityLineRejected);
+
+    string excessiveTopologyObj = Path.Combine(project, "Models", "excessive-topology.obj");
+    using (var topologyWriter = new StreamWriter(excessiveTopologyObj))
+    {
+        for (int i = 0; i < 10; i++)
+            topologyWriter.WriteLine($"v {i} 0 0");
+        for (int i = 0; i < 100_001; i++)
+            topologyWriter.WriteLine("f 1 2 3 4 5 6 7 8 9 10");
+    }
+    bool excessiveTopologyRejected = false;
+    try { new MeshQualityAnalyzer().Analyze(excessiveTopologyObj); }
+    catch (InvalidDataException) { excessiveTopologyRejected = true; }
+    Check("Mesh quality analysis bounds aggregate face corners before allocating topology data", excessiveTopologyRejected);
     bool oversizedRepairFileRejected = false;
     try
     {
