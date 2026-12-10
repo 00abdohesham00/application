@@ -1541,6 +1541,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS inspector does not claim Xenos-native texture compatibility",
         ddsReport.CompatibilityAssessment.Contains("not validated", StringComparison.OrdinalIgnoreCase));
 
+    string truncatedPayloadPath = Path.Combine(project, "Textures", "truncated-payload.dds");
+    File.WriteAllBytes(truncatedPayloadPath, ddsBytes[..(128 + 8)]);
+    DdsTextureInspectionReport truncatedPayloadReport = new DdsTextureInspector().Inspect(truncatedPayloadPath);
+    Check("DDS inspector warns when a recognized compressed payload is shorter than its mip estimate",
+        truncatedPayloadReport.EstimatedPayloadBytes == 24 &&
+        truncatedPayloadReport.Warnings.Any(w => w.Contains("exceeds the remaining file data", StringComparison.OrdinalIgnoreCase)));
+
     byte[] legacyCubeDds = new byte[128 + 144];
     ddsBytes.AsSpan(0, 128).CopyTo(legacyCubeDds);
     BinaryPrimitives.WriteUInt32LittleEndian(legacyCubeDds.AsSpan(112, 4), 0x0000fe00);
