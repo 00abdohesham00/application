@@ -27,6 +27,7 @@ public sealed class AssetValidationResult
     public int? DuplicatePositionCount { get; init; }
     public int? DegenerateTriangleCount { get; init; }
     public int? InconsistentWindingEdgeCount { get; init; }
+    public int? NonManifoldEdgeCount { get; init; }
     public int? MissingUvReferences { get; init; }
     public int? InvalidUvReferences { get; init; }
     public int? MissingNormalReferences { get; init; }
@@ -63,6 +64,7 @@ public sealed class CompatibilityReport
     public int TotalDuplicatePositions { get; set; }
     public int TotalDegenerateTriangles { get; set; }
     public int TotalInconsistentWindingEdges { get; set; }
+    public int TotalNonManifoldEdges { get; set; }
     public int InvalidFaces { get; set; }
     public int PpmTextureCount { get; set; }
     public int UnsupportedTextureCount { get; set; }
