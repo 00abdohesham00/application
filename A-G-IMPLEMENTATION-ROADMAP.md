@@ -356,3 +356,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - Corrected material summaries so `map_d` alpha maps and `map_Pr`/`map_Pm`/`map_ORM`/`map_RMA` PBR maps are counted even without scalar material properties.
 - Corrected the diffuse feature inventory to recognize `map_Kd` when no explicit `Kd` color is present.
 - Added alpha-only, ORM-only and diffuse-only material fixtures. These are feature-inventory corrections, not shader compilation or rendering support. Windows CI verification is pending.
+
+
+## Isolated coincident-vertex diagnostic correction — 10 December 2026
+
+- Removed coordinate-based unioning from the topology analyzer's used-vertex accounting.
+- Vertices are now considered used only when their original OBJ position indices participate in accepted triangles; a separate, unreferenced vertex at identical coordinates remains isolated.
+- Added a regression fixture with one unused coincident vertex. Windows CI verification is pending.
