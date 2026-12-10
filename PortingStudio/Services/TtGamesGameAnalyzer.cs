@@ -44,7 +44,8 @@ public sealed class TtGamesGameAnalyzer
 {
     private const int MaximumFiles = 100_000;
     private const long MaximumTotalBytes = 2L * 1024 * 1024 * 1024 * 1024;
-    private const int MaximumDatCandidates = 256;\n    private const int DatHeaderPreviewBytes = 32;
+    private const int MaximumDatCandidates = 256;
+    private const int DatHeaderPreviewBytes = 32;
 
     private static readonly Dictionary<string, string> KnownExtensions =
         new(StringComparer.OrdinalIgnoreCase)
