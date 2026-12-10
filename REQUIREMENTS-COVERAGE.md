@@ -109,3 +109,10 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 - **D — Game/archive analysis:** CC4 physical record handling covers <= -13, -12/-11, and -10 layouts with bounded metadata/table reads and payload-range checks. The -12/-11 interpretation is based on public community parser research and still requires validation against authorized samples from the exact game build.
 - Windows .NET 10 CI run 48625400890 passed the WPF Release build and **212/212 regression checks**.
 - None of these results establishes a native Xbox 360 asset, executable, or playable port.
+
+
+## Latest A–D verification — 10 December 2026
+
+- **A — Geometry:** OBJ polygon projection and generated face-normal calculations use scaled coordinates/edges to avoid overflow for large finite values. Regression coverage includes a 1e200-coordinate mesh.
+- **D — Archive inspection:** CC4 -11 parsing safely handles the maximum unsigned 64-bit payload offset and reports it as out of bounds without overflow.
+- Windows .NET 10 CI run 48627137083 passed the WPF Release build and **214/214 regression checks**.
