@@ -2404,7 +2404,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string pkgGameFolder = Path.Combine(temp, "Ps4PkgGame");
     Directory.CreateDirectory(pkgGameFolder);
     File.Copy(syntheticPkg, Path.Combine(pkgGameFolder, "game.pkg"));
-    File.Copy(syntheticSfo, Path.Combine(pkgGameFolder, "PARAM.SFO"));\n    File.Copy(malformedSfoPath, Path.Combine(pkgGameFolder, "broken.SFO"));
+    File.Copy(syntheticSfo, Path.Combine(pkgGameFolder, "PARAM.SFO"));
+    File.Copy(malformedSfoPath, Path.Combine(pkgGameFolder, "broken.SFO"));
     TtGamesGameAnalysisReport pkgGameReport = await new TtGamesGameAnalyzer().AnalyzeAsync(pkgGameFolder);
     Check("TT Games game analysis inventories and inspects PS4 PKG headers",
         pkgGameReport.Ps4Packages?.Count == 1 &&
@@ -2413,6 +2414,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games game analysis includes readable standalone PARAM.SFO metadata",
         pkgGameReport.Ps4Metadata?.Count == 1 &&
         pkgGameReport.Ps4Metadata[0].GetValue("TITLE") == "LEGO Test" &&
+        pkgGameReport.Warnings.Any(w => w.Contains("broken.SFO", StringComparison.Ordinal)) &&
         TtGamesGameAnalyzer.BuildSummary(pkgGameReport).Contains("CUSA00000", StringComparison.Ordinal));
 
     byte[] outOfRangeContentPkg = (byte[])pkgHeader.Clone();
