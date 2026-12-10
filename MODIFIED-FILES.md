@@ -144,3 +144,11 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — add synthetic inspection, decode and validated PNG-export coverage for both legacy signed formats.
 - Updated `README.md` and `A-G-IMPLEMENTATION-ROADMAP.md` with format scope and limitations.
 - Windows CI verification is pending for this increment.
+
+## PARAM.SFO and DDS format-boundary increment
+
+- Added `PortingStudio/Services/Ps4SfoInspector.cs` — bounded read-only parser for standalone PARAM.SFO string, integer and binary metadata.
+- Modified `PortingStudio/Services/TtGamesGameAnalyzer.cs` — discover, inspect and summarize up to 256 standalone SFO files per scan.
+- Modified `Tests/Program.cs` — add SFO typed-value, malformed-range and analyzer-integration fixtures; add explicit BC6H/BC7 decoder-boundary checks.
+- Updated `README.md` and `A-G-IMPLEMENTATION-ROADMAP.md` with behavior and limitations.
+- Windows CI verification pending.
