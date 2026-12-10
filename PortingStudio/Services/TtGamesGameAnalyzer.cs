@@ -34,7 +34,8 @@ public sealed record TtGamesGameAnalysisReport(
     IReadOnlyList<TtGamesFileTypeCount> RecognizedTypes,
     IReadOnlyList<string> UnknownLikelyGameFiles,
     IReadOnlyList<string> Warnings,
-    IReadOnlyList<TtGamesGameProfile> CandidateProfiles,\n    IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives)
+    IReadOnlyList<TtGamesGameProfile> CandidateProfiles,
+    IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives)
 {
     public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
 }
@@ -42,7 +43,8 @@ public sealed record TtGamesGameAnalysisReport(
 public sealed class TtGamesGameAnalyzer
 {
     private const int MaximumFiles = 100_000;
-    private const long MaximumTotalBytes = 2L * 1024 * 1024 * 1024 * 1024;\n    private const int MaximumDatCandidates = 256;\n    private const int DatHeaderPreviewBytes = 32;
+    private const long MaximumTotalBytes = 2L * 1024 * 1024 * 1024 * 1024;
+    private const int MaximumDatCandidates = 256;\n    private const int DatHeaderPreviewBytes = 32;
 
     private static readonly Dictionary<string, string> KnownExtensions =
         new(StringComparer.OrdinalIgnoreCase)
@@ -93,7 +95,8 @@ public sealed class TtGamesGameAnalyzer
 
         var counts = new Dictionary<string, (int Count, long Bytes)>(StringComparer.OrdinalIgnoreCase);
         var unknown = new List<string>();
-        var warnings = new List<string>();\n        var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
+        var warnings = new List<string>();
+        var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
         var pending = new Stack<string>();
         pending.Push(root);
         int files = 0;
