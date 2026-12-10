@@ -189,6 +189,31 @@ try
         hugeToleranceRepair.OutputVertices == 3 &&
         hugeToleranceRepair.OutputTriangles == 1);
 
+    string tinyDefaultToleranceSource = Path.Combine(project, "Models", "repair-tiny-default-tolerance.obj");
+    File.WriteAllText(tinyDefaultToleranceSource,
+        "v 0 0 0\nv 1e-200 0 0\nv 0 1e-200 0\n" +
+        "v 1.0000001e-200 0 0\nv 1e-200 1e-200 0\n" +
+        "f 1 2 3\nf 4 5 3\n");
+    MeshRepairResult tinyDefaultToleranceRepair = new MeshRepairOptimizationService().Repair(
+        tinyDefaultToleranceSource,
+        Path.Combine(project, "Models", "repair-tiny-default-tolerance-output.obj"));
+    Check("Mesh repair derives a non-zero default welding tolerance for tiny finite models",
+        tinyDefaultToleranceRepair.DuplicateVerticesMerged == 1 &&
+        tinyDefaultToleranceRepair.OutputTriangles == 2);
+
+    string hugeDefaultToleranceSource = Path.Combine(project, "Models", "repair-huge-default-tolerance.obj");
+    File.WriteAllText(hugeDefaultToleranceSource,
+        "v 0 0 0\nv 1e200 0 0\nv 0 1e200 0\n" +
+        "v 1.0000001e200 0 0\nv 1e200 1e200 0\n" +
+        "f 1 2 3\nf 4 5 3\n");
+    MeshRepairResult hugeDefaultToleranceRepair = new MeshRepairOptimizationService().Repair(
+        hugeDefaultToleranceSource,
+        Path.Combine(project, "Models", "repair-huge-default-tolerance-output.obj"));
+    Check("Mesh repair derives a finite default welding tolerance for huge finite models",
+        hugeDefaultToleranceRepair.DuplicateVerticesMerged == 1 &&
+        hugeDefaultToleranceRepair.OutputTriangles == 2);
+
+
 
     string extremeNormalsObj = Path.Combine(project, "Models", "extreme-normals.obj");
     File.WriteAllText(extremeNormalsObj,
