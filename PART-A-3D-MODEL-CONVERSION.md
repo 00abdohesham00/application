@@ -108,3 +108,6 @@ The texture batch converter accepts PPM, PNG, BMP, JPEG and TIFF source images a
 ## Main-window package creation and integrity verification
 
 The main toolbar now exposes **Build Prepared Package**. Select one or more OBJ models and choose a new or empty output folder outside the source project. The action uses the existing dependency-closed package builder, writes a package manifest, and verifies the resulting files before reporting success. Verification checks the manifest schema, safe relative paths, duplicate entries, missing and unexpected files, recorded sizes and SHA-256 hashes. The verifier applies 100,000-file and 4 GiB bounds. A passing hash check establishes that files match the manifest; it does not prove that geometry, materials or textures are semantically correct or accepted by an Xbox 360 runtime. The newest UI and verifier increment is awaiting Windows CI.
+
+
+Manifest generation is bounded to 100,000 package files and 4 GiB of aggregate file data. The JSON manifest is written to a same-directory temporary file and published only after serialization completes. Verification also bounds manifest input to 64 MiB and limits actual-file enumeration, avoiding unbounded manifest parsing and file-list growth. Windows .NET 10 CI verified the WPF Release build with 0 warnings and 165 regression checks passed, 0 failed at `36d631f7`.
