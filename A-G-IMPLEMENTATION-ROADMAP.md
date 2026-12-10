@@ -218,3 +218,12 @@ These are implementation estimates, not measured percentages of a playable port.
 - Expanded known entry-ID labels for self/image metadata, app PlayGo files and the trophy entry; a synthetic app PlayGo entry verifies the mapping.
 - **Verification:** this follow-up is queued for Windows .NET 10 CI. Do not mark the increment verified until its build and regression run pass.
 - References: [PS4 Developer Wiki — PKG files](https://www.psdevwiki.com/ps4/PKG_files), [LibOrbisPkg PS4PKG.bt](https://github.com/maxton/LibOrbisPkg/blob/master/PS4PKG.bt), and [shadPS4 PKG information](https://github.com/shadps4-emu/shadPS4/wiki/PKG-Information).
+
+
+## Part B — first CPU BC1 decode path — 10 December 2026
+
+- Added a bounded conventional DDS BC1/DXT1 top-mip decoder that expands 4×4 RGB565 blocks into an RGBA byte buffer, including the BC1 three-color/transparent mode and clipped edge blocks.
+- The decoder accepts a single 2D surface, validates the DDS metadata through the inspector, checks source and decoded-pixel limits, and refuses arrays/cube maps/3D resources until their subresource handling is implemented.
+- Synthetic tests cover opaque RGB565 color expansion, BC1 transparent mode and explicit cube-map rejection.
+- **Important limitation:** this decodes conventional linear BC1 DDS blocks only. It does not decode BC2/BC3/BC4/BC5/BC6H/BC7, does not produce a PNG or integrate with the texture UI yet, and does not implement Xbox 360 Xenos tiling, swizzle, endian conversion, packed mips or native resource creation.
+- Windows .NET 10 CI is pending for this increment.
