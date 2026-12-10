@@ -71,3 +71,12 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — added cancellation checks before work and during vertex clustering, feature-edge finalization and output serialization.
 - CI verification for this increment is pending.
+
+
+## Raster texture import and conversion UI
+
+- Modified `PortingStudio/Services/TextureConversionService.cs` — added PNG, BMP, JPEG and TIFF source decoding, pre-decode dimension checks, file/pixel safety limits and malformed-image handling.
+- Modified `PortingStudio/MainWindow.xaml` and `PortingStudio/MainWindow.xaml.cs` — added a multi-file Convert Textures to PNG workflow with a separate output-folder selection.
+- Modified `Tests/Program.cs` — added raster-source round-trip and malformed-image regression checks.
+- Updated `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `REQUIREMENTS-COVERAGE.md` and `PART-A-3D-MODEL-CONVERSION.md`.
+- Windows .NET 10 CI verification for the complete UI increment is pending.
