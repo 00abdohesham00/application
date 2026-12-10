@@ -2027,6 +2027,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x18), 0x1000);
     BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x20), 0x1100);
     BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x28), 0x100);
+    BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x30), 0x1800);
+    BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x38), 0x200);
     Encoding.ASCII.GetBytes("UP0000-CUSA00000_00-SYNTHETICPKG0000").CopyTo(pkgHeader, 0x40);
     BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x70), 0xF);
     BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x74), 0x1A);
@@ -2050,6 +2052,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pkgReport.FileCount == 3 && pkgReport.EntryCount == 2 &&
         pkgReport.ScEntryCount == 1 && pkgReport.EntryCountMirror == 2 &&
         pkgReport.EntryTableOffset == 0x1000 && pkgReport.BodyOffset == 0x1100 &&
+        pkgReport.ContentOffset == 0x1800 && pkgReport.ContentSize == 0x200 &&
         pkgReport.PfsImageOffset == 0x2000 && pkgReport.PfsImageSize == 0x1000 &&
         pkgReport.Warnings.Count == 0);
     Check("PS4 PKG header exposes special-content and mirrored entry counts",\n        pkgReport.ScEntryCount == 1 && pkgReport.EntryCountMirror == pkgReport.EntryCount);\n    Check("PS4 PKG entry table maps known metadata IDs and counts encrypted entries",
@@ -2112,6 +2115,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pkgGameReport.Ps4Packages?.Count == 1 &&
         pkgGameReport.Ps4Packages[0].ContentId.StartsWith("UP0000-CUSA00000", StringComparison.Ordinal) &&
         pkgGameReport.RecognizedTypes.Any(x => x.Extension == ".PKG"));
+
+    byte[] outOfRangeContentPkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt64BigEndian(outOfRangeContentPkg.AsSpan(0x38), 0x5000);
+    File.WriteAllBytes(syntheticPkg, outOfRangeContentPkg);
+    Ps4PkgHeaderReport outOfRangeContentReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
+    Check("PS4 PKG inspector reports out-of-bounds content metadata without reading payload",
+        outOfRangeContentReport.Warnings.Any(w => w.Contains("content range", StringComparison.OrdinalIgnoreCase)));
 
     byte[] outOfRangePkg = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt64BigEndian(outOfRangePkg.AsSpan(0x418), 0x5000);
