@@ -7,7 +7,7 @@ The OBJ loader reads geometry into material-separated mesh parts, resolves posit
 The Part A development branch adds an indexed mesh-buffer exporter. It writes a versioned `PSMB` intermediate binary container with:
 - One submesh record per material part.
 - Interleaved position, normal, and UV values as finite 32-bit floats.
-- 16-bit indices when a part has at most 65,535 vertices; otherwise 32-bit indices.
+- Configurable submesh partitioning so every exported part fits an unsigned 16-bit index buffer (default maximum: 65,535 vertices). Oversized source material meshes are split on triangle boundaries, with a local vertex remap and copied position/normal/UV attributes.
 - Optional uniform scale and axis reflections.
 - Triangle winding correction when the coordinate transform changes handedness.
 - Output safety checks and temporary-file replacement so a failed export does not leave a partial final file.
@@ -30,10 +30,16 @@ Each submesh:
 1. BinaryWriter string: UTF-8 material name with 7-bit encoded byte length.
 2. 4 bytes: vertex count.
 3. 4 bytes: index count.
-4. 1 byte: index element size (2 or 4).
+4. 1 byte: index element size (2; version 1 emits 16-bit indices only).
 5. 1 byte: flags (currently zero).
 6. 2 bytes: reserved.
 7. Vertex records: 8 float32 values (position XYZ, normal XYZ, UV).
 8. Index array: unsigned 16-bit or unsigned 32-bit values, according to the index-size field.
 
 This format is versioned so it can be replaced or translated by a later Xbox 360-specific backend without confusing intermediate data with native game assets.
+
+## 16-bit partitioning
+
+The exporter defaults to a maximum of 65,535 vertices per output submesh. If a source material mesh exceeds the configured limit, triangles are streamed into additional submeshes without splitting a triangle. Each output partition gets a compact local vertex buffer; referenced position, normal, and UV attributes are copied together, and the material name is retained. The limit is configurable through `IndexedMeshExportOptions`, but cannot be lower than three vertices or higher than 65,535.
+
+This makes the intermediate output safer for a legacy pipeline that expects 16-bit indices. It does not yet prove the exact index limits, alignment, cache layout, or vertex declaration requirements of a particular Xbox 360 engine.
