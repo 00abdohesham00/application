@@ -80,7 +80,7 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added bounded-interval cancellation checks to the vertex-clustering pass, feature-edge finalization and output serialization, in addition to existing line/face parsing checks.
 - A pre-cancelled repair now exits before path validation, directory creation or file work.
 - This is a responsiveness/safety improvement; output remains written atomically and cancellation must not leave a partial destination.
-- CI verification for this increment is pending.
+- Windows .NET 10 CI: WPF Release build passed; **160 regression checks passed, 0 failed** at `737eb5e6` (the subsequent output-folder default change also passed at `29bbeff3`).
 
 
 ## Raster texture import and conversion UI — 10 December 2026
