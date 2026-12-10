@@ -286,6 +286,42 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string prepared = Path.Combine(temp, "Prepared");
     ObjPreparationResult prep = await new ObjPreparationService().PrepareAsync(obj, project, prepared);
     Check("OBJ triangulation and dependency copying", prep.Success && prep.TrianglesWritten == 2 && prep.InvalidFaces == 0 && prep.DependenciesCopied >= 2 && File.Exists(prep.Output));
+
+    string indexedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny.psmb");
+    IndexedMeshExportResult indexedExport = new IndexedMeshBufferExporter().Export(
+        obj, indexedMeshPath, new MeshCoordinateTransform(Scale: 2, FlipX: true));
+    bool indexedHeaderValid = false;
+    bool indexedCountsValid = false;
+    bool indexedPayloadValid = false;
+    using (var indexedStream = File.OpenRead(indexedMeshPath))
+    using (var indexedReader = new BinaryReader(indexedStream))
+    {
+        indexedHeaderValid =
+            System.Text.Encoding.ASCII.GetString(indexedReader.ReadBytes(4)) == "PSMB" &&
+            indexedReader.ReadUInt16() == 1;
+        indexedReader.ReadUInt16(); // Reserved header flags.
+        int submeshCount = indexedReader.ReadInt32();
+        string materialName = indexedReader.ReadString();
+        int vertexCount = indexedReader.ReadInt32();
+        int indexCount = indexedReader.ReadInt32();
+        byte indexSize = indexedReader.ReadByte();
+        indexedReader.ReadByte();
+        indexedReader.ReadUInt16();
+        indexedCountsValid =
+            submeshCount == 1 && materialName == "Demo" &&
+            vertexCount == 4 && indexCount == 6 && indexSize == 2;
+        float firstX = indexedReader.ReadSingle();
+        float firstY = indexedReader.ReadSingle();
+        float firstZ = indexedReader.ReadSingle();
+        indexedPayloadValid =
+            float.IsFinite(firstX) && float.IsFinite(firstY) && float.IsFinite(firstZ);
+    }
+    Check("Indexed mesh exporter writes versioned PSMB header", indexedExport.PartsWritten == 1 && indexedHeaderValid);
+    Check("Indexed mesh exporter writes material, vertex/index counts and compact index format", indexedCountsValid && indexedExport.TriangleCount == 2 && indexedExport.IndexCount == 6);
+    Check("Indexed mesh exporter writes finite interleaved vertex payload", indexedPayloadValid && new FileInfo(indexedMeshPath).Length > 32);
+    bool indexedOverwriteBlocked = false;
+    try { new IndexedMeshBufferExporter().Export(obj, indexedMeshPath); } catch (IOException) { indexedOverwriteBlocked = true; }
+    Check("Indexed mesh exporter refuses to overwrite an existing output", indexedOverwriteBlocked);
     string preparedText = File.ReadAllText(prep.Output);
     Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
 
