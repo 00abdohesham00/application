@@ -730,6 +730,41 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         var signedConverted = await converter.ConvertBatchAsync([signedPath], signedOutput, project, "PNG");
         Check($"{signedFormat} DDS exports to validated PNG", signedConverted.Count == 1 && signedConverted[0].Success && File.Exists(signedConverted[0].Output));
     }
+    foreach (string legacySignedFormat in new[] { "BC4S", "BC5S" })
+    {
+        bool legacySignedBc5 = legacySignedFormat == "BC5S";
+        int legacyBlockLength = legacySignedBc5 ? 16 : 8;
+        byte[] legacySignedBytes = new byte[128 + legacyBlockLength];
+        "DDS "u8.CopyTo(legacySignedBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(legacySignedBytes.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(legacySignedBytes.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(legacySignedBytes.AsSpan(12), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(legacySignedBytes.AsSpan(16), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(legacySignedBytes.AsSpan(28), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(legacySignedBytes.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(legacySignedBytes.AsSpan(80), 4);
+        Encoding.ASCII.GetBytes(legacySignedFormat).CopyTo(legacySignedBytes, 84);
+        legacySignedBytes[128] = 0x7F; legacySignedBytes[129] = 0x81;
+        if (legacySignedBc5) { legacySignedBytes[136] = 0x81; legacySignedBytes[137] = 0x7F; }
+        string legacySignedPath = Path.Combine(project, $"fixture-{legacySignedFormat}.dds");
+        File.WriteAllBytes(legacySignedPath, legacySignedBytes);
+        DdsTextureInspectionReport legacySignedReport = new DdsTextureInspector().Inspect(legacySignedPath);
+        Check($"{legacySignedFormat} legacy signed format inspection",
+            legacySignedReport.PixelFormat == (legacySignedBc5 ? "BC5_SNORM" : "BC4_SNORM") &&
+            legacySignedReport.IsBlockCompressed && legacySignedReport.EstimatedPayloadBytes == legacyBlockLength);
+        DdsBc45DecodedTexture legacySignedDecoded = new DdsBc45Decoder().DecodeTopMip(legacySignedPath);
+        bool legacySignedChannels = legacySignedBc5
+            ? legacySignedDecoded.RgbaPixels[0] == 255 && legacySignedDecoded.RgbaPixels[1] == 0
+            : legacySignedDecoded.RgbaPixels[0] == 255 && legacySignedDecoded.RgbaPixels[1] == 255;
+        Check($"{legacySignedFormat} legacy signed top-mip decode",
+            legacySignedDecoded.RgbaPixels.Length == 64 && legacySignedChannels && legacySignedDecoded.RgbaPixels[3] == 255);
+        string legacySignedOutput = Path.Combine(temp, "ConvertedBC45LegacySigned", legacySignedFormat);
+        var legacySignedConverted = await converter.ConvertBatchAsync([legacySignedPath], legacySignedOutput, project, "PNG");
+        Check($"{legacySignedFormat} legacy signed DDS exports to validated PNG",
+            legacySignedConverted.Count == 1 && legacySignedConverted[0].Success &&
+            File.Exists(legacySignedConverted[0].Output) && legacySignedConverted[0].Width == 4 &&
+            legacySignedConverted[0].Height == 4);
+    }
     string invalidPng = Path.Combine(project, "invalid-texture.png");
     File.WriteAllText(invalidPng, "not an image");
     var invalidImageResult = await converter.ConvertBatchAsync(
