@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 
 namespace PortingStudio.Services;
 
@@ -14,6 +15,8 @@ public sealed class IndexedMeshBufferReader
     private const int MaxVerticesPerSubmesh = ushort.MaxValue;
     private const int MaxIndicesPerSubmesh = 30_000_000;
     private const int MaxMaterialNameLength = 1_024;
+    private const int MaxMaterialNameByteLength = MaxMaterialNameLength * 4;
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private const long MaxFileLength = 512L * 1024 * 1024;
 
     public IndexedMeshBufferDocument Read(string path)
@@ -56,9 +59,7 @@ public sealed class IndexedMeshBufferReader
 
             for (int part = 0; part < submeshCount; part++)
             {
-                string materialName = reader.ReadString();
-                if (materialName.Length > MaxMaterialNameLength)
-                    throw new InvalidDataException("A PSMB material name exceeds the supported length.");
+                string materialName = ReadMaterialName(reader);
 
                 int vertexCount = reader.ReadInt32();
                 int indexCount = reader.ReadInt32();
@@ -121,6 +122,38 @@ public sealed class IndexedMeshBufferReader
         {
             throw new InvalidDataException("The PSMB file contains invalid encoded data.", ex);
         }
+        catch (FormatException ex)
+        {
+            throw new InvalidDataException("The PSMB file contains an invalid material-name length prefix.", ex);
+        }
+    }
+
+    private static string ReadMaterialName(BinaryReader reader)
+    {
+        // BinaryWriter.Write(string) uses a 7-bit encoded UTF-8 byte count.
+        // Validate the count before allocating or decoding attacker-controlled data.
+        int byteLength = reader.Read7BitEncodedInt();
+        if (byteLength < 0 || byteLength > MaxMaterialNameByteLength)
+            throw new InvalidDataException("A PSMB material name exceeds the supported encoded length.");
+
+        byte[] bytes = reader.ReadBytes(byteLength);
+        if (bytes.Length != byteLength)
+            throw new EndOfStreamException();
+
+        string value;
+        try
+        {
+            value = StrictUtf8.GetString(bytes);
+        }
+        catch (DecoderFallbackException ex)
+        {
+            throw new InvalidDataException("A PSMB material name contains invalid UTF-8.", ex);
+        }
+
+        if (value.Length > MaxMaterialNameLength)
+            throw new InvalidDataException("A PSMB material name exceeds the supported character length.");
+
+        return value;
     }
 
     private static float ReadFinite(BinaryReader reader)
