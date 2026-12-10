@@ -1,53 +1,82 @@
-# Developer handoff — current Advanced increment
+# Developer handoff — PS4-to-Xbox 360 Porting Studio
 
-## Architecture retained
+## Current verified state
 
-- WPF app: `PortingStudio/` targeting `net10.0-windows`.
-- Existing main window partial classes, 3D viewer, asset browser, compatibility analyzer/dashboard, OBJ/MTL/PPM inspection and exporters remain present.
-- New independent services live under `PortingStudio/Services/`; UI is in `MeshRepairWindow.xaml` and existing compatibility engine workspace.
-- Regression runner remains a custom console project in `Tests/Program.cs` referencing the WPF project.
+- WPF application targets .NET 10 on Windows.
+- Active development branch: `part-a-development`.
+- Latest verified code commit: `36d631f777a9936d074145af739377412493b37`.
+- Windows GitHub Actions run: `48603353692`.
+- WPF Release build: **passed, 0 warnings, 0 errors**.
+- Custom regression runner: **165 passed, 0 failed**, including the supplied `DemoAssets/PortingStudioDemoGame`.
+- Documentation commits may be newer than the verified code commit. Later documentation-only updates do not change the verified application source.
 
-## New implementation
+The CI result confirms compilation and regression behavior on a Windows runner. It does not replace a local visual walkthrough or testing with the user's own game assets.
 
-1. `MeshRepairOptimizationService`
-   - Resolves positive and negative OBJ vertex indices using declaration counts at each face line.
-   - Welds positions within a configurable Euclidean tolerance.
-   - Optionally performs deterministic spatial vertex clustering for quality levels below 100%.
-   - Removes unused positions and degenerate triangles.
-   - Triangulates validated simple concave polygons with projected ear-clipping; invalid/self-intersecting polygons are retained as explanatory comments.
-   - Propagates local winding constraints across manifold edges shared by exactly two triangles.
-   - Preserves UV/normal declarations, face-corner references and object/group/material directives.
-   - Writes only to a new output file and rejects an existing output or source overwrite.
-   - Limit: output MTL/texture references are not copied/rebased by the repair operation. Use the separate OBJ preparation pipeline and inspect the resulting dependency layout.
-2. `MeshRepairWindow`
-   - Selects output path, repair toggles, quality slider and presets; displays before/after statistics and warnings.
-3. `MtlMaterialConversionService`
-   - Exports common MTL fields and texture dependency status to engine-neutral JSON. No platform shader conversion.
-4. `TextureConversionService`
-   - Performs a read-back decode/dimension check after conversion and reports explicit RGBA base/mip estimates.
-5. `PreparedPackageManifestService`
-   - Generates a SHA-256 inventory manifest for a prepared folder, clearly disclaimed as non-executable.
+## Architecture and implemented workflows
 
-## Validation added
+### Asset discovery and compatibility analysis
+- Recursive project scanning, asset inventory, search/filter, JSON scan report, compatibility profiles, structural issue reporting and JSON/HTML compatibility exports.
+- Compatibility scores and Xbox 360-oriented limits are planning heuristics, not official hardware certification.
 
-Regression assertions now cover repair output isolation, duplicate welding, degenerate removal, unused vertex removal, UV/normal/section retention, valid reparsing, local winding repair, overwrite prevention, negative index resolution, approximate clustering, material manifest export and package manifest hashing/safety.
+### OBJ geometry
+- OBJ parsing with positive/negative indices, material-separated meshes, UVs and normals.
+- Projected ear-clipping for validated simple concave polygons; invalid, duplicate-corner and self-intersecting faces are rejected with warnings.
+- Mesh topology and quality diagnostics include boundary/non-manifold edges, duplicate faces/positions, isolated vertices, degenerate triangles and inconsistent winding.
+- Non-destructive OBJ repair supports duplicate-position welding, unused-vertex and degenerate-triangle removal, local winding consistency, and optional deterministic spatial-cluster simplification.
+- Feature-aware simplification protects open-boundary, non-manifold and sharp-edge vertices (45-degree adjacent-normal threshold) when enabled. It is not QEM/edge-collapse decimation.
+- Repair checks cancellation during long processing and writes output separately.
 
-The current Windows .NET 10 GitHub Actions workflow builds the WPF application and runs the regression harness successfully: **142 passed, 0 failed** (verified code commit `559fccc6f5e4264b5c70b3fe6e52475c863b6839`). A local run on the user's machine is still needed to validate the WPF UI and the user's own assets.
+### Intermediate geometry export
+- PSMB v1 exporter/reader with material-separated submeshes, finite float32 position/normal/UV records, 16-bit indices, partitioning, coordinate transforms and strict read-back validation.
+- PSMB is an engine-neutral intermediate container, not an Xbox 360-native GPU resource.
 
-## Known limitations / next work
+### Materials and textures
+- MTL-to-JSON material descriptions preserve common legacy properties, optical density, transmission filters, sharpness, PBR roughness/metallic values and texture-map references.
+- MTL texture references are constrained to the selected project root and reparse-point/input limits are enforced.
+- Texture conversion accepts PPM, PNG, BMP, JPEG and TIFF inputs; outputs PNG, BMP, JPEG or TIFF. Raster dimensions are checked before full decode, and written outputs are decoded again for read-back validation.
+- The main window can preview supported raster textures directly on the loaded 3D model.
 
-- Build and run on Windows with .NET 10; resolve any compile/runtime issues before release.
-- Integrate the mesh repair output directly into the dependency-closed package workflow; the current package builder accepts original OBJ paths and uses the existing OBJ preparation service. A repaired OBJ can still be prepared separately through the existing workflow.
-- Replace spatial clustering with optional feature-aware edge-collapse/quadric-error simplification if quality-preserving reduction is required.
-- Add seam-aware welding options and explicit UV/hard-normal boundary protection.
-- Add texture conversion support for additional source formats only when decoders are actually implemented; console-specific formats require a legitimate SDK/toolchain.
-- Extend material translation only with a documented target material/shader representation.
-- Expand package validation to verify semantic references after copying and optionally emit normalized dependency graph reports. The current manifest remains an inventory/checksum manifest; it does not certify semantic correctness or console compatibility.
-- Xbox 360 executable generation and hardware validation remain outside the current implementation.
+### Dependency-closed package preparation
+- `PreparedAssetPackageBuilder` prepares multiple selected OBJ models, triangulates them, copies referenced MTL/texture dependencies, preserves source-relative paths and deduplicates byte-identical shared dependencies by SHA-256.
+- Package output requires a separate new/empty folder; paths and reparse points are checked, staged data is bounded, and files committed by a failed run are rolled back.
+- The main toolbar exposes **Build Prepared Package**. It creates a package manifest and verifies the package before reporting success.
+- Manifest verification detects missing/modified/unlisted files, wrong sizes, hash mismatches, traversal entries and malformed JSON.
+- Manifest creation/verification applies 100,000-file and 4 GiB package bounds; manifest input is capped at 64 MiB and JSON publication is atomic.
+- A package manifest proves file identity relative to its inventory, not semantic correctness or console compatibility.
 
+## Safety bounds worth preserving
 
-## Latest continuation: dependency-closed package builder
+- OBJ processing: 512 MiB input, four million lines, 8 MiB line length, two million declarations per relevant category, 256 face corners, and ten million generated triangles per processing path.
+- Material parsing and dependency handling have separate bounded file/line/material/warning and referenced-texture limits.
+- Raster textures: 512 MiB source file and 64 million decoded pixels.
+- Multi-model package: 256 models, 100,000 unique files, 4 GiB staged data, 20 million aggregate triangles and 10,000 retained warnings.
+- PSMB reader/exporter limits must remain aligned (including 16-bit vertex indices, index/submesh caps and 512 MiB container limit).
 
-The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs the shared projected ear-clipping OBJ triangulation and hardened dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow. OBJ import, repair and preparation all enforce a ten-million-generated-triangle safety cap.
+## Remaining Part A work
 
-The UI supports multi-selection (Ctrl/Shift) and the service accepts an enumerable of OBJ paths. The regression fixture exercises two models sharing one MTL and texture. No Xbox 360 SDK packaging or XEX generation is present.
+1. Run the current branch on the user's Windows machine and visually test the new main-toolbar package and multi-format texture-preview workflows against real authorized assets.
+2. Add an explicit repaired-OBJ-to-package workflow so repair output and its dependencies can be staged together without manual path handling.
+3. Add a semantic dependency-graph report and post-copy checks that every emitted OBJ/MTL texture reference resolves inside the prepared package.
+4. Replace or complement spatial clustering with a tested feature-aware edge-collapse/QEM simplifier if the assignment requires high-quality polygon reduction.
+5. Define a documented Xbox 360 target asset specification before implementing target-native conversion. Native vertex declarations, GPU formats, alignment/endian packing, texture swizzling/compression/mips, shaders/material runtime mapping and engine-specific metadata cannot be safely guessed.
+6. Add skeleton/skin-weight, animation, LOD, collision, audio and proprietary-container conversion only when their source/target formats and authorized toolchain are known.
+7. Perform target SDK/emulator/hardware validation when a legitimate toolchain and test target are available.
+
+No PS4 executable decryption, DRM bypass, XEX generation, Xbox 360-native texture/mesh writer or hardware certification is currently implemented. Do not describe PSMB, JSON material manifests or prepared OBJ folders as native console output.
+
+## Local verification commands
+
+From the repository root in PowerShell:
+
+```powershell
+git checkout part-a-development
+git pull --ff-only
+dotnet build .\\PortingStudio\\PortingStudio.csproj -c Release
+dotnet run --project .\\Tests\\PortingStudio.RegressionTests.csproj -c Release -- .\\DemoAssets\\PortingStudioDemoGame
+```
+
+Expected regression summary for the verified code baseline:
+
+```
+RESULT: 165 passed, 0 failed
+```
