@@ -111,7 +111,7 @@
                         Click="ConvertTextures_Click"
                         VerticalAlignment="Center"
                         Background="#526C48"
-                        ToolTip="Convert selected PPM, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
+                        ToolTip="Convert PPM, supported BC1/BC2/BC3 DDS, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
                 <Button Grid.Column="9"
                         Content="Build Prepared Package"
                         Click="BuildPreparedPackage_Click"
