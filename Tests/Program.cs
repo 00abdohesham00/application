@@ -2311,6 +2311,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         shaderReport.Features.Any(x => x.Feature == "Transmission filter") &&
         shaderReport.Features.Any(x => x.Feature == "MTL illumination model") &&
         shaderReport.Features.Any(x => x.Feature == "Specular highlight sharpness"));
+    var alphaMapOnlyFixture = new ConvertedMaterialDescription(
+        "CutoutLeaves", null, new[] { 1.0, 1.0, 1.0 }, null, null,
+        1.0, 0, 1.0, null, 0, null, null, 0,
+        new[] { new MaterialTextureReference("map_d", "leaf_alpha.png", true, "leaf_alpha.png") },
+        Array.Empty<string>());
+    MaterialShaderAnalysisReport alphaMapOnlyReport =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { alphaMapOnlyFixture });
+    Check("Material shader analysis counts map_d-only cutout materials as transparency users",
+        alphaMapOnlyReport.MaterialsWithTransparency == 1 &&
+        alphaMapOnlyReport.Features.Any(feature => feature.Feature == "Transparency/alpha test"));
+
     Check("Material shader analysis reports missing textures and unsupported shader properties",
         shaderReport.BlockingUnknowns.Count == 2 &&
         shaderReport.BlockingUnknowns.Any(x => x.Contains("suit_roughness.png")) &&
