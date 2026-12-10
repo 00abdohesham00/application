@@ -1,4 +1,5 @@
 using System.Security;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace PortingStudio.Services;
@@ -34,7 +35,8 @@ public sealed record TtGamesDatArchiveCandidate(
     string HeaderHex,
     bool HasSameNameHdrCompanion,
     string Assessment,
-    string StructuralAssessment = "Not inspected.");
+    string StructuralAssessment = "Not inspected.",
+    string PrefixSha256 = "");
 
 public sealed record TtGamesGameAnalysisReport(
     string RootPath,
@@ -55,6 +57,7 @@ public sealed class TtGamesGameAnalyzer
     private const long MaximumTotalBytes = 2L * 1024 * 1024 * 1024 * 1024;
     private const int MaximumDatCandidates = 256;
     private const int DatHeaderPreviewBytes = 32;
+    private const int DatPrefixHashBytes = 64 * 1024;
 
     private static readonly Dictionary<string, string> KnownExtensions =
         new(StringComparer.OrdinalIgnoreCase)
@@ -194,21 +197,29 @@ public sealed class TtGamesGameAnalyzer
         foreach (var dat in datPaths)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            byte[] header = new byte[DatHeaderPreviewBytes];
-            int bytesRead = 0;
+            byte[] prefix = new byte[DatPrefixHashBytes];
+            int prefixBytesRead = 0;
             try
             {
                 await using var stream = new FileStream(
                     dat.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                    bufferSize: DatHeaderPreviewBytes, options: FileOptions.Asynchronous | FileOptions.SequentialScan);
-                bytesRead = await stream.ReadAsync(header.AsMemory(), cancellationToken);
+                    bufferSize: DatPrefixHashBytes, options: FileOptions.Asynchronous | FileOptions.SequentialScan);
+                while (prefixBytesRead < prefix.Length)
+                {
+                    int read = await stream.ReadAsync(prefix.AsMemory(prefixBytesRead), cancellationToken);
+                    if (read == 0) break;
+                    prefixBytesRead += read;
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
             {
                 warnings.Add($"Could not preview DAT header for '{dat.RelativePath}': {ex.Message}");
             }
 
-            string headerHex = Convert.ToHexString(header.AsSpan(0, bytesRead));
+            string headerHex = Convert.ToHexString(prefix.AsSpan(0, Math.Min(DatHeaderPreviewBytes, prefixBytesRead)));
+            string prefixSha256 = prefixBytesRead == 0
+                ? string.Empty
+                : Convert.ToHexString(SHA256.HashData(prefix.AsSpan(0, prefixBytesRead)));
             string hdrPath = Path.ChangeExtension(dat.FullPath, ".hdr");
             bool hasHdr = false;
             try
@@ -239,7 +250,8 @@ public sealed class TtGamesGameAnalyzer
                 headerHex,
                 hasHdr,
                 "Candidate only: archive structure is not parsed beyond bounded metadata triage; payload extraction/decompression is not performed.",
-                structuralAssessment));
+                structuralAssessment,
+                prefixSha256));
         }
 
         return new TtGamesGameAnalysisReport(
@@ -310,7 +322,7 @@ public sealed class TtGamesGameAnalyzer
 
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
-            text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
+            text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], prefix SHA-256 (first up to 64 KiB): {dat.PrefixSha256}, HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
             text.AppendLine($"    Structure: {dat.StructuralAssessment}");
         text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
