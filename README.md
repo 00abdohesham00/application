@@ -46,7 +46,7 @@ Select an MTL file and export an engine-neutral JSON manifest. Common ambient/di
 
 ## Texture conversion
 
-PPM P3/P6, supported single-surface BC1/BC2/BC3 DDS top mips, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. The DDS-to-PNG batch-conversion addition is awaiting its corrected Windows CI run. DDS conversion decodes only the top mip and rejects arrays, cube maps, volume textures and BC4/BC5/BC6H/BC7. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. The selected-texture preview supports BC1/BC2/BC3 for single 2D DDS surfaces, and the batch converter can export those decoded top mips to PNG. These are conventional linear DDS decoders only, not Xbox 360 Xenos texture decoders.
+PPM P3/P6, supported single-surface BC1/BC2/BC3 DDS top mips, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. The DDS-to-PNG batch-conversion addition is verified by the latest Windows CI run. DDS conversion decodes only the top mip and rejects arrays, cube maps, volume textures and BC4/BC5/BC6H/BC7. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. The selected-texture preview supports BC1/BC2/BC3 for single 2D DDS surfaces, and the batch converter can export those decoded top mips to PNG. These are conventional linear DDS decoders only, not Xbox 360 Xenos texture decoders.
 
 ## Integrated prepared asset package workflow
 
@@ -69,7 +69,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI: WPF Release build succeeded and **265 regression checks passed, 0 failed** at commit `3fb70d4b` (run [48643970776](https://github.com/00abdohesham00/application/actions/runs/48643970776)). This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI: WPF Release build succeeded and **268 regression checks passed, 0 failed** at commit `f66488d5` (run [48644606842](https://github.com/00abdohesham00/application/actions/runs/48644606842)). This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 
