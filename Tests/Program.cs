@@ -85,8 +85,8 @@ try
 
     string extremeNormalsObj = Path.Combine(project, "Models", "extreme-normals.obj");
     File.WriteAllText(extremeNormalsObj,
-        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 2 0 0\\nv 3 0 0\\nv 2 1 0\\n" +
-        "vn 1e308 0 0\\nvn 1e-300 0 0\\nf 1//1 2//1 3//1\\nf 4//2 5//2 6//2\\n");
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\n" +
+        "vn 1e308 0 0\nvn 1e-300 0 0\nf 1//1 2//1 3//1\nf 4//2 5//2 6//2\n");
     ObjMeshData extremeNormalsMesh = new ObjMeshLoader().Load(extremeNormalsObj);
     Check("OBJ importer normalizes huge and tiny explicit normals without overflow or underflow",
         extremeNormalsMesh.Parts.SelectMany(part => part.Mesh.Normals).All(normal =>
