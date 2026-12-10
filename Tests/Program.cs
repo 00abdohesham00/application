@@ -705,6 +705,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     ObjInspectionReport negativeRepairInspection = new ObjModelInspector().Inspect(negativeRepairOutput);
     Check("Mesh repair resolves negative OBJ indices at the face declaration", negativeRepair.OutputTriangles == 1 && negativeRepairInspection.TriangleCount == 1 && negativeRepairInspection.InvalidFaceCount == 0);
 
+    string precisionRepairSource = Path.Combine(project, "Models", "repair-double-precision.obj");
+    File.WriteAllText(precisionRepairSource,
+        "v 1000000000000 1000000000000 0\nv 1000000000001 1000000000000 0\nv 1000000000000 1000000000001 0\nf 1 2 3\n");
+    string precisionRepairOutput = Path.Combine(temp, "MeshRepair", "repair-double-precision-output.obj");
+    MeshRepairResult precisionRepair = await new MeshRepairOptimizationService().RepairAsync(
+        precisionRepairSource, precisionRepairOutput);
+    ObjInspectionReport precisionRepairInspection = new ObjModelInspector().Inspect(precisionRepairOutput);
+    Check("Mesh repair preserves distinct nearby vertices at large world offsets",
+        precisionRepair.OutputVertices == 3 &&
+        precisionRepair.OutputTriangles == 1 &&
+        precisionRepair.DegenerateTrianglesRemoved == 0 &&
+        precisionRepairInspection.TriangleCount == 1);
+
 
     string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
     MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
