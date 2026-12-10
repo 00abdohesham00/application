@@ -30,11 +30,19 @@ public sealed class MaterialShaderFeatureAnalyzer
         foreach (ConvertedMaterialDescription material in source)
         {
             if (material is null) continue;
-            if (material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue) transparent++;
+            bool hasAlphaMap = material.Textures.Any(t =>
+                IsTextureProperty(t.Property, "map_d"));
+            if (material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue || hasAlphaMap)
+                transparent++;
+
             bool hasNormal = material.Textures.Any(t =>
                 IsTextureProperty(t.Property, "norm", "bump", "map_Bump"));
             if (hasNormal) normalMaps++;
-            if (material.Roughness.HasValue || material.Metallic.HasValue) pbr++;
+
+            bool hasPbrProperties = material.Roughness.HasValue || material.Metallic.HasValue ||
+                material.Textures.Any(t =>
+                    IsTextureProperty(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA"));
+            if (hasPbrProperties) pbr++;
 
             AddIf(material.Ambient is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ka")),
                 "Ambient term", "Ka or map_Ka",
