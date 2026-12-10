@@ -1200,6 +1200,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion preserves optical density, transmission filter and sharpness", materialJson.Contains("\"OpticalDensity\": 1.45") && materialJson.Contains("\"TransmissionFilter\"") && materialJson.Contains("\"Sharpness\": 60"));
     Check("MTL conversion preserves PBR roughness and metallic values", materialJson.Contains("\"Roughness\": 0.35") && materialJson.Contains("\"Metallic\": 0.8"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 2 && materialJson.Contains("\"Property\": \"map_Pr\"") && materialJson.Contains("../Textures/tiny.ppm") && materialJson.Contains("\"Exists\": true"));
+    Check("MTL conversion exposes parsed material descriptions for downstream analysis",
+        materialConversion.MaterialDescriptions?.Count == 1 &&
+        materialConversion.MaterialDescriptions[0].Name == "Demo" &&
+        materialConversion.MaterialDescriptions[0].Roughness == 0.35 &&
+        materialConversion.MaterialDescriptions[0].Metallic == 0.8);
     string outsideTexture = Path.Combine(temp, "outside-project.ppm");
     File.WriteAllText(outsideTexture, "outside");
     string escapingMtl = Path.Combine(project, "Models", "escaping.mtl");
