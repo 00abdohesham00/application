@@ -32,7 +32,7 @@
 
 Regression assertions now cover repair output isolation, duplicate welding, degenerate removal, unused vertex removal, UV/normal/section retention, valid reparsing, local winding repair, overwrite prevention, negative index resolution, approximate clustering, material manifest export and package manifest hashing/safety.
 
-The current Windows .NET 10 GitHub Actions workflow builds the WPF application and runs the regression harness successfully: **140 passed, 0 failed** (verified code commit `2b1d9dac310a61ddeac4522fa51ee5ee799f6e19`). A local run on the user's machine is still needed to validate the WPF UI and the user's own assets.
+The current Windows .NET 10 GitHub Actions workflow builds the WPF application and runs the regression harness successfully: **142 passed, 0 failed** (verified code commit `559fccc6f5e4264b5c70b3fe6e52475c863b6839`). A local run on the user's machine is still needed to validate the WPF UI and the user's own assets.
 
 ## Known limitations / next work
 
