@@ -2218,6 +2218,41 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         budgetReport.Warnings.Count >= 3 &&
         budgetReport.Limitation.Contains("not official Xbox 360 limits", StringComparison.OrdinalIgnoreCase));
 
+    var textureStorageEstimator = new TextureStorageEstimator();
+    TextureStorageEstimate bc1Storage = textureStorageEstimator.Estimate(
+        new TextureStorageEstimateInput("bc1-odd", 5, 7, 3, TextureStorageFormat.Bc1));
+    Check("Texture storage estimator rounds BC block dimensions up at every mip",
+        bc1Storage.Mips.Count == 3 &&
+        bc1Storage.Mips[0].LinearPayloadBytes == 32 &&
+        bc1Storage.Mips[1].LinearPayloadBytes == 8 &&
+        bc1Storage.Mips[2].LinearPayloadBytes == 8 &&
+        bc1Storage.TotalLinearPayloadBytes == 48);
+    TextureStorageEstimate bc3Storage = textureStorageEstimator.Estimate(
+        new TextureStorageEstimateInput("bc3", 8, 8, 2, TextureStorageFormat.Bc3));
+    Check("Texture storage estimator uses 16-byte BC3 blocks",
+        bc3Storage.Mips[0].LinearPayloadBytes == 64 &&
+        bc3Storage.Mips[1].LinearPayloadBytes == 16 &&
+        bc3Storage.TotalLinearPayloadBytes == 80);
+    TextureStorageEstimate bc4Storage = textureStorageEstimator.Estimate(
+        new TextureStorageEstimateInput("bc4", 1, 1, 1, TextureStorageFormat.Bc4));
+    Check("Texture storage estimator accounts for minimum one BC block on tiny textures",
+        bc4Storage.TotalLinearPayloadBytes == 8);
+    TextureStorageEstimate rgbaStorage = textureStorageEstimator.Estimate(
+        new TextureStorageEstimateInput("rgba", 4, 2, 3, TextureStorageFormat.Rgba8));
+    Check("Texture storage estimator calculates RGBA8 mip bytes",
+        rgbaStorage.Mips.Select(mip => mip.LinearPayloadBytes).SequenceEqual(new long[] { 32, 8, 4 }));
+    Check("Texture storage estimate explicitly excludes Xenos-native layout",
+        bc1Storage.Limitation.Contains("Xenos tiling", StringComparison.OrdinalIgnoreCase));
+    bool excessiveTextureMipsRejected = false;
+    try
+    {
+        textureStorageEstimator.Estimate(
+            new TextureStorageEstimateInput("invalid-mips", 4, 4, 4, TextureStorageFormat.Bc1));
+    }
+    catch (InvalidDataException) { excessiveTextureMipsRejected = true; }
+    Check("Texture storage estimator rejects mip chains longer than dimensions permit",
+        excessiveTextureMipsRejected);
+
     var shaderFixture = new ConvertedMaterialDescription(
         "BatmanSuit", new[] { 0.1, 0.1, 0.1 }, new[] { 0.7, 0.7, 0.7 },
         new[] { 0.4, 0.4, 0.4 }, new[] { 0.0, 0.0, 0.0 },
