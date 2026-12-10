@@ -1,0 +1,38 @@
+# A–G implementation roadmap and progress gates
+
+This roadmap restores the original seven workstreams so development can proceed in parallel where dependencies allow. Status describes implemented source and verified evidence separately. A green structural test is not a claim of a playable game port.
+
+## Workstream status
+
+| Part | Scope | Current implementation | Next concrete gate |
+|---|---|---|---|
+| A — 3D model conversion | Geometry parsing, indexed buffers, validation, repair, mesh intermediate | Strong engine-neutral OBJ → PSMB pipeline; batch conversion and strict read-back validation; repair/topology and dependency packaging | Add skeleton/skin/animation/LOD/collision handling and a real target-engine resource writer once format evidence exists |
+| B — Texture conversion | Image decoding, format inspection, texture conversion, mip and memory planning, target texture representation | PPM/PNG/BMP/JPEG/TIFF conversion and preview; DDS metadata inspector added for legacy/DX10 headers, BC1–BC5 and mip-size estimates | Validate DDS array/cubemap semantics, add more formats, then implement a documented Xenos-specific layout only with a lawful format specification and test vectors |
+| C — Materials and shaders | Material property mapping, shader feature inventory, target shader strategy | MTL → engine-neutral JSON preserves common legacy and PBR properties/maps; compatibility analysis checks references and unsupported properties | Add a material translation matrix and shader feature report; native shader compilation remains dependent on legitimate SDK/toolchain and source shader semantics |
+| D — PS4 game analysis | Local game-folder inventory, title/profile identification, archive and asset inspection | TT Games profile references, bounded extension inventory, DAT header preview and HDR companion triage | Implement format-specific, read-only DAT index inspection with real authorized sample validation; then safe extraction |
+| E — Xbox 360 adaptation | Hardware-oriented limits, memory/format planning, platform profile, runtime adaptation | Conservative configurable planning profile and structural compatibility report; limitations explicitly stated | Replace heuristics with verified title/runtime constraints; define resource conversion contracts for Xenos and runtime |
+| F — Xbox 360 output | Package assembly, build orchestration, executable/runtime integration | Dependency-closed prepared asset packages, SHA-256 manifest, validation reports and engine-neutral PSMB outputs | Build a separate homebrew/runtime packaging target; XEX generation requires legitimate SDK/toolchain and a defined runtime, not just assets |
+| G — automated testing | Unit/regression tests, malformed-input tests, pipeline checks, target validation | Windows .NET 10 CI builds WPF app and runs custom regression harness; synthetic fixtures cover core mesh/material/package and TT scanner behavior | Expand golden-file tests for real authorized assets, fuzz malformed binary readers, then test emulator/hardware where lawful tooling is available |
+
+## Latest increment
+
+- Added DdsTextureInspector, a bounded, read-only DDS metadata reader.
+- Validates DDS magic/header sizes, dimensions and pixel-format structure before reporting metadata.
+- Recognizes common legacy DXT1/DXT3/DXT5/ATI2 formats, 16/32-bit legacy RGB, and selected DXGI BC1–BC5/RGBA/BGRA formats.
+- Estimates compressed block or linear payload size over the declared mip chain with checked arithmetic.
+- Rejects oversized dimensions, excessive pixel counts, truncated DX10 headers and oversized files.
+- Explicitly does not claim Xbox 360 Xenos tiling, swizzling, endian conversion, or native resource compatibility.
+- Added regression fixtures for DXT1 mip-chain size, the non-native compatibility disclaimer, and truncated-header rejection.
+
+## Verification policy
+
+1. Each new parser must have valid, truncated, inconsistent, oversized and unknown-format fixtures.
+2. Do not identify a game from file extensions alone.
+3. Do not infer console compatibility from generic DDS, OBJ, PSMB or MTL support.
+4. Keep source files read-only; write conversions to a separate output location.
+5. Record the exact game/platform/build and sample provenance for every real format fixture.
+6. A part is not marked complete until its stated acceptance tests pass. A source feature without target validation remains partial or unverified.
+
+## Current project boundary
+
+The project is a Windows WPF asset-analysis and preparation tool. No PS4 executable decryption, DRM bypass, proprietary executable conversion, Xbox 360-native game engine, or XEX generation is claimed. A playable port ultimately requires an appropriate runtime/gameplay implementation and authorized platform toolchain, not only converted models and textures.
