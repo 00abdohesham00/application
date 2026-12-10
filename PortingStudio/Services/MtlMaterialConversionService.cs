@@ -37,7 +37,7 @@ public sealed class MtlMaterialConversionService
         string output = Path.GetFullPath(outputJsonPath);
 
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Allowed project root not found: {root}");
-        if (IsReparsePoint(root) || IsReparsePoint(source))
+        if (IsReparsePoint(root) || HasReparsePointBetween(root, source))
             throw new InvalidDataException("The project root and MTL source must not be symbolic links or reparse points.");
         if (!IsWithin(root, source))
             throw new InvalidOperationException("The MTL source is outside the selected project directory.");
