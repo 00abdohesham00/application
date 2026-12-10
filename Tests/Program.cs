@@ -1473,6 +1473,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dx10CubeReport.IsCubeMap && dx10CubeReport.ResourceDimension == "Texture2D" &&
         dx10CubeReport.ArraySize == 2 && dx10CubeReport.EstimatedPayloadBytes == 96);
 
+    byte[] dx10Volume = dx10Array.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(132, 4), 4);
+    string dx10VolumePath = Path.Combine(project, "Textures", "volume-bc1.dds");
+    File.WriteAllBytes(dx10VolumePath, dx10Volume);
+    bool dx10VolumeRejected = false;
+    try { new DdsTextureInspector().Inspect(dx10VolumePath); }
+    catch (NotSupportedException) { dx10VolumeRejected = true; }
+    Check("DDS inspector explicitly rejects unsupported DX10 3D texture dimensions", dx10VolumeRejected);
+
+    byte[] invalidCubeDimension = dx10Array.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidCubeDimension.AsSpan(132, 4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidCubeDimension.AsSpan(136, 4), 4);
+    string invalidCubePath = Path.Combine(project, "Textures", "invalid-cube-dimension.dds");
+    File.WriteAllBytes(invalidCubePath, invalidCubeDimension);
+    bool invalidCubeRejected = false;
+    try { new DdsTextureInspector().Inspect(invalidCubePath); }
+    catch (InvalidDataException) { invalidCubeRejected = true; }
+    Check("DDS inspector rejects cube-map flags on non-2D resources", invalidCubeRejected);
+
     byte[] excessiveMips = ddsBytes.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(excessiveMips.AsSpan(28, 4), 33);
     string excessiveMipsPath = Path.Combine(project, "Textures", "excessive-mips.dds");
