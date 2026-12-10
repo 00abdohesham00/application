@@ -223,7 +223,9 @@ public sealed class MtlMaterialConversionService
             m.Shininess, m.OpticalDensity, m.TransmissionFilter, m.Sharpness,
             m.Roughness, m.Metallic, m.Illumination, m.Textures, m.Unsupported, m.HaloDissolveFactor)).ToList();
 
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        string outputDirectory = Path.GetDirectoryName(output)!;
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Material manifest output directory");
+        Directory.CreateDirectory(outputDirectory);
         var document = new
         {
             Schema = "PortingStudio.MaterialManifest.v1",
@@ -231,13 +233,53 @@ public sealed class MtlMaterialConversionService
             Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.",
             Materials = descriptions
         };
-        File.WriteAllText(output, JsonSerializer.Serialize(document,
-            new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
+        string json = JsonSerializer.Serialize(document,
+            new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
+        WriteManifestAtomically(output, json);
 
         return new(source, output, descriptions.Count, descriptions.Sum(m => m.Textures.Count),
             descriptions.Sum(m => m.UnsupportedProperties.Count), warnings, descriptions);
     }
 
+
+    private static void WriteManifestAtomically(string outputPath, string json)
+    {
+        string directory = Path.GetDirectoryName(outputPath)!;
+        string temporaryPath = Path.Combine(directory,
+            $".{Path.GetFileName(outputPath)}.{Guid.NewGuid():N}.tmp");
+
+        try
+        {
+            byte[] payload = new UTF8Encoding(false).GetBytes(json);
+            using (var stream = new FileStream(
+                temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                64 * 1024, FileOptions.WriteThrough))
+            {
+                stream.Write(payload);
+                stream.Flush(flushToDisk: true);
+            }
+
+            // The destination is intentionally never overwritten.
+            File.Move(temporaryPath, outputPath);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            catch (IOException)
+            {
+                // Preserve the original write/move exception; a leftover temp
+                // file is safer than masking the actual conversion failure.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Preserve the original conversion outcome.
+            }
+        }
+    }
 
     private static bool TryTokenize(string line, out string[] parts)
     {
