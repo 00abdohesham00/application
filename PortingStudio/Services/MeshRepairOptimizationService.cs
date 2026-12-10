@@ -144,17 +144,35 @@ public sealed class MeshRepairOptimizationService
         }
 
         if (positions.Count == 0) throw new InvalidDataException("OBJ contains no vertex declarations.");
-        int inputVertices = valid.Count(v => v);
+        int inputVertices = 0;
+        double minX = 0, minY = 0, minZ = 0;
+        double maxX = 0, maxY = 0, maxZ = 0;
+        for (int i = 0; i < positions.Count; i++)
+        {
+            if (!valid[i]) continue;
+            Point3D point = positions[i];
+            if (inputVertices == 0)
+            {
+                minX = maxX = point.X;
+                minY = maxY = point.Y;
+                minZ = maxZ = point.Z;
+            }
+            else
+            {
+                minX = Math.Min(minX, point.X);
+                minY = Math.Min(minY, point.Y);
+                minZ = Math.Min(minZ, point.Z);
+                maxX = Math.Max(maxX, point.X);
+                maxY = Math.Max(maxY, point.Y);
+                maxZ = Math.Max(maxZ, point.Z);
+            }
+            inputVertices++;
+        }
+
         var remap = Enumerable.Range(0, positions.Count).ToArray();
         double diagonal = 0;
         if (inputVertices > 0)
         {
-            double minX = positions.Where((_, i) => valid[i]).Min(v => v.X);
-            double minY = positions.Where((_, i) => valid[i]).Min(v => v.Y);
-            double minZ = positions.Where((_, i) => valid[i]).Min(v => v.Z);
-            double maxX = positions.Where((_, i) => valid[i]).Max(v => v.X);
-            double maxY = positions.Where((_, i) => valid[i]).Max(v => v.Y);
-            double maxZ = positions.Where((_, i) => valid[i]).Max(v => v.Z);
             double dx = maxX - minX, dy = maxY - minY, dz = maxZ - minZ;
             double scale = Math.Max(Math.Abs(dx), Math.Max(Math.Abs(dy), Math.Abs(dz)));
             if (!double.IsFinite(scale))
