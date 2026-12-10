@@ -46,17 +46,17 @@ try
         traversalMaterials.TryGetValue("Unsafe", out ObjMaterialDefinition? unsafeMaterial) &&
         unsafeMaterial.DiffuseTexturePath is null);
 
-    string unsupportedMapOptionMtl = Path.Combine(project, "Models", "unsupported-map-option.mtl");
-    File.WriteAllText(unsupportedMapOptionMtl,
+    string objLoaderUnknownMapSwitchMtl = Path.Combine(project, "Models", "unsupported-map-option.mtl");
+    File.WriteAllText(objLoaderUnknownMapSwitchMtl,
         "newmtl UnsupportedSwitch\nmap_Kd -halo \"../Textures/tiny.ppm\"\n" +
         "newmtl SupportedSwitches\nmap_Kd -clamp on -bm 0.2 \"../Textures/tiny.ppm\"\n");
-    Dictionary<string, ObjMaterialDefinition> mapOptionMaterials =
-        new ObjMaterialLoader().Load(new[] { unsupportedMapOptionMtl }, project);
+    Dictionary<string, ObjMaterialDefinition> objLoaderMapOptionMaterials =
+        new ObjMaterialLoader().Load(new[] { objLoaderUnknownMapSwitchMtl }, project);
     Check("OBJ material loader rejects unknown map switches without treating their arguments as texture paths",
-        mapOptionMaterials.TryGetValue("UnsupportedSwitch", out ObjMaterialDefinition? unsupportedSwitch) &&
-        unsupportedSwitch.DiffuseTexturePath is null);
+        objLoaderMapOptionMaterials.TryGetValue("UnsupportedSwitch", out ObjMaterialDefinition? objLoaderUnsupportedSwitch) &&
+        objLoaderUnsupportedSwitch.DiffuseTexturePath is null);
     Check("OBJ material loader still resolves supported MTL map switches and quoted texture paths",
-        mapOptionMaterials.TryGetValue("SupportedSwitches", out ObjMaterialDefinition? supportedSwitch) &&
+        objLoaderMapOptionMaterials.TryGetValue("SupportedSwitches", out ObjMaterialDefinition? supportedSwitch) &&
         supportedSwitch.DiffuseTexturePath == Path.Combine(project, "Textures", "tiny.ppm"));
 
     string obj = Path.Combine(project, "Models", "tiny.obj");
