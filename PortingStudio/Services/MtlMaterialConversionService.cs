@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PortingStudio.Services;
 
 public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath);
-public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, double? Roughness, double? Metallic, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties);
+public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, double? Roughness, double? Metallic, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? HaloDissolveFactor = null);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings, IReadOnlyList<ConvertedMaterialDescription>? MaterialDescriptions = null);
 
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
@@ -145,8 +145,18 @@ public sealed class MtlMaterialConversionService
                     else current.Unsupported.Add("Pm (invalid value)");
                     break;
                 case "d":
-                    if (TryScalar(parts, out double dissolve)) current.Opacity = Math.Clamp(dissolve, 0, 1);
-                    else current.Unsupported.Add("d (invalid value)");
+                    if (parts.Length == 3 && parts[1].Equals("-halo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (TryScalar(parts.Skip(1).ToArray()[1..], out double haloDissolve) &&
+                            haloDissolve is >= 0 and <= 1)
+                            current.HaloDissolveFactor = haloDissolve;
+                        else
+                            current.Unsupported.Add("d -halo (invalid value)");
+                    }
+                    else if (TryScalar(parts, out double dissolve))
+                        current.Opacity = Math.Clamp(dissolve, 0, 1);
+                    else
+                        current.Unsupported.Add("d (invalid value)");
                     break;
                 case "tr":
                     if (TryScalar(parts, out double transparency)) current.Opacity = 1 - Math.Clamp(transparency, 0, 1);
@@ -197,7 +207,7 @@ public sealed class MtlMaterialConversionService
         var descriptions = materials.Select(m => new ConvertedMaterialDescription(
             m.Name, m.Ambient, m.Diffuse, m.Specular, m.Emissive, m.Opacity,
             m.Shininess, m.OpticalDensity, m.TransmissionFilter, m.Sharpness,
-            m.Roughness, m.Metallic, m.Illumination, m.Textures, m.Unsupported)).ToList();
+            m.Roughness, m.Metallic, m.Illumination, m.Textures, m.Unsupported, m.HaloDissolveFactor)).ToList();
 
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         var document = new
@@ -232,9 +242,6 @@ public sealed class MtlMaterialConversionService
         while (index < arguments.Length && arguments[index].StartsWith("-", StringComparison.Ordinal))
         {
             string option = arguments[index++].ToLowerInvariant();
-            if (option == "-halo")
-                continue;
-
             if (option is "-o" or "-s" or "-t" or "-turb")
             {
                 int consumed = 0;
@@ -265,7 +272,7 @@ public sealed class MtlMaterialConversionService
         public string Name = "";
         public double[]? Ambient, Diffuse, Specular, Emissive;
         public double Opacity = 1, Shininess, OpticalDensity = 1, Sharpness;
-        public double? Roughness, Metallic;
+        public double? Roughness, Metallic, HaloDissolveFactor;
         public double[]? TransmissionFilter;
         public int? Illumination;
         public List<MaterialTextureReference> Textures = new();
