@@ -75,6 +75,24 @@ try
         clockwiseConcaveMesh.Parts[0].Mesh.TriangleIndices.Count == 18 &&
         clockwiseConcaveMesh.Parts[0].Mesh.Normals.All(n => n.Z < -0.99));
 
+    string selfIntersectingObj = Path.Combine(project, "Models", "self-intersecting.obj");
+    File.WriteAllText(selfIntersectingObj,
+        "v -1 0 0\nv 0 1 0\nv 1 0 0\n" +
+        "v 0 0 0\nv 3 3 0\nv 0 3 0\nv 3 0 0\nv 1 2 0\n" +
+        "f 1 2 3\nf 4 5 6 7 8\n");
+    ObjMeshData selfIntersectingMesh = new ObjMeshLoader().Load(selfIntersectingObj);
+    Check("OBJ importer skips self-intersecting polygons with a warning",
+        selfIntersectingMesh.Parts.Sum(part => part.Mesh.TriangleIndices.Count) == 3 &&
+        selfIntersectingMesh.Warnings.Any(w => w.Contains("could not be triangulated safely", StringComparison.OrdinalIgnoreCase)));
+
+    string duplicateCornerObj = Path.Combine(project, "Models", "duplicate-corner.obj");
+    File.WriteAllText(duplicateCornerObj,
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 2 3 4\n");
+    bool duplicateCornerRejected = false;
+    try { new ObjMeshLoader().Load(duplicateCornerObj); }
+    catch (InvalidDataException) { duplicateCornerRejected = true; }
+    Check("OBJ importer rejects polygons with consecutive duplicate corners", duplicateCornerRejected);
+
     string qualityObj = Path.Combine(project, "Models", "quality.obj");
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
