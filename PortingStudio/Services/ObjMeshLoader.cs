@@ -202,7 +202,7 @@ public sealed class ObjMeshLoader
 
                     var normal = new Vector3D(nx, ny, nz);
 
-                    if (normal.Length > 0.0000001)
+                    if (normal.Length > 0 && double.IsFinite(normal.Length))
                         normal.Normalize();
 
                     sourceNormals.Add(normal);
@@ -424,7 +424,7 @@ public sealed class ObjMeshLoader
                 {
                     Vector3D normal = builder.GeneratedNormalSums[i];
 
-                    if (normal.Length < 0.0000001)
+                    if (normal.Length == 0 || !double.IsFinite(normal.Length))
                     {
                         normal = new Vector3D(0, 1, 0);
                     }
@@ -820,7 +820,7 @@ public sealed class ObjMeshLoader
         {
             Vector3D normal = sourceNormals[corner.NormalIndex];
 
-            if (normal.Length < 0.0000001)
+            if (normal.Length == 0 || !double.IsFinite(normal.Length))
                 normal = faceNormal;
             else
                 normal.Normalize();
