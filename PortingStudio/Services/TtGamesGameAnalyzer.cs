@@ -300,7 +300,7 @@ public sealed class TtGamesGameAnalyzer
             {
                 sfoReports.Add(new Ps4SfoInspector().Inspect(sfo.FullPath));
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or OverflowException)
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or SecurityException or ArgumentException or OverflowException)
             {
                 warnings.Add($"PARAM.SFO '{sfo.RelativePath}' could not be inspected safely: {ex.Message}");
             }
