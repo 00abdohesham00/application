@@ -2332,6 +2332,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
         pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
 
+    var diffuseMapOnlyFixture = new ConvertedMaterialDescription(
+        "DiffuseMapOnly", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
+        new[] { new MaterialTextureReference("map_Kd", "albedo.png", true, "albedo.png") },
+        Array.Empty<string>());
+    MaterialShaderAnalysisReport diffuseMapOnlyReport =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { diffuseMapOnlyFixture });
+    Check("Material shader analysis recognizes map_Kd-only diffuse materials",
+        diffuseMapOnlyReport.Features.Any(feature => feature.Feature == "Diffuse/albedo"));
+
     Check("Material shader analysis reports missing textures and unsupported shader properties",
         shaderReport.BlockingUnknowns.Count == 2 &&
         shaderReport.BlockingUnknowns.Any(x => x.Contains("suit_roughness.png")) &&
