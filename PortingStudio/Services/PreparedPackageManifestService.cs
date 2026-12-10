@@ -12,6 +12,7 @@ public sealed class PreparedPackageManifestService
 {
     private const int MaximumPackageFiles = 100_000;
     private const long MaximumPackageBytes = 4L * 1024 * 1024 * 1024;
+    private const long MaximumManifestBytes = 64L * 1024 * 1024;
 
     public PreparedPackageManifest Create(string preparedRoot, string outputJson, string sourceProject, string profileName)
     {
@@ -82,6 +83,8 @@ public sealed class PreparedPackageManifestService
         PreparedPackageManifest? manifest;
         try
         {
+            if (new FileInfo(manifestFile).Length > MaximumManifestBytes)
+                return new PreparedPackageVerificationResult(false, 0, ["Manifest exceeds the 64 MiB safety limit."]);
             string json = File.ReadAllText(manifestFile);
             manifest = JsonSerializer.Deserialize<PreparedPackageManifest>(json);
         }
@@ -168,10 +171,18 @@ public sealed class PreparedPackageManifestService
         if (manifest.FileCount != manifest.Files.Count || manifest.TotalBytes != declaredBytes)
             issues.Add("Manifest summary totals do not match the verified package contents.");
 
-        var actualPaths = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(path => !string.Equals(Path.GetFullPath(path), manifestFile, StringComparison.OrdinalIgnoreCase))
-            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var actualPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            if (string.Equals(Path.GetFullPath(path), manifestFile, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (actualPaths.Count >= maximumFiles)
+            {
+                issues.Add($"Package contains more than the {maximumFiles:N0}-file verification limit.");
+                break;
+            }
+            actualPaths.Add(Path.GetRelativePath(root, path).Replace('\\', '/'));
+        }
         foreach (string unexpected in actualPaths.Except(expectedPaths, StringComparer.OrdinalIgnoreCase))
             issues.Add($"Unexpected package file not listed in manifest: {unexpected}");
         foreach (string missing in expectedPaths.Except(actualPaths, StringComparer.OrdinalIgnoreCase))
