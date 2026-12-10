@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using System.Numerics;
 
 namespace PortingStudio.Services;
 
@@ -13,7 +12,7 @@ public sealed class MeshQualityAnalyzer
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 100_000;
     private const double DuplicatePositionTolerance = 0.000001;
-    private const double DegenerateAreaSquaredThreshold = 1e-20;
+    private const double DegenerateAngularCrossSquaredThreshold = 1e-24;
 
     public MeshQualityResult Analyze(string filePath)
     {
@@ -28,9 +27,9 @@ public sealed class MeshQualityAnalyzer
 
         // Keep one slot for every OBJ `v` declaration, including malformed ones.
         // OBJ face indices address declaration order, not only successfully parsed values.
-        var vertices = new List<Vector3?>();
+        var vertices = new List<(double X, double Y, double Z)?>();
         var faces = new List<int[]>();
-        var positionBuckets = new Dictionary<(double X, double Y, double Z), List<Vector3>>();
+        var positionBuckets = new Dictionary<(double X, double Y, double Z), List<(double X, double Y, double Z)>>();
 
         int duplicateVertices = 0;
         int invalidFaces = 0;
@@ -54,15 +53,15 @@ public sealed class MeshQualityAnalyzer
                     throw new InvalidDataException($"OBJ exceeds the {MaximumVertices:N0} vertex quality-analysis limit.");
 
                 if (parts.Length < 4 ||
-                    !TryFinite(parts[1], out float x) ||
-                    !TryFinite(parts[2], out float y) ||
-                    !TryFinite(parts[3], out float z))
+                    !TryFinite(parts[1], out double x) ||
+                    !TryFinite(parts[2], out double y) ||
+                    !TryFinite(parts[3], out double z))
                 {
                     vertices.Add(null);
                     continue;
                 }
 
-                var vertex = new Vector3(x, y, z);
+                var vertex = (X: x, Y: y, Z: z);
                 vertices.Add(vertex);
 
                 var bucket = GetPositionBucket(vertex);
@@ -74,21 +73,20 @@ public sealed class MeshQualityAnalyzer
                 {
                     var neighbour = (bucket.X + dx, bucket.Y + dy, bucket.Z + dz);
 
-                    if (!positionBuckets.TryGetValue(neighbour, out List<Vector3>? candidates))
+                    if (!positionBuckets.TryGetValue(neighbour, out List<(double X, double Y, double Z)>? candidates))
                         continue;
 
-                    foreach (Vector3 candidate in candidates)
+                    foreach ((double X, double Y, double Z) candidate in candidates)
                     {
-                        double differenceX = (double)vertex.X - candidate.X;
-                        double differenceY = (double)vertex.Y - candidate.Y;
-                        double differenceZ = (double)vertex.Z - candidate.Z;
+                        double differenceX = vertex.X - candidate.X;
+                        double differenceY = vertex.Y - candidate.Y;
+                        double differenceZ = vertex.Z - candidate.Z;
 
-                        double distanceSquared =
-                            differenceX * differenceX +
-                            differenceY * differenceY +
-                            differenceZ * differenceZ;
-
-                        if (distanceSquared <= DuplicatePositionTolerance * DuplicatePositionTolerance)
+                        if (Math.Abs(differenceX) <= DuplicatePositionTolerance &&
+                            Math.Abs(differenceY) <= DuplicatePositionTolerance &&
+                            Math.Abs(differenceZ) <= DuplicatePositionTolerance &&
+                            differenceX * differenceX + differenceY * differenceY + differenceZ * differenceZ <=
+                                DuplicatePositionTolerance * DuplicatePositionTolerance)
                         {
                             duplicate = true;
                             break;
@@ -99,9 +97,9 @@ public sealed class MeshQualityAnalyzer
                 if (duplicate)
                     duplicateVertices++;
 
-                if (!positionBuckets.TryGetValue(bucket, out List<Vector3>? bucketVertices))
+                if (!positionBuckets.TryGetValue(bucket, out List<(double X, double Y, double Z)>? bucketVertices))
                 {
-                    bucketVertices = new List<Vector3>();
+                    bucketVertices = new List<(double X, double Y, double Z)>();
                     positionBuckets.Add(bucket, bucketVertices);
                 }
 
@@ -167,18 +165,12 @@ public sealed class MeshQualityAnalyzer
             {
                 triangles++;
 
-                Vector3 a = vertices[face[0]]!.Value;
-                Vector3 b = vertices[face[i]]!.Value;
-                Vector3 c = vertices[face[i + 1]]!.Value;
+                (double X, double Y, double Z) a = vertices[face[0]]!.Value;
+                (double X, double Y, double Z) b = vertices[face[i]]!.Value;
+                (double X, double Y, double Z) c = vertices[face[i + 1]]!.Value;
 
-                Vector3 cross = Vector3.Cross(b - a, c - a);
-                float areaSquared = cross.LengthSquared();
-
-                if (!float.IsFinite(areaSquared) ||
-                    areaSquared <= DegenerateAreaSquaredThreshold)
-                {
+                if (IsDegenerateTriangle(a, b, c))
                     degenerateTriangles++;
-                }
             }
         }
 
@@ -196,12 +188,50 @@ public sealed class MeshQualityAnalyzer
             nonManifoldEdges);
     }
 
-    private static (double X, double Y, double Z) GetPositionBucket(Vector3 vertex)
+    private static (double X, double Y, double Z) GetPositionBucket((double X, double Y, double Z) vertex)
     {
         return (
             Math.Floor(vertex.X / DuplicatePositionTolerance),
             Math.Floor(vertex.Y / DuplicatePositionTolerance),
             Math.Floor(vertex.Z / DuplicatePositionTolerance));
+    }
+
+    private static bool IsDegenerateTriangle(
+        (double X, double Y, double Z) a,
+        (double X, double Y, double Z) b,
+        (double X, double Y, double Z) c)
+    {
+        // Normalize each edge before the cross product. This makes the test
+        // independent of world-unit scale and avoids overflow/underflow for
+        // otherwise valid finite OBJ coordinates.
+        double abX = SafeDifference(b.X, a.X);
+        double abY = SafeDifference(b.Y, a.Y);
+        double abZ = SafeDifference(b.Z, a.Z);
+        double acX = SafeDifference(c.X, a.X);
+        double acY = SafeDifference(c.Y, a.Y);
+        double acZ = SafeDifference(c.Z, a.Z);
+
+        double abScale = Math.Max(Math.Abs(abX), Math.Max(Math.Abs(abY), Math.Abs(abZ)));
+        double acScale = Math.Max(Math.Abs(acX), Math.Max(Math.Abs(acY), Math.Abs(acZ)));
+        if (!double.IsFinite(abScale) || !double.IsFinite(acScale) || abScale == 0 || acScale == 0)
+            return true;
+
+        abX /= abScale; abY /= abScale; abZ /= abScale;
+        acX /= acScale; acY /= acScale; acZ /= acScale;
+
+        double crossX = abY * acZ - abZ * acY;
+        double crossY = abZ * acX - abX * acZ;
+        double crossZ = abX * acY - abY * acX;
+        double crossSquared = crossX * crossX + crossY * crossY + crossZ * crossZ;
+
+        return !double.IsFinite(crossSquared) ||
+            crossSquared <= DegenerateAngularCrossSquaredThreshold;
+    }
+
+    private static double SafeDifference(double value, double origin)
+    {
+        double difference = value - origin;
+        return double.IsFinite(difference) ? difference : value * 0.5 - origin * 0.5;
     }
 
     private static (int InconsistentWindingEdges, int NonManifoldEdges) CountEdgeTopology(List<int[]> faces)
@@ -250,9 +280,9 @@ public sealed class MeshQualityAnalyzer
         return (inconsistent, nonManifold);
     }
 
-    private static bool TryFinite(string value, out float result) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
-        float.IsFinite(result);
+    private static bool TryFinite(string value, out double result) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
+        double.IsFinite(result);
 }
 
 public sealed record MeshQualityResult(
