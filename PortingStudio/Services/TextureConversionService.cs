@@ -311,22 +311,22 @@ public sealed class TextureConversionService
             if (dds.ArraySize != 1 || dds.IsCubeMap || dds.ResourceDimension == "Texture3D")
                 throw new NotSupportedException("DDS conversion currently supports only a single 2D texture surface.");
             byte[] rgba;
-            int width;
-            int height;
+            int ddsWidth;
+            int ddsHeight;
             if (dds.PixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
             {
                 DdsDecodedTexture decoded = new DdsBc1Decoder().DecodeTopMip(path);
                 rgba = decoded.RgbaPixels;
-                width = decoded.Width;
-                height = decoded.Height;
+                ddsWidth = decoded.Width;
+                ddsHeight = decoded.Height;
             }
             else if (dds.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) ||
                      dds.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase))
             {
                 DdsBc23DecodedTexture decoded = new DdsBc23Decoder().DecodeTopMip(path);
                 rgba = decoded.RgbaPixels;
-                width = decoded.Width;
-                height = decoded.Height;
+                ddsWidth = decoded.Width;
+                ddsHeight = decoded.Height;
             }
             else
             {
@@ -344,8 +344,8 @@ public sealed class TextureConversionService
             }
 
             var ddsBitmap = BitmapSource.Create(
-                width, height, 96, 96, PixelFormats.Bgra32, null,
-                bgra, checked(width * 4));
+                ddsWidth, ddsHeight, 96, 96, PixelFormats.Bgra32, null,
+                bgra, checked(ddsWidth * 4));
             ddsBitmap.Freeze();
             return ddsBitmap;
         }
