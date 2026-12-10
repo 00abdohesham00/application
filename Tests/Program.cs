@@ -700,6 +700,36 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         var bcConverted = await converter.ConvertBatchAsync([bcPath], bcOutput, project, "PNG");
         Check($"{bcFormat} DDS exports to validated PNG", bcConverted.Count == 1 && bcConverted[0].Success && File.Exists(bcConverted[0].Output) && bcConverted[0].Width == 4 && bcConverted[0].Height == 4);
     }
+    foreach (string signedFormat in new[] { "BC4_SNORM", "BC5_SNORM" })
+    {
+        bool signedBc5 = signedFormat == "BC5_SNORM";
+        int blockLength = signedBc5 ? 16 : 8;
+        byte[] dx10Bytes = new byte[148 + blockLength];
+        "DDS "u8.CopyTo(dx10Bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(12), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(16), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(28), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(80), 4);
+        Encoding.ASCII.GetBytes("DX10").CopyTo(dx10Bytes, 84);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(128), signedBc5 ? 84u : 81u);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(132), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(dx10Bytes.AsSpan(140), 1);
+        dx10Bytes[148] = 0x7F; dx10Bytes[149] = 0x81;
+        if (signedBc5) { dx10Bytes[156] = 0x81; dx10Bytes[157] = 0x7F; }
+        string signedPath = Path.Combine(project, $"fixture-{signedFormat}.dds");
+        File.WriteAllBytes(signedPath, dx10Bytes);
+        DdsBc45DecodedTexture signedDecoded = new DdsBc45Decoder().DecodeTopMip(signedPath);
+        bool signedChannels = signedBc5
+            ? signedDecoded.RgbaPixels[0] == 255 && signedDecoded.RgbaPixels[1] == 0
+            : signedDecoded.RgbaPixels[0] == 255 && signedDecoded.RgbaPixels[1] == 255;
+        Check($"{signedFormat} DXGI signed channel decode", signedDecoded.SourceFormat.Contains(signedFormat, StringComparison.OrdinalIgnoreCase) && signedChannels && signedDecoded.RgbaPixels[3] == 255);
+        string signedOutput = Path.Combine(temp, "ConvertedBC45Signed", signedFormat);
+        var signedConverted = await converter.ConvertBatchAsync([signedPath], signedOutput, project, "PNG");
+        Check($"{signedFormat} DDS exports to validated PNG", signedConverted.Count == 1 && signedConverted[0].Success && File.Exists(signedConverted[0].Output));
+    }
     string invalidPng = Path.Combine(project, "invalid-texture.png");
     File.WriteAllText(invalidPng, "not an image");
     var invalidImageResult = await converter.ConvertBatchAsync(
