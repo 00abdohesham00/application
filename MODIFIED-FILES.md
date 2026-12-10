@@ -263,3 +263,10 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/TtGamesDatHeaderInspector.cs` — reject symbolic links/reparse points in all existing path components before reading DAT/HDR metadata.
 - Modified `Tests/Program.cs` — add conditional parent-directory symlink rejection coverage.
+
+
+## Shared PS4/TT Games path safety — 11 December 2026
+
+- Modified `PortingStudio/Services/TtGamesDatHeaderInspector.cs` — host the shared `FileSystemPathSafety` path-component guard.
+- Modified `PortingStudio/Services/Ps4SfoInspector.cs` and `Ps4PkgHeaderInspector.cs` — reject reparse points in parent path components as well as the selected file.
+- Modified `Tests/Program.cs` — extend conditional symlink-parent tests across DAT, SFO and PKG inspectors.
