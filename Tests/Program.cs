@@ -132,6 +132,13 @@ try
     Check("Mesh repair rejects individual lines above its 8 MiB safety limit", oversizedRepairLineRejected);
 
 
+    string excessiveLineCountObj = Path.Combine(project, "Models", "excessive-line-count.obj");
+    File.WriteAllText(excessiveLineCountObj, new string('\\n', 4_000_001));
+    bool excessiveObjLinesRejected = false;
+    try { new ObjMeshLoader().Load(excessiveLineCountObj); }
+    catch (InvalidDataException ex) { excessiveObjLinesRejected = ex.Message.Contains("line-count", StringComparison.OrdinalIgnoreCase); }
+    Check("OBJ importer rejects files above its four-million-line safety limit", excessiveObjLinesRejected);
+
     string oversizedPolygonObj = Path.Combine(project, "Models", "oversized-polygon.obj");
     var oversizedPolygonText = new System.Text.StringBuilder();
     for (int i = 0; i < 257; i++)
