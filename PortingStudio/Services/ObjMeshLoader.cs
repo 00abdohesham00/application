@@ -371,7 +371,8 @@ public sealed class ObjMeshLoader
                         Point3D p2 = vertices[c2.VertexIndex];
 
                         Vector3D faceNormal = Vector3D.CrossProduct(p1 - p0, p2 - p0);
-                        if (faceNormal.Length < 0.0000001)
+                        double faceNormalLength = faceNormal.Length;
+                        if (!double.IsFinite(faceNormalLength) || faceNormalLength == 0)
                             continue;
 
                         int i0 = GetOrCreateVertex(builder, c0, faceNormal,
