@@ -120,6 +120,7 @@ public sealed class MeshTopologyAnalyzer
         // Inspect original face boundaries as well as generated triangles. A
         // degenerate face may be rejected by the render loader, but its repeated
         // source positions are still important topology diagnostics.
+        int verticesDeclaredAtCurrentLine = 0;
         foreach (string rawLine in File.ReadLines(fullPath))
         {
             string line = rawLine;
@@ -127,7 +128,20 @@ public sealed class MeshTopologyAnalyzer
             if (comment >= 0) line = line[..comment];
 
             string[] tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length < 4 || tokens[0] != "f")
+            if (tokens.Length == 0)
+                continue;
+
+            if (tokens[0] == "v")
+            {
+                if (tokens.Length >= 4 &&
+                    TryFinite(tokens[1], out _) &&
+                    TryFinite(tokens[2], out _) &&
+                    TryFinite(tokens[3], out _))
+                    verticesDeclaredAtCurrentLine++;
+                continue;
+            }
+
+            if (tokens.Length < 4 || tokens[0] != "f" || tokens.Length > 100_001)
                 continue;
 
             var faceIndices = new List<int>(tokens.Length - 1);
@@ -142,7 +156,7 @@ public sealed class MeshTopologyAnalyzer
                     break;
                 }
 
-                int resolved = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
+                int resolved = rawIndex > 0 ? rawIndex - 1 : verticesDeclaredAtCurrentLine + rawIndex;
                 if ((uint)resolved >= (uint)vertices.Count)
                 {
                     validFace = false;
