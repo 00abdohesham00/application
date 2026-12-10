@@ -105,3 +105,24 @@ References:
 - https://github.com/AlubJ/TTGames-LEGO-Documentation/blob/main/tutorials/getting-started.md
 - https://glitxhhh.github.io/TTGamesLegoModManagerDocs/modding/file-formats.html
 - https://github.com/Loomirr/TTGames-Workshop
+
+
+## DAT format observations from the public extractor source
+
+The inspected `ttgames.bms` script is version 0.9.11a and contains several distinct paths. The application should treat these as candidate layout families, not as a universal format specification:
+
+1. **Standalone/compressed wrapper path.** The script checks signatures including `LZ2K`, `DFLT`, `ZIPX`, `RFPK`, and others before handling an archive index. It also has a `CMP2CMP2CMP2CMP2` wrapper path with an LZMA payload.
+2. **New index path.** The script recognizes the byte sequence `.CC4` + `0TAD` in a header/index stream, reads a big-endian header-size field and version/count metadata, then name and file-entry tables. Newer versions may include additional per-name fields and 64-bit offsets.
+3. **Older index path.** The script calculates an info table and name/CRC regions using counts and version-dependent record sizes. File entries carry offsets, compressed sizes, original sizes, and packed flags; older variants also reconstruct offsets from high/low pieces.
+4. **Split DAT/HDR path.** The script may open a same-base `.HDR` file and then the corresponding `.DAT` data file. It also has a path where the header/index data is embedded or decoded from the DAT stream.
+
+Important safety requirements before implementing a parser:
+- Every count must be bounded before multiplication or allocation.
+- Every offset + length must be checked with overflow-safe arithmetic against the correct stream length.
+- Name offsets must be constrained to the name table and decoded with a strict maximum length.
+- Version-specific field widths and endianness must be explicit.
+- The index may be compressed; do not treat arbitrary first bytes as a definitive layout signature.
+- Do not extract, decompress, or allocate based only on untrusted declared sizes.
+- A parser must return "unknown/unsupported" rather than guess when header fields are inconsistent.
+
+The current application only records a small header preview and companion presence. None of the index structures above has been implemented yet.
