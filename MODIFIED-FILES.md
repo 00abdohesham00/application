@@ -252,3 +252,8 @@ All other application source files and demo assets from the supplied Advanced ar
 ## MTL duplicate lookup performance — 11 December 2026
 
 - Modified `PortingStudio/Services/MtlMaterialConversionService.cs` — add a case-insensitive name-to-index dictionary for constant-time duplicate material replacement.
+
+
+## Mesh repair bounds scan optimization — 11 December 2026
+
+- Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — calculate valid vertex count and bounding-box extrema in a single pass before deriving the scale-safe diagonal.
