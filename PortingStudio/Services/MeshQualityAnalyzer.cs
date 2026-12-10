@@ -182,7 +182,7 @@ public sealed class MeshQualityAnalyzer
             }
         }
 
-        int inconsistentWindingEdges = CountInconsistentWindingEdges(faces);
+        (int inconsistentWindingEdges, int nonManifoldEdges) = CountEdgeTopology(faces);
 
         return new MeshQualityResult(
             vertices.Count(vertex => vertex.HasValue),
@@ -192,7 +192,8 @@ public sealed class MeshQualityAnalyzer
             triangles,
             degenerateTriangles,
             invalidFaces,
-            inconsistentWindingEdges);
+            inconsistentWindingEdges,
+            nonManifoldEdges);
     }
 
     private static (double X, double Y, double Z) GetPositionBucket(Vector3 vertex)
@@ -203,7 +204,7 @@ public sealed class MeshQualityAnalyzer
             Math.Floor(vertex.Z / DuplicatePositionTolerance));
     }
 
-    private static int CountInconsistentWindingEdges(List<int[]> faces)
+    private static (int InconsistentWindingEdges, int NonManifoldEdges) CountEdgeTopology(List<int[]> faces)
     {
         var edges = new Dictionary<(int A, int B), (int Count, int DirectionSum)>();
 
@@ -232,16 +233,21 @@ public sealed class MeshQualityAnalyzer
         }
 
         int inconsistent = 0;
+        int nonManifold = 0;
 
         foreach (var edge in edges.Values)
         {
-            // Only compare edges shared by exactly two faces.
-            // More than two incident faces are a separate non-manifold issue.
+            if (edge.Count > 2)
+            {
+                nonManifold++;
+                continue;
+            }
+
             if (edge.Count == 2 && Math.Abs(edge.DirectionSum) == 2)
                 inconsistent++;
         }
 
-        return inconsistent;
+        return (inconsistent, nonManifold);
     }
 
     private static bool TryFinite(string value, out float result) =>
@@ -257,4 +263,5 @@ public sealed record MeshQualityResult(
     int TriangleCount,
     int DegenerateTriangleCount,
     int InvalidFaceCount,
-    int InconsistentWindingEdgeCount = 0);
+    int InconsistentWindingEdgeCount = 0,
+    int NonManifoldEdgeCount = 0);
