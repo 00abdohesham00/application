@@ -338,7 +338,7 @@ public sealed class TextureConversionService
             }
             else
             {
-                throw new NotSupportedException("DDS PNG conversion currently supports BC1, BC2, BC3 and BC4/BC5 UNORM only.");
+                throw new NotSupportedException("DDS image conversion currently supports BC1, BC2, BC3 and BC4/BC5 UNORM or SNORM for a single 2D surface. BC6H/BC7, uncompressed DDS layouts, arrays, cube maps, volumes, and Xbox 360 Xenos-native layouts are not supported by this decoder.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
