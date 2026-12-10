@@ -173,3 +173,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — detect entry payload ranges outside the package or overlapping fixed header/entry-table metadata.
 - Modified `Tests/Program.cs` — add synthetic PKG entry payload overlap fixtures for the fixed header and entry table.
+
+- Modified `PortingStudio/Services/MaterialShaderFeatureAnalyzer.cs` — include map_d-only cutout materials in transparency-user counts.
+- Modified `Tests/Program.cs` — add alpha-map-only material transparency regression coverage.
