@@ -1,0 +1,182 @@
+using System.Buffers.Binary;
+
+namespace PortingStudio.Services;
+
+public sealed record TtGamesDatHeaderReport(
+    string SourcePath,
+    string Format,
+    bool IsSeparateHeader,
+    int FormatVersion,
+    long HeaderOffset,
+    long HeaderLength,
+    uint FileCount,
+    uint NameCount,
+    uint NameTableBytes,
+    string Assessment,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Bounded, read-only structural inspection of documented TT Games DAT/HDR
+/// metadata. It does not extract, decrypt, decompress, or claim title/platform
+/// compatibility. CC4 layout observations are community-format research and
+/// must still be validated against authorized samples from each game build.
+/// </summary>
+public sealed class TtGamesDatHeaderInspector
+{
+    private const long MaximumHeaderBytes = 64L * 1024 * 1024;
+    private const uint MaximumEntries = 2_000_000;
+
+    public TtGamesDatHeaderReport Inspect(string datPath, string? hdrPath = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(datPath);
+        string dat = Path.GetFullPath(datPath);
+        if (!File.Exists(dat)) throw new FileNotFoundException("DAT file not found.", dat);
+        RejectReparse(dat);
+
+        string? hdr = string.IsNullOrWhiteSpace(hdrPath) ? null : Path.GetFullPath(hdrPath);
+        if (hdr is null)
+        {
+            string companion = Path.ChangeExtension(dat, ".hdr");
+            if (File.Exists(companion)) hdr = companion;
+        }
+        if (hdr is not null)
+        {
+            if (!File.Exists(hdr)) throw new FileNotFoundException("HDR companion not found.", hdr);
+            RejectReparse(hdr);
+        }
+
+        string source = hdr ?? dat;
+        var info = new FileInfo(source);
+        if (info.Length > MaximumHeaderBytes)
+            throw new InvalidDataException("DAT/HDR metadata source exceeds the 64 MiB inspection limit.");
+        if (info.Length < 8)
+            throw new InvalidDataException("DAT/HDR metadata source is too short.");
+
+        byte[] bytes = File.ReadAllBytes(source);
+        long baseOffset;
+        var warnings = new List<string>();
+        if (hdr is not null)
+        {
+            baseOffset = 4; // documented HDR prefix/DUMMY word
+            if (bytes.Length < 12) throw new InvalidDataException("HDR companion is shorter than its prefix and common header.");
+        }
+        else
+        {
+            if (bytes.AsSpan(0, 16).SequenceEqual("CMP2CMP2CMP2CMP2"u8))
+                return Unknown(source, false, 0, "Whole-DAT CMP2 compression is present; decompression is not performed by this inspector.");
+            uint rawOffset = U32LE(bytes, 0);
+            uint infoSize = U32LE(bytes, 4);
+            ulong decodedOffset = (rawOffset & 0x80000000) != 0
+                ? ((ulong)(rawOffset ^ 0xffffffffu) << 8) + 0x100UL
+                : rawOffset;
+            if (decodedOffset > (ulong)bytes.Length || infoSize > (ulong)bytes.Length - decodedOffset)
+                return Unknown(source, false, 0, "Embedded metadata pointer/size is outside the DAT bounds.");
+            baseOffset = checked((long)decodedOffset);
+            if (infoSize < 8) return Unknown(source, false, baseOffset, "Embedded metadata block is too short for a common header.");
+        }
+
+        if (baseOffset < 0 || baseOffset > bytes.Length - 8)
+            return Unknown(source, hdr is not null, baseOffset, "Metadata header offset is outside the file bounds.");
+
+        // CC4 signatures are byte sequences, independent of integer interpretation.
+        if (baseOffset <= bytes.Length - 12 &&
+            bytes.AsSpan((int)baseOffset + 4, 4).SequenceEqual(".CC4"u8) &&
+            bytes.AsSpan((int)baseOffset + 8, 4).SequenceEqual("0TAD"u8))
+        {
+            return InspectCc4(source, bytes, baseOffset, hdr is not null, warnings);
+        }
+
+        return InspectLegacy(source, bytes, baseOffset, hdr is not null);
+    }
+
+    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, bool separate, List<string> warnings)
+    {
+        long remaining = data.Length - start;
+        if (remaining < 32) throw new InvalidDataException("CC4 header prefix is truncated.");
+        int offset = checked((int)start);
+        uint headerSize = U32BE(data, offset);
+        uint version = U32BE(data, offset + 16);
+        uint files = U32BE(data, offset + 20);
+        uint names = U32BE(data, offset + 24);
+        uint namesSize = U32BE(data, offset + 28);
+
+        if (version is 0 or > 32) throw new InvalidDataException("CC4 format version is outside the supported inspection range.");
+        if (files > MaximumEntries || names > MaximumEntries)
+            throw new InvalidDataException("CC4 file/name count exceeds the two-million-entry inspection limit.");
+
+        ulong namesStart = (ulong)start + 32;
+        ulong entriesStart = checked(namesStart + namesSize);
+        ulong entryBytes = checked((ulong)names * (version >= 2 ? 12UL : 10UL));
+        ulong tableStart = checked(entriesStart + 4UL + entryBytes);
+        if (tableStart > (ulong)data.Length || (ulong)data.Length - tableStart < 8)
+            throw new InvalidDataException("CC4 name block/table header extends beyond the metadata source.");
+
+        uint tableType = U32BE(data, checked((int)tableStart));
+        uint tableFiles = U32BE(data, checked((int)tableStart + 4));
+        if (tableFiles > MaximumEntries)
+            throw new InvalidDataException("CC4 physical file table count exceeds the inspection limit.");
+        if (tableFiles != files)
+            warnings.Add($"CC4 declared file count ({files}) differs from physical table count ({tableFiles}).");
+
+        ulong recordSize = unchecked((int)tableType) <= -11 ? 16UL :
+            unchecked((int)tableType) <= -10 ? 16UL : 12UL;
+        ulong tableBytes = checked((ulong)tableFiles * recordSize);
+        if (tableBytes > (ulong)data.Length - tableStart - 8)
+            throw new InvalidDataException("CC4 physical file table is truncated or exceeds the metadata source.");
+
+        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. File table bounds verified; payload records are not extracted or validated.";
+        if (headerSize != 0 && headerSize > remaining)
+            warnings.Add("CC4 header-size field exceeds the available metadata source; field semantics may vary by title.");
+        return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, start, remaining,
+            files, names, namesSize, assessment, warnings);
+    }
+
+    private static TtGamesDatHeaderReport InspectLegacy(string source, byte[] data, long start, bool separate)
+    {
+        int offset = checked((int)start);
+        uint rawType = U32LE(data, offset);
+        int type = unchecked((int)rawType);
+        uint files = U32LE(data, offset + 4);
+        if (files > MaximumEntries)
+            throw new InvalidDataException("Legacy DAT file count exceeds the two-million-entry inspection limit.");
+        ulong tableStart = (ulong)start + 8;
+        ulong tableBytes = checked((ulong)files * 16UL);
+        if (tableStart > (ulong)data.Length || tableBytes > (ulong)data.Length - tableStart)
+            throw new InvalidDataException("Legacy DAT file table is truncated or exceeds the metadata source.");
+
+        ulong nameInfo = tableStart + tableBytes;
+        if (nameInfo + 4 > (ulong)data.Length)
+            return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, start, data.Length - start,
+                files, 0, 0, $"Legacy 16-byte file table bounds verified ({files:N0} entries); name table is absent or outside this metadata source.",
+                new[] { "Legacy table field variants are title/version dependent; file names and payloads are not parsed." });
+
+        uint names = U32LE(data, checked((int)nameInfo));
+        if (names > MaximumEntries)
+            throw new InvalidDataException("Legacy DAT name count exceeds the two-million-entry inspection limit.");
+        int nameRecordSize = type <= -5 ? 12 : 8;
+        ulong namesStart = nameInfo + 4;
+        ulong namesBytes = checked((ulong)names * (uint)nameRecordSize);
+        if (namesBytes > (ulong)data.Length - namesStart)
+            throw new InvalidDataException("Legacy DAT name table is truncated or exceeds the metadata source.");
+
+        return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, start, data.Length - start,
+            files, names, 0,
+            $"Legacy metadata recognized; {files:N0} 16-byte file records and {names:N0} name records fit within the source bounds. Names/payloads are not decoded.",
+            Array.Empty<string>());
+    }
+
+    private static TtGamesDatHeaderReport Unknown(string source, bool separate, long offset, string reason) =>
+        new(source, "Unknown/unverified", separate, 0, offset, 0, 0, 0, 0,
+            "No supported structure was established. " + reason, new[] { reason });
+
+    private static void RejectReparse(string path)
+    {
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("DAT/HDR metadata source cannot be a symbolic link or reparse point.");
+    }
+
+    private static uint U32LE(byte[] data, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset, 4));
+    private static uint U32BE(byte[] data, int offset) =>
+        BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, 4));
+}
