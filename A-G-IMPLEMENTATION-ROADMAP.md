@@ -375,3 +375,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - The bounded SFO parser now uses strict UTF-8 decoding for both keys and string values; malformed byte sequences are rejected with an explicit invalid-data error instead of silently becoming replacement characters.
 - Added a synthetic invalid-UTF-8 string fixture. Integer and binary SFO formats are unchanged. Windows CI verification is pending.
+
+
+## PARAM.SFO duplicate-key regression coverage — 10 December 2026
+
+- Added a synthetic duplicate-key SFO fixture to lock in the parser's existing behavior: it warns when a key repeats and `GetValue` deterministically returns the first occurrence.
+- This is regression coverage only; it does not change SFO parsing behavior. Windows CI verification is pending.
