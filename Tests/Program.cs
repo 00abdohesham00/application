@@ -951,6 +951,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package builder deduplicates identical shared dependencies", sharedPackage.ModelsPrepared == 2 && sharedPackage.SharedDependenciesDeduplicated == 2 && sharedPackage.FilesWritten == 4);
     Check("Prepared package contains both prepared models and one shared MTL/texture", File.Exists(Path.Combine(sharedPackageOutput, "Models", "tiny.obj")) && File.Exists(Path.Combine(sharedPackageOutput, "Models", "second.obj")) && File.Exists(Path.Combine(sharedPackageOutput, "Models", "tiny.mtl")) && File.Exists(Path.Combine(sharedPackageOutput, "Textures", "tiny.ppm")));
 
+    PreparedPackageMeshConversionResult batchMeshConversion =
+        await new PreparedPackageMeshConversionService().ConvertAsync(sharedPackageOutput);
+    Check("Prepared package batch-converts every OBJ to validated PSMB intermediates",
+        batchMeshConversion.ModelsDiscovered == 2 &&
+        batchMeshConversion.ModelsConverted == 2 &&
+        batchMeshConversion.TotalTriangles == 4 &&
+        batchMeshConversion.Items.All(item => item.ReadBackValidated) &&
+        batchMeshConversion.Items.All(item => File.Exists(Path.Combine(sharedPackageOutput,
+            item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)))));
+    Check("Prepared package mesh outputs are independently readable",
+        batchMeshConversion.Items.All(item =>
+        {
+            string meshPath = Path.Combine(sharedPackageOutput,
+                item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
+            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(meshPath);
+            return document.TriangleCount == item.Triangles &&
+                document.Submeshes.Count == item.Submeshes;
+        }));
+
+    bool repeatedBatchBlocked = false;
+    try { await new PreparedPackageMeshConversionService().ConvertAsync(sharedPackageOutput); }
+    catch (IOException) { repeatedBatchBlocked = true; }
+    Check("Batch mesh conversion refuses to overwrite an existing output set", repeatedBatchBlocked);
+
     bool safetyBlocked = false;
     try { await new ObjPreparationService().PrepareAsync(obj, project, project); } catch (InvalidOperationException) { safetyBlocked = true; }
     Check("Output folder safety blocks source overwrite", safetyBlocked && File.Exists(obj));
