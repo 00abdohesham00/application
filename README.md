@@ -12,7 +12,8 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — integrated multi-model preparation with dependency closure, shared-dependency deduplication, transactional staging, no-overwrite output and bounded package size/complexity.
 - `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — bounded, read-only PS4 PKG header, count-consistency, content/body/PFS range and entry-table metadata inspection; it does not decrypt or extract encrypted PFS game data.
 - `PortingStudio/Services/DdsBc1Decoder.cs` — bounded conventional DDS BC1/DXT1 top-mip decoder to CPU RGBA.
-- `PortingStudio/Services/DdsBc23Decoder.cs` — bounded conventional DDS BC2/DXT3 and BC3/DXT5 top-mip decoder to CPU RGBA. The selected-texture preview uses these decoders for supported single 2D surfaces; none of them implement Xbox 360 Xenos layout conversion.
+- `PortingStudio/Services/DdsBc23Decoder.cs` — bounded conventional DDS BC2/DXT3 and BC3/DXT5 top-mip decoder to CPU RGBA.
+- `PortingStudio/Services/DdsBc45Decoder.cs` — bounded conventional DDS BC4/BC5 UNORM top-mip decoder; BC5 is shown as its red/green channels. BC4/BC5 SNORM is identified but explicitly rejected until signed decoding is implemented. All decoders are linear DDS only, not Xenos layout conversion.
 - `Tests/` — custom console regression runner; execute it directly with `dotnet run`, not `dotnet test` alone.
 - `DemoAssets/PortingStudioDemoGame/` — supplied small OBJ/MTL/PPM test project.
 - `REQUIREMENTS-COVERAGE.md` — comparison against the original development assignment/SRS.
