@@ -403,9 +403,7 @@ public sealed class ObjMeshLoader
                         Point3D p1 = vertices[c1.VertexIndex];
                         Point3D p2 = vertices[c2.VertexIndex];
 
-                        Vector3D faceNormal = Vector3D.CrossProduct(p1 - p0, p2 - p0);
-                        double faceNormalLength = faceNormal.Length;
-                        if (!double.IsFinite(faceNormalLength) || faceNormalLength == 0)
+                        if (!TryComputeUnitFaceNormal(p0, p1, p2, out Vector3D faceNormal))
                             continue;
 
                         int i0 = GetOrCreateVertex(builder, c0, faceNormal,
@@ -599,35 +597,50 @@ public sealed class ObjMeshLoader
         if (corners.Count < 3)
             return false;
 
-        // Newell's method gives a stable polygon normal for concave polygons.
+        // Find a stable plane normal from the first non-collinear triangle.
+        // Edges and cross products are scaled before multiplication so very
+        // large finite coordinates cannot overflow the normal calculation.
         Point3D origin = vertices[corners[0].VertexIndex];
-        double nx = 0, ny = 0, nz = 0;
-        for (int i = 0; i < corners.Count; i++)
+        Vector3D polygonNormal = default;
+        bool foundPlane = false;
+        for (int i = 1; i < corners.Count - 1; i++)
         {
-            Point3D current = vertices[corners[i].VertexIndex];
-            Point3D next = vertices[corners[(i + 1) % corners.Count].VertexIndex];
-            double cx = current.X - origin.X, cy = current.Y - origin.Y, cz = current.Z - origin.Z;
-            double nxp = next.X - origin.X, nyp = next.Y - origin.Y, nzp = next.Z - origin.Z;
-            nx += (cy - nyp) * (cz + nzp);
-            ny += (cz - nzp) * (cx + nxp);
-            nz += (cx - nxp) * (cy + nyp);
+            if (TryComputeUnitFaceNormal(
+                    origin,
+                    vertices[corners[i].VertexIndex],
+                    vertices[corners[i + 1].VertexIndex],
+                    out polygonNormal))
+            {
+                foundPlane = true;
+                break;
+            }
         }
-
-        double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz);
-        double normalMagnitude = Math.Max(ax, Math.Max(ay, az));
-        if (!double.IsFinite(normalMagnitude) || normalMagnitude == 0)
+        if (!foundPlane)
             return false;
 
+        double ax = Math.Abs(polygonNormal.X);
+        double ay = Math.Abs(polygonNormal.Y);
+        double az = Math.Abs(polygonNormal.Z);
         var projected = new Point[corners.Count];
+        double projectionScale = 0;
         for (int i = 0; i < corners.Count; i++)
         {
             Point3D p = vertices[corners[i].VertexIndex];
-            projected[i] = ax >= ay && ax >= az
-                ? new Point(p.Y - origin.Y, p.Z - origin.Z)
+            double x = ax >= ay && ax >= az
+                ? SafeDifference(p.Y, origin.Y)
+                : SafeDifference(p.X, origin.X);
+            double y = ax >= ay && ax >= az
+                ? SafeDifference(p.Z, origin.Z)
                 : ay >= ax && ay >= az
-                    ? new Point(p.X - origin.X, p.Z - origin.Z)
-                    : new Point(p.X - origin.X, p.Y - origin.Y);
+                    ? SafeDifference(p.Z, origin.Z)
+                    : SafeDifference(p.Y, origin.Y);
+            projected[i] = new Point(x, y);
+            projectionScale = Math.Max(projectionScale, Math.Max(Math.Abs(x), Math.Abs(y)));
         }
+        if (!double.IsFinite(projectionScale) || projectionScale == 0)
+            return false;
+        for (int i = 0; i < projected.Length; i++)
+            projected[i] = new Point(projected[i].X / projectionScale, projected[i].Y / projectionScale);
 
         double minX = projected.Min(point => point.X);
         double maxX = projected.Max(point => point.X);
@@ -1083,6 +1096,46 @@ public sealed class ObjMeshLoader
                     ? match.Groups[1].Value
                     : match.Value)
             .ToArray();
+    }
+
+    private static bool TryComputeUnitFaceNormal(
+        Point3D a, Point3D b, Point3D c, out Vector3D normal)
+    {
+        double abX = SafeDifference(b.X, a.X);
+        double abY = SafeDifference(b.Y, a.Y);
+        double abZ = SafeDifference(b.Z, a.Z);
+        double acX = SafeDifference(c.X, a.X);
+        double acY = SafeDifference(c.Y, a.Y);
+        double acZ = SafeDifference(c.Z, a.Z);
+
+        double abScale = Math.Max(Math.Abs(abX), Math.Max(Math.Abs(abY), Math.Abs(abZ)));
+        double acScale = Math.Max(Math.Abs(acX), Math.Max(Math.Abs(acY), Math.Abs(acZ)));
+        if (!double.IsFinite(abScale) || !double.IsFinite(acScale) || abScale == 0 || acScale == 0)
+        {
+            normal = default;
+            return false;
+        }
+
+        abX /= abScale; abY /= abScale; abZ /= abScale;
+        acX /= acScale; acY /= acScale; acZ /= acScale;
+        Vector3D cross = Vector3D.CrossProduct(
+            new Vector3D(abX, abY, abZ),
+            new Vector3D(acX, acY, acZ));
+        double crossScale = Math.Max(Math.Abs(cross.X), Math.Max(Math.Abs(cross.Y), Math.Abs(cross.Z)));
+        if (!double.IsFinite(crossScale) || crossScale == 0)
+        {
+            normal = default;
+            return false;
+        }
+
+        normal = NormalizeVector(cross);
+        return true;
+    }
+
+    private static double SafeDifference(double value, double origin)
+    {
+        double difference = value - origin;
+        return double.IsFinite(difference) ? difference : value * 0.5 - origin * 0.5;
     }
 
     private static Vector3D NormalizeVector(Vector3D value)
