@@ -459,4 +459,4 @@ These are implementation estimates, not measured percentages of a playable port.
 ## Duplicate MTL material definitions — 11 December 2026
 
 - The engine-neutral material converter now detects duplicate material names case-insensitively, emits a warning, and deterministically uses the later definition rather than emitting ambiguous duplicate records.
-- Added a regression fixture verifying the final material values and warning. Windows CI verification is pending.
+- Added a regression fixture verifying the final material values and warning. Windows .NET 10 CI passed at commit `c83057a7`: WPF Release build succeeded and **325 regression checks passed, 0 failed** (run [48661010994](https://github.com/00abdohesham00/application/actions/runs/48661010994)).
