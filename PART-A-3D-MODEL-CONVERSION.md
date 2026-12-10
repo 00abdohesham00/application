@@ -54,3 +54,9 @@ This makes the intermediate output safer for a legacy pipeline that expects 16-b
 4. Choose a destination `.psmb` file.
 
 The desktop workflow uses the source coordinate system (no scale or axis flips), reports submesh/vertex/triangle/index counts, and leaves the original OBJ and its dependencies untouched. The export runs in the background so the window remains responsive. After writing the file, the application reads it back with the strict PSMB reader and checks that the submesh, vertex, and triangle totals match before reporting success. If read-back validation fails, the generated file is retained and its location is reported for inspection. The generated PSMB file is an intermediate artifact only; it is not a native Xbox 360 game asset.
+
+## Mesh topology diagnostics
+
+The topology analyzer consumes the same validated, ear-clipped triangles as the OBJ importer, while retaining source vertices that are not referenced by valid faces. It reports boundary edges, non-manifold edges, duplicate faces, isolated vertices, and zero-length edges. It also inspects original face boundaries so degenerate faces rejected by the render importer can still contribute useful diagnostics.
+
+OBJ face indices are resolved at the face declaration point, including negative relative indices. Position matching and edge-length checks retain double precision so large world-space offsets do not collapse distinct nearby vertices during analysis. Faces with invalid references are excluded rather than being allowed to corrupt topology counts.
