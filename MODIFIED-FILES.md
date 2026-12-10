@@ -273,3 +273,9 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Created `PortingStudio/Services/FileSystemPathSafety.cs` — shared reparse-point path-component validation used by DAT/HDR, SFO and PKG inspectors.
 - Modified `PortingStudio/Services/TtGamesDatHeaderInspector.cs` — moved the shared guard into its dedicated service file.
+
+
+## MTL converter quote validation — 11 December 2026
+
+- Modified `PortingStudio/Services/MtlMaterialConversionService.cs` — replace regex token splitting with a quote-aware tokenizer that rejects unterminated quoted lines.
+- Modified `Tests/Program.cs` — add malformed quoted texture reference regression coverage.
