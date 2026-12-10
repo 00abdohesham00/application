@@ -1355,10 +1355,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         legacyPackedReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         legacyPackedReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
-    byte[] wideOffsetHdr = hdrBytes.ToArray();
+    byte[] wideOffsetHdr = new byte[hdrBytes.Length + 4];
+    hdrBytes.CopyTo(wideOffsetHdr, 0);
+    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4, 4), 64);
     BinaryPrimitives.WriteInt32BigEndian(wideOffsetHdr.AsSpan(4 + 36, 4), -11);
-    BinaryPrimitives.WriteUInt64BigEndian(wideOffsetHdr.AsSpan(4 + 44, 8), 128);
-    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 56, 4), 0x80000010);
+    BinaryPrimitives.WriteUInt64BigEndian(wideOffsetHdr.AsSpan(4 + 44, 8), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 52, 4), 16);
+    BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 56, 4), 16);
+    wideOffsetHdr[4 + 44 + 16] = 1;
+    wideOffsetHdr[4 + 44 + 19] = 128;
     string wideOffsetPath = Path.Combine(ttGameFixture, "WIDE-OFFSET.hdr");
     File.WriteAllBytes(wideOffsetPath, wideOffsetHdr);
     TtGamesDatHeaderReport wideOffsetReport = new TtGamesDatHeaderInspector().Inspect(
