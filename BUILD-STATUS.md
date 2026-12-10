@@ -34,7 +34,7 @@ dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release -- 
 Expected final test line:
 
 ```
-RESULT: 151 passed, 0 failed
+RESULT: 160 passed, 0 failed
 ```
 
 The WPF app still needs local visual testing with the user's own game assets before claiming full end-to-end validation.
@@ -42,3 +42,11 @@ The WPF app still needs local visual testing with the user's own game assets bef
 ## Scope boundary
 
 PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GPU format. Part A currently provides OBJ geometry preparation, validation, repair, topology diagnostics, MTL-to-JSON material description, texture conversion, dependency-closed asset preparation, and PSMB export/read-back. Target-engine vertex declarations, proprietary resource packing, skeletons/skin weights, animation, LOD conventions, collision formats, shader/material runtime mapping, and actual console build/runtime verification remain outside the current implementation.
+
+
+## Raster texture conversion increment — CI verification pending
+
+- Batch texture conversion now accepts PPM, PNG, BMP, JPEG and TIFF sources and retains PNG/BMP/JPEG/TIFF output formats.
+- Added source-size and decoded-pixel safety limits, metadata-first raster dimension checks, malformed-image reporting, and regression cases for each raster input type.
+- Added the main-window multi-file Convert Textures to PNG workflow. The destination must be outside the source project.
+- The expected regression count is 160 if all new tests pass. Do not treat this count as verified until the Windows .NET 10 workflow for the current branch head completes successfully.
