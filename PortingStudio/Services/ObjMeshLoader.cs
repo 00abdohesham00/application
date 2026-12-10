@@ -482,7 +482,8 @@ public sealed class ObjMeshLoader
         Dictionary<string, ObjMaterialDefinition> materials =
             _materialLoader.Load(
                 materialLibraries.Distinct(
-                    StringComparer.OrdinalIgnoreCase));
+                    StringComparer.OrdinalIgnoreCase),
+                objDirectory);
 
         foreach (string libraryPath in materialLibraries.Distinct(
                      StringComparer.OrdinalIgnoreCase))
