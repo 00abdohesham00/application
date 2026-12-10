@@ -100,6 +100,6 @@ No successful build or regression execution is claimed for this continuation.
    dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
    ```
 
-3. Run the Windows build and regression harness after pulling the latest branch; the latest verified CI summary is `RESULT: 138 passed, 0 failed`.
+3. Run the Windows build and regression harness after pulling the latest branch; the latest verified CI summary is `RESULT: 142 passed, 0 failed`.
 4. Open the WPF application, open the Xbox 360 Compatibility Engine, select multiple OBJ models with Ctrl/Shift, and test **Build dependency-closed package** into a new empty output folder.
 5. If the user's local project has changes newer than the uploaded Advanced V2 archive, upload that latest ZIP before merging further work. This continuation is based on the uploaded archive, not direct access to the user's C: drive.
