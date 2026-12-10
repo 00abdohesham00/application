@@ -181,3 +181,13 @@ These are implementation estimates, not measured percentages of a playable port.
 - Windows .NET 10 WPF Release build passed; **234 regression checks passed, 0 failed** at code commit `5b46c98f` ([run 48634627635](https://github.com/00abdohesham00/application/actions/runs/48634627635)).
 - The research note [RESEARCH-NOTES-A-D.md](RESEARCH-NOTES-A-D.md) records the public QuickBMS CC4 record variants, Xenos texture layout/endian references, and the limits of PC-only TT Games tooling evidence.
 - Next A–D gates: validate DAT/HDR layouts with authorized Batman 3 PS4 samples; expand model attribute/skeleton/skin/animation support; implement separately tested texture decoding/layout stages; expand MTL-to-target material policy and visual comparisons.
+
+
+## Latest A–D continuation — 10 December 2026
+
+- **A — Mesh analysis:** added bounded OBJ input handling: 512 MiB file cap, 8 MiB line cap, 4,000,000-line cap, 2,000,000-vertex/face caps, 100,000 corners per face and 1,000,000 aggregate face corners before topology allocation. Homogeneous OBJ vertex weights are normalized when the declaration is unambiguous.
+- **C — Materials:** numeric MTL vectors/scalars now reject malformed or non-finite values instead of silently substituting defaults. The converter preserves the view-dependent `d -halo` factor separately, and shader analysis counts it as a transparency feature. Texture-map switches are validated against known MTL options; `-t` is the turbulence option, while `-halo` belongs to the dissolve statement, not a texture-map switch.
+- **D — Game evidence:** TT Games DAT candidates now include the first 32 header bytes and a SHA-256 fingerprint of up to the first 64 KiB. This is a prefix fingerprint, not a full-file hash or proof of game identity. No DAT payload extraction/decompression was added.
+- **B — Research:** Xenos resource layout notes now distinguish format, endian mode, pitch, tiling, depth/array and packed-mip state. Current DDS work remains metadata inspection only; Xenos untile/endian/mip-tail/native output is not implemented.
+- **Verification:** Windows .NET 10 WPF Release build passed and **241 regression checks passed, 0 failed** at code commit `e1c1b25b` ([CI run 48639109628](https://github.com/00abdohesham00/application/actions/runs/48639109628)). The branch-head documentation-only run is separate.
+- **Boundaries:** exact Batman 3 PS4 asset-format compatibility, native Xbox resources, Xbox shader bytecode, XEX packaging and a bootable port remain unverified/not implemented. `main` remains untouched.
