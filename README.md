@@ -25,7 +25,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 6. Run the operation and review the before/after counts and warnings.
 7. Open the result in the model viewer and visually inspect it before downstream use.
 
-Operations include duplicate-position welding (default tolerance is the model bounding-box diagonal multiplied by 1e-6; an explicit tolerance is interpreted in model units and zero disables welding), removal of unused vertices, removal of degenerate triangles, local winding propagation across manifold two-face edges, and projected ear-clipping triangulation for simple concave polygons. Invalid or self-intersecting polygons are not emitted as geometry and are retained as explanatory comments for manual review. The output retains UV/normal declarations, face-corner attributes, and object/group/material directives. Invalid faces are omitted from geometry and retained as comments for manual review.
+Operations include duplicate-position welding (default tolerance is the model bounding-box diagonal multiplied by 1e-6; an explicit tolerance is interpreted in model units and zero disables welding), removal of unused vertices, removal of degenerate triangles, local winding propagation across manifold two-face edges, and projected ear-clipping triangulation for simple concave polygons. Invalid or self-intersecting polygons are not emitted as geometry and are retained as explanatory comments for manual review. The output retains UV/normal declarations, face-corner attributes, and object/group/material directives. The repair parser rejects files above 512 MiB, lines above 8 MiB, more than four million lines, and declaration counts beyond its configured safety caps.
 
 ### Simplification warning
 
