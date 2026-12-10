@@ -2115,6 +2115,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS DX10 inspector recognizes BC7 and estimates its 16-byte blocks",
         dx10Bc7Report.PixelFormat == "DXGI BC7" && dx10Bc7Report.EstimatedPayloadBytes == 32);
 
+    bool bc6DecodeExplicitlyUnsupported = false;
+    try { _ = new DdsBc45Decoder().DecodeTopMip(dx10Bc6Path); }
+    catch (NotSupportedException) { bc6DecodeExplicitlyUnsupported = true; }
+    Check("DDS BC6H metadata is recognized but BC4/BC5 decoder refuses it explicitly", bc6DecodeExplicitlyUnsupported);
+
+    bool bc7DecodeExplicitlyUnsupported = false;
+    try { _ = new DdsBc45Decoder().DecodeTopMip(dx10Bc7Path); }
+    catch (NotSupportedException) { bc7DecodeExplicitlyUnsupported = true; }
+    Check("DDS BC7 metadata is recognized but BC4/BC5 decoder refuses it explicitly", bc7DecodeExplicitlyUnsupported);
+
     byte[] dx10Bc7Volume = dx10Volume.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(128, 4), 98);
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7Volume.AsSpan(12, 4), 4);
