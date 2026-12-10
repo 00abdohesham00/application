@@ -12,7 +12,6 @@ public sealed class IndexedMeshBufferExporter
 {
     private static readonly byte[] Magic = "PSMB"u8.ToArray();
     private const ushort FormatVersion = 1;
-    private const int MaxIndicesPerSubmesh = 30_000_000;
     private const long MaxOutputFileLength = 512L * 1024 * 1024;
 
     private sealed record ExportSubmesh(
