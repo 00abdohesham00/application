@@ -246,7 +246,7 @@ public sealed class TtGamesDatHeaderInspector
         if (namesBytes > (ulong)metadataEnd - namesStart)
             throw new InvalidDataException("Legacy DAT name table is truncated or exceeds the metadata source.");
 
-        return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, start, data.Length - start,
+        return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, reportOffset, metadataEnd - start,
             files, names, 0,
             $"Legacy metadata recognized; {files:N0} 16-byte file records and {names:N0} name records fit within the source bounds. Names/payloads are not decoded.",
             Array.Empty<string>());
