@@ -23,8 +23,7 @@ public sealed class DdsBc45Decoder
         bool isBc5 = report.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase);
         if (!report.IsBlockCompressed || (!isBc4 && !isBc5))
             throw new NotSupportedException("The BC4/BC5 decoder accepts only BC4 or BC5 DDS textures.");
-        if (report.PixelFormat.Contains("SNORM", StringComparison.OrdinalIgnoreCase))
-            throw new NotSupportedException("BC4/BC5 SNORM is identified but not decoded yet; only unsigned UNORM variants are supported.");
+        bool isSigned = report.PixelFormat.Contains("SNORM", StringComparison.OrdinalIgnoreCase);
         if (report.ArraySize != 1 || report.IsCubeMap || report.ResourceDimension == "Texture3D")
             throw new NotSupportedException("The BC4/BC5 decoder currently accepts only a single 2D texture surface.");
         long pixels = checked((long)report.Width * report.Height);
@@ -46,8 +45,8 @@ public sealed class DdsBc45Decoder
         for (int bx = 0; bx < blocksWide; bx++)
         {
             stream.ReadExactly(block);
-            DecodeChannel(block.AsSpan(0, 8), red);
-            if (isBc5) DecodeChannel(block.AsSpan(8, 8), green);
+            DecodeChannel(block.AsSpan(0, 8), red, isSigned);
+            if (isBc5) DecodeChannel(block.AsSpan(8, 8), green, isSigned);
             for (int y = 0; y < 4; y++)
             for (int x = 0; x < 4; x++)
             {
@@ -65,22 +64,45 @@ public sealed class DdsBc45Decoder
             "Decoded conventional linear BC4/BC5 top-mip data to CPU RGBA. BC4 is displayed as grayscale; BC5 is displayed as red/green channels with blue=255. No Xenos tiling, swizzle, endian conversion or native resource layout is performed.");
     }
 
-    private static void DecodeChannel(ReadOnlySpan<byte> block, Span<byte> output)
+    private static void DecodeChannel(ReadOnlySpan<byte> block, Span<byte> output, bool signed)
     {
-        byte a0 = block[0], a1 = block[1];
-        Span<byte> palette = stackalloc byte[8];
-        palette[0] = a0; palette[1] = a1;
-        if (a0 > a1)
+        ulong indices = 0;
+        for (int i = 0; i < 6; i++) indices |= (ulong)block[2 + i] << (8 * i);
+        if (!signed)
         {
-            for (int i = 2; i < 8; i++) palette[i] = (byte)(((8 - i) * a0 + (i - 1) * a1) / 7);
+            byte a0 = block[0], a1 = block[1];
+            Span<byte> palette = stackalloc byte[8];
+            palette[0] = a0; palette[1] = a1;
+            if (a0 > a1)
+            {
+                for (int i = 2; i < 8; i++) palette[i] = (byte)(((8 - i) * a0 + (i - 1) * a1) / 7);
+            }
+            else
+            {
+                for (int i = 2; i < 6; i++) palette[i] = (byte)(((6 - i) * a0 + (i - 1) * a1) / 5);
+                palette[6] = 0; palette[7] = 255;
+            }
+            for (int i = 0; i < 16; i++) output[i] = palette[(int)((indices >> (i * 3)) & 7)];
+            return;
+        }
+
+        int s0 = Math.Max(-127, (sbyte)block[0]);
+        int s1 = Math.Max(-127, (sbyte)block[1]);
+        Span<int> signedPalette = stackalloc int[8];
+        signedPalette[0] = s0; signedPalette[1] = s1;
+        if (s0 > s1)
+        {
+            for (int i = 2; i < 8; i++) signedPalette[i] = ((8 - i) * s0 + (i - 1) * s1) / 7;
         }
         else
         {
-            for (int i = 2; i < 6; i++) palette[i] = (byte)(((6 - i) * a0 + (i - 1) * a1) / 5);
-            palette[6] = 0; palette[7] = 255;
+            for (int i = 2; i < 6; i++) signedPalette[i] = ((6 - i) * s0 + (i - 1) * s1) / 5;
+            signedPalette[6] = -127; signedPalette[7] = 127;
         }
-        ulong indices = 0;
-        for (int i = 0; i < 6; i++) indices |= (ulong)block[2 + i] << (8 * i);
-        for (int i = 0; i < 16; i++) output[i] = palette[(int)((indices >> (i * 3)) & 7)];
+        for (int i = 0; i < 16; i++)
+        {
+            int value = signedPalette[(int)((indices >> (i * 3)) & 7)];
+            output[i] = (byte)(((value + 127) * 255 + 127) / 254);
+        }
     }
 }
