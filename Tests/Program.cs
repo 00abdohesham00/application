@@ -1643,7 +1643,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     var shaderFixture = new ConvertedMaterialDescription(
         "BatmanSuit", new[] { 0.1, 0.1, 0.1 }, new[] { 0.7, 0.7, 0.7 },
         new[] { 0.4, 0.4, 0.4 }, new[] { 0.0, 0.0, 0.0 },
-        0.5, 48, 1.0, null, 60, 0.35, 0.8, 2,
+        0.5, 48, 1.45, new[] { 0.8, 0.9, 1.0 }, 60, 0.35, 0.8, 2,
         new[]
         {
             new MaterialTextureReference("map_Kd", "suit_diffuse.png", true, "suit_diffuse.png"),
@@ -1658,7 +1658,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         shaderReport.MaterialsWithNormalMaps == 1 &&
         shaderReport.MaterialsWithPbrProperties == 1 &&
         shaderReport.Features.Any(x => x.Feature == "Normal mapping") &&
-        shaderReport.Features.Any(x => x.Feature == "PBR metallic/roughness"));
+        shaderReport.Features.Any(x => x.Feature == "PBR metallic/roughness") &&
+        shaderReport.Features.Any(x => x.Feature == "Ambient term") &&
+        shaderReport.Features.Any(x => x.Feature == "Index of refraction") &&
+        shaderReport.Features.Any(x => x.Feature == "Transmission filter") &&
+        shaderReport.Features.Any(x => x.Feature == "MTL illumination model") &&
+        shaderReport.Features.Any(x => x.Feature == "Specular highlight sharpness"));
     Check("Material shader analysis reports missing textures and unsupported shader properties",
         shaderReport.BlockingUnknowns.Count == 2 &&
         shaderReport.BlockingUnknowns.Any(x => x.Contains("suit_roughness.png")) &&
