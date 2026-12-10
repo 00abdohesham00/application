@@ -1313,6 +1313,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         turbulenceConversion.MaterialDescriptions![0].Textures[0].RelativePath == "../Textures/tiny # diffuse.ppm" &&
         turbulenceConversion.MaterialDescriptions[0].Textures[0].Exists);
 
+    string unsupportedMapOptionMtl = Path.Combine(project, "Models", "material-unsupported-map-option.mtl");
+    File.WriteAllText(unsupportedMapOptionMtl,
+        "newmtl UnsupportedMapOption\\n" +
+        "map_Kd -halo \"../Textures/tiny # diffuse.ppm\"\\n");
+    MaterialConversionResult unsupportedMapOption = new MtlMaterialConversionService().Convert(
+        unsupportedMapOptionMtl, Path.Combine(project, "material-unsupported-map-option.json"), project);
+    Check("MTL texture parser rejects unknown map switches instead of consuming the filename as an option argument",
+        unsupportedMapOption.TextureReferences == 0 &&
+        unsupportedMapOption.Warnings.Any(w => w.Contains("empty texture reference", StringComparison.OrdinalIgnoreCase)));
+
     Check("MTL texture options and quoted filenames with spaces or hash characters are preserved",
         optionConversion.TextureReferences == 1 &&
         optionConversion.MaterialDescriptions![0].Textures[0].RelativePath == "../Textures/tiny # diffuse.ppm" &&
