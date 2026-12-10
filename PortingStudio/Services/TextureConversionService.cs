@@ -231,6 +231,7 @@ public sealed class TextureConversionService
             }
             catch (Exception ex) when (
                 ex is IOException or
+                FormatException or
                 UnauthorizedAccessException or
                 InvalidDataException or
                 NotSupportedException or
