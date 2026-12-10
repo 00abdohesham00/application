@@ -32,6 +32,7 @@ public sealed class TtGamesDatHeaderInspector
         string dat = Path.GetFullPath(datPath);
         if (!File.Exists(dat)) throw new FileNotFoundException("DAT file not found.", dat);
         RejectReparse(dat);
+        long datLength = new FileInfo(dat).Length;
 
         string? hdr = string.IsNullOrWhiteSpace(hdrPath) ? null : Path.GetFullPath(hdrPath);
         if (hdr is null)
@@ -46,52 +47,76 @@ public sealed class TtGamesDatHeaderInspector
         }
 
         string source = hdr ?? dat;
-        var info = new FileInfo(source);
-        if (info.Length > MaximumHeaderBytes)
-            throw new InvalidDataException("DAT/HDR metadata source exceeds the 64 MiB inspection limit.");
-        if (info.Length < 8)
-            throw new InvalidDataException("DAT/HDR metadata source is too short.");
-
-        byte[] bytes = File.ReadAllBytes(source);
+        byte[] bytes;
         long baseOffset;
-        long metadataEnd = bytes.Length;
+        long metadataEnd;
+        long reportOffset;
         var warnings = new List<string>();
+
         if (hdr is not null)
         {
+            var info = new FileInfo(hdr);
+            if (info.Length > MaximumHeaderBytes)
+                throw new InvalidDataException("DAT/HDR metadata source exceeds the 64 MiB inspection limit.");
+            if (info.Length < 12)
+                throw new InvalidDataException("HDR companion is shorter than its prefix and common header.");
+
+            bytes = File.ReadAllBytes(hdr);
             baseOffset = 4; // documented HDR prefix/DUMMY word
-            if (bytes.Length < 12) throw new InvalidDataException("HDR companion is shorter than its prefix and common header.");
+            metadataEnd = bytes.Length;
+            reportOffset = baseOffset;
         }
         else
         {
-            if (bytes.AsSpan(0, 16).SequenceEqual("CMP2CMP2CMP2CMP2"u8))
+            // DAT payloads can be many gigabytes. Read only the small prefix and
+            // the declared metadata region instead of loading the entire DAT.
+            using var stream = new FileStream(dat, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length < 8)
+                throw new InvalidDataException("DAT metadata source is too short.");
+
+            Span<byte> prefix = stackalloc byte[16];
+            int prefixLength = (int)Math.Min(prefix.Length, stream.Length);
+            stream.ReadExactly(prefix[..prefixLength]);
+            if (prefixLength == prefix.Length && prefix.SequenceEqual("CMP2CMP2CMP2CMP2"u8))
                 return Unknown(source, false, 0, "Whole-DAT CMP2 compression is present; decompression is not performed by this inspector.");
-            uint rawOffset = U32LE(bytes, 0);
-            uint infoSize = U32LE(bytes, 4);
+
+            uint rawOffset = U32LE(prefix.ToArray(), 0);
+            uint infoSize = U32LE(prefix.ToArray(), 4);
             ulong decodedOffset = (rawOffset & 0x80000000) != 0
                 ? ((ulong)(rawOffset ^ 0xffffffffu) << 8) + 0x100UL
                 : rawOffset;
-            if (decodedOffset > (ulong)bytes.Length || infoSize > (ulong)bytes.Length - decodedOffset)
-                return Unknown(source, false, 0, "Embedded metadata pointer/size is outside the DAT bounds.");
-            baseOffset = checked((long)decodedOffset);
-            metadataEnd = checked(baseOffset + infoSize);
-            if (infoSize < 8) return Unknown(source, false, baseOffset, "Embedded metadata block is too short for a common header.");
+            if (decodedOffset > (ulong)stream.Length || infoSize > (ulong)stream.Length - decodedOffset)
+                return Unknown(source, false, decodedOffset <= long.MaxValue ? (long)decodedOffset : 0,
+                    "Embedded metadata pointer/size is outside the DAT bounds.");
+            if (infoSize > MaximumHeaderBytes)
+                throw new InvalidDataException("Embedded DAT metadata exceeds the 64 MiB inspection limit.");
+            if (infoSize < 8)
+                return Unknown(source, false, (long)decodedOffset, "Embedded metadata block is too short for a common header.");
+
+            bytes = new byte[checked((int)infoSize)];
+            stream.Position = checked((long)decodedOffset);
+            stream.ReadExactly(bytes);
+            baseOffset = 0;
+            metadataEnd = bytes.Length;
+            reportOffset = checked((long)decodedOffset);
         }
 
         if (baseOffset < 0 || baseOffset > bytes.Length - 8)
-            return Unknown(source, hdr is not null, baseOffset, "Metadata header offset is outside the file bounds.");
+            return Unknown(source, hdr is not null, reportOffset, "Metadata header offset is outside the file bounds.");
 
         // CC4 signatures are byte sequences, independent of integer interpretation.
         if (baseOffset <= bytes.Length - 12 &&
             bytes.AsSpan((int)baseOffset + 4, 4).SequenceEqual(".CC4"u8) &&
             bytes.AsSpan((int)baseOffset + 8, 4).SequenceEqual("0TAD"u8))
         {
-            return InspectCc4(source, bytes, baseOffset, metadataEnd, hdr is not null, new FileInfo(dat).Length, warnings);
+            return InspectCc4(source, bytes, baseOffset, metadataEnd, hdr is not null,
+                datLength, warnings, reportOffset);
         }
 
-        return InspectLegacy(source, bytes, baseOffset, metadataEnd, hdr is not null);
+        return InspectLegacy(source, bytes, baseOffset, metadataEnd, hdr is not null, reportOffset);
     }
 
-    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, long metadataEnd, bool separate, long datLength, List<string> warnings)
+    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, long metadataEnd, bool separate, long datLength, List<string> warnings, long reportOffset)
     {
         long remaining = metadataEnd - start;
         if (remaining < 32) throw new InvalidDataException("CC4 header prefix is truncated.");
@@ -189,11 +214,11 @@ public sealed class TtGamesDatHeaderInspector
         string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds. No payloads were read or decompressed.";
         if (headerSize != 0 && headerSize > remaining)
             warnings.Add("CC4 header-size field exceeds the available metadata source; field semantics may vary by title.");
-        return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, start, remaining,
+        return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, reportOffset, remaining,
             files, names, namesSize, assessment, warnings);
     }
 
-    private static TtGamesDatHeaderReport InspectLegacy(string source, byte[] data, long start, long metadataEnd, bool separate)
+    private static TtGamesDatHeaderReport InspectLegacy(string source, byte[] data, long start, long metadataEnd, bool separate, long reportOffset)
     {
         int offset = checked((int)start);
         uint rawType = U32LE(data, offset);
@@ -208,7 +233,7 @@ public sealed class TtGamesDatHeaderInspector
 
         ulong nameInfo = tableStart + tableBytes;
         if (nameInfo + 4 > (ulong)metadataEnd)
-            return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, start, data.Length - start,
+            return new TtGamesDatHeaderReport(source, "Legacy DAT", separate, 0, reportOffset, metadataEnd - start,
                 files, 0, 0, $"Legacy 16-byte file table bounds verified ({files:N0} entries); name table is absent or outside this metadata source.",
                 new[] { "Legacy table field variants are title/version dependent; file names and payloads are not parsed." });
 
