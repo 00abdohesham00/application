@@ -690,7 +690,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllText(multiMaterialObj,
         "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\n" +
         "usemtl First\\nf 1 2 3\\nusemtl Second\\nf 1 3 2\\n");
+    ObjMeshData multiMaterialMesh = new ObjMeshLoader().Load(multiMaterialObj);
+    Check("OBJ importer separates mesh parts by material", multiMaterialMesh.Parts.Count == 2);
     bool submeshLimitRejected = false;
+    string? submeshLimitError = null;
     try
     {
         new IndexedMeshBufferExporter().Export(
@@ -699,10 +702,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     catch (InvalidDataException ex)
     {
+        submeshLimitError = ex.Message;
         submeshLimitRejected = ex.Message.Contains("submesh limit", StringComparison.OrdinalIgnoreCase);
     }
     Check("Indexed mesh exporter rejects submesh counts above the reader limit",
         submeshLimitRejected);
+    if (!submeshLimitRejected)
+        Console.WriteLine($"INFO  Submesh limit test detail: {submeshLimitError ?? "no exception"}");
     IndexedMeshBufferDocument readBack = new IndexedMeshBufferReader().Read(indexedMeshPath);
     Check("PSMB reader round-trips exported material, vertices, indices and counts",
         readBack.Version == 1 && readBack.Submeshes.Count == 1 &&
