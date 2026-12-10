@@ -1262,6 +1262,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllText(optionTexture, "P3\n1 1\n255\n255 255 255\n");
     string optionManifest = Path.Combine(project, "material-options.json");
     MaterialConversionResult optionConversion = new MtlMaterialConversionService().Convert(optionMtl, optionManifest, project);
+    string turbulenceMtl = Path.Combine(project, "Models", "material-turbulence.mtl");
+    File.WriteAllText(turbulenceMtl,
+        "newmtl TurbulenceMaterial\n" +
+        "map_Kd -halo -turb 0.1 0.2 0.3 \"../Textures/tiny # diffuse.ppm\"\n");
+    string turbulenceManifest = Path.Combine(project, "material-turbulence.json");
+    MaterialConversionResult turbulenceConversion = new MtlMaterialConversionService().Convert(turbulenceMtl, turbulenceManifest, project);
+    Check("MTL texture parsing consumes zero-argument -halo and three-component -turb options",
+        turbulenceConversion.TextureReferences == 1 &&
+        turbulenceConversion.MaterialDescriptions![0].Textures[0].RelativePath == "../Textures/tiny # diffuse.ppm" &&
+        turbulenceConversion.MaterialDescriptions[0].Textures[0].Exists);
+
     Check("MTL texture options and quoted filenames with spaces or hash characters are preserved",
         optionConversion.TextureReferences == 1 &&
         optionConversion.MaterialDescriptions![0].Textures[0].RelativePath == "../Textures/tiny # diffuse.ppm" &&
