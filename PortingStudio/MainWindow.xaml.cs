@@ -635,7 +635,7 @@ public partial class MainWindow : Window
         {
             PpmInspectionReport report = _ppmInspector.Inspect(texturePath);
 
-            BitmapSource bitmap = BitmapSource.Create(
+            BitmapSource ppmBitmap = BitmapSource.Create(
                 report.Width,
                 report.Height,
                 96.0,
@@ -645,8 +645,8 @@ public partial class MainWindow : Window
                 report.RgbPixels,
                 report.Width * 3);
 
-            bitmap.Freeze();
-            return bitmap;
+            ppmBitmap.Freeze();
+            return ppmBitmap;
         }
 
         var sourceInfo = new FileInfo(texturePath);
