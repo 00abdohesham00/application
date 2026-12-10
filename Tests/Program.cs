@@ -83,6 +83,17 @@ try
         repairedConcaveGeometry.TriangleIndices.Count == 18 &&
         Math.Abs(repairedConcaveArea - 7.0) < 0.000001);
 
+    string selfIntersectingRepairSource = Path.Combine(project, "Models", "repair-self-intersecting.obj");
+    File.WriteAllText(selfIntersectingRepairSource,
+        "v 0 0 0\nv 2 2 0\nv 0 2 0\nv 2 0 0\nf 1 2 3 4\n");
+    string selfIntersectingRepairOutput = Path.Combine(temp, "MeshRepair", "repair-self-intersecting-output.obj");
+    MeshRepairResult selfIntersectingRepair = await new MeshRepairOptimizationService().RepairAsync(
+        selfIntersectingRepairSource, selfIntersectingRepairOutput);
+    Check("Mesh repair rejects self-intersecting polygons without emitting invalid triangles",
+        selfIntersectingRepair.OutputTriangles == 0 &&
+        selfIntersectingRepair.InvalidFacesPreservedAsComments == 1 &&
+        File.ReadAllText(selfIntersectingRepairOutput).Contains("invalid source face preserved as comment"));
+
     MeshTopologyResult concaveTopology = new MeshTopologyAnalyzer().Analyze(concaveObj);
     Check("Topology analysis uses the same concave ear-clipped triangles as OBJ loading",
         concaveTopology.TriangleCount == 6 &&
