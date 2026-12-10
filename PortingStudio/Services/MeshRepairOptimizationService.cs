@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Numerics;
 using System.Text;
 using System.Windows;
+using System.Windows.Media.Media3D;
 
 namespace PortingStudio.Services;
 
@@ -68,7 +68,7 @@ public sealed class MeshRepairOptimizationService
         if (HasReparsePointInPath(outputDirectory)) throw new InvalidOperationException("Output path cannot contain symbolic links or reparse points.");
 
         var lines = File.ReadAllLines(source).ToList();
-        var positions = new List<Vector3>();
+        var positions = new List<Point3D>();
         var positionSourceLines = new List<string>();
         var valid = new List<bool>();
         var vCountAtLine = new int[lines.Count];
@@ -83,7 +83,7 @@ public sealed class MeshRepairOptimizationService
             {
                 vCount++;
                 positionSourceLines.Add(lines[i]);
-                if (p.Length >= 4 && TryFloat(p[1], out float x) && TryFloat(p[2], out float y) && TryFloat(p[3], out float z)) { positions.Add(new(x,y,z)); valid.Add(true); }
+                if (p.Length >= 4 && TryDouble(p[1], out double x) && TryDouble(p[2], out double y) && TryDouble(p[3], out double z)) { positions.Add(new Point3D(x,y,z)); valid.Add(true); }
                 else { positions.Add(default); valid.Add(false); }
             }
             else if (p.Length > 0 && p[0] == "vt") vtCount++;
@@ -97,9 +97,13 @@ public sealed class MeshRepairOptimizationService
         double clusterTolerance = options.DuplicateTolerance;
         if (options.QualityPercent < 100)
         {
-            Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
-            foreach (var v in positions.Where((_, i) => valid[i])) { min = Vector3.Min(min, v); max = Vector3.Max(max, v); }
-            double dx = (double)max.X - min.X, dy = (double)max.Y - min.Y, dz = (double)max.Z - min.Z;
+            double minX = positions.Where((_, i) => valid[i]).Min(v => v.X);
+            double minY = positions.Where((_, i) => valid[i]).Min(v => v.Y);
+            double minZ = positions.Where((_, i) => valid[i]).Min(v => v.Z);
+            double maxX = positions.Where((_, i) => valid[i]).Max(v => v.X);
+            double maxY = positions.Where((_, i) => valid[i]).Max(v => v.Y);
+            double maxZ = positions.Where((_, i) => valid[i]).Max(v => v.Z);
+            double dx = maxX - minX, dy = maxY - minY, dz = maxZ - minZ;
             double diagonal = Math.Sqrt(dx * dx + dy * dy + dz * dz);
             // Quality 99 => 0.01% of diagonal; quality 1 => 0.99% of diagonal.
             if (double.IsFinite(diagonal)) clusterTolerance = Math.Max(clusterTolerance, diagonal * (100 - options.QualityPercent) / 10000d);
@@ -108,7 +112,7 @@ public sealed class MeshRepairOptimizationService
         for (int i = 0; i < positions.Count; i++)
         {
             if (!valid[i]) continue;
-            Vector3 v = positions[i];
+            Point3D v = positions[i];
             var key = Bucket(v, clusterTolerance);
             int match = -1;
             if (clusterTolerance > 0)
@@ -180,7 +184,7 @@ public sealed class MeshRepairOptimizationService
 
         var used = triangles.SelectMany(t=>t.Corners).Select(c=>c.V).ToHashSet();
         if (!options.RemoveUnusedVertices) foreach (int i in Enumerable.Range(0,positions.Count).Where(i=>valid[i])) used.Add(remap[i]);
-        var compact = new Dictionary<int,int>(); var outputPositions = new List<(Vector3 Position, string SourceLine)>();
+        var compact = new Dictionary<int,int>(); var outputPositions = new List<(Point3D Position, string SourceLine)>();
         foreach (int old in used.OrderBy(i=>i)) if (!compact.ContainsKey(old)) { compact[old]=outputPositions.Count+1; outputPositions.Add((positions[old], positionSourceLines[old])); }
         int duplicatesMerged = inputVertices - positions.Select((v,i)=>(v,i)).Where(x=>valid[x.i]).Select(x=>remap[x.i]).Distinct().Count();
         int unusedRemoved = Math.Max(0, positions.Select((_,i)=>i).Where(i=>valid[i]).Select(i=>remap[i]).Distinct().Count()-used.Count);
@@ -222,7 +226,7 @@ public sealed class MeshRepairOptimizationService
 
     private static bool TryTriangulatePolygon(
         IReadOnlyList<FaceCorner> corners,
-        IReadOnlyList<Vector3> positions,
+        IReadOnlyList<Point3D> positions,
         out List<FaceCorner[]> triangles)
     {
         triangles = new List<FaceCorner[]>();
@@ -241,8 +245,8 @@ public sealed class MeshRepairOptimizationService
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < corners.Count; i++)
         {
-            Vector3 a = positions[corners[i].V];
-            Vector3 b = positions[corners[(i + 1) % corners.Count].V];
+            Point3D a = positions[corners[i].V];
+            Point3D b = positions[corners[(i + 1) % corners.Count].V];
             nx += (a.Y - b.Y) * (a.Z + b.Z);
             ny += (a.Z - b.Z) * (a.X + b.X);
             nz += (a.X - b.X) * (a.Y + b.Y);
@@ -255,7 +259,7 @@ public sealed class MeshRepairOptimizationService
         var projected = new Point[corners.Count];
         for (int i = 0; i < corners.Count; i++)
         {
-            Vector3 p = positions[corners[i].V];
+            Point3D p = positions[corners[i].V];
             projected[i] = ax >= ay && ax >= az
                 ? new Point(p.Y, p.Z)
                 : ay >= ax && ay >= az
@@ -414,12 +418,12 @@ public sealed class MeshRepairOptimizationService
         for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}}} }
         foreach(var t in triangles)if(t.Flip)changed++; return changed;
     }
-    private static double DistanceSquared(Vector3 a, Vector3 b)
+    private static double DistanceSquared(Point3D a, Point3D b)
     {
         double x=(double)a.X-b.X, y=(double)a.Y-b.Y, z=(double)a.Z-b.Z;
         return x*x+y*y+z*z;
     }
-    private static double Area2(Vector3 a, Vector3 b, Vector3 c)
+    private static double Area2(Point3D a, Point3D b, Point3D c)
     {
         double abx=(double)b.X-a.X, aby=(double)b.Y-a.Y, abz=(double)b.Z-a.Z;
         double acx=(double)c.X-a.X, acy=(double)c.Y-a.Y, acz=(double)c.Z-a.Z;
@@ -427,17 +431,17 @@ public sealed class MeshRepairOptimizationService
         return x*x+y*y+z*z;
     }
     private static int Canonical(int v,int[] remap)=>remap[v];
-    private static (long,long,long) Bucket(Vector3 v, double tolerance) => tolerance <= 0
-        ? (BitConverter.SingleToInt32Bits(v.X), BitConverter.SingleToInt32Bits(v.Y), BitConverter.SingleToInt32Bits(v.Z))
+    private static (long,long,long) Bucket(Point3D v, double tolerance) => tolerance <= 0
+        ? (BitConverter.DoubleToInt64Bits(v.X), BitConverter.DoubleToInt64Bits(v.Y), BitConverter.DoubleToInt64Bits(v.Z))
         : (BucketCoordinate(v.X, tolerance), BucketCoordinate(v.Y, tolerance), BucketCoordinate(v.Z, tolerance));
-    private static long BucketCoordinate(float value, double tolerance)
+    private static long BucketCoordinate(double value, double tolerance)
     {
         double scaled = Math.Floor(value / tolerance);
         if (!double.IsFinite(scaled) || scaled < long.MinValue + 2d || scaled > long.MaxValue - 2d)
-            return BitConverter.SingleToInt32Bits(value);
+            return BitConverter.DoubleToInt64Bits(value);
         return (long)scaled;
     }
-    private static bool TryFloat(string s,out float v)=>float.TryParse(s,NumberStyles.Float,CultureInfo.InvariantCulture,out v)&&float.IsFinite(v);
+    private static bool TryDouble(string s,out double v)=>double.TryParse(s,NumberStyles.Float,CultureInfo.InvariantCulture,out v)&&double.IsFinite(v);
     private static bool TryResolve(string s,int count,out int index){index=-1;if(!int.TryParse(s,NumberStyles.Integer,CultureInfo.InvariantCulture,out int n)||n==0)return false;index=n>0?n-1:count+n;return index>=0&&index<count;}
     private static string? ResolveAttribute(string s,int count)=>TryResolve(s,count,out int i)?(i+1).ToString(CultureInfo.InvariantCulture):null;
     private static string[] Tokens(string line){int hash=line.IndexOf('#');if(hash>=0)line=line[..hash];return line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);}
