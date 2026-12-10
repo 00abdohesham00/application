@@ -321,6 +321,12 @@ public sealed record IndexedMeshExportOptions(
     }
 }
 
+public sealed record IndexedMeshVerifiedExportResult(
+    IndexedMeshExportResult Export,
+    IndexedMeshBufferDocument ReadBack,
+    bool IsValid,
+    IReadOnlyList<string> ValidationIssues);
+
 public sealed record IndexedMeshExportResult(
     string OutputPath,
     int PartsWritten,
