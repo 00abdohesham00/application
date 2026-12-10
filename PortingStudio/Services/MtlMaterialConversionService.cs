@@ -205,7 +205,10 @@ public sealed class MtlMaterialConversionService
         while (index < arguments.Length && arguments[index].StartsWith("-", StringComparison.Ordinal))
         {
             string option = arguments[index++].ToLowerInvariant();
-            if (option is "-o" or "-s" or "-t")
+            if (option == "-halo")
+                continue;
+
+            if (option is "-o" or "-s" or "-t" or "-turb")
             {
                 int consumed = 0;
                 while (index < arguments.Length && consumed < 3 &&
