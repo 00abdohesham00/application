@@ -1291,6 +1291,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         ttReport.FilesScanned == 5 && ttReport.RecognizedFileCount == 4 &&
         ttReport.RecognizedTypes.Select(item => item.Extension).ToHashSet(StringComparer.OrdinalIgnoreCase)
             .SetEquals(new[] { ".DAT", ".GHG", ".GSC", ".TSH" }));
+    Check("TT Games scanner previews DAT headers without claiming to parse the archive",
+        ttReport.DatArchives.Count == 1 &&
+        ttReport.DatArchives[0].RelativePath == "GAME.DAT" &&
+        ttReport.DatArchives[0].HeaderHex.Length == 64 &&
+        !ttReport.DatArchives[0].HasSameNameHdrCompanion &&
+        ttReport.DatArchives[0].Assessment.Contains("not parsed", StringComparison.OrdinalIgnoreCase));
     Check("TT Games scanner retains unknown likely resource extensions for follow-up",
         ttReport.UnknownLikelyGameFiles.Count == 1 &&
         ttReport.UnknownLikelyGameFiles[0].EndsWith("opaque.tex", StringComparison.OrdinalIgnoreCase));
