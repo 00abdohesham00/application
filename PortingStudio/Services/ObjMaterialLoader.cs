@@ -19,6 +19,7 @@ public sealed record ObjMaterialDefinition(
     public double Shininess { get; init; }
     public double Opacity { get; init; } = 1.0;
     public int IlluminationModel { get; init; }
+    public double? HaloDissolveFactor { get; init; }
 }
 
 public sealed class ObjMaterialLoader
@@ -179,8 +180,23 @@ public sealed class ObjMaterialLoader
                     break;
 
                 case "d":
-                    if (current != null &&
-                        TryGetLastNumber(value, out double dissolve))
+                    if (current == null)
+                        break;
+
+                    string[] dissolveParts = value.Split(
+                        (char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+                    if (dissolveParts.Length == 2 &&
+                        dissolveParts[0].Equals("-halo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (TryFloat(dissolveParts[1], out double haloFactor))
+                        {
+                            current = current with
+                            {
+                                HaloDissolveFactor = Math.Clamp(haloFactor, 0, 1)
+                            };
+                        }
+                    }
+                    else if (TryGetLastNumber(value, out double dissolve))
                     {
                         current = current with
                         {
