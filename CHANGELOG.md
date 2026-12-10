@@ -113,3 +113,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - It writes JSON and HTML structural validation reports inside the package before creating the SHA-256 manifest, so the reports are included in the verified file inventory.
 - The completion summary reports valid OBJ counts, missing MTL/texture references, warnings and critical findings.
 - Windows .NET 10 CI: WPF Release build passed with 0 warnings/errors; **165 regression checks passed, 0 failed** at `28933da6`.
+
+
+## MTL compatibility analysis and package warning evidence — 10 December 2026
+
+- Compatibility analysis now recognizes MTL optical/PBR scalar properties and extended texture maps including map_Ns, map_Pr, map_Pm, map_ORM and map_RMA.
+- MTL conversion now preserves map_Ns (specular exponent) texture references as well as existing PBR maps.
+- Added regression coverage confirming PBR map references resolve and are not incorrectly reported as unverified MTL properties.
+- Prepared packages now include a preparation-warning log alongside JSON/HTML structural validation reports; all are included in the SHA-256 manifest.
+- Windows .NET 10 CI: WPF Release build passed with 0 warnings/errors; **166 passed, 0 failed** at f948b169.
