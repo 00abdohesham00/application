@@ -32,7 +32,7 @@ public sealed class ObjMeshLoader
 
     private readonly ObjMaterialLoader _materialLoader = new();
 
-    private readonly record struct FaceCorner(
+    internal readonly record struct FaceCorner(
         int VertexIndex,
         int TextureIndex,
         int NormalIndex);
@@ -582,7 +582,7 @@ public sealed class ObjMeshLoader
                 StringComparer.OrdinalIgnoreCase).ToList());
     }
 
-    private static bool TryTriangulatePolygon(
+    internal static bool TryTriangulatePolygon(
         IReadOnlyList<FaceCorner> corners,
         IReadOnlyList<Point3D> vertices,
         out List<(FaceCorner A, FaceCorner B, FaceCorner C)> triangles)
@@ -855,7 +855,7 @@ public sealed class ObjMeshLoader
         return index;
     }
 
-    private static bool TryParseFaceCorner(
+    internal static bool TryParseFaceCorner(
         string corner,
         int vertexCount,
         int textureCoordinateCount,
