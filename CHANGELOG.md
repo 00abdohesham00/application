@@ -131,3 +131,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Improved Part C MTL texture option and quoted-filename parsing, with regression coverage.
 - Corrected Part D CC4 -12/-11 physical record parsing to use 16-byte records and full 64-bit offsets.
 - Verified on Windows .NET 10: WPF Release build passed; 212 regression checks passed, 0 failed (run 48625400890).
+
+
+## 10 December 2026 — A–D continued
+
+- Improved OBJ triangulation and face-normal calculations for large finite coordinates; added regression coverage at 1e200 scale.
+- Added safe handling test for maximum-width 64-bit CC4 payload offsets.
+- Verified on Windows .NET 10: WPF Release build passed; 214 regression checks passed, 0 failed (run 48627137083).
