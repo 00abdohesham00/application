@@ -195,3 +195,6 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — add a duplicate-key PARAM.SFO fixture verifying warning and deterministic first-value lookup.
 
 - Modified `Tests/Program.cs` — add malformed UTF-8 SFO key and duplicate-key regression fixtures.
+
+- Modified `PortingStudio/Services/ObjMeshLoader.cs` — normalize finite non-zero homogeneous vertex weights while preserving extended vertex-color xyz values.
+- Modified `Tests/Program.cs` — add mixed homogeneous and vertex-color OBJ regression coverage.
