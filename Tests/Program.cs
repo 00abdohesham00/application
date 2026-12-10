@@ -1389,7 +1389,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     byte[] wideOffsetHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4, 4), 60);
     BinaryPrimitives.WriteInt32BigEndian(wideOffsetHdr.AsSpan(4 + 36, 4), -11);
-    BinaryPrimitives.WriteUInt64BigEndian(wideOffsetHdr.AsSpan(4 + 44, 8), 128);
+    BinaryPrimitives.WriteUInt64BigEndian(wideOffsetHdr.AsSpan(4 + 44, 8), 0x0000000100000000UL);
     BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 52, 4), 16);
     BinaryPrimitives.WriteUInt32BigEndian(wideOffsetHdr.AsSpan(4 + 56, 4), 0x80000010);
     string wideOffsetPath = Path.Combine(ttGameFixture, "WIDE-OFFSET.hdr");
@@ -1427,7 +1427,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 52, 4), 16);
     BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(4 + 56, 4), 16);
     int wideSecondRecord = 4 + 44 + 16;
-    BinaryPrimitives.WriteUInt64BigEndian(wideTwoRecords.AsSpan(wideSecondRecord, 8), 128);
+    BinaryPrimitives.WriteUInt64BigEndian(wideTwoRecords.AsSpan(wideSecondRecord, 8), 0x0000000100000000UL);
     BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(wideSecondRecord + 8, 4), 16);
     BinaryPrimitives.WriteUInt32BigEndian(wideTwoRecords.AsSpan(wideSecondRecord + 12, 4), 0x80000010);
     string wideTwoPath = Path.Combine(ttGameFixture, "WIDE-TWO-RECORDS.hdr");
