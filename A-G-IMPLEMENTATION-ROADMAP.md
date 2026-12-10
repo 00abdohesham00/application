@@ -86,3 +86,12 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - Added multi-record fixtures for both -11 and -12. The -10 12-byte and <= -13 16-byte paths remain separate.
 - This correction follows community script behavior, not a platform vendor specification; exact game-build validation is still required.
 - Reference: https://github.com/linterniGamer/Tt-Games-quickbms-scripts/blob/main/files/ttgames.bms (new-format physical record loop).
+
+
+## Part A — non-manifold topology checks
+
+- Extended OBJ mesh quality analysis to count edges shared by more than two polygon faces separately from inconsistent winding edges.
+- Added per-asset and aggregate compatibility-report fields plus a warning that calls out ambiguous downstream topology.
+- Added synthetic regression coverage using three faces sharing one edge.
+- This is a structural mesh-quality check only; it does not prove Xbox 360 mesh acceptance or automatically repair intentional intersections.
+- Windows .NET 10 CI is pending.
