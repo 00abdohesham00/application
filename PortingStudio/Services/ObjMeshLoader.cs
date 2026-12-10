@@ -354,54 +354,35 @@ public sealed class ObjMeshLoader
                         builders[currentMaterial] = builder;
                     }
 
+                    if (!TryTriangulatePolygon(corners, vertices, out List<(FaceCorner A, FaceCorner B, FaceCorner C)> triangles))
+                    {
+                        invalidFaces++;
+                        AddWarning(warnings,
+                            $"Line {lineNumber}: Polygon could not be triangulated safely and was skipped.");
+                        break;
+                    }
+
                     int flatFaceId = faceCount;
 
-                    for (int i = 1; i < corners.Count - 1; i++)
+                    foreach ((FaceCorner c0, FaceCorner c1, FaceCorner c2) in triangles)
                     {
-                        FaceCorner c0 = corners[0];
-                        FaceCorner c1 = corners[i];
-                        FaceCorner c2 = corners[i + 1];
-
                         Point3D p0 = vertices[c0.VertexIndex];
                         Point3D p1 = vertices[c1.VertexIndex];
                         Point3D p2 = vertices[c2.VertexIndex];
 
-                        Vector3D faceNormal = Vector3D.CrossProduct(
-                            p1 - p0,
-                            p2 - p0);
-
+                        Vector3D faceNormal = Vector3D.CrossProduct(p1 - p0, p2 - p0);
                         if (faceNormal.Length < 0.0000001)
                             continue;
 
-                        int i0 = GetOrCreateVertex(
-                            builder,
-                            c0,
-                            faceNormal,
-                            currentSmoothingGroup,
-                            flatFaceId,
-                            vertices,
-                            textureCoordinates,
-                            sourceNormals);
-
-                        int i1 = GetOrCreateVertex(
-                            builder,
-                            c1,
-                            faceNormal,
-                            currentSmoothingGroup,
-                            flatFaceId,
-                            vertices,
-                            textureCoordinates,
-                            sourceNormals);
-
-                        int i2 = GetOrCreateVertex(
-                            builder,
-                            c2,
-                            faceNormal,
-                            currentSmoothingGroup,
-                            flatFaceId,
-                            vertices,
-                            textureCoordinates,
-                            sourceNormals);
+                        int i0 = GetOrCreateVertex(builder, c0, faceNormal,
+                            currentSmoothingGroup, flatFaceId, vertices,
+                            textureCoordinates, sourceNormals);
+                        int i1 = GetOrCreateVertex(builder, c1, faceNormal,
+                            currentSmoothingGroup, flatFaceId, vertices,
+                            textureCoordinates, sourceNormals);
+                        int i2 = GetOrCreateVertex(builder, c2, faceNormal,
+                            currentSmoothingGroup, flatFaceId, vertices,
+                            textureCoordinates, sourceNormals);
 
                         builder.Mesh.TriangleIndices.Add(i0);
                         builder.Mesh.TriangleIndices.Add(i1);
@@ -579,6 +560,121 @@ public sealed class ObjMeshLoader
             hasCompleteUvs,
             warnings.Distinct(
                 StringComparer.OrdinalIgnoreCase).ToList());
+    }
+
+    private static bool TryTriangulatePolygon(
+        IReadOnlyList<FaceCorner> corners,
+        IReadOnlyList<Point3D> vertices,
+        out List<(FaceCorner A, FaceCorner B, FaceCorner C)> triangles)
+    {
+        triangles = new List<(FaceCorner A, FaceCorner B, FaceCorner C)>();
+
+        if (corners.Count < 3)
+            return false;
+
+        // Newell's method gives a stable polygon normal for concave polygons.
+        double nx = 0, ny = 0, nz = 0;
+        for (int i = 0; i < corners.Count; i++)
+        {
+            Point3D current = vertices[corners[i].VertexIndex];
+            Point3D next = vertices[corners[(i + 1) % corners.Count].VertexIndex];
+            nx += (current.Y - next.Y) * (current.Z + next.Z);
+            ny += (current.Z - next.Z) * (current.X + next.X);
+            nz += (current.X - next.X) * (current.Y + next.Y);
+        }
+
+        double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz);
+        if (Math.Max(ax, Math.Max(ay, az)) < 1e-12)
+            return false;
+
+        var projected = new Point[corners.Count];
+        for (int i = 0; i < corners.Count; i++)
+        {
+            Point3D p = vertices[corners[i].VertexIndex];
+            projected[i] = ax >= ay && ax >= az
+                ? new Point(p.Y, p.Z)
+                : ay >= ax && ay >= az
+                    ? new Point(p.X, p.Z)
+                    : new Point(p.X, p.Y);
+        }
+
+        double signedAreaTwice = 0;
+        for (int i = 0; i < projected.Length; i++)
+        {
+            Point a = projected[i];
+            Point b = projected[(i + 1) % projected.Length];
+            signedAreaTwice += a.X * b.Y - b.X * a.Y;
+        }
+
+        if (Math.Abs(signedAreaTwice) < 1e-12)
+            return false;
+
+        double orientation = Math.Sign(signedAreaTwice);
+        var remaining = Enumerable.Range(0, corners.Count).ToList();
+        int attempts = 0;
+        int maximumAttempts = corners.Count * corners.Count;
+
+        while (remaining.Count > 3 && attempts++ < maximumAttempts)
+        {
+            bool clipped = false;
+
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                int previous = remaining[(i - 1 + remaining.Count) % remaining.Count];
+                int current = remaining[i];
+                int next = remaining[(i + 1) % remaining.Count];
+
+                Point a = projected[previous];
+                Point b = projected[current];
+                Point d = projected[next];
+
+                double cross = Cross2D(a, b, d);
+                if (orientation * cross <= 1e-12)
+                    continue;
+
+                bool containsOtherPoint = false;
+                foreach (int candidate in remaining)
+                {
+                    if (candidate == previous || candidate == current || candidate == next)
+                        continue;
+
+                    if (PointInTriangle(projected[candidate], a, b, d, orientation))
+                    {
+                        containsOtherPoint = true;
+                        break;
+                    }
+                }
+
+                if (containsOtherPoint)
+                    continue;
+
+                triangles.Add((corners[previous], corners[current], corners[next]));
+                remaining.RemoveAt(i);
+                clipped = true;
+                break;
+            }
+
+            if (!clipped)
+                return false;
+        }
+
+        if (remaining.Count != 3)
+            return false;
+
+        triangles.Add((corners[remaining[0]], corners[remaining[1]], corners[remaining[2]]));
+        return triangles.Count == corners.Count - 2;
+    }
+
+    private static double Cross2D(Point a, Point b, Point c) =>
+        (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+
+    private static bool PointInTriangle(
+        Point point, Point a, Point b, Point c, double orientation)
+    {
+        const double epsilon = 1e-12;
+        return orientation * Cross2D(a, b, point) >= -epsilon &&
+               orientation * Cross2D(b, c, point) >= -epsilon &&
+               orientation * Cross2D(c, a, point) >= -epsilon;
     }
 
     private static int GetOrCreateVertex(
