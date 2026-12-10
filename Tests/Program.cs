@@ -1361,6 +1361,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("d (invalid value)") &&
         malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("Tr (invalid value)") &&
         malformedScalarConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("illum (invalid value)"));
+
+    string haloMtl = Path.Combine(project, "Models", "material-halo.mtl");
+    File.WriteAllText(haloMtl,
+        "newmtl Halo\\n" +
+        "d -halo 0.35\\n");
+    MaterialConversionResult haloConversion = new MtlMaterialConversionService().Convert(
+        haloMtl, Path.Combine(project, "material-halo.json"), project);
+    MaterialShaderAnalysisReport haloAnalysis = new MaterialShaderFeatureAnalyzer().Analyze(
+        haloConversion.MaterialDescriptions!);
+    Check("MTL d -halo preserves its view-dependent dissolve factor and is identified as a shader feature",
+        haloConversion.MaterialDescriptions![0].HaloDissolveFactor == 0.35 &&
+        haloAnalysis.Features.Any(feature => feature.Feature == "View-dependent halo dissolve") &&
+        !haloConversion.MaterialDescriptions[0].UnsupportedProperties.Contains("d (invalid value)"));
     string outsideTexture = Path.Combine(temp, "outside-project.ppm");
     File.WriteAllText(outsideTexture, "outside");
     string escapingMtl = Path.Combine(project, "Models", "escaping.mtl");
