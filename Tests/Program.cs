@@ -2240,6 +2240,55 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         shaderReport.PlatformNote.Contains("No Xbox 360 shader bytecode is generated", StringComparison.Ordinal));
 
 
+    // PARAM.SFO inspection uses a standalone synthetic metadata file; no encrypted PKG payload is needed.
+    byte[] sfoKeys = Encoding.UTF8.GetBytes("TITLE\\0TITLE_ID\\0APP_VER\\0");
+    byte[] sfoTitle = Encoding.UTF8.GetBytes("LEGO Test\\0");
+    byte[] sfoTitleId = Encoding.UTF8.GetBytes("CUSA00000\\0");
+    byte[] sfoVersion = new byte[4];
+    BinaryPrimitives.WriteUInt32LittleEndian(sfoVersion, 0x00010002);
+    const int sfoIndexStart = 20;
+    const int sfoKeyTable = sfoIndexStart + 3 * 16;
+    int sfoDataTable = sfoKeyTable + sfoKeys.Length;
+    byte[] sfoFixture = new byte[sfoDataTable + sfoTitle.Length + sfoTitleId.Length + sfoVersion.Length];
+    new byte[] { 0x00, 0x50, 0x53, 0x46 }.CopyTo(sfoFixture, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(4), 0x00000101);
+    BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(8), (uint)sfoKeyTable);
+    BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(12), (uint)sfoDataTable);
+    BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(16), 3);
+    void WriteSfoIndex(int index, ushort keyOffset, ushort format, uint length, uint maxLength, uint valueOffset)
+    {
+        int at = sfoIndexStart + index * 16;
+        BinaryPrimitives.WriteUInt16LittleEndian(sfoFixture.AsSpan(at), keyOffset);
+        BinaryPrimitives.WriteUInt16LittleEndian(sfoFixture.AsSpan(at + 2), format);
+        BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(at + 4), length);
+        BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(at + 8), maxLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(at + 12), valueOffset);
+    }
+    WriteSfoIndex(0, 0, 0x0204, (uint)sfoTitle.Length, (uint)sfoTitle.Length, 0);
+    WriteSfoIndex(1, 6, 0x0204, (uint)sfoTitleId.Length, (uint)sfoTitleId.Length, (uint)sfoTitle.Length);
+    WriteSfoIndex(2, 15, 0x0404, 4, 4, (uint)(sfoTitle.Length + sfoTitleId.Length));
+    sfoKeys.CopyTo(sfoFixture, sfoKeyTable);
+    sfoTitle.CopyTo(sfoFixture, sfoDataTable);
+    sfoTitleId.CopyTo(sfoFixture, sfoDataTable + sfoTitle.Length);
+    sfoVersion.CopyTo(sfoFixture, sfoDataTable + sfoTitle.Length + sfoTitleId.Length);
+    string syntheticSfo = Path.Combine(temp, "PARAM.SFO");
+    File.WriteAllBytes(syntheticSfo, sfoFixture);
+    Ps4SfoReport sfoReport = new Ps4SfoInspector().Inspect(syntheticSfo);
+    Check("PS4 PARAM.SFO reads title, title ID and integer metadata",
+        sfoReport.EntryCount == 3 && sfoReport.GetValue("TITLE") == "LEGO Test" &&
+        sfoReport.GetValue("TITLE_ID") == "CUSA00000" && sfoReport.GetValue("APP_VER") == "65538");
+    Check("PS4 PARAM.SFO preserves typed entry metadata",
+        sfoReport.Entries[0].Type == "string" && sfoReport.Entries[2].Type == "integer" &&
+        sfoReport.Version == 0x00000101 && sfoReport.Warnings.Count == 0);
+    byte[] malformedSfo = (byte[])sfoFixture.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(malformedSfo.AsSpan(sfoIndexStart + 12), uint.MaxValue);
+    string malformedSfoPath = Path.Combine(temp, "PARAM-invalid.SFO");
+    File.WriteAllBytes(malformedSfoPath, malformedSfo);
+    bool malformedSfoRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(malformedSfoPath); }
+    catch (InvalidDataException) { malformedSfoRejected = true; }
+    Check("PS4 PARAM.SFO rejects value offsets outside the file", malformedSfoRejected);
+
     // PS4 PKG header inspection uses a synthetic package: no game content is needed.
     string syntheticPkg = Path.Combine(temp, "synthetic-ps4.pkg");
     byte[] pkgHeader = new byte[0x3000];
