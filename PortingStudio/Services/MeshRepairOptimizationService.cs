@@ -288,7 +288,8 @@ public sealed class MeshRepairOptimizationService
         }
 
         double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz);
-        if (Math.Max(ax, Math.Max(ay, az)) < 1e-12)
+        double normalMagnitude = Math.Max(ax, Math.Max(ay, az));
+        if (!double.IsFinite(normalMagnitude) || normalMagnitude == 0)
             return false;
 
         var projected = new Point[corners.Count];
