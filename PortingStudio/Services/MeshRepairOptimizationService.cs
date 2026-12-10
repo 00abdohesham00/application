@@ -137,10 +137,30 @@ public sealed class MeshRepairOptimizationService
             foreach (string token in p.Skip(1))
             {
                 string[] parts = token.Split('/');
-                if (!TryResolve(parts[0], vCountAtLine[li], out int vi) || !valid[vi]) { ok=false; break; }
-                string? uv = parts.Length > 1 && parts[1].Length > 0 ? ResolveAttribute(parts[1], vtCountAtLine[li]) : null;
-                string? normal = parts.Length > 2 && parts[2].Length > 0 ? ResolveAttribute(parts[2], vnCountAtLine[li]) : null;
-                if ((parts.Length > 1 && parts[1].Length > 0 && uv == null) || (parts.Length > 2 && parts[2].Length > 0 && normal == null)) { ok=false; break; }
+                if (parts.Length is < 1 or > 3 ||
+                    (parts.Length == 2 && parts[1].Length == 0) ||
+                    (parts.Length == 3 && parts[2].Length == 0) ||
+                    !TryResolve(parts[0], vCountAtLine[li], out int vi) ||
+                    !valid[vi])
+                {
+                    ok = false;
+                    break;
+                }
+
+                string? uv = parts.Length > 1
+                    ? ResolveAttribute(parts[1], vtCountAtLine[li])
+                    : null;
+                string? normal = parts.Length > 2
+                    ? ResolveAttribute(parts[2], vnCountAtLine[li])
+                    : null;
+
+                if ((parts.Length > 1 && uv == null) ||
+                    (parts.Length > 2 && normal == null))
+                {
+                    ok = false;
+                    break;
+                }
+
                 corners.Add(new(vi, uv, normal));
             }
             if (!ok) { invalidFaceLines.Add(li); continue; }
