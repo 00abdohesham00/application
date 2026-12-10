@@ -218,3 +218,5 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — use scale-normalized distance comparisons and stable bounding-box diagonal calculation for duplicate welding.
 - Modified `Tests/Program.cs` — add tiny/huge coordinate tolerance regression fixtures.
+
+- Modified `Tests/Program.cs` — add tiny/huge model fixtures proving the default scale-relative welding tolerance remains active at extreme magnitudes.
