@@ -51,4 +51,4 @@ This makes the intermediate output safer for a legacy pipeline that expects 16-b
 3. Click **Export Selected OBJ (PSMB)** in the top toolbar.
 4. Choose a destination `.psmb` file.
 
-The desktop workflow uses the source coordinate system (no scale or axis flips), reports submesh/vertex/triangle/index counts, and leaves the original OBJ and its dependencies untouched. The export runs in the background so the window remains responsive. The generated PSMB file is an intermediate artifact only; it is not a native Xbox 360 game asset.
+The desktop workflow uses the source coordinate system (no scale or axis flips), reports submesh/vertex/triangle/index counts, and leaves the original OBJ and its dependencies untouched. The export runs in the background so the window remains responsive. After writing the file, the application reads it back with the strict PSMB reader and checks that the submesh, vertex, and triangle totals match before reporting success. If read-back validation fails, the generated file is retained and its location is reported for inspection. The generated PSMB file is an intermediate artifact only; it is not a native Xbox 360 game asset.
