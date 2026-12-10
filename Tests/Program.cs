@@ -366,6 +366,15 @@ Check("Mesh quality accepts tiny and huge finite triangles without scale-based f
     scaleInvariantQuality.TriangleCount == 2 &&
     scaleInvariantQuality.DegenerateTriangleCount == 0);
 
+string extremeBucketQualityObj = Path.Combine(project, "Models", "quality-extreme-bucket.obj");
+File.WriteAllText(extremeBucketQualityObj,
+    "v 1e305 0 0\nv 1e305 0 0\nv -1e305 0 0\nv 0 1 0\nf 1 3 4\n");
+MeshQualityResult extremeBucketQuality = new MeshQualityAnalyzer().Analyze(extremeBucketQualityObj);
+Check("Mesh quality buckets extreme finite coordinates without collapsing unrelated positions",
+    extremeBucketQuality.VertexCount == 4 &&
+    extremeBucketQuality.DuplicatePositionCount == 1 &&
+    extremeBucketQuality.UniquePositionCount == 3);
+
 string largerQualityObj = Path.Combine(project, "Models", "quality-larger.obj");
 using (var largeWriter = new StreamWriter(largerQualityObj))
 {
