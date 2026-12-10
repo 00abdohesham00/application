@@ -441,3 +441,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - Tightened OBJ material-loader validation for Wavefront texture-map options: numeric vector/scalar options must have valid numeric arguments, boolean switches must use on/off, and unsupported switches are rejected rather than mistaken for texture filenames.
 - Preserved `d -halo` as a separate halo-dissolve factor instead of incorrectly overwriting the material's constant opacity.
 - Regression fixtures now live in an isolated temporary project so they do not change the file count of the supplied demo scan. Windows CI verification is pending.
+
+
+## Malformed MTL quoting guard — 11 December 2026
+
+- The OBJ material map tokenizer now rejects unterminated quoted paths instead of returning a partial filename that could resolve to an unintended file.
+- Added a malformed-quote regression fixture. Windows CI verification is pending.
