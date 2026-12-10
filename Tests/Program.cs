@@ -674,6 +674,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             ddsConverted[0].Height == 4 && ddsConverted[0].Validation.Contains("verified", StringComparison.OrdinalIgnoreCase));
     }
 
+    foreach (string bcFormat in new[] { "ATI1", "ATI2" })
+    {
+        int blockLength = bcFormat == "ATI1" ? 8 : 16;
+        byte[] bcBytes = new byte[128 + blockLength];
+        "DDS "u8.CopyTo(bcBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bcBytes.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(bcBytes.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(bcBytes.AsSpan(12), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(bcBytes.AsSpan(16), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(bcBytes.AsSpan(28), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(bcBytes.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(bcBytes.AsSpan(80), 4);
+        Encoding.ASCII.GetBytes(bcFormat).CopyTo(bcBytes, 84);
+        bcBytes[128] = 255; bcBytes[129] = 0;
+        if (bcFormat == "ATI2") { bcBytes[136] = 0; bcBytes[137] = 255; }
+        string bcPath = Path.Combine(project, $"fixture-{bcFormat}.dds");
+        File.WriteAllBytes(bcPath, bcBytes);
+        DdsBc45DecodedTexture decoded = new DdsBc45Decoder().DecodeTopMip(bcPath);
+        bool channelsValid = bcFormat == "ATI1"
+            ? decoded.RgbaPixels[0] == 255 && decoded.RgbaPixels[1] == 255 && decoded.RgbaPixels[2] == 255
+            : decoded.RgbaPixels[0] == 255 && decoded.RgbaPixels[1] == 0 && decoded.RgbaPixels[2] == 255;
+        Check($"{bcFormat} BC4/BC5 UNORM top-mip decode", decoded.RgbaPixels.Length == 64 && channelsValid && decoded.RgbaPixels[3] == 255);
+        string bcOutput = Path.Combine(temp, "ConvertedBC45", bcFormat);
+        var bcConverted = await converter.ConvertBatchAsync([bcPath], bcOutput, project, "PNG");
+        Check($"{bcFormat} DDS exports to validated PNG", bcConverted.Count == 1 && bcConverted[0].Success && File.Exists(bcConverted[0].Output) && bcConverted[0].Width == 4 && bcConverted[0].Height == 4);
+    }
     string invalidPng = Path.Combine(project, "invalid-texture.png");
     File.WriteAllText(invalidPng, "not an image");
     var invalidImageResult = await converter.ConvertBatchAsync(
