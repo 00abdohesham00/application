@@ -36,6 +36,10 @@ public sealed class MaterialShaderFeatureAnalyzer
             if (hasNormal) normalMaps++;
             if (material.Roughness.HasValue || material.Metallic.HasValue) pbr++;
 
+            AddIf(material.Ambient is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ka")),
+                "Ambient term", "Ka or map_Ka",
+                "Requires a target ambient/indirect-lighting policy; ambient material values are not a substitute for scene lighting.",
+                "Fold the ambient contribution into a calibrated diffuse or baked-lighting term.");
             AddIf(material.Diffuse is not null, "Diffuse/albedo", "Kd color or map_Kd",
                 "Supported conceptually; bind the diffuse texture and preserve color.", "Use a basic diffuse texture/color stage.");
             AddIf(material.Specular is not null || material.Shininess > 0 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ks", "map_Ns")),
@@ -44,6 +48,22 @@ public sealed class MaterialShaderFeatureAnalyzer
             AddIf(material.Emissive is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ke")),
                 "Emissive", "Ke or map_Ke",
                 "Requires a target emissive stage and lighting behavior decision.", "Preserve emissive color where supported; otherwise bake into albedo.");
+            AddIf(material.OpticalDensity > 0 && Math.Abs(material.OpticalDensity - 1.0) > 0.000001,
+                "Index of refraction", "Ni",
+                "Refraction/IOR behavior requires an explicit shader and scene-lighting strategy; no direct fixed-function mapping is assumed.",
+                "Ignore the IOR value or bake the visible refraction effect into textures after visual review.");
+            AddIf(material.TransmissionFilter is not null,
+                "Transmission filter", "Tf",
+                "Colored transmission needs a deliberate blend/transmission model and may not map to the target renderer.",
+                "Approximate with a calibrated diffuse tint or alpha treatment where visually acceptable.");
+            AddIf(material.IlluminationModel.HasValue,
+                "MTL illumination model", "illum value",
+                "The MTL illumination mode must be mapped to an explicit target shader policy; the numeric mode is not a compiled shader.",
+                "Map supported modes to the simplest matching diffuse/specular path and flag the rest for review.");
+            AddIf(material.Sharpness > 0,
+                "Specular highlight sharpness", "sharpness",
+                "Requires calibration against the target specular response; do not assume the source numeric range matches the destination.",
+                "Approximate with a remapped specular exponent after reference-render comparison.");
             AddIf(material.Opacity < 0.999 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_d")),
                 "Transparency/alpha test", "d, Tr or map_d",
                 "Requires an explicit blend/alpha-test policy and sorting review.", "Prefer alpha test for cutouts; use blending only where needed.");
