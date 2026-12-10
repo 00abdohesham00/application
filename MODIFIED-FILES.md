@@ -193,3 +193,5 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `Tests/Program.cs` — add malformed UTF-8 SFO value regression coverage.
 
 - Modified `Tests/Program.cs` — add a duplicate-key PARAM.SFO fixture verifying warning and deterministic first-value lookup.
+
+- Modified `Tests/Program.cs` — add malformed UTF-8 SFO key and duplicate-key regression fixtures.
