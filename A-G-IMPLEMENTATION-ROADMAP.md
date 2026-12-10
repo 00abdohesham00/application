@@ -472,3 +472,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Replaced repeated linear searches of the material list with a case-insensitive name-to-index dictionary. Duplicate replacement is now constant-time per declaration rather than making large MTL libraries trend toward quadratic lookup work.
 - Existing duplicate-name regression coverage continues to verify the later definition wins. Windows CI verification is pending.
+
+
+## Mesh repair bounds scan optimization — 11 December 2026
+
+- Consolidated valid-vertex counting and bounding-box min/max collection into one pass, replacing six filtered LINQ scans over the same vertex array. This reduces repeated traversal and iterator overhead on large OBJ meshes while preserving the scale-safe diagonal calculation.
+- Existing tiny/huge scale and malformed-vertex regression fixtures cover the behavior. Windows CI verification is pending.
