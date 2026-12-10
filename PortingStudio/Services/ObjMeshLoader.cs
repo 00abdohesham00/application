@@ -844,8 +844,11 @@ public sealed class ObjMeshLoader
 
         string[] indices = corner.Split('/');
 
-        if (indices.Length is < 1 or > 3)
+        if (indices.Length is < 1 or > 3 ||
+            (indices.Length == 2 && string.IsNullOrWhiteSpace(indices[1])))
+        {
             return false;
+        }
 
         if (!TryResolveIndex(
                 indices[0],
