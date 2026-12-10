@@ -108,3 +108,11 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Unknown profile IDs are rejected rather than silently falling back to a guessed game.
 - Regression checks cover the Batman 3 mismatch and invalid profile IDs. Windows .NET 10 CI is pending for this increment.
 - Research basis: [TTModding engine variant matrix](https://ttmodding.com/engine.html). It lists LEGO Batman 3 under both Cinema DX9 (Xbox 360) and Cinema DX11 (PS4).
+
+
+## CC4 archive parser correction — CI pending
+
+- Corrected the CC4 -12/-11 record parser to the public QuickBMS field sequence: 64-bit byte offset + 32-bit compressed size + 32-bit size/packed flag (16 bytes total).
+- Removed the previous incorrect 20-byte stride and packed-byte/offset-low interpretation.
+- Added two-record regression fixtures for both -11 and -12. The newest Windows .NET 10 build and regression run are pending.
+- Reference: https://github.com/linterniGamer/Tt-Games-quickbms-scripts/blob/main/files/ttgames.bms.
