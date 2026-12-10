@@ -59,3 +59,8 @@ PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GP
 - Manifest verification checks schema, path safety, duplicate entries, missing/extra files, sizes and SHA-256 hashes, with 100,000-file and 4 GiB safety bounds.
 - Added three regression checks covering valid packages, tampered content and unlisted files.
 - The Windows CI workflow for the newest commits has not completed yet. The last verified baseline remains 160 passing checks; the new total is expected to increase after CI confirms the added tests and WPF build.
+
+
+## Raster preview compile correction — pending verification
+
+A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D preview handler. Those references have been removed and the preview now reports dimensions from the decoded bitmap. The corrected source is pushed; its Windows build and regression run are still pending.
