@@ -497,3 +497,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Replaced regex token splitting in the engine-neutral MTL converter with a bounded line tokenizer that detects unterminated quotes. Malformed property lines are skipped with an explicit warning rather than being misread as partial filenames.
 - Added regression coverage confirming malformed quoted texture paths do not create texture dependencies. Windows .NET 10 CI passed at commit `d5212468`: WPF Release build succeeded and **328 regression checks passed, 0 failed** (run [48663258504](https://github.com/00abdohesham00/application/actions/runs/48663258504)).
+
+
+## Atomic MTL manifest output — 11 December 2026
+
+- Material manifest export now writes UTF-8 JSON to a unique same-directory temporary file, flushes it, and moves it into place without overwriting an existing destination. Failed writes clean up their temporary file where possible.
+- The output directory path is checked for reparse points before it is created or used, preventing manifest writes through symlinked parent directories.
+- Added conditional symlink-output regression coverage alongside DAT/SFO/PKG path checks. Windows CI verification is pending.
