@@ -2061,6 +2061,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("PS4 PKG inspection explicitly avoids claiming encrypted PFS extraction",
         pkgReport.Assessment.Contains("does not unlock or extract", StringComparison.Ordinal));
 
+    byte[] expandedKnownEntriesPkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(expandedKnownEntriesPkg.AsSpan(0x10), 3);
+    BinaryPrimitives.WriteUInt16BigEndian(expandedKnownEntriesPkg.AsSpan(0x16), 3);
+    BinaryPrimitives.WriteUInt32BigEndian(expandedKnownEntriesPkg.AsSpan(0x1040), 0x1008);
+    BinaryPrimitives.WriteUInt32BigEndian(expandedKnownEntriesPkg.AsSpan(0x1050), 0x1400);
+    BinaryPrimitives.WriteUInt32BigEndian(expandedKnownEntriesPkg.AsSpan(0x1054), 0x20);
+    string expandedKnownEntriesPath = Path.Combine(temp, "expanded-known-entries.pkg");
+    File.WriteAllBytes(expandedKnownEntriesPath, expandedKnownEntriesPkg);
+    Ps4PkgHeaderReport expandedKnownEntriesReport = new Ps4PkgHeaderInspector().Inspect(expandedKnownEntriesPath);
+    Check("PS4 PKG inspector labels additional app PlayGo entry IDs",
+        expandedKnownEntriesReport.EntryPreview.Count == 3 &&
+        expandedKnownEntriesReport.EntryPreview[2].KnownName == "app/playgo-chunk.dat");
+
     byte[] mismatchedEntryCountPkg = (byte[])pkgHeader.Clone();\n    BinaryPrimitives.WriteUInt16BigEndian(mismatchedEntryCountPkg.AsSpan(0x16), 7);\n    string mismatchedEntryCountPath = Path.Combine(temp, "mismatched-entry-count.pkg");\n    File.WriteAllBytes(mismatchedEntryCountPath, mismatchedEntryCountPkg);\n    Ps4PkgHeaderReport mismatchedEntryCountReport = new Ps4PkgHeaderInspector().Inspect(mismatchedEntryCountPath);\n    Check("PS4 PKG inspector warns when the secondary entry count disagrees with the primary count",\n        mismatchedEntryCountReport.Warnings.Any(w => w.Contains("secondary 16-bit entry-count", StringComparison.OrdinalIgnoreCase)));\n\n    string minimumPkg = Path.Combine(temp, "minimum-header.pkg");
     byte[] minimumHeader = new byte[0x5A0];
     BinaryPrimitives.WriteUInt32BigEndian(minimumHeader.AsSpan(0x00), 0x7F434E54);
