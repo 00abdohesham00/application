@@ -89,7 +89,7 @@
                         Click="InspectPpm_Click"
                         VerticalAlignment="Center"
                         Background="#66502E"
-                        ToolTip="Inspect PPM textures, DDS metadata, and supported BC1/BC2/BC3 previews"/>
+                        ToolTip="Inspect PPM textures, DDS metadata, and supported BC1/BC2/BC3/BC4/BC5 UNORM previews"/>
                 <Button Grid.Column="5"
                         Content="Compatibility Dashboard"
                         Click="OpenCompatibilityDashboard_Click"
@@ -111,7 +111,7 @@
                         Click="ConvertTextures_Click"
                         VerticalAlignment="Center"
                         Background="#526C48"
-                        ToolTip="Convert PPM, supported BC1/BC2/BC3 DDS, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
+                        ToolTip="Convert PPM, supported BC1/BC2/BC3/BC4/BC5 UNORM DDS, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
                 <Button Grid.Column="9"
                         Content="Build Prepared Package"
                         Click="BuildPreparedPackage_Click"
