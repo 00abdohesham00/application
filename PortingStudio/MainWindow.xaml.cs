@@ -1962,6 +1962,7 @@ public partial class MainWindow : Window
                 reportDirectory = Path.Combine(folderPicker.FolderName, $"PortingStudio-Validation-{suffix}");
             string validationJsonPath = Path.Combine(reportDirectory, "validation-report.json");
             string validationHtmlPath = Path.Combine(reportDirectory, "validation-report.html");
+            string preparationWarningsPath = Path.Combine(reportDirectory, "preparation-warnings.txt");
 
             StatusText.Text = "Writing structural validation reports and package manifest...";
             string manifestPath = Path.Combine(
@@ -1972,6 +1973,11 @@ public partial class MainWindow : Window
                 Directory.CreateDirectory(reportDirectory);
                 CompatibilityReportExporter.ExportJson(structuralValidation, validationJsonPath);
                 CompatibilityReportExporter.ExportHtml(structuralValidation, validationHtmlPath);
+                File.WriteAllLines(
+                    preparationWarningsPath,
+                    package.Warnings.Count == 0
+                        ? ["No preparation warnings were reported."]
+                        : package.Warnings);
 
                 var manifestService = new PreparedPackageManifestService();
                 PreparedPackageManifest createdManifest = manifestService.Create(
@@ -2012,6 +2018,7 @@ public partial class MainWindow : Window
                 $"Manifest: {Path.GetFileName(manifestPath)} (all {verification.VerifiedFileCount} files verified)\n" +
                 $"Validation reports: {Path.GetRelativePath(folderPicker.FolderName, validationJsonPath)} and " +
                 $"{Path.GetRelativePath(folderPicker.FolderName, validationHtmlPath)}\n" +
+                $"Preparation warning log: {Path.GetRelativePath(folderPicker.FolderName, preparationWarningsPath)}\n" +
                 $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
                 $"{structuralValidation.MissingMaterialTextures} missing textures; " +
