@@ -283,11 +283,11 @@ public sealed class MeshRepairOptimizationService
         {
             Point3D a = positions[corners[i].V];
             Point3D b = positions[corners[(i + 1) % corners.Count].V];
-            double ax = a.X - origin.X, ay = a.Y - origin.Y, az = a.Z - origin.Z;
-            double bx = b.X - origin.X, by = b.Y - origin.Y, bz = b.Z - origin.Z;
-            nx += (ay - by) * (az + bz);
-            ny += (az - bz) * (ax + bx);
-            nz += (ax - bx) * (ay + by);
+            double currentX = a.X - origin.X, currentY = a.Y - origin.Y, currentZ = a.Z - origin.Z;
+            double nextX = b.X - origin.X, nextY = b.Y - origin.Y, nextZ = b.Z - origin.Z;
+            nx += (currentY - nextY) * (currentZ + nextZ);
+            ny += (currentZ - nextZ) * (currentX + nextX);
+            nz += (currentX - nextX) * (currentY + nextY);
         }
 
         double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz);
