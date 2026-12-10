@@ -1,0 +1,184 @@
+using System.Buffers.Binary;
+
+namespace PortingStudio.Services;
+
+public sealed record DdsTextureInspectionReport(
+    string FilePath,
+    int Width,
+    int Height,
+    int MipCount,
+    string PixelFormat,
+    bool IsBlockCompressed,
+    long EstimatedPayloadBytes,
+    bool HasDx10Header,
+    string CompatibilityAssessment,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Reads DDS metadata without decoding or modifying the texture. Estimates payload
+/// sizes for explicitly recognized formats; this does not implement Xbox 360 Xenos
+/// tiling, swizzling, endian conversion, or native texture packing.
+/// </summary>
+public sealed class DdsTextureInspector
+{
+    private const int LegacyHeaderLength = 128;
+    private const int Dx10HeaderLength = 20;
+    private const int MaximumDimension = 32768;
+    private const long MaximumPixels = 64L * 1024 * 1024;
+    private const long MaximumFileBytes = 512L * 1024 * 1024;
+
+    public DdsTextureInspectionReport Inspect(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        string path = Path.GetFullPath(filePath);
+        var info = new FileInfo(path);
+        if (!info.Exists) throw new FileNotFoundException("DDS texture not found.", path);
+        if (info.Length > MaximumFileBytes)
+            throw new InvalidDataException("DDS file exceeds the 512 MiB inspection limit.");
+        if (info.Length < LegacyHeaderLength)
+            throw new InvalidDataException("DDS file is shorter than its 128-byte base header.");
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> header = stackalloc byte[LegacyHeaderLength];
+        stream.ReadExactly(header);
+        if (!header[..4].SequenceEqual("DDS "u8))
+            throw new InvalidDataException("DDS magic signature is missing.");
+        if (ReadUInt32(header, 4) != 124)
+            throw new InvalidDataException("DDS header size must be 124 bytes.");
+
+        int height = CheckedDimension(ReadUInt32(header, 12), "height");
+        int width = CheckedDimension(ReadUInt32(header, 16), "width");
+        if ((long)width * height > MaximumPixels)
+            throw new InvalidDataException("DDS dimensions exceed the 64-million-pixel inspection limit.");
+
+        uint pixelFormatSize = ReadUInt32(header, 76);
+        if (pixelFormatSize != 32)
+            throw new InvalidDataException("DDS pixel-format structure size must be 32 bytes.");
+
+        uint pixelFlags = ReadUInt32(header, 80);
+        uint fourCc = ReadUInt32(header, 84);
+        uint rgbBits = ReadUInt32(header, 88);
+        int mipCount = Math.Max(1, checked((int)Math.Min(ReadUInt32(header, 28), 32u)));
+        bool dx10 = (pixelFlags & 0x4) != 0 && fourCc == FourCc("DX10");
+        string format;
+        bool compressed;
+        int blockBytes = 0;
+        int bytesPerPixel = 0;
+        long dataOffset = LegacyHeaderLength;
+        bool hasDx10 = dx10;
+
+        if (dx10)
+        {
+            if (stream.Length < LegacyHeaderLength + Dx10HeaderLength)
+                throw new InvalidDataException("DDS declares a DX10 header but the extended header is truncated.");
+            Span<byte> dx10Header = stackalloc byte[Dx10HeaderLength];
+            stream.ReadExactly(dx10Header);
+            uint dxgi = ReadUInt32(dx10Header, 0);
+            uint arraySize = ReadUInt32(dx10Header, 12);
+            if (arraySize == 0 || arraySize > 2048)
+                throw new InvalidDataException("DDS DX10 array size is invalid or exceeds the inspection limit.");
+            (format, compressed, blockBytes, bytesPerPixel) = MapDxgiFormat(dxgi);
+            dataOffset += Dx10HeaderLength;
+        }
+        else
+        {
+            (format, compressed, blockBytes, bytesPerPixel) = MapLegacyFormat(pixelFlags, fourCc, rgbBits);
+        }
+
+        long payload = compressed
+            ? EstimateBlockPayload(width, height, mipCount, blockBytes)
+            : bytesPerPixel > 0
+                ? EstimateLinearPayload(width, height, mipCount, bytesPerPixel)
+                : -1;
+
+        var warnings = new List<string>();
+        if (payload < 0)
+            warnings.Add("Pixel format is not recognized by this inspector; payload size is unknown.");
+        else if (payload > stream.Length - dataOffset)
+            warnings.Add($"Declared texture payload estimate ({payload:N0} bytes) exceeds the remaining file data ({stream.Length - dataOffset:N0} bytes).");
+
+        string assessment = compressed
+            ? "Recognized DDS compression metadata only. Xbox 360 Xenos tiling/swizzling and endian layout are not validated."
+            : bytesPerPixel > 0
+                ? "Recognized linear pixel layout only. Xbox 360 Xenos tiling/swizzling and endian layout are not validated."
+                : "Unknown pixel layout; no platform compatibility conclusion can be made.";
+
+        return new DdsTextureInspectionReport(path, width, height, mipCount, format,
+            compressed, payload, hasDx10, assessment, warnings);
+    }
+
+    private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapLegacyFormat(uint flags, uint fourCc, uint rgbBits)
+    {
+        if ((flags & 0x4) != 0)
+        {
+            string code = FourCcString(fourCc);
+            return code switch
+            {
+                "DXT1" => ("BC1/DXT1", true, 8, 0),
+                "DXT3" => ("BC2/DXT3", true, 16, 0),
+                "DXT5" => ("BC3/DXT5", true, 16, 0),
+                "ATI2" or "BC5U" => ("BC5", true, 16, 0),
+                _ => ($"FourCC {code}", false, 0, 0)
+            };
+        }
+        if ((flags & 0x40) != 0 && rgbBits == 32)
+            return ("RGBA/BGRA 32-bit (channel masks recorded in source header)", false, 0, 4);
+        if ((flags & 0x40) != 0 && rgbBits == 16)
+            return ("RGB 16-bit (channel masks recorded in source header)", false, 0, 2);
+        return ("Unknown legacy DDS format", false, 0, 0);
+    }
+
+    private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapDxgiFormat(uint format) => format switch
+    {
+        28 or 29 => ("DXGI R8G8B8A8", false, 0, 4),
+        87 or 91 => ("DXGI B8G8R8A8", false, 0, 4),
+        71 or 72 => ("DXGI BC1", true, 8, 0),
+        74 or 75 => ("DXGI BC2", true, 16, 0),
+        77 or 78 => ("DXGI BC3", true, 16, 0),
+        80 or 81 => ("DXGI BC4", true, 8, 0),
+        83 or 84 => ("DXGI BC5", true, 16, 0),
+        _ => ($"Unknown DXGI format {format}", false, 0, 0)
+    };
+
+    private static long EstimateBlockPayload(int width, int height, int mipCount, int blockBytes)
+    {
+        long total = 0;
+        for (int mip = 0; mip < mipCount; mip++)
+        {
+            long blocksWide = Math.Max(1, (width + 3L) / 4);
+            long blocksHigh = Math.Max(1, (height + 3L) / 4);
+            total = checked(total + checked(blocksWide * blocksHigh * blockBytes));
+            width = Math.Max(1, width / 2);
+            height = Math.Max(1, height / 2);
+        }
+        return total;
+    }
+
+    private static long EstimateLinearPayload(int width, int height, int mipCount, int bytesPerPixel)
+    {
+        long total = 0;
+        for (int mip = 0; mip < mipCount; mip++)
+        {
+            total = checked(total + checked((long)width * height * bytesPerPixel));
+            width = Math.Max(1, width / 2);
+            height = Math.Max(1, height / 2);
+        }
+        return total;
+    }
+
+    private static int CheckedDimension(uint value, string name)
+    {
+        if (value == 0 || value > MaximumDimension)
+            throw new InvalidDataException($"DDS {name} must be between 1 and {MaximumDimension}.");
+        return (int)value;
+    }
+
+    private static uint ReadUInt32(ReadOnlySpan<byte> data, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+
+    private static uint FourCc(string value) =>
+        (uint)value[0] | ((uint)value[1] << 8) | ((uint)value[2] << 16) | ((uint)value[3] << 24);
+
+    private static string FourCcString(uint value) =>
+        new([(char)(value & 0xff), (char)((value >> 8) & 0xff), (char)((value >> 16) & 0xff), (char)((value >> 24) & 0xff)]);
+}
