@@ -25,7 +25,7 @@ public sealed record TtGamesDatArchiveCandidate(
     long SizeBytes,
     string HeaderHex,
     bool HasSameNameHdrCompanion,
-    string Assessment);
+    string Assessment,\n    string StructuralAssessment = "Not inspected.");
 
 public sealed record TtGamesGameAnalysisReport(
     string RootPath,
@@ -202,12 +202,25 @@ public sealed class TtGamesGameAnalyzer
             string headerHex = Convert.ToHexString(header.AsSpan(0, bytesRead));
             string hdrPath = Path.ChangeExtension(dat.FullPath, ".hdr");
             bool hasHdr = File.Exists(hdrPath) && (File.GetAttributes(hdrPath) & FileAttributes.ReparsePoint) == 0;
+            string structuralAssessment;
+            try
+            {
+                TtGamesDatHeaderReport metadata = new TtGamesDatHeaderInspector().Inspect(dat.FullPath, hasHdr ? hdrPath : null);
+                structuralAssessment = metadata.Assessment;
+                if (metadata.Warnings.Count > 0)
+                    warnings.AddRange(metadata.Warnings.Select(w => $"DAT '{dat.RelativePath}': {w}"));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or OverflowException)
+            {
+                structuralAssessment = $"Metadata inspection rejected this candidate safely: {ex.Message}";
+            }
             datCandidates.Add(new TtGamesDatArchiveCandidate(
                 dat.RelativePath,
                 dat.Length,
                 headerHex,
                 hasHdr,
-                "Candidate only: header bytes and companion presence are recorded for later format-specific validation; archive structure is not parsed."));
+                "Candidate only: archive payload extraction/decompression is not performed.",
+                structuralAssessment));
         }
 
         return new TtGamesGameAnalysisReport(
@@ -231,10 +244,10 @@ public sealed class TtGamesGameAnalyzer
         text.AppendLine($"Unknown likely game resources: {report.UnknownLikelyGameFiles.Count:N0}");
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
-            text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
+            text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");\n        foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)\n            text.AppendLine($"    Structure: {dat.StructuralAssessment}");
         text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
         text.AppendLine();
-        text.AppendLine("IMPORTANT: This is extension-based inventory only. It does not parse/decrypt archives, prove a game identity, or establish platform compatibility.");
+        text.AppendLine("IMPORTANT: DAT/HDR inspection is bounded metadata triage only. It does not extract/decrypt/decompress archive payloads, prove a game identity, or establish platform compatibility.");
         return text.ToString();
     }
 
