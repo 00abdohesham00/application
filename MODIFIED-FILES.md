@@ -176,3 +176,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MaterialShaderFeatureAnalyzer.cs` — include map_d-only cutout materials in transparency-user counts.
 - Modified `Tests/Program.cs` — add alpha-map-only material transparency regression coverage.
+
+- Modified `PortingStudio/Services/MaterialShaderFeatureAnalyzer.cs` — include PBR texture maps in material summary counts.
+- Modified `Tests/Program.cs` — add ORM-only material summary regression coverage.
