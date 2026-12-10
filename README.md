@@ -46,7 +46,7 @@ Winding propagation enforces local consistency across manifold triangle adjacenc
 
 ## Material conversion
 
-Select an MTL file and export an engine-neutral JSON manifest. Common ambient/diffuse/specular/emissive colors, opacity, halo-dissolve factors, shininess, illumination model, texture references and unknown properties are recorded. Duplicate material names are reported and the later definition replaces the earlier one. The OBJ material loader validates supported texture-map option arguments, rejects unknown switches and unterminated quoted paths, and keeps `d -halo` separate from constant opacity. Texture paths are resolved relative to the MTL file but must remain inside the scanned project root; traversal and reparse-point references are rejected. MTL input size, line count, line length and material count are bounded. Missing dependencies are warnings. No Xbox 360 shader bytecode, proprietary material format or GPU state object is generated.
+Select an MTL file and export an engine-neutral JSON manifest. Common ambient/diffuse/specular/emissive colors, opacity, halo-dissolve factors, shininess, illumination model, texture references and unknown properties are recorded. Duplicate material names are reported and the later definition replaces the earlier one. The OBJ material loader and MTL manifest converter validate supported texture-map option arguments, reject unknown switches and unterminated quoted paths, and keep `d -halo` separate from constant opacity. Texture paths are resolved relative to the MTL file but must remain inside the scanned project root; traversal and reparse-point references are rejected. MTL input size, line count, line length and material count are bounded. Missing dependencies are warnings. No Xbox 360 shader bytecode, proprietary material format or GPU state object is generated.
 
 ## Texture conversion
 
@@ -73,7 +73,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI: WPF Release build succeeded and **327 regression checks passed, 0 failed** at commit `7f3ea973` (run [48662934695](https://github.com/00abdohesham00/application/actions/runs/48662934695)). Newer MTL converter quote validation is awaiting verification. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI: WPF Release build succeeded and **328 regression checks passed, 0 failed** at commit `d5212468` (run [48663258504](https://github.com/00abdohesham00/application/actions/runs/48663258504)). This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 
