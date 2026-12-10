@@ -1192,9 +1192,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !extraFilePackage.IsValid && extraFilePackage.Issues.Any(i => i.Contains("Unexpected package file", StringComparison.Ordinal)));
     File.Delete(Path.Combine(packageFolder, "unexpected.bin"));
     string unsafeManifestText = packageManifestText.Replace(
-        "\\"RelativePath\\": \\"model.obj\\"",
-        "\\"RelativePath\\": \\"../escape.obj\\"",
-        StringComparison.Ordinal);
+        "model.obj", "../escape.obj", StringComparison.Ordinal);
     File.WriteAllText(packageManifestPath, unsafeManifestText);
     PreparedPackageVerificationResult unsafePackageManifest = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
     Check("Prepared package verification rejects path traversal entries",
