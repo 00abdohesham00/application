@@ -1633,6 +1633,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dx10CubeReport.IsCubeMap && dx10CubeReport.ResourceDimension == "Texture2D" &&
         dx10CubeReport.ArraySize == 2 && dx10CubeReport.EstimatedPayloadBytes == 96);
 
+    byte[] legacyVolume = new byte[128 + 56];
+    ddsBytes.AsSpan(0, 128).CopyTo(legacyVolume);
+    BinaryPrimitives.WriteUInt32LittleEndian(legacyVolume.AsSpan(8, 4), 0x008A1007);
+    BinaryPrimitives.WriteUInt32LittleEndian(legacyVolume.AsSpan(24, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(legacyVolume.AsSpan(112, 4), 0x00200000);
+    string legacyVolumePath = Path.Combine(project, "Textures", "legacy-volume.dds");
+    File.WriteAllBytes(legacyVolumePath, legacyVolume);
+    DdsTextureInspectionReport legacyVolumeReport = new DdsTextureInspector().Inspect(legacyVolumePath);
+    Check("DDS legacy volume textures account for depth across every mip level",
+        legacyVolumeReport.ResourceDimension == "Texture3D" &&
+        legacyVolumeReport.EstimatedPayloadBytes == 56 &&
+        !legacyVolumeReport.Warnings.Any(w => w.Contains("exceeds the remaining file data", StringComparison.OrdinalIgnoreCase)));
+
+    byte[] invalidLegacyVolume = legacyVolume.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidLegacyVolume.AsSpan(8, 4), 0x000A1007);
+    string invalidLegacyVolumePath = Path.Combine(project, "Textures", "invalid-legacy-volume.dds");
+    File.WriteAllBytes(invalidLegacyVolumePath, invalidLegacyVolume);
+    bool invalidLegacyVolumeRejected = false;
+    try { new DdsTextureInspector().Inspect(invalidLegacyVolumePath); }
+    catch (InvalidDataException) { invalidLegacyVolumeRejected = true; }
+    Check("DDS legacy volume textures require the declared depth flag", invalidLegacyVolumeRejected);
+
     byte[] dx10Volume = dx10Array.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Volume.AsSpan(132, 4), 4);
     string dx10VolumePath = Path.Combine(project, "Textures", "volume-bc1.dds");
