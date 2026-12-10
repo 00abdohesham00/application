@@ -111,3 +111,6 @@ The main toolbar now exposes **Build Prepared Package**. Select one or more OBJ 
 
 
 Manifest generation is bounded to 100,000 package files and 4 GiB of aggregate file data. The JSON manifest is written to a same-directory temporary file and published only after serialization completes. Verification also bounds manifest input to 64 MiB and limits actual-file enumeration, avoiding unbounded manifest parsing and file-list growth. Windows .NET 10 CI verified the WPF Release build with 0 warnings and 165 regression checks passed, 0 failed at `36d631f7`.
+
+
+The main-window package workflow also runs the compatibility analyzer against the prepared output and saves JSON and HTML validation reports in a dedicated package subfolder. These reports are generated before the SHA-256 manifest, so they are included in the manifest and covered by the final integrity check. The UI summary exposes valid OBJ counts and missing MTL/texture-reference findings. Windows .NET 10 CI verified this integration at `28933da6` with 0 build warnings and 165 passing regression checks.
