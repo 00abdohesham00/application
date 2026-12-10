@@ -2014,6 +2014,59 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Material shader analysis does not claim to generate Xbox 360 shaders",
         shaderReport.PlatformNote.Contains("No Xbox 360 shader bytecode is generated", StringComparison.Ordinal));
 
+
+    // PS4 PKG header inspection uses a synthetic package: no game content is needed.
+    string syntheticPkg = Path.Combine(temp, "synthetic-ps4.pkg");
+    byte[] pkgHeader = new byte[0x3000];
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x00), 0x7F434E54);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x04), 0x81000001);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x0C), 3);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x10), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x18), 0x1000);
+    BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x20), 0x1100);
+    BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x28), 0x100);
+    Encoding.ASCII.GetBytes("UP0000-CUSA00000_00-SYNTHETICPKG0000").CopyTo(pkgHeader, 0x40);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x70), 0xF);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x74), 0x1A);
+    BinaryPrimitives.WriteUInt32BigEndian(pkgHeader.AsSpan(0x404), 1);
+    BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x410), 0x2000);
+    BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x418), 0x1000);
+    BinaryPrimitives.WriteUInt64BigEndian(pkgHeader.AsSpan(0x430), 0x3000);
+    File.WriteAllBytes(syntheticPkg, pkgHeader);
+    Ps4PkgHeaderReport pkgReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
+    Check("PS4 PKG header recognizes big-endian magic and content ID",
+        pkgReport.PackageType == 0x81000001 && pkgReport.ContentId.StartsWith("UP0000-CUSA00000", StringComparison.Ordinal));
+    Check("PS4 PKG header reads bounded entry/body/PFS ranges",
+        pkgReport.FileCount == 3 && pkgReport.EntryCount == 2 &&
+        pkgReport.EntryTableOffset == 0x1000 && pkgReport.BodyOffset == 0x1100 &&
+        pkgReport.PfsImageOffset == 0x2000 && pkgReport.PfsImageSize == 0x1000 &&
+        pkgReport.Warnings.Count == 0);
+    Check("PS4 PKG inspection explicitly avoids claiming encrypted PFS extraction",
+        pkgReport.Assessment.Contains("does not unlock or extract", StringComparison.Ordinal));
+
+    string badMagicPkg = Path.Combine(temp, "bad-magic.pkg");
+    byte[] badMagic = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(badMagic.AsSpan(0x00), 0x12345678);
+    File.WriteAllBytes(badMagicPkg, badMagic);
+    bool badMagicRejected = false;
+    try { _ = new Ps4PkgHeaderInspector().Inspect(badMagicPkg); }
+    catch (InvalidDataException) { badMagicRejected = true; }
+    Check("PS4 PKG inspector rejects unknown magic", badMagicRejected);
+
+    string truncatedPkg = Path.Combine(temp, "truncated.pkg");
+    File.WriteAllBytes(truncatedPkg, new byte[0x200]);
+    bool truncatedRejected = false;
+    try { _ = new Ps4PkgHeaderInspector().Inspect(truncatedPkg); }
+    catch (InvalidDataException) { truncatedRejected = true; }
+    Check("PS4 PKG inspector rejects truncated headers", truncatedRejected);
+
+    byte[] outOfRangePkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt64BigEndian(outOfRangePkg.AsSpan(0x418), 0x5000);
+    File.WriteAllBytes(syntheticPkg, outOfRangePkg);
+    Ps4PkgHeaderReport outOfRangeReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
+    Check("PS4 PKG inspector reports out-of-bounds PFS metadata without reading payload",
+        outOfRangeReport.Warnings.Any(w => w.Contains("PFS image range", StringComparison.Ordinal)));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
