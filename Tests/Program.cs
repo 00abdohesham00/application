@@ -2394,11 +2394,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string pkgGameFolder = Path.Combine(temp, "Ps4PkgGame");
     Directory.CreateDirectory(pkgGameFolder);
     File.Copy(syntheticPkg, Path.Combine(pkgGameFolder, "game.pkg"));
+    File.Copy(syntheticSfo, Path.Combine(pkgGameFolder, "PARAM.SFO"));
     TtGamesGameAnalysisReport pkgGameReport = await new TtGamesGameAnalyzer().AnalyzeAsync(pkgGameFolder);
     Check("TT Games game analysis inventories and inspects PS4 PKG headers",
         pkgGameReport.Ps4Packages?.Count == 1 &&
         pkgGameReport.Ps4Packages[0].ContentId.StartsWith("UP0000-CUSA00000", StringComparison.Ordinal) &&
         pkgGameReport.RecognizedTypes.Any(x => x.Extension == ".PKG"));
+    Check("TT Games game analysis includes readable standalone PARAM.SFO metadata",
+        pkgGameReport.Ps4Metadata?.Count == 1 &&
+        pkgGameReport.Ps4Metadata[0].GetValue("TITLE") == "LEGO Test" &&
+        TtGamesGameAnalyzer.BuildSummary(pkgGameReport).Contains("CUSA00000", StringComparison.Ordinal));
 
     byte[] outOfRangeContentPkg = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt64BigEndian(outOfRangeContentPkg.AsSpan(0x38), 0x5000);
