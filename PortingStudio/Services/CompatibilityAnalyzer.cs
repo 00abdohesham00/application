@@ -888,9 +888,6 @@ public sealed class CompatibilityAnalyzer
                     try
                     {
                         DdsTextureInspectionReport dds = _ddsInspector.Inspect(item.FullPath);
-                        if (dds.EstimatedPayloadBytes >= 0)
-                            totalMipBytes = checked(totalMipBytes + dds.EstimatedPayloadBytes);
-
                         report.Assets.Add(new AssetValidationResult
                         {
                             Asset = item.Record.RelativePath,
