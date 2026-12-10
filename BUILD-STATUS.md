@@ -4,8 +4,8 @@
 
 - Target: Windows runner, .NET 10 SDK.
 - WPF Release build: **passed**.
-- Regression harness with the supplied demo project: **155 passed, 0 failed**.
-- Verified code commit: `272a56183de8d76a8afe404668d245ae77544036`.
+- Regression harness with the supplied demo project: **160 passed, 0 failed**.
+- Verified code commit: `737eb5e6`.
 - CI runs the custom fixtures and `DemoAssets/PortingStudioDemoGame`, covering the supplied OBJ/MTL/PPM sample assets as well as synthetic edge cases.
 - CI compilation and regression tests do not replace a local UI walkthrough or testing against the user's own game assets.
 
@@ -50,3 +50,12 @@ PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GP
 - Added source-size and decoded-pixel safety limits, metadata-first raster dimension checks, malformed-image reporting, and regression cases for each raster input type.
 - Added the main-window multi-file Convert Textures to PNG workflow. The destination must be outside the source project.
 - Windows .NET 10 CI passed: WPF Release build succeeded and **160 regression checks passed, 0 failed** at `737eb5e6`; the subsequent output-folder default change passed at `29bbeff3`.
+
+
+## New package-integrity increment — pending verification
+
+- Added a main-window **Build Prepared Package** action for multi-OBJ dependency-closed preparation.
+- Package creation now writes a manifest and verifies it before reporting success.
+- Manifest verification checks schema, path safety, duplicate entries, missing/extra files, sizes and SHA-256 hashes, with 100,000-file and 4 GiB safety bounds.
+- Added three regression checks covering valid packages, tampered content and unlisted files.
+- The Windows CI workflow for the newest commits has not completed yet. The last verified baseline remains 160 passing checks; the new total is expected to increase after CI confirms the added tests and WPF build.
