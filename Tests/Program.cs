@@ -1579,6 +1579,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         embeddedReport.Format == "CC4/0TAD" && !embeddedReport.IsSeparateHeader &&
         embeddedReport.HeaderOffset == 64);
 
+    byte[] encodedPointerDat = new byte[512 + cc4Header.Length];
+    BinaryPrimitives.WriteUInt32LittleEndian(encodedPointerDat.AsSpan(0, 4), 0xfffffffe);
+    BinaryPrimitives.WriteUInt32LittleEndian(encodedPointerDat.AsSpan(4, 4), (uint)cc4Header.Length);
+    cc4Header.CopyTo(encodedPointerDat, 512);
+    string encodedPointerPath = Path.Combine(ttGameFixture, "ENCODED-POINTER.DAT");
+    File.WriteAllBytes(encodedPointerPath, encodedPointerDat);
+    TtGamesDatHeaderReport encodedPointerReport = new TtGamesDatHeaderInspector().Inspect(encodedPointerPath);
+    Check("TT Games DAT inspector decodes the high-bit embedded metadata offset encoding",
+        encodedPointerReport.Format == "CC4/0TAD" && encodedPointerReport.HeaderOffset == 512);
+
     string largeEmbeddedDatPath = Path.Combine(ttGameFixture, "LARGE-EMBEDDED.DAT");
     using (var largeEmbeddedStream = new FileStream(largeEmbeddedDatPath, FileMode.CreateNew, FileAccess.ReadWrite))
     {
