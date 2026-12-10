@@ -613,6 +613,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         readBack.VertexCount == 4 && readBack.TriangleCount == 2 &&
         readBack.Submeshes[0].Indices.Count == 6);
 
+    string emptyMeshContainerPath = Path.Combine(temp, "IndexedMesh", "empty-container.psmb");
+    using (var emptyMeshStream = File.Create(emptyMeshContainerPath))
+    using (var emptyMeshWriter = new BinaryWriter(emptyMeshStream))
+    {
+        emptyMeshWriter.Write(System.Text.Encoding.ASCII.GetBytes("PSMB"));
+        emptyMeshWriter.Write((ushort)1);
+        emptyMeshWriter.Write((ushort)0);
+        emptyMeshWriter.Write(0);
+    }
+    bool emptyMeshContainerRejected = false;
+    try { new IndexedMeshBufferReader().Read(emptyMeshContainerPath); }
+    catch (InvalidDataException ex) { emptyMeshContainerRejected = ex.Message.Contains("submesh count", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB reader rejects empty containers with no submeshes", emptyMeshContainerRejected);
+
     string truncatedLargeMeshPath = Path.Combine(temp, "IndexedMesh", "truncated-large-mesh.psmb");
     using (var malformedStream = File.Create(truncatedLargeMeshPath))
     using (var malformedWriter = new BinaryWriter(malformedStream))
