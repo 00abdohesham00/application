@@ -57,10 +57,7 @@ public sealed class MeshTopologyAnalyzer
             if (parts.Length == 0 || parts[0] != "v")
                 continue;
 
-            if (parts.Length < 4 ||
-                !TryFinite(parts[1], out double x) ||
-                !TryFinite(parts[2], out double y) ||
-                !TryFinite(parts[3], out double z))
+            if (!TryParseVertex(parts, out double x, out double y, out double z))
                 continue;
 
             if (vertices.Count >= MaximumVertices)
@@ -132,10 +129,7 @@ public sealed class MeshTopologyAnalyzer
 
             if (tokens[0] == "v")
             {
-                if (tokens.Length >= 4 &&
-                    TryFinite(tokens[1], out _) &&
-                    TryFinite(tokens[2], out _) &&
-                    TryFinite(tokens[3], out _))
+                if (TryParseVertex(tokens, out _, out _, out _))
                     verticesDeclaredAtCurrentLine++;
                 continue;
             }
@@ -294,6 +288,30 @@ public sealed class MeshTopologyAnalyzer
             if (count > 0)
                 issues.Add(new MeshTopologyIssue(name, severity, count, description));
         }
+    }
+
+    private static bool TryParseVertex(string[] parts, out double x, out double y, out double z)
+    {
+        x = y = z = 0;
+        if (parts.Length < 4 ||
+            !TryFinite(parts[1], out x) ||
+            !TryFinite(parts[2], out y) ||
+            !TryFinite(parts[3], out z))
+            return false;
+
+        if (parts.Length == 5)
+        {
+            if (!TryFinite(parts[4], out double weight) || weight == 0)
+                return false;
+
+            x /= weight;
+            y /= weight;
+            z /= weight;
+            if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z))
+                return false;
+        }
+
+        return true;
     }
 
     private static bool TryFinite(string value, out double result) =>
