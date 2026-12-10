@@ -1439,6 +1439,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         wideTwoReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         wideTwoReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] wideMinusTwelve = wideTwoRecords.ToArray();
+    BinaryPrimitives.WriteInt32BigEndian(wideMinusTwelve.AsSpan(4 + 36, 4), -12);
+    string wideMinusTwelvePath = Path.Combine(ttGameFixture, "WIDE-MINUS-TWELVE.hdr");
+    File.WriteAllBytes(wideMinusTwelvePath, wideMinusTwelve);
+    TtGamesDatHeaderReport wideMinusTwelveReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), wideMinusTwelvePath);
+    Check("TT Games CC4 -12 parser uses the same 16-byte 64-bit-offset layout as -11",
+        wideMinusTwelveReport.Assessment.Contains("2 physical records inspected", StringComparison.OrdinalIgnoreCase) &&
+        wideMinusTwelveReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
+        wideMinusTwelveReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
     byte[] compactTwoRecords = new byte[4 + 36 + 8 + 24];
     Array.Copy(hdrBytes, compactTwoRecords, 4 + 44);
     BinaryPrimitives.WriteUInt32BigEndian(compactTwoRecords.AsSpan(4, 4), 68);
