@@ -1315,8 +1315,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string unsupportedMapOptionMtl = Path.Combine(project, "Models", "material-unsupported-map-option.mtl");
     File.WriteAllText(unsupportedMapOptionMtl,
-        "newmtl UnsupportedMapOption\\n" +
-        "map_Kd -halo \"../Textures/tiny # diffuse.ppm\"\\n");
+        "newmtl UnsupportedMapOption\n" +
+        "map_Kd -halo \"../Textures/tiny # diffuse.ppm\"\n");
     MaterialConversionResult unsupportedMapOption = new MtlMaterialConversionService().Convert(
         unsupportedMapOptionMtl, Path.Combine(project, "material-unsupported-map-option.json"), project);
     Check("MTL texture parser rejects unknown map switches instead of consuming the filename as an option argument",
