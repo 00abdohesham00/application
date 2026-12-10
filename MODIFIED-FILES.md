@@ -241,3 +241,9 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/MtlMaterialConversionService.cs` — warn on case-insensitive duplicate material names and replace earlier definitions with the later one.
 - Modified `Tests/Program.cs` — add duplicate-name regression coverage for warning and final property values.
+
+
+## Material feature-analysis count accuracy — 11 December 2026
+
+- Modified `PortingStudio/Services/MaterialShaderFeatureAnalyzer.cs` — count only non-null materials actually analyzed.
+- Modified `Tests/Program.cs` — add null-entry count regression coverage.
