@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows;
 using System.Windows.Media.Media3D;
 
 namespace PortingStudio.Services;
@@ -176,10 +177,10 @@ public sealed record MeshCoordinateTransform(
 
     internal void Validate()
     {
-        if (!double.IsFinite(Scale) || Scale == 0 ||
+        if (!double.IsFinite(Scale) || Scale <= 0 ||
             Math.Abs(Scale) > float.MaxValue)
             throw new ArgumentOutOfRangeException(
-                nameof(Scale), "Scale must be finite, non-zero, and representable as a 32-bit float.");
+                nameof(Scale), "Scale must be finite, positive, and representable as a 32-bit float.");
     }
 
     internal Point3D Apply(Point3D value) => new(
