@@ -36,3 +36,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - Added a ten-million-triangle aggregate safety cap to OBJ import, repair and dependency preparation.
 - PSMB export now partitions submeshes by both 16-bit vertex count and the reader's 30-million-index cap, and refuses containers above the reader's 512 MiB file-size limit. Added partitioning/validation regression coverage.
+
+- PSMB export now also enforces the reader's 100,000-submesh limit, with a regression test using two distinct materials.
