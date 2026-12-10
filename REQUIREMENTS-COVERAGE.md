@@ -89,7 +89,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Material findings retained in package warning log | Implemented in source; latest CI pending | Package warning log now includes package warnings, MTL conversion warnings and unresolved shader-analysis findings; material warning aggregation is capped at 10,000. |
 
 
-| TT Games source/target variant assessment | Implemented in source; CI pending | Compares known source and target profile IDs, flags the LEGO Batman 3 PS4 Cinema DX11 → Xbox 360 Cinema DX9 mismatch, and warns that engine-family labels do not prove binary compatibility. Regression checks added. Research: [TTModding engine matrix](https://ttmodding.com/engine.html). |
+| TT Games source/target variant assessment | Verified in Windows .NET 10 CI | Compares known source and target profile IDs, flags the LEGO Batman 3 PS4 Cinema DX11 → Xbox 360 Cinema DX9 mismatch, and warns that engine-family labels do not prove binary compatibility. Regression checks added. Research: [TTModding engine matrix](https://ttmodding.com/engine.html). |
 
 
 | CC4 -12/-11 physical record parsing | Verified in Windows .NET 10 CI | Matches public QuickBMS sequence: 64-bit byte offset, compressed size, packed-size field; 16-byte record. Added two-record regression fixtures for both values. Community-derived interpretation; exact title/build samples still needed. |
