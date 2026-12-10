@@ -395,3 +395,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - The OBJ loader now handles the Wavefront `v x y z w` form by dividing xyz by a finite non-zero homogeneous weight before mesh generation.
 - Extended vertex-color records with additional components retain their xyz coordinates rather than being misinterpreted as homogeneous coordinates.
 - Added a mixed homogeneous/vertex-color regression fixture. Windows CI verification is pending.
+
+
+## Homogeneous OBJ repair consistency — 10 December 2026
+
+- Mesh repair now uses the same Cartesian interpretation of `v x y z w` records as the importer when computing bounds, clustering and face geometry.
+- The repaired OBJ preserves its original weighted source vertex records; the importer resolves those weights on read-back.
+- Added a repair/read-back regression fixture for a weighted mesh. Windows CI verification is pending.
