@@ -13,15 +13,21 @@ public sealed class IndexedMeshBufferExporter
     private static readonly byte[] Magic = "PSMB"u8.ToArray();
     private const ushort FormatVersion = 1;
 
+    private sealed record ExportSubmesh(
+        string MaterialName,
+        List<Point3D> Positions,
+        List<Vector3D> Normals,
+        List<Point> TextureCoordinates,
+        List<int> Indices);
+
     public IndexedMeshExportResult Export(
         string objPath,
         string outputPath,
-        MeshCoordinateTransform? transform = null)
+        MeshCoordinateTransform? transform = null,
+        IndexedMeshExportOptions? options = null)
     {
-        if (string.IsNullOrWhiteSpace(objPath))
-            throw new ArgumentException("An OBJ source path is required.", nameof(objPath));
-        if (string.IsNullOrWhiteSpace(outputPath))
-            throw new ArgumentException("An output path is required.", nameof(outputPath));
+        ArgumentException.ThrowIfNullOrWhiteSpace(objPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
         string source = Path.GetFullPath(objPath);
         string destination = Path.GetFullPath(outputPath);
@@ -34,9 +40,12 @@ public sealed class IndexedMeshBufferExporter
             throw new IOException("The mesh export output already exists.");
 
         transform ??= new MeshCoordinateTransform();
+        options ??= new IndexedMeshExportOptions();
         transform.Validate();
+        options.Validate();
 
         ObjMeshData model = new ObjMeshLoader().Load(source);
+        List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh);
         string? directory = Path.GetDirectoryName(destination);
         if (string.IsNullOrEmpty(directory))
             throw new InvalidOperationException("The output directory could not be determined.");
@@ -45,7 +54,6 @@ public sealed class IndexedMeshBufferExporter
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         int totalVertices = 0;
         int totalIndices = 0;
-        int partsWritten = 0;
 
         try
         {
@@ -55,30 +63,23 @@ public sealed class IndexedMeshBufferExporter
             {
                 writer.Write(Magic);
                 writer.Write(FormatVersion);
-                writer.Write((ushort)0); // Header flags reserved for future versions.
-                writer.Write(model.Parts.Count);
+                writer.Write((ushort)0);
+                writer.Write(submeshes.Count);
 
-                foreach (ObjMeshPart part in model.Parts)
+                foreach (ExportSubmesh part in submeshes)
                 {
-                    MeshGeometry3D mesh = part.Mesh;
-                    if (mesh.Positions.Count == 0 || mesh.TriangleIndices.Count == 0)
-                        continue;
-                    if (mesh.TriangleIndices.Count % 3 != 0)
-                        throw new InvalidDataException("A mesh part contains an incomplete triangle.");
+                    writer.Write(part.MaterialName);
+                    writer.Write(part.Positions.Count);
+                    writer.Write(part.Indices.Count);
+                    writer.Write((byte)2); // Every partition is safe for unsigned 16-bit indices.
+                    writer.Write((byte)0);
+                    writer.Write((ushort)0);
 
-                    bool use16BitIndices = mesh.Positions.Count <= ushort.MaxValue;
-                    writer.Write(part.MaterialName ?? string.Empty);
-                    writer.Write(mesh.Positions.Count);
-                    writer.Write(mesh.TriangleIndices.Count);
-                    writer.Write((byte)(use16BitIndices ? 2 : 4));
-                    writer.Write((byte)0); // Part flags.
-                    writer.Write((ushort)0); // Reserved.
-
-                    for (int i = 0; i < mesh.Positions.Count; i++)
+                    for (int i = 0; i < part.Positions.Count; i++)
                     {
-                        Point3D position = transform.Apply(mesh.Positions[i]);
-                        Vector3D normal = transform.ApplyNormal(mesh.Normals[i]);
-                        Point uv = mesh.TextureCoordinates[i];
+                        Point3D position = transform.Apply(part.Positions[i]);
+                        Vector3D normal = transform.ApplyNormal(part.Normals[i]);
+                        Point uv = part.TextureCoordinates[i];
 
                         WriteFinite(writer, position.X, "position X");
                         WriteFinite(writer, position.Y, "position Y");
@@ -90,27 +91,22 @@ public sealed class IndexedMeshBufferExporter
                         WriteFinite(writer, uv.Y, "texture V");
                     }
 
-                    for (int i = 0; i < mesh.TriangleIndices.Count; i += 3)
+                    for (int i = 0; i < part.Indices.Count; i += 3)
                     {
-                        int a = mesh.TriangleIndices[i];
-                        int b = mesh.TriangleIndices[i + 1];
-                        int c = mesh.TriangleIndices[i + 2];
-
-                        ValidateIndex(a, mesh.Positions.Count);
-                        ValidateIndex(b, mesh.Positions.Count);
-                        ValidateIndex(c, mesh.Positions.Count);
+                        int a = part.Indices[i];
+                        int b = part.Indices[i + 1];
+                        int c = part.Indices[i + 2];
 
                         if (transform.ReversesHandedness)
                             (b, c) = (c, b);
 
-                        WriteIndex(writer, a, use16BitIndices);
-                        WriteIndex(writer, b, use16BitIndices);
-                        WriteIndex(writer, c, use16BitIndices);
+                        writer.Write(checked((ushort)a));
+                        writer.Write(checked((ushort)b));
+                        writer.Write(checked((ushort)c));
                     }
 
-                    totalVertices = checked(totalVertices + mesh.Positions.Count);
-                    totalIndices = checked(totalIndices + mesh.TriangleIndices.Count);
-                    partsWritten++;
+                    totalVertices = checked(totalVertices + part.Positions.Count);
+                    totalIndices = checked(totalIndices + part.Indices.Count);
                 }
 
                 writer.Flush();
@@ -128,11 +124,98 @@ public sealed class IndexedMeshBufferExporter
 
         return new IndexedMeshExportResult(
             destination,
-            partsWritten,
+            submeshes.Count,
             totalVertices,
             totalIndices / 3,
             totalIndices,
             model.Warnings);
+    }
+
+    private static List<ExportSubmesh> Partition(
+        IReadOnlyList<ObjMeshPart> sourceParts,
+        int maxVerticesPerSubmesh)
+    {
+        var result = new List<ExportSubmesh>();
+
+        foreach (ObjMeshPart sourcePart in sourceParts)
+        {
+            MeshGeometry3D mesh = sourcePart.Mesh;
+            if (mesh.Positions.Count == 0 || mesh.TriangleIndices.Count == 0)
+                continue;
+            if (mesh.TriangleIndices.Count % 3 != 0)
+                throw new InvalidDataException("A mesh part contains an incomplete triangle.");
+            if (mesh.Normals.Count != mesh.Positions.Count ||
+                mesh.TextureCoordinates.Count != mesh.Positions.Count)
+                throw new InvalidDataException("Mesh vertex attributes are not aligned with the position buffer.");
+
+            var positions = new List<Point3D>();
+            var normals = new List<Vector3D>();
+            var uvs = new List<Point>();
+            var indices = new List<int>();
+            var remap = new Dictionary<int, int>();
+
+            void Flush()
+            {
+                if (indices.Count == 0)
+                    return;
+
+                result.Add(new ExportSubmesh(
+                    sourcePart.MaterialName,
+                    positions,
+                    normals,
+                    uvs,
+                    indices));
+
+                positions = new List<Point3D>();
+                normals = new List<Vector3D>();
+                uvs = new List<Point>();
+                indices = new List<int>();
+                remap = new Dictionary<int, int>();
+            }
+
+            for (int i = 0; i < mesh.TriangleIndices.Count; i += 3)
+            {
+                int a = mesh.TriangleIndices[i];
+                int b = mesh.TriangleIndices[i + 1];
+                int c = mesh.TriangleIndices[i + 2];
+
+                ValidateIndex(a, mesh.Positions.Count);
+                ValidateIndex(b, mesh.Positions.Count);
+                ValidateIndex(c, mesh.Positions.Count);
+
+                int additionalVertices =
+                    (remap.ContainsKey(a) ? 0 : 1) +
+                    (b == a || remap.ContainsKey(b) ? 0 : 1) +
+                    (c == a || c == b || remap.ContainsKey(c) ? 0 : 1);
+
+                if (indices.Count > 0 &&
+                    positions.Count + additionalVertices > maxVerticesPerSubmesh)
+                {
+                    Flush();
+                }
+
+                indices.Add(GetLocalIndex(a));
+                indices.Add(GetLocalIndex(b));
+                indices.Add(GetLocalIndex(c));
+            }
+
+            Flush();
+
+            int GetLocalIndex(int sourceIndex)
+            {
+                if (remap.TryGetValue(sourceIndex, out int localIndex))
+                    return localIndex;
+
+                localIndex = positions.Count;
+                remap.Add(sourceIndex, localIndex);
+                positions.Add(mesh.Positions[sourceIndex]);
+                normals.Add(mesh.Normals[sourceIndex]);
+                uvs.Add(mesh.TextureCoordinates[sourceIndex]);
+                return localIndex;
+            }
+        }
+
+        return result;
     }
 
     private static void WriteFinite(BinaryWriter writer, double value, string field)
@@ -147,13 +230,17 @@ public sealed class IndexedMeshBufferExporter
         if (index < 0 || index >= vertexCount)
             throw new InvalidDataException("Mesh contains an out-of-range index.");
     }
+}
 
-    private static void WriteIndex(BinaryWriter writer, int index, bool use16Bit)
+public sealed record IndexedMeshExportOptions(
+    int MaxVerticesPerSubmesh = ushort.MaxValue)
+{
+    internal void Validate()
     {
-        if (use16Bit)
-            writer.Write(checked((ushort)index));
-        else
-            writer.Write(checked((uint)index));
+        if (MaxVerticesPerSubmesh is < 3 or > ushort.MaxValue)
+            throw new ArgumentOutOfRangeException(
+                nameof(MaxVerticesPerSubmesh),
+                "A 16-bit indexed submesh must contain between 3 and 65,535 vertices.");
     }
 }
 
