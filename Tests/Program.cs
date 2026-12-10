@@ -322,6 +322,54 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool indexedOverwriteBlocked = false;
     try { new IndexedMeshBufferExporter().Export(obj, indexedMeshPath); } catch (IOException) { indexedOverwriteBlocked = true; }
     Check("Indexed mesh exporter refuses to overwrite an existing output", indexedOverwriteBlocked);
+
+    string partitionedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-partitioned.psmb");
+    IndexedMeshExportResult partitionedExport = new IndexedMeshBufferExporter().Export(
+        obj, partitionedMeshPath, options: new IndexedMeshExportOptions(MaxVerticesPerSubmesh: 3));
+    bool partitionDataValid = false;
+    using (var partitionStream = File.OpenRead(partitionedMeshPath))
+    using (var partitionReader = new BinaryReader(partitionStream))
+    {
+        partitionReader.ReadBytes(4);
+        partitionReader.ReadUInt16();
+        partitionReader.ReadUInt16();
+        int partitionCount = partitionReader.ReadInt32();
+        bool valid = partitionCount == 2;
+        int parsedVertices = 0;
+        int parsedIndices = 0;
+        for (int partIndex = 0; partIndex < partitionCount; partIndex++)
+        {
+            partitionReader.ReadString();
+            int partVertices = partitionReader.ReadInt32();
+            int partIndices = partitionReader.ReadInt32();
+            byte partIndexSize = partitionReader.ReadByte();
+            partitionReader.ReadByte();
+            partitionReader.ReadUInt16();
+            valid &= partVertices <= 3 && partIndexSize == 2 && partIndices % 3 == 0;
+            for (int vertexIndex = 0; vertexIndex < partVertices; vertexIndex++)
+                for (int component = 0; component < 8; component++)
+                    valid &= float.IsFinite(partitionReader.ReadSingle());
+            for (int index = 0; index < partIndices; index++)
+                valid &= partitionReader.ReadUInt16() < partVertices;
+            parsedVertices += partVertices;
+            parsedIndices += partIndices;
+        }
+        partitionDataValid = valid && partitionStream.Position == partitionStream.Length &&
+            parsedVertices == 6 && parsedIndices == 6;
+    }
+    Check("Indexed mesh exporter partitions material meshes to configured 16-bit vertex limit",
+        partitionedExport.PartsWritten == 2 && partitionedExport.TriangleCount == 2 &&
+        partitionedExport.IndexCount == 6 && partitionDataValid);
+    bool invalidPartitionLimitRejected = false;
+    try
+    {
+        new IndexedMeshBufferExporter().Export(
+            obj, Path.Combine(temp, "IndexedMesh", "invalid-limit.psmb"),
+            options: new IndexedMeshExportOptions(2));
+    }
+    catch (ArgumentOutOfRangeException) { invalidPartitionLimitRejected = true; }
+    Check("Indexed mesh exporter rejects partition limits too small for a triangle",
+        invalidPartitionLimitRejected);
     string preparedText = File.ReadAllText(prep.Output);
     Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
 
