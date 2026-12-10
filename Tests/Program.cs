@@ -67,6 +67,12 @@ try
         concaveGeometry.TriangleIndices.Count == 18 &&
         Math.Abs(concaveTriangleArea - 7.0) < 0.000001);
 
+    MeshTopologyResult concaveTopology = new MeshTopologyAnalyzer().Analyze(concaveObj);
+    Check("Topology analysis uses the same concave ear-clipped triangles as OBJ loading",
+        concaveTopology.TriangleCount == 6 &&
+        concaveTopology.BoundaryEdgeCount == 8 &&
+        concaveTopology.NonManifoldEdgeCount == 0);
+
     string clockwiseConcaveObj = Path.Combine(project, "Models", "concave-clockwise.obj");
     File.WriteAllText(clockwiseConcaveObj,
         "v 0 3 0\nv 3 3 0\nv 3 2 0\nv 1 2 0\nv 1 1 0\nv 3 1 0\nv 3 0 0\nv 0 0 0\nf 1 2 3 4 5 6 7 8\n");
