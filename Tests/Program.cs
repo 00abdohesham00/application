@@ -1819,6 +1819,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         decodedBc3.RgbaPixels[0] == 255 && decodedBc3.RgbaPixels[1] == 0 &&
         decodedBc3.RgbaPixels[2] == 0 && decodedBc3.RgbaPixels[3] == 255);
 
+    byte[] bc3InterpolatedAlpha = bc3Dds.ToArray();
+    bc3InterpolatedAlpha[128] = 255;
+    bc3InterpolatedAlpha[129] = 0;
+    byte[] allAlphaIndexOne = { 0x49, 0x92, 0x24, 0x49, 0x92, 0x24 };
+    allAlphaIndexOne.CopyTo(bc3InterpolatedAlpha, 130);
+    string bc3InterpolatedPath = Path.Combine(project, "Textures", "fixture-bc3-alpha-index.dds");
+    File.WriteAllBytes(bc3InterpolatedPath, bc3InterpolatedAlpha);
+    DdsBc23DecodedTexture decodedBc3Interpolated = new DdsBc23Decoder().DecodeTopMip(bc3InterpolatedPath);
+    Check("BC3 decoder selects interpolated alpha palette entries from packed three-bit indices",
+        Enumerable.Range(0, 16).All(i => decodedBc3Interpolated.RgbaPixels[i * 4 + 3] == 0));
+
+    byte[] bc2PartialAlpha = bc2Dds.ToArray();
+    bc2PartialAlpha[128] = 0xF0;
+    string bc2PartialPath = Path.Combine(project, "Textures", "fixture-bc2-partial-alpha.dds");
+    File.WriteAllBytes(bc2PartialPath, bc2PartialAlpha);
+    DdsBc23DecodedTexture decodedBc2Partial = new DdsBc23Decoder().DecodeTopMip(bc2PartialPath);
+    Check("BC2 decoder expands individual explicit alpha nibbles to eight-bit values",
+        decodedBc2Partial.RgbaPixels[3] == 0 && decodedBc2Partial.RgbaPixels[7] == 255);
+
 
 
     string truncatedPayloadPath = Path.Combine(project, "Textures", "truncated-payload.dds");
