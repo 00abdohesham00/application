@@ -1770,10 +1770,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("BC1 decoder preserves the transparent fourth color in three-color mode",
         Enumerable.Range(0, 16).All(i => decodedTransparentBc1.RgbaPixels[i * 4 + 3] == 0));
 
-    bool bc1CubeRejected = false;
-    try { new DdsBc1Decoder().DecodeTopMip(legacyCubePath); }
-    catch (NotSupportedException) { bc1CubeRejected = true; }
-    Check("BC1 decoder rejects cube maps until per-face extraction is implemented", bc1CubeRejected);
 
     string truncatedPayloadPath = Path.Combine(project, "Textures", "truncated-payload.dds");
     File.WriteAllBytes(truncatedPayloadPath, ddsBytes[..(128 + 8)]);
@@ -1790,6 +1786,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsTextureInspectionReport legacyCubeReport = new DdsTextureInspector().Inspect(legacyCubePath);
     Check("DDS legacy cube maps estimate all six declared faces",
         legacyCubeReport.IsCubeMap && legacyCubeReport.EstimatedPayloadBytes == 144);
+
+    bool bc1CubeRejected = false;
+    try { new DdsBc1Decoder().DecodeTopMip(legacyCubePath); }
+    catch (NotSupportedException) { bc1CubeRejected = true; }
+    Check("BC1 decoder rejects cube maps until per-face extraction is implemented", bc1CubeRejected);
 
     byte[] partialLegacyCubeDds = new byte[128 + 24];
     ddsBytes.AsSpan(0, 128).CopyTo(partialLegacyCubeDds);
