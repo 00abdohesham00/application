@@ -191,7 +191,7 @@ public sealed class ObjPreparationService
                     }
                     else
                     {
-                        warnings.Add(
+                        AddWarning(warnings, 
                             $"Line {lineNo}: invalid UV declaration. Faces referencing it will be rejected.");
                     }
 
@@ -338,6 +338,12 @@ public sealed class ObjPreparationService
                     continue;
                 }
 
+                if (new FileInfo(mtlSource).Length > MaxMtlFileSize)
+                {
+                    AddWarning(warnings, $"MTL dependency exceeds the {MaxMtlFileSize / (1024 * 1024)} MiB safety limit: {mtlRef}");
+                    continue;
+                }
+
                 string relativeMtl = Path.GetRelativePath(
                     root,
                     mtlSource);
@@ -365,12 +371,6 @@ public sealed class ObjPreparationService
                         false);
 
                     stagedFiles.Add(targetMtl, stagedMtl);
-                }
-
-                if (new FileInfo(mtlSource).Length > MaxMtlFileSize)
-                {
-                    AddWarning(warnings, $"MTL dependency exceeds the {MaxMtlFileSize / (1024 * 1024)} MiB safety limit: {mtlRef}");
-                    continue;
                 }
 
                 string mtlText = File.ReadAllText(mtlSource);
