@@ -212,3 +212,9 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/ObjMaterialLoader.cs` — reject unsupported map switches rather than silently consuming one following token.
 - Modified `Tests/Program.cs` — add negative unknown-switch and positive supported-switch/quoted-path tests.
+
+
+## Scale-safe mesh repair welding — 11 December 2026
+
+- Modified `PortingStudio/Services/MeshRepairOptimizationService.cs` — use scale-normalized distance comparisons and stable bounding-box diagonal calculation for duplicate welding.
+- Modified `Tests/Program.cs` — add tiny/huge coordinate tolerance regression fixtures.
