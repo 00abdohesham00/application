@@ -203,7 +203,7 @@ public sealed class ObjMeshLoader
                     var normal = new Vector3D(nx, ny, nz);
 
                     if (normal.Length > 0 && double.IsFinite(normal.Length))
-                        normal.Normalize();
+                        normal = NormalizeVector(normal);
 
                     sourceNormals.Add(normal);
                     break;
@@ -424,15 +424,7 @@ public sealed class ObjMeshLoader
                 {
                     Vector3D normal = builder.GeneratedNormalSums[i];
 
-                    if (normal.Length == 0 || !double.IsFinite(normal.Length))
-                    {
-                        normal = new Vector3D(0, 1, 0);
-                    }
-                    else
-                    {
-                        normal.Normalize();
-                    }
-
+                    normal = NormalizeVector(normal);
                     mesh.Normals[i] = normal;
                 }
 
@@ -822,10 +814,8 @@ public sealed class ObjMeshLoader
 
             if (normal.Length == 0 || !double.IsFinite(normal.Length))
                 normal = faceNormal;
-            else
-                normal.Normalize();
 
-            builder.Mesh.Normals[index] = normal;
+            builder.Mesh.Normals[index] = NormalizeVector(normal);
             builder.HasExplicitNormal.Add(true);
             builder.GeneratedNormalSums.Add(new Vector3D());
         }
@@ -1059,6 +1049,26 @@ public sealed class ObjMeshLoader
                     ? match.Groups[1].Value
                     : match.Value)
             .ToArray();
+    }
+
+    private static Vector3D NormalizeVector(Vector3D value)
+    {
+        double scale = Math.Max(
+            Math.Abs(value.X),
+            Math.Max(Math.Abs(value.Y), Math.Abs(value.Z)));
+
+        if (!double.IsFinite(scale) || scale == 0)
+            return new Vector3D(0, 1, 0);
+
+        double x = value.X / scale;
+        double y = value.Y / scale;
+        double z = value.Z / scale;
+        double length = Math.Sqrt(x * x + y * y + z * z);
+
+        if (!double.IsFinite(length) || length == 0)
+            return new Vector3D(0, 1, 0);
+
+        return new Vector3D(x / length, y / length, z / length);
     }
 
     private static bool TryNumber(
