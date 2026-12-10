@@ -2470,6 +2470,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("PS4 PKG inspector reports out-of-bounds PFS metadata without reading payload",
         outOfRangeReport.Warnings.Any(w => w.Contains("PFS image range", StringComparison.Ordinal)));
 
+    byte[] overlappingEntryTablePkg = (byte[])pkgHeader.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingEntryTablePkg.AsSpan(0x18), 0x100);
+    File.WriteAllBytes(syntheticPkg, overlappingEntryTablePkg);
+    Ps4PkgHeaderReport overlappingEntryTableReport = new Ps4PkgHeaderInspector().Inspect(syntheticPkg);
+    Check("PS4 PKG inspector refuses to parse entry records overlapping the fixed header",
+        overlappingEntryTableReport.EntryPreview.Count == 0 &&
+        overlappingEntryTableReport.Warnings.Any(w => w.Contains("overlaps the fixed", StringComparison.OrdinalIgnoreCase)));
+
     byte[] badEntryRangePkg = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt32BigEndian(badEntryRangePkg.AsSpan(0x1010), 0x2F00);
     BinaryPrimitives.WriteUInt32BigEndian(badEntryRangePkg.AsSpan(0x1014), 0x300);
