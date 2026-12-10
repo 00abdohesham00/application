@@ -1909,6 +1909,88 @@ public partial class MainWindow : Window
         }
     }
 
+    // ============================================================
+    // DEPENDENCY-CLOSED PREPARED ASSET PACKAGE
+    // ============================================================
+
+    private async void BuildPreparedPackage_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPath) || !Directory.Exists(_selectedPath))
+        {
+            MessageBox.Show("Choose a game project folder first.", "Prepared package",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var modelPicker = new OpenFileDialog
+        {
+            Title = "Select OBJ models to prepare",
+            InitialDirectory = _selectedPath,
+            Multiselect = true,
+            Filter = "Wavefront OBJ models (*.obj)|*.obj|All files (*.*)|*.*"
+        };
+
+        if (modelPicker.ShowDialog(this) != true || modelPicker.FileNames.Length == 0)
+            return;
+
+        var folderPicker = new OpenFolderDialog
+        {
+            Title = "Choose a new or empty output folder outside the source project",
+            FolderName = Path.GetDirectoryName(_selectedPath) ?? _selectedPath
+        };
+
+        if (folderPicker.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            StatusText.Text = $"Preparing {modelPicker.FileNames.Length} model(s) and dependencies...";
+            var builder = new PreparedAssetPackageBuilder();
+            PreparedAssetPackageResult package = await builder.BuildAsync(
+                modelPicker.FileNames,
+                _selectedPath,
+                folderPicker.FolderName);
+
+            string manifestPath = Path.Combine(
+                folderPicker.FolderName,
+                "portingstudio-package-manifest.json");
+            PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
+                folderPicker.FolderName,
+                manifestPath,
+                _selectedPath,
+                CompatibilityProfile.BuiltIns[0].Name);
+
+            StatusText.Text = $"Prepared package complete: {package.ModelsPrepared} model(s), {package.FilesWritten} files.";
+            InspectionText.Text =
+                $"Prepared asset package created. Models: {package.ModelsPrepared}; files: {package.FilesWritten}; " +
+                $"triangles: {package.TrianglesWritten:N0}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
+                $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes. " +
+                "This is an engine-neutral prepared asset package, not an Xbox 360-native package.";
+
+            MessageBox.Show(
+                $"Prepared {package.ModelsPrepared} model(s) successfully.\n\n" +
+                $"Files: {package.FilesWritten}\n" +
+                $"Triangles: {package.TrianglesWritten:N0}\n" +
+                $"Shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}\n" +
+                $"Manifest: {Path.GetFileName(manifestPath)}\n\n" +
+                $"Output: {folderPicker.FolderName}\n\n" +
+                "Important: this is a prepared asset package, not a native Xbox 360 game package or executable.",
+                "Prepared package",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Prepared package operation cancelled.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Prepared package creation failed.";
+            MessageBox.Show(ex.Message, "Prepared package error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     // PPM TEXTURE INSPECTION
     // ============================================================
 
