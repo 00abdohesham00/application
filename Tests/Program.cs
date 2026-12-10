@@ -1589,6 +1589,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest, project);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
+    string malformedQuotedMaterialMtl = Path.Combine(project, "Models", "malformed-quoted-material.mtl");
+    File.WriteAllText(malformedQuotedMaterialMtl,
+        "newmtl BrokenQuote\nmap_Kd \"../Textures/tiny.ppm\n");
+    MaterialConversionResult malformedQuotedMaterial = new MtlMaterialConversionService().Convert(
+        malformedQuotedMaterialMtl, Path.Combine(temp, "MaterialExport", "malformed-quoted-material.json"), project);
+    Check("MTL conversion rejects unterminated quoted values without creating texture dependencies",
+        malformedQuotedMaterial.Materials == 1 &&
+        malformedQuotedMaterial.TextureReferences == 0 &&
+        malformedQuotedMaterial.Warnings.Any(w => w.Contains("unterminated quoted value", StringComparison.OrdinalIgnoreCase)));
     string duplicateMaterialMtl = Path.Combine(project, "Models", "duplicate-materials.mtl");
     File.WriteAllText(duplicateMaterialMtl,
         "newmtl DuplicateMaterial\nKd 1 0 0\n" +
