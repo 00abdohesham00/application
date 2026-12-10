@@ -43,3 +43,12 @@ This format is versioned so it can be replaced or translated by a later Xbox 360
 The exporter defaults to a maximum of 65,535 vertices per output submesh. If a source material mesh exceeds the configured limit, triangles are streamed into additional submeshes without splitting a triangle. Each output partition gets a compact local vertex buffer; referenced position, normal, and UV attributes are copied together, and the material name is retained. The limit is configurable through `IndexedMeshExportOptions`, but cannot be lower than three vertices or higher than 65,535.
 
 This makes the intermediate output safer for a legacy pipeline that expects 16-bit indices. It does not yet prove the exact index limits, alignment, cache layout, or vertex declaration requirements of a particular Xbox 360 engine.
+
+## Export from the desktop application
+
+1. Choose the unpacked game project folder and click **Analyze Files**.
+2. Select an OBJ asset in the asset table.
+3. Click **Export Selected OBJ (PSMB)** in the top toolbar.
+4. Choose a destination `.psmb` file.
+
+The desktop workflow uses the source coordinate system (no scale or axis flips), reports submesh/vertex/triangle/index counts, and leaves the original OBJ and its dependencies untouched. The export runs in the background so the window remains responsive. The generated PSMB file is an intermediate artifact only; it is not a native Xbox 360 game asset.
