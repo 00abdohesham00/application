@@ -343,3 +343,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Material shader feature analysis now counts a material with a `map_d` alpha/dissolve texture as a transparency user even when scalar opacity is 1.0.
 - Added a synthetic cutout-material regression fixture so summary counts match the alpha-test feature inventory. Windows CI verification is pending.
+
+
+## PBR-map-only material summary accounting — 10 December 2026
+
+- Material shader analysis now counts materials using `map_Pr`, `map_Pm`, `map_ORM` or `map_RMA` as PBR users even when no scalar Pr/Pm value is present.
+- Added a synthetic ORM-only material fixture. This improves feature inventory counts only; it does not implement a PBR-to-legacy shader conversion. Windows CI verification is pending.
