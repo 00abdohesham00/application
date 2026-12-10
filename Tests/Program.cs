@@ -883,6 +883,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         verifiedMeshExport.ReadBack.TriangleCount == verifiedMeshExport.Export.TriangleCount &&
         File.Exists(verifiedMeshPath));
 
+    Check("PSMB read-back gate publishes the validated candidate at the requested final path",
+        verifiedMeshExport.Export.OutputPath == verifiedMeshPath &&
+        File.Exists(verifiedMeshPath) &&
+        !Directory.EnumerateFiles(Path.GetDirectoryName(verifiedMeshPath)!, "*.verify.tmp").Any());
+
     string verifiedFlippedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-verified-flipped.psmb");
     IndexedMeshVerifiedExportResult verifiedFlippedExport =
         new IndexedMeshBufferExporter().ExportWithReadBackValidation(
