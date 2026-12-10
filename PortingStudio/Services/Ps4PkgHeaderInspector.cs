@@ -94,8 +94,7 @@ public sealed class Ps4PkgHeaderInspector
         if (!File.Exists(path)) throw new FileNotFoundException("PS4 PKG file not found.", path);
 
         var info = new FileInfo(path);
-        if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("Refusing to inspect a symbolic link or reparse-point package.");
+        FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
         if (info.Length < HeaderSize)
             throw new InvalidDataException("PS4 PKG is shorter than the documented 0x5A0-byte public header.");
 
