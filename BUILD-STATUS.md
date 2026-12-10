@@ -64,3 +64,11 @@ PSMB is an engine-neutral intermediate mesh container, not an Xbox 360-native GP
 ## Raster preview compile correction — pending verification
 
 A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D preview handler. Those references have been removed and the preview now reports dimensions from the decoded bitmap. The corrected source is pushed; its Windows build and regression run are still pending.
+
+
+## Latest package workflow verification
+
+- Main-window multi-OBJ package creation and automatic SHA-256 verification are included in the verified build.
+- Package manifest verification detects changed contents, missing entries, unlisted files, traversal paths and malformed JSON.
+- Manifest generation is bounded to 100,000 files and 4 GiB and publishes its JSON through a same-directory temporary file.
+- Latest verified Windows CI: **Release build succeeded with 0 warnings; 165 regression checks passed, 0 failed** at `36d631f7`.
