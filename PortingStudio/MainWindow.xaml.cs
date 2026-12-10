@@ -1954,17 +1954,24 @@ public partial class MainWindow : Window
             string manifestPath = Path.Combine(
                 folderPicker.FolderName,
                 "portingstudio-package-manifest.json");
-            PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
+            var manifestService = new PreparedPackageManifestService();
+            PreparedPackageManifest manifest = manifestService.Create(
                 folderPicker.FolderName,
                 manifestPath,
                 _selectedPath,
                 CompatibilityProfile.BuiltIns[0].Name);
+            PreparedPackageVerificationResult verification =
+                manifestService.Verify(folderPicker.FolderName, manifestPath);
+            if (!verification.IsValid)
+                throw new InvalidDataException(
+                    "The prepared package failed its SHA-256 integrity check: " +
+                    string.Join("; ", verification.Issues));
 
-            StatusText.Text = $"Prepared package complete: {package.ModelsPrepared} model(s), {package.FilesWritten} files.";
+            StatusText.Text = $"Prepared and verified package: {package.ModelsPrepared} model(s), {package.FilesWritten} files.";
             InspectionText.Text =
                 $"Prepared asset package created. Models: {package.ModelsPrepared}; files: {package.FilesWritten}; " +
                 $"triangles: {package.TrianglesWritten:N0}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
-                $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes. " +
+                $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes; verified {verification.VerifiedFileCount} files. " +
                 "This is an engine-neutral prepared asset package, not an Xbox 360-native package.";
 
             MessageBox.Show(
