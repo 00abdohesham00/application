@@ -73,3 +73,35 @@ It is intentionally an inventory stage only. It does not parse, decrypt, unpack 
 - https://github.com/Loomirr/TTGames-Workshop
 - https://github.com/linterniGamer/Tt-Games-quickbms-scripts
 - https://github.com/AcK77/TTGames-Explorer-Rebirth
+
+
+## Archive research update — 10 December 2026
+
+The public QuickBMS script list explicitly names:
+- LEGO Batman 3: Beyond Gotham — `ttgames.bms`.
+- LEGO Batman 3: Beyond Gotham (PS3) — `ttgames_TFA.bms`.
+- LEGO DC Super-Villains — `ttgames.bms`.
+
+This list does **not** explicitly certify the PS4 Batman 3 archive or any console build. The script repository's game list is a useful lead, not a compatibility guarantee. The community getting-started guide also notes that archive variants and title-specific scripts exist, and recommends extracting to a separate folder while preserving original archives.
+
+Research implication:
+- Do not wire a single hard-coded DAT parser to every profile.
+- First identify the exact archive variant from header/layout evidence.
+- Treat same-name HDR companion presence as a clue only, not proof of an archive generation.
+- Build a read-only inspection stage before any extraction or repacking.
+
+## New DAT triage in the application
+
+The local TT Games scanner now records each of up to 256 DAT candidates:
+- Relative path and file size.
+- First 32 bytes as hexadecimal.
+- Whether a same-name HDR companion exists.
+- Explicit assessment that this is only a candidate and no archive structure has been parsed.
+
+The preview reads at most 32 bytes per archive and does not modify source data. This helps us collect safe evidence about the user's local game folder without copying huge archives to ChatGPT. It is not yet a DAT parser or extractor.
+
+References:
+- https://github.com/linterniGamer/Tt-Games-quickbms-scripts
+- https://github.com/AlubJ/TTGames-LEGO-Documentation/blob/main/tutorials/getting-started.md
+- https://glitxhhh.github.io/TTGamesLegoModManagerDocs/modding/file-formats.html
+- https://github.com/Loomirr/TTGames-Workshop
