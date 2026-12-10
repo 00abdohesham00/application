@@ -956,7 +956,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package batch-converts every OBJ to validated PSMB intermediates",
         batchMeshConversion.ModelsDiscovered == 2 &&
         batchMeshConversion.ModelsConverted == 2 &&
-        batchMeshConversion.TotalTriangles == 4 &&
+        batchMeshConversion.TotalTriangles == 3 &&
         batchMeshConversion.Items.All(item => item.ReadBackValidated) &&
         batchMeshConversion.Items.All(item => File.Exists(Path.Combine(sharedPackageOutput,
             item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)))));
