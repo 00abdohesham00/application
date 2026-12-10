@@ -109,6 +109,28 @@ try
     try { new ObjMeshLoader().Load(oversizedObj); }
     catch (InvalidDataException) { oversizedFileRejected = true; }
     Check("OBJ importer rejects files above its 512 MiB safety limit", oversizedFileRejected);
+    bool oversizedRepairFileRejected = false;
+    try
+    {
+        new MeshRepairOptimizationService().Repair(
+            oversizedObj,
+            Path.Combine(project, "Models", "oversized-file.repaired.obj"),
+            new MeshRepairOptions());
+    }
+    catch (InvalidDataException) { oversizedRepairFileRejected = true; }
+    Check("Mesh repair rejects files above its 512 MiB safety limit before reading them", oversizedRepairFileRejected);
+
+    bool oversizedRepairLineRejected = false;
+    try
+    {
+        new MeshRepairOptimizationService().Repair(
+            oversizedLineObj,
+            Path.Combine(project, "Models", "oversized-line.repaired.obj"),
+            new MeshRepairOptions());
+    }
+    catch (InvalidDataException) { oversizedRepairLineRejected = true; }
+    Check("Mesh repair rejects individual lines above its 8 MiB safety limit", oversizedRepairLineRejected);
+
 
     string tinyUvObj = Path.Combine(project, "Models", "tiny-generated-uv.obj");
     File.WriteAllText(tinyUvObj,
