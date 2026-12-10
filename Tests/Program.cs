@@ -1399,7 +1399,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(80, 4), 4);
     "DX10"u8.CopyTo(dx10Array.AsSpan(84, 4));
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(128, 4), 71);
-    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(132, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(132, 4), 3);
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Array.AsSpan(140, 4), 2);
     string dx10ArrayPath = Path.Combine(project, "Textures", "array-bc1.dds");
     File.WriteAllBytes(dx10ArrayPath, dx10Array);
@@ -1408,6 +1408,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dx10ArrayReport.HasDx10Header && dx10ArrayReport.ArraySize == 2 &&
         dx10ArrayReport.PixelFormat == "DXGI BC1" &&
         dx10ArrayReport.EstimatedPayloadBytes == 16);
+
+    byte[] dx10CubeArray = dx10Array.ToArray();
+    BinaryPrimitives.WriteUInt32LittleEndian(dx10CubeArray.AsSpan(136, 4), 4);
+    string dx10CubePath = Path.Combine(project, "Textures", "cube-array-bc1.dds");
+    File.WriteAllBytes(dx10CubePath, dx10CubeArray);
+    DdsTextureInspectionReport dx10CubeReport = new DdsTextureInspector().Inspect(dx10CubePath);
+    Check("DDS DX10 cube-map arrays account for all six faces per cube",
+        dx10CubeReport.IsCubeMap && dx10CubeReport.ResourceDimension == "Texture2D" &&
+        dx10CubeReport.ArraySize == 2 && dx10CubeReport.EstimatedPayloadBytes == 96);
 
     byte[] excessiveMips = ddsBytes.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(excessiveMips.AsSpan(28, 4), 33);
