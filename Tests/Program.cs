@@ -1429,6 +1429,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         wideOffsetReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         wideOffsetReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] maximumOffsetHdr = wideOffsetHdr.ToArray();
+    BinaryPrimitives.WriteUInt64BigEndian(maximumOffsetHdr.AsSpan(4 + 44, 8), ulong.MaxValue);
+    string maximumOffsetPath = Path.Combine(ttGameFixture, "MAXIMUM-OFFSET.hdr");
+    File.WriteAllBytes(maximumOffsetPath, maximumOffsetHdr);
+    TtGamesDatHeaderReport maximumOffsetReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), maximumOffsetPath);
+    Check("TT Games CC4 inspector safely rejects maximum 64-bit payload offsets",
+        maximumOffsetReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+
     byte[] compactHdr = new byte[4 + 56];
     Array.Copy(hdrBytes, compactHdr, 4 + 44);
     BinaryPrimitives.WriteUInt32BigEndian(compactHdr.AsSpan(4, 4), 56);
