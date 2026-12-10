@@ -2404,7 +2404,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string pkgGameFolder = Path.Combine(temp, "Ps4PkgGame");
     Directory.CreateDirectory(pkgGameFolder);
     File.Copy(syntheticPkg, Path.Combine(pkgGameFolder, "game.pkg"));
-    File.Copy(syntheticSfo, Path.Combine(pkgGameFolder, "PARAM.SFO"));
+    File.Copy(syntheticSfo, Path.Combine(pkgGameFolder, "PARAM.SFO"));\n    File.Copy(malformedSfoPath, Path.Combine(pkgGameFolder, "broken.SFO"));
     TtGamesGameAnalysisReport pkgGameReport = await new TtGamesGameAnalyzer().AnalyzeAsync(pkgGameFolder);
     Check("TT Games game analysis inventories and inspects PS4 PKG headers",
         pkgGameReport.Ps4Packages?.Count == 1 &&
