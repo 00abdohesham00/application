@@ -328,9 +328,17 @@ public sealed class TextureConversionService
                 ddsWidth = decoded.Width;
                 ddsHeight = decoded.Height;
             }
+            else if (dds.PixelFormat.Contains("BC4", StringComparison.OrdinalIgnoreCase) ||
+                     dds.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase))
+            {
+                DdsBc45DecodedTexture decoded = new DdsBc45Decoder().DecodeTopMip(path);
+                rgba = decoded.RgbaPixels;
+                ddsWidth = decoded.Width;
+                ddsHeight = decoded.Height;
+            }
             else
             {
-                throw new NotSupportedException("DDS PNG conversion currently supports BC1, BC2 and BC3 only.");
+                throw new NotSupportedException("DDS PNG conversion currently supports BC1, BC2, BC3 and BC4/BC5 UNORM only.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
