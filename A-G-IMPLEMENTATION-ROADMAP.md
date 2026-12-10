@@ -421,3 +421,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - The OBJ material loader now rejects unknown Wavefront MTL texture-map switches instead of assuming every unrecognized switch takes one argument. This prevents unsupported switches and their arguments from being misinterpreted as a diffuse texture filename.
 - Added regression coverage for an unsupported `-halo` map switch and a supported `-clamp`/`-bm` map with a quoted path. Windows CI verification is pending.
+
+
+## Scale-safe mesh repair welding — 11 December 2026
+
+- Replaced squared-distance duplicate welding with a scale-normalized Euclidean comparison, avoiding false merges when coordinate squares or tolerance squares underflow/overflow.
+- Bounding-box diagonal estimation now uses scaled components, preserving useful default tolerances for very small and very large finite models instead of collapsing overflow/underflow results to zero.
+- Added regression fixtures with coordinates around 1e-200 and 1e200, verifying vertices outside the selected tolerance remain distinct. Windows CI verification is pending.
