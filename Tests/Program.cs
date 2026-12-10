@@ -688,8 +688,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string multiMaterialObj = Path.Combine(project, "Models", "multi-material.obj");
     File.WriteAllText(multiMaterialObj,
-        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\n" +
-        "usemtl First\\nf 1 2 3\\nusemtl Second\\nf 1 3 2\\n");
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
+        "usemtl First\nf 1 2 3\nusemtl Second\nf 1 3 2\n");
     ObjMeshData multiMaterialMesh = new ObjMeshLoader().Load(multiMaterialObj);
     Check("OBJ importer separates mesh parts by material", multiMaterialMesh.Parts.Count == 2);
     bool submeshLimitRejected = false;
