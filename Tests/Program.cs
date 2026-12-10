@@ -335,6 +335,8 @@ File.WriteAllText(nonManifoldWindingObj,
 MeshQualityResult nonManifoldWinding = new MeshQualityAnalyzer().Analyze(nonManifoldWindingObj);
 Check("Mesh quality excludes edges shared by more than two faces from winding count",
     nonManifoldWinding.InconsistentWindingEdgeCount == 0);
+Check("Mesh quality separately detects non-manifold edges shared by three faces",
+    nonManifoldWinding.NonManifoldEdgeCount == 1);
 
 string malformedQualityObj = Path.Combine(project, "Models", "quality-malformed.obj");
 File.WriteAllText(malformedQualityObj,
@@ -362,6 +364,10 @@ Check("Compatibility analyzer emits actionable winding warning",
     windingReport.Issues.Any(i => i.Category == "Inconsistent face winding" && i.Severity == "Warning" && i.Recommendation.Contains("recalculate", StringComparison.OrdinalIgnoreCase)));
 Check("Compatibility report aggregates winding findings",
     windingReport.TotalInconsistentWindingEdges >= 1);
+Check("Compatibility report exposes non-manifold edge counts and warnings",
+    windingReport.TotalNonManifoldEdges >= 1 &&
+    windingReport.Assets.Any(a => a.Asset.EndsWith("quality-nonmanifold-winding.obj", StringComparison.OrdinalIgnoreCase) && a.NonManifoldEdgeCount == 1) &&
+    windingReport.Issues.Any(i => i.Category == "Non-manifold mesh edges" && i.Severity == "Warning"));
 string windingJson = Path.Combine(temp, "winding-report.json");
 string windingHtml = Path.Combine(temp, "winding-report.html");
 CompatibilityReportExporter.ExportJson(windingReport, windingJson);
