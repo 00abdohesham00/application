@@ -7,7 +7,7 @@ namespace PortingStudio.Services;
 
 public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath);
 public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, double? Roughness, double? Metallic, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties);
-public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings);
+public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings, IReadOnlyList<ConvertedMaterialDescription>? MaterialDescriptions = null);
 
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
 public sealed class MtlMaterialConversionService
@@ -184,7 +184,7 @@ public sealed class MtlMaterialConversionService
             new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
 
         return new(source, output, descriptions.Count, descriptions.Sum(m => m.Textures.Count),
-            descriptions.Sum(m => m.UnsupportedProperties.Count), warnings);
+            descriptions.Sum(m => m.UnsupportedProperties.Count), warnings, descriptions);
     }
 
     private sealed class MutableMaterial
