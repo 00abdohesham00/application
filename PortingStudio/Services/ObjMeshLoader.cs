@@ -23,6 +23,7 @@ public sealed class ObjMeshLoader
     private const int MaxTextureCoordinates = 2_000_000;
     private const int MaxNormals = 2_000_000;
     private const int MaxFaces = 2_000_000;
+    private const int MaxTriangles = 10_000_000;
     private const int MaxLines = 4_000_000;
     private const int MaxFaceVertices = 256;
     private const int MaxMaterialLibraries = 256;
@@ -107,6 +108,7 @@ public sealed class ObjMeshLoader
         bool foundFace = false;
 
         int faceCount = 0;
+        int totalTriangles = 0;
         int missingUvFaces = 0;
         int missingNormalFaces = 0;
         int invalidFaces = 0;
@@ -387,6 +389,11 @@ public sealed class ObjMeshLoader
                             $"Line {lineNumber}: Polygon could not be triangulated safely and was skipped.");
                         break;
                     }
+
+                    if (totalTriangles > MaxTriangles - triangles.Count)
+                        throw new InvalidDataException(
+                            $"The OBJ exceeds the generated-triangle safety limit of {MaxTriangles:N0}.");
+                    totalTriangles += triangles.Count;
 
                     int flatFaceId = faceCount;
 
