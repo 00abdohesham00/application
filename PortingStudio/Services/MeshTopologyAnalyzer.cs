@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Numerics;
+using System.Windows.Media.Media3D;
 
 namespace PortingStudio.Services;
 
@@ -19,72 +20,52 @@ public sealed class MeshTopologyAnalyzer
         if (!Path.GetExtension(fullPath).Equals(".obj", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Topology analysis currently supports OBJ files only.");
 
+        // Reuse the production OBJ loader so topology analysis sees the same
+        // validated polygons and ear-clipped triangles as preview and export.
+        ObjMeshData meshData = new ObjMeshLoader().Load(fullPath);
+
         var vertices = new List<Vector3>();
         var triangles = new List<(int A, int B, int C)>();
+        var positionLookup = new Dictionary<(double X, double Y, double Z), int>();
 
-        foreach (string rawLine in File.ReadLines(fullPath))
+        foreach (ObjMeshPart part in meshData.Parts)
         {
-            string line = rawLine;
-            int comment = line.IndexOf('#');
-            if (comment >= 0) line = line[..comment];
+            MeshGeometry3D mesh = part.Mesh;
+            var localToGlobal = new int[mesh.Positions.Count];
 
-            string[] parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) continue;
-
-            if (parts[0] == "v")
+            for (int i = 0; i < mesh.Positions.Count; i++)
             {
-                if (parts.Length < 4 ||
-                    !TryFinite(parts[1], out float x) ||
-                    !TryFinite(parts[2], out float y) ||
-                    !TryFinite(parts[3], out float z))
-                    continue;
+                Point3D position = mesh.Positions[i];
+                var key = (position.X, position.Y, position.Z);
 
-                if (vertices.Count >= MaximumVertices)
-                    throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
+                if (!positionLookup.TryGetValue(key, out int globalIndex))
+                {
+                    if (vertices.Count >= MaximumVertices)
+                        throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
 
-                vertices.Add(new Vector3(x, y, z));
+                    globalIndex = vertices.Count;
+                    positionLookup.Add(key, globalIndex);
+                    vertices.Add(new Vector3((float)position.X, (float)position.Y, (float)position.Z));
+                }
+
+                localToGlobal[i] = globalIndex;
             }
-            else if (parts[0] == "f")
+
+            for (int i = 0; i + 2 < mesh.TriangleIndices.Count; i += 3)
             {
                 if (triangles.Count >= MaximumFaces)
-                    throw new InvalidDataException("OBJ exceeds the topology face-analysis limit.");
+                    throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
 
-                int count = parts.Length - 1;
-                if (count < 3) continue;
+                int a = mesh.TriangleIndices[i];
+                int b = mesh.TriangleIndices[i + 1];
+                int c = mesh.TriangleIndices[i + 2];
 
-                var indices = new int[count];
-                bool valid = true;
+                if ((uint)a >= (uint)localToGlobal.Length ||
+                    (uint)b >= (uint)localToGlobal.Length ||
+                    (uint)c >= (uint)localToGlobal.Length)
+                    throw new InvalidDataException("OBJ loader produced an invalid triangle index.");
 
-                for (int i = 0; i < count; i++)
-                {
-                    string token = parts[i + 1].Split('/')[0];
-
-                    if (!int.TryParse(token, NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out int rawIndex) || rawIndex == 0)
-                    {
-                        valid = false;
-                        break;
-                    }
-
-                    int index = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
-                    if (index < 0 || index >= vertices.Count)
-                    {
-                        valid = false;
-                        break;
-                    }
-
-                    indices[i] = index;
-                }
-
-                if (!valid) continue;
-
-                for (int i = 1; i < indices.Length - 1; i++)
-                {
-                    if (triangles.Count >= MaximumFaces)
-                        throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
-
-                    triangles.Add((indices[0], indices[i], indices[i + 1]));
-                }
+                triangles.Add((localToGlobal[a], localToGlobal[b], localToGlobal[c]));
             }
         }
 
