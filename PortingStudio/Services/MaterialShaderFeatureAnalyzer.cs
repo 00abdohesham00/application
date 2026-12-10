@@ -25,11 +25,12 @@ public sealed class MaterialShaderFeatureAnalyzer
 
         var features = new Dictionary<string, ShaderFeatureItem>(StringComparer.OrdinalIgnoreCase);
         var unknowns = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        int transparent = 0, normalMaps = 0, pbr = 0;
+        int transparent = 0, normalMaps = 0, pbr = 0, analyzedMaterials = 0;
 
         foreach (ConvertedMaterialDescription material in source)
         {
             if (material is null) continue;
+            analyzedMaterials++;
             bool hasAlphaMap = material.Textures.Any(t =>
                 IsTextureProperty(t.Property, "map_d"));
             if (material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue || hasAlphaMap)
@@ -101,7 +102,7 @@ public sealed class MaterialShaderFeatureAnalyzer
         }
 
         return new MaterialShaderAnalysisReport(
-            source.Length, transparent, normalMaps, pbr,
+            analyzedMaterials, transparent, normalMaps, pbr,
             features.Values.OrderBy(x => x.Feature, StringComparer.OrdinalIgnoreCase).ToArray(),
             unknowns.ToArray(),
             "Feature inventory only. No Xbox 360 shader bytecode is generated, compiled or validated; each feature needs target-runtime evidence and visual comparison.");
