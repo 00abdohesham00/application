@@ -182,7 +182,15 @@ public sealed class Ps4PkgHeaderInspector
                 bool encrypted = (flags1 & 0x80000000) != 0;
 
                 if (encrypted) encryptedEntryCount++;
-                if (dataOffset > (ulong)info.Length || dataSize > (ulong)info.Length - Math.Min((ulong)dataOffset, (ulong)info.Length))
+                bool outsidePackage = dataOffset > (ulong)info.Length ||
+                    dataSize > (ulong)info.Length - Math.Min((ulong)dataOffset, (ulong)info.Length);
+                ulong dataEnd = (ulong)dataOffset + dataSize;
+                bool overlapsFixedHeader = dataSize > 0 && dataOffset < HeaderSize;
+                bool overlapsEntryTable = dataSize > 0 && entryTableValid &&
+                    (ulong)dataOffset < entryTableOffset + entryBytes &&
+                    entryTableOffset < dataEnd;
+
+                if (outsidePackage || overlapsFixedHeader || overlapsEntryTable)
                     invalidEntryRangeCount++;
 
                 if (preview.Count < MaximumPreviewEntries)
@@ -197,7 +205,7 @@ public sealed class Ps4PkgHeaderInspector
         }
 
         if (invalidEntryRangeCount > 0)
-            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) extend beyond the package file.");
+            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap fixed header/entry-table metadata.");
 
         string assessment = pfsImageCount > 0
             ? "Recognized PS4 PKG header and bounded entry-table metadata. The PFS payload may be encrypted; this report does not unlock or extract it."
