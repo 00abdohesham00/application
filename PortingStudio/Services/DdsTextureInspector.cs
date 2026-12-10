@@ -58,14 +58,14 @@ public sealed class DdsTextureInspector
         uint pixelFlags = ReadUInt32(header, 80);
         uint fourCc = ReadUInt32(header, 84);
         uint rgbBits = ReadUInt32(header, 88);
-        int mipCount = Math.Max(1, checked((int)Math.Min(ReadUInt32(header, 28), 32u)));
+        uint declaredMipCount = ReadUInt32(header, 28);\n        if (declaredMipCount > 32)\n            throw new InvalidDataException("DDS mip count exceeds the 32-level inspection limit.");\n        int mipCount = Math.Max(1, checked((int)declaredMipCount));
         bool dx10 = (pixelFlags & 0x4) != 0 && fourCc == FourCc("DX10");
         string format;
         bool compressed;
         int blockBytes = 0;
         int bytesPerPixel = 0;
         long dataOffset = LegacyHeaderLength;
-        bool hasDx10 = dx10;
+        bool hasDx10 = dx10;\n        int arraySize = 1;
 
         if (dx10)
         {
@@ -91,7 +91,7 @@ public sealed class DdsTextureInspector
                 ? EstimateLinearPayload(width, height, mipCount, bytesPerPixel)
                 : -1;
 
-        var warnings = new List<string>();
+        if (payload >= 0) payload = checked(payload * arraySize);\n\n        var warnings = new List<string>();
         if (payload < 0)
             warnings.Add("Pixel format is not recognized by this inspector; payload size is unknown.");
         else if (payload > stream.Length - dataOffset)
@@ -104,7 +104,7 @@ public sealed class DdsTextureInspector
                 : "Unknown pixel layout; no platform compatibility conclusion can be made.";
 
         return new DdsTextureInspectionReport(path, width, height, mipCount, format,
-            compressed, payload, hasDx10, assessment, warnings);
+            compressed, payload, hasDx10, arraySize, assessment, warnings);
     }
 
     private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapLegacyFormat(uint flags, uint fourCc, uint rgbBits)
