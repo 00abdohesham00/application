@@ -90,3 +90,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added regression coverage for importing each supported raster format and rejecting malformed image data.
 - Added a main-window workflow to select multiple supported textures and convert them to PNG in a separate output folder outside the source project.
 - Windows .NET 10 CI verification for the complete UI increment is pending.
+
+
+## Main-window package preparation and integrity verification — 10 December 2026
+
+- Added a main-toolbar **Build Prepared Package** action so users can select multiple OBJ models without first opening the compatibility-engine workspace.
+- The action invokes the dependency-closed package builder, writes a SHA-256 manifest, then verifies the package before reporting success.
+- Added manifest verification for schema, safe relative paths, duplicate entries, missing files, unexpected files, file sizes and SHA-256 content hashes; verification is bounded to 100,000 entries and 4 GiB.
+- Added regression checks for valid packages, modified file content and unlisted extra files.
+- Windows .NET 10 CI for this increment is pending; no passing result is claimed yet.
