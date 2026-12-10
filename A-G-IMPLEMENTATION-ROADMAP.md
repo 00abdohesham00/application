@@ -36,3 +36,12 @@ This roadmap restores the original seven workstreams so development can proceed 
 ## Current project boundary
 
 The project is a Windows WPF asset-analysis and preparation tool. No PS4 executable decryption, DRM bypass, proprietary executable conversion, Xbox 360-native game engine, or XEX generation is claimed. A playable port ultimately requires an appropriate runtime/gameplay implementation and authorized platform toolchain, not only converted models and textures.
+
+
+## Latest A–D integration increment
+
+- The main texture inspection toolbar action now accepts either PPM or DDS. PPM retains its pixel preview; DDS displays dimensions, format, mip count, DX10 array size, estimated payload, warnings and the explicit non-Xenos compatibility limitation.
+- DDS unknown payload sizes are displayed as unknown rather than a negative byte count.
+- Corrected CC4 physical file-table sizing to 16 bytes per record across the documented table variants. Added a one-record synthetic fixture.
+- Embedded DAT metadata parsing is now constrained to the declared metadata region; a fixture verifies the inspector cannot consume trailing archive bytes as table data.
+- The parser remains metadata-only. It does not read archive payloads, decompress them, reconstruct names, or establish that a given PS4 title uses this exact layout.
