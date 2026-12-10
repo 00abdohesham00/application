@@ -139,6 +139,9 @@ public sealed class IndexedMeshBufferExporter
 
         foreach (ObjMeshPart sourcePart in sourceParts)
         {
+            if (sourcePart.MaterialName is null || sourcePart.MaterialName.Length > 1_024)
+                throw new InvalidDataException("A mesh material name exceeds the PSMB v1 limit of 1,024 characters.");
+
             MeshGeometry3D mesh = sourcePart.Mesh;
             if (mesh.Positions.Count == 0 || mesh.TriangleIndices.Count == 0)
                 continue;
