@@ -1224,6 +1224,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion preserves optical density, transmission filter and sharpness", materialJson.Contains("\"OpticalDensity\": 1.45") && materialJson.Contains("\"TransmissionFilter\"") && materialJson.Contains("\"Sharpness\": 60"));
     Check("MTL conversion preserves PBR roughness and metallic values", materialJson.Contains("\"Roughness\": 0.35") && materialJson.Contains("\"Metallic\": 0.8"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 2 && materialJson.Contains("\"Property\": \"map_Pr\"") && materialJson.Contains("../Textures/tiny.ppm") && materialJson.Contains("\"Exists\": true"));
+    string optionMtl = Path.Combine(project, "Models", "material-options.mtl");
+    File.WriteAllText(optionMtl,
+        "newmtl OptionMaterial\\n" +
+        "map_Kd -o 1 2 3 -s 1 1 1 \\\"../Textures/tiny # diffuse.ppm\\\"\\n");
+    string optionTexture = Path.Combine(project, "Textures", "tiny # diffuse.ppm");
+    File.WriteAllText(optionTexture, "P3\\n1 1\\n255\\n255 255 255\\n");
+    string optionManifest = Path.Combine(project, "material-options.json");
+    MaterialConversionResult optionConversion = new MtlMaterialConversionService().Convert(optionMtl, optionManifest, project);
+    Check("MTL texture options and quoted filenames with spaces or hash characters are preserved",
+        optionConversion.TextureReferences == 1 &&
+        optionConversion.MaterialDescriptions![0].Textures[0].RelativePath == "../Textures/tiny # diffuse.ppm" &&
+        optionConversion.MaterialDescriptions[0].Textures[0].Exists);
+
     Check("MTL conversion exposes parsed material descriptions for downstream analysis",
         materialConversion.MaterialDescriptions?.Count == 1 &&
         materialConversion.MaterialDescriptions[0].Name == "Demo" &&
