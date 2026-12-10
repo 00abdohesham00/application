@@ -146,44 +146,70 @@ public sealed class IndexedMeshBufferExporter
         MeshCoordinateTransform? transform = null,
         IndexedMeshExportOptions? options = null)
     {
-        IndexedMeshExportResult export = Export(objPath, outputPath, transform, options);
-        IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(outputPath);
-        var issues = new List<string>();
+        ArgumentException.ThrowIfNullOrWhiteSpace(objPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
-        if (document.Submeshes.Count != export.PartsWritten)
-            issues.Add($"Submesh count mismatch: exporter wrote {export.PartsWritten}, reader found {document.Submeshes.Count}.");
+        string source = Path.GetFullPath(objPath);
+        string destination = Path.GetFullPath(outputPath);
+        if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The mesh export cannot overwrite its source OBJ file.");
+        if (File.Exists(destination) || Directory.Exists(destination))
+            throw new IOException("The mesh export output already exists.");
 
-        if (document.VertexCount != export.VertexCount)
-            issues.Add($"Vertex count mismatch: exporter wrote {export.VertexCount}, reader found {document.VertexCount}.");
-
-        if (document.TriangleCount != export.TriangleCount)
-            issues.Add($"Triangle count mismatch: exporter wrote {export.TriangleCount}, reader found {document.TriangleCount}.");
-
-        long indexCount = 0;
-        foreach (IndexedMeshSubmesh submesh in document.Submeshes)
+        // Build and validate a sibling candidate first. The final path becomes
+        // visible only after the production reader accepts the complete file.
+        string candidate = destination + "." + Guid.NewGuid().ToString("N") + ".verify.tmp";
+        try
         {
-            if (submesh.Vertices.Count < 3 || submesh.Indices.Count == 0 || submesh.Indices.Count % 3 != 0)
-                issues.Add($"Submesh '{submesh.MaterialName}' has an invalid vertex or triangle-index payload.");
+            IndexedMeshExportResult candidateExport = Export(source, candidate, transform, options);
+            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(candidate);
+            var issues = new List<string>();
 
-            indexCount = checked(indexCount + submesh.Indices.Count);
-            foreach (ushort index in submesh.Indices)
+            if (document.Submeshes.Count != candidateExport.PartsWritten)
+                issues.Add($"Submesh count mismatch: exporter wrote {candidateExport.PartsWritten}, reader found {document.Submeshes.Count}.");
+
+            if (document.VertexCount != candidateExport.VertexCount)
+                issues.Add($"Vertex count mismatch: exporter wrote {candidateExport.VertexCount}, reader found {document.VertexCount}.");
+
+            if (document.TriangleCount != candidateExport.TriangleCount)
+                issues.Add($"Triangle count mismatch: exporter wrote {candidateExport.TriangleCount}, reader found {document.TriangleCount}.");
+
+            long indexCount = 0;
+            foreach (IndexedMeshSubmesh submesh in document.Submeshes)
             {
-                if (index >= submesh.Vertices.Count)
+                if (submesh.Vertices.Count < 3 || submesh.Indices.Count == 0 || submesh.Indices.Count % 3 != 0)
+                    issues.Add($"Submesh '{submesh.MaterialName}' has an invalid vertex or triangle-index payload.");
+
+                indexCount = checked(indexCount + submesh.Indices.Count);
+                foreach (ushort index in submesh.Indices)
                 {
-                    issues.Add($"Submesh '{submesh.MaterialName}' contains an out-of-range index.");
-                    break;
+                    if (index >= submesh.Vertices.Count)
+                    {
+                        issues.Add($"Submesh '{submesh.MaterialName}' contains an out-of-range index.");
+                        break;
+                    }
                 }
             }
+
+            if (indexCount != candidateExport.IndexCount)
+                issues.Add($"Index count mismatch: exporter wrote {candidateExport.IndexCount}, reader found {indexCount}.");
+
+            if (issues.Count > 0)
+                throw new InvalidDataException(
+                    "PSMB read-back validation failed: " + string.Join(" ", issues));
+
+            // File.Move without overwrite preserves a destination created by a
+            // concurrent process and fails safely rather than replacing it.
+            File.Move(candidate, destination);
+            IndexedMeshExportResult publishedExport = candidateExport with { OutputPath = destination };
+            return new IndexedMeshVerifiedExportResult(publishedExport, document, true, issues);
         }
-
-        if (indexCount != export.IndexCount)
-            issues.Add($"Index count mismatch: exporter wrote {export.IndexCount}, reader found {indexCount}.");
-
-        if (issues.Count > 0)
-            throw new InvalidDataException(
-                "PSMB read-back validation failed: " + string.Join(" ", issues));
-
-        return new IndexedMeshVerifiedExportResult(export, document, true, issues);
+        catch
+        {
+            if (File.Exists(candidate))
+                File.Delete(candidate);
+            throw;
+        }
     }
 
     private static List<ExportSubmesh> Partition(
