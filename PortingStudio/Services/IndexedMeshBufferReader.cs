@@ -1,0 +1,154 @@
+using System.IO;
+
+namespace PortingStudio.Services;
+
+/// <summary>
+/// Reads and validates the engine-neutral PSMB v1 intermediate mesh container.
+/// This reader does not interpret the data as an Xbox 360-native asset.
+/// </summary>
+public sealed class IndexedMeshBufferReader
+{
+    private static readonly byte[] Magic = "PSMB"u8.ToArray();
+    private const ushort SupportedVersion = 1;
+    private const int MaxSubmeshes = 100_000;
+    private const int MaxVerticesPerSubmesh = ushort.MaxValue;
+    private const int MaxIndicesPerSubmesh = 30_000_000;
+    private const int MaxMaterialNameLength = 1_024;
+    private const long MaxFileLength = 512L * 1024 * 1024;
+
+    public IndexedMeshBufferDocument Read(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        string fullPath = Path.GetFullPath(path);
+
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("The PSMB mesh file was not found.", fullPath);
+        if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("The PSMB file cannot be a symbolic link or reparse point.");
+
+        var info = new FileInfo(fullPath);
+        if (info.Length < 12 || info.Length > MaxFileLength)
+            throw new InvalidDataException("The PSMB file length is outside the supported safety limits.");
+
+        try
+        {
+            using var stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var reader = new BinaryReader(stream);
+
+            if (!reader.ReadBytes(4).SequenceEqual(Magic))
+                throw new InvalidDataException("The file does not contain a PSMB header.");
+
+            ushort version = reader.ReadUInt16();
+            if (version != SupportedVersion)
+                throw new InvalidDataException($"Unsupported PSMB version: {version}.");
+
+            ushort headerFlags = reader.ReadUInt16();
+            if (headerFlags != 0)
+                throw new InvalidDataException("The PSMB header contains unsupported flags.");
+
+            int submeshCount = reader.ReadInt32();
+            if (submeshCount < 0 || submeshCount > MaxSubmeshes)
+                throw new InvalidDataException("The PSMB submesh count is outside the supported safety limits.");
+
+            var submeshes = new List<IndexedMeshSubmesh>(submeshCount);
+            long totalVertices = 0;
+            long totalIndices = 0;
+
+            for (int part = 0; part < submeshCount; part++)
+            {
+                string materialName = reader.ReadString();
+                if (materialName.Length > MaxMaterialNameLength)
+                    throw new InvalidDataException("A PSMB material name exceeds the supported length.");
+
+                int vertexCount = reader.ReadInt32();
+                int indexCount = reader.ReadInt32();
+                byte indexSize = reader.ReadByte();
+                byte flags = reader.ReadByte();
+                ushort reserved = reader.ReadUInt16();
+
+                if (vertexCount is < 3 or > MaxVerticesPerSubmesh)
+                    throw new InvalidDataException("A PSMB submesh vertex count is invalid.");
+                if (indexCount is < 3 or > MaxIndicesPerSubmesh || indexCount % 3 != 0)
+                    throw new InvalidDataException("A PSMB submesh index count is invalid.");
+                if (indexSize != 2 || flags != 0 || reserved != 0)
+                    throw new InvalidDataException("A PSMB submesh uses unsupported index settings or flags.");
+
+                totalVertices += vertexCount;
+                totalIndices += indexCount;
+                if (totalVertices > 10_000_000 || totalIndices > 60_000_000)
+                    throw new InvalidDataException("The PSMB file exceeds the total geometry safety limits.");
+
+                var vertices = new IndexedMeshVertex[vertexCount];
+                for (int i = 0; i < vertexCount; i++)
+                {
+                    float px = ReadFinite(reader);
+                    float py = ReadFinite(reader);
+                    float pz = ReadFinite(reader);
+                    float nx = ReadFinite(reader);
+                    float ny = ReadFinite(reader);
+                    float nz = ReadFinite(reader);
+                    float u = ReadFinite(reader);
+                    float v = ReadFinite(reader);
+                    vertices[i] = new IndexedMeshVertex(px, py, pz, nx, ny, nz, u, v);
+                }
+
+                var indices = new ushort[indexCount];
+                for (int i = 0; i < indexCount; i++)
+                {
+                    ushort index = reader.ReadUInt16();
+                    if (index >= vertexCount)
+                        throw new InvalidDataException("A PSMB index references a vertex outside its submesh.");
+                    indices[i] = index;
+                }
+
+                submeshes.Add(new IndexedMeshSubmesh(materialName, vertices, indices));
+            }
+
+            if (stream.Position != stream.Length)
+                throw new InvalidDataException("The PSMB file contains unexpected trailing data.");
+
+            return new IndexedMeshBufferDocument(version, submeshes, (int)totalVertices, (int)(totalIndices / 3));
+        }
+        catch (EndOfStreamException ex)
+        {
+            throw new InvalidDataException("The PSMB file is truncated.", ex);
+        }
+        catch (IOException)
+        {
+            throw;
+        }
+        catch (ArgumentException ex)
+        {
+            throw new InvalidDataException("The PSMB file contains invalid encoded data.", ex);
+        }
+    }
+
+    private static float ReadFinite(BinaryReader reader)
+    {
+        float value = reader.ReadSingle();
+        if (!float.IsFinite(value))
+            throw new InvalidDataException("The PSMB vertex payload contains a non-finite value.");
+        return value;
+    }
+}
+
+public sealed record IndexedMeshVertex(
+    float PositionX,
+    float PositionY,
+    float PositionZ,
+    float NormalX,
+    float NormalY,
+    float NormalZ,
+    float TextureU,
+    float TextureV);
+
+public sealed record IndexedMeshSubmesh(
+    string MaterialName,
+    IReadOnlyList<IndexedMeshVertex> Vertices,
+    IReadOnlyList<ushort> Indices);
+
+public sealed record IndexedMeshBufferDocument(
+    ushort Version,
+    IReadOnlyList<IndexedMeshSubmesh> Submeshes,
+    int VertexCount,
+    int TriangleCount);
