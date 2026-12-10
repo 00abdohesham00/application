@@ -1960,6 +1960,40 @@ public partial class MainWindow : Window
             PreparedPackageMeshConversionResult meshConversion =
                 await new PreparedPackageMeshConversionService().ConvertAsync(folderPicker.FolderName);
 
+            StatusText.Text = "Converting package materials and analyzing shader feature requirements...";
+            string materialOutputRoot = Path.Combine(
+                folderPicker.FolderName, "Xbox360-Preparation", "Materials");
+            string[] materialLibraries = Directory.EnumerateFiles(
+                    folderPicker.FolderName, "*.mtl", SearchOption.AllDirectories)
+                .Where(path => !Path.GetRelativePath(folderPicker.FolderName, path)
+                    .StartsWith("Xbox360-Preparation" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .Take(257)
+                .ToArray();
+            if (materialLibraries.Length > 256)
+                throw new InvalidDataException("Prepared package contains more than 256 MTL libraries; material analysis was stopped.");
+            var convertedMaterials = new List<ConvertedMaterialDescription>();
+            var materialWarnings = new List<string>();
+            var materialConverter = new MtlMaterialConversionService();
+            foreach (string materialLibrary in materialLibraries)
+            {
+                string relativeMtl = Path.GetRelativePath(folderPicker.FolderName, materialLibrary);
+                string materialManifestPath = Path.Combine(
+                    materialOutputRoot, Path.ChangeExtension(relativeMtl, ".material.json"));
+                MaterialConversionResult materialResult = materialConverter.Convert(
+                    materialLibrary, materialManifestPath, folderPicker.FolderName);
+                if (materialResult.MaterialDescriptions is not null)
+                    convertedMaterials.AddRange(materialResult.MaterialDescriptions);
+                materialWarnings.AddRange(materialResult.Warnings.Select(
+                    warning => Path.GetRelativePath(folderPicker.FolderName, materialLibrary) + ": " + warning));
+            }
+            MaterialShaderAnalysisReport shaderAnalysis =
+                new MaterialShaderFeatureAnalyzer().Analyze(convertedMaterials);
+            Directory.CreateDirectory(materialOutputRoot);
+            string shaderAnalysisPath = Path.Combine(materialOutputRoot, "shader-feature-analysis.json");
+            File.WriteAllText(shaderAnalysisPath, System.Text.Json.JsonSerializer.Serialize(
+                shaderAnalysis, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+
             StatusText.Text = "Running structural validation on the prepared package and mesh outputs...";
             ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName);
             CompatibilityReport structuralValidation = await Task.Run(() =>
@@ -2013,6 +2047,9 @@ public partial class MainWindow : Window
                 $"preparation warnings: {package.Warnings.Count}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
                 $"Validated intermediate meshes: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered}; " +
                 $"{meshConversion.TotalSubmeshes:N0} submeshes, {meshConversion.TotalVertices:N0} vertices, {meshConversion.TotalTriangles:N0} triangles. " +
+                $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
+                $"shader features identified: {shaderAnalysis.Features.Count}; unresolved material findings: {shaderAnalysis.BlockingUnknowns.Count}; " +
+                $"material warnings: {materialWarnings.Count}. "
                 $"SHA-256 manifest: {manifest.FileCount} files, {manifest.TotalBytes:N0} bytes; verified {verification.VerifiedFileCount} files. " +
                 $"Structural recheck: {structuralValidation.ValidObjModelCount}/{structuralValidation.ObjModelCount} OBJ models valid; " +
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
@@ -2029,6 +2066,9 @@ public partial class MainWindow : Window
                 $"Shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}\n" +
                 $"Validated PSMB intermediates: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered} models; " +
                 $"{meshConversion.TotalTriangles:N0} triangles; read-back validated\n" +
+                $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
+                $"features: {shaderAnalysis.Features.Count}; unresolved findings: {shaderAnalysis.BlockingUnknowns.Count}\n" +
+                $"Material analysis: {Path.GetRelativePath(folderPicker.FolderName, shaderAnalysisPath)}\n" +
                 $"Manifest: {Path.GetFileName(manifestPath)} (all {verification.VerifiedFileCount} files verified)\n" +
                 $"Validation reports: {Path.GetRelativePath(folderPicker.FolderName, validationJsonPath)} and " +
                 $"{Path.GetRelativePath(folderPicker.FolderName, validationHtmlPath)}\n" +
