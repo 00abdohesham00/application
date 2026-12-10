@@ -5,10 +5,10 @@
 - Repository: `00abdohesham00/application`
 - Working branch: `part-a-development`
 - This continuation was committed directly to the GitHub branch. It did not modify files on the user's local Windows drive.
-- Latest verified application-code commit: `36d631f777a9936d074145af739377412493b37`.
+- Latest verified application-code commit: `f948b169cc3cc935d0f2ee39a524b68af974668c`.
 - Windows CI run: `48603353692`.
 - WPF Release build: **passed with 0 warnings and 0 errors**.
-- Regression suite: **165 passed, 0 failed**, including the supplied demo project.
+- Regression suite: **166 passed, 0 failed**, including the supplied demo project.
 - Later documentation commits refresh the handoff and requirements notes; they do not alter the verified code commit.
 
 ## Implemented in this continuation
@@ -31,7 +31,7 @@
 - It invokes the dependency-closed package builder, preserving source-relative layout and collecting referenced MTL/texture files.
 - Shared byte-identical dependencies are deduplicated by SHA-256; conflicting same-path files stop the package operation.
 - Package generation requires a new or empty output folder outside the source project, stages outputs, preflights paths and rolls back files committed by a failed operation.
-- The workflow structurally analyzes the package, writes JSON/HTML validation reports, generates a manifest that includes those reports, and verifies it before reporting success.
+- The workflow structurally analyzes the package, writes JSON/HTML validation reports and a preparation-warning log, generates a manifest that includes those reports, and verifies it before reporting success.
 
 ### Package manifest integrity
 - Added verification for schema, safe relative paths, duplicate entries, missing files, unexpected files, file sizes and SHA-256 hashes.
@@ -74,3 +74,10 @@ The current PSMB file is an engine-neutral intermediate mesh container. The prep
 2. Integrate repaired OBJ output into dependency-closed package preparation without losing or misresolving source-relative dependencies.
 3. Add an explicit, documented target asset profile only after the authorized Xbox 360 toolchain and engine format requirements are known.
 4. Continue local Windows UI testing with authorized real-world assets.
+
+
+## Latest verified increment
+
+- Compatibility analysis and material export now agree on extended MTL/PBR texture maps, including map_Ns, map_Pr and map_Pm.
+- Prepared package output contains validation JSON/HTML and the preparation warning log, all covered by the SHA-256 manifest.
+- Windows .NET 10 CI run 48605566658: WPF Release build passed with 0 warnings/errors; **166 passed, 0 failed** at f948b169.
