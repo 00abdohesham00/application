@@ -76,7 +76,7 @@ The project is a Windows WPF asset-analysis and preparation tool. No PS4 executa
 - Added a profile comparison API to the TT Games analyzer. It reports same-game/different-engine-family status, emits an explicit warning, and rejects unknown profile IDs.
 - The inventory summary now includes the research profile catalog and the known LEGO Batman 3 PS4 → Xbox 360 variant assessment.
 - This is a planning/diagnostic gate only. It does not identify a game from filenames, prove a DAT/HDR layout, or convert DX11 assets into DX9/Xbox 360 assets.
-- Windows .NET 10 CI for the new regression checks is pending.
+- Windows .NET 10 CI passed at `aee1eac3`: WPF Release build succeeded and 208 regression checks passed, 0 failed (run https://github.com/00abdohesham00/application/actions/runs/48623626072).
 
 
 ## CC4 -11/-12 record-layout correction
