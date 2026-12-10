@@ -36,8 +36,7 @@ public sealed class Ps4SfoInspector
         string path = Path.GetFullPath(filePath);
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("PARAM.SFO file was not found.", path);
-        if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("Refusing to inspect a symbolic link or reparse-point SFO file.");
+        FileSystemPathSafety.RejectReparsePoints(path, "PARAM.SFO source");
         if (info.Length < HeaderSize || info.Length > MaximumFileBytes)
             throw new InvalidDataException($"PARAM.SFO size must be between {HeaderSize} bytes and {MaximumFileBytes / (1024 * 1024)} MiB.");
 
