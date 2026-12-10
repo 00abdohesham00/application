@@ -138,3 +138,14 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Complete six-face cube maps and partial one-face cube maps have regression fixtures; partial maps produce an explicit warning.
 - Windows .NET 10 CI: WPF Release build succeeded; **210 passed, 0 failed** at `0f8410ec` (run [48624141163](https://github.com/00abdohesham00/application/actions/runs/48624141163)).
 - The inspector still does not decode texture pixels or convert DDS to Xbox 360 Xenos tiling/swizzling/endian layout.
+
+
+## Latest A–D verification — 10 December 2026
+
+- Windows .NET 10 CI run 48625400890: WPF Release build passed; **212 regression checks passed, 0 failed**.
+- Part A: mesh quality reporting distinguishes non-manifold edges from inconsistent winding and includes the count in per-asset and aggregate compatibility reports. The PS4/target profile assessment warns that Batman 3 PS4 Cinema DX11 and Xbox 360 Cinema DX9 are different engine variants; this is not an asset-conversion result.
+- Part B: DDS inspection accounts for legacy cube-map faces and DX10 cube-map arrays, and now has a regression test confirming that a truncated recognized compressed payload is explicitly warned about.
+- Part C: MTL texture-map parsing now handles common -o, -s, and -t numeric options, quoted filenames with spaces, and # characters inside quoted paths. Comment handling is quote-aware. The test suite verifies that the texture dependency resolves inside the selected project root.
+- Part D: CC4 TYPE_BOH -12/-11 records use the researched 16-byte layout with a full 64-bit byte offset; -10 remains 12 bytes and <= -13 retains its separate 16-byte layout. Bounds checks and regression fixtures cover the corrected records.
+- These are structural inspection/preparation improvements only. No PS4 proprietary payload extraction/decryption, Xenos-native texture conversion, Xbox 360 shader compilation, or playable game build is claimed.
+- All work remains on part-a-development; main is untouched.
