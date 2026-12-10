@@ -10,7 +10,9 @@ The Part A development branch adds an indexed mesh-buffer exporter and a strict 
 - Configurable submesh partitioning so every exported part fits an unsigned 16-bit index buffer (default maximum: 65,535 vertices). Oversized source material meshes are split on triangle boundaries, with a local vertex remap and copied position/normal/UV attributes.
 - Optional uniform scale and axis reflections.
 - Triangle winding correction when the coordinate transform changes handedness.
-- Output safety checks and temporary-file replacement so a failed export does not leave a partial final file.\n\nThe reader validates the magic/version, reserved flags, submesh and buffer limits, finite vertex values, 16-bit index ranges, triangle alignment, truncation, and unexpected trailing bytes. It returns typed material-separated submeshes for later conversion stages.
+- Output safety checks and temporary-file replacement so a failed export does not leave a partial final file.
+
+The reader validates the magic/version, reserved flags, submesh and buffer limits, finite vertex values, 16-bit index ranges, triangle alignment, truncation, and unexpected trailing bytes. It returns typed material-separated submeshes for later conversion stages.
 
 ## Important limitation
 
