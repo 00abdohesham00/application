@@ -415,3 +415,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Added coverage confirming the mesh-quality analyzer recognizes duplicate Cartesian positions when one OBJ vertex uses a homogeneous weight and another uses ordinary xyz coordinates.
 - This locks consistency between import, repair, topology and quality diagnostics. Windows .NET 10 CI passed at commit `0e35d5fe`: WPF Release build succeeded and **313 regression checks passed, 0 failed** (run [48657555450](https://github.com/00abdohesham00/application/actions/runs/48657555450)).
+
+
+## OBJ material map-option validation — 11 December 2026
+
+- The OBJ material loader now rejects unknown Wavefront MTL texture-map switches instead of assuming every unrecognized switch takes one argument. This prevents unsupported switches and their arguments from being misinterpreted as a diffuse texture filename.
+- Added regression coverage for an unsupported `-halo` map switch and a supported `-clamp`/`-bm` map with a quoted path. Windows CI verification is pending.
