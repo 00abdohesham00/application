@@ -47,7 +47,7 @@ public sealed record TtGamesGameAnalysisReport(
     IReadOnlyList<string> Warnings,
     IReadOnlyList<TtGamesGameProfile> CandidateProfiles,
     IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives,
-    IReadOnlyList<Ps4PkgHeaderReport>? Ps4Packages = null)
+    IReadOnlyList<Ps4PkgHeaderReport>? Ps4Packages = null,\n    IReadOnlyList<Ps4SfoReport>? Ps4Metadata = null)
 {
     public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
 }
@@ -63,7 +63,7 @@ public sealed class TtGamesGameAnalyzer
     private static readonly Dictionary<string, string> KnownExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            [".pkg"] = "PlayStation 4 package container (public header metadata only)",
+            [".pkg"] = "PlayStation 4 package container (public header metadata only)",\n            [".sfo"] = "PlayStation 4 PARAM.SFO metadata (standalone/readable files only)",
             [".dat"] = "TT Games game archive (layout varies by title/platform)",
             [".hdr"] = "Archive index/header companion used by some later titles",
             [".ghg"] = "Model/character resource (game-specific layout)",
@@ -112,8 +112,8 @@ public sealed class TtGamesGameAnalyzer
         var unknown = new List<string>();
         var warnings = new List<string>();
         var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
-        var pkgPaths = new List<(string FullPath, string RelativePath)>();
-        bool pkgLimitWarningAdded = false;
+        var pkgPaths = new List<(string FullPath, string RelativePath)>();\n        var sfoPaths = new List<(string FullPath, string RelativePath)>();
+        bool pkgLimitWarningAdded = false;\n        bool sfoLimitWarningAdded = false;
         var pending = new Stack<string>();
         pending.Push(root);
         int files = 0;
@@ -171,7 +171,7 @@ public sealed class TtGamesGameAnalyzer
                     throw new InvalidDataException("Game analysis stopped: total scanned file size exceeds 2 TiB.");
 
                 string extension = Path.GetExtension(entry);
-                if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && pkgPaths.Count < 64)
+                if (extension.Equals(".sfo", StringComparison.OrdinalIgnoreCase) && sfoPaths.Count < 256)\n                    sfoPaths.Add((entry, MakeRelative(root, entry)));\n                else if (extension.Equals(".sfo", StringComparison.OrdinalIgnoreCase) && !sfoLimitWarningAdded)\n                {\n                    warnings.Add("PARAM.SFO inspection was capped at 256 files.");\n                    sfoLimitWarningAdded = true;\n                }\n\n                if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && pkgPaths.Count < 64)
                     pkgPaths.Add((entry, MakeRelative(root, entry)));
                 else if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) && !pkgLimitWarningAdded)
                 {
@@ -280,9 +280,23 @@ public sealed class TtGamesGameAnalyzer
             }
         }
 
+        var sfoReports = new List<Ps4SfoReport>(sfoPaths.Count);
+        foreach (var sfo in sfoPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                sfoReports.Add(new Ps4SfoInspector().Inspect(sfo.FullPath));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or OverflowException)
+            {
+                warnings.Add($"PARAM.SFO '{sfo.RelativePath}' could not be inspected safely: {ex.Message}");
+            }
+        }
+
         return new TtGamesGameAnalysisReport(
             root, files, totalBytes, recognized, unknown.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
-            warnings, KnownProfiles, datCandidates, pkgReports);
+            warnings, KnownProfiles, datCandidates, pkgReports, sfoReports);
     }
 
     public static TtGamesPortingAssessment AssessPorting(string sourceProfileId, string targetProfileId)
@@ -356,6 +370,15 @@ public sealed class TtGamesGameAnalyzer
             foreach (Ps4PkgEntryReport entry in pkg.EntryPreview)
                 text.AppendLine($"      {entry.KnownName}: offset 0x{entry.Offset:X}, size 0x{entry.Size:X}, encrypted: {(entry.IsEncrypted ? "yes" : "no")}");
             foreach (string warning in pkg.Warnings) text.AppendLine($"    WARNING: {warning}");
+        }
+        text.AppendLine($"Readable standalone PARAM.SFO files inspected: {report.Ps4Metadata?.Count ?? 0:N0}");
+        foreach (Ps4SfoReport sfo in report.Ps4Metadata ?? Array.Empty<Ps4SfoReport>())
+        {
+            text.AppendLine($"  {Path.GetFileName(sfo.SourcePath)} — {sfo.EntryCount:N0} metadata entries");
+            foreach (Ps4SfoEntry entry in sfo.Entries.Where(entry =>
+                         entry.Key is "TITLE" or "TITLE_ID" or "APP_VER" or "SYSTEM_VER" or "CATEGORY" or "CONTENT_ID"))
+                text.AppendLine($"    {entry.Key} ({entry.Type}): {entry.Value}");
+            foreach (string warning in sfo.Warnings) text.AppendLine($"    WARNING: {warning}");
         }
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
