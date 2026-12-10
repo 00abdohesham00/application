@@ -138,3 +138,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Improved OBJ triangulation and face-normal calculations for large finite coordinates; added regression coverage at 1e200 scale.
 - Added safe handling test for maximum-width 64-bit CC4 payload offsets.
 - Verified on Windows .NET 10: WPF Release build passed; 214 regression checks passed, 0 failed (run 48627137083).
+
+
+## 10 December 2026 — A–D continued
+
+- Mesh-quality analysis now handles double-precision OBJ positions and scale-independent degeneracy checks.
+- DDS inspection now estimates legacy and DX10 3D volume payloads with depth-aware mip calculations, and validates DX10 3D array constraints.
+- CC4 inspection safely handles maximum-width unsigned 64-bit payload offsets.
+- Windows .NET 10 CI: WPF Release build passed; 218 regression checks passed, 0 failed (run 48628653746).
