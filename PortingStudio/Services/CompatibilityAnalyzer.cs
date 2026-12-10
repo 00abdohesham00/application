@@ -636,6 +636,7 @@ public sealed class CompatibilityAnalyzer
                 report.TotalDuplicatePositions += quality.DuplicatePositionCount;
                 report.TotalDegenerateTriangles += quality.DegenerateTriangleCount;
                 report.TotalInconsistentWindingEdges += quality.InconsistentWindingEdgeCount;
+                report.TotalNonManifoldEdges += quality.NonManifoldEdgeCount;
 
                 report.TotalVertices += r.VertexCount;
                 report.TotalFaces += r.FaceCount;
@@ -669,6 +670,7 @@ public sealed class CompatibilityAnalyzer
                     DuplicatePositionCount = quality.DuplicatePositionCount,
                     DegenerateTriangleCount = quality.DegenerateTriangleCount,
                     InconsistentWindingEdgeCount = quality.InconsistentWindingEdgeCount,
+                    NonManifoldEdgeCount = quality.NonManifoldEdgeCount,
                     MissingUvReferences = r.MissingUvReferenceCount,
                     InvalidUvReferences = r.InvalidUvReferenceCount,
                     MissingNormalReferences = r.MissingNormalReferenceCount,
@@ -787,6 +789,17 @@ public sealed class CompatibilityAnalyzer
                         item.Record.RelativePath,
                         $"{quality.InconsistentWindingEdgeCount:N0} shared edge(s) are traversed in the same direction by exactly two adjacent faces. This can indicate flipped face winding.",
                         "Inspect adjacent faces and recalculate or correct normals/winding in a modelling tool. Open boundaries and edges shared by more than two faces are not counted by this check.");
+                }
+
+                if (quality.NonManifoldEdgeCount > 0)
+                {
+                    Add(
+                        report,
+                        "Warning",
+                        "Non-manifold mesh edges",
+                        item.Record.RelativePath,
+                        $"{quality.NonManifoldEdgeCount:N0} edge(s) are shared by more than two polygon faces. This can cause ambiguous surface topology in downstream mesh processing.",
+                        "Inspect the affected edges in a modelling tool and repair unintended face overlaps or internal geometry. Confirm intentional intersections before changing the mesh.");
                 }
 
                 if (r.TriangleCount > profile.RecommendedMaxTrianglesPerModel)
