@@ -256,12 +256,24 @@ public sealed class TtGamesDatHeaderInspector
         new(source, "Unknown/unverified", separate, 0, offset, 0, 0, 0, 0,
             "No supported structure was established. " + reason, new[] { reason });
 
-    private static void RejectReparse(string path)
+    private static void RejectReparse(string path) =>
+        FileSystemPathSafety.RejectReparsePoints(path, "DAT/HDR metadata source");
+
+    private static uint U32LE(ReadOnlySpan<byte> data, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
+    private static uint U32BE(byte[] data, int offset) =>
+        BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, 4));
+}
+
+
+internal static class FileSystemPathSafety
+{
+    public static void RejectReparsePoints(string path, string description)
     {
         string fullPath = Path.GetFullPath(path);
         string? root = Path.GetPathRoot(fullPath);
         if (string.IsNullOrEmpty(root))
-            throw new InvalidDataException("DAT/HDR metadata source has no verifiable filesystem root.");
+            throw new InvalidDataException($"{description} has no verifiable filesystem root.");
 
         string current = root;
         foreach (string segment in fullPath[root.Length..].Split(
@@ -276,16 +288,11 @@ public sealed class TtGamesDatHeaderInspector
             try { attributes = File.GetAttributes(current); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
-                throw new InvalidDataException("DAT/HDR metadata source path could not be verified safely.", ex);
+                throw new InvalidDataException($"{description} path could not be verified safely.", ex);
             }
 
             if ((attributes & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("DAT/HDR metadata source or one of its parent directories is a symbolic link or reparse point.");
+                throw new InvalidDataException($"{description} or one of its parent directories is a symbolic link or reparse point.");
         }
     }
-
-    private static uint U32LE(ReadOnlySpan<byte> data, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
-    private static uint U32BE(byte[] data, int offset) =>
-        BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(offset, 4));
 }
