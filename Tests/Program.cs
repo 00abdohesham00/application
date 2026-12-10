@@ -33,7 +33,7 @@ try
     string ppm = Path.Combine(project, "Textures", "tiny.ppm");
     File.WriteAllText(ppm, "P3\n2 2\n255\n255 0 0  0 255 0\n0 0 255  255 255 255\n");
     string mtl = Path.Combine(project, "Models", "tiny.mtl");
-    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nNi 1.45\nTf 0.1 0.2 0.3\nsharpness 60\nmap_Kd ../Textures/tiny.ppm\n");
+    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nNi 1.45\nTf 0.1 0.2 0.3\nsharpness 60\nPr 0.35\nPm 0.8\nmap_Kd ../Textures/tiny.ppm\nmap_Pr ../Textures/tiny.ppm\n");
     string traversalProject = Path.Combine(temp, "TraversalProject");
     Directory.CreateDirectory(Path.Combine(traversalProject, "Models"));
     string traversalMtl = Path.Combine(traversalProject, "Models", "traversal.mtl");
@@ -1103,7 +1103,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
     Check("MTL conversion preserves optical density, transmission filter and sharpness", materialJson.Contains("\"OpticalDensity\": 1.45") && materialJson.Contains("\"TransmissionFilter\"") && materialJson.Contains("\"Sharpness\": 60"));
-    Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm") && materialJson.Contains("\"Exists\": true"));
+    Check("MTL conversion preserves PBR roughness and metallic values", materialJson.Contains("\"Roughness\": 0.35") && materialJson.Contains("\"Metallic\": 0.8"));
+    Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 2 && materialJson.Contains("\"Property\": \"map_Pr\"") && materialJson.Contains("../Textures/tiny.ppm") && materialJson.Contains("\"Exists\": true"));
     string outsideTexture = Path.Combine(temp, "outside-project.ppm");
     File.WriteAllText(outsideTexture, "outside");
     string escapingMtl = Path.Combine(project, "Models", "escaping.mtl");
