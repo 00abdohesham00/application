@@ -60,3 +60,9 @@ The desktop workflow uses the source coordinate system (no scale or axis flips),
 The topology analyzer consumes the same validated, ear-clipped triangles as the OBJ importer, while retaining source vertices that are not referenced by valid faces. It reports boundary edges, non-manifold edges, duplicate faces, isolated vertices, and zero-length edges. It also inspects original face boundaries so degenerate faces rejected by the render importer can still contribute useful diagnostics.
 
 OBJ face indices are resolved at the face declaration point, including negative relative indices. Position matching and edge-length checks retain double precision so large world-space offsets do not collapse distinct nearby vertices during analysis. Faces with invalid references are excluded rather than being allowed to corrupt topology counts.
+
+## OBJ mesh repair and optimization
+
+The repair pipeline writes to a separate OBJ output and refuses to overwrite the source or an existing destination. It can merge nearby duplicate positions, remove degenerate triangles and unused vertices, triangulate validated concave polygons with ear clipping, and make winding locally consistent across manifold triangle adjacency. Invalid or self-intersecting faces are retained as explanatory comments instead of being emitted as geometry.
+
+Repair geometry and tolerance calculations use double-precision coordinates. Optional vertex-cluster simplification is approximate and can affect silhouettes, thin features, and UV seams; inspect simplified output before using it. Local winding consistency does not guarantee outward-facing normals for open or non-manifold surfaces. The current repair pipeline does not rebase/copy MTL or texture dependencies when writing to a different directory; use the prepared-package workflow for dependency-aware output.
