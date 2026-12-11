@@ -232,7 +232,8 @@ try
         "// RWTexture2D is only a comment and must not trigger a feature warning\n" +
         "float4 PSMain() : COLOR0 { return float4(1, 0, 0, 1); }\n");
     File.WriteAllText(Path.Combine(project, "compute.hlsl"),
-        "#pragma target 5.0\nTexture2DArray<float4> Input;\nRWTexture2D<float4> Output;\n" +
+        "#pragma target 5.0\nTexture2D<float4> Input;\nSamplerState LinearSampler;\n" +
+        "Texture2DArray<float4> ArrayInput;\nRWTexture2D<float4> Output;\n" +
         "[numthreads(8,8,1)] void CSMain(uint3 id : SV_DispatchThreadID) { }\n");
     File.WriteAllText(Path.Combine(project, "broken-shader.hlsl"),
         "float4 main() { return float4(1, 0, 0, 1);\n");
@@ -260,6 +261,7 @@ try
     byte[] excessivePfsInodeBlocks = (byte[])pfsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(excessivePfsInodeBlocks.AsSpan(0x40, 8), 2);
     File.WriteAllBytes(Path.Combine(project, "excessive-inode-blocks.pfs"), excessivePfsInodeBlocks);
+    File.WriteAllBytes(Path.Combine(project, "truncated-filesystem.pfs"), pfsFixture[..2048]);
 
     string pkgPath = Path.Combine(project, "game.pkg");
     byte[] pkgFixture = new byte[0x1060];
@@ -768,6 +770,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "excessive-inode-blocks.pfs" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("data-block or inode-block count exceeds", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PFS images shorter than their declared block span",
+        consoleReport.Assets.Any(a => a.Asset == "truncated-filesystem.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("declares 4,096 filesystem bytes", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects PSARC TOC and block-size table bounds",
         consoleReport.Assets.Any(a => a.Asset == "game.psarc" &&
             a.StructuralStatus == "Header and table inspected" &&
@@ -868,6 +874,8 @@ try
         consoleReport.Assets.Any(a => a.Asset == "compute.hlsl" &&
             a.StructuralStatus == "Needs preparation" &&
             a.Notes.Any(n => n.Contains("pragma target 5.0 exceeds shader model 3", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("Texture2D", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("SamplerState", StringComparison.OrdinalIgnoreCase)) &&
             a.Notes.Any(n => n.Contains("RWTexture", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects unbalanced shader source delimiters",
         consoleReport.Assets.Any(a => a.Asset == "broken-shader.hlsl" &&
