@@ -126,3 +126,6 @@ The first Windows .NET 10 workflow run successfully checked out the branch, inst
 - Regression execution: **107 passed, 0 failed**.
 - The portable relative-path normalization resolved the two TGA compatibility assertions that failed in the previous run.
 - Source contains 111 `Check(...)` call sites; 107 were exercised in this run's configured execution path.
+
+- A: Added a reversed concave OBJ fixture and checks every emitted triangle retains clockwise winding, complementing the existing counter-clockwise concave fixture.
+- Regression source now contains **112 Check(...) calls**; Windows CI re-run pending.
