@@ -327,3 +327,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/Xbox360Texture3DTiling.cs` — fix bank/pipe bitwise arithmetic to use consistent integer widths.
 - Modified `Tests/Program.cs` — correct the 2D truncation fixture to provide less data than the logical surface actually references.
+
+- Modified `PortingStudio/Services/Xbox360Texture3DTiling.cs` — bound 3D width/height coordinates to 2048 blocks and depth to 1024 as a conservative safety limit.
+- Modified `RESEARCH-NOTES-A-D.md` — clarify the 3D coordinate limit is a safety cap, not format-specific validation.
