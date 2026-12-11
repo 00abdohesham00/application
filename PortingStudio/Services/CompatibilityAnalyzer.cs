@@ -1304,6 +1304,19 @@ public sealed class CompatibilityAnalyzer
             ulong sectionEnd = checked(sectionOffset + (ulong)sectionEntrySize * sectionCount);
             if (sectionEnd > (ulong)stream.Length)
                 throw new InvalidDataException("ELF section-header table extends beyond the file.");
+
+            if (sectionStringIndex != 0)
+            {
+                long stringSectionHeader = checked((long)sectionOffset + (long)sectionStringIndex * sectionEntrySize);
+                Span<byte> sectionTypeBytes = stackalloc byte[4];
+                stream.Position = stringSectionHeader + 4;
+                stream.ReadExactly(sectionTypeBytes);
+                uint stringSectionType = littleEndian
+                    ? BinaryPrimitives.ReadUInt32LittleEndian(sectionTypeBytes)
+                    : BinaryPrimitives.ReadUInt32BigEndian(sectionTypeBytes);
+                if (stringSectionType != 3)
+                    throw new InvalidDataException("ELF section-name string-table index does not reference an SHT_STRTAB section.");
+            }
         }
 
         return
