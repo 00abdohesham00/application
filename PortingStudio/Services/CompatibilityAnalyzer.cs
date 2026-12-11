@@ -42,7 +42,7 @@ public sealed class CompatibilityAnalyzer
     {
         ".obj", ".mtl", ".ppm", ".txt", ".json", ".xml", ".ini", ".cfg",
         ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".tga", ".dds",
-        ".fbx", ".gltf", ".glb", ".wav", ".ogg", ".mp3",
+        ".fbx", ".gltf", ".glb", ".hlsl", ".glsl", ".cg", ".fx", ".shader", ".wav", ".ogg", ".mp3",
         ".zip", ".pak", ".xex", ".self", ".sprx", ".pkg", ".psarc", ".pfs", ".sdat", ".sfo", ".prx", ".elf"
     };
 
@@ -233,6 +233,7 @@ public sealed class CompatibilityAnalyzer
         AnalyzeModels(root, safeFiles, report, profile, cancellationToken);
         AnalyzeTextures(root, safeFiles, report, profile, cancellationToken);
         AnalyzeMaterials(root, safeFiles, report, profile, cancellationToken);
+        AnalyzeShaders(safeFiles, report, cancellationToken);
 
         foreach (var item in safeFiles.Where(x =>
                      report.Assets.All(a => !a.Asset.Equals(x.Record.RelativePath, StringComparison.OrdinalIgnoreCase)) &&
@@ -2273,6 +2274,238 @@ public sealed class CompatibilityAnalyzer
         }
 
         return (width, height, bitsPerPixel);
+    }
+
+    private static void AnalyzeShaders(
+        List<(FileRecord Record, string FullPath)> files,
+        CompatibilityReport report,
+        CancellationToken cancellationToken)
+    {
+        foreach (var item in files.Where(x => x.Record.Category == "Shader"))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var info = new FileInfo(item.FullPath);
+                if (info.Length <= 0 || info.Length > 16L * 1024 * 1024)
+                    throw new InvalidDataException("Shader source must be between 1 byte and 16 MB.");
+
+                string source = new UTF8Encoding(false, true).GetString(File.ReadAllBytes(item.FullPath));
+                string sanitized = StripShaderCommentsAndStrings(source, out bool terminated);
+                if (!terminated)
+                    throw new InvalidDataException("Shader source contains an unterminated block comment or string literal.");
+
+                var delimiters = new Stack<char>();
+                foreach (char value in sanitized)
+                {
+                    if (value is '{' or '(' or '[')
+                        delimiters.Push(value);
+                    else if (value is '}' or ')' or ']')
+                    {
+                        if (delimiters.Count == 0)
+                            throw new InvalidDataException("Shader source contains an unmatched closing delimiter.");
+                        char opening = delimiters.Pop();
+                        if ((opening, value) is not (('{', '}') or ('(', ')') or ('[', ']')))
+                            throw new InvalidDataException("Shader source contains mismatched delimiters.");
+                    }
+                }
+                if (delimiters.Count > 0)
+                    throw new InvalidDataException("Shader source contains an unclosed brace, parenthesis or bracket.");
+
+                var notes = new List<string>();
+                string extension = item.Record.Extension;
+                bool translatableSource = extension.Equals(".hlsl", StringComparison.OrdinalIgnoreCase) ||
+                    extension.Equals(".fx", StringComparison.OrdinalIgnoreCase);
+                if (!translatableSource)
+                    notes.Add($"'{extension}' source requires a translation or engine-specific import step before Xbox 360 shader compilation.");
+
+                var profiles = Regex.Matches(
+                    sanitized,
+                    @"\b(?:vs|ps|gs|hs|ds|cs)_[0-9]_[0-9]\b",
+                    RegexOptions.IgnoreCase)
+                    .Select(match => match.Value)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var highProfiles = profiles.Where(profile =>
+                {
+                    Match match = Regex.Match(profile, @"_([0-9])_([0-9])$");
+                    return match.Success && int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) > 3;
+                }).ToList();
+
+                if (profiles.Count > 0)
+                    notes.Add("Declared shader profiles: " + string.Join(", ", profiles) + ".");
+                if (highProfiles.Count > 0)
+                    notes.Add("Shader profiles above the Xbox 360-era shader model 3 target require redesign or a compatible lower-profile implementation: " +
+                        string.Join(", ", highProfiles) + ".");
+
+                string[] unsupportedTokens =
+                [
+                    "Texture2DArray", "TextureCubeArray", "RWTexture", "RWBuffer",
+                    "StructuredBuffer", "ByteAddressBuffer", "AppendStructuredBuffer",
+                    "ConsumeStructuredBuffer", "groupshared", "numthreads",
+                    "SV_DispatchThreadID", "SV_GroupThreadID", "SV_GroupID",
+                    "Interlocked", "WaveActive", "WavePrefix", "HullShader",
+                    "DomainShader", "tessellation"
+                ];
+                var detectedFeatures = unsupportedTokens.Where(token =>
+                    Regex.IsMatch(sanitized, $@"\b{Regex.Escape(token)}\w*\b", RegexOptions.IgnoreCase))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                if (detectedFeatures.Count > 0)
+                    notes.Add("Potentially unsupported modern GPU features detected: " +
+                        string.Join(", ", detectedFeatures) + ".");
+
+                Match targetProfile = Regex.Match(
+                    sanitized,
+                    @"#\s*pragma\s+target\s+(\d+)\.(\d+)",
+                    RegexOptions.IgnoreCase);
+                if (targetProfile.Success && int.TryParse(targetProfile.Groups[1].Value, out int targetMajor) &&
+                    targetMajor > 3)
+                    notes.Add($"Shader pragma target {targetProfile.Groups[1].Value}.{targetProfile.Groups[2].Value} exceeds shader model 3.");
+
+                if (Regex.IsMatch(sanitized, @"#\s*version\s+\d+", RegexOptions.IgnoreCase))
+                    notes.Add("GLSL version directive detected; GLSL source is not directly compilable by the Xbox 360 shader toolchain.");
+
+                notes.Add("Static source inspection only: no HLSL compiler, Xbox 360 shader bytecode generation, instruction-count validation or runtime shader test was performed.");
+
+                bool needsPreparation = !translatableSource || highProfiles.Count > 0 ||
+                    detectedFeatures.Count > 0 || targetProfile.Success &&
+                    int.TryParse(targetProfile.Groups[1].Value, out int targetLevel) && targetLevel > 3;
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "Shader source",
+                    StructuralStatus = needsPreparation ? "Needs preparation" : "Source inspected",
+                    PlatformStatus = "Uncompiled; Xbox 360 compatibility unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes = notes
+                });
+
+                if (highProfiles.Count > 0 || detectedFeatures.Count > 0 || !translatableSource)
+                    Add(report, "Warning", "Shader requires compatibility work", item.Record.RelativePath,
+                        string.Join(" ", notes.Where(note =>
+                            note.Contains("requires", StringComparison.OrdinalIgnoreCase) ||
+                            note.Contains("above", StringComparison.OrdinalIgnoreCase) ||
+                            note.Contains("Potentially unsupported", StringComparison.OrdinalIgnoreCase) ||
+                            note.Contains("GLSL", StringComparison.OrdinalIgnoreCase))),
+                        "Rewrite unsupported features and target an Xbox 360-compatible shader profile, then compile with the appropriate platform toolchain.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                InvalidDataException or DecoderFallbackException or ArgumentException or RegexMatchTimeoutException)
+            {
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "Shader source",
+                    StructuralStatus = "Invalid or unreadable",
+                    PlatformStatus = "Unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes = [ex.Message]
+                });
+                Add(report, "Warning", "Shader source inspection failed", item.Record.RelativePath,
+                    ex.Message, "Check source encoding and syntax before attempting shader conversion.");
+            }
+        }
+    }
+
+    private static string StripShaderCommentsAndStrings(string source, out bool terminated)
+    {
+        var result = new StringBuilder(source.Length);
+        bool lineComment = false;
+        bool blockComment = false;
+        bool stringLiteral = false;
+        bool characterLiteral = false;
+        bool escaped = false;
+        terminated = true;
+
+        for (int i = 0; i < source.Length; i++)
+        {
+            char current = source[i];
+            char next = i + 1 < source.Length ? source[i + 1] : '\0';
+
+            if (lineComment)
+            {
+                if (current == '\n')
+                {
+                    lineComment = false;
+                    result.Append('\n');
+                }
+                else
+                    result.Append(' ');
+                continue;
+            }
+
+            if (blockComment)
+            {
+                if (current == '*' && next == '/')
+                {
+                    result.Append("  ");
+                    i++;
+                    blockComment = false;
+                }
+                else
+                    result.Append(current == '\n' ? '\n' : ' ');
+                continue;
+            }
+
+            if (stringLiteral || characterLiteral)
+            {
+                if (escaped)
+                {
+                    escaped = false;
+                    result.Append(current == '\n' ? '\n' : ' ');
+                    continue;
+                }
+                if (current == '\\')
+                {
+                    escaped = true;
+                    result.Append(' ');
+                    continue;
+                }
+                if ((stringLiteral && current == '"') || (characterLiteral && current == '\''))
+                {
+                    stringLiteral = false;
+                    characterLiteral = false;
+                    result.Append(' ');
+                    continue;
+                }
+                if (current == '\n')
+                    terminated = false;
+                result.Append(current == '\n' ? '\n' : ' ');
+                continue;
+            }
+
+            if (current == '/' && next == '/')
+            {
+                lineComment = true;
+                result.Append("  ");
+                i++;
+            }
+            else if (current == '/' && next == '*')
+            {
+                blockComment = true;
+                result.Append("  ");
+                i++;
+            }
+            else if (current == '"')
+            {
+                stringLiteral = true;
+                result.Append(' ');
+            }
+            else if (current == '\'')
+            {
+                characterLiteral = true;
+                result.Append(' ');
+            }
+            else
+                result.Append(current);
+        }
+
+        if (blockComment || stringLiteral || characterLiteral)
+            terminated = false;
+        return result.ToString();
     }
 
     private static void AnalyzeMaterials(
