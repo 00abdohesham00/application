@@ -226,7 +226,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         }
         else
         {
-            int indexBits = vertices <= ushort.MaxValue + 1 ? 16 : 32;
+            int indexBits = Xbox360ResourcePlanner.RecommendIndexElementBits((int)vertices, (int)vertices - 1);
             Xbox360ResourcePlanner.GeometryBufferEstimate estimate =
                 Xbox360ResourcePlanner.EstimateGeometryBuffers(
                     (int)vertices, vertexStrideBytes: 32, indexCount: (int)indices,
