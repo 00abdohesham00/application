@@ -759,7 +759,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !unsafeTextures[0].TryGetProperty("ResolvedPath", out _));
     Check("MTL conversion refuses absolute external texture paths",
         !unsafeTextures[1].TryGetProperty("ResolvedPath", out _) &&
-        unsafeResult.Warnings.Count(w => w.Contains("outside the MTL directory", StringComparison.OrdinalIgnoreCase)) == 2);
+        unsafeResult.Warnings.Count(w => w.Contains("outside the project asset root", StringComparison.OrdinalIgnoreCase)) == 2);
 
     string pbrObj = Path.Combine(project, "Models", "pbr.obj");
     File.WriteAllText(pbrObj,
