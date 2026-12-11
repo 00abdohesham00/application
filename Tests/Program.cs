@@ -815,7 +815,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
     string mapOptionsMtl = Path.Combine(project, "Models", "map-options.mtl");
     File.WriteAllText(mapOptionsMtl,
-        "newmtl MapOptions\\nmap_Kd -clamp on -bm 0.2 \"../Textures/tiny.ppm\"\\n");
+        "newmtl MapOptions\nmap_Kd -clamp on -bm 0.2 \"../Textures/tiny.ppm\"\n");
     string mapOptionsJson = Path.Combine(temp, "MaterialExport", "map-options.material.json");
     new MtlMaterialConversionService().Convert(mapOptionsMtl, mapOptionsJson, project);
     using JsonDocument mapOptionsDocument = JsonDocument.Parse(File.ReadAllText(mapOptionsJson));
