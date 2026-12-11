@@ -1604,6 +1604,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         nonManifoldRepair.NonManifoldEdgeCount == 1 &&
         nonManifoldRepair.Warnings.Any(w => w.Contains("non-manifold edges", StringComparison.OrdinalIgnoreCase)));
 
+    string duplicateFaceSource = Path.Combine(temp, "MeshRepair", "duplicate-faces.obj");
+    File.WriteAllText(duplicateFaceSource,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 2 3\n");
+    string duplicateFaceOutput = Path.Combine(temp, "MeshRepair", "duplicate-faces-fixed.obj");
+    MeshRepairResult duplicateFaceRepair = new MeshRepairOptimizationService().Repair(
+        duplicateFaceSource, duplicateFaceOutput, new MeshRepairOptions());
+    Check("Mesh repair reports duplicate overlapping triangles",
+        duplicateFaceRepair.DuplicateFaceCount == 1 &&
+        duplicateFaceRepair.Warnings.Any(w => w.Contains("duplicate triangles", StringComparison.OrdinalIgnoreCase)));
+
     string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
     MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
     Check("Configurable vertex-cluster simplification runs and reports reduction", simplified.OutputVertices <= repairResult.OutputVertices && simplified.Warnings.Any(w => w.Contains("approximate", StringComparison.OrdinalIgnoreCase)));
