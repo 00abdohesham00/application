@@ -106,3 +106,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Regression source now contains 115 assertion calls.
 
 - C: Added project-root containment for MTL texture dependency resolution and regression coverage for parent-directory traversal and absolute external paths.
+
+
+## ELF entry-point validation
+
+- Standard ELF ET_EXEC and ET_DYN files with a non-zero entry point are now checked to ensure the address lies inside an executable PT_LOAD segment.
+- Added positive and negative synthetic regression fixtures for a valid executable mapping and an entry point outside all executable load ranges.
+- The regression source contains 240 `Check(...)` call sites; this is a source inventory, not an executed pass count. Windows/.NET 10 build and regression execution remain deferred until the implementation pass is complete.
