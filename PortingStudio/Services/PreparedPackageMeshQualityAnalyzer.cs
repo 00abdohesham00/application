@@ -113,7 +113,9 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 document.TriangleCount != item.Triangles)
                 throw new InvalidDataException($"Mesh quality input no longer matches conversion metadata: {item.OutputRelativePath}");
 
-            var submeshDetails = document.Submeshes.Select(AnalyzeSubmesh).ToArray();
+            var submeshDetails = document.Submeshes
+                .Select(submesh => AnalyzeSubmesh(submesh, cancellationToken))
+                .ToArray();
             var warnings = new List<string>();
             int degenerate = submeshDetails.Sum(value => value.DegenerateTriangles);
             int repeated = submeshDetails.Sum(value => value.RepeatedIndexTriangles);
@@ -183,7 +185,9 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         return new PreparedPackageMeshQualityResult(outputPath, report);
     }
 
-    private static MeshSubmeshQuality AnalyzeSubmesh(IndexedMeshSubmesh submesh)
+    private static MeshSubmeshQuality AnalyzeSubmesh(
+        IndexedMeshSubmesh submesh,
+        CancellationToken cancellationToken)
     {
         if (submesh.Vertices.Count == 0)
             throw new InvalidDataException("Mesh quality input contains an empty submesh.");
@@ -229,6 +233,9 @@ public sealed class PreparedPackageMeshQualityAnalyzer
 
         for (int i = 0; i < submesh.Indices.Count; i += 3)
         {
+            if ((i & 0xFFFF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             ushort ia = submesh.Indices[i], ib = submesh.Indices[i + 1], ic = submesh.Indices[i + 2];
             TrackVertex(ia);
             TrackVertex(ib);
