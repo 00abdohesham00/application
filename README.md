@@ -71,7 +71,7 @@ The runner reports each assertion and a final `RESULT: ... passed, ... failed` l
 - Configurable Xbox 360-oriented limits are conservative project-planning heuristics, not undocumented official hardware limits.
 - Structural validation does not prove Xbox 360 compatibility.
 - No PS4 executable decompilation, DRM/encryption bypass, shader compiler, console SDK packaging, XEX generation, or target hardware/runtime verification is provided.
-- OBJ preparation ear-clips planar concave polygons and rejects projected self-intersections before clipping. It skips self-intersecting polygons rather than emitting invalid triangles. Other unsupported, non-planar or degenerate polygons may use a warned fan fallback; visually inspect fallback faces.
+- OBJ preparation ear-clips planar concave polygons and rejects projected self-intersections before clipping. It skips self-intersecting and degenerate polygons rather than emitting invalid triangles. Other unsupported, non-planar or degenerate polygons may use a warned fan fallback; visually inspect fallback faces.
 - Mesh repair writes a separate OBJ. Its MTL/texture references remain relative to the original layout; use the existing OBJ preparation pipeline to copy dependencies into a prepared package and verify the resulting relative paths. The repair window explicitly warns about this limitation.
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
 
