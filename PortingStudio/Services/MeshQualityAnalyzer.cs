@@ -204,7 +204,7 @@ public sealed class MeshQualityAnalyzer
                     Vector3 b = vertices[face[1]]!.Value;
                     Vector3 c = vertices[face[2]]!.Value;
                     double areaSquared = CalculateAreaSquared(a, b, c);
-                    if (!float.IsFinite(areaSquared) ||
+                    if (!double.IsFinite(areaSquared) ||
                         areaSquared <= DegenerateAreaSquaredThreshold)
                     {
                         degenerateTriangles++;
@@ -229,7 +229,7 @@ public sealed class MeshQualityAnalyzer
 
                 double areaSquared = CalculateAreaSquared(a, b, c);
 
-                if (!float.IsFinite(areaSquared) ||
+                if (!double.IsFinite(areaSquared) ||
                     areaSquared <= DegenerateAreaSquaredThreshold)
                 {
                     degenerateTriangles++;
