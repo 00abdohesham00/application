@@ -813,9 +813,9 @@ public sealed class CompatibilityAnalyzer
         ulong contentSize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(56, 8));
         string contentId = Encoding.ASCII.GetString(header, 0x40, 0x24).TrimEnd('\0', ' ');
 
-        if (entryCount > maximumEntries || fileCount > maximumEntries)
-            throw new InvalidDataException("PS4 PKG file or entry count exceeds the 1,000,000-entry inspection limit.");
-        if (duplicateEntryCount != 0 && duplicateEntryCount != entryCount)
+        if (entryCount > ushort.MaxValue || fileCount > maximumEntries || fileCount > entryCount)
+            throw new InvalidDataException("PS4 PKG file or entry count is outside the supported header range.");
+        if (duplicateEntryCount != entryCount)
             throw new InvalidDataException("PS4 PKG duplicate entry-count fields disagree.");
 
         ulong totalEntryPayloadBytes = 0;
