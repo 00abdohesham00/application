@@ -113,3 +113,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Standard ELF ET_EXEC and ET_DYN files with a non-zero entry point are now checked to ensure the address lies inside an executable PT_LOAD segment.
 - Added positive and negative synthetic regression fixtures for a valid executable mapping and an entry point outside all executable load ranges.
 - The regression source contains 240 `Check(...)` call sites; this is a source inventory, not an executed pass count. Windows/.NET 10 build and regression execution remain deferred until the implementation pass is complete.
+
+
+## MTL fixture and Xbox 360 index planning follow-up
+
+- Corrected the malformed MTL regression fixture escaping after Windows CI identified compile errors in the test source.
+- Added a resource-planner helper that recommends 16-bit indices through vertex index 65,535 and 32-bit indices above that boundary, with range validation.
+- Added three regression assertions for the index-width boundary and invalid references.
+- ELF compatibility output now includes the parsed entry-point address and executable PT_LOAD mapping status.
+- Static regression source inventory: 243 `Check(...)` call sites. This is not an executed test count.
