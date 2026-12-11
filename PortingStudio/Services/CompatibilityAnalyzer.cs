@@ -652,6 +652,10 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("PFS clean and read-only fields must each be 0 or 1.");
         if (blockCount == 0)
             throw new InvalidDataException("PFS declared filesystem block count is zero.");
+        ulong declaredFilesystemBytes = checked(blockCount * blockSize);
+        if (declaredFilesystemBytes > (ulong)stream.Length)
+            throw new InvalidDataException(
+                $"PFS declares {declaredFilesystemBytes:N0} filesystem bytes but the file contains only {stream.Length:N0} bytes.");
         if (dataBlockCount > blockCount || inodeBlockCount > blockCount)
             throw new InvalidDataException("PFS data-block or inode-block count exceeds the declared filesystem block count.");
         if (inodeCount == 0 || inodeBlockCount == 0 || superRootInode >= inodeCount)
@@ -662,6 +666,7 @@ public sealed class CompatibilityAnalyzer
             $"PFS version {version}; block size {blockSize}; backup headers: {backupCount}; clean: {(clean == 1 ? "yes" : "no")}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
             $"Mode 0x{mode:X4}: signature bit {((mode & 1) != 0 ? "set" : "clear")}; inode width {((mode & 2) != 0 ? "64-bit" : "32-bit")}; encrypted: {(mode & 4) != 0}; case-insensitive: {(mode & 8) != 0}.",
             $"Filesystem blocks: {blockCount}; inodes: {inodeCount}; inode blocks: {inodeBlockCount}; data blocks: {dataBlockCount}; super-root inode: {superRootInode}.",
+            $"Declared filesystem span: {declaredFilesystemBytes:N0} bytes; physical file length: {stream.Length:N0} bytes.",
             "PFS superblock fields and basic metadata consistency were inspected; filesystem traversal, per-block signatures, encryption and embedded PFSC decompression were not performed."
         ];
     }
