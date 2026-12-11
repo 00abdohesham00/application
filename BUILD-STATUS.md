@@ -177,3 +177,12 @@ The following implementation work has been added after the last recorded Windows
 - D: Standard ELF ET_EXEC/ET_DYN inspection now verifies that a non-zero `e_entry` address falls inside an executable PT_LOAD segment. The check uses the class- and endian-correct program-header flags field and the already validated virtual-memory range.
 - Added one positive fixture and one malformed entry-point fixture. The regression source now contains 240 `Check(...)` call sites.
 - This is a source-level assertion count only. No build or test result is claimed for this revision; final Windows .NET 10 verification remains deferred until the implementation pass is complete.
+
+
+## Latest CI correction and implementation update — 11 December 2026
+
+- The Windows CI run for commit `091230b` built the WPF application successfully but failed while compiling `Tests/Program.cs`: the malformed MTL fixture had over-escaped quotes/newlines. Corrected the C# string literal in commit `079e912`.
+- Added the Xbox 360 planner's conventional index-width recommendation and boundary/range regression source in commits `7eef538` and `5f37ad0`.
+- ELF inspection output now reports the entry-point address and executable PT_LOAD mapping.
+- Current static regression inventory: **243 `Check(...)` call sites**. This is source count only; the tests have not yet been confirmed passing.
+- Latest CI run for `5f37ad0` is queued/in progress. The earlier WPF build passed, but the regression build must complete before any test success is claimed.
