@@ -826,6 +826,12 @@ public sealed class CompatibilityAnalyzer
                      payloadSize > (ulong)stream.Length - payloadOffset))
                     throw new InvalidDataException($"PS4 PKG file-table entry {index} has a payload range outside the package.");
 
+                if (payloadSize > 0 && bodySize > 0 &&
+                    ((ulong)payloadOffset < bodyOffset ||
+                     (ulong)payloadOffset > bodyOffset + bodySize ||
+                     payloadSize > bodyOffset + bodySize - payloadOffset))
+                    throw new InvalidDataException($"PS4 PKG file-table entry {index} payload is outside the declared package body range.");
+
                 totalEntryPayloadBytes = checked(totalEntryPayloadBytes + payloadSize);
                 if (entryId == 0x1000) paramSfoEntries++;
                 if (entryId == 0x0200) filenameTableEntries++;
