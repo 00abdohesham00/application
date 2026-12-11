@@ -71,6 +71,7 @@ public sealed class MeshRepairOptimizationService
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         if (!File.Exists(sourcePath)) throw new FileNotFoundException("OBJ source was not found.", sourcePath);
+        FileSystemPathSafety.RejectReparsePoints(sourcePath, "Mesh repair source");
         if (!Path.GetExtension(sourcePath).Equals(".obj", StringComparison.OrdinalIgnoreCase)) throw new NotSupportedException("Only OBJ mesh repair is supported.");
         if (options.DuplicateTolerance is double requestedTolerance && (requestedTolerance < 0 || !double.IsFinite(requestedTolerance))) throw new ArgumentOutOfRangeException(nameof(options.DuplicateTolerance));
         if (options.QualityPercent is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(options.QualityPercent));
@@ -80,9 +81,10 @@ public sealed class MeshRepairOptimizationService
             throw new InvalidDataException($"The OBJ exceeds the repair file-size safety limit of {MaxObjFileSize / (1024 * 1024)} MiB.");
         if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase)) throw new IOException("Output must not overwrite the source OBJ.");
         if (File.Exists(output)) throw new IOException($"Output already exists: {output}");
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         string outputDirectory = Path.GetDirectoryName(output)!;
-        if (HasReparsePointInPath(outputDirectory)) throw new InvalidOperationException("Output path cannot contain symbolic links or reparse points.");
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Mesh repair output path");
+        Directory.CreateDirectory(outputDirectory);
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Mesh repair output directory");
 
         var lines = new List<string>();
         foreach (string line in File.ReadLines(source))
