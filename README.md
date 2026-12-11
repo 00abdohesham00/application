@@ -85,3 +85,5 @@ MTL conversion also preserves common PBR extension values (`Pr` roughness and `P
 
 
 Directory scan results now normalize relative asset paths to forward slashes on every operating system, so report references and compatibility checks remain stable between Windows and Unix-like hosts.
+
+TGA regression coverage also exercises 24-bit bottom-right-origin pixel reordering, in addition to 32-bit alpha and grayscale decoding.
