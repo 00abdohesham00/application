@@ -68,3 +68,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a concave five-corner OBJ regression fixture.
 - C: Tightened MTL color-vector parsing so malformed numeric components are rejected and warned about rather than silently converted to zero. Also corrected the scalar parser implementation.
 - Regression source now contains **91 `Check(...)` assertion calls**; execution remains pending.
+
+
+## A–D continuation — 11 December 2026
+
+- A: Self-intersecting OBJ polygons are skipped and preserved as comments rather than emitted as fan-triangulated geometry. Added regression coverage for preserving UV/normal face-corner references through concave ear clipping.
+- B: Added strict TGA descriptor checks for interleaving and alpha-bit metadata; compatibility reports now inspect supported uncompressed TGA header and payload bounds.
+- D: Added PS4-oriented inventory classification for PKG, PSARC, PFS and SDAT containers and bounded PARAM.SFO structural validation with selected metadata extraction (TITLE, TITLE_ID, CATEGORY and version fields). No proprietary container extraction or decryption is claimed.
+- Regression source contains 105 assertion calls; this is not an execution result.
