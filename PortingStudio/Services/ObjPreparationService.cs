@@ -587,7 +587,47 @@ public sealed class ObjPreparationService
         if (Math.Abs(area2) <= epsilon) { rejectFace = true; return false; }
         double orientation = Math.Sign(area2);
 
+        // Drop strictly intermediate collinear corners before clipping. They
+        // do not change the polygon boundary and otherwise can block every
+        // valid ear because the point-in-triangle test is intentionally inclusive.
         var remaining = Enumerable.Range(0, corners.Length).ToList();
+        bool removedCollinear;
+        do
+        {
+            removedCollinear = false;
+            if (remaining.Count <= 3)
+                break;
+
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                int previous = remaining[(i - 1 + remaining.Count) % remaining.Count];
+                int current = remaining[i];
+                int next = remaining[(i + 1) % remaining.Count];
+                var a = projected[previous];
+                var b = projected[current];
+                var c = projected[next];
+
+                double abX = b.X - a.X, abY = b.Y - a.Y;
+                double bcX = c.X - b.X, bcY = c.Y - b.Y;
+                double cross = abX * bcY - abY * bcX;
+                double dot = abX * bcX + abY * bcY;
+
+                if (Math.Abs(cross) <= epsilon && dot >= -linearEpsilon * linearEpsilon)
+                {
+                    remaining.RemoveAt(i);
+                    removedCollinear = true;
+                    break;
+                }
+            }
+        }
+        while (removedCollinear);
+
+        if (remaining.Count < 3)
+        {
+            rejectFace = true;
+            return false;
+        }
+
         int guard = corners.Length * corners.Length;
         while (remaining.Count > 3 && guard-- > 0)
         {
@@ -626,7 +666,7 @@ public sealed class ObjPreparationService
             (finalB.Y - finalA.Y) * (finalC.X - finalB.X);
         if (finalCross * orientation <= epsilon) { triangles.Clear(); rejectFace = true; return false; }
         triangles.Add((remaining[0], remaining[1], remaining[2]));
-        return triangles.Count == corners.Length - 2;
+        return triangles.Count == remaining.Count - 2;
     }
 
     private static double DistanceSquared((double X, double Y) a, (double X, double Y) b)
