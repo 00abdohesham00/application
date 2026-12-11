@@ -113,3 +113,6 @@ The first Windows .NET 10 workflow run successfully checked out the branch, inst
 
 - D / reporting reliability: normalized scanner relative asset paths to `/` separators across platforms. This addresses Windows-only regression lookups that expected canonical project-relative paths such as `Textures/alpha-origin.tga`.
 - Latest CI run before this fix: both .NET builds passed; regression suite reported 104 passed / 2 failed. The two failures were TGA analyzer lookups using canonical slash-separated paths; a cross-platform path normalization fix has now been pushed. Fresh CI result is pending.
+
+- B: Added a 24-bit TGA regression fixture with bottom-right origin to verify both horizontal and vertical pixel reordering in the decoded raster.
+- Regression source now contains **111 Check(...) calls** (source count only; latest CI run pending).
