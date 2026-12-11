@@ -27,7 +27,7 @@ public sealed class PreparedPackageAssetBudgetService
     private const int MaximumTextureFiles = 4_096;
     private static readonly HashSet<string> RasterExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".tif", ".tiff", ".tga", ".webp"
+        ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff", ".tga", ".webp"
     };
 
     public PreparedPackageAssetBudgetResult CreateAndWrite(
