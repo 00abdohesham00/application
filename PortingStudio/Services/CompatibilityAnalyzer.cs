@@ -1890,7 +1890,11 @@ public sealed class CompatibilityAnalyzer
                             BitmapCreateOptions.None,
                             BitmapCacheOption.OnLoad);
 
-                        if (decoder.Frames.Count > 0)
+                        if (decoder.Frames.Count == 0)
+                            throw new InvalidDataException("Raster image contains no decodable frames.");
+                        if (decoder.Frames.Count > 1)
+                            throw new NotSupportedException("Multi-frame raster images require frame-aware texture conversion; no frame was selected implicitly.");
+
                         {
                             BitmapFrame frame = decoder.Frames[0];
 
