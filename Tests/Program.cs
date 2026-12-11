@@ -913,6 +913,16 @@ string qualityObj = Path.Combine(project, "Models", "quality.obj");
     Check("Mesh quality detects duplicate positions", quality.DuplicatePositionCount == 1 && quality.UniquePositionCount == 3);
     Check("Mesh quality detects degenerate triangles", quality.DegenerateTriangleCount == 1 && quality.TriangleCount == 2);
 
+    string largeCoordinateQualityObj = Path.Combine(project, "Models", "quality-large-coordinates.obj");
+    File.WriteAllText(largeCoordinateQualityObj,
+        "v 0 0 0\\nv 100000000000000000000 0 0\\nv 0 100000000000000000000 0\\nf 1 2 3\\n");
+    MeshQualityResult largeCoordinateQuality = new MeshQualityAnalyzer().Analyze(largeCoordinateQualityObj);
+    Check("Mesh quality uses double-precision area math for large finite coordinates",
+        largeCoordinateQuality.ValidFaceCount == 1 &&
+        largeCoordinateQuality.TriangleCount == 1 &&
+        largeCoordinateQuality.DegenerateTriangleCount == 0 &&
+        largeCoordinateQuality.InvalidFaceCount == 0);
+
 // Additional mesh quality tolerance and winding regression tests.
 string toleranceObj = Path.Combine(project, "Models", "quality-tolerance.obj");
 File.WriteAllText(toleranceObj,
