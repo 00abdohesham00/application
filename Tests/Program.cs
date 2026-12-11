@@ -1061,6 +1061,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         concavePolygonTopology.DegenerateTriangleCount == 0 &&
         concavePolygonTopology.InvalidPolygonCount == 0);
 
+    string topologyClockwiseConcaveObj = Path.Combine(project, "Models", "topology-clockwise-concave-polygon.obj");
+    File.WriteAllText(topologyClockwiseConcaveObj,
+        "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 5 4 3 2 1\n");
+    MeshTopologyResult clockwiseConcaveTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyClockwiseConcaveObj);
+    Check("Topology ear-clips clockwise concave polygons without changing their winding",
+        clockwiseConcaveTopology.TriangleCount == 3 &&
+        clockwiseConcaveTopology.BoundaryEdgeCount == 5 &&
+        clockwiseConcaveTopology.DegenerateTriangleCount == 0 &&
+        clockwiseConcaveTopology.InvalidPolygonCount == 0);
+
     string topologyTranslatedPolygonObj = Path.Combine(project, "Models", "topology-translated-polygon.obj");
     File.WriteAllText(topologyTranslatedPolygonObj,
         "v 1000000000000 1000000000000 1000000000000\n" +
