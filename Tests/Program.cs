@@ -9,6 +9,73 @@ string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid
 Directory.CreateDirectory(temp);
 try
 {
+    foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
+    {
+        var addresses = new HashSet<long>();
+        bool inBounds = true;
+        for (int y = 0; y < 32; y++)
+        for (int x = 0; x < 32; x++)
+        {
+            long address = Xbox360TextureTiling.GetTiled2DOffset(x, y, 32, bytesPerBlock);
+            addresses.Add(address);
+            inBounds &= address >= 0 && address <= 32L * 32 * bytesPerBlock - bytesPerBlock;
+        }
+        Check($"Xenos 2D tiling maps a 32x32 block tile bijectively ({bytesPerBlock} B/block)",
+            addresses.Count == 1024 && inBounds);
+    }
+
+    var largeTileAddresses = new HashSet<long>();
+    bool largeTileInBounds = true;
+    for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 64; x++)
+    {
+        long address = Xbox360TextureTiling.GetTiled2DOffset(x, y, 64, 16);
+        largeTileAddresses.Add(address);
+        largeTileInBounds &= address >= 0 && address <= 64L * 64 * 16 - 16;
+    }
+    Check("Xenos 2D tiling maps a 64x64 block surface without collisions or out-of-range addresses",
+        largeTileAddresses.Count == 4096 && largeTileInBounds);
+
+    const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
+    byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
+    for (int y = 0; y < 32; y++)
+    for (int x = 0; x < 32; x++)
+    {
+        long offset = Xbox360TextureTiling.GetTiled2DOffset(x, y, 32, untileBytesPerBlock);
+        BinaryPrimitives.WriteInt32LittleEndian(
+            syntheticTiled.AsSpan(checked((int)offset), 4), y * 32 + x);
+    }
+    byte[] syntheticLinear = Xbox360TextureTiling.Untile2D(
+        syntheticTiled, untileWidth, untileHeight, 32, untileBytesPerBlock);
+    bool untileOrderValid = true;
+    for (int y = 0; y < untileHeight; y++)
+    for (int x = 0; x < untileWidth; x++)
+    {
+        int actual = BinaryPrimitives.ReadInt32LittleEndian(
+            syntheticLinear.AsSpan((y * untileWidth + x) * untileBytesPerBlock, 4));
+        untileOrderValid &= actual == y * 32 + x;
+    }
+    Check("Xenos 2D untile converts padded synthetic block data into tight linear order",
+        syntheticLinear.Length == untileWidth * untileHeight * untileBytesPerBlock &&
+        untileOrderValid);
+
+    bool truncatedXenosPayloadRejected = false;
+    try
+    {
+        Xbox360TextureTiling.Untile2D(
+            syntheticTiled.AsSpan(0, syntheticTiled.Length - 1),
+            untileWidth, untileHeight, 32, untileBytesPerBlock);
+    }
+    catch (InvalidDataException) { truncatedXenosPayloadRejected = true; }
+    Check("Xenos 2D untile rejects truncated padded source storage",
+        truncatedXenosPayloadRejected);
+
+    bool unalignedXenosPitchRejected = false;
+    try { Xbox360TextureTiling.GetTiled2DOffset(0, 0, 48, 8); }
+    catch (ArgumentOutOfRangeException) { unalignedXenosPitchRejected = true; }
+    Check("Xenos 2D address calculation rejects non-32-block-aligned pitches",
+        unalignedXenosPitchRejected);
+
     if (args.Length > 0 && Directory.Exists(args[0]))
     {
         string suppliedDemo = Path.GetFullPath(args[0]);
