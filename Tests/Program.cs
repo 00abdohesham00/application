@@ -74,6 +74,17 @@ try
     Check("Xenos 2D surface converter composes untile and explicit endian stages",
         convertedXenosSurface.SequenceEqual(expectedXenosSurface));
 
+    bool invalidDescriptorRejectedBeforeUntile = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiled2D(
+            Array.Empty<byte>(),
+            xenosSurfaceDescriptor with { EndianMode = (Xbox360TextureEndianMode)99 });
+    }
+    catch (ArgumentOutOfRangeException) { invalidDescriptorRejectedBeforeUntile = true; }
+    Check("Xenos surface converter rejects unknown descriptor endian mode before reading source data",
+        invalidDescriptorRejectedBeforeUntile);
+
     using (var canceledXenosConversion = new CancellationTokenSource())
     {
         canceledXenosConversion.Cancel();
@@ -160,6 +171,19 @@ try
     }
     catch (InvalidDataException) { invalidEndianLengthRejected = true; }
     Check("Xenos endian conversion rejects partial words", invalidEndianLengthRejected);
+
+    using (var canceledEndianConversion = new CancellationTokenSource())
+    {
+        canceledEndianConversion.Cancel();
+        bool endianCancellationObserved = false;
+        try
+        {
+            Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.Swap8In16,
+                canceledEndianConversion.Token);
+        }
+        catch (OperationCanceledException) { endianCancellationObserved = true; }
+        Check("Xenos endian conversion honors cancellation", endianCancellationObserved);
+    }
 
     bool unsupportedEndianModeRejected = false;
     try
