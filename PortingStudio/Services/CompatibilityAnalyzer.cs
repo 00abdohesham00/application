@@ -1829,7 +1829,7 @@ public sealed class CompatibilityAnalyzer
                         Notes = [ex.Message]
                     });
                     Add(report, "Warning", "DDS inspection failed", item.Record.RelativePath,
-                        ex.Message, "Use a structurally valid legacy DDS with supported DXT1, DXT3, DXT5 or BC5 compression.");
+                        ex.Message, "Use a structurally valid legacy DDS with supported DXT1-DXT5 or BC5 compression.");
                     continue;
                 }
             }
@@ -2219,7 +2219,9 @@ public sealed class CompatibilityAnalyzer
         string format = fourCc switch
         {
             0x31545844 => "DXT1",
+            0x32545844 => "DXT2",
             0x33545844 => "DXT3",
+            0x34545844 => "DXT4",
             0x35545844 => "DXT5",
             0x32495441 => "ATI2/BC5",
             0x55354342 => "BC5U",
