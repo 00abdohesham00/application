@@ -50,6 +50,7 @@ public sealed class PreparedPackageDependencyGraphService
     private const int MaximumObjLineLength = 8 * 1024 * 1024;
     private const int MaximumReferencesPerObj = 256;
     private const int MaximumWarnings = 10_000;
+    private const int MaximumEdges = 1_000_000;
 
     public PreparedPackageDependencyGraphResult AnalyzeAndWrite(
         string packageRoot,
@@ -140,13 +141,13 @@ public sealed class PreparedPackageDependencyGraphService
                         out string resolvedPath, out string reason))
                     {
                         string relativeMtl = ToRelative(root, resolvedPath);
-                        edges.Add(new(relativeObj, "mtllib", reference, relativeMtl, true));
+                        AddEdge(edges, new(relativeObj, "mtllib", reference, relativeMtl, true));
                         materialLibraries.TryAdd(relativeMtl, resolvedPath);
                     }
                     else
                     {
                         unresolved++;
-                        edges.Add(new(relativeObj, "mtllib", reference, null, false));
+                        AddEdge(edges, new(relativeObj, "mtllib", reference, null, false));
                         AddWarning(warnings, $"{relativeObj}:{lineNumber}: material library '{reference}' is unresolved: {reason}");
                     }
                 }
@@ -171,12 +172,12 @@ public sealed class PreparedPackageDependencyGraphService
                 if (texture.Exists && !string.IsNullOrWhiteSpace(texture.ResolvedPath))
                 {
                     string relativeTexture = ToRelative(root, texture.ResolvedPath);
-                    edges.Add(new(entry.Key, texture.Property, texture.RelativePath, relativeTexture, true));
+                    AddEdge(edges, new(entry.Key, texture.Property, texture.RelativePath, relativeTexture, true));
                 }
                 else
                 {
                     unresolved++;
-                    edges.Add(new(entry.Key, texture.Property, texture.RelativePath, null, false));
+                    AddEdge(edges, new(entry.Key, texture.Property, texture.RelativePath, null, false));
                     AddWarning(warnings, $"{entry.Key}: texture reference '{texture.RelativePath}' ({texture.Property}) is missing or was rejected.");
                 }
             }
@@ -353,6 +354,15 @@ public sealed class PreparedPackageDependencyGraphService
 
     private static string ToRelative(string root, string path)
         => Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    private static void AddEdge(
+        List<PreparedPackageDependencyEdge> edges,
+        PreparedPackageDependencyEdge edge)
+    {
+        if (edges.Count >= MaximumEdges)
+            throw new InvalidDataException($"Dependency graph exceeds the {MaximumEdges:N0}-edge safety limit.");
+        edges.Add(edge);
+    }
 
     private static void AddWarning(List<string> warnings, string warning)
     {
