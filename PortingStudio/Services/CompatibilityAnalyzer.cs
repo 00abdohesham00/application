@@ -1061,6 +1061,51 @@ public sealed class CompatibilityAnalyzer
             if (!File.Exists(item.FullPath))
                 continue;
 
+            if (item.Record.Extension.Equals(".tga", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var tga = InspectTgaHeader(item.FullPath);
+                    long baseBytes = checked((long)tga.Width * tga.Height * 4);
+                    long mipBytes = CalculateMipChainBytes(tga.Width, tga.Height, 4);
+                    report.EstimatedTextureRgbaBytes += baseBytes;
+                    report.EstimatedTextureMipChainBytes += mipBytes;
+                    totalMipBytes = checked(totalMipBytes + mipBytes);
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "Uncompressed TGA texture",
+                        StructuralStatus = tga.Width > profile.RecommendedMaxTextureDimension ||
+                            tga.Height > profile.RecommendedMaxTextureDimension ? "Needs preparation" : "Dimensions inspected",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Width = tga.Width,
+                        Height = tga.Height,
+                        BitsPerPixel = tga.BitsPerPixel,
+                        EstimatedRgbaBytes = baseBytes,
+                        EstimatedMipChainBytes = mipBytes,
+                        Notes = ["TGA header, supported pixel depth and pixel payload bounds were checked.",
+                            "Full pixel decoding is performed by the texture conversion service; console texture encoding is not."]
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                    InvalidDataException or NotSupportedException or OverflowException)
+                {
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "TGA texture",
+                        StructuralStatus = "Invalid or unsupported",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [ex.Message]
+                    });
+                    Add(report, "Warning", "TGA inspection failed", item.Record.RelativePath,
+                        ex.Message, "Use uncompressed grayscale or true-color TGA with valid dimensions and descriptor metadata.");
+                }
+                continue;
+            }
+
             if (!item.Record.Extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase))
             {
                 if (RasterExtensions.Contains(item.Record.Extension))
@@ -1111,7 +1156,7 @@ public sealed class CompatibilityAnalyzer
                                 Notes =
                                 [
                                     "Decoded with the built-in Windows Imaging Component codec.",
-                                    "No conversion from this source format is performed by the current texture preparation pipeline."
+                                    "PNG/JPEG/BMP/TIFF raster decoding and conversion are supported; console-specific texture encoding is not."
                                 ]
                             });
 
@@ -1332,6 +1377,49 @@ public sealed class CompatibilityAnalyzer
                 $"Combined estimated RGBA mip-chain memory for inspected textures is {FormatBytes(totalMipBytes)}, above the profile planning budget of {FormatBytes(profile.RecommendedTextureMemoryBudgetBytes)}.",
                 "Review texture residency, compression, streaming and mip policy. The budget is a configurable planning heuristic, not an official console limit.");
         }
+    }
+
+    private static (int Width, int Height, int BitsPerPixel) InspectTgaHeader(string path)
+    {
+        const long maximumLength = 256L * 1024 * 1024;
+        var info = new FileInfo(path);
+        if (info.Length < 18 || info.Length > maximumLength)
+            throw new InvalidDataException("TGA file length is outside the supported inspection range.");
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> header = stackalloc byte[18];
+        stream.ReadExactly(header);
+
+        int idLength = header[0];
+        int colorMapType = header[1];
+        int imageType = header[2];
+        int width = header[12] | header[13] << 8;
+        int height = header[14] | header[15] << 8;
+        int bitsPerPixel = header[16];
+        int alphaBits = header[17] & 0x0F;
+
+        if (colorMapType != 0)
+            throw new NotSupportedException("Color-mapped TGA is not supported.");
+        if (imageType is not (2 or 3))
+            throw new NotSupportedException("Only uncompressed grayscale and true-color TGA are supported; RLE is not supported.");
+        if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
+            (long)width * height > 25_000_000)
+            throw new InvalidDataException("TGA dimensions exceed the supported safety limits.");
+        if ((imageType == 2 && bitsPerPixel is not (24 or 32)) ||
+            (imageType == 3 && bitsPerPixel != 8))
+            throw new NotSupportedException("TGA true-color must be 24/32-bit and grayscale must be 8-bit.");
+        if ((header[17] & 0xC0) != 0 ||
+            (imageType == 3 && alphaBits != 0) ||
+            (imageType == 2 && bitsPerPixel == 24 && alphaBits != 0) ||
+            (imageType == 2 && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
+            throw new InvalidDataException("TGA descriptor interleave or alpha-bit metadata is unsupported or inconsistent.");
+
+        int bytesPerPixel = bitsPerPixel / 8;
+        long requiredLength = checked(18L + idLength + (long)width * height * bytesPerPixel);
+        if (requiredLength > stream.Length)
+            throw new InvalidDataException("TGA pixel payload is truncated.");
+
+        return (width, height, bitsPerPixel);
     }
 
     private static void AnalyzeMaterials(
