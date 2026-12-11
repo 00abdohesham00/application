@@ -12,6 +12,11 @@ public sealed record MaterialConversionResult(string SourcePath, string OutputPa
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
 public sealed class MtlMaterialConversionService
 {
+    private const long MaximumMtlBytes = 32L * 1024 * 1024;
+    private const int MaximumLineLength = 1_000_000;
+    private const int MaximumLines = 1_000_000;
+    private const int MaximumMaterials = 100_000;
+    private const int MaximumTextureReferences = 200_000;
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "d", "Tr", "illum", "Pr", "Pm", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Ns", "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
@@ -21,6 +26,8 @@ public sealed class MtlMaterialConversionService
     public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string assetRoot)
     {
         if (!File.Exists(mtlPath)) throw new FileNotFoundException("MTL file not found.", mtlPath);
+        if (new FileInfo(mtlPath).Length > MaximumMtlBytes)
+            throw new InvalidDataException("MTL file exceeds the 32 MB conversion limit.");
         if (string.IsNullOrWhiteSpace(assetRoot)) throw new ArgumentException("Asset root is required.", nameof(assetRoot));
         string source = Path.GetFullPath(mtlPath), output = Path.GetFullPath(outputJsonPath);
         string normalizedAssetRoot = Path.GetFullPath(assetRoot);
@@ -37,14 +44,23 @@ public sealed class MtlMaterialConversionService
         var materials = new List<MutableMaterial>(); MutableMaterial? current = null;
         var warnings = new List<string>();
         var materialNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int lineNumber = 0;
+        int textureReferenceCount = 0;
         foreach (string raw in File.ReadLines(source))
         {
+            if (++lineNumber > MaximumLines)
+                throw new InvalidDataException("MTL file exceeds the 1,000,000-line conversion limit.");
+            if (raw.Length > MaximumLineLength)
+                throw new InvalidDataException($"MTL line {lineNumber} exceeds the 1,000,000-character conversion limit.");
+
             string line = StripComment(raw).Trim(); if (line.Length == 0) continue;
             string[] parts = Tokenize(line);
             string key = parts[0];
             if (key.Equals("newmtl", StringComparison.OrdinalIgnoreCase))
             {
                 if (parts.Length < 2) { warnings.Add("An empty newmtl declaration was ignored."); current = null; continue; }
+                if (materials.Count >= MaximumMaterials)
+                    throw new InvalidDataException("MTL exceeds the 100,000-material conversion limit.");
                 string materialName = string.Join(" ", parts.Skip(1));
                 if (!materialNames.Add(materialName))
                     warnings.Add($"Material name '{materialName}' is declared more than once; duplicate entries are preserved in source order.");
@@ -160,6 +176,8 @@ public sealed class MtlMaterialConversionService
                         string? resolved = TryResolveTexturePath(source, texture, normalizedAssetRoot);
                         bool exists = resolved != null && File.Exists(resolved);
                         current.Textures.Add(new(key, texture, exists, exists ? resolved : null, mapOptions));
+                        if (++textureReferenceCount > MaximumTextureReferences)
+                            throw new InvalidDataException("MTL exceeds the 200,000 texture-reference conversion limit.");
                         if (resolved == null)
                             warnings.Add($"Material '{current.Name}' references texture '{texture}' outside the project asset root or with an invalid path; it was not resolved.");
                         else if (!exists)
