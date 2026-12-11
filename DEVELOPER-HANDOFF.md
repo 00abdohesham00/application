@@ -83,3 +83,5 @@ OBJ preparation now attempts planar concave polygon ear clipping using a dominan
 ## A–D continuation — 11 December 2026
 
 The latest continuation skips self-intersecting OBJ polygons instead of generating invalid triangles, and tests UV/normal corner-reference preservation in concave triangulation. TGA decoding and compatibility inspection now validate origin/alpha metadata, interleaving flags, dimensions and payload bounds for supported uncompressed variants. PS4-oriented scanning recognizes PKG/PSARC/PFS/SDAT container extensions and validates PARAM.SFO header/index/key/data bounds while surfacing selected metadata strings. Container extensions are only inventory hints: no proprietary package extraction/decryption is implemented. The regression source contains 105 assertions, not verified passes. Run the Windows/.NET 10 build and suite before merging.
+
+C follow-up: common MTL PBR extension properties `Pr`/`Pm` and `map_Pr`/`map_Pm` are now retained in the engine-neutral manifest. Roughness/metallic values are bounded to [0, 1] with warnings when clamped. The updated regression source contains 107 assertions (not verified passes).
