@@ -192,11 +192,10 @@ public sealed class MeshQualityAnalyzer
                     out List<(int A, int B, int C)> faceTriangles,
                     out _))
             {
-                invalidFaces++;
-
-                // A three-corner face is already a triangle, even when it is
-                // degenerate. Keep it in the degeneracy metric instead of
-                // silently dropping the defect from the report.
+                // A three-corner face is structurally a triangle even when its
+                // area is zero. Keep it in the triangle/degeneracy metrics;
+                // InvalidFaceCount is reserved for malformed or untriangulatable
+                // polygon records, not geometric degeneracy of a triangle.
                 if (face.Length == 3)
                 {
                     triangles++;
@@ -209,6 +208,10 @@ public sealed class MeshQualityAnalyzer
                     {
                         degenerateTriangles++;
                     }
+                }
+                else
+                {
+                    invalidFaces++;
                 }
 
                 continue;
