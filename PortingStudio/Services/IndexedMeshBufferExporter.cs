@@ -11,7 +11,7 @@ namespace PortingStudio.Services;
 public sealed class IndexedMeshBufferExporter
 {
     private static readonly byte[] Magic = "PSMB"u8.ToArray();
-    private const ushort FormatVersion = 1;
+    private const ushort FormatVersion = 2;
     private const long MaxOutputFileLength = 512L * 1024 * 1024;
 
     private sealed record ExportSubmesh(
@@ -19,6 +19,7 @@ public sealed class IndexedMeshBufferExporter
         List<Point3D> Positions,
         List<Vector3D> Normals,
         List<Point> TextureCoordinates,
+        List<MeshTangent> Tangents,
         List<int> Indices);
 
     public IndexedMeshExportResult Export(
@@ -93,6 +94,12 @@ public sealed class IndexedMeshBufferExporter
                         WriteFinite(writer, normal.Z, "normal Z");
                         WriteFinite(writer, uv.X, "texture U");
                         WriteFinite(writer, uv.Y, "texture V");
+                        MeshTangent tangent = part.Tangents[i];
+                        Vector3D transformedTangent = transform.ApplyDirection(tangent.Direction);
+                        WriteFinite(writer, transformedTangent.X, "tangent X");
+                        WriteFinite(writer, transformedTangent.Y, "tangent Y");
+                        WriteFinite(writer, transformedTangent.Z, "tangent Z");
+                        WriteFinite(writer, tangent.Handedness * (transform.ReversesHandedness ? -1 : 1), "tangent handedness");
                     }
 
                     for (int i = 0; i < part.Indices.Count; i += 3)
@@ -226,7 +233,7 @@ public sealed class IndexedMeshBufferExporter
         foreach (ObjMeshPart sourcePart in sourceParts)
         {
             if (sourcePart.MaterialName is null || sourcePart.MaterialName.Length > 1_024)
-                throw new InvalidDataException("A mesh material name exceeds the PSMB v1 limit of 1,024 characters.");
+                throw new InvalidDataException("A mesh material name exceeds the PSMB v2 limit of 1,024 characters.");
 
             MeshGeometry3D mesh = sourcePart.Mesh;
             if (mesh.Positions.Count == 0 || mesh.TriangleIndices.Count == 0)
@@ -234,12 +241,14 @@ public sealed class IndexedMeshBufferExporter
             if (mesh.TriangleIndices.Count % 3 != 0)
                 throw new InvalidDataException("A mesh part contains an incomplete triangle.");
             if (mesh.Normals.Count != mesh.Positions.Count ||
-                mesh.TextureCoordinates.Count != mesh.Positions.Count)
-                throw new InvalidDataException("Mesh vertex attributes are not aligned with the position buffer.");
+                mesh.TextureCoordinates.Count != mesh.Positions.Count ||
+                sourcePart.Tangents is null || sourcePart.Tangents.Count != mesh.Positions.Count)
+                throw new InvalidDataException("Mesh vertex attributes, including tangent frames, are not aligned with the position buffer.");
 
             var positions = new List<Point3D>();
             var normals = new List<Vector3D>();
             var uvs = new List<Point>();
+            var tangents = new List<MeshTangent>();
             var indices = new List<int>();
             var remap = new Dictionary<int, int>();
 
@@ -257,11 +266,13 @@ public sealed class IndexedMeshBufferExporter
                     positions,
                     normals,
                     uvs,
+                    tangents,
                     indices));
 
                 positions = new List<Point3D>();
                 normals = new List<Vector3D>();
                 uvs = new List<Point>();
+                tangents = new List<MeshTangent>();
                 indices = new List<int>();
                 remap = new Dictionary<int, int>();
             }
@@ -305,6 +316,7 @@ public sealed class IndexedMeshBufferExporter
                 positions.Add(mesh.Positions[sourceIndex]);
                 normals.Add(mesh.Normals[sourceIndex]);
                 uvs.Add(mesh.TextureCoordinates[sourceIndex]);
+                tangents.Add(sourcePart.Tangents![sourceIndex]);
                 return localIndex;
             }
         }
@@ -341,12 +353,12 @@ public sealed record IndexedMeshExportOptions(
         if (MaxIndicesPerSubmesh is < 3 or > 30_000_000 || MaxIndicesPerSubmesh % 3 != 0)
             throw new ArgumentOutOfRangeException(
                 nameof(MaxIndicesPerSubmesh),
-                "A PSMB v1 submesh must contain between 3 and 30,000,000 indices, in complete triangles.");
+                "A PSMB v2 submesh must contain between 3 and 30,000,000 indices, in complete triangles.");
 
         if (MaxSubmeshes is < 1 or > 100_000)
             throw new ArgumentOutOfRangeException(
                 nameof(MaxSubmeshes),
-                "A PSMB v1 container must contain between 1 and 100,000 submeshes.");
+                "A PSMB v2 container must contain between 1 and 100,000 submeshes.");
     }
 }
 
@@ -387,6 +399,17 @@ public sealed record MeshCoordinateTransform(
         value.X * Scale * (FlipX ? -1 : 1),
         value.Y * Scale * (FlipY ? -1 : 1),
         value.Z * Scale * (FlipZ ? -1 : 1));
+
+    internal Vector3D ApplyDirection(Vector3D value)
+    {
+        var result = new Vector3D(
+            value.X * (FlipX ? -1 : 1),
+            value.Y * (FlipY ? -1 : 1),
+            value.Z * (FlipZ ? -1 : 1));
+        if (result.Length > 0.0000001)
+            result.Normalize();
+        return result;
+    }
 
     internal Vector3D ApplyNormal(Vector3D value)
     {
