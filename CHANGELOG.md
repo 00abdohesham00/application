@@ -47,3 +47,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Preserve Wavefront MTL `Ni` optical density in the engine-neutral material JSON manifest as `OpticalDensity`.
 - Invalid or missing `Ni` values now produce an explicit conversion warning instead of being silently discarded.
 - Added a regression assertion for a fixture using `Ni 1.45`. This remains an intermediate material description, not Xbox 360 shader bytecode.
+
+
+## A–C follow-up — 11 December 2026
+
+- Texture conversion now normalizes raster inputs to BGRA32 so transparent PNG/TIFF content is not discarded during decode; added a transparent-PNG round-trip regression assertion.
+- MTL conversion now reports malformed Ka/Kd/Ks/Ke vectors, negative/invalid Ns shininess, and invalid d/Tr opacity values rather than silently replacing malformed values with defaults.
+- Added regression coverage for malformed MTL properties.
+- The regression runner contains 90 `Check(...)` assertion calls. This is a source count only; the suite has not been executed here.
