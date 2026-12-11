@@ -153,4 +153,8 @@ The following implementation work has been added after the last recorded Windows
 
 - **D follow-up:** PKG analysis now inventories plaintext versus encrypted table entries and key slots, validates the duplicated entry-count field, and inspects plaintext PARAM.SFO directly from its bounded package entry. Selected embedded metadata (including TITLE and CONTENT_ID) is surfaced without extracting the package.
 - **B follow-up:** BC5 support includes both unsigned ATI2/BC5U and signed BC5S channels; DXT2/DXT4 premultiplied alpha is unpremultiplied for raster export.
-- Current regression source count remains **188 Check(...) call sites**. The requested final build/test pass is still deferred; no new pass/fail result is claimed.
+- Current regression source count remains **189 Check(...) call sites**. The requested final build/test pass is still deferred; no new pass/fail result is claimed.
+
+- **D follow-up:** SELF/SPRX inspection now rejects overlapping stored segment ranges and checks the embedded ELF header's program/section table bounds before reporting the container as structurally inspected.
+- **A follow-up:** topology analysis now uses double precision from OBJ parsing through triangulation and scale-aware edge checks, including tests for tiny meshes and large translated coordinates.
+- Regression source currently contains **189 Check(...) call sites**; this remains a source count only, not a test result.
