@@ -213,16 +213,36 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         long triangles = meshAssets.Sum(asset => (long)asset.TriangleCount!.Value);
         long indices = checked(triangles * 3);
 
-        if (vertices == 0 || vertices > 20_000_000 || indices < 1 || indices > 120_000_000)
-            return "not estimated (no meshes or aggregate exceeds planner limits)";
+        long geometryBytes = 0;
+        string geometrySummary;
 
-        int indexBits = vertices <= ushort.MaxValue + 1 ? 16 : 32;
-        Xbox360ResourcePlanner.GeometryBufferEstimate estimate =
-            Xbox360ResourcePlanner.EstimateGeometryBuffers(
-                (int)vertices, vertexStrideBytes: 32, indexCount: (int)indices,
-                indexElementBits: indexBits);
+        if (vertices == 0)
+        {
+            geometrySummary = "no mesh geometry was available";
+        }
+        else if (vertices > 20_000_000 || indices < 1 || indices > 120_000_000)
+        {
+            geometrySummary = "not estimated (aggregate exceeds planner limits)";
+        }
+        else
+        {
+            int indexBits = vertices <= ushort.MaxValue + 1 ? 16 : 32;
+            Xbox360ResourcePlanner.GeometryBufferEstimate estimate =
+                Xbox360ResourcePlanner.EstimateGeometryBuffers(
+                    (int)vertices, vertexStrideBytes: 32, indexCount: (int)indices,
+                    indexElementBits: indexBits);
+            geometryBytes = estimate.AlignedAllocationBytes;
+            geometrySummary =
+                $"{vertices:N0} vertices / {indices:N0} indices at an assumed 32-byte vertex stride, {indexBits}-bit indices: {FormatBytes(geometryBytes)} aligned logical buffer allocation";
+        }
 
-        return $"{vertices:N0} vertices / {indices:N0} indices at an assumed 32-byte vertex stride, {indexBits}-bit indices: {FormatBytes(estimate.AlignedAllocationBytes)} aligned logical buffer allocation. Planning estimate only; not a Xenos memory-layout or residency measurement.";
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate combined =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                report.EstimatedTextureMipChainBytes, geometryBytes);
+
+        return $"{geometrySummary}. Combined texture mip payload + geometry allocation: {FormatBytes(combined.TotalPlannedBytes)} / {FormatBytes(combined.BudgetBytes)} nominal planning budget ({combined.BudgetUtilizationPercent:0.##}%). " +
+            (combined.ExceedsBudget ? "The combined estimate exceeds the nominal budget. " : "") +
+            "Planning only: texture values are logical payload estimates, vertex stride is assumed, and code/audio/animation/render-target/runtime reservations are not inferred. Not a Xenos layout or residency measurement.";
     }
 
     private static string FormatBytes(long bytes)
