@@ -591,6 +591,10 @@ try
     File.WriteAllBytes(missingTextureCapPath, missingTextureCap);
 
 
+    string topologyNonPlanarPolygonObj = Path.Combine(project, "Models", "topology-nonplanar-polygon.obj");
+    File.WriteAllText(topologyNonPlanarPolygonObj,
+        "v 0 0 0\nv 2 0 0\nv 2 2 1\nv 0 2 0\nf 1 2 3 4\n");
+
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
         consoleScan.Files.Any(f => f.Extension == ".pkg" && f.Category == "Archive / Container") &&
@@ -1152,9 +1156,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         collinearPolygonTopology.InvalidPolygonCount == 0 &&
         collinearPolygonTopology.IsolatedVertexCount == 0);
 
-    string topologyNonPlanarPolygonObj = Path.Combine(project, "Models", "topology-nonplanar-polygon.obj");
-    File.WriteAllText(topologyNonPlanarPolygonObj,
-        "v 0 0 0\nv 2 0 0\nv 2 2 1\nv 0 2 0\nf 1 2 3 4\n");
     MeshTopologyResult nonPlanarPolygonTopology =
         new MeshTopologyAnalyzer().Analyze(topologyNonPlanarPolygonObj);
     ObjPreparationResult nonPlanarPreparation = await new ObjPreparationService().PrepareAsync(
