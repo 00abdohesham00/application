@@ -350,7 +350,8 @@ public sealed class TextureConversionService
             return converted;
         }
         catch (InvalidDataException) { throw; }
-        catch (Exception ex) when (ex is NotSupportedException or FormatException or System.Runtime.InteropServices.COMException)
+        catch (NotSupportedException) { throw; }
+        catch (Exception ex) when (ex is FormatException or System.Runtime.InteropServices.COMException)
         {
             throw new InvalidDataException("Raster texture could not be decoded safely.", ex);
         }
