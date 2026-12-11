@@ -381,6 +381,10 @@ public sealed class TextureConversionService
         uint caps = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(108, 4));
         uint caps2 = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(112, 4));
 
+        if ((flags & 0x1007) != 0x1007 || (pixelFormatFlags & 0x4) == 0)
+            throw new InvalidDataException("DDS is missing required dimensions or a FourCC compressed pixel format.");
+        if ((caps & 0x00001000) == 0)
+            throw new InvalidDataException("DDS texture capability flag is missing.");
         if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
             (long)width * height > 25_000_000)
             throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
@@ -401,9 +405,15 @@ public sealed class TextureConversionService
             _ => throw new NotSupportedException($"DDS FourCC '{format}' is not supported; supported formats are DXT1, DXT3 and DXT5.")
         };
 
-        uint mipCount = Math.Max(1u, mipCountValue);
-        if (mipCount > 32)
-            throw new InvalidDataException("DDS mip count exceeds the 32-level inspection limit.");
+        bool declaresMipCount = (flags & 0x00020000) != 0;
+        if ((declaresMipCount && mipCountValue == 0) || (!declaresMipCount && mipCountValue > 1))
+            throw new InvalidDataException("DDS mip-count field conflicts with its header flags.");
+        uint mipCount = declaresMipCount ? mipCountValue : 1;
+        int maximumMipCount = 1;
+        for (int dimension = Math.Max(width, height); dimension > 1; dimension >>= 1)
+            maximumMipCount++;
+        if (mipCount < 1 || mipCount > maximumMipCount)
+            throw new InvalidDataException("DDS mip count exceeds the dimensions' possible mip chain.");
         if (mipCount > 1 && ((caps & (ddsCapsComplex | ddsCapsMipMap)) != (ddsCapsComplex | ddsCapsMipMap)))
             throw new InvalidDataException("DDS mip chain is declared without the required complex/mipmap capability flags.");
 
