@@ -308,7 +308,7 @@ public sealed class TextureConversionService
 
         if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff"))
             throw new NotSupportedException(
-                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF and uncompressed TGA (8-bit grayscale or 24/32-bit true color). DDS and compressed/RLE TGA require dedicated decoders.");
+                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF and uncompressed/RLE TGA (8-bit grayscale or 16/24/32-bit true color). DDS requires a dedicated decoder.");
 
         var info = new FileInfo(sourcePath);
         if (info.Length <= 0 || info.Length > 256L * 1024 * 1024)
@@ -364,71 +364,119 @@ public sealed class TextureConversionService
 
         if (colorMapType != 0)
             throw new NotSupportedException("Color-mapped TGA files are not supported.");
-        if (imageType is not (2 or 3))
-            throw new NotSupportedException("Only uncompressed true-color and grayscale TGA images are supported; RLE TGA is not supported.");
+        if (imageType is not (2 or 3 or 10 or 11))
+            throw new NotSupportedException("TGA image type must be uncompressed or RLE true-color/grayscale.");
         if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
             (long)width * height > 25_000_000)
             throw new InvalidDataException("TGA dimensions exceed the supported safety limits.");
-        if ((imageType == 2 && bitsPerPixel is not (16 or 24 or 32)) ||
-            (imageType == 3 && bitsPerPixel != 8))
+        bool trueColor = imageType is 2 or 10;
+        bool grayscale = imageType is 3 or 11;
+        bool rle = imageType is 10 or 11;
+        if ((trueColor && bitsPerPixel is not (16 or 24 or 32)) ||
+            (grayscale && bitsPerPixel != 8))
             throw new NotSupportedException("TGA true-color input must be 16/24/32-bit and grayscale input must be 8-bit.");
 
         int bytesPerPixel = bitsPerPixel / 8;
         int alphaBits = descriptor & 0x0F;
         if ((descriptor & 0xC0) != 0)
             throw new NotSupportedException("Interleaved TGA scanline layouts are not supported.");
-        if ((imageType == 3 && alphaBits != 0) ||
-            (imageType == 2 && bitsPerPixel == 16 && alphaBits is not (0 or 1)) ||
-            (imageType == 2 && bitsPerPixel == 24 && alphaBits != 0) ||
-            (imageType == 2 && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
+        if ((grayscale && alphaBits != 0) ||
+            (trueColor && bitsPerPixel == 16 && alphaBits is not (0 or 1)) ||
+            (trueColor && bitsPerPixel == 24 && alphaBits != 0) ||
+            (trueColor && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
             throw new InvalidDataException("TGA descriptor alpha-bit metadata does not match the pixel depth.");
         bool hasAlphaChannel = (bytesPerPixel == 2 && alphaBits == 1) || (bytesPerPixel == 4 && alphaBits == 8);
         int pixelStart = checked(18 + idLength);
-        long requiredLength = checked((long)pixelStart + (long)width * height * bytesPerPixel);
-        if (requiredLength > data.Length)
-            throw new InvalidDataException("TGA pixel data is truncated.");
-
-        byte[] bgra = new byte[checked(width * height * 4)];
+        int totalPixels = checked(width * height);
+        byte[] bgra = new byte[checked(totalPixels * 4)];
         bool topOrigin = (descriptor & 0x20) != 0;
         bool rightOrigin = (descriptor & 0x10) != 0;
         int sourceOffset = pixelStart;
 
-        for (int sourceY = 0; sourceY < height; sourceY++)
+        void WritePixel(int pixelIndex, int pixelOffset)
         {
+            int sourceY = pixelIndex / width;
+            int sourceX = pixelIndex % width;
             int targetY = topOrigin ? sourceY : height - 1 - sourceY;
-            for (int sourceX = 0; sourceX < width; sourceX++)
+            int targetX = rightOrigin ? width - 1 - sourceX : sourceX;
+            int targetOffset = checked((targetY * width + targetX) * 4);
+
+            if (grayscale)
             {
-                int targetX = rightOrigin ? width - 1 - sourceX : sourceX;
-                int targetOffset = checked((targetY * width + targetX) * 4);
-                if (imageType == 3)
+                byte gray = data[pixelOffset];
+                bgra[targetOffset] = gray;
+                bgra[targetOffset + 1] = gray;
+                bgra[targetOffset + 2] = gray;
+                bgra[targetOffset + 3] = 255;
+            }
+            else if (bitsPerPixel == 16)
+            {
+                ushort pixel = (ushort)(data[pixelOffset] | (data[pixelOffset + 1] << 8));
+                byte blue5 = (byte)(pixel & 0x1F);
+                byte green5 = (byte)((pixel >> 5) & 0x1F);
+                byte red5 = (byte)((pixel >> 10) & 0x1F);
+                bgra[targetOffset] = (byte)((blue5 << 3) | (blue5 >> 2));
+                bgra[targetOffset + 1] = (byte)((green5 << 3) | (green5 >> 2));
+                bgra[targetOffset + 2] = (byte)((red5 << 3) | (red5 >> 2));
+                bgra[targetOffset + 3] = hasAlphaChannel && (pixel & 0x8000) == 0
+                    ? (byte)0
+                    : (byte)255;
+            }
+            else
+            {
+                bgra[targetOffset] = data[pixelOffset];
+                bgra[targetOffset + 1] = data[pixelOffset + 1];
+                bgra[targetOffset + 2] = data[pixelOffset + 2];
+                byte sourceAlpha = bytesPerPixel == 4 ? data[pixelOffset + 3] : (byte)255;
+                bgra[targetOffset + 3] = hasAlphaChannel ? sourceAlpha : (byte)255;
+            }
+        }
+
+        if (!rle)
+        {
+            long requiredLength = checked((long)pixelStart + (long)totalPixels * bytesPerPixel);
+            if (requiredLength > data.Length)
+                throw new InvalidDataException("TGA pixel data is truncated.");
+
+            for (int pixelIndex = 0; pixelIndex < totalPixels; pixelIndex++)
+            {
+                WritePixel(pixelIndex, sourceOffset);
+                sourceOffset += bytesPerPixel;
+            }
+        }
+        else
+        {
+            int decodedPixels = 0;
+            while (decodedPixels < totalPixels)
+            {
+                if (sourceOffset >= data.Length)
+                    throw new InvalidDataException("TGA RLE packet header is truncated.");
+
+                byte packetHeader = data[sourceOffset++];
+                int packetPixels = (packetHeader & 0x7F) + 1;
+                if (packetPixels > totalPixels - decodedPixels)
+                    throw new InvalidDataException("TGA RLE packet expands beyond the declared image dimensions.");
+
+                if ((packetHeader & 0x80) != 0)
                 {
-                    byte gray = data[sourceOffset++];
-                    bgra[targetOffset] = gray;
-                    bgra[targetOffset + 1] = gray;
-                    bgra[targetOffset + 2] = gray;
-                    bgra[targetOffset + 3] = 255;
-                }
-                else if (bitsPerPixel == 16)
-                {
-                    ushort pixel = (ushort)(data[sourceOffset] | (data[sourceOffset + 1] << 8));
-                    sourceOffset += 2;
-                    byte blue5 = (byte)(pixel & 0x1F);
-                    byte green5 = (byte)((pixel >> 5) & 0x1F);
-                    byte red5 = (byte)((pixel >> 10) & 0x1F);
-                    bgra[targetOffset] = (byte)((blue5 << 3) | (blue5 >> 2));
-                    bgra[targetOffset + 1] = (byte)((green5 << 3) | (green5 >> 2));
-                    bgra[targetOffset + 2] = (byte)((red5 << 3) | (red5 >> 2));
-                    bgra[targetOffset + 3] = hasAlphaChannel && (pixel & 0x8000) == 0
-                        ? (byte)0
-                        : (byte)255;
+                    if (sourceOffset > data.Length - bytesPerPixel)
+                        throw new InvalidDataException("TGA RLE run-packet pixel is truncated.");
+
+                    for (int i = 0; i < packetPixels; i++)
+                        WritePixel(decodedPixels++, sourceOffset);
+                    sourceOffset += bytesPerPixel;
                 }
                 else
                 {
-                    bgra[targetOffset] = data[sourceOffset++];
-                    bgra[targetOffset + 1] = data[sourceOffset++];
-                    bgra[targetOffset + 2] = data[sourceOffset++];
-                    byte sourceAlpha = bytesPerPixel == 4 ? data[sourceOffset++] : (byte)255;
-                    bgra[targetOffset + 3] = hasAlphaChannel ? sourceAlpha : (byte)255;
+                    long packetEnd = checked((long)sourceOffset + (long)packetPixels * bytesPerPixel);
+                    if (packetEnd > data.Length)
+                        throw new InvalidDataException("TGA RLE raw-packet pixel data is truncated.");
+
+                    for (int i = 0; i < packetPixels; i++)
+                    {
+                        WritePixel(decodedPixels++, sourceOffset);
+                        sourceOffset += bytesPerPixel;
+                    }
                 }
             }
         }
