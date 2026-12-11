@@ -51,3 +51,8 @@ The test source currently has 84 `Check(...)` assertions after the package-build
 The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs existing OBJ triangulation/dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow.
 
 The UI supports multi-selection (Ctrl/Shift) and the service accepts an enumerable of OBJ paths. The regression fixture exercises two models sharing one MTL and texture. No Xbox 360 SDK packaging or XEX generation is present.
+
+
+## 11 December 2026 follow-up
+
+Mesh repair now detects contradictory winding constraints encountered while propagating orientation through manifold triangle adjacency and emits a warning instead of silently treating the region as consistently orientable. One regression assertion covers a repairable manifold pair. The runner contains 85 source assertions; these have not been executed in this environment.
