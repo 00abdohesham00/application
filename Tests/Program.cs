@@ -1543,6 +1543,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !windingDiagnostic.Warnings.Any(w => w.Contains("contradictory winding constraints", StringComparison.OrdinalIgnoreCase)));
 
 
+    Check("Mesh repair reports open boundary edges in the prepared result",
+        windingDiagnostic.BoundaryEdgeCount == 4 &&
+        windingDiagnostic.NonManifoldEdgeCount == 0 &&
+        windingDiagnostic.Warnings.Any(w => w.Contains("boundary edges", StringComparison.OrdinalIgnoreCase)));
+
+    string nonManifoldRepairSource = Path.Combine(temp, "MeshRepair", "non-manifold.obj");
+    File.WriteAllText(nonManifoldRepairSource,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\n" +
+        "f 1 2 3\nf 1 2 4\nf 1 2 5\n");
+    string nonManifoldRepairOutput = Path.Combine(temp, "MeshRepair", "non-manifold-fixed.obj");
+    MeshRepairResult nonManifoldRepair = new MeshRepairOptimizationService().Repair(
+        nonManifoldRepairSource, nonManifoldRepairOutput, new MeshRepairOptions());
+    Check("Mesh repair identifies non-manifold edges without pretending to fix them",
+        nonManifoldRepair.NonManifoldEdgeCount == 1 &&
+        nonManifoldRepair.Warnings.Any(w => w.Contains("non-manifold edges", StringComparison.OrdinalIgnoreCase)));
+
     string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
     MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
     Check("Configurable vertex-cluster simplification runs and reports reduction", simplified.OutputVertices <= repairResult.OutputVertices && simplified.Warnings.Any(w => w.Contains("approximate", StringComparison.OrdinalIgnoreCase)));
