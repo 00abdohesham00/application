@@ -110,15 +110,15 @@ try
     File.WriteAllBytes(Path.Combine(project, "bad-segment-range.elf"), invalidElfSegment);
 
     string selfPath = Path.Combine(project, "eboot.self");
-    byte[] selfFixture = new byte[64];
+    byte[] selfFixture = new byte[96];
     selfFixture[0] = 0x4F; selfFixture[1] = 0x15; selfFixture[2] = 0x3D; selfFixture[3] = 0x1D;
     selfFixture[4] = 0x00; selfFixture[5] = 0x01; selfFixture[6] = 0x01; selfFixture[7] = 0x12;
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(12, 2), 64);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(14, 2), 32);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(16, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(16, 8), 96);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(24, 2), 1);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(26, 2), 0x22);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(40, 8), 96);
     File.WriteAllBytes(selfPath, selfFixture);
     File.WriteAllBytes(Path.Combine(project, "eboot.bin"), selfFixture);
     string invalidSelfPath = Path.Combine(project, "invalid-segment.sprx");
