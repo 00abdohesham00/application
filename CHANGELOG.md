@@ -40,3 +40,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added file-size, dimension and pixel-count limits before raster conversion, with explicit decode errors and RGB24 normalization.
 - Kept DDS and TGA explicitly unsupported until dedicated decoders are implemented; no console-native texture encoding is claimed.
 - Added regression assertions for PNG-as-input conversion and the DDS unsupported boundary. Windows build and regression execution are still pending.
+
+
+## Material conversion follow-up — 11 December 2026
+
+- Preserve Wavefront MTL `Ni` optical density in the engine-neutral material JSON manifest as `OpticalDensity`.
+- Invalid or missing `Ni` values now produce an explicit conversion warning instead of being silently discarded.
+- Added a regression assertion for a fixture using `Ni 1.45`. This remains an intermediate material description, not Xbox 360 shader bytecode.
