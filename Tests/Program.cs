@@ -1712,6 +1712,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         malformedMtl, Path.Combine(temp, "MaterialExport", "malformed.material.json"));
     Check("MTL conversion warns on malformed vectors and scalar properties",
         malformedMaterial.Warnings.Count >= 3 && malformedMaterial.Materials == 1);
+    string unknownMaterialDirectiveMtl = Path.Combine(project, "Models", "unknown-directive.mtl");
+    File.WriteAllText(unknownMaterialDirectiveMtl,
+        "newmtl FutureMaterial\nKd 0.2 0.3 0.4\nPr 0.6\nvendor_extension custom_value 17\n");
+    string unknownMaterialDirectiveJson = Path.Combine(temp, "MaterialExport", "unknown-directive.material.json");
+    new MtlMaterialConversionService().Convert(
+        unknownMaterialDirectiveMtl, unknownMaterialDirectiveJson, project);
+    using JsonDocument unknownMaterialDirectiveDocument =
+        JsonDocument.Parse(File.ReadAllText(unknownMaterialDirectiveJson));
+    JsonElement unknownMaterialDescription =
+        unknownMaterialDirectiveDocument.RootElement.GetProperty("Materials")[0];
+    Check("MTL conversion preserves raw unknown directives for future material translators",
+        unknownMaterialDescription.GetProperty("UnsupportedProperties")[0].GetString() == "vendor_extension" &&
+        unknownMaterialDescription.GetProperty("UnsupportedPropertyLines")[0].GetString() ==
+            "vendor_extension custom_value 17");
+
     string duplicatePropertiesMtl = Path.Combine(project, "Models", "duplicate-properties.mtl");
     File.WriteAllText(duplicatePropertiesMtl,
         "newmtl DuplicateProperties\nKd 1 0 0\nKd 0 1 0\nKd 1 0 0 1\nNs 20 30\nKa 0 0 0 1\n");
