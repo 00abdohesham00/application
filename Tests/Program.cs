@@ -780,7 +780,7 @@ try
 
     string oversizedPreviewObj = Path.Combine(project, "Models", "oversized-preview.obj");
     File.WriteAllText(oversizedPreviewObj,
-        "v 0 0 0\\n" + new string('x', 1_000_001) + "\\nf 1 1 1\\n");
+        "v 0 0 0\n" + new string('x', 1_000_001) + "\nf 1 1 1\n");
     bool oversizedPreviewRejected = false;
     try { new ObjMeshLoader().Load(oversizedPreviewObj); }
     catch (InvalidDataException ex)
