@@ -888,6 +888,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             linearDecoded.Width == 2 && linearDecoded.Height == 1 &&
             linearDecoded.RgbaPixels.SequenceEqual(expectedRgba));
 
+        byte[] paddedRows = new byte[148 + 16];
+        linearDds.AsSpan(0, 148).CopyTo(paddedRows);
+        BinaryPrimitives.WriteUInt32LittleEndian(paddedRows.AsSpan(12), 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(paddedRows.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(paddedRows.AsSpan(20), 8);
+        if (bgra)
+        {
+            byte[] rows = [30, 20, 10, 40, 0, 0, 0, 0, 70, 60, 50, 80, 0, 0, 0, 0];
+            rows.CopyTo(paddedRows, 148);
+        }
+        else
+        {
+            byte[] rows = [10, 20, 30, 40, 0, 0, 0, 0, 50, 60, 70, 80, 0, 0, 0, 0];
+            rows.CopyTo(paddedRows, 148);
+        }
+        string paddedPath = Path.Combine(project, $"linear-padded-{linearFormat}.dds");
+        File.WriteAllBytes(paddedPath, paddedRows);
+        DdsLinearDecodedTexture paddedDecoded = new DdsLinearDecoder().DecodeTopMip(paddedPath);
+        Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} decoder honors padded row pitch",
+            paddedDecoded.Width == 1 && paddedDecoded.Height == 2 &&
+            paddedDecoded.RgbaPixels.SequenceEqual(expectedRgba));
+
         string linearOutput = Path.Combine(temp, "ConvertedLinearDDS", linearFormat.ToString());
         var linearConverted = await converter.ConvertBatchAsync([linearPath], linearOutput, project, "PNG");
         Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} linear DDS exports to validated PNG",
