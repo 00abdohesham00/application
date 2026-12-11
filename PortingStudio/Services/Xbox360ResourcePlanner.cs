@@ -33,6 +33,48 @@ public static class Xbox360ResourcePlanner
         int BytesPerBlock,
         string Qualification);
 
+    public sealed record TextureRequest(int Width, int Height, TextureFormat Format, int? MipLevels = null);
+
+    public sealed record TextureSetEstimate(
+        IReadOnlyList<TextureEstimate> Textures,
+        long TotalLogicalBytes,
+        long TotalAlignedBytes,
+        long UnifiedMemoryBudgetBytes,
+        bool ExceedsUnifiedMemoryBudget,
+        double BudgetUtilizationPercent,
+        string Qualification);
+
+    public static TextureSetEstimate EstimateTextureSet(
+        IEnumerable<TextureRequest> textures,
+        long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes,
+        int allocationAlignmentBytes = 4096)
+    {
+        ArgumentNullException.ThrowIfNull(textures);
+        if (unifiedMemoryBudgetBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(unifiedMemoryBudgetBytes));
+
+        var estimates = new List<TextureEstimate>();
+        long logicalTotal = 0;
+        long alignedTotal = 0;
+
+        foreach (TextureRequest texture in textures)
+        {
+            ArgumentNullException.ThrowIfNull(texture);
+            TextureEstimate estimate = EstimateTexture(
+                texture.Width, texture.Height, texture.Format,
+                texture.MipLevels, allocationAlignmentBytes);
+            estimates.Add(estimate);
+            logicalTotal = checked(logicalTotal + estimate.MipChainBytes);
+            alignedTotal = checked(alignedTotal + estimate.AlignedAllocationBytes);
+        }
+
+        return new TextureSetEstimate(
+            estimates, logicalTotal, alignedTotal, unifiedMemoryBudgetBytes,
+            alignedTotal > unifiedMemoryBudgetBytes,
+            alignedTotal * 100d / unifiedMemoryBudgetBytes,
+            "Aggregate texture payload planning only. The nominal unified-memory figure is not memory available exclusively to textures or to one title; code, geometry, audio, render targets, runtime overhead and platform allocation are not deducted. Xenos tiling/swizzling and runtime residency are not modeled.");
+    }
+
     public sealed record RenderTargetEstimate(
         int Width,
         int Height,
