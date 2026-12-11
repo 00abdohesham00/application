@@ -442,9 +442,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string uv1dOutput = Path.Combine(temp, "UvOneDimensionalPrepared");
     ObjPreparationResult uv1dResult = await new ObjPreparationService()
         .PrepareAsync(uv1dObj, project, uv1dOutput);
-    Check("OBJ preparation accepts one-dimensional texture coordinates and rejects empty normal indices",
+    ObjInspectionReport uv1dInspection = new ObjModelInspector().Inspect(uv1dObj);
+    Check("OBJ preparation and inspection accept one-dimensional UVs and reject empty normal indices",
         uv1dResult.Success && uv1dResult.TrianglesWritten == 1 &&
-        uv1dResult.InvalidFaces == 1);
+        uv1dResult.InvalidFaces == 1 &&
+        uv1dInspection.TriangleCount == 1 &&
+        uv1dInspection.InvalidFaceCount == 1);
 
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
