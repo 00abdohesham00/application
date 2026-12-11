@@ -1,5 +1,28 @@
 # Build and test status — 10 December 2026
 
+## Latest verified Windows CI — 11 December 2026
+
+- Branch: `part-a-development`; `main` was not modified.
+- Verified code commit: `2f3c3a1b59f31729da29eee6ca3fdb55e362c605`.
+- Windows .NET 10 WPF Release build: **passed**.
+- Custom regression suite: **362 passed, 0 failed**.
+- New verification includes PSMB v2 tangent/normal checks, PSMB v1 backward compatibility, package-to-PSMB end-to-end conversion and analysis, DDS mip/row-pitch bounds, package manifest extension/hash checks, and read-only TT Games wrapper-signature triage.
+- The latest DAT signature classifier reports DFLT/RFPK/LZ2K/ZIPX/OODL only as unverified candidates; it does not decompress or extract them.
+- CI does not validate proprietary PS4 game assets, Xbox 360 hardware, or visual WPF interactions.
+
+## Current implementation boundary
+
+- **A — Meshes:** OBJ preparation, geometry repair/topology analysis, tangent generation, PSMB v1/v2 reading, PSMB v2 export, and batch package conversion/read-back are implemented. Skeletons, skin weights, animation, LOD/collision conventions and proprietary game model decoding remain incomplete.
+- **B — Textures:** conventional linear DDS RGBA8/BGRA8 and BC1–BC5 top-mip CPU decoding, metadata inspection, and raster conversion are implemented. Xenos tiling, swizzling, endian conversion, packed mip tails, and native Xbox texture resources remain unimplemented.
+- **C — Materials/shaders:** MTL-to-engine-neutral material manifests and shader-feature analysis are implemented. Xbox 360 shader generation, compilation, binding and visual runtime validation remain unimplemented.
+- **D — PS4/archive analysis:** bounded read-only PS4 PKG/SFO metadata inspection, DAT/HDR/CC4 structural inspection, overlap checks and candidate wrapper-prefix triage are implemented. Encrypted PFS extraction, exact PS4 title/build archive validation, and proprietary member decompression remain unimplemented.
+- **E — Xbox 360 adaptation:** preparation packages, engine-neutral PSMB intermediates, compatibility reporting and planning-only asset budgets are implemented. Native Xbox 360 resource conversion and SDK packaging remain unimplemented.
+- **F — Runtime/executable:** no playable port, native XEX, or target runtime build has been produced. A legitimate toolchain and target-runtime implementation are still required.
+
+The PSMB files are engine-neutral intermediates, not Xbox 360-native GPU resources. A successful structural report is not a compatibility certificate or playable port.
+
+---
+
 ## Latest verified Windows CI
 
 - Target: Windows runner, .NET 10 SDK.
