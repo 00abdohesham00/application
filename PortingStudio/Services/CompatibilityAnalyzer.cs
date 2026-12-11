@@ -790,7 +790,7 @@ public sealed class CompatibilityAnalyzer
         ulong bodySize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(40, 8));
         ulong contentOffset = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(48, 8));
         ulong contentSize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(56, 8));
-        string contentId = Encoding.ASCII.GetString(header, 0x40, 0x30).TrimEnd('\0', ' ');
+        string contentId = Encoding.ASCII.GetString(header, 0x40, 0x24).TrimEnd('\0', ' ');
 
         if (entryCount > maximumEntries || fileCount > maximumEntries)
             throw new InvalidDataException("PS4 PKG file or entry count exceeds the 1,000,000-entry inspection limit.");
@@ -813,8 +813,8 @@ public sealed class CompatibilityAnalyzer
                 stream.ReadExactly(tableEntry);
 
                 uint entryId = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(0, 4));
-                uint payloadOffset = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(12, 4));
-                uint payloadSize = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(16, 4));
+                uint payloadOffset = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(16, 4));
+                uint payloadSize = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(20, 4));
 
                 if (payloadSize > 0 &&
                     (payloadOffset < minimumHeaderSize ||
