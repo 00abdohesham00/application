@@ -590,6 +590,7 @@ try
     string missingTextureCapPath = Path.Combine(project, "Textures", "missing-texture-cap.dds");
     File.WriteAllBytes(missingTextureCapPath, missingTextureCap);
 
+
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
         consoleScan.Files.Any(f => f.Extension == ".pkg" && f.Category == "Archive / Container") &&
