@@ -170,3 +170,10 @@ The following implementation work has been added after the last recorded Windows
 - Current regression source contains **195 Check(...) call sites**. No final test execution or pass count is claimed yet.
 
 - **D follow-up:** ELF section-name table validation now verifies that the selected section actually has type SHT_STRTAB, not merely that its index is in range. Regression source count: **195 Check(...) call sites**; still not executed in the deferred final pass.
+
+
+## ELF entry-point follow-up — 11 December 2026
+
+- D: Standard ELF ET_EXEC/ET_DYN inspection now verifies that a non-zero `e_entry` address falls inside an executable PT_LOAD segment. The check uses the class- and endian-correct program-header flags field and the already validated virtual-memory range.
+- Added one positive fixture and one malformed entry-point fixture. The regression source now contains 240 `Check(...)` call sites.
+- This is a source-level assertion count only. No build or test result is claimed for this revision; final Windows .NET 10 verification remains deferred until the implementation pass is complete.
