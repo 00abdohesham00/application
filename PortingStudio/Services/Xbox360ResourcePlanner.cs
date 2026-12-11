@@ -17,7 +17,8 @@ public static class Xbox360ResourcePlanner
         Alpha8,
         Bc1,
         Bc2,
-        Bc3
+        Bc3,
+        Bc5
     }
 
     public sealed record TextureEstimate(
@@ -105,6 +106,7 @@ public static class Xbox360ResourcePlanner
             TextureFormat.Bc1 => (4, 4, 8, 0),
             TextureFormat.Bc2 => (4, 4, 16, 0),
             TextureFormat.Bc3 => (4, 4, 16, 0),
+            TextureFormat.Bc5 => (4, 4, 16, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(format))
         };
 
