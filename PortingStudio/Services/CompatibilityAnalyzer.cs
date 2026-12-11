@@ -2102,6 +2102,7 @@ public sealed class CompatibilityAnalyzer
                         EstimatedMipChainBytes = mipBytes,
                         EstimatedBc1MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc1).MipChainBytes,
                         EstimatedBc3MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc3).MipChainBytes,
+                        EstimatedBc5MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc5).MipChainBytes,
                         Notes =
                         [
                             $"DDS format: {dds.Format}; mip levels: {dds.MipCount}; compressed payload bytes: {dds.PayloadBytes}.",
