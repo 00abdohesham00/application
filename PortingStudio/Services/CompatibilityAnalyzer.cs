@@ -1483,7 +1483,10 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("DDS texture capability flag is missing.");
         // This inspector accounts for one 2D image and its mip chain only.
         // Cubemaps and volume textures need face/slice-aware payload sizing.
-        if (caps2 != 0 || (flags & ddsdDepth) != 0 || depthValue > 1)
+        const uint ddsCaps2CubeMapAndFaces = 0x0000FE00;
+        const uint ddsCaps2Volume = 0x00200000;
+        if ((caps2 & (ddsCaps2CubeMapAndFaces | ddsCaps2Volume)) != 0 ||
+            (flags & ddsdDepth) != 0 || depthValue > 1)
             throw new NotSupportedException("DDS cubemaps and volume textures are not supported by the current 2D texture inspector.");
         if (widthValue is 0 or > 32768 || heightValue is 0 or > 32768 ||
             checked((long)widthValue * heightValue) > 25_000_000)
