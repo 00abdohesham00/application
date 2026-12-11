@@ -12,6 +12,8 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — integrated multi-model preparation with dependency closure, shared-dependency deduplication, transactional staging, no-overwrite output and bounded package size/complexity.
 - `PortingStudio/Services/FileSystemPathSafety.cs` — shared guard that rejects reparse points in selected metadata files and every existing parent path component before DAT/HDR, SFO or PKG inspection.
 - `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — bounded, read-only PS4 PKG header, count-consistency, content/body/PFS range and entry-table metadata inspection; it does not decrypt or extract encrypted PFS game data.
+- `PortingStudio/Services/DdsLinearDecoder.cs` — bounded DX10 single-surface RGBA8/BGRA8 top-mip decoder with channel-order normalization, row-pitch support and alpha/resource metadata validation.
+- `PortingStudio/Services/ObjMeshLoader.cs` — bounded OBJ geometry import with generated normals, UVs and per-render-vertex tangent direction/handedness for downstream normal mapping.
 - `PortingStudio/Services/DdsBc1Decoder.cs` — bounded conventional DDS BC1/DXT1 top-mip decoder to CPU RGBA.
 - `PortingStudio/Services/DdsBc23Decoder.cs` — bounded conventional DDS BC2/DXT3 and BC3/DXT5 top-mip decoder to CPU RGBA.
 - `PortingStudio/Services/DdsBc45Decoder.cs` — bounded conventional DDS BC4/BC5 UNORM top-mip decoder; BC5 is shown as its red/green channels. BC4/BC5 SNORM is also decoded and normalized to an 8-bit display range. All decoders are linear DDS only, not Xenos layout conversion.
