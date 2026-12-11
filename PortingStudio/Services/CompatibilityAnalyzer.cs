@@ -706,6 +706,7 @@ public sealed class CompatibilityAnalyzer
         byte[] blockSizeBytes = new byte[blockSizeEntryWidth];
         ulong totalStoredBytes = 0;
         ulong totalUncompressedBytes = 0;
+        var referencedBlockRanges = new List<(ulong Start, ulong End)>();
 
         ulong ReadUInt40(ReadOnlySpan<byte> value)
         {
@@ -730,6 +731,9 @@ public sealed class CompatibilityAnalyzer
             if ((ulong)blockIndex > blockEntryCount ||
                 blocksRequired > blockEntryCount - blockIndex)
                 throw new InvalidDataException($"PSARC TOC entry {index} references block-size entries outside the table.");
+
+            if (blocksRequired > 0)
+                referencedBlockRanges.Add(((ulong)blockIndex, (ulong)blockIndex + blocksRequired));
 
             ulong storedBytes = 0;
             for (ulong block = 0; block < blocksRequired; block++)
@@ -760,6 +764,17 @@ public sealed class CompatibilityAnalyzer
             totalStoredBytes = checked(totalStoredBytes + storedBytes);
             totalUncompressedBytes = checked(totalUncompressedBytes + uncompressedSize);
         }
+
+        referencedBlockRanges.Sort((left, right) => left.Start.CompareTo(right.Start));
+        ulong expectedBlockIndex = 0;
+        foreach ((ulong start, ulong end) in referencedBlockRanges)
+        {
+            if (start != expectedBlockIndex)
+                throw new InvalidDataException("PSARC block-size table contains overlapping or unreferenced block entries.");
+            expectedBlockIndex = end;
+        }
+        if (expectedBlockIndex != blockEntryCount)
+            throw new InvalidDataException("PSARC block-size table contains unreferenced block entries.");
 
         return
         [
