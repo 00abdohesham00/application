@@ -91,7 +91,7 @@ SELF/SPRX inspection also checks the embedded ELF header and its program/section
 MTL conversion preserves common classic and PBR material values, including `Tf` transmission filter, `sharpness`, `Pr` roughness and `Pm` metallic. Texture map options are validated and retained alongside quoted paths in the engine-neutral manifest. This manifest is not translated into Xbox 360 shader bytecode.
 
 
-Directory scan results now normalize relative asset paths to forward slashes on every operating system, so report references and compatibility checks remain stable between Windows and Unix-like hosts.
+Directory scan results now normalize relative asset paths to forward slashes on every operating system, so report references and compatibility checks remain stable between Windows and Unix-like hosts. OBJ topology analysis also validates positive and negative vertex, texture-coordinate and normal indices in face corners, rather than treating a geometrically valid face as safe when its UV/normal references are invalid.
 
 TGA conversion supports uncompressed and RLE 8-bit grayscale plus 16/24/32-bit true-color images, including origin reordering and descriptor-declared alpha. DDS conversion decodes legacy DXT1-DXT5 blocks (including premultiplied-alpha DXT2/DXT4) and signed/unsigned BC5/ATI2 two-channel blocks, and validates mip-chain dimensions. Raster exports emit the base mip only; DX10 formats, cubemaps, volume textures and Xbox 360 swizzling remain unsupported.
 
