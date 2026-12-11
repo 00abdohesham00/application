@@ -581,6 +581,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         grayTgaResult[0].Success && grayPixels[0] == 128 && grayPixels[1] == 128 &&
         grayPixels[2] == 128 && grayPixels[3] == 255);
 
+    string sixteenBitTga = Path.Combine(project, "Textures", "sixteen-bit-1555.tga");
+    byte[] sixteenBitTgaBytes = new byte[20];
+    sixteenBitTgaBytes[2] = 2;
+    sixteenBitTgaBytes[12] = 1;
+    sixteenBitTgaBytes[14] = 1;
+    sixteenBitTgaBytes[16] = 16;
+    sixteenBitTgaBytes[17] = 0x21; // top origin and one alpha bit
+    sixteenBitTgaBytes[18] = 0x00;
+    sixteenBitTgaBytes[19] = 0xFC; // opaque full red in 1:5:5:5
+    File.WriteAllBytes(sixteenBitTga, sixteenBitTgaBytes);
+    var sixteenBitResult = await converter.ConvertBatchAsync([sixteenBitTga],
+        Path.Combine(temp, "SixteenBitTga"), project, "PNG");
+    byte[] sixteenBitPixels = new byte[4];
+    if (sixteenBitResult[0].Success)
+    {
+        using var sixteenBitStream = File.OpenRead(sixteenBitResult[0].Output);
+        BitmapDecoder sixteenBitDecoder = BitmapDecoder.Create(sixteenBitStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var sixteenBitFrame = new FormatConvertedBitmap(sixteenBitDecoder.Frames[0],
+            PixelFormats.Bgra32, null, 0);
+        sixteenBitFrame.CopyPixels(sixteenBitPixels, 4, 0);
+    }
+    Check("Texture conversion decodes 16-bit 5:5:5:1 TGA true-color pixels",
+        sixteenBitResult[0].Success && sixteenBitPixels[0] == 0 &&
+        sixteenBitPixels[1] == 0 && sixteenBitPixels[2] == 255 &&
+        sixteenBitPixels[3] == 255);
+
     string rleTga = Path.Combine(project, "Textures", "rle.tga");
     byte[] rleTgaBytes = new byte[18];
     rleTgaBytes[2] = 10; rleTgaBytes[12] = 1; rleTgaBytes[14] = 1; rleTgaBytes[16] = 24;
@@ -633,6 +660,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Compatibility analyzer inspects supported TGA dimensions and payload bounds",
         tgaReport.Assets.Any(a => a.Asset == "Textures/alpha-origin.tga" &&
             a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1));
+    Check("Compatibility analyzer recognizes 16-bit true-color TGA metadata",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/sixteen-bit-1555.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.BitsPerPixel == 16));
     Check("Compatibility analyzer flags unsupported or malformed TGA variants",
         tgaReport.Assets.Any(a => a.Asset == "Textures/rle.tga" &&
             a.StructuralStatus == "Invalid or unsupported") &&
