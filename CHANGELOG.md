@@ -122,3 +122,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added three regression assertions for the index-width boundary and invalid references.
 - ELF compatibility output now includes the parsed entry-point address and executable PT_LOAD mapping status.
 - Static regression source inventory: 243 `Check(...)` call sites. This is not an executed test count.
+
+
+## Mesh repair concave polygon safety
+
+- Replaced unconditional fan triangulation in `MeshRepairOptimizationService` with the shared conservative ear-clipping routine used by OBJ preparation.
+- Unsafe/non-planar or degenerate polygons are not silently fan-triangulated; their source declarations are retained as comments for review.
+- Added a concave polygon regression that checks four output triangles and no degenerate triangles.
+- Fixed two regression runner compilation issues exposed by CI: nullable boolean comparison and duplicate multi-frame TIFF fixture declarations.
+- Static regression source inventory: 243 `Check(...)` calls; execution still pending.
