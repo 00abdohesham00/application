@@ -88,7 +88,7 @@ The scanner recognizes PS4-related PKG, PSARC, PFS, SELF/SPRX and ELF assets. Co
 SELF/SPRX inspection also checks the embedded ELF header and its program/section table bounds. These checks do not decrypt packages or filesystems, verify cryptographic signatures, decompress archives, extract files or convert executable code. PARAM.SFO files receive bounded PSF-header/index-table validation and selected metadata fields are surfaced in the compatibility report. Structural inspection is not game compatibility certification.
 
 
-MTL conversion preserves common classic and PBR material values, including `Tf` transmission filter, `sharpness`, `Pr` roughness and `Pm` metallic. Texture map options and quoted paths are retained in the engine-neutral manifest. This manifest is not translated into Xbox 360 shader bytecode.
+MTL conversion preserves common classic and PBR material values, including `Tf` transmission filter, `sharpness`, `Pr` roughness and `Pm` metallic. Texture map options are validated and retained alongside quoted paths in the engine-neutral manifest. This manifest is not translated into Xbox 360 shader bytecode.
 
 
 Directory scan results now normalize relative asset paths to forward slashes on every operating system, so report references and compatibility checks remain stable between Windows and Unix-like hosts.
@@ -98,7 +98,7 @@ TGA conversion supports uncompressed and RLE 8-bit grayscale plus 16/24/32-bit t
 
 The regression suite is being expanded alongside the structural inspectors and texture decoders. Run the full Windows .NET 10 build and regression suite after the current A-D implementation pass; the latest in-progress changes are not yet certified by that final run.
 
-OBJ triangulation regression coverage now also verifies that reversed concave input faces retain clockwise triangle winding.
+OBJ triangulation regression coverage now also verifies that reversed concave input faces retain clockwise triangle winding. Polygon triangulation and topology inspection retain double-precision coordinates and use translated projection coordinates to reduce precision loss for meshes positioned far from the world origin.
 
 PARAM.SFO structural regression coverage also verifies that a string's declared data length cannot exceed its allocated data block.
 
