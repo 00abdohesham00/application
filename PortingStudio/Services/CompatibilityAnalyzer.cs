@@ -466,6 +466,7 @@ public sealed class CompatibilityAnalyzer
         {
             "TITLE", "TITLE_ID", "CATEGORY", "APP_VER", "VERSION", "SYSTEM_VER"
         };
+        var encounteredKeys = new HashSet<string>(StringComparer.Ordinal);
 
         for (uint i = 0; i < entryCount; i++)
         {
@@ -497,6 +498,10 @@ public sealed class CompatibilityAnalyzer
                 throw new InvalidDataException("SFO entry " + i + " has an unterminated or oversized key name.");
 
             string key = new UTF8Encoding(false, true).GetString(keyBytes.ToArray());
+            if (string.IsNullOrWhiteSpace(key))
+                throw new InvalidDataException("SFO entry " + i + " has an empty key name.");
+            if (!encounteredKeys.Add(key))
+                throw new InvalidDataException("SFO contains a duplicate key name: " + key + ".");
             long dataStart = checked((long)dataTableOffset + dataOffset);
             long dataEnd = checked(dataStart + dataMaximumLength);
             if (dataLength > dataMaximumLength || dataStart < dataTableOffset || dataEnd > stream.Length)
