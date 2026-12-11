@@ -1080,7 +1080,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     {
         indexedHeaderValid =
             System.Text.Encoding.ASCII.GetString(indexedReader.ReadBytes(4)) == "PSMB" &&
-            indexedReader.ReadUInt16() == 1;
+            indexedReader.ReadUInt16() == 2;
         indexedReader.ReadUInt16(); // Reserved header flags.
         int submeshCount = indexedReader.ReadInt32();
         string materialName = indexedReader.ReadString();
@@ -1217,10 +1217,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Console.WriteLine($"INFO  Submesh limit test detail: {submeshLimitError ?? "no exception"}");
     IndexedMeshBufferDocument readBack = new IndexedMeshBufferReader().Read(indexedMeshPath);
     Check("PSMB reader round-trips exported material, vertices, indices and counts",
-        readBack.Version == 1 && readBack.Submeshes.Count == 1 &&
+        readBack.Version == 2 && readBack.Submeshes.Count == 1 &&
         readBack.Submeshes[0].MaterialName == "Demo" &&
         readBack.VertexCount == 4 && readBack.TriangleCount == 2 &&
         readBack.Submeshes[0].Indices.Count == 6);
+    Check("PSMB v2 round-trips normalized tangent frames and handedness",
+        readBack.Submeshes[0].Tangents is { Count: 4 } &&
+        readBack.Submeshes[0].Tangents.All(tangent =>
+            double.IsFinite(tangent.X) && double.IsFinite(tangent.Y) &&
+            double.IsFinite(tangent.Z) &&
+            Math.Abs(Math.Sqrt((double)tangent.X * tangent.X + (double)tangent.Y * tangent.Y + (double)tangent.Z * tangent.Z) - 1.0) < 0.02 &&
+            Math.Abs(Math.Abs(tangent.Handedness) - 1.0) < 0.01));
 
     string emptyMeshContainerPath = Path.Combine(temp, "IndexedMesh", "empty-container.psmb");
     using (var emptyMeshStream = File.Create(emptyMeshContainerPath))
