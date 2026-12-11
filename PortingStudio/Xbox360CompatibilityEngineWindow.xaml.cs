@@ -419,8 +419,10 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         try
         {
             string manifestPath = Path.Combine(folder, "portingstudio-package-manifest.json");
-            PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(folder, manifestPath, _scan.RootPath, profile.Name);
-            OperationStatusText.Text = $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. This is an inventory/checksum manifest, not an Xbox 360 executable.";
+            var manifestService = new PreparedPackageManifestService();
+            PreparedPackageManifest manifest = manifestService.Create(folder, manifestPath, _scan.RootPath, profile.Name);
+            PreparedPackageVerificationResult verification = manifestService.Verify(folder, manifestPath);
+            OperationStatusText.Text = $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). This is an inventory/checksum manifest, not an Xbox 360 executable." + (verification.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues) : string.Empty);
             MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + manifestPath, "Package manifest created", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) { ShowError("Package manifest creation failed", ex); }
@@ -527,11 +529,14 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 sources, _scan.RootPath, output);
 
             string manifestPath = Path.Combine(output, "portingstudio-package-manifest.json");
-            PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
+            var manifestService = new PreparedPackageManifestService();
+            PreparedPackageManifest manifest = manifestService.Create(
                 output, manifestPath, _scan.RootPath, profile.Name);
+            PreparedPackageVerificationResult verification = manifestService.Verify(output, manifestPath);
 
             string summary =
-                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files." +
+                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files; integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s))." +
+                (verification.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues) : string.Empty) +
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
                 Environment.NewLine + "This is a dependency-prepared asset folder, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
