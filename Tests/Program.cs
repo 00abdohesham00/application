@@ -111,6 +111,21 @@ try
     File.WriteAllBytes(ddsPath, ddsFixture);
     string truncatedDdsPath = Path.Combine(project, "Textures", "truncated.dds");
     File.WriteAllBytes(truncatedDdsPath, ddsFixture[..130]);
+    byte[] mipDdsFixture = new byte[152];
+    ddsFixture.AsSpan(0, 128).CopyTo(mipDdsFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(mipDdsFixture.AsSpan(8, 4), 0x21007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(mipDdsFixture.AsSpan(28, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(mipDdsFixture.AsSpan(108, 4), 0x401008);
+    string mipDdsPath = Path.Combine(project, "Textures", "valid-mip-chain.dds");
+    File.WriteAllBytes(mipDdsPath, mipDdsFixture);
+    byte[] missingMipCaps = (byte[])mipDdsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(missingMipCaps.AsSpan(108, 4), 0x1000);
+    string missingMipCapsPath = Path.Combine(project, "Textures", "missing-mip-caps.dds");
+    File.WriteAllBytes(missingMipCapsPath, missingMipCaps);
+    byte[] missingTextureCap = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(missingTextureCap.AsSpan(108, 4), 0);
+    string missingTextureCapPath = Path.Combine(project, "Textures", "missing-texture-cap.dds");
+    File.WriteAllBytes(missingTextureCapPath, missingTextureCap);
 
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
@@ -128,6 +143,18 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("payload is truncated", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer validates DDS mip-chain payload and capability flags",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/valid-mip-chain.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("mip levels: 3") && n.Contains("payload bytes: 24"))));
+    Check("Compatibility analyzer rejects DDS mip chains without matching capability flags",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/missing-mip-caps.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("COMPLEX and MIPMAP", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects DDS without texture capability flag",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/missing-texture-cap.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("texture capability", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer validates PARAM.SFO header and bounded index tables",
         consoleReport.Assets.Any(a => a.Asset == "PARAM.SFO" && a.StructuralStatus == "Valid" &&
             a.AssetType == "PARAM.SFO metadata" && a.Notes.Any(n => n == "TITLE: Game")));
