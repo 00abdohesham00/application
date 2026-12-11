@@ -76,20 +76,27 @@ The runner reports each assertion and a final `RESULT: ... passed, ... failed` l
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
 
 
-### PS4 package and metadata inventory
+### PS4 package and executable inspection
 
-The scanner recognizes common PS4-related container extensions such as PKG, PSARC, PFS and SDAT for inventory purposes. It does not extract, decrypt or validate their proprietary contents. PARAM.SFO files receive bounded PSF-header/index-table validation and selected string fields (for example TITLE) are surfaced in the compatibility report. This is metadata inspection, not package validation or game compatibility certification.
+The scanner recognizes PS4-related PKG, PSARC, PFS, SELF/SPRX and ELF assets. Compatibility analysis now performs bounded structural inspection rather than relying only on filename extensions:
+- PKG: validates the big-endian package header, declared file/body/content/PFS ranges, entry-table bounds and individual entry payload ranges.
+- PSARC: validates the header, TOC, fixed 16-bit block-size table, block references and stored data ranges.
+- PFS: validates the little-endian superblock, format/version, block size, read-only/clean flags and basic inode metadata consistency.
+- SELF/SPRX: validates the SELF header, metadata region, segment table and stored segment payload bounds.
+- ELF: validates class/endianness, header and section/program table bounds, plus file-backed program segment sizes and alignment.
+
+These checks do not decrypt packages or filesystems, verify cryptographic signatures, decompress archives, extract files or convert executable code. PARAM.SFO files receive bounded PSF-header/index-table validation and selected metadata fields are surfaced in the compatibility report. Structural inspection is not game compatibility certification.
 
 
-MTL conversion also preserves common PBR extension values (`Pr` roughness and `Pm` metallic) and their `map_Pr` / `map_Pm` texture references in the engine-neutral manifest, with [0, 1] clamp warnings. These fields are not translated into console shader bytecode.
+MTL conversion preserves common classic and PBR material values, including `Tf` transmission filter, `sharpness`, `Pr` roughness and `Pm` metallic. Texture map options and quoted paths are retained in the engine-neutral manifest. This manifest is not translated into Xbox 360 shader bytecode.
 
 
 Directory scan results now normalize relative asset paths to forward slashes on every operating system, so report references and compatibility checks remain stable between Windows and Unix-like hosts.
 
-TGA regression coverage also exercises 24-bit bottom-right-origin pixel reordering, in addition to 32-bit alpha and grayscale decoding.
+TGA conversion supports uncompressed and RLE 8-bit grayscale plus 16/24/32-bit true-color images, including origin reordering and descriptor-declared alpha. DDS conversion decodes legacy DXT1-DXT5 blocks (including premultiplied-alpha DXT2/DXT4) and validates mip-chain dimensions; BC5/ATI2, DX10 formats, cubemaps, volume textures and Xbox 360 swizzling remain unsupported.
 
 
-Latest Windows .NET 10 CI verification: application and regression projects build with 0 warnings and 0 errors; the regression runner reports **107 passed, 0 failed** on the tested PR merge commit.
+The regression suite is being expanded alongside the structural inspectors and texture decoders. Run the full Windows .NET 10 build and regression suite after the current A-D implementation pass; the latest in-progress changes are not yet certified by that final run.
 
 OBJ triangulation regression coverage now also verifies that reversed concave input faces retain clockwise triangle winding.
 
