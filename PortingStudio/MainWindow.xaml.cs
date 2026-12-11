@@ -1960,6 +1960,14 @@ public partial class MainWindow : Window
             PreparedPackageMeshConversionResult meshConversion =
                 await new PreparedPackageMeshConversionService().ConvertAsync(folderPicker.FolderName);
 
+            StatusText.Text = "Independently verifying mesh report hashes and PSMB geometry...";
+            PreparedPackageMeshConversionVerificationResult meshVerification = await Task.Run(() =>
+                new PreparedPackageMeshConversionReportVerifier().Verify(folderPicker.FolderName));
+            if (!meshVerification.IsValid)
+                throw new InvalidDataException(
+                    "The prepared mesh conversion report failed verification: " +
+                    string.Join("; ", meshVerification.Issues));
+
             StatusText.Text = "Building and validating the package dependency graph...";
             PreparedPackageDependencyGraphResult dependencyGraph = await Task.Run(() =>
                 new PreparedPackageDependencyGraphService().AnalyzeAndWrite(folderPicker.FolderName));
@@ -2060,6 +2068,7 @@ public partial class MainWindow : Window
                 $"preparation warnings: {package.Warnings.Count}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
                 $"Validated intermediate meshes: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered}; " +
                 $"{meshConversion.TotalSubmeshes:N0} submeshes, {meshConversion.TotalVertices:N0} vertices, {meshConversion.TotalTriangles:N0} triangles. " +
+                $"Independent mesh report verification: {meshVerification.FilesVerified} PSMB files verified. " +
                 $"Dependency graph: {dependencyGraph.EdgesAnalyzed} edges across {dependencyGraph.ModelsAnalyzed} models and {dependencyGraph.MaterialLibrariesAnalyzed} material libraries; " +
                 $"{dependencyGraph.UnresolvedReferences} unresolved references. " +
                 $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
