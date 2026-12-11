@@ -108,8 +108,16 @@ public sealed class IndexedMeshBufferReader
                         float tz = ReadFinite(reader);
                         float handedness = ReadFinite(reader);
                         double tangentLength = Math.Sqrt((double)tx * tx + (double)ty * ty + (double)tz * tz);
-                        if (Math.Abs(tangentLength - 1.0) > 0.02 || Math.Abs(handedness) < 0.99 || Math.Abs(handedness) > 1.01)
-                            throw new InvalidDataException("A PSMB tangent frame is not normalized or has invalid handedness.");
+                        double normalLength = Math.Sqrt((double)nx * nx + (double)ny * ny + (double)nz * nz);
+                        double tangentNormalDot = normalLength > 1e-12
+                            ? Math.Abs(((double)tx * nx + (double)ty * ny + (double)tz * nz) / normalLength)
+                            : double.PositiveInfinity;
+                        if (Math.Abs(tangentLength - 1.0) > 0.02 ||
+                            normalLength < 1e-12 ||
+                            tangentNormalDot > 0.02 ||
+                            Math.Abs(handedness) < 0.99 ||
+                            Math.Abs(handedness) > 1.01)
+                            throw new InvalidDataException("A PSMB tangent frame is not normalized, orthogonal to its normal, or has invalid handedness.");
                         tangents[i] = new IndexedMeshTangent(tx, ty, tz, handedness);
                     }
                 }
