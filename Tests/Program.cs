@@ -283,6 +283,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Check($"Texture conversion {format}", results.Count == 1 && results[0].Success && File.Exists(results[0].Output) && results[0].Width == 1 && results[0].Height == 1);
     }
 
+    string pngSource = Path.Combine(converted, "PNG", "tiny.png");
+    string pngRoundTripOutput = Path.Combine(temp, "RasterRoundTrip");
+    var pngRoundTrip = await converter.ConvertBatchAsync([pngSource], pngRoundTripOutput, converted, "TIFF");
+    Check("Texture conversion accepts and decodes PNG source textures", pngRoundTrip.Count == 1 && pngRoundTrip[0].Success && pngRoundTrip[0].Width == 1 && pngRoundTrip[0].Height == 1 && File.Exists(pngRoundTrip[0].Output));
+
+    string unsupportedDds = Path.Combine(project, "unsupported.dds");
+    File.WriteAllBytes(unsupportedDds, [0x44, 0x44, 0x53, 0x20]);
+    var unsupportedDdsResult = await converter.ConvertBatchAsync([unsupportedDds], Path.Combine(temp, "UnsupportedDds"), project, "PNG");
+    Check("Texture conversion explicitly rejects DDS without a dedicated decoder", unsupportedDdsResult.Count == 1 && !unsupportedDdsResult[0].Success && unsupportedDdsResult[0].Message.Contains("dedicated decoders", StringComparison.OrdinalIgnoreCase));
+
     string prepared = Path.Combine(temp, "Prepared");
     ObjPreparationResult prep = await new ObjPreparationService().PrepareAsync(obj, project, prepared);
     Check("OBJ triangulation and dependency copying", prep.Success && prep.TrianglesWritten == 2 && prep.InvalidFaces == 0 && prep.DependenciesCopied >= 2 && File.Exists(prep.Output));
