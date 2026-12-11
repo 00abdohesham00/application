@@ -1,6 +1,6 @@
 # Research Notes — Parts A–D
 
-Updated: 10 December 2026 (A–D validation pass)
+Updated: 11 December 2026 (A–D validation and Xenos texture research)
 
 This note separates documented observations from assumptions that still need validation against authorized files from the exact PlayStation 4 release/build.
 
