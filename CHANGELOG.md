@@ -32,3 +32,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a user-facing warning when a connected region cannot satisfy all local winding constraints; each conflicting adjacency is counted once.
 - Added a regression assertion for a repairable two-triangle manifold region to guard against false contradiction warnings.
 - Regression execution remains pending on Windows/.NET 10.
+
+
+## Texture conversion expansion — 11 December 2026
+
+- Extended the batch texture converter from PPM-only input to PPM, PNG, JPEG, BMP and TIFF input using WPF raster decoders.
+- Added file-size, dimension and pixel-count limits before raster conversion, with explicit decode errors and RGB24 normalization.
+- Kept DDS and TGA explicitly unsupported until dedicated decoders are implemented; no console-native texture encoding is claimed.
+- Added regression assertions for PNG-as-input conversion and the DDS unsupported boundary. Windows build and regression execution are still pending.
