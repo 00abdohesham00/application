@@ -505,7 +505,7 @@ public sealed class ObjPreparationService
             message);
     }
 
-    private static bool TryTriangulateFace(
+    internal static bool TryTriangulateFace(
         string[] corners,
         List<(double X, double Y, double Z)> vertices,
         out List<(int A, int B, int C)> triangles,
