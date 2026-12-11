@@ -106,3 +106,5 @@ A follow-up: the concave OBJ regression now runs in both original and reversed f
 D follow-up: PARAM.SFO validation now has a regression fixture for a string entry whose data length exceeds its allocated block. The source contains 113 assertions; the next Windows CI run must verify it.
 
 D follow-up: PARAM.SFO structural inspection now validates known PSF field-format tags (binary, UTF-8 string, and 32-bit integer), requires four-byte integer payloads, and rejects malformed UTF-8 in inspected strings/keys. Two regression assertions were added; source count is 115 pending CI execution.
+
+C follow-up: MTL conversion now offers `Convert(mtlPath, outputJsonPath, assetRoot)` for safe cross-folder dependency resolution. Relative paths must stay inside the supplied project root; absolute external paths and traversal outside the root are warned and left unresolved. The legacy two-argument overload confines resolution to the MTL's own directory. Two new regression checks await CI.
