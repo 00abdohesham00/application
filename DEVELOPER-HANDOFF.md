@@ -56,3 +56,8 @@ The UI supports multi-selection (Ctrl/Shift) and the service accepts an enumerab
 ## 11 December 2026 follow-up
 
 Mesh repair now detects contradictory winding constraints encountered while propagating orientation through manifold triangle adjacency and emits a warning instead of silently treating the region as consistently orientable. One regression assertion covers a repairable manifold pair. The runner contains 85 source assertions; these have not been executed in this environment.
+
+
+## Texture conversion follow-up — 11 December 2026
+
+Texture conversion now decodes PPM, PNG, JPEG, BMP and TIFF source files, applies dimension/pixel/file-size limits, normalizes decoded raster frames to RGB24, and retains read-back validation of outputs. DDS/TGA remain explicit unsupported formats pending dedicated decoders and console-specific texture layout work. Two source-level regression assertions were added; Windows execution is still required.
