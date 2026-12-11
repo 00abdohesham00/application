@@ -98,3 +98,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - A: Added a reversed concave OBJ winding regression to ensure ear clipping preserves input orientation in both directions.
 - Regression source now contains 112 assertion calls.
+
+- D: Added PARAM.SFO regression coverage for data-length values larger than the allocated data block.
+- Regression source now contains 113 assertion calls.
