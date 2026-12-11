@@ -127,7 +127,23 @@ try
     byte[] invalidPkgFixture = (byte[])pkgFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgFixture.AsSpan(24, 4), 0xFFFFFFF0);
     File.WriteAllBytes(invalidPkgPath, invalidPkgFixture);
-    File.WriteAllText(Path.Combine(project, "game.psarc"), "container candidate");
+    byte[] psarcFixture = new byte[68];
+    "PSAR"u8.CopyTo(psarcFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(4, 4), 0x00010004);
+    "zlib"u8.CopyTo(psarcFixture.AsSpan(8, 4));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(12, 4), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(16, 4), 30);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(24, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(28, 4), 0);
+    psarcFixture[56] = 4; // 40-bit uncompressed size
+    psarcFixture[61] = 64; // 40-bit data offset
+    psarcFixture[63] = 4; // one 16-bit stored block size
+    psarcFixture[64] = 1; psarcFixture[65] = 2; psarcFixture[66] = 3; psarcFixture[67] = 4;
+    File.WriteAllBytes(Path.Combine(project, "game.psarc"), psarcFixture);
+    byte[] invalidPsarcFixture = (byte[])psarcFixture.Clone();
+    invalidPsarcFixture[61] = 0xFF;
+    File.WriteAllBytes(Path.Combine(project, "invalid-block-range.psarc"), invalidPsarcFixture);
     File.WriteAllText(Path.Combine(project, "game.pfs"), "container candidate");
     File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
         string invalidSfoPath = Path.Combine(project, "broken.sfo");
@@ -294,6 +310,15 @@ try
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("PS4 PKG header magic verified", StringComparison.OrdinalIgnoreCase)) &&
             a.Notes.Any(n => n.Contains("decryption", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects PSARC TOC and block-size table bounds",
+        consoleReport.Assets.Any(a => a.Asset == "game.psarc" &&
+            a.StructuralStatus == "Header and table inspected" &&
+            a.Notes.Any(n => n.Contains("PSARC version 0x00010004", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("summed stored block bytes: 4", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PSARC block payload ranges outside the archive",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-block-range.psarc" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("stored data range outside the archive", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects PS4 PKG entry tables outside the file",
         consoleReport.Assets.Any(a => a.Asset == "invalid-table.pkg" &&
             a.StructuralStatus == "Invalid or unsupported" &&
