@@ -57,10 +57,34 @@ public sealed class MtlMaterialConversionService
 
             switch (normalizedKey)
             {
-                case "ka": current.Ambient = Vector(parts); if (current.Ambient == null) warnings.Add($"Material '{current.Name}' has an invalid Ka vector."); break;
-                case "kd": current.Diffuse = Vector(parts); if (current.Diffuse == null) warnings.Add($"Material '{current.Name}' has an invalid Kd vector."); break;
-                case "ks": current.Specular = Vector(parts); if (current.Specular == null) warnings.Add($"Material '{current.Name}' has an invalid Ks vector."); break;
-                case "ke": current.Emissive = Vector(parts); if (current.Emissive == null) warnings.Add($"Material '{current.Name}' has an invalid Ke vector."); break;
+                case "ka":
+                    double[]? ambient = Vector(parts);
+                    if (ambient == null)
+                        warnings.Add($"Material '{current.Name}' has an invalid Ka vector.");
+                    else
+                        current.Ambient = ambient;
+                    break;
+                case "kd":
+                    double[]? diffuse = Vector(parts);
+                    if (diffuse == null)
+                        warnings.Add($"Material '{current.Name}' has an invalid Kd vector.");
+                    else
+                        current.Diffuse = diffuse;
+                    break;
+                case "ks":
+                    double[]? specular = Vector(parts);
+                    if (specular == null)
+                        warnings.Add($"Material '{current.Name}' has an invalid Ks vector.");
+                    else
+                        current.Specular = specular;
+                    break;
+                case "ke":
+                    double[]? emissive = Vector(parts);
+                    if (emissive == null)
+                        warnings.Add($"Material '{current.Name}' has an invalid Ke vector.");
+                    else
+                        current.Emissive = emissive;
+                    break;
                 case "ns":
                     if (TryScalar(parts, out double shininess) && shininess >= 0)
                         current.Shininess = shininess;
@@ -68,12 +92,11 @@ public sealed class MtlMaterialConversionService
                         warnings.Add($"Material '{current.Name}' has an invalid or negative Ns shininess value.");
                     break;
                 case "ni":
-                    current.OpticalDensity = NullableScalar(parts);
-                    if (current.OpticalDensity == null || current.OpticalDensity <= 0)
-                    {
-                        current.OpticalDensity = null;
+                    double? opticalDensity = NullableScalar(parts);
+                    if (opticalDensity == null || opticalDensity <= 0)
                         warnings.Add($"Material '{current.Name}' has an invalid or non-positive Ni optical-density value.");
-                    }
+                    else
+                        current.OpticalDensity = opticalDensity;
                     break;
                 case "d":
                     if (TryScalar(parts, out double dissolve))
