@@ -1891,6 +1891,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string packageManifestText = File.ReadAllText(packageManifestPath);
     Check("Prepared package manifest inventories files and SHA-256 hashes", packageManifest.FileCount == 2 && packageManifest.Files.All(f => f.Sha256.Length == 64) && packageManifestText.Contains("SHA-256") == false && packageManifestText.Contains("Sha256"));
     Check("Prepared package manifest explicitly disclaims executable compatibility", packageManifest.PackageStatus.Contains("NOT an Xbox 360 executable", StringComparison.Ordinal));
+    PreparedPackageManifestService packageVerifier = new();
+    PreparedPackageVerificationResult validPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier accepts unchanged inventory and SHA-256 hashes",
+        validPackage.IsValid && validPackage.VerifiedFiles == 2 &&
+        validPackage.MissingFiles == 0 && validPackage.UnexpectedFiles == 0 && validPackage.ModifiedFiles == 0);
+    string packageReadme = Path.Combine(packageFolder, "readme.txt");
+    File.WriteAllText(packageReadme, "tampered fixture");
+    PreparedPackageVerificationResult tamperedPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier detects changed file contents",
+        !tamperedPackage.IsValid && tamperedPackage.ModifiedFiles == 1 &&
+        tamperedPackage.Issues.Any(issue => issue.Contains("SHA-256 mismatch", StringComparison.Ordinal)));
+    File.WriteAllText(packageReadme, "prepared fixture");
+    string unexpectedPackageFile = Path.Combine(packageFolder, "unexpected.bin");
+    File.WriteAllText(unexpectedPackageFile, "not in manifest");
+    PreparedPackageVerificationResult extraFilePackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier detects files absent from the manifest",
+        !extraFilePackage.IsValid && extraFilePackage.UnexpectedFiles == 1);
+    File.Delete(unexpectedPackageFile);
     bool packageOverwriteBlocked = false;
     try { new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name); } catch (IOException) { packageOverwriteBlocked = true; }
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
