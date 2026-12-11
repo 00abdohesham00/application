@@ -234,6 +234,63 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(84, 4), 0x31545844);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(108, 4), 0x1000);
     File.WriteAllBytes(ddsPath, ddsFixture);
+    var dxt1Conversion = await converter.ConvertBatchAsync([ddsPath],
+        Path.Combine(temp, "DdsDxt1Decoded"), project, "PNG");
+    byte[] dxt1Pixel = new byte[4];
+    if (dxt1Conversion[0].Success)
+    {
+        using var dxt1Stream = File.OpenRead(dxt1Conversion[0].Output);
+        BitmapDecoder dxt1Decoder = BitmapDecoder.Create(dxt1Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt1Frame = new FormatConvertedBitmap(dxt1Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt1Frame.CopyPixels(dxt1Pixel, 4, 0);
+    }
+    Check("Texture conversion decodes DXT1 DDS blocks",
+        dxt1Conversion[0].Success && dxt1Pixel[3] == 255);
+
+    byte[] dxt3Fixture = new byte[144];
+    ddsFixture.AsSpan(0, 128).CopyTo(dxt3Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt3Fixture.AsSpan(84, 4), 0x33545844);
+    Array.Fill(dxt3Fixture, (byte)0xFF, 128, 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt3Fixture.AsSpan(136, 2), 0xF800);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt3Fixture.AsSpan(138, 2), 0x07E0);
+    string dxt3Path = Path.Combine(project, "Textures", "dxt3.dds");
+    File.WriteAllBytes(dxt3Path, dxt3Fixture);
+    var dxt3Conversion = await converter.ConvertBatchAsync([dxt3Path],
+        Path.Combine(temp, "DdsDxt3Decoded"), project, "PNG");
+    byte[] dxt3Pixel = new byte[4];
+    if (dxt3Conversion[0].Success)
+    {
+        using var dxt3Stream = File.OpenRead(dxt3Conversion[0].Output);
+        BitmapDecoder dxt3Decoder = BitmapDecoder.Create(dxt3Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt3Frame = new FormatConvertedBitmap(dxt3Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt3Frame.CopyPixels(dxt3Pixel, 4, 0);
+    }
+    Check("Texture conversion decodes DXT3 color and explicit alpha blocks",
+        dxt3Conversion[0].Success && dxt3Pixel[2] == 255 && dxt3Pixel[3] == 255);
+
+    byte[] dxt5Fixture = new byte[144];
+    ddsFixture.AsSpan(0, 128).CopyTo(dxt5Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt5Fixture.AsSpan(84, 4), 0x35545844);
+    dxt5Fixture[128] = 255; dxt5Fixture[129] = 0;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt5Fixture.AsSpan(136, 2), 0xF800);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt5Fixture.AsSpan(138, 2), 0x07E0);
+    string dxt5Path = Path.Combine(project, "Textures", "dxt5.dds");
+    File.WriteAllBytes(dxt5Path, dxt5Fixture);
+    var dxt5Conversion = await converter.ConvertBatchAsync([dxt5Path],
+        Path.Combine(temp, "DdsDxt5Decoded"), project, "PNG");
+    byte[] dxt5Pixel = new byte[4];
+    if (dxt5Conversion[0].Success)
+    {
+        using var dxt5Stream = File.OpenRead(dxt5Conversion[0].Output);
+        BitmapDecoder dxt5Decoder = BitmapDecoder.Create(dxt5Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt5Frame = new FormatConvertedBitmap(dxt5Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt5Frame.CopyPixels(dxt5Pixel, 4, 0);
+    }
+    Check("Texture conversion decodes DXT5 interpolated alpha blocks",
+        dxt5Conversion[0].Success && dxt5Pixel[2] == 255 && dxt5Pixel[3] == 255);
     byte[] cubemapDdsFixture = (byte[])ddsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cubemapDdsFixture.AsSpan(112, 4), 0x00000200);
     File.WriteAllBytes(Path.Combine(project, "Textures", "cubemap.dds"), cubemapDdsFixture);
