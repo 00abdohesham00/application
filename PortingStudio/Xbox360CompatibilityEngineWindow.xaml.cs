@@ -251,6 +251,10 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             .Where(asset => asset.AssetType.Equals(
                 "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
             .Sum(asset => asset.EstimatedBc3MipChainBytes ?? 0);
+        long ddsBc5MipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedBc5MipChainBytes ?? 0);
         long nonDdsTextureMipBytes = Math.Max(
             0, report.EstimatedTextureMipChainBytes - ddsRgbaMipBytes);
 
@@ -263,10 +267,13 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         Xbox360ResourcePlanner.UnifiedMemoryEstimate bc3Scenario =
             Xbox360ResourcePlanner.EstimateUnifiedMemory(
                 checked(nonDdsTextureMipBytes + ddsBc3MipBytes), geometryBytes);
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate bc5Scenario =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                checked(nonDdsTextureMipBytes + ddsBc5MipBytes), geometryBytes);
 
         return $"{geometrySummary}. Combined RGBA texture mip payload + geometry allocation: {FormatBytes(combined.TotalPlannedBytes)} / {FormatBytes(combined.BudgetBytes)} nominal planning budget ({combined.BudgetUtilizationPercent:0.##}%). " +
             (combined.ExceedsBudget ? "The RGBA estimate exceeds the nominal budget. " : "") +
-            $"DDS-only alternative scenarios (not combined with the RGBA DDS payload): BC1 {FormatBytes(bc1Scenario.TotalPlannedBytes)} ({bc1Scenario.BudgetUtilizationPercent:0.##}%), BC3 {FormatBytes(bc3Scenario.TotalPlannedBytes)} ({bc3Scenario.BudgetUtilizationPercent:0.##}%). " +
+            $"DDS-only alternative scenarios (not combined with the RGBA DDS payload): BC1 {FormatBytes(bc1Scenario.TotalPlannedBytes)} ({bc1Scenario.BudgetUtilizationPercent:0.##}%), BC3 {FormatBytes(bc3Scenario.TotalPlannedBytes)} ({bc3Scenario.BudgetUtilizationPercent:0.##}%), BC5 {FormatBytes(bc5Scenario.TotalPlannedBytes)} ({bc5Scenario.BudgetUtilizationPercent:0.##}%). " +
             "Planning only: compressed DDS figures are logical block-payload alternatives, vertex stride is assumed, and code/audio/animation/render-target/runtime reservations are not inferred. Not a Xenos layout, untile result or residency measurement.";
     }
 
