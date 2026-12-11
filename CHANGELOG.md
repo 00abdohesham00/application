@@ -85,3 +85,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - C: Aligned compatibility-report MTL property recognition with the PBR exporter for `Pr`, `Pm`, `map_Pr`, `map_Pm` and related supported map commands; added a regression check against false unverified-property warnings.
 - Regression source now contains 109 assertion calls; this is not an execution result.
+
+- D: Added a malformed PARAM.SFO offset regression to cover out-of-file key/data table boundaries.
+- Regression source now contains 110 assertion calls; this is not an execution result.
