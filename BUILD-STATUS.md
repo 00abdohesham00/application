@@ -129,3 +129,6 @@ The first Windows .NET 10 workflow run successfully checked out the branch, inst
 
 - A: Added a reversed concave OBJ fixture and checks every emitted triangle retains clockwise winding, complementing the existing counter-clockwise concave fixture.
 - Regression source now contains **112 Check(...) calls**; Windows CI re-run pending.
+
+- D: Added a malformed PARAM.SFO fixture whose declared string data length exceeds its allocation; validation must reject the entry.
+- Regression source now contains **113 Check(...) calls**; fresh Windows CI is pending.
