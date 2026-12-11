@@ -107,13 +107,21 @@ public static class Xbox360TextureTiling
             x >= MaximumDimensionInBlocks || y >= MaximumDimensionInBlocks)
             throw new ArgumentOutOfRangeException(nameof(x),
                 "Xenos texture block coordinates must be between 0 and 8191.");
-        if (pitchInBlocks < MacroTileBlocks ||
+        int tileGranularity = GetTileGranularity(bytesPerBlock);
+        if (pitchInBlocks < tileGranularity ||
             pitchInBlocks > MaximumDimensionInBlocks ||
-            pitchInBlocks % MacroTileBlocks != 0 ||
+            pitchInBlocks % tileGranularity != 0 ||
             x >= pitchInBlocks)
             throw new ArgumentOutOfRangeException(nameof(pitchInBlocks),
-                "Xenos tiled pitch must be a 32-block multiple and contain the X coordinate.");
-        _ = BitOperationsLog2(bytesPerBlock);
+                $"Xenos tiled pitch must be a {tileGranularity}-block multiple and contain the X coordinate.");
+    }
+
+    private static int GetTileGranularity(int bytesPerBlock)
+    {
+        int log2 = BitOperationsLog2(bytesPerBlock);
+        // Xenos 2D address periods are 128x128 for 1-byte blocks,
+        // 64x64 for 2-byte blocks, and 32x32 for 4-byte-or-larger blocks.
+        return 1 << (7 - Math.Min(2, log2));
     }
 
     private static int BitOperationsLog2(int value) => value switch
