@@ -64,14 +64,14 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 234 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 236 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
 
 ## Platform and security limitations
 
 - Configurable Xbox 360-oriented limits are conservative project-planning heuristics, not undocumented official hardware limits.
 - Structural validation does not prove Xbox 360 compatibility.
 - No PS4 executable decompilation, DRM/encryption bypass, shader compiler, console SDK packaging, XEX generation, or target hardware/runtime verification is provided.
-- OBJ preparation ear-clips planar concave polygons and rejects projected self-intersections before clipping. It skips self-intersecting and degenerate polygons rather than emitting invalid triangles. Other unsupported, non-planar or degenerate polygons may use a warned fan fallback; visually inspect fallback faces. OBJ vertex RGB/RGBA extension data is detected and warned about, but is not yet preserved by the preview or preparation pipeline.
+- OBJ preparation ear-clips planar concave polygons and rejects projected self-intersections before clipping. It skips self-intersecting and degenerate polygons rather than emitting invalid triangles. Other unsupported, non-planar or degenerate polygons may use a warned fan fallback; visually inspect fallback faces. OBJ vertex RGB/RGBA extension data is detected and warned about. The preview does not preserve it; preparation retains the original declarations but does not convert them into target vertex-color data.
 - Mesh repair writes a separate OBJ. Its MTL/texture references remain relative to the original layout; use the existing OBJ preparation pipeline to copy dependencies into a prepared package and verify the resulting relative paths. The repair window explicitly warns about this limitation.
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
 
