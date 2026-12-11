@@ -88,3 +88,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - D: Added a malformed PARAM.SFO offset regression to cover out-of-file key/data table boundaries.
 - Regression source now contains 110 assertion calls; this is not an execution result.
+
+- D: Standardized scanned asset relative paths to forward slashes for consistent cross-platform report output and deterministic path-based validation.
