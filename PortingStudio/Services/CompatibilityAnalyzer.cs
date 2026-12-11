@@ -1,5 +1,6 @@
 ﻿
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -1378,6 +1379,7 @@ public sealed class CompatibilityAnalyzer
         return
         [
             $"ELF{(is64Bit ? "64" : "32")} {(littleEndian ? "little-endian" : "big-endian")}; {objectTypeName}; {machineName}.",
+            $"Entry point: 0x{entryPoint:X}; executable PT_LOAD mapping: {(entryPointInExecutableLoadSegment ? "found" : "not found or not applicable")}.",
             $"Program headers: {programCount} ({loadableSegmentCount} PT_LOAD); zero-file-size segments: {zeroFileSizeSegmentCount}; section headers: {sectionCount}.",
             "ELF header, program/section table bounds and program-header file ranges were inspected; executable contents, relocations, PS4 SELF signatures and runtime behavior were not validated."
         ];
