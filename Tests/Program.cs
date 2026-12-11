@@ -80,6 +80,28 @@ try
     Check("Xenos 2D address calculation rejects non-32-block-aligned pitches",
         unalignedXenosPitchRejected);
 
+    byte[] endianInput = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef };
+    byte[] endianNone = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.None);
+    byte[] endian8In16 = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.Swap8In16);
+    byte[] endian8In32 = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.Swap8In32);
+    byte[] endian16In32 = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.Swap16In32);
+    Check("Xenos endian NONE preserves the source bytes",
+        endianNone.SequenceEqual(endianInput));
+    Check("Xenos endian 8-in-16 swaps bytes within each 16-bit word",
+        endian8In16.SequenceEqual(new byte[] { 0x23, 0x01, 0x67, 0x45, 0xab, 0x89, 0xef, 0xcd }));
+    Check("Xenos endian 8-in-32 reverses bytes within each 32-bit word",
+        endian8In32.SequenceEqual(new byte[] { 0x67, 0x45, 0x23, 0x01, 0xef, 0xcd, 0xab, 0x89 }));
+    Check("Xenos endian 16-in-32 swaps 16-bit halves within each 32-bit word",
+        endian16In32.SequenceEqual(new byte[] { 0x45, 0x67, 0x01, 0x23, 0xcd, 0xef, 0x89, 0xab }));
+
+    bool invalidEndianLengthRejected = false;
+    try
+    {
+        Xbox360TextureEndian.Apply(new byte[] { 1, 2, 3 }, Xbox360TextureEndianMode.Swap8In32);
+    }
+    catch (InvalidDataException) { invalidEndianLengthRejected = true; }
+    Check("Xenos endian conversion rejects partial words", invalidEndianLengthRejected);
+
     if (args.Length > 0 && Directory.Exists(args[0]))
     {
         string suppliedDemo = Path.GetFullPath(args[0]);
