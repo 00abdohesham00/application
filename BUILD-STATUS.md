@@ -116,3 +116,13 @@ The first Windows .NET 10 workflow run successfully checked out the branch, inst
 
 - B: Added a 24-bit TGA regression fixture with bottom-right origin to verify both horizontal and vertical pixel reordering in the decoded raster.
 - Regression source now contains **111 Check(...) calls** (source count only; latest CI run pending).
+
+
+## Latest Windows CI — 11 December 2026
+
+- Restore: passed.
+- WPF application Release build: passed, 0 warnings, 0 errors.
+- Regression runner Release build: passed, 0 warnings, 0 errors.
+- Regression execution: **107 passed, 0 failed**.
+- The portable relative-path normalization resolved the two TGA compatibility assertions that failed in the previous run.
+- Source contains 111 `Check(...)` call sites; 107 were exercised in this run's configured execution path.
