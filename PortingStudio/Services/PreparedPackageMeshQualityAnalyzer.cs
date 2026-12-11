@@ -215,20 +215,24 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         const int simulatedCacheSize = 16;
         IReadOnlyList<IndexedMeshTangent>? tangents = submesh.Tangents;
 
+        void TrackVertex(ushort index)
+        {
+            referencedVertices.Add(index);
+            if (fifoCacheSet.Add(index))
+            {
+                cacheMisses++;
+                fifoCache.Enqueue(index);
+                if (fifoCache.Count > simulatedCacheSize)
+                    fifoCacheSet.Remove(fifoCache.Dequeue());
+            }
+        }
+
         for (int i = 0; i < submesh.Indices.Count; i += 3)
         {
             ushort ia = submesh.Indices[i], ib = submesh.Indices[i + 1], ic = submesh.Indices[i + 2];
-            foreach (ushort index in new[] { ia, ib, ic })
-            {
-                referencedVertices.Add(index);
-                if (fifoCacheSet.Add(index))
-                {
-                    cacheMisses++;
-                    fifoCache.Enqueue(index);
-                    if (fifoCache.Count > simulatedCacheSize)
-                        fifoCacheSet.Remove(fifoCache.Dequeue());
-                }
-            }
+            TrackVertex(ia);
+            TrackVertex(ib);
+            TrackVertex(ic);
 
             if (ia == ib || ib == ic || ia == ic)
             {
