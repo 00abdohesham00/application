@@ -1960,6 +1960,10 @@ public partial class MainWindow : Window
             PreparedPackageMeshConversionResult meshConversion =
                 await new PreparedPackageMeshConversionService().ConvertAsync(folderPicker.FolderName);
 
+            StatusText.Text = "Building and validating the package dependency graph...";
+            PreparedPackageDependencyGraphResult dependencyGraph = await Task.Run(() =>
+                new PreparedPackageDependencyGraphService().AnalyzeAndWrite(folderPicker.FolderName));
+
             StatusText.Text = "Converting package materials and analyzing shader feature requirements...";
             string materialOutputRoot = Path.Combine(
                 folderPicker.FolderName, "Xbox360-Preparation", "Materials");
@@ -2023,6 +2027,7 @@ public partial class MainWindow : Window
                 CompatibilityReportExporter.ExportHtml(structuralValidation, validationHtmlPath);
                 var detailedWarnings = new List<string>();
                 detailedWarnings.AddRange(package.Warnings.Select(warning => "PACKAGE: " + warning));
+                detailedWarnings.AddRange(dependencyGraph.Warnings.Select(warning => "DEPENDENCY GRAPH: " + warning));
                 detailedWarnings.AddRange(materialWarnings.Select(warning => "MATERIAL: " + warning));
                 detailedWarnings.AddRange(shaderAnalysis.BlockingUnknowns.Select(warning => "SHADER ANALYSIS: " + warning));
                 if (materialWarnings.Count >= 10_000)
@@ -2055,6 +2060,8 @@ public partial class MainWindow : Window
                 $"preparation warnings: {package.Warnings.Count}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
                 $"Validated intermediate meshes: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered}; " +
                 $"{meshConversion.TotalSubmeshes:N0} submeshes, {meshConversion.TotalVertices:N0} vertices, {meshConversion.TotalTriangles:N0} triangles. " +
+                $"Dependency graph: {dependencyGraph.EdgesAnalyzed} edges across {dependencyGraph.ModelsAnalyzed} models and {dependencyGraph.MaterialLibrariesAnalyzed} material libraries; " +
+                $"{dependencyGraph.UnresolvedReferences} unresolved references. " +
                 $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
                 $"shader features identified: {shaderAnalysis.Features.Count}; unresolved material findings: {shaderAnalysis.BlockingUnknowns.Count}; " +
                 $"material warnings: {materialWarnings.Count}. " +
@@ -2074,6 +2081,8 @@ public partial class MainWindow : Window
                 $"Shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}\n" +
                 $"Validated PSMB intermediates: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered} models; " +
                 $"{meshConversion.TotalTriangles:N0} triangles; read-back validated\n" +
+                $"Dependency graph: {dependencyGraph.EdgesAnalyzed} edges; unresolved references: {dependencyGraph.UnresolvedReferences}; " +
+                $"graph file: {Path.GetRelativePath(folderPicker.FolderName, dependencyGraph.OutputPath)}\n" +
                 $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
                 $"features: {shaderAnalysis.Features.Count}; unresolved findings: {shaderAnalysis.BlockingUnknowns.Count}\n" +
                 $"Material analysis: {Path.GetRelativePath(folderPicker.FolderName, shaderAnalysisPath)}\n" +
