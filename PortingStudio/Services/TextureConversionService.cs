@@ -400,8 +400,9 @@ public sealed class TextureConversionService
         {
             if (data.Length < ddsHeaderBytes + 36)
                 throw new InvalidDataException("Xbox DDS extension header is truncated.");
+            string xboxHeader = XboxDdsExtension.Describe(data.AsSpan(ddsHeaderBytes, XboxDdsExtension.Size));
             throw new NotSupportedException(
-                "Xbox-specific DDS header detected. Its Xenos tile mode, base alignment and swizzled payload require an Xbox 360-aware untile decoder; this converter will not treat it as linear DXT data.");
+                $"Xbox-specific DDS header detected ({xboxHeader}). Its Xenos tile mode and swizzled payload require an Xbox 360-aware untile decoder; this converter will not treat it as linear DXT data.");
         }
         if ((caps2 & (ddsCaps2CubeMapAndFaces | ddsCaps2Volume)) != 0 ||
             (flags & ddsdDepth) != 0 || depth > 1)
