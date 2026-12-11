@@ -232,7 +232,31 @@ public sealed class MeshRepairOptimizationService
             sb.AppendLine(lines[li]);
         }
         if(!wroteVertices) foreach(var v in outputPositions) sb.AppendLine(v.SourceLine);
-        File.WriteAllText(output,sb.ToString(),new UTF8Encoding(false));
+
+        // Stage beside the destination and commit with a no-overwrite rename. This
+        // prevents a concurrent file creation from being silently replaced and keeps
+        // partially written OBJ data out of the final output path.
+        string temporaryOutput = Path.Combine(
+            outputDirectory, $".{Path.GetFileName(output)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            using (var stream = new FileStream(
+                temporaryOutput, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+            {
+                writer.Write(sb.ToString());
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+            ct.ThrowIfCancellationRequested();
+            File.Move(temporaryOutput, output, overwrite: false);
+        }
+        finally
+        {
+            if (File.Exists(temporaryOutput))
+                File.Delete(temporaryOutput);
+        }
 
         var warnings=new List<string>();
         if(options.QualityPercent<100) warnings.Add("Vertex-cluster simplification is approximate; inspect silhouettes, UV seams and thin features before use.");
