@@ -590,6 +590,7 @@ try
         consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("PS4 PKG header magic verified", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("Embedded PARAM.SFO: TITLE: Game", StringComparison.OrdinalIgnoreCase)) &&
             a.Notes.Any(n => n.Contains("decryption", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects PS4 PFS superblock and block metadata",
         consoleReport.Assets.Any(a => a.Asset == "game.pfs" &&
