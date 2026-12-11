@@ -161,7 +161,7 @@ public sealed class MeshTopologyAnalyzer
             e.Value == 2 && Math.Abs(edgeDirectionBalance.GetValueOrDefault(e.Key)) == 2);
         int isolatedVertices = validVertexIndices.Count - usedVertices.Count;
         int degenerateTriangleCount = triangles.Count(t =>
-            Vector3.Cross(vertices[t.B] - vertices[t.A], vertices[t.C] - vertices[t.A]).LengthSquared() <= 1e-20f);
+            IsDegenerateTriangle(t.A, t.B, t.C));
 
         var issues = new List<MeshTopologyIssue>();
 
@@ -220,6 +220,35 @@ public sealed class MeshTopologyAnalyzer
             int direction = first < second ? 1 : -1;
             edgeDirectionBalance[key] =
                 edgeDirectionBalance.GetValueOrDefault(key) + direction;
+        }
+
+        bool IsDegenerateTriangle(int first, int second, int third)
+        {
+            var a = vertexPositions[first];
+            var b = vertexPositions[second];
+            var c = vertexPositions[third];
+
+            double abX = b.X - a.X, abY = b.Y - a.Y, abZ = b.Z - a.Z;
+            double acX = c.X - a.X, acY = c.Y - a.Y, acZ = c.Z - a.Z;
+            double bcX = c.X - b.X, bcY = c.Y - b.Y, bcZ = c.Z - b.Z;
+
+            double abSquared = abX * abX + abY * abY + abZ * abZ;
+            double acSquared = acX * acX + acY * acY + acZ * acZ;
+            double bcSquared = bcX * bcX + bcY * bcY + bcZ * bcZ;
+            double maxEdgeSquared = Math.Max(abSquared, Math.Max(acSquared, bcSquared));
+
+            if (!double.IsFinite(maxEdgeSquared) || maxEdgeSquared == 0)
+                return true;
+
+            double crossX = abY * acZ - abZ * acY;
+            double crossY = abZ * acX - abX * acZ;
+            double crossZ = abX * acY - abY * acX;
+            double areaSquaredFour = crossX * crossX + crossY * crossY + crossZ * crossZ;
+
+            // Compare area relative to the square of the largest edge length,
+            // avoiding a fixed world-unit threshold that changes with model scale.
+            return !double.IsFinite(areaSquaredFour) ||
+                   areaSquaredFour <= maxEdgeSquared * maxEdgeSquared * 1e-24;
         }
 
         bool SamePosition(int first, int second)
