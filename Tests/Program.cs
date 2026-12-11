@@ -127,6 +127,9 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfVirtualRange.AsSpan(80, 8), ulong.MaxValue - 3);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfVirtualRange.AsSpan(104, 8), 8);
     File.WriteAllBytes(Path.Combine(project, "bad-virtual-range.elf"), invalidElfVirtualRange);
+    byte[] invalidElfAlignment = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfAlignment.AsSpan(112, 8), 3);
+    File.WriteAllBytes(Path.Combine(project, "bad-segment-alignment.elf"), invalidElfAlignment);
 
     string selfPath = Path.Combine(project, "eboot.self");
     byte[] selfFixture = new byte[160];
@@ -727,6 +730,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-virtual-range.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("virtual memory range exceeds the ELF address space", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects non-power-of-two ELF segment alignment",
+        consoleReport.Assets.Any(a => a.Asset == "bad-segment-alignment.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("invalid p_align", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer statically inspects shader source while ignoring comments",
         consoleReport.Assets.Any(a => a.Asset == "legacy.hlsl" &&
             a.StructuralStatus == "Source inspected" &&
