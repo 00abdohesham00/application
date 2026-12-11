@@ -97,6 +97,8 @@ public sealed class PreparedPackageManifestService
             return new PreparedPackageVerificationResult(false, 0, ["Manifest schema is missing or unsupported."]);
         if (manifest.Files is null || manifest.Files.Count > maximumFiles)
             return new PreparedPackageVerificationResult(false, 0, ["Manifest file list is missing or exceeds the supported limit."]);
+        if (manifest.FileCount < 0 || manifest.TotalBytes < 0)
+            return new PreparedPackageVerificationResult(false, 0, ["Manifest summary contains negative file or byte totals."]);
 
         long declaredBytes = 0;
         var expectedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -117,6 +119,13 @@ public sealed class PreparedPackageManifestService
             if (!IsWithin(root, filePath) || !expectedPaths.Add(entry.RelativePath))
             {
                 issues.Add($"Duplicate or escaping manifest path: {entry.RelativePath}");
+                continue;
+            }
+            string actualExtension = Path.GetExtension(entry.RelativePath).ToLowerInvariant();
+            if (entry.SizeBytes < 0 ||
+                !string.Equals(entry.Extension, actualExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                issues.Add($"Invalid size or extension metadata: {entry.RelativePath}");
                 continue;
             }
 
