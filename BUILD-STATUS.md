@@ -3,14 +3,15 @@
 ## Latest verified Windows CI — 11 December 2026
 
 - Branch: `part-a-development`; `main` was not modified.
-- Verified code commit: `5ae6e8523511c400de71784961bf4e4caaad5693`.
+- Verified code commit: `9937ed0a44fcdbe374b628574ca90f481c518e3f`.
 - Windows .NET 10 WPF Release build: **passed**.
-- Custom regression suite: **394 passed, 0 failed**.
-- New verification includes PSMB v2 tangent/normal checks, PSMB v1 backward compatibility, package-to-PSMB end-to-end conversion and analysis, malformed PSMB header/trailing-data rejection, combined mesh-reflection/UV-flip tangent handedness, DDS mip/row-pitch bounds, package manifest extension/hash checks, and read-only TT Games wrapper-signature triage.
+- CI run: [48886977803](https://github.com/00abdohesham00/application/actions/runs/48886977803).
+- Custom regression suite: **397 passed, 0 failed**.
+- New verification includes PSMB v2 tangent/normal checks, PSMB v1 backward compatibility, package-to-PSMB end-to-end conversion and analysis, malformed PSMB header/trailing-data rejection, combined mesh-reflection/UV-flip tangent handedness, DDS mip/row-pitch bounds, package manifest extension/hash checks, read-only TT Games wrapper-signature triage, and semantic OBJ→MTL→texture dependency-graph closure including missing and escaping references.
 - Xenos 2D and 3D texture primitives pass address-bijection/bounds tests for 1/2/4/8/16-byte blocks, synthetic untile conversion, explicit endian modes, cancellation, invalid descriptors and truncated source allocations. The 3D tests cover the documented address periods and a basic synthetic volume round-trip.
 - This verified checkpoint includes the 32-block 2D pitch correction, 3D converter, expanded multi-macro-tile 3D round-trip fixture, and conservative 2048x2048x1024 block-coordinate safety cap.
 - Xenos 2D untile now follows the documented 32-block storage pitch alignment separately from the 128/64/32-block address periods, and validates actual interleaved source addresses rather than assuming a simple pitch × height allocation.
-- New 3D Xenos code follows the separate Tiled3D bank/pipe mapping and 32x16x4 macro-tile model; its build/test verification is pending.
+- New 3D Xenos code follows the separate Tiled3D bank/pipe mapping and 32x16x4 macro-tile model; its synthetic address and volume round-trip regression checks passed in the verified checkpoint.
 - The DAT signature classifier reports DFLT/RFPK/LZ2K/ZIPX/OODL only as unverified candidates; it does not decompress or extract them.
 - CI does not validate proprietary PS4 game assets, Xbox 360 hardware, or visual WPF interactions.
 
