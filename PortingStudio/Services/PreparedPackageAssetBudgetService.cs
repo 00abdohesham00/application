@@ -72,7 +72,7 @@ public sealed class PreparedPackageAssetBudgetService
                 if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
                 {
                     DdsTextureInspectionReport texture = ddsInspector.Inspect(path);
-                    if (texture.ResourceDimension != "Texture2D" ||
+                    if (texture.ResourceDimension is not ("Texture2D" or "Legacy") ||
                         texture.ArraySize != 1 || texture.IsCubeMap)
                     {
                         skipped.Add($"{relative}: {texture.ResourceDimension}, array, or cube resources are not included in the current 2D estimate.");
