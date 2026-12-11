@@ -837,6 +837,7 @@ public sealed class CompatibilityAnalyzer
         uint paramSfoEntries = 0;
         uint paramSfoOffset = 0;
         uint paramSfoSize = 0;
+        bool paramSfoEncrypted = false;
         uint filenameTableEntries = 0;
         uint encryptedEntries = 0;
         uint plaintextEntries = 0;
@@ -890,6 +891,7 @@ public sealed class CompatibilityAnalyzer
                         throw new InvalidDataException("PS4 PKG contains more than one PARAM.SFO entry.");
                     paramSfoOffset = payloadOffset;
                     paramSfoSize = payloadSize;
+                    paramSfoEncrypted = (flags1 & 0x80000000) != 0;
                 }
                 if (entryId == 0x0200) filenameTableEntries++;
             }
@@ -912,9 +914,16 @@ public sealed class CompatibilityAnalyzer
         IReadOnlyList<string> embeddedSfoNotes = Array.Empty<string>();
         if (paramSfoEntries == 1)
         {
-            if (paramSfoSize == 0)
-                throw new InvalidDataException("PS4 PKG PARAM.SFO entry has an empty payload.");
-            embeddedSfoNotes = ValidateSfo(stream, paramSfoOffset, paramSfoSize);
+            if (paramSfoEncrypted)
+            {
+                embeddedSfoNotes = ["PARAM.SFO entry is encrypted; metadata values were not decoded."];
+            }
+            else
+            {
+                if (paramSfoSize == 0)
+                    throw new InvalidDataException("PS4 PKG PARAM.SFO entry has an empty payload.");
+                embeddedSfoNotes = ValidateSfo(stream, paramSfoOffset, paramSfoSize);
+            }
         }
 
         var resultNotes = new List<string>
