@@ -1559,6 +1559,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !Directory.Exists(Path.Combine(failingBatchRoot, "Xbox360-Preparation", "IntermediateMeshes")) &&
         !Directory.EnumerateDirectories(failingBatchRoot, ".portingstudio-meshbatch-*").Any());
 
+    using var cancelledBatchTokenSource = new CancellationTokenSource();
+    cancelledBatchTokenSource.Cancel();
+    bool cancelledBatchRejected = false;
+    try
+    {
+        await new PreparedPackageMeshConversionService().ConvertAsync(
+            failingBatchRoot, cancelledBatchTokenSource.Token);
+    }
+    catch (OperationCanceledException) { cancelledBatchRejected = true; }
+    Check("Cancelled package mesh conversion leaves no published output or staging directory",
+        cancelledBatchRejected &&
+        !Directory.Exists(Path.Combine(failingBatchRoot, "Xbox360-Preparation", "IntermediateMeshes")) &&
+        !Directory.EnumerateDirectories(failingBatchRoot, ".portingstudio-meshbatch-*").Any());
+
     bool safetyBlocked = false;
     try { await new ObjPreparationService().PrepareAsync(obj, project, project); } catch (InvalidOperationException) { safetyBlocked = true; }
     Check("Output folder safety blocks source overwrite", safetyBlocked && File.Exists(obj));
