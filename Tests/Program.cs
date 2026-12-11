@@ -1449,6 +1449,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         originalPart.Indices.SequenceEqual(flipTextureVPart.Indices) &&
         flipTextureVHandednessValid);
 
+    string combinedFlipPath = Path.Combine(temp, "IndexedMesh", "flip-x-and-texture-v.psmb");
+    new IndexedMeshBufferExporter().Export(obj, combinedFlipPath,
+        new MeshCoordinateTransform(FlipX: true, FlipTextureV: true));
+    IndexedMeshSubmesh combinedFlipPart =
+        new IndexedMeshBufferReader().Read(combinedFlipPath).Submeshes[0];
+    bool combinedFlipWindingValid = Enumerable.Range(0, originalPart.Indices.Count / 3).All(triangle =>
+        combinedFlipPart.Indices[triangle * 3] == originalPart.Indices[triangle * 3] &&
+        combinedFlipPart.Indices[triangle * 3 + 1] == originalPart.Indices[triangle * 3 + 2] &&
+        combinedFlipPart.Indices[triangle * 3 + 2] == originalPart.Indices[triangle * 3 + 1]);
+    bool combinedFlipTangentHandednessValid =
+        originalPart.Tangents is { Count: > 0 } baselineTangents &&
+        combinedFlipPart.Tangents is { Count: > 0 } combinedTangents &&
+        baselineTangents.Zip(combinedTangents).All(pair =>
+            Math.Abs(pair.First.Handedness - pair.Second.Handedness) < 0.001);
+    Check("Combined axis reflection and UV flip reverse winding but preserve tangent handedness",
+        combinedFlipWindingValid && combinedFlipTangentHandednessValid);
+
     string twoFlipMeshPath = Path.Combine(temp, "IndexedMesh", "flip-xy.psmb");
     new IndexedMeshBufferExporter().Export(obj, twoFlipMeshPath,
         new MeshCoordinateTransform(FlipX: true, FlipY: true));
