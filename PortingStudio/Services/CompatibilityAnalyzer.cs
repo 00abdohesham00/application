@@ -1270,7 +1270,7 @@ public sealed class CompatibilityAnalyzer
         byte[] entry = new byte[entryLength];
         var displayableKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "TITLE", "TITLE_ID", "CATEGORY", "APP_VER", "VERSION", "SYSTEM_VER"
+            "TITLE", "TITLE_ID", "CATEGORY", "APP_VER", "VERSION", "SYSTEM_VER", "CONTENT_ID"
         };
         var encounteredKeys = new HashSet<string>(StringComparer.Ordinal);
 
@@ -1287,7 +1287,7 @@ public sealed class CompatibilityAnalyzer
             uint dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(12, 4));
 
             long keyPosition = checked(baseOffset + keyTableOffset + keyOffset);
-            if (keyPosition >= dataTableOffset)
+            if (keyPosition >= baseOffset + dataTableOffset)
                 throw new InvalidDataException("SFO entry " + i + " has a key offset outside the key table.");
 
             stream.Position = keyPosition;
