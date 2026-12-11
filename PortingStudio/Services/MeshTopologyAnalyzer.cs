@@ -26,6 +26,7 @@ public sealed class MeshTopologyAnalyzer
         var validVertexIndices = new HashSet<int>();
         int invalidVertexCount = 0;
         int invalidFaceCount = 0;
+        int facesSeen = 0;
         int invalidPolygonCount = 0;
         var triangles = new List<(int A, int B, int C)>();
         var referencedVertices = new HashSet<int>();
@@ -69,7 +70,7 @@ public sealed class MeshTopologyAnalyzer
             }
             else if (parts[0] == "f")
             {
-                if (triangles.Count >= MaximumFaces)
+                if (++facesSeen > MaximumFaces)
                     throw new InvalidDataException("OBJ exceeds the topology face-analysis limit.");
 
                 int count = parts.Length - 1;
