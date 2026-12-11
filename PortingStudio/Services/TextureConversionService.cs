@@ -396,7 +396,7 @@ public sealed class TextureConversionService
         int blockBytes = format switch
         {
             "DXT1" => 8,
-            "DXT3" or "DXT5" => 16,
+            "DXT2" or "DXT3" or "DXT4" or "DXT5" => 16,
             "ATI2" or "BC5U" or "BC5S" => throw new NotSupportedException("DDS BC5/ATI2 normal-map decoding is not implemented."),
             _ => throw new NotSupportedException($"DDS FourCC '{format}' is not supported; supported formats are DXT1, DXT3 and DXT5.")
         };
@@ -435,11 +435,11 @@ public sealed class TextureConversionService
                 ulong alphaBits = 0;
                 byte[] alphaPalette = new byte[8];
 
-                if (format == "DXT3")
+                if (format is "DXT2" or "DXT3")
                 {
                     alphaBits = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(sourceOffset, 8));
                 }
-                else if (format == "DXT5")
+                else if (format is "DXT4" or "DXT5")
                 {
                     byte alpha0 = data[sourceOffset];
                     byte alpha1 = data[sourceOffset + 1];
@@ -498,14 +498,26 @@ public sealed class TextureConversionService
                         var color = palette[colorIndex];
                         byte alpha = color.A;
 
-                        if (format == "DXT3")
+                        if (format is "DXT2" or "DXT3")
                         {
                             alpha = (byte)(((alphaBits >> (pixelIndex * 4)) & 0xF) * 17);
                         }
-                        else if (format == "DXT5")
+                        else if (format is "DXT4" or "DXT5")
                         {
                             int alphaIndex = (int)((alphaBits >> (pixelIndex * 3)) & 0x7);
                             alpha = alphaPalette[alphaIndex];
+                        }
+
+                        if (format is "DXT2" or "DXT4")
+                        {
+                            // DXT2/DXT4 store premultiplied color channels.
+                            color = alpha == 0
+                                ? (0, 0, 0, color.A)
+                                : (
+                                    (byte)Math.Min(255, (color.R * 255 + alpha / 2) / alpha),
+                                    (byte)Math.Min(255, (color.G * 255 + alpha / 2) / alpha),
+                                    (byte)Math.Min(255, (color.B * 255 + alpha / 2) / alpha),
+                                    color.A);
                         }
 
                         int target = checked((y * width + x) * 4);
