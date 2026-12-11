@@ -1582,6 +1582,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 document.Submeshes.Count == item.Submeshes;
         }));
 
+    ScanReport preparedMeshScan = await new DirectoryAnalyzer().AnalyzeAsync(sharedPackageOutput);
+    CompatibilityReport preparedMeshReport = new CompatibilityAnalyzer().Analyze(preparedMeshScan);
+    Check("Prepared package compatibility analysis validates all generated PSMB intermediates",
+        preparedMeshReport.IntermediateMeshCount == 2 &&
+        preparedMeshReport.ValidIntermediateMeshCount == 2 &&
+        preparedMeshReport.Assets.Count(asset =>
+            asset.AssetType == "PSMB intermediate mesh" &&
+            asset.StructuralStatus == "Valid") == 2);
+
     bool repeatedBatchBlocked = false;
     try { await new PreparedPackageMeshConversionService().ConvertAsync(sharedPackageOutput); }
     catch (IOException) { repeatedBatchBlocked = true; }
