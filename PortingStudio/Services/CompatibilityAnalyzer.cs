@@ -646,7 +646,7 @@ public sealed class CompatibilityAnalyzer
             ulong storedBytes = 0;
             for (ulong block = 0; block < blocksRequired; block++)
             {
-                ulong blockTablePosition = entryTableEnd + ((ulong)blockIndex + block) * 2;
+                ulong blockTablePosition = entryTableEnd + ((ulong)blockIndex + block) * (uint)blockSizeEntryWidth;
                 stream.Position = checked((long)blockTablePosition);
                 stream.ReadExactly(blockSizeBytes);
                 ulong storedBlockSize = blockSizeEntryWidth switch
