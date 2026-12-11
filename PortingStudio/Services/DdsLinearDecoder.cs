@@ -82,9 +82,10 @@ public sealed class DdsLinearDecoder
 
         int rowBytes = checked(width * 4);
         uint declaredPitch = BinaryPrimitives.ReadUInt32LittleEndian(header[20..24]);
-        int rowPitch = declaredPitch == 0 ? rowBytes : checked((int)declaredPitch);
-        if (rowPitch < rowBytes || rowPitch > rowBytes + 1_048_576)
+        if (declaredPitch != 0 &&
+            (declaredPitch < (uint)rowBytes || declaredPitch > (uint)(rowBytes + 1_048_576)))
             throw new InvalidDataException("DDS row pitch is invalid or exceeds the supported padding limit.");
+        int rowPitch = declaredPitch == 0 ? rowBytes : (int)declaredPitch;
 
         long requiredBytes = checked((long)rowPitch * height);
         if (requiredBytes > stream.Length - HeaderLength)
