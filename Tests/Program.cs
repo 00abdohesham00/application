@@ -1992,6 +1992,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         meshQualityResult.Report.TotalTriangles == batchMeshConversion.TotalTriangles &&
         File.Exists(meshQualityResult.OutputPath) &&
         meshQualityResult.Report.Files.All(file => file.SubmeshDetails.Count > 0));
+    Check("Prepared mesh quality analyzer reports vertex reuse and FIFO-16 cache estimates",
+        meshQualityResult.Report.Files.All(file =>
+            file.SubmeshDetails.All(detail =>
+                detail.ReferencedVertices == detail.Vertices &&
+                detail.UnreferencedVertices == 0 &&
+                detail.VertexCacheMisses == detail.Vertices &&
+                detail.EstimatedFifo16Acmr == 3.0)));
 
     PreparedPackageAssetBudgetResult preparedBudgetResult =
         new PreparedPackageAssetBudgetService().CreateAndWrite(
