@@ -158,7 +158,7 @@ public sealed class TtGamesDatHeaderInspector
         uint inspectedRecords = 0;
         uint compressedRecords = 0;
         uint outOfBoundsRecords = 0;
-        var validPayloadRanges = new List<(ulong Start, ulong End, uint RecordIndex)>();
+        var validPayloadRanges = new List<(ulong Start, ulong End)>();
         for (uint i = 0; i < tableFiles; i++)
         {
             int entry = checked(recordOffset + checked((int)(i * (uint)physicalRecordSize)));
@@ -215,7 +215,7 @@ public sealed class TtGamesDatHeaderInspector
                 // no payload bytes are read. Exact aliases are tracked separately
                 // from partial overlaps because some archives may intentionally
                 // reference one stored blob from multiple logical resources.
-                validPayloadRanges.Add((payloadOffset, checked(payloadOffset + compressedSize), i));
+                validPayloadRanges.Add((payloadOffset, checked(payloadOffset + compressedSize)));
             }
             inspectedRecords++;
         }
