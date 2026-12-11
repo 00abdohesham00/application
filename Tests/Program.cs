@@ -2020,6 +2020,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 detail.EstimatedFifo16Acmr >= 0 &&
                 Math.Abs(detail.EstimatedFifo16Acmr -
                     (double)detail.VertexCacheMisses / detail.Triangles) < 1e-9)));
+    Check("Prepared mesh quality analyzer counts connected geometry islands",
+        meshQualityResult.Report.Files.All(file =>
+            file.SubmeshDetails.All(detail => detail.ConnectedComponents == 1)));
 
     PreparedPackageAssetBudgetResult preparedBudgetResult =
         new PreparedPackageAssetBudgetService().CreateAndWrite(
