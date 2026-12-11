@@ -28,7 +28,8 @@ public sealed record MeshRepairResult(
     IReadOnlyList<string> Warnings,
     int BoundaryEdgeCount = 0,
     int NonManifoldEdgeCount = 0,
-    int WindingConflictCount = 0)
+    int WindingConflictCount = 0,
+    int DuplicateFaceCount = 0)
 {
     public double VertexReductionPercent => InputVertices == 0 ? 0 : (InputVertices - OutputVertices) * 100d / InputVertices;
     public double TriangleReductionPercent => InputTriangles == 0 ? 0 : (InputTriangles - OutputTriangles) * 100d / InputTriangles;
@@ -156,7 +157,7 @@ public sealed class MeshRepairOptimizationService
         {
             triangles.RemoveAll(t => { var c=t.Corners; bool bad=c[0].V==c[1].V||c[1].V==c[2].V||c[2].V==c[0].V || Area2(positions[Canonical(c[0].V,remap)],positions[Canonical(c[1].V,remap)],positions[Canonical(c[2].V,remap)]) < 1e-20; if(bad)degenerateRemoved++; return bad; });
         }
-        (int boundaryEdges, int nonManifoldEdges) = CountEdgeClasses(triangles);
+        (int boundaryEdges, int nonManifoldEdges, int duplicateFaces) = CountEdgeClasses(triangles);
         int windingConflicts = 0;
         int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, out windingConflicts) : 0;
 
@@ -201,8 +202,9 @@ public sealed class MeshRepairOptimizationService
         if(windingConflicts>0) warnings.Add($"The mesh contains {windingConflicts} contradictory winding constraints. At least one non-orientable or inconsistently duplicated region could not be made globally consistent; inspect it manually.");
         if(boundaryEdges>0) warnings.Add($"The prepared mesh contains {boundaryEdges} boundary edges. These may be intentional open surfaces or holes; verify before export.");
         if(nonManifoldEdges>0) warnings.Add($"The prepared mesh contains {nonManifoldEdges} non-manifold edges shared by more than two triangles. Automatic winding propagation does not repair these edges.");
+        if(duplicateFaces>0) warnings.Add($"The prepared mesh contains {duplicateFaces} duplicate triangles using the same vertex indices. Review and remove unintended overlapping faces.");
         if(triangles.Count==0) warnings.Add("No valid triangles remain after processing.");
-        return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings,boundaryEdges,nonManifoldEdges,windingConflicts);
+        return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings,boundaryEdges,nonManifoldEdges,windingConflicts,duplicateFaces);
     }
 
     private static bool HasReparsePointInPath(string path)
@@ -217,11 +219,18 @@ public sealed class MeshRepairOptimizationService
         return false;
     }
 
-    private static (int BoundaryEdges, int NonManifoldEdges) CountEdgeClasses(List<Triangle> triangles)
+    private static (int BoundaryEdges, int NonManifoldEdges, int DuplicateFaces) CountEdgeClasses(List<Triangle> triangles)
     {
         var edgeUse = new Dictionary<(int A, int B), int>();
+        var faceUse = new HashSet<(int A, int B, int C)>();
+        int duplicateFaces = 0;
+
         foreach (Triangle triangle in triangles)
         {
+            int[] vertices = triangle.Corners.Select(corner => corner.V).Order().ToArray();
+            if (!faceUse.Add((vertices[0], vertices[1], vertices[2])))
+                duplicateFaces++;
+
             for (int i = 0; i < 3; i++)
             {
                 int first = triangle.Corners[i].V;
@@ -236,7 +245,7 @@ public sealed class MeshRepairOptimizationService
 
         int boundary = edgeUse.Count(edge => edge.Value == 1);
         int nonManifold = edgeUse.Count(edge => edge.Value > 2);
-        return (boundary, nonManifold);
+        return (boundary, nonManifold, duplicateFaces);
     }
 
     private static int OrientTriangles(List<Triangle> triangles, out int conflicts)
