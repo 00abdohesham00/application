@@ -38,6 +38,21 @@ try
     File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nNi 1.45\nmap_Kd ../Textures/tiny.ppm\n");
     string obj = Path.Combine(project, "Models", "tiny.obj");
     File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
+
+    string spacedModelDirectory = Path.Combine(project, "Models With Spaces");
+    Directory.CreateDirectory(spacedModelDirectory);
+    string spacedTexturePath = Path.Combine(spacedModelDirectory, "albedo map.ppm");
+    File.WriteAllText(spacedTexturePath, "P3\\n1 1\\n255\\n255 255 255\\n");
+    string spacedMtlPath = Path.Combine(spacedModelDirectory, "materials library.mtl");
+    File.WriteAllText(spacedMtlPath,
+        "newmtl \\"Spaced Material\\"\\nKd 1 1 1\\nmap_Kd -clamp on -o 0 0 0 \\"albedo map.ppm\\"\\n");
+    string spacedObjPath = Path.Combine(spacedModelDirectory, "quoted model.obj");
+    File.WriteAllText(spacedObjPath,
+        "mtllib \\"materials library.mtl\\"\\nv 0 0 0\\nv 1 0 0\\nv 0 1 0\\nusemtl \\"Spaced Material\\"\\nf 1 2 3\\n");
+    ObjMeshData spacedMaterialMesh = new ObjMeshLoader().Load(spacedObjPath);
+    Check("OBJ preview resolves quoted material-library and texture paths with spaces and map options",
+        spacedMaterialMesh.Materials.TryGetValue("Spaced Material", out ObjMaterialDefinition? spacedMaterial) &&
+        string.Equals(spacedMaterial?.DiffuseTexturePath, spacedTexturePath, StringComparison.OrdinalIgnoreCase));
     File.WriteAllText(Path.Combine(project, "empty.bin"), "");
     File.WriteAllText(Path.Combine(project, "copy.txt"), "same"); Directory.CreateDirectory(Path.Combine(project, "other")); File.WriteAllText(Path.Combine(project, "other", "copy.txt"), "same");
     File.WriteAllText(Path.Combine(project, "opaque.fbx"), "synthetic unsupported model fixture");
