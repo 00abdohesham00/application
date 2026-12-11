@@ -25,7 +25,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 6. Run the operation and review the before/after counts and warnings.
 7. Open the result in the model viewer and visually inspect it before downstream use.
 
-Operations include duplicate-position welding (default tolerance 1e-6 model units), removal of unused vertices, removal of degenerate triangles, local winding propagation across manifold two-face edges, and planar concave polygon ear clipping with a warned fan fallback for unsupported/unsafe polygons. The output retains UV/normal declarations, face-corner attributes, and object/group/material directives. Invalid faces are omitted from geometry and retained as comments for manual review.
+Operations include duplicate-position welding (default tolerance 1e-6 model units), removal of unused vertices, removal of degenerate triangles, local winding propagation across manifold two-face edges, and scale-aware planar concave polygon ear clipping with self-intersection checks and a warned fan fallback for unsupported/unsafe polygons. The output retains UV/normal declarations, face-corner attributes, and object/group/material directives. Invalid faces are omitted from geometry and retained as comments for manual review.
 
 ### Simplification warning
 
@@ -41,7 +41,7 @@ Select an MTL file and export an engine-neutral JSON manifest. Common ambient/di
 
 ## Texture conversion
 
-PPM P3/P6, PNG, JPEG, BMP and TIFF source textures can be decoded and converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. Raster input is normalized to BGRA32 to preserve alpha where the output format supports it. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. DDS and Xbox 360-specific tiled/compressed formats are not implemented and require a legitimate external toolchain/SDK where applicable.
+PPM P3/P6, PNG, JPEG, BMP, TIFF and uncompressed 8-bit grayscale / 24- or 32-bit true-color TGA source textures can be decoded and converted to PNG, BMP, JPEG or TIFF. Raster input is normalized to BGRA32 to preserve alpha where the source and destination formats support it. RLE/color-mapped TGA and DDS remain unsupported. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. DDS and Xbox 360-specific tiled/compressed formats are not implemented and require a legitimate external toolchain/SDK where applicable.
 
 ## Integrated prepared asset package workflow
 
@@ -64,13 +64,13 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 91 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 95 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
 
 ## Platform and security limitations
 
 - Configurable Xbox 360-oriented limits are conservative project-planning heuristics, not undocumented official hardware limits.
 - Structural validation does not prove Xbox 360 compatibility.
 - No PS4 executable decompilation, DRM/encryption bypass, shader compiler, console SDK packaging, XEX generation, or target hardware/runtime verification is provided.
-- OBJ preparation ear-clips planar concave polygons, but falls back to fan triangulation with a warning for degenerate, non-planar, self-intersecting or otherwise unsupported polygons; visually inspect fallback faces.
+- OBJ preparation ear-clips planar concave polygons and rejects projected self-intersections before clipping. It falls back to fan triangulation with a warning for degenerate, non-planar, self-intersecting or otherwise unsupported polygons; visually inspect fallback faces.
 - Mesh repair writes a separate OBJ. Its MTL/texture references remain relative to the original layout; use the existing OBJ preparation pipeline to copy dependencies into a prepared package and verify the resulting relative paths. The repair window explicitly warns about this limitation.
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
