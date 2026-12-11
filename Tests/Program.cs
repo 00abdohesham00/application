@@ -1946,6 +1946,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
     Check("Mesh-conversion report verifier accepts restored PSMB output",
         restoredMeshReport.IsValid && restoredMeshReport.FilesVerified == 2);
+
+    PreparedPackageMeshQualityResult meshQualityResult =
+        new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(sharedPackageOutput, batchMeshConversion);
+    Check("Prepared mesh quality analyzer writes per-model bounds and triangle diagnostics",
+        meshQualityResult.Report.ModelsInspected == 2 &&
+        meshQualityResult.Report.TotalTriangles == batchMeshConversion.TotalTriangles &&
+        File.Exists(meshQualityResult.OutputPath) &&
+        meshQualityResult.Report.Files.All(file => file.SubmeshDetails.Count > 0));
+
+    PreparedPackageAssetBudgetResult preparedBudgetResult =
+        new PreparedPackageAssetBudgetService().CreateAndWrite(
+            sharedPackageOutput, batchMeshConversion, CompatibilityProfile.BuiltIns[0]);
+    Check("Prepared package asset budget inventories supported PPM textures and writes report",
+        preparedBudgetResult.Report.TextureCount == 1 &&
+        preparedBudgetResult.Report.SkippedTextureCount == 0 &&
+        File.Exists(preparedBudgetResult.OutputPath) &&
+        preparedBudgetResult.Report.Budget.EstimatedMeshBufferBytes > 0);
+
     File.Delete(auditedMeshPath);
     PreparedPackageMeshConversionVerificationResult missingMeshOutput =
         new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
@@ -3350,6 +3368,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             2048L * 2048 * 4
         }) &&
         textureBreakdown[0].ExceedsDimensionThreshold);
+    Check("Xbox 360 planning estimator suggests bounded downscale dimensions and revised mip bytes",
+        textureBreakdown[0].RecommendedWidth > 0 &&
+        textureBreakdown[0].RecommendedHeight > 0 &&
+        Math.Max(textureBreakdown[0].RecommendedWidth, textureBreakdown[0].RecommendedHeight) <=
+            CompatibilityProfile.BuiltIns[0].RecommendedMaxTextureDimension &&
+        textureBreakdown[0].EstimatedRgbaBytesAtRecommendedSize < textureBreakdown[0].EstimatedRgbaBytes);
 
     bool invalidBudgetProfileRejected = false;
     try
@@ -3459,6 +3483,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         1.0, 0, 1.0, null, 0, null, null, 0,
         new[] { new MaterialTextureReference("map_d", "leaf_alpha.png", true, "leaf_alpha.png") },
         Array.Empty<string>());
+    string shaderPlanOutput = Path.Combine(temp, "shader-translation-plan.json");
+    MaterialShaderTranslationPlanResult shaderPlanResult =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { shaderFixture, alphaMapOnlyFixture }, shaderPlanOutput);
+    Check("Material shader planner writes per-material bindings, modes and review requirements",
+        shaderPlanResult.Plan.MaterialsPlanned == 2 &&
+        shaderPlanResult.Plan.MaterialsRequiringManualReview >= 1 &&
+        shaderPlanResult.Plan.Materials[0].EstimatedTextureSamplers > 0 &&
+        File.Exists(shaderPlanOutput));
+
     MaterialShaderAnalysisReport alphaMapOnlyReport =
         new MaterialShaderFeatureAnalyzer().Analyze(new[] { alphaMapOnlyFixture });
     Check("Material shader analysis counts map_d-only cutout materials as transparency users",
