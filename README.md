@@ -86,7 +86,7 @@ The runner reports each assertion and a final `RESULT: ... passed, ... failed` l
 - Mesh repair writes a separate OBJ. Its MTL/texture references remain relative to the original layout; use the existing OBJ preparation pipeline to copy dependencies into a prepared package and verify the resulting relative paths. The repair window explicitly warns about this limitation.
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
 
-The PSMB exporter partitions submeshes to satisfy both the unsigned 16-bit vertex limit and the reader's 30-million-index per-submesh limit. It refuses to leave a temporary PSMB output larger than the reader's 512 MiB file-size limit.
+The PSMB exporter partitions submeshes to satisfy both the unsigned 16-bit vertex limit and the reader's 30-million-index per-submesh limit. It refuses to leave a temporary PSMB output larger than the reader's 512 MiB file-size limit. PSMB v2 adds a four-float tangent frame (direction plus handedness) to each vertex; the Xbox 360-oriented mesh memory estimator now uses the matching 48-byte vertex stride plus 16-bit triangle indices. This remains an intermediate-format estimate, not a native GPU allocation prediction.
 
 
 ### Texture conversion
