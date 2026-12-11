@@ -11,17 +11,21 @@ try
 {
     foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
     {
+        int tileGranularity = bytesPerBlock switch { 1 => 128, 2 => 64, _ => 32 };
         var addresses = new HashSet<long>();
         bool inBounds = true;
-        for (int y = 0; y < 32; y++)
-        for (int x = 0; x < 32; x++)
+        for (int y = 0; y < tileGranularity; y++)
+        for (int x = 0; x < tileGranularity; x++)
         {
-            long address = Xbox360TextureTiling.GetTiled2DOffset(x, y, 32, bytesPerBlock);
+            long address = Xbox360TextureTiling.GetTiled2DOffset(
+                x, y, tileGranularity, bytesPerBlock);
             addresses.Add(address);
-            inBounds &= address >= 0 && address <= 32L * 32 * bytesPerBlock - bytesPerBlock;
+            inBounds &= address >= 0 &&
+                address <= (long)tileGranularity * tileGranularity * bytesPerBlock - bytesPerBlock;
         }
-        Check($"Xenos 2D tiling maps a 32x32 block tile bijectively ({bytesPerBlock} B/block)",
-            addresses.Count == 1024 && inBounds);
+        int expectedBlocks = tileGranularity * tileGranularity;
+        Check($"Xenos 2D tiling maps its {tileGranularity}x{tileGranularity} block period bijectively ({bytesPerBlock} B/block)",
+            addresses.Count == expectedBlocks && inBounds);
     }
 
     var largeTileAddresses = new HashSet<long>();
