@@ -109,7 +109,24 @@ try
     File.WriteAllBytes(invalidSelfPath, invalidSelfFixture);
 
     string pkgPath = Path.Combine(project, "game.pkg");
-    File.WriteAllText(pkgPath, "not a real package");
+    byte[] pkgFixture = new byte[0x1040];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0, 4), 0x7F434E54);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(4, 4), 0x81000001);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(12, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(pkgFixture.AsSpan(22, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(24, 4), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(32, 8), 0x1020);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(40, 8), 0x20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(48, 8), 0x1020);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(56, 8), 0x20);
+    System.Text.Encoding.ASCII.GetBytes("CUSA00001").CopyTo(pkgFixture.AsSpan(64));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(0x430, 8), (ulong)pkgFixture.Length);
+    File.WriteAllBytes(pkgPath, pkgFixture);
+    string invalidPkgPath = Path.Combine(project, "invalid-table.pkg");
+    byte[] invalidPkgFixture = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgFixture.AsSpan(24, 4), 0xFFFFFFF0);
+    File.WriteAllBytes(invalidPkgPath, invalidPkgFixture);
     File.WriteAllText(Path.Combine(project, "game.psarc"), "container candidate");
     File.WriteAllText(Path.Combine(project, "game.pfs"), "container candidate");
     File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
@@ -272,12 +289,15 @@ try
         consoleReport.Assets.Any(a => a.Asset == "duplicate-key.sfo" &&
             a.StructuralStatus == "Invalid" &&
             a.Notes.Any(n => n.Contains("duplicate key name", StringComparison.OrdinalIgnoreCase))));
-    Check("Compatibility analyzer labels PS4 PKG by extension without claiming extraction",
+    Check("Compatibility analyzer inspects PS4 PKG header ranges without claiming extraction",
         consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
-            a.StructuralStatus == "Identified by extension only" &&
-            a.Notes.Any(n => n.Contains("not been validated", StringComparison.OrdinalIgnoreCase))) &&
-        consoleReport.Issues.Any(i => i.Asset == "game.pkg" &&
-            i.Category == "Console container requires dedicated parser"));
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("PS4 PKG header magic verified", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("decryption", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PS4 PKG entry tables outside the file",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-table.pkg" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("entry table extends beyond the file", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects ELF class, byte order and bounded headers",
         consoleReport.Assets.Any(a => a.Asset == "game.elf" &&
             a.StructuralStatus == "Header inspected" &&
