@@ -153,7 +153,8 @@ public sealed class MeshRepairOptimizationService
         {
             triangles.RemoveAll(t => { var c=t.Corners; bool bad=c[0].V==c[1].V||c[1].V==c[2].V||c[2].V==c[0].V || Area2(positions[Canonical(c[0].V,remap)],positions[Canonical(c[1].V,remap)],positions[Canonical(c[2].V,remap)]) < 1e-20; if(bad)degenerateRemoved++; return bad; });
         }
-        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles) : 0;
+        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, out int windingConflicts) : 0;
+        if (!options.RepairFaceWinding) windingConflicts = 0;
 
         var used = triangles.SelectMany(t=>t.Corners).Select(c=>c.V).ToHashSet();
         if (!options.RemoveUnusedVertices) foreach (int i in Enumerable.Range(0,positions.Count).Where(i=>valid[i])) used.Add(remap[i]);
@@ -193,6 +194,7 @@ public sealed class MeshRepairOptimizationService
             warnings.Add("MTL and texture dependencies were not copied or rebased. Keep the original relative dependency layout or run the OBJ preparation pipeline and validate the prepared folder.");
         if(invalidFaceLines.Count>0) warnings.Add($"{invalidFaceLines.Count} invalid face declarations were preserved as comments for manual review.");
         if(reoriented>0) warnings.Add("Face winding was made locally consistent across manifold triangle adjacency; outward orientation is not guaranteed for open/non-manifold meshes.");
+        if(windingConflicts>0) warnings.Add($"The mesh contains {windingConflicts} contradictory winding constraints. At least one non-orientable or inconsistently duplicated region could not be made globally consistent; inspect it manually.");
         if(triangles.Count==0) warnings.Add("No valid triangles remain after processing.");
         return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings);
     }
@@ -209,14 +211,14 @@ public sealed class MeshRepairOptimizationService
         return false;
     }
 
-    private static int OrientTriangles(List<Triangle> triangles)
+    private static int OrientTriangles(List<Triangle> triangles, out int conflicts)
     {
         var edges=new Dictionary<(int,int),List<(int Face,int Direction)>>();
         for(int fi=0;fi<triangles.Count;fi++) for(int e=0;e<3;e++) { int a=triangles[fi].Corners[e].V,b=triangles[fi].Corners[(e+1)%3].V; if(a==b)continue; var key=a<b?(a,b):(b,a); int dir=a<b?1:-1; if(!edges.TryGetValue(key,out var l))edges[key]=l=new(); l.Add((fi,dir)); }
         var adj=Enumerable.Range(0,triangles.Count).Select(_=>new List<(int Other,bool MustFlip)>()).ToArray();
         foreach(var list in edges.Values) if(list.Count==2) { var a=list[0];var b=list[1]; bool flip=a.Direction==b.Direction;adj[a.Face].Add((b.Face,flip));adj[b.Face].Add((a.Face,flip)); }
-        var seen=new bool[triangles.Count]; int changed=0;
-        for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}}} }
+        var seen=new bool[triangles.Count]; int changed=0; conflicts=0;
+        for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}else if(triangles[other].Flip!=desired){conflicts++;}}} }
         foreach(var t in triangles)if(t.Flip)changed++; return changed;
     }
     private static double DistanceSquared(Vector3 a, Vector3 b)
