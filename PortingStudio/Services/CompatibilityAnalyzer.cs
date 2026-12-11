@@ -235,14 +235,15 @@ public sealed class CompatibilityAnalyzer
         AnalyzeMaterials(root, safeFiles, report, profile, cancellationToken);
 
         foreach (var item in safeFiles.Where(x =>
-                     (!KnownInspectable.Contains(x.Record.Extension) &&
-                      (x.Record.Category is "Other" or "No extension")) ||
-                     (x.Record.Category == "3D Model" &&
-                      !x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase)) ||
-                     ((x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") &&
-                      !IsConsoleContainerExtension(x.Record.Extension)) ||
-                     (x.Record.Category == "Material" &&
-                      !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase))))
+                     report.Assets.All(a => !a.Asset.Equals(x.Record.RelativePath, StringComparison.OrdinalIgnoreCase)) &&
+                     ((!KnownInspectable.Contains(x.Record.Extension) &&
+                       (x.Record.Category is "Other" or "No extension")) ||
+                      (x.Record.Category == "3D Model" &&
+                       !x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase)) ||
+                      ((x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") &&
+                       !IsConsoleContainerExtension(x.Record.Extension)) ||
+                      (x.Record.Category == "Material" &&
+                       !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase))))
         {
             Add(
                 report,
