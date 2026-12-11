@@ -14,7 +14,6 @@ public static class Xbox360Texture3DTiling
     private const int MaximumWidthOrHeightInBlocks = 8_192;
     private const int MaximumDepthInBlocks = 1_024;
     private const int StorageAlignmentBlocks = 32;
-    private const int StorageDepthAlignmentBlocks = 8;
     private const long MaximumBufferBytes = 512L * 1024 * 1024;
 
     /// <summary>
@@ -109,7 +108,6 @@ public static class Xbox360Texture3DTiling
                 "Xenos 3D pitch must cover the width and be aligned to 32 blocks.");
 
         int paddedHeight = AlignUp(heightInBlocks, StorageAlignmentBlocks);
-        int paddedDepth = AlignUp(depthInBlocks, StorageDepthAlignmentBlocks);
         long outputBytes = checked((long)widthInBlocks * heightInBlocks *
             depthInBlocks * bytesPerBlock);
         if (outputBytes > MaximumBufferBytes || tiledData.Length > MaximumBufferBytes)
@@ -137,8 +135,6 @@ public static class Xbox360Texture3DTiling
                 }
             }
         }
-
-        _ = paddedDepth; // Depth storage is rounded to 8 blocks for resource strides.
         return linear;
     }
 
