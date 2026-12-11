@@ -1413,6 +1413,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         mapOptionsTextures[1].GetProperty("Exists").GetBoolean() &&
         mapOptionsTextures[2].GetProperty("MapOptions").GetString() == "-o 1 2 0 -s 2 2 1 -t 0.1 0.2 0" &&
         mapOptionsTextures[2].GetProperty("Exists").GetBoolean());
+    string invalidMapOptionsMtl = Path.Combine(project, "Models", "invalid-map-options.mtl");
+    File.WriteAllText(invalidMapOptionsMtl,
+        "newmtl InvalidMapOptions\nmap_Kd -clamp maybe texture.png\nmap_Bump -bm NaN bump.png\n");
+    string invalidMapOptionsJson = Path.Combine(temp, "MaterialExport", "invalid-map-options.material.json");
+    MaterialConversionResult invalidMapOptions = new MtlMaterialConversionService().Convert(
+        invalidMapOptionsMtl, invalidMapOptionsJson, project);
+    using JsonDocument invalidMapOptionsDocument = JsonDocument.Parse(File.ReadAllText(invalidMapOptionsJson));
+    Check("MTL conversion warns and excludes map references with invalid option arguments",
+        invalidMapOptions.TextureReferences == 0 &&
+        invalidMapOptions.Warnings.Count(w => w.Contains("invalid or unsupported", StringComparison.OrdinalIgnoreCase)) == 2 &&
+        invalidMapOptionsDocument.RootElement.GetProperty("Materials")[0].GetProperty("Textures").GetArrayLength() == 0);
+
     string duplicateNamesMtl = Path.Combine(project, "Models", "duplicate-names.mtl");
     File.WriteAllText(duplicateNamesMtl,
         "newmtl \"Shared Material\"\nKd 1 0 0\nnewmtl Shared Material\nKd 0 1 0\n");
