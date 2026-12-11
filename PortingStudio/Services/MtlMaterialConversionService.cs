@@ -13,7 +13,7 @@ public sealed record MaterialConversionResult(string SourcePath, string OutputPa
 public sealed class MtlMaterialConversionService
 {
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
-    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "d", "Tr", "illum", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Ns", "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
+    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "d", "Tr", "illum", "Pr", "Pm", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Ns", "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
     public MaterialConversionResult Convert(string mtlPath, string outputJsonPath)
     {
