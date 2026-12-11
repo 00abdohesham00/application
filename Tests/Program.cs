@@ -530,7 +530,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string rangeMtl = Path.Combine(project, "Models", "range-check.mtl");
     File.WriteAllText(rangeMtl,
-        "newmtl RangeCheck\nNi -1\nd 1.5\nTr -0.2\nillum 99\n");
+        "newmtl RangeCheck\nNi -1\nd 1.5\nTr 1.2\nillum 99\n");
     string rangeJson = Path.Combine(temp, "MaterialExport", "range-check.material.json");
     MaterialConversionResult rangeMaterial = new MtlMaterialConversionService().Convert(rangeMtl, rangeJson);
     using JsonDocument rangeDocument = JsonDocument.Parse(File.ReadAllText(rangeJson));
