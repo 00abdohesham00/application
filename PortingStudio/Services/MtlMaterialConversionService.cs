@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PortingStudio.Services;
 
 public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath);
-public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties);
+public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double? OpticalDensity, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings);
 
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
@@ -44,6 +44,7 @@ public sealed class MtlMaterialConversionService
                 case "ks": current.Specular = Vector(parts); break;
                 case "ke": current.Emissive = Vector(parts); break;
                 case "ns": current.Shininess = Scalar(parts, 0); break;
+                case "ni": current.OpticalDensity = NullableScalar(parts); if (current.OpticalDensity == null) warnings.Add("Material '" + current.Name + "' has an invalid Ni optical-density value."); break;
                 case "d": current.Opacity = Math.Clamp(Scalar(parts, 1), 0, 1); break;
                 case "tr": current.Opacity = 1 - Math.Clamp(Scalar(parts, 1), 0, 1); break;
                 case "illum": if (parts.Length > 1 && int.TryParse(parts[1], out int illum)) current.Illumination = illum; else current.Unsupported.Add("illum (invalid value)"); break;
@@ -59,15 +60,16 @@ public sealed class MtlMaterialConversionService
                     break;
             }
         }
-        var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.Illumination,m.Textures,m.Unsupported)).ToList();
+        var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.OpticalDensity,m.Illumination,m.Textures,m.Unsupported)).ToList();
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         var document = new { Schema = "PortingStudio.MaterialManifest.v1", Source = Path.GetFileName(source), Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.", Materials = descriptions };
         File.WriteAllText(output, JsonSerializer.Serialize(document, new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
         return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
     }
 
-    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public int? Illumination; public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
+    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity; public int? Illumination; public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
     private static double[]? Vector(string[] p) { if(p.Length<4)return null; return new[]{Parse(p[1]),Parse(p[2]),Parse(p[3])}; }
+    private static double? NullableScalar(string[] p)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:null;
     private static double Scalar(string[] p,double fallback)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:fallback;
     private static double Parse(string s)=>double.TryParse(s,NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:0;
 }
