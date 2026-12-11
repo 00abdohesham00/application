@@ -165,6 +165,14 @@ try
         consoleScan.Files.Any(f => f.Extension == ".pfs" && f.Category == "Archive / Container") &&
         consoleScan.Files.Any(f => f.Extension == ".sdat" && f.Category == "Archive / Container"));
     CompatibilityReport consoleReport = new CompatibilityAnalyzer().Analyze(consoleScan, CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analysis incorporates safe polygon topology instead of relying only on OBJ fan counts",
+        consoleReport.Assets.Any(a => a.Asset == "Models/topology-nonplanar-polygon.obj" &&
+            a.StructuralStatus == "Invalid" &&
+            !a.FanTriangulationStructurallyPossible &&
+            a.Notes.Any(note => note.Contains("Untriangulable polygons", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Issues.Any(issue =>
+            issue.Asset == "Models/topology-nonplanar-polygon.obj" &&
+            issue.Category == "Untriangulable OBJ polygons"));
     Check("Compatibility analyzer inspects DXT1 DDS dimensions and compressed mip payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
             a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
