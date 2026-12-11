@@ -135,3 +135,6 @@ The first Windows .NET 10 workflow run successfully checked out the branch, inst
 
 - D: PARAM.SFO validation now accepts only known binary/string/32-bit integer format tags, checks integer field lengths, and strictly decodes UTF-8 key/value strings. Added regressions for unknown format tags and malformed integer lengths.
 - Regression source now contains **115 Check(...) calls**; the newest Windows CI run is pending.
+
+- C: MTL conversion now accepts an explicit asset root and refuses absolute or parent-traversal texture dependencies that escape it, while preserving valid cross-folder references inside the project. Added regressions for traversal and absolute external paths.
+- Regression source now contains **117 Check(...) calls**. The latest completed run verified 111 checks before these newest MTL path tests; a fresh CI run is required.
