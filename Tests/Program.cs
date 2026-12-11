@@ -226,7 +226,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string topologyWindingObj = Path.Combine(project, "Models", "topology-inconsistent-winding.obj");
     File.WriteAllText(topologyWindingObj,
-        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 0 -1 0\\nf 1 2 3\\nf 1 4 3\\n");
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nf 1 2 3\nf 1 4 3\n");
     MeshTopologyResult windingTopology = new MeshTopologyAnalyzer().Analyze(topologyWindingObj);
     Check("Topology detects same-direction traversal on a shared manifold edge",
         windingTopology.Issues.Any(i =>
