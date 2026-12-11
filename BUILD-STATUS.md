@@ -203,3 +203,11 @@ The following implementation work has been added after the last recorded Windows
 - **C/H:** Material manifest export now passes the scanned project root into MTL dependency resolution, fixing cross-folder texture references from the UI without relaxing path containment.
 - Regression source inventory: **248 `Check(...)` call sites**. This is not the number of passing tests.
 - Previous completed CI revision reported **242 passed, 1 failed**; the failure was the large-OBJ fixture's degenerate triangle classification. The correction and subsequent UI path fix are committed, and the latest Windows CI run is pending.
+
+## Geometry precision and verified regression follow-up — 11 December 2026
+
+- **A:** Mesh triangle area calculations now promote coordinate differences to double before cross-product arithmetic, avoiding intermediate float overflow for large finite OBJ coordinates.
+- **A/G:** Added a large-coordinate triangle regression fixture. Its first CI execution revealed the fixture string itself was over-escaped; corrected the fixture to write actual OBJ lines.
+- **B/C/G:** Added a regression that checks an MTL texture reference such as ../Textures/tiny.ppm resolves to the actual sibling-folder texture under the selected project root.
+- Latest Windows .NET 10 CI for commit 6da2cc9: **245 passed, 0 failed**. WPF build, regression runner build, and regression execution all succeeded.
+- Regression source inventory: **249 Check(...) call sites**; the executed CI result is 245 passed. These counts differ because some check sites are conditionally executed or not reached in a given environment.
