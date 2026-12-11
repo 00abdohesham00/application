@@ -55,7 +55,7 @@ try
         string.Equals(spacedMaterial?.DiffuseTexturePath, spacedTexturePath, StringComparison.OrdinalIgnoreCase));
     string malformedMapLibrary = Path.Combine(spacedModelDirectory, "malformed-map.mtl");
     File.WriteAllText(malformedMapLibrary,
-        "newmtl Broken Map\\nmap_Kd \\"unterminated texture name\\nnewmtl Valid After Error\\nKd 0.25 0.5 0.75\\n");
+        "newmtl Broken Map\nmap_Kd \"unterminated texture name\nnewmtl Valid After Error\nKd 0.25 0.5 0.75\n");
     Dictionary<string, ObjMaterialDefinition> recoveredMaterials =
         new ObjMaterialLoader().Load(new[] { malformedMapLibrary });
     Check("OBJ material loader skips malformed quoted texture map and continues later materials",
