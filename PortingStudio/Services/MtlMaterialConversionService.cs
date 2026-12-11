@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace PortingStudio.Services;
 
-public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath);
+public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath, string? MapOptions = null);
 public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double? OpticalDensity, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? Roughness = null, double? Metallic = null);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings);
 
@@ -110,7 +110,10 @@ public sealed class MtlMaterialConversionService
                         string texture = parts[^1].Trim('"');
                         string? resolved = TryResolveTexturePath(source, texture, normalizedAssetRoot);
                         bool exists = resolved != null && File.Exists(resolved);
-                        current.Textures.Add(new(key, texture, exists, exists ? resolved : null));
+                        string? mapOptions = parts.Length > 2
+                            ? string.Join(" ", parts.Skip(1).Take(parts.Length - 2))
+                            : null;
+                        current.Textures.Add(new(key, texture, exists, exists ? resolved : null, mapOptions));
                         if (resolved == null)
                             warnings.Add($"Material '{current.Name}' references texture '{texture}' outside the project asset root or with an invalid path; it was not resolved.");
                         else if (!exists)
