@@ -1159,6 +1159,10 @@ public sealed class CompatibilityAnalyzer
             2 => "ET_EXEC",
             3 => "ET_DYN",
             4 => "ET_CORE",
+            0xFE00 => "ET_SCE_EXEC",
+            0xFE0C => "ET_SCE_STUBLIB",
+            0xFE10 => "ET_SCE_DYNEXEC",
+            0xFE18 => "ET_SCE_DYNAMIC",
             _ => $"unknown ELF type 0x{objectType:X4}"
         };
         string machineName = machine switch
