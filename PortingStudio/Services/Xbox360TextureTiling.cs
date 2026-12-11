@@ -109,7 +109,6 @@ public static class Xbox360TextureTiling
             x >= MaximumDimensionInBlocks || y >= MaximumDimensionInBlocks)
             throw new ArgumentOutOfRangeException(nameof(x),
                 "Xenos texture block coordinates must be between 0 and 8191.");
-        int tileGranularity = GetTileGranularity(bytesPerBlock);
         if (pitchInBlocks < StoragePitchHeightAlignmentBlocks ||
             pitchInBlocks > MaximumDimensionInBlocks ||
             pitchInBlocks % StoragePitchHeightAlignmentBlocks != 0 ||
@@ -129,6 +128,4 @@ public static class Xbox360TextureTiling
             "Xenos block sizes must be a power of two from 1 to 16 bytes.")
     };
 
-    private static int AlignUp(int value, int alignment) =>
-        checked((value + alignment - 1) / alignment * alignment);
 }
