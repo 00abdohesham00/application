@@ -3566,6 +3566,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         shaderPlanResult.Plan.Materials[0].EstimatedTextureSamplers > 0 &&
         File.Exists(shaderPlanOutput));
 
+    bool excessiveShaderMaterialSequenceRejected = false;
+    try
+    {
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            Enumerable.Repeat(shaderFixture, 100_001),
+            Path.Combine(temp, "too-many-materials.json"));
+    }
+    catch (InvalidDataException) { excessiveShaderMaterialSequenceRejected = true; }
+    Check("Material shader planner bounds lazy material enumeration",
+        excessiveShaderMaterialSequenceRejected);
+
     MaterialShaderAnalysisReport alphaMapOnlyReport =
         new MaterialShaderFeatureAnalyzer().Analyze(new[] { alphaMapOnlyFixture });
     Check("Material shader analysis counts map_d-only cutout materials as transparency users",
