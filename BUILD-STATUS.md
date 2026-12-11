@@ -186,3 +186,12 @@ The following implementation work has been added after the last recorded Windows
 - ELF inspection output now reports the entry-point address and executable PT_LOAD mapping.
 - Current static regression inventory: **243 `Check(...)` call sites**. This is source count only; the tests have not yet been confirmed passing.
 - Latest CI run for `5f37ad0` is queued/in progress. The earlier WPF build passed, but the regression build must complete before any test success is claimed.
+
+
+## Regression runner and mesh repair follow-up — 11 December 2026
+
+- Windows CI reached the WPF build successfully, then the regression runner exposed compile errors in `Tests/Program.cs`: nullable boolean negation and a duplicate multi-frame TIFF fixture/local name.
+- Corrected the nullable check to compare explicitly with `false` and removed the duplicate fixture block (the shared TIFF fixture and its dedicated conversion check remain).
+- **A:** Mesh repair now reuses the shared conservative ear-clipping implementation for concave polygons; unsafe polygons are retained as comments rather than fan-triangulated into potentially invalid geometry.
+- Added a concave polygon regression (four triangles expected; zero degenerate triangles).
+- Static regression inventory: 243 `Check(...)` calls. This is not an executed pass count. A clean Windows CI run for the current branch head is still pending.
