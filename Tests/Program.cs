@@ -29,17 +29,23 @@ try
             addresses.Count == expectedBlocks && inBounds);
     }
 
-    var largeTileAddresses = new HashSet<long>();
-    bool largeTileInBounds = true;
-    for (int y = 0; y < 64; y++)
-    for (int x = 0; x < 64; x++)
+    bool largeSurfacePeriodsValid = true;
+    foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
     {
-        long address = Xbox360TextureTiling.GetTiled2DOffset(x, y, 64, 16);
-        largeTileAddresses.Add(address);
-        largeTileInBounds &= address >= 0 && address <= 64L * 64 * 16 - 16;
+        var addresses = new HashSet<long>();
+        bool inBounds = true;
+        for (int y = 0; y < 64; y++)
+        for (int x = 0; x < 64; x++)
+        {
+            long address = Xbox360TextureTiling.GetTiled2DOffset(x, y, 64, bytesPerBlock);
+            addresses.Add(address);
+            inBounds &= address >= 0 &&
+                address <= 64L * 64 * bytesPerBlock - bytesPerBlock;
+        }
+        largeSurfacePeriodsValid &= addresses.Count == 4096 && inBounds;
     }
-    Check("Xenos 2D tiling maps a 64x64 block surface without collisions or out-of-range addresses",
-        largeTileAddresses.Count == 4096 && largeTileInBounds);
+    Check("Xenos 2D tiling maps a 64x64 multi-macro-tile surface for every supported block size",
+        largeSurfacePeriodsValid);
 
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
