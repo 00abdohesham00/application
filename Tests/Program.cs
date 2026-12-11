@@ -1878,7 +1878,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string overlappingDatPath = Path.Combine(ttGameFixture, "OVERLAPPING.DAT");
     string overlappingHdrPath = Path.Combine(ttGameFixture, "OVERLAPPING.HDR");
     File.WriteAllBytes(overlappingDatPath, new byte[256]);
-    File.WriteAllBytes(overlappingHdrPath, overlappingCc4Header);
+    byte[] overlappingHdrBytes = new byte[4 + overlappingCc4Header.Length];
+    overlappingCc4Header.CopyTo(overlappingHdrBytes, 4);
+    File.WriteAllBytes(overlappingHdrPath, overlappingHdrBytes);
     TtGamesDatHeaderReport overlappingCc4Report = new TtGamesDatHeaderInspector().Inspect(
         overlappingDatPath, overlappingHdrPath);
     Check("TT Games DAT inspector flags partial overlaps between valid CC4 payload ranges",
@@ -1906,7 +1908,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string aliasedDatPath = Path.Combine(ttGameFixture, "ALIASED.DAT");
     string aliasedHdrPath = Path.Combine(ttGameFixture, "ALIASED.HDR");
     File.WriteAllBytes(aliasedDatPath, new byte[256]);
-    File.WriteAllBytes(aliasedHdrPath, aliasedCc4Header);
+    byte[] aliasedHdrBytes = new byte[4 + aliasedCc4Header.Length];
+    aliasedCc4Header.CopyTo(aliasedHdrBytes, 4);
+    File.WriteAllBytes(aliasedHdrPath, aliasedHdrBytes);
     TtGamesDatHeaderReport aliasedCc4Report = new TtGamesDatHeaderInspector().Inspect(
         aliasedDatPath, aliasedHdrPath);
     Check("TT Games DAT inspector distinguishes exact aliases nested inside a larger payload range",
