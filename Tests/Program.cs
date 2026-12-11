@@ -896,7 +896,17 @@ try
     Check("OBJ preview rejects oversized lines before tokenization",
         oversizedPreviewRejected);
 
-    string qualityObj = Path.Combine(project, "Models", "quality.obj");
+    string collinearConcaveQualityObj = Path.Combine(project, "Models", "quality-concave-collinear.obj");
+File.WriteAllText(collinearConcaveQualityObj,
+    "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n");
+MeshQualityResult collinearConcaveQuality = new MeshQualityAnalyzer().Analyze(collinearConcaveQualityObj);
+Check("Mesh quality uses ear clipping for concave polygons with collinear corners",
+    collinearConcaveQuality.ValidFaceCount == 1 &&
+    collinearConcaveQuality.TriangleCount == 3 &&
+    collinearConcaveQuality.DegenerateTriangleCount == 0 &&
+    collinearConcaveQuality.InvalidFaceCount == 0);
+
+string qualityObj = Path.Combine(project, "Models", "quality.obj");
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
     MeshQualityResult quality = new MeshQualityAnalyzer().Analyze(qualityObj);
