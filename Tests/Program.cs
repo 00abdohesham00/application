@@ -2081,6 +2081,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verifier accepts unchanged inventory and SHA-256 hashes",
         validPackage.IsValid && validPackage.VerifiedFiles == 2 &&
         validPackage.MissingFiles == 0 && validPackage.UnexpectedFiles == 0 && validPackage.ModifiedFiles == 0);
+
+    string unsafeManifestText = packageManifestText.Replace(
+        "\\"RelativePath\\": \\"readme.txt\\"",
+        "\\"RelativePath\\": \\"../outside.txt\\"",
+        StringComparison.Ordinal);
+    bool unsafeManifestPathRejected = false;
+    if (unsafeManifestText != packageManifestText)
+    {
+        File.WriteAllText(packageManifestPath, unsafeManifestText);
+        try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+        catch (InvalidDataException) { unsafeManifestPathRejected = true; }
+        File.WriteAllText(packageManifestPath, packageManifestText);
+    }
+    Check("Prepared package verifier rejects manifest paths that escape the package root",
+        unsafeManifestPathRejected);
     string packageReadme = Path.Combine(packageFolder, "readme.txt");
     File.WriteAllText(packageReadme, "tampered fixture");
     PreparedPackageVerificationResult tamperedPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
