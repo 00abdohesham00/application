@@ -19,16 +19,69 @@ public sealed record PreparedPackageAssetBudgetResult(
     PreparedPackageAssetBudgetReport Report);
 
 /// <summary>
-/// Builds a reproducible, explicitly partial memory-planning report from DDS and
-/// PPM textures in a prepared package. It does not estimate native Xenos allocation.
+/// Builds a bounded, reparse-point-safe, explicitly partial memory-planning report
+/// from supported texture headers. It does not estimate native Xenos allocation.
 /// </summary>
 public sealed class PreparedPackageAssetBudgetService
 {
     private const int MaximumTextureFiles = 4_096;
+    private const int MaximumScannedEntries = 250_000;
     private static readonly HashSet<string> RasterExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff", ".tga", ".webp"
     };
+
+    private static string[] EnumerateTextureCandidates(string root)
+    {
+        var pendingDirectories = new Stack<string>();
+        var candidates = new List<string>();
+        pendingDirectories.Push(root);
+        int scannedEntries = 0;
+
+        while (pendingDirectories.Count > 0)
+        {
+            string directory = pendingDirectories.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "Prepared package inventory directory");
+
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                scannedEntries++;
+                if (scannedEntries > MaximumScannedEntries)
+                    throw new InvalidDataException(
+                        $"Prepared package inventory exceeds the {MaximumScannedEntries:N0}-entry scan limit.");
+
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException(
+                        $"Prepared package inventory refuses symbolic links or reparse points: {Path.GetRelativePath(root, entry)}");
+
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    string relativeDirectory = Path.GetRelativePath(root, entry);
+                    if (!string.Equals(relativeDirectory, "Xbox360-Preparation",
+                            StringComparison.OrdinalIgnoreCase) &&
+                        !relativeDirectory.StartsWith(
+                            "Xbox360-Preparation" + Path.DirectorySeparatorChar,
+                            StringComparison.OrdinalIgnoreCase))
+                        pendingDirectories.Push(entry);
+                    continue;
+                }
+
+                string extension = Path.GetExtension(entry);
+                if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase) ||
+                    extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase) ||
+                    RasterExtensions.Contains(extension))
+                {
+                    candidates.Add(entry);
+                    if (candidates.Count > MaximumTextureFiles)
+                        throw new InvalidDataException(
+                            $"Prepared package contains more than {MaximumTextureFiles:N0} texture candidates.");
+                }
+            }
+        }
+
+        return candidates.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
 
     public PreparedPackageAssetBudgetResult CreateAndWrite(
         string packageRoot,
@@ -44,16 +97,7 @@ public sealed class PreparedPackageAssetBudgetService
             throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
         FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
 
-        var candidates = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(path => !Path.GetRelativePath(root, path).StartsWith(
-                "Xbox360-Preparation" + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase))
-            .Where(path => Path.GetExtension(path).Equals(".dds", StringComparison.OrdinalIgnoreCase) ||
-                           Path.GetExtension(path).Equals(".ppm", StringComparison.OrdinalIgnoreCase) ||
-                           RasterExtensions.Contains(Path.GetExtension(path)))
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .Take(MaximumTextureFiles + 1)
-            .ToArray();
+        var candidates = EnumerateTextureCandidates(root);
         if (candidates.Length > MaximumTextureFiles)
             throw new InvalidDataException($"Prepared package contains more than {MaximumTextureFiles:N0} texture candidates.");
 
