@@ -1232,16 +1232,24 @@ public sealed class CompatibilityAnalyzer
 
     private static IReadOnlyList<string> ValidateSfo(string path)
     {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return ValidateSfo(stream, 0, stream.Length);
+    }
+
+    private static IReadOnlyList<string> ValidateSfo(Stream stream, long baseOffset, long length)
+    {
         const int headerLength = 20;
         const int entryLength = 16;
         const long maximumLength = 16L * 1024 * 1024;
         var notes = new List<string>();
+        long endOffset = checked(baseOffset + length);
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length < headerLength || stream.Length > maximumLength)
-            throw new InvalidDataException("SFO file length is outside the supported structural inspection range.");
+        if (baseOffset < 0 || length < headerLength || length > maximumLength ||
+            endOffset > stream.Length)
+            throw new InvalidDataException("SFO data length is outside the supported structural inspection range.");
 
         Span<byte> header = stackalloc byte[headerLength];
+        stream.Position = baseOffset;
         stream.ReadExactly(header);
         if (header[0] != 0 || header[1] != (byte)'P' ||
             header[2] != (byte)'S' || header[3] != (byte)'F')
@@ -1253,10 +1261,10 @@ public sealed class CompatibilityAnalyzer
         long indexEnd = checked(headerLength + (long)entryCount * entryLength);
 
         if (entryCount > 65536 ||
-            indexEnd > stream.Length ||
+            indexEnd > length ||
             keyTableOffset < indexEnd ||
             keyTableOffset >= dataTableOffset ||
-            dataTableOffset > stream.Length)
+            dataTableOffset > length)
             throw new InvalidDataException("SFO index count or key/data table offsets are invalid.");
 
         byte[] entry = new byte[entryLength];
@@ -1268,7 +1276,7 @@ public sealed class CompatibilityAnalyzer
 
         for (uint i = 0; i < entryCount; i++)
         {
-            long entryOffset = checked(headerLength + (long)i * entryLength);
+            long entryOffset = checked(baseOffset + headerLength + (long)i * entryLength);
             stream.Position = entryOffset;
             stream.ReadExactly(entry);
 
@@ -1278,14 +1286,14 @@ public sealed class CompatibilityAnalyzer
             uint dataMaximumLength = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(8, 4));
             uint dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(12, 4));
 
-            long keyPosition = checked((long)keyTableOffset + keyOffset);
+            long keyPosition = checked(baseOffset + keyTableOffset + keyOffset);
             if (keyPosition >= dataTableOffset)
                 throw new InvalidDataException("SFO entry " + i + " has a key offset outside the key table.");
 
             stream.Position = keyPosition;
             var keyBytes = new List<byte>(32);
             bool keyTerminated = false;
-            for (int keyLength = 0; keyLength < 256 && stream.Position < dataTableOffset; keyLength++)
+            for (int keyLength = 0; keyLength < 256 && stream.Position < baseOffset + dataTableOffset; keyLength++)
             {
                 int value = stream.ReadByte();
                 if (value < 0) break;
@@ -1300,9 +1308,9 @@ public sealed class CompatibilityAnalyzer
                 throw new InvalidDataException("SFO entry " + i + " has an empty key name.");
             if (!encounteredKeys.Add(key))
                 throw new InvalidDataException("SFO contains a duplicate key name: " + key + ".");
-            long dataStart = checked((long)dataTableOffset + dataOffset);
+            long dataStart = checked(baseOffset + dataTableOffset + dataOffset);
             long dataEnd = checked(dataStart + dataMaximumLength);
-            if (dataLength > dataMaximumLength || dataStart < dataTableOffset || dataEnd > stream.Length)
+            if (dataLength > dataMaximumLength || dataStart < baseOffset + dataTableOffset || dataEnd > endOffset)
                 throw new InvalidDataException("SFO entry " + i + " has invalid data length or an out-of-range data block.");
 
             if (format is not (0x0004 or 0x0204 or 0x0404))
