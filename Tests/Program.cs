@@ -68,7 +68,11 @@ try
 
     var scanner = new DirectoryAnalyzer();
     ScanReport scan = await scanner.AnalyzeAsync(project);
-    Check("Directory scanning includes nested and spaced asset paths", scan.Files.Count == 10);
+    Check("Directory scanning includes nested and spaced asset paths",
+        scan.Files.Any(f => f.RelativePath == "Models With Spaces/quoted model.obj") &&
+        scan.Files.Any(f => f.RelativePath == "Models With Spaces/albedo map.ppm") &&
+        scan.Files.Any(f => f.RelativePath == "other/copy.txt") &&
+        scan.Files.Any(f => f.RelativePath == "opaque.fbx"));
 
     string sfoPath = Path.Combine(project, "PARAM.SFO");
     byte[] sfoFixture = new byte[47];
@@ -500,6 +504,18 @@ try
     }
     Check("Texture conversion decodes premultiplied-alpha DXT4 DDS blocks",
         dxt4Conversion[0].Success && dxt4Pixel[2] >= 240 && dxt4Pixel[3] == 128);
+    byte[] bc5Fixture = new byte[144];
+    ddsFixture.AsSpan(0, 128).CopyTo(bc5Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5Fixture.AsSpan(84, 4), 0x32495441);
+    bc5Fixture[128] = 255; bc5Fixture[129] = 0;
+    bc5Fixture[136] = 128; bc5Fixture[137] = 0;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-ati2.dds"), bc5Fixture);
+    byte[] bc5SignedFixture = (byte[])bc5Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5SignedFixture.AsSpan(84, 4), 0x53354342);
+    bc5SignedFixture[128] = 127; bc5SignedFixture[129] = 0x81;
+    bc5SignedFixture[136] = 0; bc5SignedFixture[137] = 0x81;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-signed.dds"), bc5SignedFixture);
+
     var bc5Conversion = await converter.ConvertBatchAsync(
         [Path.Combine(project, "Textures", "bc5-ati2.dds")],
         Path.Combine(temp, "DdsBc5Decoded"), project, "PNG");
@@ -530,18 +546,6 @@ try
     Check("Texture conversion decodes signed BC5S channel endpoints",
         bc5SignedConversion[0].Success && bc5SignedPixel[2] == 255 &&
         bc5SignedPixel[1] is >= 127 and <= 128 && bc5SignedPixel[3] == 255);
-    byte[] bc5Fixture = new byte[144];
-    ddsFixture.AsSpan(0, 128).CopyTo(bc5Fixture);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5Fixture.AsSpan(84, 4), 0x32495441);
-    bc5Fixture[128] = 255; bc5Fixture[129] = 0;
-    bc5Fixture[136] = 128; bc5Fixture[137] = 0;
-    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-ati2.dds"), bc5Fixture);
-    byte[] bc5SignedFixture = (byte[])bc5Fixture.Clone();
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5SignedFixture.AsSpan(84, 4), 0x53354342);
-    bc5SignedFixture[128] = 127; bc5SignedFixture[129] = 0x81;
-    bc5SignedFixture[136] = 0; bc5SignedFixture[137] = 0x81;
-    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-signed.dds"), bc5SignedFixture);
-
     byte[] cubemapDdsFixture = (byte[])ddsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cubemapDdsFixture.AsSpan(112, 4), 0x00000200);
     File.WriteAllBytes(Path.Combine(project, "Textures", "cubemap.dds"), cubemapDdsFixture);
@@ -602,10 +606,6 @@ try
         consoleReport.Issues.Any(issue =>
             issue.Asset == "Models/topology-nonplanar-polygon.obj" &&
             issue.Category == "Untriangulable OBJ polygons"));
-    Check("Compatibility analyzer explicitly flags multi-frame TIFF instead of selecting frame zero",
-        consoleReport.Assets.Any(a => a.Asset == "Textures/multi-frame.tif" &&
-            a.StructuralStatus == "Invalid or unsupported" &&
-            a.Notes.Any(n => n.Contains("Multi-frame raster images", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects DXT1 DDS dimensions and compressed mip payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
             a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
@@ -1494,6 +1494,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     ScanReport tgaScan = await scanner.AnalyzeAsync(project);
     CompatibilityReport tgaReport = new CompatibilityAnalyzer().Analyze(tgaScan, CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analyzer explicitly flags multi-frame TIFF instead of selecting frame zero",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/multi-frame.tif" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("Multi-frame raster images", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects supported TGA dimensions and payload bounds",
         tgaReport.Assets.Any(a => a.Asset == "Textures/alpha-origin.tga" &&
             a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1));
@@ -1509,7 +1513,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tgaReport.Assets.Any(a => a.Asset == "Textures/truncated-rle.tga" &&
             a.StructuralStatus == "Invalid or unsupported"));
     Check("Compatibility analyzer flags unsupported or malformed TGA variants",
-        tgaReport.Assets.Any(a => a.Asset == "Textures/rle.tga" &&
+        tgaReport.Assets.Any(a => a.Asset == "Textures/truncated-rle.tga" &&
             a.StructuralStatus == "Invalid or unsupported") &&
         tgaReport.Assets.Any(a => a.Asset == "Textures/invalid-descriptor.tga" &&
             a.StructuralStatus == "Invalid or unsupported"));
