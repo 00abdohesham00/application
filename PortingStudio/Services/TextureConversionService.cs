@@ -1,5 +1,6 @@
 
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -306,9 +307,12 @@ public sealed class TextureConversionService
         if (extension == ".tga")
             return DecodeTga(sourcePath);
 
+        if (extension == ".dds")
+            return DecodeDds(sourcePath);
+
         if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff"))
             throw new NotSupportedException(
-                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF and uncompressed/RLE TGA (8-bit grayscale or 16/24/32-bit true color). DDS requires a dedicated decoder.");
+                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF, uncompressed/RLE TGA and legacy DXT1/DXT3/DXT5 DDS. DX10, BC5, cubemaps, volume textures and Xbox-specific swizzling are not supported.");
 
         var info = new FileInfo(sourcePath);
         if (info.Length <= 0 || info.Length > 256L * 1024 * 1024)
@@ -345,6 +349,205 @@ public sealed class TextureConversionService
         {
             throw new InvalidDataException("Raster texture could not be decoded safely.", ex);
         }
+    }
+
+    private static BitmapSource DecodeDds(string sourcePath)
+    {
+        const int ddsHeaderBytes = 128;
+        const uint ddsdDepth = 0x00800000;
+        const uint ddsCapsComplex = 0x00000008;
+        const uint ddsCapsMipMap = 0x00400000;
+        const uint ddsCaps2CubeMapAndFaces = 0x0000FE00;
+        const uint ddsCaps2Volume = 0x00200000;
+
+        var info = new FileInfo(sourcePath);
+        if (info.Length < ddsHeaderBytes || info.Length > 256L * 1024 * 1024)
+            throw new InvalidDataException("DDS file must be between 128 bytes and 256 MB.");
+
+        byte[] data = File.ReadAllBytes(sourcePath);
+        if (!data.AsSpan(0, 4).SequenceEqual("DDS "u8))
+            throw new InvalidDataException("DDS magic is invalid.");
+        if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4, 4)) != 124 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(76, 4)) != 32)
+            throw new InvalidDataException("DDS header or pixel-format structure size is invalid.");
+
+        uint flags = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(8, 4));
+        int height = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(12, 4)));
+        int width = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(16, 4)));
+        uint depth = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(24, 4));
+        uint mipCountValue = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(28, 4));
+        uint pixelFormatFlags = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(80, 4));
+        uint fourCc = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(84, 4));
+        uint caps = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(108, 4));
+        uint caps2 = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(112, 4));
+
+        if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
+            (long)width * height > 25_000_000)
+            throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
+        if ((pixelFormatFlags & 0x4) == 0)
+            throw new NotSupportedException("Only legacy FourCC-compressed DDS textures are supported.");
+        if (fourCc == 0x30315844) // DX10
+            throw new NotSupportedException("DDS DX10 headers require a dedicated DXGI decoder.");
+        if ((caps2 & (ddsCaps2CubeMapAndFaces | ddsCaps2Volume)) != 0 ||
+            (flags & ddsdDepth) != 0 || depth > 1)
+            throw new NotSupportedException("DDS cubemaps and volume textures are not supported by the current 2D decoder.");
+
+        string format = Encoding.ASCII.GetString(data, 84, 4);
+        int blockBytes = format switch
+        {
+            "DXT1" => 8,
+            "DXT3" or "DXT5" => 16,
+            "ATI2" or "BC5U" or "BC5S" => throw new NotSupportedException("DDS BC5/ATI2 normal-map decoding is not implemented."),
+            _ => throw new NotSupportedException($"DDS FourCC '{format}' is not supported; supported formats are DXT1, DXT3 and DXT5.")
+        };
+
+        uint mipCount = Math.Max(1u, mipCountValue);
+        if (mipCount > 32)
+            throw new InvalidDataException("DDS mip count exceeds the 32-level inspection limit.");
+        if (mipCount > 1 && ((caps & (ddsCapsComplex | ddsCapsMipMap)) != (ddsCapsComplex | ddsCapsMipMap)))
+            throw new InvalidDataException("DDS mip chain is declared without the required complex/mipmap capability flags.");
+
+        long requiredLength = ddsHeaderBytes;
+        int mipWidth = width;
+        int mipHeight = height;
+        for (uint level = 0; level < mipCount; level++)
+        {
+            long blocksWide = Math.Max(1, (mipWidth + 3L) / 4);
+            long blocksHigh = Math.Max(1, (mipHeight + 3L) / 4);
+            requiredLength = checked(requiredLength + blocksWide * blocksHigh * blockBytes);
+            mipWidth = Math.Max(1, mipWidth / 2);
+            mipHeight = Math.Max(1, mipHeight / 2);
+        }
+
+        if (requiredLength > data.Length)
+            throw new InvalidDataException("DDS compressed mip payload is truncated.");
+
+        byte[] bgra = new byte[checked(width * height * 4)];
+        int blocksWideBase = (width + 3) / 4;
+        int blocksHighBase = (height + 3) / 4;
+        int sourceOffset = ddsHeaderBytes;
+
+        for (int blockY = 0; blockY < blocksHighBase; blockY++)
+        {
+            for (int blockX = 0; blockX < blocksWideBase; blockX++)
+            {
+                int colorOffset = sourceOffset + (format == "DXT1" ? 0 : 8);
+                ulong alphaBits = 0;
+                byte[] alphaPalette = new byte[8];
+
+                if (format == "DXT3")
+                {
+                    alphaBits = BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(sourceOffset, 8));
+                }
+                else if (format == "DXT5")
+                {
+                    byte alpha0 = data[sourceOffset];
+                    byte alpha1 = data[sourceOffset + 1];
+                    alphaPalette[0] = alpha0;
+                    alphaPalette[1] = alpha1;
+
+                    if (alpha0 > alpha1)
+                    {
+                        for (int i = 1; i <= 6; i++)
+                            alphaPalette[i + 1] = (byte)(((7 - i) * alpha0 + i * alpha1) / 7);
+                    }
+                    else
+                    {
+                        for (int i = 1; i <= 4; i++)
+                            alphaPalette[i + 1] = (byte)(((5 - i) * alpha0 + i * alpha1) / 5);
+                        alphaPalette[6] = 0;
+                        alphaPalette[7] = 255;
+                    }
+
+                    alphaBits = 0;
+                    for (int i = 0; i < 6; i++)
+                        alphaBits |= (ulong)data[sourceOffset + 2 + i] << (8 * i);
+                }
+
+                ushort color0 = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(colorOffset, 2));
+                ushort color1 = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(colorOffset + 2, 2));
+                uint colorIndices = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(colorOffset + 4, 4));
+
+                var palette = new (byte R, byte G, byte B, byte A)[4];
+                palette[0] = Decode565(color0, 255);
+                palette[1] = Decode565(color1, 255);
+                bool fourColorMode = format != "DXT1" || color0 > color1;
+
+                if (fourColorMode)
+                {
+                    palette[2] = InterpolateColor(palette[0], palette[1], 2, 1, 3);
+                    palette[3] = InterpolateColor(palette[0], palette[1], 1, 2, 3);
+                }
+                else
+                {
+                    palette[2] = InterpolateColor(palette[0], palette[1], 1, 1, 2);
+                    palette[3] = (0, 0, 0, 0);
+                }
+
+                for (int pixelY = 0; pixelY < 4; pixelY++)
+                {
+                    for (int pixelX = 0; pixelX < 4; pixelX++)
+                    {
+                        int x = blockX * 4 + pixelX;
+                        int y = blockY * 4 + pixelY;
+                        if (x >= width || y >= height)
+                            continue;
+
+                        int pixelIndex = pixelY * 4 + pixelX;
+                        int colorIndex = (int)((colorIndices >> (pixelIndex * 2)) & 0x3);
+                        var color = palette[colorIndex];
+                        byte alpha = color.A;
+
+                        if (format == "DXT3")
+                        {
+                            alpha = (byte)(((alphaBits >> (pixelIndex * 4)) & 0xF) * 17);
+                        }
+                        else if (format == "DXT5")
+                        {
+                            int alphaIndex = (int)((alphaBits >> (pixelIndex * 3)) & 0x7);
+                            alpha = alphaPalette[alphaIndex];
+                        }
+
+                        int target = checked((y * width + x) * 4);
+                        bgra[target] = color.B;
+                        bgra[target + 1] = color.G;
+                        bgra[target + 2] = color.R;
+                        bgra[target + 3] = alpha;
+                    }
+                }
+
+                sourceOffset += blockBytes;
+            }
+        }
+
+        BitmapSource bitmap = BitmapSource.Create(
+            width, height, 96, 96, PixelFormats.Bgra32, null, bgra, checked(width * 4));
+        bitmap.Freeze();
+        return bitmap;
+
+        static (byte R, byte G, byte B, byte A) Decode565(ushort value, byte alpha)
+        {
+            int red = (value >> 11) & 0x1F;
+            int green = (value >> 5) & 0x3F;
+            int blue = value & 0x1F;
+            return (
+                (byte)((red << 3) | (red >> 2)),
+                (byte)((green << 2) | (green >> 4)),
+                (byte)((blue << 3) | (blue >> 2)),
+                alpha);
+        }
+
+        static (byte R, byte G, byte B, byte A) InterpolateColor(
+            (byte R, byte G, byte B, byte A) first,
+            (byte R, byte G, byte B, byte A) second,
+            int firstWeight,
+            int secondWeight,
+            int divisor) =>
+            (
+                (byte)((first.R * firstWeight + second.R * secondWeight) / divisor),
+                (byte)((first.G * firstWeight + second.G * secondWeight) / divisor),
+                (byte)((first.B * firstWeight + second.B * secondWeight) / divisor),
+                255);
     }
 
     private static BitmapSource DecodeTga(string sourcePath)
