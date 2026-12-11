@@ -317,3 +317,8 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `README.md` and `RESEARCH-NOTES-A-D.md` — document cancellation and descriptor validation.
 
 - Modified `Tests/Program.cs` — expand multi-macro-tile address bijection/bounds checks across all supported 1/2/4/8/16-byte block sizes.
+
+- Created `PortingStudio/Services/Xbox360Texture3DTiling.cs` — implement bounded 3D Xenos tiled address calculation and volume untile with cancellation and actual source-address validation.
+- Modified `PortingStudio/Services/Xbox360TextureSurfaceConverter.cs` — add a typed 3D descriptor and composed volume untile/endian conversion.
+- Modified `Tests/Program.cs` — test 3D address periods, bijection/bounds, synthetic volume round-trip, composed conversion and truncated input.
+- Modified `README.md`, `RESEARCH-NOTES-A-D.md` and `BUILD-STATUS.md` — document the 3D path, evidence and limitations.
