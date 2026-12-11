@@ -2096,6 +2096,37 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     Check("Prepared package verifier rejects manifest paths that escape the package root",
         unsafeManifestPathRejected);
+    PreparedPackageManifest parsedPackageManifest =
+        JsonSerializer.Deserialize<PreparedPackageManifest>(packageManifestText)!;
+    PreparedPackageFile readmeEntry = parsedPackageManifest.Files.Single(
+        item => item.RelativePath.Equals("readme.txt", StringComparison.OrdinalIgnoreCase));
+    PreparedPackageManifest duplicatePathManifest = parsedPackageManifest with
+    {
+        FileCount = parsedPackageManifest.FileCount + 1,
+        TotalBytes = parsedPackageManifest.TotalBytes + readmeEntry.SizeBytes,
+        Files = parsedPackageManifest.Files.Append(
+            readmeEntry with { RelativePath = "README.TXT" }).ToArray()
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(duplicatePathManifest));
+    bool duplicateManifestPathRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { duplicateManifestPathRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects case-insensitive duplicate inventory paths",
+        duplicateManifestPathRejected);
+
+    PreparedPackageManifest incorrectTotalsManifest = parsedPackageManifest with
+    {
+        TotalBytes = parsedPackageManifest.TotalBytes + 1
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(incorrectTotalsManifest));
+    PreparedPackageVerificationResult incorrectTotals = packageVerifier.Verify(
+        packageFolder, packageManifestPath);
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier flags inconsistent aggregate byte totals",
+        !incorrectTotals.IsValid && incorrectTotals.Issues.Any(
+            issue => issue.Contains("total byte count", StringComparison.OrdinalIgnoreCase)));
+
     string packageReadme = Path.Combine(packageFolder, "readme.txt");
     File.WriteAllText(packageReadme, "tampered fixture");
     PreparedPackageVerificationResult tamperedPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
