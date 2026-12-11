@@ -1104,6 +1104,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector reads bounded PNG IHDR dimensions",
         pngHeaderResult.Format == "PNG" && pngHeaderResult.Width == 640 && pngHeaderResult.Height == 480);
 
+    pngHeader[24] = 3;
+    File.WriteAllBytes(pngHeaderPath, pngHeader);
+    bool invalidPngEncodingRejected = false;
+    try { rasterHeaderInspector.Inspect(pngHeaderPath); }
+    catch (InvalidDataException) { invalidPngEncodingRejected = true; }
+    Check("Raster header inspector rejects invalid PNG bit-depth and color-type combinations",
+        invalidPngEncodingRejected);
+
     byte[] bmpHeader = new byte[54];
     bmpHeader[0] = (byte)'B'; bmpHeader[1] = (byte)'M';
     BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(14, 4), 40);
@@ -1122,6 +1130,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     RasterTextureHeader jpegHeaderResult = rasterHeaderInspector.Inspect(jpegHeaderPath);
     Check("Raster header inspector reads bounded JPEG SOF dimensions",
         jpegHeaderResult.Format == "JPEG" && jpegHeaderResult.Width == 320 && jpegHeaderResult.Height == 200);
+
+    jpegHeader[5] = 8;
+    File.WriteAllBytes(jpegHeaderPath, jpegHeader);
+    bool invalidJpegFrameRejected = false;
+    try { rasterHeaderInspector.Inspect(jpegHeaderPath); }
+    catch (InvalidDataException) { invalidJpegFrameRejected = true; }
+    Check("Raster header inspector rejects inconsistent JPEG frame segment lengths",
+        invalidJpegFrameRejected);
 
     bool unsupportedRasterRejected = false;
     try { rasterHeaderInspector.Inspect(ppm); }
