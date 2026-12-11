@@ -372,7 +372,14 @@ public sealed class TextureConversionService
             throw new NotSupportedException("TGA true-color input must be 24/32-bit and grayscale input must be 8-bit.");
 
         int bytesPerPixel = bitsPerPixel / 8;
-        bool hasAlphaChannel = bytesPerPixel == 4 && (descriptor & 0x0F) > 0;
+        int alphaBits = descriptor & 0x0F;
+        if ((descriptor & 0xC0) != 0)
+            throw new NotSupportedException("Interleaved TGA scanline layouts are not supported.");
+        if ((imageType == 3 && alphaBits != 0) ||
+            (imageType == 2 && bitsPerPixel == 24 && alphaBits != 0) ||
+            (imageType == 2 && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
+            throw new InvalidDataException("TGA descriptor alpha-bit metadata does not match the pixel depth.");
+        bool hasAlphaChannel = bytesPerPixel == 4 && alphaBits == 8;
         int pixelStart = checked(18 + idLength);
         long requiredLength = checked((long)pixelStart + (long)width * height * bytesPerPixel);
         if (requiredLength > data.Length)
