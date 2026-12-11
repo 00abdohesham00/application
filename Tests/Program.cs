@@ -827,6 +827,15 @@ try
         degeneratePreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
         degeneratePreview.Warnings.Any(warning => warning.Contains("Skipped 1 zero-area triangle", StringComparison.OrdinalIgnoreCase)));
 
+    string vertexColorObj = Path.Combine(project, "Models", "vertex-colors.obj");
+    File.WriteAllText(vertexColorObj,
+        "v 0 0 0 1 0 0\\nv 1 0 0 0 1 0\\nv 0 1 0 0 0 1\\nf 1 2 3\\n");
+    ObjMeshData vertexColorPreview = new ObjMeshLoader().Load(vertexColorObj);
+    Check("OBJ preview warns when vertex RGB extensions would otherwise be silently discarded",
+        vertexColorPreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
+        vertexColorPreview.Warnings.Any(warning => warning.Contains("vertex/vertices", StringComparison.OrdinalIgnoreCase) &&
+            warning.Contains("not yet preserved", StringComparison.OrdinalIgnoreCase)));
+
     string oversizedPreviewObj = Path.Combine(project, "Models", "oversized-preview.obj");
     File.WriteAllText(oversizedPreviewObj,
         "v 0 0 0\n" + new string('x', 1_000_001) + "\nf 1 1 1\n");
