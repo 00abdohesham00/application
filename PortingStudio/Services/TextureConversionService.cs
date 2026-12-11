@@ -552,7 +552,7 @@ public sealed class TextureConversionService
                         {
                             // DXT2/DXT4 store premultiplied color channels.
                             color = alpha == 0
-                                ? (0, 0, 0, color.A)
+                                ? ((byte)0, (byte)0, (byte)0, color.A)
                                 : (
                                     (byte)Math.Min(255, (color.R * 255 + alpha / 2) / alpha),
                                     (byte)Math.Min(255, (color.G * 255 + alpha / 2) / alpha),
