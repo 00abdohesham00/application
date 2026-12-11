@@ -80,11 +80,7 @@ public sealed class ObjMeshLoader
                 fullObjPath);
         }
 
-        if (IsReparsePoint(fullObjPath))
-        {
-            throw new InvalidDataException(
-                "The OBJ file cannot be a symbolic link or reparse point.");
-        }
+        FileSystemPathSafety.RejectReparsePoints(fullObjPath, "OBJ source");
 
         var objInfo = new FileInfo(fullObjPath);
         if (objInfo.Length > MaxObjFileSize)
