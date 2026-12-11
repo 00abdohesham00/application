@@ -237,9 +237,7 @@ public sealed class CompatibilityAnalyzer
                      (x.Record.Category == "3D Model" &&
                       !x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase)) ||
                      ((x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") &&
-                      !IsConsoleContainerExtension(x.Record.Extension) &&
-                      !x.Record.Extension.Equals(".prx", StringComparison.OrdinalIgnoreCase) &&
-                      !x.Record.Extension.Equals(".elf", StringComparison.OrdinalIgnoreCase)) ||
+                      !IsConsoleContainerExtension(x.Record.Extension)) ||
                      (x.Record.Category == "Material" &&
                       !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase))))
         {
