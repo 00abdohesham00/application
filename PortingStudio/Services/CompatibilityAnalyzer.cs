@@ -684,7 +684,7 @@ public sealed class CompatibilityAnalyzer
         if (entryTableEnd > tocLength || tocLength > (ulong)stream.Length)
             throw new InvalidDataException("PSARC TOC or block-size table extends beyond the declared TOC/file bounds.");
 
-        int blockSizeEntryWidth = blockSize <= byte.MaxValue ? 1 :
+        int blockSizeEntryWidth = blockSize <= 256 ? 1 :
             blockSize <= 65536 ? 2 : 4;
         ulong blockTableBytes = tocLength - entryTableEnd;
         if (blockTableBytes % (uint)blockSizeEntryWidth != 0)
