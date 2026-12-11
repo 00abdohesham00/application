@@ -50,6 +50,8 @@ public sealed class PreparedPackageManifestService
         if (HasReparsePoint(root)) throw new InvalidOperationException("Package verification does not follow symbolic links or reparse points.");
         if ((File.GetAttributes(manifest) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("Package manifest cannot be a symbolic link or reparse point.");
+        if (new FileInfo(manifest).Length > 16L * 1024 * 1024)
+            throw new InvalidDataException("Package manifest exceeds the 16 MB verification limit.");
 
         PreparedPackageManifest data;
         try
@@ -68,12 +70,16 @@ public sealed class PreparedPackageManifestService
         var expected = new Dictionary<string, PreparedPackageFile>(StringComparer.OrdinalIgnoreCase);
         foreach (PreparedPackageFile item in data.Files)
         {
+            if (item is null || item.RelativePath is null || item.Sha256 is null)
+                throw new InvalidDataException("Manifest contains a null file entry or required field.");
             string relative = item.RelativePath.Replace('/', Path.DirectorySeparatorChar);
             if (string.IsNullOrWhiteSpace(item.RelativePath) || Path.IsPathRooted(item.RelativePath) ||
                 item.RelativePath.Contains('\\') || item.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
                 throw new InvalidDataException($"Manifest contains an unsafe relative path: '{item.RelativePath}'.");
             string full = Path.GetFullPath(Path.Combine(root, relative));
             if (!IsWithin(root, full)) throw new InvalidDataException($"Manifest path escapes package root: '{item.RelativePath}'.");
+            if (string.Equals(item.RelativePath, Path.GetRelativePath(root, manifest).Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Manifest cannot list itself as a package payload file.");
             if (!expected.TryAdd(item.RelativePath, item))
                 throw new InvalidDataException($"Manifest contains duplicate paths: '{item.RelativePath}'.");
             if (item.SizeBytes < 0 || item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit))
