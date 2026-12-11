@@ -854,6 +854,48 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             ddsConverted[0].Height == 4 && ddsConverted[0].Validation.Contains("verified", StringComparison.OrdinalIgnoreCase));
     }
 
+    foreach (uint linearFormat in new uint[] { 28, 87 })
+    {
+        bool bgra = linearFormat == 87;
+        byte[] linearDds = new byte[148 + 8];
+        "DDS "u8.CopyTo(linearDds);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(16), 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(20), 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(80), 4);
+        "DX10"u8.CopyTo(linearDds.AsSpan(84, 4));
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(128), linearFormat);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(132), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(linearDds.AsSpan(140), 1);
+        byte[] expectedRgba = [10, 20, 30, 40, 50, 60, 70, 80];
+        if (bgra)
+        {
+            byte[] sourceBgra = [30, 20, 10, 40, 70, 60, 50, 80];
+            sourceBgra.CopyTo(linearDds, 148);
+        }
+        else
+        {
+            expectedRgba.CopyTo(linearDds, 148);
+        }
+
+        string linearPath = Path.Combine(project, $"linear-dxgi-{linearFormat}.dds");
+        File.WriteAllBytes(linearPath, linearDds);
+        DdsLinearDecodedTexture linearDecoded = new DdsLinearDecoder().DecodeTopMip(linearPath);
+        Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} linear DDS channel decode",
+            linearDecoded.Width == 2 && linearDecoded.Height == 1 &&
+            linearDecoded.RgbaPixels.SequenceEqual(expectedRgba));
+
+        string linearOutput = Path.Combine(temp, "ConvertedLinearDDS", linearFormat.ToString());
+        var linearConverted = await converter.ConvertBatchAsync([linearPath], linearOutput, project, "PNG");
+        Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} linear DDS exports to validated PNG",
+            linearConverted.Count == 1 && linearConverted[0].Success &&
+            File.Exists(linearConverted[0].Output) &&
+            linearConverted[0].Width == 2 && linearConverted[0].Height == 1);
+    }
+
     foreach (string bcFormat in new[] { "ATI1", "ATI2" })
     {
         int blockLength = bcFormat == "ATI1" ? 8 : 16;
