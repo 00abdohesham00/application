@@ -549,6 +549,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     var pngRoundTrip = await converter.ConvertBatchAsync([pngSource], pngRoundTripOutput, converted, "TIFF");
     Check("Texture conversion accepts and decodes PNG source textures", pngRoundTrip.Count == 1 && pngRoundTrip[0].Success && pngRoundTrip[0].Width == 1 && pngRoundTrip[0].Height == 1 && File.Exists(pngRoundTrip[0].Output));
 
+    string multiFrameTiff = Path.Combine(project, "Textures", "multi-frame.tif");
+    var multiFrameEncoder = new TiffBitmapEncoder();
+    BitmapSource firstTiffFrame = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null,
+        new byte[] { 0, 0, 255, 255 }, 4);
+    BitmapSource secondTiffFrame = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null,
+        new byte[] { 0, 255, 0, 255 }, 4);
+    firstTiffFrame.Freeze();
+    secondTiffFrame.Freeze();
+    multiFrameEncoder.Frames.Add(BitmapFrame.Create(firstTiffFrame));
+    multiFrameEncoder.Frames.Add(BitmapFrame.Create(secondTiffFrame));
+    using (var multiFrameStream = File.Create(multiFrameTiff))
+        multiFrameEncoder.Save(multiFrameStream);
+    var multiFrameResult = await converter.ConvertBatchAsync([multiFrameTiff],
+        Path.Combine(temp, "MultiFrameTiffRejected"), project, "PNG");
+    Check("Texture conversion rejects multi-frame TIFF instead of silently dropping pages",
+        !multiFrameResult[0].Success &&
+        multiFrameResult[0].Message.Contains("Multi-frame raster textures", StringComparison.OrdinalIgnoreCase));
+
     string alphaPng = Path.Combine(project, "Textures", "alpha.png");
     BitmapSource alphaBitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0, 0, 255, 0 }, 4);
     var alphaEncoder = new PngBitmapEncoder();
