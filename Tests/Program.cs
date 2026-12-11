@@ -896,6 +896,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tinyPolygonTopology.ZeroLengthEdgeCount == 0 &&
         tinyPolygonTopology.DegenerateTriangleCount == 0);
 
+    string topologyInvalidAttributeObj = Path.Combine(project, "Models", "topology-invalid-attribute-index.obj");
+    File.WriteAllText(topologyInvalidAttributeObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
+        "vt 0 0\n" +
+        "vn 0 0 1\n" +
+        "f 1/1/1 2/2/1 3/1/1\n");
+    MeshTopologyResult invalidAttributeTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyInvalidAttributeObj);
+    Check("Topology rejects face corners with out-of-range OBJ texture-coordinate indices",
+        invalidAttributeTopology.TriangleCount == 0 &&
+        invalidAttributeTopology.InvalidFaceCount == 1);
+
+    string topologyNegativeAttributeObj = Path.Combine(project, "Models", "topology-negative-attribute-index.obj");
+    File.WriteAllText(topologyNegativeAttributeObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
+        "vt 0 0\nvt 1 0\nvt 0 1\n" +
+        "vn 0 0 1\n" +
+        "f -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
+    MeshTopologyResult negativeAttributeTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyNegativeAttributeObj);
+    Check("Topology resolves negative OBJ vertex, texture-coordinate and normal indices",
+        negativeAttributeTopology.TriangleCount == 1 &&
+        negativeAttributeTopology.InvalidFaceCount == 0);
+
     string topologyCollinearPolygonObj = Path.Combine(project, "Models", "topology-collinear-polygon.obj");
     File.WriteAllText(topologyCollinearPolygonObj,
         "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n");
