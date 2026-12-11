@@ -12,6 +12,10 @@ This note separates documented observations from assumptions that still need val
 - Its CC4 branch reads a big-endian `.CC4` / `0TAD` header and uses multiple physical record layouts selected by the signed `TYPE_BOH` field: packed-short + 32-bit offset for values at or below -13; 64-bit offset for -12/-11; 32-bit offset and packed-size flag for -10; and a compact 32-bit-high/8-bit-low offset form for newer values.
 - The current inspector intentionally reports structure and payload-range diagnostics only. It does not extract or decompress payloads.
 
+### Implemented wrapper-prefix triage (read-only)
+
+The DAT inspector now checks the first four bytes before interpreting them as an embedded metadata pointer. It identifies CMP2 whole-DAT wrapping and labels DFLT, RFPK, LZ2K, ZIPX and OODL as candidate wrapper signatures reported by public research. These results remain **unknown/unverified** for the exact Batman 3 PS4 and DC Super-Villains PS4 builds. The inspector does not parse wrapper headers, decompress, extract or infer a compression algorithm from the signature alone.
+
 References:
 - QuickBMS TT Games script: https://github.com/xmusjackson/ttgames-quickbms/blob/main/ttgames.bms
 - TT Games archive workflow overview: https://github.com/AlubJ/TTGames-LEGO-Documentation/blob/main/tutorials/getting-started.md
