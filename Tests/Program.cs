@@ -915,7 +915,7 @@ string qualityObj = Path.Combine(project, "Models", "quality.obj");
 
     string largeCoordinateQualityObj = Path.Combine(project, "Models", "quality-large-coordinates.obj");
     File.WriteAllText(largeCoordinateQualityObj,
-        "v 0 0 0\\nv 100000000000000000000 0 0\\nv 0 100000000000000000000 0\\nf 1 2 3\\n");
+        "v 0 0 0\nv 100000000000000000000 0 0\nv 0 100000000000000000000 0\nf 1 2 3\n");
     MeshQualityResult largeCoordinateQuality = new MeshQualityAnalyzer().Analyze(largeCoordinateQualityObj);
     Check("Mesh quality uses double-precision area math for large finite coordinates",
         largeCoordinateQuality.ValidFaceCount == 1 &&
@@ -1841,6 +1841,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
     Check("MTL conversion preserves optical density (Ni)", materialJson.Contains("OpticalDensity") && materialJson.Contains("1.45"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
+    using JsonDocument resolvedMaterialDocument = JsonDocument.Parse(materialJson);
+    JsonElement resolvedTexture = resolvedMaterialDocument.RootElement
+        .GetProperty("Materials")[0].GetProperty("Textures")[0];
+    Check("MTL conversion resolves sibling texture paths inside the selected project root",
+        resolvedTexture.GetProperty("Exists").GetBoolean() &&
+        Path.GetFullPath(resolvedTexture.GetProperty("ResolvedPath").GetString()!) == Path.GetFullPath(ppm));
     string hashTexture = Path.Combine(project, "Textures", "albedo #1.ppm");
     File.WriteAllText(hashTexture, "hash texture fixture");
     string unquotedMapTexture = Path.Combine(project, "Textures", "unquoted map texture.ppm");
