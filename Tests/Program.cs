@@ -452,9 +452,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "o Crossed\nv 0 0 0\nv 2 2 0\nv 0 2 0\nv 2 0 0\nf 1 2 3 4\n");
     ObjPreparationResult crossedPrep = await new ObjPreparationService().PrepareAsync(
         crossedObj, project, Path.Combine(temp, "PreparedCrossed"));
-    Check("OBJ self-intersecting polygon is flagged for manual inspection",
-        crossedPrep.Success && crossedPrep.Warnings.Any(w =>
-            w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)));
+    Check("OBJ self-intersecting polygon is skipped instead of emitted as triangles",
+        crossedPrep.Success && crossedPrep.InvalidFaces == 1 &&
+        crossedPrep.TrianglesWritten == 0 &&
+        crossedPrep.Warnings.Any(w => w.Contains("self-intersecting polygon was skipped", StringComparison.OrdinalIgnoreCase)) &&
+        File.ReadAllText(crossedPrep.Output).Contains("skipped self-intersecting polygon"));
 
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
     PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
