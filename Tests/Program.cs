@@ -845,18 +845,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
     string hashTexture = Path.Combine(project, "Textures", "albedo #1.ppm");
     File.WriteAllText(hashTexture, "hash texture fixture");
+    string unquotedMapTexture = Path.Combine(project, "Textures", "unquoted map texture.ppm");
+    File.WriteAllText(unquotedMapTexture, "unquoted map texture fixture");
     string mapOptionsMtl = Path.Combine(project, "Models", "map-options.mtl");
     File.WriteAllText(mapOptionsMtl,
-        "newmtl MapOptions\nmap_Kd -clamp on -bm 0.2 \"../Textures/albedo #1.ppm\" # trailing comment\n");
+        "newmtl MapOptions\nmap_Kd -clamp on -bm 0.2 \"../Textures/albedo #1.ppm\" # trailing comment\n" +
+        "map_Ks ../Textures/unquoted map texture.ppm\n");
     string mapOptionsJson = Path.Combine(temp, "MaterialExport", "map-options.material.json");
     new MtlMaterialConversionService().Convert(mapOptionsMtl, mapOptionsJson, project);
     using JsonDocument mapOptionsDocument = JsonDocument.Parse(File.ReadAllText(mapOptionsJson));
-    JsonElement mapOptionsTexture = mapOptionsDocument.RootElement
-        .GetProperty("Materials")[0].GetProperty("Textures")[0];
+    JsonElement mapOptionsTextures = mapOptionsDocument.RootElement
+        .GetProperty("Materials")[0].GetProperty("Textures");
+    JsonElement mapOptionsTexture = mapOptionsTextures[0];
     Check("MTL conversion preserves quoted hash filenames, trailing comments and map options",
         mapOptionsTexture.GetProperty("RelativePath").GetString() == "../Textures/albedo #1.ppm" &&
         mapOptionsTexture.GetProperty("Exists").GetBoolean() &&
         mapOptionsTexture.GetProperty("MapOptions").GetString() == "-clamp on -bm 0.2");
+    Check("MTL conversion preserves unquoted texture paths containing spaces",
+        mapOptionsTextures.GetArrayLength() == 2 &&
+        mapOptionsTextures[1].GetProperty("RelativePath").GetString() == "../Textures/unquoted map texture.ppm" &&
+        mapOptionsTextures[1].GetProperty("Exists").GetBoolean());
     string duplicateNamesMtl = Path.Combine(project, "Models", "duplicate-names.mtl");
     File.WriteAllText(duplicateNamesMtl,
         "newmtl \"Shared Material\"\nKd 1 0 0\nnewmtl Shared Material\nKd 0 1 0\n");
@@ -890,6 +898,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         malformedMtl, Path.Combine(temp, "MaterialExport", "malformed.material.json"));
     Check("MTL conversion warns on malformed vectors and scalar properties",
         malformedMaterial.Warnings.Count >= 3 && malformedMaterial.Materials == 1);
+    string duplicatePropertiesMtl = Path.Combine(project, "Models", "duplicate-properties.mtl");
+    File.WriteAllText(duplicatePropertiesMtl,
+        "newmtl DuplicateProperties\nKd 1 0 0\nKd 0 1 0\nNs 20 30\nKa 0 0 0 1\n");
+    MaterialConversionResult duplicateProperties = new MtlMaterialConversionService().Convert(
+        duplicatePropertiesMtl, Path.Combine(temp, "MaterialExport", "duplicate-properties.material.json"));
+    Check("MTL conversion warns on repeated properties and rejects extra vector/scalar components",
+        duplicateProperties.Warnings.Any(w => w.Contains("declares 'Kd' more than once", StringComparison.OrdinalIgnoreCase)) &&
+        duplicateProperties.Warnings.Any(w => w.Contains("invalid Kd vector", StringComparison.OrdinalIgnoreCase)) &&
+        duplicateProperties.Warnings.Any(w => w.Contains("invalid or negative Ns", StringComparison.OrdinalIgnoreCase)));
 
     string rangeMtl = Path.Combine(project, "Models", "range-check.mtl");
     File.WriteAllText(rangeMtl,
