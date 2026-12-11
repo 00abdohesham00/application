@@ -56,7 +56,8 @@ public sealed record TtGamesGameAnalysisReport(
     IReadOnlyList<TtGamesGameProfile> CandidateProfiles,
     IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives,
     IReadOnlyList<Ps4PkgHeaderReport>? Ps4Packages = null,
-    IReadOnlyList<Ps4SfoReport>? Ps4Metadata = null)
+    IReadOnlyList<Ps4SfoReport>? Ps4Metadata = null,
+    IReadOnlyList<Ps4MetadataCorrelation>? Ps4MetadataCorrelations = null)
 {
     public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
 }
