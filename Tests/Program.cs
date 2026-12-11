@@ -2587,6 +2587,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool materialOutputSymlinkRejected = false;
     bool packageProjectSymlinkRejected = false;
     bool packageOutputParentSymlinkRejected = false;
+    bool objPreparationProjectSymlinkRejected = false;
+    bool objPreparationOutputSymlinkRejected = false;
+    bool meshRepairSourceSymlinkRejected = false;
+    bool meshRepairOutputSymlinkRejected = false;
     string datParentSymlink = Path.Combine(temp, "tt-game-parent-link");
     try
     {
@@ -2643,6 +2647,47 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         {
             packageOutputParentSymlinkRejected = true;
         }
+        string linkedProjectRoot = Path.Combine(temp, "project-parent-link");
+        Directory.CreateSymbolicLink(linkedProjectRoot, project);
+        try
+        {
+            await new ObjPreparationService().PrepareAsync(
+                Path.Combine(linkedProjectRoot, "Models", "tiny.obj"),
+                linkedProjectRoot,
+                Path.Combine(temp, "ObjFromLinkedProject"));
+        }
+        catch (InvalidDataException)
+        {
+            objPreparationProjectSymlinkRejected = true;
+        }
+        try
+        {
+            await new ObjPreparationService().PrepareAsync(
+                obj, project, Path.Combine(datParentSymlink, "ObjPreparationOutput"));
+        }
+        catch (InvalidDataException)
+        {
+            objPreparationOutputSymlinkRejected = true;
+        }
+        try
+        {
+            _ = new MeshRepairOptimizationService().Repair(
+                Path.Combine(linkedProjectRoot, "Models", "tiny.obj"),
+                Path.Combine(temp, "RepairFromLinkedProject.obj"), new MeshRepairOptions());
+        }
+        catch (InvalidDataException)
+        {
+            meshRepairSourceSymlinkRejected = true;
+        }
+        try
+        {
+            _ = new MeshRepairOptimizationService().Repair(
+                obj, Path.Combine(datParentSymlink, "MeshRepairOutput.obj"), new MeshRepairOptions());
+        }
+        catch (InvalidDataException)
+        {
+            meshRepairOutputSymlinkRejected = true;
+        }
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
     {
@@ -2651,7 +2696,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DAT, SFO and PKG inspectors reject reparse-point parent directories when symlink creation is supported",
         !datParentSymlinkSupported ||
         (datParentSymlinkRejected && sfoParentSymlinkRejected && pkgParentSymlinkRejected &&
-         materialOutputSymlinkRejected && packageProjectSymlinkRejected && packageOutputParentSymlinkRejected));
+         materialOutputSymlinkRejected && packageProjectSymlinkRejected && packageOutputParentSymlinkRejected &&
+         objPreparationProjectSymlinkRejected && objPreparationOutputSymlinkRejected &&
+         meshRepairSourceSymlinkRejected && meshRepairOutputSymlinkRejected));
 
     byte[] badPayloadHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 44, 4), 128);
