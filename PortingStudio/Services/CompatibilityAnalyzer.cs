@@ -840,7 +840,8 @@ public sealed class CompatibilityAnalyzer
                 report.TotalVertices += r.VertexCount;
                 report.TotalFaces += r.FaceCount;
                 report.TotalTriangles += topology.TriangleCount;
-                report.InvalidFaces += r.InvalidFaceCount;
+                report.InvalidFaces += Math.Max(r.InvalidFaceCount, topology.InvalidFaceCount) +
+                    topology.InvalidPolygonCount;
 
                 string status =
                     !r.HasBounds || r.FaceCount == 0 || r.InvalidFaceCount > 0 ||
@@ -912,7 +913,7 @@ public sealed class CompatibilityAnalyzer
                         Severity(profile, "InvalidGeometry", "Critical"),
                         "Invalid model geometry",
                         item.Record.RelativePath,
-                        $"{r.InvalidFaceCount + topology.InvalidFaceCount} invalid face reference(s) were found.",
+                        $"{Math.Max(r.InvalidFaceCount, topology.InvalidFaceCount)} invalid face reference(s) were found.",
                         "Repair vertex indices and malformed face definitions before preparation.");
                 }
 
