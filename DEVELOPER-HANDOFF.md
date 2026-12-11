@@ -61,3 +61,8 @@ Mesh repair now detects contradictory winding constraints encountered while prop
 ## Texture conversion follow-up — 11 December 2026
 
 Texture conversion now decodes PPM, PNG, JPEG, BMP and TIFF source files, applies dimension/pixel/file-size limits, normalizes decoded raster frames to RGB24, and retains read-back validation of outputs. DDS/TGA remain explicit unsupported formats pending dedicated decoders and console-specific texture layout work. Two source-level regression assertions were added; Windows execution is still required.
+
+
+## Material conversion follow-up — 11 December 2026
+
+The MTL intermediate manifest now preserves `Ni` as `OpticalDensity` and warns on malformed values rather than silently dropping them. A regression assertion covers `Ni 1.45`. This does not implement Xbox 360 shader compilation or material binary output. Build/test execution remains pending on Windows.
