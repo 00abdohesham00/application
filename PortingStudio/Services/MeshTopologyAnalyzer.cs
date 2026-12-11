@@ -20,8 +20,10 @@ public sealed class MeshTopologyAnalyzer
             throw new NotSupportedException("Topology analysis currently supports OBJ files only.");
 
         var vertices = new List<Vector3>();
+        var vertexPositions = new List<(double X, double Y, double Z)>();
         var validVertexIndices = new HashSet<int>();
         int invalidVertexCount = 0;
+        int invalidPolygonCount = 0;
         var triangles = new List<(int A, int B, int C)>();
 
         foreach (string rawLine in File.ReadLines(fullPath))
@@ -45,6 +47,7 @@ public sealed class MeshTopologyAnalyzer
                     TryFinite(parts[3], out float z))
                 {
                     vertices.Add(new Vector3(x, y, z));
+                    vertexPositions.Add((x, y, z));
                     validVertexIndices.Add(vertexIndex);
                 }
                 else
@@ -52,6 +55,7 @@ public sealed class MeshTopologyAnalyzer
                     // OBJ indices count every vertex declaration, including malformed ones.
                     // Keep the slot so later positive and negative face indices stay aligned.
                     vertices.Add(new Vector3(float.NaN, float.NaN, float.NaN));
+                    vertexPositions.Add((double.NaN, double.NaN, double.NaN));
                     invalidVertexCount++;
                 }
             }
@@ -90,13 +94,26 @@ public sealed class MeshTopologyAnalyzer
 
                 if (!valid) continue;
 
-                for (int i = 1; i < indices.Length - 1; i++)
+                List<(int A, int B, int C)> faceTriangles;
+                if (indices.Length == 3)
                 {
-                    if (triangles.Count >= MaximumFaces)
-                        throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
-
-                    triangles.Add((indices[0], indices[i], indices[i + 1]));
+                    faceTriangles = [(indices[0], indices[1], indices[2])];
                 }
+                else
+                {
+                    string[] corners = parts.Skip(1).ToArray();
+                    if (!ObjPreparationService.TryTriangulateFace(
+                            corners, vertexPositions, out faceTriangles, out _))
+                    {
+                        invalidPolygonCount++;
+                        continue;
+                    }
+                }
+
+                if (triangles.Count + faceTriangles.Count > MaximumFaces)
+                    throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
+
+                triangles.AddRange(faceTriangles);
             }
         }
 
@@ -134,11 +151,19 @@ public sealed class MeshTopologyAnalyzer
         int inconsistentWindingEdges = edgeUse.Count(e =>
             e.Value == 2 && Math.Abs(edgeDirectionBalance.GetValueOrDefault(e.Key)) == 2);
         int isolatedVertices = validVertexIndices.Count - usedVertices.Count;
+        int degenerateTriangleCount = triangles.Count(t =>
+            Vector3.Cross(vertices[t.B] - vertices[t.A], vertices[t.C] - vertices[t.A]).LengthSquared() <= 1e-20f);
 
         var issues = new List<MeshTopologyIssue>();
 
         AddIssue(invalidVertexCount, "Invalid vertex declarations", "Error",
             "Malformed or non-finite vertex declarations. Their OBJ index slots are preserved, but faces referencing them are excluded.");
+
+        AddIssue(invalidPolygonCount, "Untriangulable polygons", "Error",
+            "Polygon faces that could not be safely ear-clipped because they are non-planar, self-intersecting or degenerate.");
+
+        AddIssue(degenerateTriangleCount, "Degenerate triangles", "Error",
+            "Triangles whose three positions have zero or near-zero area.");
 
         AddIssue(boundaryEdges, "Boundary edges", "Warning",
             "Edges belonging to only one triangle. These may indicate open borders or holes.");
@@ -168,7 +193,9 @@ public sealed class MeshTopologyAnalyzer
             duplicateFaceCount,
             isolatedVertices,
             zeroLengthEdgeCount,
-            issues);
+            issues,
+            degenerateTriangleCount,
+            invalidPolygonCount);
 
         void AddEdge(int first, int second)
         {
@@ -223,5 +250,7 @@ public sealed record MeshTopologyResult(
     int DuplicateFaceCount,
     int IsolatedVertexCount,
     int ZeroLengthEdgeCount,
-    IReadOnlyList<MeshTopologyIssue> Issues);
+    IReadOnlyList<MeshTopologyIssue> Issues,
+    int DegenerateTriangleCount = 0,
+    int InvalidPolygonCount = 0);
 
