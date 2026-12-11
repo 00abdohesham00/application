@@ -134,3 +134,8 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - Static regression inventory: **223 `Check(...)` call sites**. This is source coverage inventory only; the full suite remains deferred and has not been run for this revision.
 
 - **C — material preview correctness:** The OBJ MTL preview loader now treats negative numeric components in `-o`, `-s` and `-t` texture-map vector options as values, not as new options. The quoted-path regression now uses a negative offset to cover this case.
+
+## Latest OBJ material parsing hardening
+- The preview MTL loader now rejects an unterminated quoted texture-map filename at that declaration, while continuing to parse later materials in the same library.
+- Added a regression fixture with a malformed `map_Kd` followed by a valid material and diffuse color. This protects the rest of a library from one broken quoted texture path.
+- Static regression inventory: **224 `Check(...)` call sites**. The source inventory is not an executed test result; the full build and suite remain intentionally deferred.
