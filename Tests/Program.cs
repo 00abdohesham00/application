@@ -2057,6 +2057,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     try { new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name); } catch (IOException) { packageOverwriteBlocked = true; }
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
 
+    string psmbValidationRoot = Path.Combine(temp, "PSMBValidation");
+    Directory.CreateDirectory(psmbValidationRoot);
+    File.Copy(indexedMeshPath, Path.Combine(psmbValidationRoot, "valid.psmb"));
+    File.Copy(invalidNormalPath, Path.Combine(psmbValidationRoot, "invalid.psmb"));
+    ScanReport psmbValidationScan = await new DirectoryAnalyzer().AnalyzeAsync(psmbValidationRoot);
+    CompatibilityReport psmbValidationReport =
+        new CompatibilityAnalyzer().Analyze(psmbValidationScan);
+    Check("Compatibility analysis recognizes and validates PSMB intermediate meshes",
+        psmbValidationReport.IntermediateMeshCount == 2 &&
+        psmbValidationReport.ValidIntermediateMeshCount == 1 &&
+        psmbValidationReport.Assets.Any(asset =>
+            asset.Asset == "valid.psmb" &&
+            asset.StructuralStatus == "Valid" &&
+            asset.AssetType == "PSMB intermediate mesh"));
+    Check("Compatibility analysis reports malformed PSMB intermediates as critical",
+        psmbValidationReport.Assets.Any(asset =>
+            asset.Asset == "invalid.psmb" &&
+            asset.StructuralStatus == "Invalid") &&
+        psmbValidationReport.Issues.Any(issue =>
+            issue.Category == "Intermediate mesh validation failed" &&
+            issue.Asset == "invalid.psmb" &&
+            issue.Severity == "Critical"));
+
 
     string ttGameFixture = Path.Combine(temp, "TTGamesFixture");
     Directory.CreateDirectory(Path.Combine(ttGameFixture, "CHARS"));
