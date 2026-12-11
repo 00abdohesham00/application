@@ -5,7 +5,12 @@ using System.Text.Json.Serialization;
 
 namespace PortingStudio.Services;
 
-public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath);
+public sealed record MaterialTextureReference(
+    string Property,
+    string RelativePath,
+    bool Exists,
+    string? ResolvedPath,
+    IReadOnlyDictionary<string, string>? MapOptions = null);
 public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, double? Roughness, double? Metallic, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? HaloDissolveFactor = null);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings, IReadOnlyList<ConvertedMaterialDescription>? MaterialDescriptions = null);
 
@@ -209,16 +214,17 @@ public sealed class MtlMaterialConversionService
                 default:
                     if (IsTextureProperty(key))
                     {
-                        string texture = ExtractTexturePath(parts.Skip(1).ToArray());
-                        if (string.IsNullOrWhiteSpace(texture))
+                        if (!TryExtractTexturePath(parts.Skip(1).ToArray(),
+                                out string texture, out IReadOnlyDictionary<string, string> mapOptions))
                         {
-                            AddWarning(warnings, $"Line {lineNumber}: material '{current.Name}' has an empty texture reference.");
+                            current.Unsupported.Add($"{key} (invalid or unsupported map options)");
+                            AddWarning(warnings, $"Line {lineNumber}: material '{current.Name}' has an invalid texture-map option or empty texture reference.");
                             break;
                         }
 
                         if (!TryResolveTexturePath(root, sourceDirectory, texture, out string resolved, out string reason))
                         {
-                            current.Textures.Add(new(key, texture, false, null));
+                            current.Textures.Add(new(key, texture, false, null, mapOptions));
                             AddWarning(warnings, $"Line {lineNumber}: material '{current.Name}' texture '{texture}' was rejected: {reason}");
                             break;
                         }
@@ -232,7 +238,7 @@ public sealed class MtlMaterialConversionService
                             break;
                         }
 
-                        current.Textures.Add(new(key, texture, exists, exists ? resolved : null));
+                        current.Textures.Add(new(key, texture, exists, exists ? resolved : null, mapOptions));
                         if (!exists)
                             AddWarning(warnings, $"Line {lineNumber}: material '{current.Name}' references missing texture '{texture}'.");
                     }
@@ -357,12 +363,18 @@ public sealed class MtlMaterialConversionService
         return line;
     }
 
-    private static string ExtractTexturePath(string[] arguments)
+    private static bool TryExtractTexturePath(
+        string[] arguments,
+        out string texturePath,
+        out IReadOnlyDictionary<string, string> mapOptions)
     {
+        texturePath = string.Empty;
+        var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int index = 0;
         while (index < arguments.Length && arguments[index].StartsWith("-", StringComparison.Ordinal))
         {
             string option = arguments[index++].ToLowerInvariant();
+            int valueStart = index;
             if (option is "-o" or "-s" or "-t")
             {
                 int consumed = 0;
@@ -373,79 +385,71 @@ public sealed class MtlMaterialConversionService
                     index++;
                     consumed++;
                 }
-                if (consumed == 0) return string.Empty;
-                continue;
+                if (consumed == 0) { mapOptions = options; return false; }
             }
-
-            if (option == "-mm")
+            else if (option == "-mm")
             {
                 if (arguments.Length - index < 2 ||
                     !double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double baseValue) ||
                     !double.IsFinite(baseValue) ||
                     !double.TryParse(arguments[index + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out double gain) ||
                     !double.IsFinite(gain))
-                    return string.Empty;
+                { mapOptions = options; return false; }
                 index += 2;
-                continue;
             }
-
-            if (option is "-blendu" or "-blendv" or "-cc" or "-clamp")
+            else if (option is "-blendu" or "-blendv" or "-cc" or "-clamp")
             {
                 if (index >= arguments.Length ||
                     !(arguments[index].Equals("on", StringComparison.OrdinalIgnoreCase) ||
                       arguments[index].Equals("off", StringComparison.OrdinalIgnoreCase)))
-                    return string.Empty;
+                { mapOptions = options; return false; }
                 index++;
-                continue;
             }
-
-            if (option == "-imfchan")
+            else if (option == "-imfchan")
             {
                 if (index >= arguments.Length ||
                     !new[] { "r", "g", "b", "m", "l", "z" }.Contains(arguments[index], StringComparer.OrdinalIgnoreCase))
-                    return string.Empty;
+                { mapOptions = options; return false; }
                 index++;
-                continue;
             }
-
-            if (option == "-texres")
+            else if (option == "-texres")
             {
                 if (index >= arguments.Length ||
                     !int.TryParse(arguments[index], NumberStyles.Integer, CultureInfo.InvariantCulture, out int resolution) ||
                     resolution <= 0)
-                    return string.Empty;
+                { mapOptions = options; return false; }
                 index++;
-                continue;
             }
-
-            if (option is "-bm" or "-boost")
+            else if (option is "-bm" or "-boost")
             {
                 if (index >= arguments.Length ||
                     !double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double scalar) ||
                     !double.IsFinite(scalar) || (option == "-boost" && scalar < 0))
-                    return string.Empty;
+                { mapOptions = options; return false; }
                 index++;
-                continue;
             }
-
-            if (option == "-type")
+            else if (option == "-type")
             {
                 if (index >= arguments.Length ||
                     !new[] { "sphere", "cube_side", "cube_top", "cube_bottom", "cube_front", "cube_back", "cube_left", "cube_right" }
                         .Contains(arguments[index], StringComparer.OrdinalIgnoreCase))
-                    return string.Empty;
+                { mapOptions = options; return false; }
                 index++;
-                continue;
+            }
+            else
+            {
+                mapOptions = options;
+                return false;
             }
 
-            // Unknown options are not guessed as one-argument switches: doing so
-            // can silently consume the filename and misidentify the remaining text.
-            return string.Empty;
+            options[option] = string.Join(" ", arguments[valueStart..index]);
         }
 
-        return index >= arguments.Length
+        texturePath = index >= arguments.Length
             ? string.Empty
             : string.Join(" ", arguments.Skip(index)).Trim().Trim('"');
+        mapOptions = options;
+        return !string.IsNullOrWhiteSpace(texturePath);
     }
 
     private sealed class MutableMaterial
