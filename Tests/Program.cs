@@ -1318,6 +1318,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         bottomRightDecoded[12] == 255 && bottomRightDecoded[13] == 255 &&
         bottomRightDecoded[14] == 255 && bottomRightDecoded[15] == 255);
 
+    string grayscaleAlphaTga = Path.Combine(project, "Textures", "grayscale-alpha.tga");
+    byte[] grayscaleAlphaBytes = new byte[22];
+    grayscaleAlphaBytes[2] = 3;
+    grayscaleAlphaBytes[12] = 2;
+    grayscaleAlphaBytes[14] = 1;
+    grayscaleAlphaBytes[16] = 16;
+    grayscaleAlphaBytes[17] = 8;
+    grayscaleAlphaBytes[18] = 80; grayscaleAlphaBytes[19] = 128;
+    grayscaleAlphaBytes[20] = 200; grayscaleAlphaBytes[21] = 0;
+    File.WriteAllBytes(grayscaleAlphaTga, grayscaleAlphaBytes);
+    var grayscaleAlphaResult = await converter.ConvertBatchAsync([grayscaleAlphaTga],
+        Path.Combine(temp, "GrayscaleAlphaTga"), project, "PNG");
+    byte[] grayscaleAlphaPixels = new byte[8];
+    using (var grayscaleAlphaStream = File.OpenRead(grayscaleAlphaResult[0].Output))
+    {
+        BitmapDecoder decoder = BitmapDecoder.Create(grayscaleAlphaStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var frame = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        frame.CopyPixels(grayscaleAlphaPixels, 8, 0);
+    }
+    Check("Texture conversion preserves 16-bit grayscale TGA alpha",
+        grayscaleAlphaResult[0].Success &&
+        grayscaleAlphaPixels[0] == 80 && grayscaleAlphaPixels[1] == 80 &&
+        grayscaleAlphaPixels[2] == 80 && grayscaleAlphaPixels[3] == 128 &&
+        grayscaleAlphaPixels[4] == 200 && grayscaleAlphaPixels[5] == 200 &&
+        grayscaleAlphaPixels[6] == 200 && grayscaleAlphaPixels[7] == 0);
+
     ScanReport tgaScan = await scanner.AnalyzeAsync(project);
     CompatibilityReport tgaReport = new CompatibilityAnalyzer().Analyze(tgaScan, CompatibilityProfile.BuiltIns[0]);
     Check("Compatibility analyzer inspects supported TGA dimensions and payload bounds",
@@ -1325,6 +1352,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1));
     Check("Compatibility analyzer recognizes 16-bit true-color TGA metadata",
         tgaReport.Assets.Any(a => a.Asset == "Textures/sixteen-bit-1555.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.BitsPerPixel == 16));
+    Check("Compatibility analyzer recognizes 16-bit grayscale-alpha TGA metadata",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/grayscale-alpha.tga" &&
             a.StructuralStatus == "Dimensions inspected" && a.BitsPerPixel == 16));
     Check("Compatibility analyzer inspects RLE TGA packet bounds",
         tgaReport.Assets.Any(a => a.Asset == "Textures/rle.tga" &&
