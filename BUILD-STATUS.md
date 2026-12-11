@@ -3,11 +3,12 @@
 ## Latest verified Windows CI — 11 December 2026
 
 - Branch: `part-a-development`; `main` was not modified.
-- Verified code commit: `7c5211bb58ca41396c6d413f39970602b7da74dd`.
+- Verified code commit: `a9970b4e9daced655e6514058d07aefd08243fe0`.
 - Windows .NET 10 WPF Release build: **passed**.
-- Custom regression suite: **385 passed, 0 failed**.
+- Custom regression suite: **394 passed, 0 failed**.
 - New verification includes PSMB v2 tangent/normal checks, PSMB v1 backward compatibility, package-to-PSMB end-to-end conversion and analysis, malformed PSMB header/trailing-data rejection, combined mesh-reflection/UV-flip tangent handedness, DDS mip/row-pitch bounds, package manifest extension/hash checks, and read-only TT Games wrapper-signature triage.
-- New Xenos 2D texture primitives pass address-bijection/bounds tests for 1/2/4/8/16-byte blocks, synthetic untile conversion, truncation/invalid-pitch checks, and all four endian modes. This checkpoint predates the later correction separating storage pitch alignment from address periods and the new 3D converter.
+- Xenos 2D and 3D texture primitives pass address-bijection/bounds tests for 1/2/4/8/16-byte blocks, synthetic untile conversion, explicit endian modes, cancellation, invalid descriptors and truncated source allocations. The 3D tests cover the documented address periods and a basic synthetic volume round-trip.
+- This verified checkpoint includes the 32-block 2D pitch correction and 3D converter, but predates the latest expanded multi-macro-tile 3D round-trip fixture and 2048-block 3D coordinate safety cap; those later commits are still in CI.
 - Xenos 2D untile now follows the documented 32-block storage pitch alignment separately from the 128/64/32-block address periods, and validates actual interleaved source addresses rather than assuming a simple pitch × height allocation.
 - New 3D Xenos code follows the separate Tiled3D bank/pipe mapping and 32x16x4 macro-tile model; its build/test verification is pending.
 - The DAT signature classifier reports DFLT/RFPK/LZ2K/ZIPX/OODL only as unverified candidates; it does not decompress or extract them.
