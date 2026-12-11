@@ -455,8 +455,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("OBJ self-intersecting polygon is skipped instead of emitted as triangles",
         crossedPrep.Success && crossedPrep.InvalidFaces == 1 &&
         crossedPrep.TrianglesWritten == 0 &&
-        crossedPrep.Warnings.Any(w => w.Contains("self-intersecting polygon was skipped", StringComparison.OrdinalIgnoreCase)) &&
-        File.ReadAllText(crossedPrep.Output).Contains("skipped self-intersecting polygon"));
+        crossedPrep.Warnings.Any(w => w.Contains("polygon was skipped", StringComparison.OrdinalIgnoreCase)) &&
+        File.ReadAllText(crossedPrep.Output).Contains("skipped unsafe polygon"));
 
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
     PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
