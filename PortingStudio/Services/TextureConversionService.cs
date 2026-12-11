@@ -372,6 +372,7 @@ public sealed class TextureConversionService
             throw new NotSupportedException("TGA true-color input must be 24/32-bit and grayscale input must be 8-bit.");
 
         int bytesPerPixel = bitsPerPixel / 8;
+        bool hasAlphaChannel = bytesPerPixel == 4 && (descriptor & 0x0F) > 0;
         int pixelStart = checked(18 + idLength);
         long requiredLength = checked((long)pixelStart + (long)width * height * bytesPerPixel);
         if (requiredLength > data.Length)
@@ -402,7 +403,8 @@ public sealed class TextureConversionService
                     bgra[targetOffset] = data[sourceOffset++];
                     bgra[targetOffset + 1] = data[sourceOffset++];
                     bgra[targetOffset + 2] = data[sourceOffset++];
-                    bgra[targetOffset + 3] = bytesPerPixel == 4 ? data[sourceOffset++] : (byte)255;
+                    byte sourceAlpha = bytesPerPixel == 4 ? data[sourceOffset++] : (byte)255;
+                    bgra[targetOffset + 3] = hasAlphaChannel ? sourceAlpha : (byte)255;
                 }
             }
         }
