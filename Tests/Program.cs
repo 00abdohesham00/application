@@ -546,6 +546,41 @@ try
     Check("Texture conversion decodes signed BC5S channel endpoints",
         bc5SignedConversion[0].Success && bc5SignedPixel[2] == 255 &&
         bc5SignedPixel[1] is >= 127 and <= 128 && bc5SignedPixel[3] == 255);
+
+    byte[] xboxDdsFixture = new byte[164];
+    ddsFixture.AsSpan(0, 128).CopyTo(xboxDdsFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(84, 4), 0x584F4258);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(128, 4), 71);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(132, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(140, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(148, 4), 0x00000002);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(152, 4), 4096);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(156, 4), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxDdsFixture.AsSpan(160, 4), 0x12345678);
+    string xboxDdsPath = Path.Combine(project, "Textures", "xbox-tiled.dds");
+    File.WriteAllBytes(xboxDdsPath, xboxDdsFixture);
+    var xboxDdsConversion = await converter.ConvertBatchAsync(
+        [xboxDdsPath], Path.Combine(temp, "XboxDdsShouldNotDecode"), project, "PNG");
+    Check("Texture conversion refuses Xbox-specific tiled DDS instead of treating it as linear DXT",
+        !xboxDdsConversion[0].Success &&
+        xboxDdsConversion[0].Message.Contains("Xbox-specific DDS header", StringComparison.Ordinal) &&
+        xboxDdsConversion[0].Message.Contains("tile mode", StringComparison.Ordinal));
+
+    string truncatedXboxDdsPath = Path.Combine(project, "Textures", "truncated-xbox-header.dds");
+    File.WriteAllBytes(truncatedXboxDdsPath, xboxDdsFixture[..140]);
+    var truncatedXboxDdsConversion = await converter.ConvertBatchAsync(
+        [truncatedXboxDdsPath], Path.Combine(temp, "TruncatedXboxDdsShouldNotDecode"), project, "PNG");
+    Check("Texture conversion rejects truncated Xbox DDS extension metadata",
+        !truncatedXboxDdsConversion[0].Success &&
+        truncatedXboxDdsConversion[0].Message.Contains("Xbox DDS extension header is truncated", StringComparison.Ordinal));
     byte[] cubemapDdsFixture = (byte[])ddsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cubemapDdsFixture.AsSpan(112, 4), 0x00000200);
     File.WriteAllBytes(Path.Combine(project, "Textures", "cubemap.dds"), cubemapDdsFixture);
