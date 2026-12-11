@@ -209,16 +209,21 @@ public sealed class TextureConversionService
 
                 long baseBytes = checked((long)bitmap.PixelWidth * bitmap.PixelHeight * 4);
                 long mipBytes = EstimateRgbaMipChain(bitmap.PixelWidth, bitmap.PixelHeight);
+                bool isDdsSource = Path.GetExtension(fullSource).Equals(".dds", StringComparison.OrdinalIgnoreCase);
                 results.Add(new TextureConversionResult(
                     fullSource,
                     target,
                     true,
-                    "Converted and decoded successfully.",
+                    isDdsSource
+                        ? "Converted the DDS base mip level; source mip levels were not carried into the raster output."
+                        : "Converted and decoded successfully.",
                     bitmap.PixelWidth,
                     bitmap.PixelHeight,
                     baseBytes,
                     mipBytes,
-                    "Read-back decode and dimensions verified; platform encoding remains unverified."));
+                    isDdsSource
+                        ? "Read-back decode and dimensions verified; only the base mip was emitted, and Xbox 360 tiling/swizzling remains unverified."
+                        : "Read-back decode and dimensions verified; platform encoding remains unverified."));
             }
             catch (Exception ex) when (
                 ex is IOException or
