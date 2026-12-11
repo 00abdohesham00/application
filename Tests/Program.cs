@@ -396,6 +396,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     ObjInspectionReport negativeRepairInspection = new ObjModelInspector().Inspect(negativeRepairOutput);
     Check("Mesh repair resolves negative OBJ indices at the face declaration", negativeRepair.OutputTriangles == 1 && negativeRepairInspection.TriangleCount == 1 && negativeRepairInspection.InvalidFaceCount == 0);
 
+    string windingDiagnosticObj = Path.Combine(temp, "MeshRepair", "winding-diagnostic.obj");
+    File.WriteAllText(windingDiagnosticObj,
+        "v 0 0 0\\nv 1 0 0\\nv 1 1 0\\nv 0 1 0\\nf 1 2 3\\nf 1 4 3\\n");
+    string windingDiagnosticOutput = Path.Combine(temp, "MeshRepair", "winding-diagnostic-fixed.obj");
+    MeshRepairResult windingDiagnostic = new MeshRepairOptimizationService().Repair(
+        windingDiagnosticObj, windingDiagnosticOutput, new MeshRepairOptions());
+    Check("Mesh repair reports consistent manifold winding without contradiction warnings",
+        windingDiagnostic.FacesReoriented == 1 &&
+        !windingDiagnostic.Warnings.Any(w => w.Contains("contradictory winding constraints", StringComparison.OrdinalIgnoreCase)));
+
 
     string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
     MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
