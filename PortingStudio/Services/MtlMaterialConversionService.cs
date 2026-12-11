@@ -24,8 +24,16 @@ public sealed class MtlMaterialConversionService
         if (string.IsNullOrWhiteSpace(assetRoot)) throw new ArgumentException("Asset root is required.", nameof(assetRoot));
         string source = Path.GetFullPath(mtlPath), output = Path.GetFullPath(outputJsonPath);
         string normalizedAssetRoot = Path.GetFullPath(assetRoot);
-        if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase)) throw new IOException("Material manifest cannot overwrite its MTL source.");
-        if (File.Exists(output)) throw new IOException("Choose a new output file; existing files are not overwritten.");
+        if (!Directory.Exists(normalizedAssetRoot))
+            throw new DirectoryNotFoundException($"Asset root does not exist: {normalizedAssetRoot}");
+        if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Material manifest cannot overwrite its MTL source.");
+        if (File.Exists(output))
+            throw new IOException("Choose a new output file; existing files are not overwritten.");
+        if (HasReparsePointInPath(source) || HasReparsePointInPath(normalizedAssetRoot))
+            throw new IOException("MTL source and asset root cannot pass through symbolic links or reparse points.");
+        if (HasReparsePointInPath(output))
+            throw new IOException("Material manifest output cannot pass through symbolic links or reparse points.");
         var materials = new List<MutableMaterial>(); MutableMaterial? current = null;
         var warnings = new List<string>();
         var materialNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -162,6 +170,8 @@ public sealed class MtlMaterialConversionService
         }
         var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.OpticalDensity,m.Illumination,m.Textures,m.Unsupported,m.Roughness,m.Metallic)).ToList();
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        if (HasReparsePointInPath(output))
+            throw new IOException("Material manifest output path contains a symbolic link or reparse point.");
         var document = new { Schema = "PortingStudio.MaterialManifest.v1", Source = Path.GetFileName(source), Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.", Materials = descriptions };
         File.WriteAllText(output, JsonSerializer.Serialize(document, new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
         return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
@@ -340,7 +350,8 @@ public sealed class MtlMaterialConversionService
             if (Path.IsPathRooted(relative) ||
                 relative.Equals("..", comparison) ||
                 relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison) ||
-                relative.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison))
+                relative.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison) ||
+                HasReparsePointInPath(candidate))
                 return null;
 
             return candidate;
@@ -350,6 +361,28 @@ public sealed class MtlMaterialConversionService
         {
             return null;
         }
+    }
+
+    private static bool HasReparsePointInPath(string path)
+    {
+        string current = Path.GetFullPath(path);
+        while (!string.IsNullOrEmpty(current))
+        {
+            if ((File.Exists(current) || Directory.Exists(current)) &&
+                (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                return true;
+
+            string? parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrEmpty(parent) ||
+                string.Equals(parent, current, OperatingSystem.IsWindows()
+                    ? StringComparison.OrdinalIgnoreCase
+                    : StringComparison.Ordinal))
+                break;
+
+            current = parent;
+        }
+
+        return false;
     }
 
     private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic; public int? Illumination; public HashSet<string> SeenProperties=new(StringComparer.OrdinalIgnoreCase); public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
