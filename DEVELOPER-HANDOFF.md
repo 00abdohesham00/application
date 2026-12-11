@@ -87,3 +87,5 @@ The latest continuation skips self-intersecting OBJ polygons instead of generati
 C follow-up: common MTL PBR extension properties `Pr`/`Pm` and `map_Pr`/`map_Pm` are now retained in the engine-neutral manifest. Roughness/metallic values are bounded to [0, 1] with warnings when clamped. The updated regression source contains 107 assertions (not verified passes).
 
 A follow-up: degenerate OBJ polygons with zero-length edges or a degenerate final triangle are now rejected and preserved as comments, not emitted as active triangles. A regression fixture covers this behavior. The regression source now contains 108 assertions, not verified passes.
+
+C follow-up: the compatibility analyzer's supported MTL command list now matches the engine-neutral converter for PBR roughness/metallic values and their texture maps, preventing false unverified-property findings. The regression source contains 109 assertions (not verified passes).
