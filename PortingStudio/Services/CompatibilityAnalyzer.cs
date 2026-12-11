@@ -48,6 +48,7 @@ public sealed class CompatibilityAnalyzer
 
     private readonly ObjModelInspector _objInspector = new();
     private readonly MeshQualityAnalyzer _meshQualityAnalyzer = new();
+    private readonly MeshTopologyAnalyzer _topologyAnalyzer = new();
     private readonly PpmTextureInspector _ppmInspector = new();
 
     public CompatibilityReport Analyze(
@@ -831,19 +832,22 @@ public sealed class CompatibilityAnalyzer
 
                 ObjInspectionReport r = _objInspector.Inspect(item.FullPath);
                 MeshQualityResult quality = _meshQualityAnalyzer.Analyze(item.FullPath);
+                MeshTopologyResult topology = _topologyAnalyzer.Analyze(item.FullPath);
                 report.TotalDuplicatePositions += quality.DuplicatePositionCount;
                 report.TotalDegenerateTriangles += quality.DegenerateTriangleCount;
                 report.TotalInconsistentWindingEdges += quality.InconsistentWindingEdgeCount;
 
                 report.TotalVertices += r.VertexCount;
                 report.TotalFaces += r.FaceCount;
-                report.TotalTriangles += r.TriangleCount;
+                report.TotalTriangles += topology.TriangleCount;
                 report.InvalidFaces += r.InvalidFaceCount;
 
                 string status =
-                    !r.HasBounds || r.FaceCount == 0 || r.InvalidFaceCount > 0
+                    !r.HasBounds || r.FaceCount == 0 || r.InvalidFaceCount > 0 ||
+                    topology.InvalidFaceCount > 0 || topology.InvalidPolygonCount > 0
                         ? "Invalid"
-                        : r.MissingUvReferenceCount > 0 ||
+                        : topology.DegenerateTriangleCount > 0 ||
+                          r.MissingUvReferenceCount > 0 ||
                           r.InvalidUvReferenceCount > 0 ||
                           r.MissingNormalReferenceCount > 0 ||
                           r.InvalidNormalReferenceCount > 0
@@ -862,7 +866,7 @@ public sealed class CompatibilityAnalyzer
                     SizeBytes = item.Record.SizeBytes,
                     VertexCount = r.VertexCount,
                     FaceCount = r.FaceCount,
-                    TriangleCount = r.TriangleCount,
+                    TriangleCount = topology.TriangleCount,
                     UniquePositionCount = quality.UniquePositionCount,
                     DuplicatePositionCount = quality.DuplicatePositionCount,
                     DegenerateTriangleCount = quality.DegenerateTriangleCount,
@@ -871,8 +875,10 @@ public sealed class CompatibilityAnalyzer
                     InvalidUvReferences = r.InvalidUvReferenceCount,
                     MissingNormalReferences = r.MissingNormalReferenceCount,
                     InvalidNormalReferences = r.InvalidNormalReferenceCount,
-                    FanTriangulationStructurallyPossible = r.CanFanTriangulateStructurally,
-                    Notes = r.Warnings.ToList()
+                    FanTriangulationStructurallyPossible = r.CanFanTriangulateStructurally &&
+                        topology.InvalidFaceCount == 0 && topology.InvalidPolygonCount == 0,
+                    Notes = r.Warnings.Concat(topology.Issues.Select(issue =>
+                        $"{issue.Name}: {issue.Count} — {issue.Description}")).Distinct().ToList()
                 };
 
                 report.Assets.Add(asset);
@@ -899,14 +905,14 @@ public sealed class CompatibilityAnalyzer
                         "Check that the export contains mesh geometry.");
                 }
 
-                if (r.InvalidFaceCount > 0)
+                if (r.InvalidFaceCount > 0 || topology.InvalidFaceCount > 0)
                 {
                     Add(
                         report,
                         Severity(profile, "InvalidGeometry", "Critical"),
                         "Invalid model geometry",
                         item.Record.RelativePath,
-                        $"{r.InvalidFaceCount} invalid face(s) were found.",
+                        $"{r.InvalidFaceCount + topology.InvalidFaceCount} invalid face reference(s) were found.",
                         "Repair vertex indices and malformed face definitions before preparation.");
                 }
 
@@ -987,16 +993,47 @@ public sealed class CompatibilityAnalyzer
                         "Inspect adjacent faces and recalculate or correct normals/winding in a modelling tool. Open boundaries and edges shared by more than two faces are not counted by this check.");
                 }
 
-                if (r.TriangleCount > profile.RecommendedMaxTrianglesPerModel)
+                if (topology.TriangleCount > profile.RecommendedMaxTrianglesPerModel)
                 {
                     Add(
                         report,
                         "Warning",
                         "High model complexity",
                         item.Record.RelativePath,
-                        $"{r.TriangleCount:N0} triangles exceed the profile recommendation of {profile.RecommendedMaxTrianglesPerModel:N0}.",
+                        $"{topology.TriangleCount:N0} triangulatable triangles exceed the profile recommendation of {profile.RecommendedMaxTrianglesPerModel:N0}.",
                         "Consider LODs, mesh splitting or simplification; this is a recommendation, not a hardware limit.");
                 }
+
+                if (topology.InvalidPolygonCount > 0)
+                    Add(report, Severity(profile, "InvalidGeometry", "Critical"),
+                        "Untriangulable OBJ polygons", item.Record.RelativePath,
+                        $"{topology.InvalidPolygonCount} polygon(s) could not be safely triangulated (for example, non-planar, self-intersecting or degenerate polygons).",
+                        "Repair these polygons in a modelling tool before preparing the mesh.");
+
+                if (topology.NonManifoldEdgeCount > 0)
+                    Add(report, "Warning", "Non-manifold mesh edges", item.Record.RelativePath,
+                        $"{topology.NonManifoldEdgeCount} edge(s) are shared by more than two triangles.",
+                        "Inspect the mesh for overlapping faces, internal geometry or non-manifold joins.");
+
+                if (topology.BoundaryEdgeCount > 0)
+                    Add(report, "Info", "Open mesh boundaries", item.Record.RelativePath,
+                        $"{topology.BoundaryEdgeCount} edge(s) belong to only one triangle.",
+                        "Review whether these open borders are intentional or indicate holes.");
+
+                if (topology.DuplicateFaceCount > 0)
+                    Add(report, "Warning", "Duplicate mesh faces", item.Record.RelativePath,
+                        $"{topology.DuplicateFaceCount} duplicate triangle(s) use the same vertex indices.",
+                        "Remove duplicate faces where they are not intentional.");
+
+                if (topology.ZeroLengthEdgeCount > 0)
+                    Add(report, "Warning", "Zero-length mesh edges", item.Record.RelativePath,
+                        $"{topology.ZeroLengthEdgeCount} triangle edge(s) connect coincident positions.",
+                        "Remove collapsed edges or degenerate geometry.");
+
+                if (topology.IsolatedVertexCount > 0)
+                    Add(report, "Info", "Unreferenced mesh vertices", item.Record.RelativePath,
+                        $"{topology.IsolatedVertexCount} valid vertex declaration(s) are not referenced by any valid face.",
+                        "Remove unused vertices if they are not needed by another downstream workflow.");
 
                 if (r.MaximumPolygonVertices > 4)
                 {
