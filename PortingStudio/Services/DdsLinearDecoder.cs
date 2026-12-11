@@ -24,6 +24,7 @@ public sealed class DdsLinearDecoder
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         string path = Path.GetFullPath(filePath);
+        FileSystemPathSafety.RejectReparsePoints(path, "DDS texture");
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("DDS texture not found.", path);
         if (info.Length > MaximumFileBytes)
