@@ -634,6 +634,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "v 0 0 0\nv 2 0 0\nv 2 2 1\nv 0 2 0\nf 1 2 3 4\n");
     MeshTopologyResult nonPlanarPolygonTopology =
         new MeshTopologyAnalyzer().Analyze(topologyNonPlanarPolygonObj);
+    ObjPreparationResult nonPlanarPreparation = await new ObjPreparationService().PrepareAsync(
+        topologyNonPlanarPolygonObj, project, Path.Combine(temp, "PreparedNonPlanar"));
+    Check("OBJ preparation skips non-planar polygons instead of emitting unsafe fan triangles",
+        nonPlanarPreparation.TrianglesWritten == 0 &&
+        nonPlanarPreparation.InvalidFaces == 1 &&
+        !nonPlanarPreparation.Warnings.Any(w => w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)));
     Check("Topology excludes non-planar polygons from misleading fan diagnostics",
         nonPlanarPolygonTopology.TriangleCount == 0 &&
         nonPlanarPolygonTopology.InvalidPolygonCount == 1 &&
