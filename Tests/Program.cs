@@ -1090,12 +1090,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("HTML report generation", File.Exists(html) && File.ReadAllText(html).Contains("Checks not performed"));
 
     var rasterHeaderInspector = new RasterTextureHeaderInspector();
-    byte[] pngHeader = new byte[24];
+    byte[] pngHeader = new byte[29];
     new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }.CopyTo(pngHeader, 0);
     BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(8, 4), 13);
     "IHDR"u8.CopyTo(pngHeader.AsSpan(12, 4));
     BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(16, 4), 640);
     BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(20, 4), 480);
+    pngHeader[24] = 8;
+    pngHeader[25] = 6;
     string pngHeaderPath = Path.Combine(temp, "header-only.png");
     File.WriteAllBytes(pngHeaderPath, pngHeader);
     RasterTextureHeader pngHeaderResult = rasterHeaderInspector.Inspect(pngHeaderPath);
@@ -1114,7 +1116,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector reads bounded BMP dimensions",
         bmpHeaderResult.Format == "BMP" && bmpHeaderResult.Width == 320 && bmpHeaderResult.Height == 200);
 
-    byte[] jpegHeader = { 0xff, 0xd8, 0xff, 0xc0, 0x00, 0x08, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01 };
+    byte[] jpegHeader = { 0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x01, 0x11, 0x00 };
     string jpegHeaderPath = Path.Combine(temp, "header-only.jpg");
     File.WriteAllBytes(jpegHeaderPath, jpegHeader);
     RasterTextureHeader jpegHeaderResult = rasterHeaderInspector.Inspect(jpegHeaderPath);
