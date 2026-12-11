@@ -4,13 +4,14 @@ using System.Text;
 namespace PortingStudio.Services;
 
 /// <summary>
-/// Reads and validates the engine-neutral PSMB v1 intermediate mesh container.
+/// Reads and validates engine-neutral PSMB v1 and v2 intermediate mesh containers.
 /// This reader does not interpret the data as an Xbox 360-native asset.
 /// </summary>
 public sealed class IndexedMeshBufferReader
 {
     private static readonly byte[] Magic = "PSMB"u8.ToArray();
-    private const ushort SupportedVersion = 1;
+    private const ushort MinimumSupportedVersion = 1;
+    private const ushort MaximumSupportedVersion = 2;
     private const int MaxSubmeshes = 100_000;
     private const int MaxVerticesPerSubmesh = ushort.MaxValue;
     private const int MaxIndicesPerSubmesh = 30_000_000;
@@ -42,7 +43,7 @@ public sealed class IndexedMeshBufferReader
                 throw new InvalidDataException("The file does not contain a PSMB header.");
 
             ushort version = reader.ReadUInt16();
-            if (version != SupportedVersion)
+            if (version < MinimumSupportedVersion || version > MaximumSupportedVersion)
                 throw new InvalidDataException($"Unsupported PSMB version: {version}.");
 
             ushort headerFlags = reader.ReadUInt16();
@@ -82,11 +83,13 @@ public sealed class IndexedMeshBufferReader
                 // Check the complete fixed-size payload before allocating arrays.
                 // A tiny truncated file must not be able to trigger large allocations
                 // merely by declaring maximum vertex/index counts in its header.
-                long requiredPayloadBytes = checked((long)vertexCount * 32 + (long)indexCount * 2);
+                int vertexStride = version >= 2 ? 48 : 32;
+                long requiredPayloadBytes = checked((long)vertexCount * vertexStride + (long)indexCount * 2);
                 if (requiredPayloadBytes > stream.Length - stream.Position)
                     throw new InvalidDataException("A PSMB submesh payload is truncated or exceeds the remaining file length.");
 
                 var vertices = new IndexedMeshVertex[vertexCount];
+                IndexedMeshTangent[]? tangents = version >= 2 ? new IndexedMeshTangent[vertexCount] : null;
                 for (int i = 0; i < vertexCount; i++)
                 {
                     float px = ReadFinite(reader);
@@ -98,6 +101,17 @@ public sealed class IndexedMeshBufferReader
                     float u = ReadFinite(reader);
                     float v = ReadFinite(reader);
                     vertices[i] = new IndexedMeshVertex(px, py, pz, nx, ny, nz, u, v);
+                    if (tangents is not null)
+                    {
+                        float tx = ReadFinite(reader);
+                        float ty = ReadFinite(reader);
+                        float tz = ReadFinite(reader);
+                        float handedness = ReadFinite(reader);
+                        double tangentLength = Math.Sqrt((double)tx * tx + (double)ty * ty + (double)tz * tz);
+                        if (Math.Abs(tangentLength - 1.0) > 0.02 || Math.Abs(handedness) < 0.99 || Math.Abs(handedness) > 1.01)
+                            throw new InvalidDataException("A PSMB tangent frame is not normalized or has invalid handedness.");
+                        tangents[i] = new IndexedMeshTangent(tx, ty, tz, handedness);
+                    }
                 }
 
                 var indices = new ushort[indexCount];
@@ -109,7 +123,7 @@ public sealed class IndexedMeshBufferReader
                     indices[i] = index;
                 }
 
-                submeshes.Add(new IndexedMeshSubmesh(materialName, vertices, indices));
+                submeshes.Add(new IndexedMeshSubmesh(materialName, vertices, indices, tangents));
             }
 
             if (stream.Position != stream.Length)
@@ -182,10 +196,13 @@ public sealed record IndexedMeshVertex(
     float TextureU,
     float TextureV);
 
+public sealed record IndexedMeshTangent(float X, float Y, float Z, float Handedness);
+
 public sealed record IndexedMeshSubmesh(
     string MaterialName,
     IReadOnlyList<IndexedMeshVertex> Vertices,
-    IReadOnlyList<ushort> Indices);
+    IReadOnlyList<ushort> Indices,
+    IReadOnlyList<IndexedMeshTangent>? Tangents = null);
 
 public sealed record IndexedMeshBufferDocument(
     ushort Version,
