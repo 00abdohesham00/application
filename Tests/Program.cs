@@ -159,6 +159,13 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(104, 8), 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(112, 8), 1);
     File.WriteAllBytes(elfWithSegmentPath, elfWithSegment);
+    byte[] validElfEntryPoint = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(validElfEntryPoint.AsSpan(24, 8), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(validElfEntryPoint.AsSpan(104, 8), 0x100);
+    File.WriteAllBytes(Path.Combine(project, "valid-entrypoint.elf"), validElfEntryPoint);
+    byte[] invalidElfEntryPoint = (byte[])validElfEntryPoint.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfEntryPoint.AsSpan(24, 8), 0x2000);
+    File.WriteAllBytes(Path.Combine(project, "invalid-entrypoint.elf"), invalidElfEntryPoint);
     byte[] invalidElfSegment = (byte[])elfWithSegment.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(96, 8), 4);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(104, 8), 4);
@@ -758,6 +765,13 @@ try
         consoleReport.Assets.Any(a => a.Asset == "elf-with-segment.elf" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("1 PT_LOAD", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer accepts an ELF entry point inside an executable PT_LOAD segment",
+        consoleReport.Assets.Any(a => a.Asset == "valid-entrypoint.elf" &&
+            a.StructuralStatus == "Header inspected"));
+    Check("Compatibility analyzer rejects an ELF entry point outside executable PT_LOAD memory",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-entrypoint.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("entry point is not contained in an executable PT_LOAD", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects ELF section-name indices outside the section table",
         consoleReport.Assets.Any(a => a.Asset == "bad-section-index.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
