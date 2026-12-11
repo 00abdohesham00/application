@@ -1147,7 +1147,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             partitionReader.ReadUInt16();
             valid &= partVertices <= 3 && partIndexSize == 2 && partIndices % 3 == 0;
             for (int vertexIndex = 0; vertexIndex < partVertices; vertexIndex++)
-                for (int component = 0; component < 8; component++)
+                for (int component = 0; component < 12; component++)
                     valid &= float.IsFinite(partitionReader.ReadSingle());
             for (int index = 0; index < partIndices; index++)
                 valid &= partitionReader.ReadUInt16() < partVertices;
@@ -1222,8 +1222,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         readBack.VertexCount == 4 && readBack.TriangleCount == 2 &&
         readBack.Submeshes[0].Indices.Count == 6);
     Check("PSMB v2 round-trips normalized tangent frames and handedness",
-        readBack.Submeshes[0].Tangents is { Count: 4 } &&
-        readBack.Submeshes[0].Tangents.All(tangent =>
+        readBack.Submeshes[0].Tangents is { Count: 4 } tangents &&
+        tangents.All(tangent =>
             double.IsFinite(tangent.X) && double.IsFinite(tangent.Y) &&
             double.IsFinite(tangent.Z) &&
             Math.Abs(Math.Sqrt((double)tangent.X * tangent.X + (double)tangent.Y * tangent.Y + (double)tangent.Z * tangent.Z) - 1.0) < 0.02 &&
