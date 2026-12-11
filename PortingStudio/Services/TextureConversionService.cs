@@ -438,6 +438,8 @@ public sealed class TextureConversionService
         int blocksWideBase = (width + 3) / 4;
         int blocksHighBase = (height + 3) / 4;
         int sourceOffset = ddsHeaderBytes;
+        Span<byte> bc5RedChannel = stackalloc byte[16];
+        Span<byte> bc5GreenChannel = stackalloc byte[16];
 
         for (int blockY = 0; blockY < blocksHighBase; blockY++)
         {
@@ -446,8 +448,8 @@ public sealed class TextureConversionService
                 if (format is "ATI2" or "BC5U" or "BC5S")
                 {
                     bool signedBc5 = format == "BC5S";
-                    byte[] redChannel = DecodeBc4Channel(data.AsSpan(sourceOffset, 8), signedBc5);
-                    byte[] greenChannel = DecodeBc4Channel(data.AsSpan(sourceOffset + 8, 8), signedBc5);
+                    DecodeBc4Channel(data.AsSpan(sourceOffset, 8), signedBc5, bc5RedChannel);
+                    DecodeBc4Channel(data.AsSpan(sourceOffset + 8, 8), signedBc5, bc5GreenChannel);
 
                     for (int pixelY = 0; pixelY < 4; pixelY++)
                     {
@@ -461,8 +463,8 @@ public sealed class TextureConversionService
                             int pixelIndex = pixelY * 4 + pixelX;
                             int target = checked((y * width + x) * 4);
                             bgra[target] = 0;
-                            bgra[target + 1] = greenChannel[pixelIndex];
-                            bgra[target + 2] = redChannel[pixelIndex];
+                            bgra[target + 1] = bc5GreenChannel[pixelIndex];
+                            bgra[target + 2] = bc5RedChannel[pixelIndex];
                             bgra[target + 3] = 255;
                         }
                     }
@@ -577,7 +579,7 @@ public sealed class TextureConversionService
         bitmap.Freeze();
         return bitmap;
 
-        static byte[] DecodeBc4Channel(ReadOnlySpan<byte> block, bool signed)
+        static void DecodeBc4Channel(ReadOnlySpan<byte> block, bool signed, Span<byte> decoded)
         {
             int endpoint0 = signed ? (sbyte)block[0] : block[0];
             int endpoint1 = signed ? (sbyte)block[1] : block[1];
@@ -607,7 +609,6 @@ public sealed class TextureConversionService
             for (int i = 0; i < 6; i++)
                 indices |= (ulong)block[2 + i] << (8 * i);
 
-            byte[] decoded = new byte[16];
             for (int pixel = 0; pixel < 16; pixel++)
             {
                 int paletteIndex = (int)((indices >> (pixel * 3)) & 0x7);
@@ -617,7 +618,6 @@ public sealed class TextureConversionService
                     : (byte)value;
             }
 
-            return decoded;
         }
 
         static (byte R, byte G, byte B, byte A) Decode565(ushort value, byte alpha)
