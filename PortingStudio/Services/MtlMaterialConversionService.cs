@@ -134,7 +134,7 @@ public sealed class MtlMaterialConversionService
         bool insideQuotes = false;
         for (int i = 0; i < line.Length; i++)
         {
-            if (line[i] == '"' && (i == 0 || line[i - 1] != '\\\\'))
+            if (line[i] == '"' && (i == 0 || line[i - 1] != '\\'))
                 insideQuotes = !insideQuotes;
             else if (line[i] == '#' && !insideQuotes)
                 return line[..i];
