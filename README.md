@@ -79,7 +79,7 @@ The runner reports each assertion and a final `RESULT: ... passed, ... failed` l
 ### PS4 package and executable inspection
 
 The scanner recognizes PS4-related PKG, PSARC, PFS, SELF/SPRX and ELF assets. Compatibility analysis now performs bounded structural inspection rather than relying only on filename extensions:
-- PKG: validates the big-endian package header, declared file/body/content/PFS ranges, entry-table bounds and individual entry payload ranges; plaintext PARAM.SFO entries are inspected in place and selected metadata such as TITLE is surfaced.
+- PKG: validates the big-endian package header, declared file/body/content/PFS ranges, entry-table bounds, individual entry payload ranges and encrypted-entry/key-slot flags; plaintext PARAM.SFO entries are inspected in place and selected metadata such as TITLE is surfaced.
 - PSARC: validates the header, TOC, fixed 16-bit block-size table, block references and stored data ranges.
 - PFS: validates the little-endian superblock, format/version, block size, read-only/clean flags and basic inode metadata consistency.
 - SELF/SPRX: validates the SELF header, metadata region, segment table and stored segment payload bounds.
