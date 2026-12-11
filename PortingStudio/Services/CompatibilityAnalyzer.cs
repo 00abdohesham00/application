@@ -863,9 +863,11 @@ public sealed class CompatibilityAnalyzer
     private static bool HasSelfMagic(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < 4)
+            return false;
         Span<byte> magic = stackalloc byte[4];
-        return stream.Read(magic) == 4 &&
-            magic.SequenceEqual(new byte[] { 0x4F, 0x15, 0x3D, 0x1D });
+        stream.ReadExactly(magic);
+        return magic.SequenceEqual(new byte[] { 0x4F, 0x15, 0x3D, 0x1D });
     }
 
     private static IReadOnlyList<string> ValidateSelfHeader(string path)
