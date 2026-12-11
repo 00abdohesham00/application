@@ -357,6 +357,39 @@ public sealed class CompatibilityAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             string extension = item.Record.Extension;
 
+            if (extension.Equals(".psarc", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    IReadOnlyList<string> details = ValidatePsarcHeader(item.FullPath);
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PSARC archive",
+                        StructuralStatus = "Header and table inspected",
+                        PlatformStatus = "PSARC table and block ranges inspected; decompression and extraction are not implemented",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = details.ToList()
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or
+                    UnauthorizedAccessException or NotSupportedException or OverflowException or ArgumentException)
+                {
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PSARC archive",
+                        StructuralStatus = "Invalid or unsupported",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [ex.Message]
+                    });
+                    Add(report, "Warning", "PSARC inspection failed", item.Record.RelativePath,
+                        ex.Message, "Check the PSARC header, TOC entries and block ranges. Archive decompression and extraction are not performed.");
+                }
+                continue;
+            }
+
             if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase))
             {
                 try
@@ -531,6 +564,111 @@ public sealed class CompatibilityAnalyzer
                     "Restore or re-export the PARAM.SFO metadata file and run the analysis again.");
             }
         }
+    }
+
+    private static IReadOnlyList<string> ValidatePsarcHeader(string path)
+    {
+        const int headerSize = 0x20;
+        const int minimumEntrySize = 30;
+        const uint maximumEntries = 1_000_000;
+        const ulong maximumBlockEntries = 10_000_000;
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < headerSize)
+            throw new InvalidDataException("PSARC file is shorter than its 32-byte header.");
+
+        Span<byte> header = stackalloc byte[headerSize];
+        stream.ReadExactly(header);
+        if (!header[..4].SequenceEqual("PSAR"u8))
+            throw new InvalidDataException("PSARC magic is invalid; expected PSAR.");
+
+        uint version = BinaryPrimitives.ReadUInt32BigEndian(header[4..8]);
+        string compression = Encoding.ASCII.GetString(header[8..12]);
+        uint tocLength = BinaryPrimitives.ReadUInt32BigEndian(header[12..16]);
+        uint entrySize = BinaryPrimitives.ReadUInt32BigEndian(header[16..20]);
+        uint entryCount = BinaryPrimitives.ReadUInt32BigEndian(header[20..24]);
+        uint blockSize = BinaryPrimitives.ReadUInt32BigEndian(header[24..28]);
+        uint archiveFlags = BinaryPrimitives.ReadUInt32BigEndian(header[28..32]);
+
+        if (compression is not ("zlib" or "lzma" or "\0\0\0\0"))
+            throw new NotSupportedException($"PSARC compression type '{compression}' is not supported for structural inspection.");
+        if (entryCount == 0 || entryCount > maximumEntries)
+            throw new InvalidDataException("PSARC entry count is zero or exceeds the 1,000,000-entry inspection limit.");
+        if (entrySize < minimumEntrySize || entrySize > 4096)
+            throw new InvalidDataException("PSARC TOC entry size is outside the supported range.");
+        if (blockSize == 0 || blockSize > 64 * 1024 * 1024)
+            throw new InvalidDataException("PSARC block size is zero or exceeds the 64 MB inspection limit.");
+        if ((archiveFlags & ~0x3u) != 0)
+            throw new NotSupportedException("PSARC archive flags contain unsupported bits.");
+
+        ulong entryTableEnd = checked((ulong)headerSize + (ulong)entrySize * entryCount);
+        if (entryTableEnd > tocLength || tocLength > (ulong)stream.Length)
+            throw new InvalidDataException("PSARC TOC or block-size table extends beyond the declared TOC/file bounds.");
+
+        ulong blockTableBytes = tocLength - entryTableEnd;
+        if ((blockTableBytes & 1) != 0)
+            throw new InvalidDataException("PSARC block-size table has an odd byte length.");
+        ulong blockEntryCount = blockTableBytes / 2;
+        if (blockEntryCount > maximumBlockEntries)
+            throw new InvalidDataException("PSARC block-size table exceeds the 10,000,000-entry inspection limit.");
+
+        byte[] entry = new byte[checked((int)entrySize)];
+        byte[] blockSizeBytes = new byte[2];
+        ulong totalStoredBytes = 0;
+        ulong totalUncompressedBytes = 0;
+
+        ulong ReadUInt40(ReadOnlySpan<byte> value)
+        {
+            ulong result = 0;
+            for (int i = 0; i < 5; i++)
+                result = (result << 8) | value[i];
+            return result;
+        }
+
+        for (uint index = 0; index < entryCount; index++)
+        {
+            stream.Position = checked(headerSize + (long)index * entrySize);
+            stream.ReadExactly(entry);
+
+            uint blockIndex = BinaryPrimitives.ReadUInt32BigEndian(entry.AsSpan(16, 4));
+            ulong uncompressedSize = ReadUInt40(entry.AsSpan(20, 5));
+            ulong dataOffset = ReadUInt40(entry.AsSpan(25, 5));
+            ulong blocksRequired = uncompressedSize == 0
+                ? 0
+                : checked((uncompressedSize + blockSize - 1) / blockSize);
+
+            if ((ulong)blockIndex > blockEntryCount ||
+                blocksRequired > blockEntryCount - blockIndex)
+                throw new InvalidDataException($"PSARC TOC entry {index} references block-size entries outside the table.");
+
+            ulong storedBytes = 0;
+            for (ulong block = 0; block < blocksRequired; block++)
+            {
+                ulong blockTablePosition = entryTableEnd + ((ulong)blockIndex + block) * 2;
+                stream.Position = checked((long)blockTablePosition);
+                stream.ReadExactly(blockSizeBytes);
+                ushort storedBlockSize = BinaryPrimitives.ReadUInt16BigEndian(blockSizeBytes);
+                if (storedBlockSize == 0)
+                    throw new InvalidDataException($"PSARC TOC entry {index} contains a zero-length stored block.");
+                storedBytes = checked(storedBytes + storedBlockSize);
+            }
+
+            if (storedBytes > 0 &&
+                (dataOffset < tocLength || dataOffset > (ulong)stream.Length ||
+                 storedBytes > (ulong)stream.Length - dataOffset))
+                throw new InvalidDataException($"PSARC TOC entry {index} has a stored data range outside the archive.");
+
+            totalStoredBytes = checked(totalStoredBytes + storedBytes);
+            totalUncompressedBytes = checked(totalUncompressedBytes + uncompressedSize);
+        }
+
+        return
+        [
+            $"PSARC version 0x{version:X8}; compression: {(compression == "\0\0\0\0" ? "none" : compression)}; entries: {entryCount}.",
+            $"TOC length: {tocLength} bytes; entry size: {entrySize}; block size: {blockSize}; block-size entries: {blockEntryCount}; flags: 0x{archiveFlags:X8}.",
+            $"Declared uncompressed entry bytes: {totalUncompressedBytes}; summed stored block bytes: {totalStoredBytes}.",
+            "PSARC header, TOC entry block references and stored block ranges were inspected; manifest decompression, file decompression and archive extraction were not performed."
+        ];
     }
 
     private static IReadOnlyList<string> ValidatePkgHeader(string path)
