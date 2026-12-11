@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 
 namespace PortingStudio.Services;
 
@@ -59,8 +60,10 @@ public static class Xbox360TextureTiling
         int widthInBlocks,
         int heightInBlocks,
         int pitchInBlocks,
-        int bytesPerBlock)
+        int bytesPerBlock,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (widthInBlocks <= 0 || heightInBlocks <= 0 ||
             widthInBlocks > MaximumDimensionInBlocks ||
             heightInBlocks > MaximumDimensionInBlocks)
@@ -84,6 +87,7 @@ public static class Xbox360TextureTiling
         byte[] linear = new byte[checked((int)outputBytes)];
         for (int y = 0; y < heightInBlocks; y++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int x = 0; x < widthInBlocks; x++)
             {
                 long sourceOffset = GetTiled2DOffset(x, y, pitchInBlocks, bytesPerBlock);
