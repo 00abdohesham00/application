@@ -1914,6 +1914,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 document.Submeshes.Count == item.Submeshes;
         }));
 
+    PreparedPackageDependencyGraphResult dependencyGraph =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(sharedPackageOutput);
+    string dependencyGraphJson = File.ReadAllText(dependencyGraph.OutputPath);
+    Check("Prepared package dependency graph validates OBJ-to-MTL and MTL-to-texture closure",
+        dependencyGraph.ModelsAnalyzed == 2 &&
+        dependencyGraph.MaterialLibrariesAnalyzed == 1 &&
+        dependencyGraph.EdgesAnalyzed == 3 &&
+        dependencyGraph.UnresolvedReferences == 0 &&
+        dependencyGraphJson.Contains("PortingStudio.PreparedPackageDependencyGraph.v1") &&
+        dependencyGraphJson.Contains("IsDependencyClosed") &&
+        dependencyGraphJson.Contains("tiny.ppm"));
+
+    string brokenDependencyRoot = Path.Combine(temp, "BrokenDependencyPackage");
+    Directory.CreateDirectory(Path.Combine(brokenDependencyRoot, "Models"));
+    File.WriteAllText(Path.Combine(brokenDependencyRoot, "Models", "broken.obj"),
+        "mtllib missing.mtl\nmtllib ../../outside.mtl\n");
+    PreparedPackageDependencyGraphResult brokenDependencyGraph =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(brokenDependencyRoot);
+    Check("Prepared package dependency graph reports missing and escaping MTL references",
+        brokenDependencyGraph.UnresolvedReferences == 2 &&
+        brokenDependencyGraph.Warnings.Count >= 2 &&
+        File.Exists(brokenDependencyGraph.OutputPath));
+
     ScanReport preparedMeshScan = await new DirectoryAnalyzer().AnalyzeAsync(sharedPackageOutput);
     CompatibilityReport preparedMeshReport = new CompatibilityAnalyzer().Analyze(preparedMeshScan);
     Check("Prepared package compatibility analysis validates all generated PSMB intermediates",
@@ -2177,6 +2200,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest, project);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
+    MaterialConversionResult readOnlyMaterialInspection =
+        new MtlMaterialConversionService().Inspect(mtl, project);
+    Check("MTL read-only inspection resolves dependencies without writing a manifest",
+        readOnlyMaterialInspection.OutputPath.Length == 0 &&
+        readOnlyMaterialInspection.Materials == 1 &&
+        readOnlyMaterialInspection.MaterialDescriptions![0].Textures.Single().Exists);
     string malformedQuotedMaterialMtl = Path.Combine(project, "Models", "malformed-quoted-material.mtl");
     File.WriteAllText(malformedQuotedMaterialMtl,
         "newmtl BrokenQuote\nmap_Kd \"../Textures/tiny.ppm\n");
