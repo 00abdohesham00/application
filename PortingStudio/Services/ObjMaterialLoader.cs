@@ -347,7 +347,9 @@ public sealed class ObjMaterialLoader
 
             index++;
 
-            int argumentsToSkip = token.ToLowerInvariant() switch
+            string normalizedOption = token.ToLowerInvariant();
+            bool vectorOption = normalizedOption is "-o" or "-s" or "-t";
+            int argumentsToSkip = normalizedOption switch
             {
                 "-o" or "-s" or "-t" => 3,
                 "-mm" => 2,
@@ -368,16 +370,14 @@ public sealed class ObjMaterialLoader
             while (index < tokens.Count &&
                    skipped < argumentsToSkip)
             {
-                if (tokens[index].StartsWith(
-                        "-", StringComparison.Ordinal))
+                // Vector map options accept negative numeric components.
+                // Do not mistake values such as -1.0 for another option.
+                if (vectorOption)
                 {
-                    break;
+                    if (!TryFloat(tokens[index], out _))
+                        break;
                 }
-
-                if ((token.Equals("-o", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-s", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-t", StringComparison.OrdinalIgnoreCase)) &&
-                    !TryFloat(tokens[index], out _))
+                else if (tokens[index].StartsWith("-", StringComparison.Ordinal))
                 {
                     break;
                 }
