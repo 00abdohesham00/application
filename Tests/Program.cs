@@ -1860,6 +1860,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         cc4Report.FormatVersion == 2 && cc4Report.FileCount == 1 &&
         cc4Report.Assessment.Contains("1 physical records inspected", StringComparison.OrdinalIgnoreCase));
 
+    byte[] overlappingCc4Header = new byte[76];
+    cc4Header.AsSpan(0, 44).CopyTo(overlappingCc4Header);
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(0, 4), (uint)overlappingCc4Header.Length);
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(40, 4), 2);
+    // Two in-bounds payload ranges [100,120) and [110,130) partially overlap.
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(44, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(48, 4), 20);
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(52, 4), 20);
+    overlappingCc4Header[56] = 0;
+    overlappingCc4Header[59] = 100;
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(60, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(64, 4), 20);
+    BinaryPrimitives.WriteUInt32BigEndian(overlappingCc4Header.AsSpan(68, 4), 20);
+    overlappingCc4Header[72] = 0;
+    overlappingCc4Header[75] = 110;
+    string overlappingDatPath = Path.Combine(ttGameFixture, "OVERLAPPING.DAT");
+    string overlappingHdrPath = Path.Combine(ttGameFixture, "OVERLAPPING.HDR");
+    File.WriteAllBytes(overlappingDatPath, new byte[256]);
+    File.WriteAllBytes(overlappingHdrPath, overlappingCc4Header);
+    TtGamesDatHeaderReport overlappingCc4Report = new TtGamesDatHeaderInspector().Inspect(
+        overlappingDatPath, overlappingHdrPath);
+    Check("TT Games DAT inspector flags partial overlaps between valid CC4 payload ranges",
+        overlappingCc4Report.Warnings.Any(warning =>
+            warning.Contains("1 valid payload ranges overlap", StringComparison.OrdinalIgnoreCase) &&
+            warning.Contains("1 partial overlaps", StringComparison.OrdinalIgnoreCase)));
+
     File.WriteAllBytes(Path.Combine(ttGameFixture, "PATH-GUARD.SFO"), new byte[20]);
     File.WriteAllBytes(Path.Combine(ttGameFixture, "PATH-GUARD.PKG"), new byte[0x5A0]);
     bool datParentSymlinkSupported = false;
