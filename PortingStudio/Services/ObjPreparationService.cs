@@ -529,13 +529,13 @@ public sealed class ObjPreparationService
             ny += (a.Z - b.Z) * (a.X + b.X);
             nz += (a.X - b.X) * (a.Y + b.Y);
         }
+        var origin = points3[0];
+        double scale = Math.Max(1e-12, points3.Max(p =>
+            Math.Sqrt(Math.Pow(p.X - origin.X, 2) + Math.Pow(p.Y - origin.Y, 2) + Math.Pow(p.Z - origin.Z, 2))));
         double normalLength = Math.Sqrt(nx * nx + ny * ny + nz * nz);
-        if (!double.IsFinite(normalLength) || normalLength < 1e-12) return false;
+        if (!double.IsFinite(normalLength) || normalLength < scale * scale * 1e-12) return false;
         nx /= normalLength; ny /= normalLength; nz /= normalLength;
 
-        var origin = points3[0];
-        double scale = Math.Max(1.0, points3.Max(p =>
-            Math.Sqrt(Math.Pow(p.X - origin.X, 2) + Math.Pow(p.Y - origin.Y, 2) + Math.Pow(p.Z - origin.Z, 2))));
         if (points3.Any(p => Math.Abs((p.X - origin.X) * nx + (p.Y - origin.Y) * ny + (p.Z - origin.Z) * nz) > scale * 1e-5))
             return false;
 
@@ -548,13 +548,29 @@ public sealed class ObjPreparationService
             _ => (X: p.X, Y: p.Y)
         }).ToList();
 
+        double epsilon = scale * scale * 1e-12;
+        for (int i = 0; i < projected.Count; i++)
+        {
+            var a = projected[i];
+            var b = projected[(i + 1) % projected.Count];
+            if (DistanceSquared(a, b) <= epsilon) return false;
+            for (int j = i + 1; j < projected.Count; j++)
+            {
+                int nextI = (i + 1) % projected.Count;
+                int nextJ = (j + 1) % projected.Count;
+                if (i == j || nextI == j || nextJ == i) continue;
+                if (SegmentsIntersect(a, b, projected[j], projected[nextJ], epsilon))
+                    return false;
+            }
+        }
+
         double area2 = 0;
         for (int i = 0; i < projected.Count; i++)
         {
             var a = projected[i]; var b = projected[(i + 1) % projected.Count];
             area2 += a.X * b.Y - b.X * a.Y;
         }
-        if (Math.Abs(area2) < 1e-12) return false;
+        if (Math.Abs(area2) <= epsilon) return false;
         double orientation = Math.Sign(area2);
 
         var remaining = Enumerable.Range(0, corners.Length).ToList();
@@ -569,13 +585,13 @@ public sealed class ObjPreparationService
                 int next = remaining[(i + 1) % remaining.Count];
                 var a = projected[previous]; var b = projected[current]; var d = projected[next];
                 double cross = (b.X - a.X) * (d.Y - b.Y) - (b.Y - a.Y) * (d.X - b.X);
-                if (cross * orientation <= 1e-12) continue;
+                if (cross * orientation <= epsilon) continue;
 
                 bool containsOther = false;
                 foreach (int candidate in remaining)
                 {
                     if (candidate == previous || candidate == current || candidate == next) continue;
-                    if (PointInTriangle(projected[candidate], a, b, d, orientation))
+                    if (PointInTriangle(projected[candidate], a, b, d, orientation, epsilon))
                     { containsOther = true; break; }
                 }
                 if (containsOther) continue;
@@ -593,11 +609,39 @@ public sealed class ObjPreparationService
         return triangles.Count == corners.Length - 2;
     }
 
+    private static double DistanceSquared((double X, double Y) a, (double X, double Y) b)
+    {
+        double dx = a.X - b.X;
+        double dy = a.Y - b.Y;
+        return dx * dx + dy * dy;
+    }
+
+    private static bool SegmentsIntersect(
+        (double X, double Y) a, (double X, double Y) b,
+        (double X, double Y) c, (double X, double Y) d,
+        double epsilon)
+    {
+        static double Cross((double X, double Y) p, (double X, double Y) q, (double X, double Y) r) =>
+            (q.X - p.X) * (r.Y - p.Y) - (q.Y - p.Y) * (r.X - p.X);
+        static bool OnSegment((double X, double Y) p, (double X, double Y) q, (double X, double Y) r, double e) =>
+            q.X >= Math.Min(p.X, r.X) - e && q.X <= Math.Max(p.X, r.X) + e &&
+            q.Y >= Math.Min(p.Y, r.Y) - e && q.Y <= Math.Max(p.Y, r.Y) + e;
+
+        double abC = Cross(a, b, c), abD = Cross(a, b, d);
+        double cdA = Cross(c, d, a), cdB = Cross(c, d, b);
+        if (((abC > epsilon && abD < -epsilon) || (abC < -epsilon && abD > epsilon)) &&
+            ((cdA > epsilon && cdB < -epsilon) || (cdA < -epsilon && cdB > epsilon)))
+            return true;
+        return Math.Abs(abC) <= epsilon && OnSegment(a, c, b, epsilon) ||
+               Math.Abs(abD) <= epsilon && OnSegment(a, d, b, epsilon) ||
+               Math.Abs(cdA) <= epsilon && OnSegment(c, a, d, epsilon) ||
+               Math.Abs(cdB) <= epsilon && OnSegment(c, b, d, epsilon);
+    }
+
     private static bool PointInTriangle(
         (double X, double Y) p, (double X, double Y) a,
-        (double X, double Y) b, (double X, double Y) c, double orientation)
+        (double X, double Y) b, (double X, double Y) c, double orientation, double epsilon)
     {
-        const double epsilon = 1e-12;
         double ab = (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
         double bc = (c.X - b.X) * (p.Y - b.Y) - (c.Y - b.Y) * (p.X - b.X);
         double ca = (a.X - c.X) * (p.Y - c.Y) - (a.Y - c.Y) * (p.X - c.X);
