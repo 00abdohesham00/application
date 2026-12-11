@@ -131,3 +131,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a concave polygon regression that checks four output triangles and no degenerate triangles.
 - Fixed two regression runner compilation issues exposed by CI: nullable boolean comparison and duplicate multi-frame TIFF fixture declarations.
 - Static regression source inventory: 243 `Check(...)` calls; execution still pending.
+
+
+## Mesh-quality and material workflow follow-up — 11 December 2026
+
+- **A:** Mesh quality analysis now uses the same conservative ear-clipping routine as OBJ preparation, so concave polygons are measured using their actual triangulation rather than a triangle fan.
+- **A:** Structurally valid three-corner faces remain counted as faces even when their area is zero; degenerate-triangle diagnostics are kept separate from malformed/untriangulatable face records.
+- **A/G:** Added a concave polygon fixture with collinear corners. The regression suite currently contains 248 `Check(...)` call sites (source inventory, not a pass count).
+- **H/C:** Fixed the material-export UI to resolve MTL texture references against the scanned project root, allowing legitimate sibling-folder dependencies such as `../Textures/albedo.png` while retaining root-containment checks.
+- Windows CI previously reached 242 passing checks and one failing large-OBJ expectation; the face-classification correction is in the latest branch revision and awaits a fresh CI result.
