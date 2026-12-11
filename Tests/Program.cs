@@ -209,6 +209,10 @@ try
     "Game\0"u8.CopyTo(pkgFixture.AsSpan(embeddedSfoOffset + 42));
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(0x430, 8), (ulong)pkgFixture.Length);
     File.WriteAllBytes(pkgPath, pkgFixture);
+    byte[] encryptedParamSfoPkg = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(encryptedParamSfoPkg.AsSpan(0x1008, 4), 0x80000000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(encryptedParamSfoPkg.AsSpan(0x100C, 4), 0x00003000);
+    File.WriteAllBytes(Path.Combine(project, "encrypted-param.pkg"), encryptedParamSfoPkg);
     byte[] invalidPkgEntryFixture = (byte[])pkgFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgEntryFixture.AsSpan(0x1010, 4), 0xFFFFFFF0);
     File.WriteAllBytes(Path.Combine(project, "invalid-entry-range.pkg"), invalidPkgEntryFixture);
@@ -600,6 +604,12 @@ try
         consoleReport.Assets.Any(a => a.Asset == "duplicate-key.sfo" &&
             a.StructuralStatus == "Invalid" &&
             a.Notes.Any(n => n.Contains("duplicate key name", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer reports encrypted PKG PARAM.SFO without decoding ciphertext",
+        consoleReport.Assets.Any(a => a.Asset == "encrypted-param.pkg" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("0 plaintext, 1 encrypted", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("3:1", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("PARAM.SFO entry is encrypted", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects PS4 PKG header ranges without claiming extraction",
         consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
             a.StructuralStatus == "Header inspected" &&
