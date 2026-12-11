@@ -218,7 +218,7 @@ public sealed class MeshRepairOptimizationService
         var adj=Enumerable.Range(0,triangles.Count).Select(_=>new List<(int Other,bool MustFlip)>()).ToArray();
         foreach(var list in edges.Values) if(list.Count==2) { var a=list[0];var b=list[1]; bool flip=a.Direction==b.Direction;adj[a.Face].Add((b.Face,flip));adj[b.Face].Add((a.Face,flip)); }
         var seen=new bool[triangles.Count]; int changed=0; conflicts=0;
-        for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}else if(triangles[other].Flip!=desired){conflicts++;}}} }
+        for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}else if(f<other && triangles[other].Flip!=desired){conflicts++;}}} }
         foreach(var t in triangles)if(t.Flip)changed++; return changed;
     }
     private static double DistanceSquared(Vector3 a, Vector3 b)
