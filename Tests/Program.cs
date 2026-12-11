@@ -1920,7 +1920,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package dependency graph validates OBJ-to-MTL and MTL-to-texture closure",
         dependencyGraph.ModelsAnalyzed == 2 &&
         dependencyGraph.MaterialLibrariesAnalyzed == 1 &&
-        dependencyGraph.EdgesAnalyzed == 3 &&
+        dependencyGraph.EdgesAnalyzed == 4 &&
         dependencyGraph.UnresolvedReferences == 0 &&
         dependencyGraphJson.Contains("PortingStudio.PreparedPackageDependencyGraph.v1") &&
         dependencyGraphJson.Contains("IsDependencyClosed") &&
@@ -2205,7 +2205,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL read-only inspection resolves dependencies without writing a manifest",
         readOnlyMaterialInspection.OutputPath.Length == 0 &&
         readOnlyMaterialInspection.Materials == 1 &&
-        readOnlyMaterialInspection.MaterialDescriptions![0].Textures.Single().Exists);
+        readOnlyMaterialInspection.MaterialDescriptions![0].Textures.Count == 2 &&
+        readOnlyMaterialInspection.MaterialDescriptions[0].Textures.All(texture => texture.Exists));
     string malformedQuotedMaterialMtl = Path.Combine(project, "Models", "malformed-quoted-material.mtl");
     File.WriteAllText(malformedQuotedMaterialMtl,
         "newmtl BrokenQuote\nmap_Kd \"../Textures/tiny.ppm\n");
