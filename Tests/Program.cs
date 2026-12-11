@@ -898,7 +898,7 @@ try
 
     string collinearConcaveQualityObj = Path.Combine(project, "Models", "quality-concave-collinear.obj");
 File.WriteAllText(collinearConcaveQualityObj,
-    "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n");
+    "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 1 2 3 4 5 6\n");
 MeshQualityResult collinearConcaveQuality = new MeshQualityAnalyzer().Analyze(collinearConcaveQualityObj);
 Check("Mesh quality uses ear clipping for concave polygons with collinear corners",
     collinearConcaveQuality.ValidFaceCount == 1 &&
