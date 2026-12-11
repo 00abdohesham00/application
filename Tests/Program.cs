@@ -87,6 +87,12 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(42, 2), 32);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(46, 2), 40);
     File.WriteAllBytes(elf32BigEndianPath, elf32BigEndian);
+    byte[] invalidElfSectionIndex = (byte[])elfFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionIndex.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(58, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(60, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(62, 2), 1);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-index.elf"), invalidElfSectionIndex);
     string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
     byte[] invalidElfFixture = (byte[])elfFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
@@ -678,6 +684,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "elf-with-segment.elf" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("1 PT_LOAD", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF section-name indices outside the section table",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-index.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("section-name string-table index is outside", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects ELF program segments extending beyond the file",
         consoleReport.Assets.Any(a => a.Asset == "bad-segment-range.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
