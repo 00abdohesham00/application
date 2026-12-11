@@ -62,7 +62,7 @@ public static class Xbox360Texture3DTiling
         ulong outerInnerBytes = checked((outerBlocks | innerBlocks) << log2);
 
         ulong bank = (uint)(((y >> 3) ^ (z >> 2)) & 1);
-        ulong pipe = (uint)(((x >> 3) & 0b11) ^ (bank << 1));
+        ulong pipe = (uint)(((x >> 3) & 0b11) ^ ((int)bank << 1));
         ulong yLsb = (uint)(y & 1);
 
         ulong address =
