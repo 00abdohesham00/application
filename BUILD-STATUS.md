@@ -96,3 +96,6 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 
 - C: MTL conversion now preserves common PBR extension values `Pr` (roughness), `Pm` (metallic), and `map_Pr`/`map_Pm` references. Out-of-range scalar values are clamped with warnings. Regression coverage checks both values and map dependencies.
 - Regression source now contains **107 Check(...) calls**; source count only, not executed.
+
+- A: Ear clipping now also rejects degenerate polygons with zero-length edges or a degenerate final triangle; regression coverage verifies these faces are skipped instead of being written as active geometry.
+- Regression source now contains **108 Check(...) calls** (source count only; not executed).
