@@ -1570,8 +1570,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     using JsonDocument rangeDocument = JsonDocument.Parse(File.ReadAllText(rangeJson));
     JsonElement rangeMaterialJson = rangeDocument.RootElement.GetProperty("Materials")[0];
     JsonElement haloOpacityMaterial = rangeDocument.RootElement.GetProperty("Materials")[1];
-    Check("MTL conversion supports the d -halo opacity syntax",
-        Math.Abs(haloOpacityMaterial.GetProperty("Opacity").GetDouble() - 0.25) < 0.0001);
+    Check("MTL conversion supports and preserves the d -halo opacity flag",
+        Math.Abs(haloOpacityMaterial.GetProperty("Opacity").GetDouble() - 0.25) < 0.0001 &&
+        haloOpacityMaterial.GetProperty("HaloOpacity").GetBoolean());
     Check("MTL conversion preserves Tf transmission filter and sharpness",
         haloOpacityMaterial.GetProperty("TransmissionFilter").GetArrayLength() == 3 &&
         Math.Abs(haloOpacityMaterial.GetProperty("TransmissionFilter")[1].GetDouble() - 0.2) < 0.0001 &&
