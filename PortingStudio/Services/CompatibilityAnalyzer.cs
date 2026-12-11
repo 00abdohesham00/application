@@ -2465,6 +2465,22 @@ public sealed class CompatibilityAnalyzer
         }
     }
 
+    private static NotSupportedException DescribeUnsupportedXboxDds(FileStream stream)
+    {
+        Span<byte> extension = stackalloc byte[XboxDdsExtension.Size];
+        try
+        {
+            stream.ReadExactly(extension);
+        }
+        catch (EndOfStreamException ex)
+        {
+            return new NotSupportedException("Xbox DDS extension header is truncated.", ex);
+        }
+
+        return new NotSupportedException(
+            $"Xbox-specific DDS extension detected ({XboxDdsExtension.Describe(extension)}). Xenos tile mode and swizzled payload require an Xbox 360-aware untile parser.");
+    }
+
     private static (int Width, int Height, int BitsPerPixel, string Format, int MipCount, long PayloadBytes) InspectDdsHeader(string path)
     {
         const long maximumLength = 512L * 1024 * 1024;
@@ -2540,7 +2556,7 @@ public sealed class CompatibilityAnalyzer
             0x55354342 => "BC5U",
             0x53354342 => "BC5S",
             0x30315844 => throw new NotSupportedException("DDS DX10 extended headers require a dedicated DXGI format parser."),
-            0x584F4258 => throw new NotSupportedException("Xbox-specific DDS extension detected; Xenos tile mode and swizzled payload require an Xbox 360-aware untile parser."),
+            0x584F4258 => throw DescribeUnsupportedXboxDds(stream),
             _ => throw new NotSupportedException("DDS FourCC compression is not supported by structural inspection.")
         };
         int blockBytes = format == "DXT1" ? 8 : 16;
