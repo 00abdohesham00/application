@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Text;
 
 namespace PortingStudio.Services;
 
@@ -79,6 +80,11 @@ public sealed class TtGamesDatHeaderInspector
             stream.ReadExactly(prefix[..prefixLength]);
             if (prefixLength == prefix.Length && prefix.SequenceEqual("CMP2CMP2CMP2CMP2"u8))
                 return Unknown(source, false, 0, "Whole-DAT CMP2 compression is present; decompression is not performed by this inspector.");
+
+            string prefixSignature = Encoding.ASCII.GetString(prefix[..4]);
+            if (prefixSignature is "DFLT" or "RFPK" or "LZ2K" or "ZIPX" or "OODL")
+                return Unknown(source, false, 0,
+                    $"Candidate TT Games wrapper signature '{prefixSignature}' is reported in public format research, but its use in this title/build is unverified; no decompression is attempted.");
 
             uint rawOffset = U32LE(prefix, 0);
             uint infoSize = U32LE(prefix, 4);
