@@ -94,3 +94,5 @@ D follow-up: regression coverage now includes a PARAM.SFO file with invalid tabl
 
 
 CI note: the first Windows .NET 10 workflow run restored successfully but failed at compile time because SFO inspection returned IReadOnlyList<string> while AssetValidationResult.Notes requires List<string>. Fixed by assigning details.ToList() in commit 9ba927b. A fresh run for the corrected latest revision has not yet been observed; do not treat the old run as a pass.
+
+D/reporting follow-up: the previous Windows regression run built both projects cleanly but reported 104 passing and two failing TGA analyzer assertions. The assertions use canonical `Textures/...` project-relative paths while Windows scanning had emitted backslash-separated paths. Scanner output now normalizes separators to `/`; a fresh Windows CI run is required to verify the correction.
