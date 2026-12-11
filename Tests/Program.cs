@@ -154,6 +154,10 @@ try
     byte[] invalidElfAlignment = (byte[])elfWithSegment.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfAlignment.AsSpan(112, 8), 3);
     File.WriteAllBytes(Path.Combine(project, "bad-segment-alignment.elf"), invalidElfAlignment);
+    byte[] incongruentElfAlignment = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(incongruentElfAlignment.AsSpan(80, 8), 0x1001);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(incongruentElfAlignment.AsSpan(112, 8), 16);
+    File.WriteAllBytes(Path.Combine(project, "incongruent-segment-alignment.elf"), incongruentElfAlignment);
 
     string selfPath = Path.Combine(project, "eboot.self");
     byte[] selfFixture = new byte[160];
@@ -758,6 +762,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-segment-alignment.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("invalid p_align", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects incongruent ELF segment file and virtual addresses",
+        consoleReport.Assets.Any(a => a.Asset == "incongruent-segment-alignment.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("incongruent file and virtual addresses", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer statically inspects shader source while ignoring comments",
         consoleReport.Assets.Any(a => a.Asset == "legacy.hlsl" &&
             a.StructuralStatus == "Source inspected" &&
