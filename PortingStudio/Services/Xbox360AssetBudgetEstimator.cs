@@ -3,6 +3,11 @@ using PortingStudio.Models;
 namespace PortingStudio.Services;
 
 public sealed record Xbox360TextureBudgetInput(string Name, int Width, int Height, int MipCount = 1);
+public sealed record Xbox360TextureBudgetItem(
+    string Name,
+    long EstimatedRgbaBytes,
+    IReadOnlyList<long> MipBytes,
+    bool ExceedsDimensionThreshold);
 public sealed record Xbox360AssetBudgetReport(
     string ProfileName,
     long EstimatedMeshBufferBytes,
@@ -12,7 +17,8 @@ public sealed record Xbox360AssetBudgetReport(
     int VertexCount,
     int TriangleCount,
     IReadOnlyList<string> Warnings,
-    string Limitation);
+    string Limitation,
+    IReadOnlyList<Xbox360TextureBudgetItem>? TextureBreakdown = null);
 
 /// <summary>
 /// Produces transparent planning estimates for a selected Xbox 360-oriented profile.
@@ -20,6 +26,8 @@ public sealed record Xbox360AssetBudgetReport(
 /// </summary>
 public sealed class Xbox360AssetBudgetEstimator
 {
+    private const int MaximumTextures = 4_096;
+
     public Xbox360AssetBudgetReport Estimate(
         CompatibilityProfile profile,
         int vertexCount,
@@ -28,6 +36,11 @@ public sealed class Xbox360AssetBudgetEstimator
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(textures);
+        if (string.IsNullOrWhiteSpace(profile.Name) ||
+            profile.RecommendedMaxTextureDimension <= 0 ||
+            profile.RecommendedTextureMemoryBudgetBytes <= 0 ||
+            profile.RecommendedMaxTrianglesPerModel <= 0)
+            throw new InvalidDataException("The selected planning profile contains invalid name or budget thresholds.");
         if (vertexCount < 0 || triangleCount < 0)
             throw new ArgumentOutOfRangeException(nameof(vertexCount), "Geometry counts cannot be negative.");
 
@@ -35,12 +48,15 @@ public sealed class Xbox360AssetBudgetEstimator
         long meshBytes = checked(checked((long)vertexCount * 48) + checked((long)triangleCount * 3 * 2));
         long textureBytes = 0;
         var warnings = new List<string>();
+        var textureBreakdown = new List<Xbox360TextureBudgetItem>();
 
         if (triangleCount > profile.RecommendedMaxTrianglesPerModel)
             warnings.Add($"Triangle count ({triangleCount:N0}) exceeds the profile planning threshold ({profile.RecommendedMaxTrianglesPerModel:N0}).");
 
         foreach (Xbox360TextureBudgetInput texture in textures)
         {
+            if (textureBreakdown.Count >= MaximumTextures)
+                throw new InvalidDataException($"Texture budget input exceeds the {MaximumTextures:N0}-texture planning limit.");
             if (string.IsNullOrWhiteSpace(texture.Name))
                 throw new InvalidDataException("Texture budget input requires a name.");
             if (texture.Width <= 0 || texture.Height <= 0 || texture.Width > 32768 || texture.Height > 32768)
@@ -55,19 +71,26 @@ public sealed class Xbox360AssetBudgetEstimator
             if (texture.MipCount > maximumMipCount)
                 throw new InvalidDataException(
                     $"Texture '{texture.Name}' requests {texture.MipCount} mip levels, but {texture.Width}x{texture.Height} can contain at most {maximumMipCount}.");
-            if (texture.Width > profile.RecommendedMaxTextureDimension || texture.Height > profile.RecommendedMaxTextureDimension)
+
+            bool exceedsDimension = texture.Width > profile.RecommendedMaxTextureDimension ||
+                texture.Height > profile.RecommendedMaxTextureDimension;
+            if (exceedsDimension)
                 warnings.Add($"Texture '{texture.Name}' ({texture.Width}x{texture.Height}) exceeds the profile planning dimension ({profile.RecommendedMaxTextureDimension}).");
 
             int width = texture.Width;
             int height = texture.Height;
             long bytes = 0;
+            var mipBytes = new List<long>(texture.MipCount);
             for (int mip = 0; mip < texture.MipCount; mip++)
             {
-                bytes = checked(bytes + checked((long)width * height * 4));
+                long mipSize = checked(checked((long)width * height) * 4);
+                bytes = checked(bytes + mipSize);
+                mipBytes.Add(mipSize);
                 width = Math.Max(1, width / 2);
                 height = Math.Max(1, height / 2);
             }
             textureBytes = checked(textureBytes + bytes);
+            textureBreakdown.Add(new(texture.Name, bytes, mipBytes, exceedsDimension));
         }
 
         if (textureBytes > profile.RecommendedTextureMemoryBudgetBytes)
@@ -77,6 +100,7 @@ public sealed class Xbox360AssetBudgetEstimator
         return new Xbox360AssetBudgetReport(
             profile.Name, meshBytes, textureBytes, total,
             profile.RecommendedTextureMemoryBudgetBytes, vertexCount, triangleCount, warnings,
-            "Planning estimate only. Excludes engine/runtime overhead, alignment, tiling, swizzling, compression, residency, render targets, audio, code and other assets; profile values are not official Xbox 360 limits.");
+            "Planning estimate only. Excludes engine/runtime overhead, alignment, tiling, swizzling, compression, residency, render targets, audio, code and other assets; profile values are not official Xbox 360 limits.",
+            textureBreakdown);
     }
 }
