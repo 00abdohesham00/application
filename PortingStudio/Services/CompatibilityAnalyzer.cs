@@ -598,22 +598,24 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("PSARC TOC entry size is outside the supported range.");
         if (blockSize == 0 || blockSize > 64 * 1024 * 1024)
             throw new InvalidDataException("PSARC block size is zero or exceeds the 64 MB inspection limit.");
-        if ((archiveFlags & ~0x3u) != 0)
+        if ((archiveFlags & ~0x7u) != 0)
             throw new NotSupportedException("PSARC archive flags contain unsupported bits.");
 
         ulong entryTableEnd = checked((ulong)headerSize + (ulong)entrySize * entryCount);
         if (entryTableEnd > tocLength || tocLength > (ulong)stream.Length)
             throw new InvalidDataException("PSARC TOC or block-size table extends beyond the declared TOC/file bounds.");
 
+        int blockSizeEntryWidth = blockSize <= byte.MaxValue ? 1 :
+            blockSize <= 65536 ? 2 : 4;
         ulong blockTableBytes = tocLength - entryTableEnd;
-        if ((blockTableBytes & 1) != 0)
-            throw new InvalidDataException("PSARC block-size table has an odd byte length.");
-        ulong blockEntryCount = blockTableBytes / 2;
+        if (blockTableBytes % (uint)blockSizeEntryWidth != 0)
+            throw new InvalidDataException("PSARC block-size table length is not aligned to its entry width.");
+        ulong blockEntryCount = blockTableBytes / (uint)blockSizeEntryWidth;
         if (blockEntryCount > maximumBlockEntries)
             throw new InvalidDataException("PSARC block-size table exceeds the 10,000,000-entry inspection limit.");
 
         byte[] entry = new byte[checked((int)entrySize)];
-        byte[] blockSizeBytes = new byte[2];
+        byte[] blockSizeBytes = new byte[blockSizeEntryWidth];
         ulong totalStoredBytes = 0;
         ulong totalUncompressedBytes = 0;
 
@@ -647,9 +649,18 @@ public sealed class CompatibilityAnalyzer
                 ulong blockTablePosition = entryTableEnd + ((ulong)blockIndex + block) * 2;
                 stream.Position = checked((long)blockTablePosition);
                 stream.ReadExactly(blockSizeBytes);
-                ushort storedBlockSize = BinaryPrimitives.ReadUInt16BigEndian(blockSizeBytes);
+                ulong storedBlockSize = blockSizeEntryWidth switch
+                {
+                    1 => blockSizeBytes[0],
+                    2 => BinaryPrimitives.ReadUInt16BigEndian(blockSizeBytes),
+                    _ => BinaryPrimitives.ReadUInt32BigEndian(blockSizeBytes)
+                };
+
+                // A zero size marker denotes a raw/uncompressed block.
+                // The final block may be shorter than the configured block size.
                 if (storedBlockSize == 0)
-                    throw new InvalidDataException($"PSARC TOC entry {index} contains a zero-length stored block.");
+                    storedBlockSize = Math.Min((ulong)blockSize, uncompressedSize - block * blockSize);
+
                 storedBytes = checked(storedBytes + storedBlockSize);
             }
 
@@ -665,7 +676,7 @@ public sealed class CompatibilityAnalyzer
         return
         [
             $"PSARC version 0x{version:X8}; compression: {(compression == "\0\0\0\0" ? "none" : compression)}; entries: {entryCount}.",
-            $"TOC length: {tocLength} bytes; entry size: {entrySize}; block size: {blockSize}; block-size entries: {blockEntryCount}; flags: 0x{archiveFlags:X8}.",
+            $"TOC length: {tocLength} bytes; entry size: {entrySize}; block size: {blockSize}; block-size entry width: {blockSizeEntryWidth}; block-size entries: {blockEntryCount}; flags: 0x{archiveFlags:X8}.",
             $"Declared uncompressed entry bytes: {totalUncompressedBytes}; summed stored block bytes: {totalStoredBytes}.",
             "PSARC header, TOC entry block references and stored block ranges were inspected; manifest decompression, file decompression and archive extraction were not performed."
         ];
