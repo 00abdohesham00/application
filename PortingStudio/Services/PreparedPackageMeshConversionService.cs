@@ -143,7 +143,7 @@ public sealed class PreparedPackageMeshConversionService
                 string stagedMesh = SafePath(stagingOutput, meshRelative);
                 var info = new FileInfo(stagedMesh);
                 using var stream = new FileStream(stagedMesh, FileMode.Open, FileAccess.Read, FileShare.Read);
-                string sha256 = Convert.ToHexString(SHA256.HashData(stream));
+                string sha256 = System.Convert.ToHexString(SHA256.HashData(stream));
                 reportFiles.Add(new PreparedPackageMeshConversionReportFile(
                     item.OutputRelativePath, info.Length, sha256, item.Submeshes,
                     item.Vertices, item.Triangles, item.Indices));
