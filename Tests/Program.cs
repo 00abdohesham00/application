@@ -385,6 +385,15 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(24, 4), 2);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(112, 4), 0x00200000);
     File.WriteAllBytes(Path.Combine(project, "Textures", "volume.dds"), volumeDdsFixture);
+    string multiFrameTiffPath = Path.Combine(project, "Textures", "multi-frame.tif");
+    var multiFrameTiff = new TiffBitmapEncoder();
+    byte[] tiffPixelA = [255, 0, 0, 255];
+    byte[] tiffPixelB = [0, 255, 0, 255];
+    multiFrameTiff.Frames.Add(BitmapFrame.Create(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, tiffPixelA, 4)));
+    multiFrameTiff.Frames.Add(BitmapFrame.Create(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, tiffPixelB, 4)));
+    using (var tiffStream = File.Create(multiFrameTiffPath))
+        multiFrameTiff.Save(tiffStream);
+
     string truncatedDdsPath = Path.Combine(project, "Textures", "truncated.dds");
     File.WriteAllBytes(truncatedDdsPath, ddsFixture[..130]);
     byte[] mipDdsFixture = new byte[152];
@@ -419,6 +428,10 @@ try
         consoleReport.Issues.Any(issue =>
             issue.Asset == "Models/topology-nonplanar-polygon.obj" &&
             issue.Category == "Untriangulable OBJ polygons"));
+    Check("Compatibility analyzer explicitly flags multi-frame TIFF instead of selecting frame zero",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/multi-frame.tif" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("Multi-frame raster images", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects DXT1 DDS dimensions and compressed mip payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
             a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
@@ -1129,6 +1142,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             a.StructuralStatus == "Invalid or unsupported") &&
         tgaReport.Assets.Any(a => a.Asset == "Textures/invalid-descriptor.tga" &&
             a.StructuralStatus == "Invalid or unsupported"));
+
+    var multiFrameTiffConversion = await converter.ConvertBatchAsync([multiFrameTiffPath],
+        Path.Combine(temp, "MultiFrameTiff"), project, "PNG");
+    Check("Texture conversion rejects multi-frame TIFF rather than silently discarding frames",
+        multiFrameTiffConversion.Count == 1 && !multiFrameTiffConversion[0].Success &&
+        multiFrameTiffConversion[0].Message.Contains("Multi-frame raster", StringComparison.OrdinalIgnoreCase));
 
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     byte[] unsupportedDdsFixture = (byte[])ddsFixture.Clone();
