@@ -10,7 +10,6 @@ namespace PortingStudio.Services;
 /// </summary>
 public static class Xbox360TextureTiling
 {
-    private const int MacroTileBlocks = 32;
     private const int MaximumDimensionInBlocks = 8_192;
     private const long MaximumBufferBytes = 512L * 1024 * 1024;
 
@@ -51,8 +50,8 @@ public static class Xbox360TextureTiling
 
     /// <summary>
     /// Untiles a 2D surface from Xenos block order into tightly packed linear
-    /// block order. The input must contain the full 32x32-block padded storage
-    /// extent. Only the requested logical width and height are copied out.
+    /// block order. The input must contain the full format-specific padded
+    /// storage extent (128, 64 or 32 blocks per axis). Only logical blocks are copied.
     /// </summary>
     public static byte[] Untile2D(
         ReadOnlySpan<byte> tiledData,
