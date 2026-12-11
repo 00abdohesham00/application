@@ -315,3 +315,5 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/Xbox360TextureSurfaceConverter.cs` — reject undefined endian descriptor values before untile work and propagate cancellation into endian conversion.
 - Modified `Tests/Program.cs` — test endian-stage cancellation and early rejection of invalid descriptor modes.
 - Modified `README.md` and `RESEARCH-NOTES-A-D.md` — document cancellation and descriptor validation.
+
+- Modified `Tests/Program.cs` — expand multi-macro-tile address bijection/bounds checks across all supported 1/2/4/8/16-byte block sizes.
