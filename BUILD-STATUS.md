@@ -1,4 +1,4 @@
-# Build and test status — 10 December 2026
+# Build and test status — 11 December 2026
 
 ## Latest verified Windows CI — 11 December 2026
 
