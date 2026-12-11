@@ -100,3 +100,5 @@ D/reporting follow-up: the previous Windows regression run built both projects c
 B follow-up: a 24-bit bottom-right-origin TGA fixture now checks the decoded pixel order, complementing the existing 32-bit alpha and grayscale fixtures. Source assertion count is 111; execution is pending.
 
 Latest verification: Windows .NET 10 CI passed application and regression-runner Release builds with 0 warnings and 0 errors, then reported 107 passed / 0 failed. The source has 111 Check call sites; 107 were exercised by this run's configured path. The portable asset-path fix resolved the previous TGA report lookup failures.
+
+A follow-up: the concave OBJ regression now runs in both original and reversed face order and verifies that each emitted triangle preserves the corresponding winding direction. Source assertion count is 112; the next Windows CI run is pending.
