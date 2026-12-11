@@ -396,6 +396,13 @@ public sealed class TextureConversionService
             throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
         if (fourCc == 0x30315844) // DX10
             throw new NotSupportedException("DDS DX10 headers require a dedicated DXGI decoder.");
+        if (fourCc == 0x584F4258) // XBOX
+        {
+            if (data.Length < ddsHeaderBytes + 36)
+                throw new InvalidDataException("Xbox DDS extension header is truncated.");
+            throw new NotSupportedException(
+                "Xbox-specific DDS header detected. Its Xenos tile mode, base alignment and swizzled payload require an Xbox 360-aware untile decoder; this converter will not treat it as linear DXT data.");
+        }
         if ((caps2 & (ddsCaps2CubeMapAndFaces | ddsCaps2Volume)) != 0 ||
             (flags & ddsdDepth) != 0 || depth > 1)
             throw new NotSupportedException("DDS cubemaps and volume textures are not supported by the current 2D decoder.");
