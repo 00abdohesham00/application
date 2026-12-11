@@ -841,7 +841,7 @@ Check("Mesh quality processes a larger 10,000-vertex OBJ fixture",
 
 string oversizedQualityLineObj = Path.Combine(project, "Models", "quality-oversized-line.obj");
 File.WriteAllText(oversizedQualityLineObj,
-    "v 0 0 0\\n" + new string('x', 1_000_001) + "\\nv 1 0 0\\n");
+    "v 0 0 0\n" + new string('x', 1_000_001) + "\nv 1 0 0\n");
 bool oversizedQualityLineRejected = false;
 try { new MeshQualityAnalyzer().Analyze(oversizedQualityLineObj); }
 catch (InvalidDataException ex)
