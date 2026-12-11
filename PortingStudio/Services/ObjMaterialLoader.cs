@@ -220,8 +220,17 @@ public sealed class ObjMaterialLoader
                     if (current == null)
                         break;
 
-                    string? textureName =
-                        ExtractTextureFilename(value);
+                    string? textureName;
+                    try
+                    {
+                        textureName = ExtractTextureFilename(value);
+                    }
+                    catch (FormatException)
+                    {
+                        // A malformed quoted map declaration should not discard
+                        // other valid materials in the same library.
+                        break;
+                    }
 
                     if (string.IsNullOrWhiteSpace(textureName))
                         break;
@@ -425,6 +434,9 @@ public sealed class ObjMaterialLoader
 
             current.Append(character);
         }
+
+        if (insideQuotes)
+            throw new FormatException("Material texture map contains an unterminated quoted filename.");
 
         if (current.Length > 0)
             tokens.Add(current.ToString());
