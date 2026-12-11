@@ -7,7 +7,8 @@ public sealed record MaterialTextureBindingPlan(
     string Slot,
     string RelativePath,
     bool Exists,
-    string? ResolvedPath);
+    string? ResolvedPath,
+    IReadOnlyDictionary<string, string>? MapOptions = null);
 
 public sealed record MaterialShaderTranslationItem(
     string MaterialName,
@@ -88,7 +89,10 @@ public sealed class MaterialShaderTranslationPlanner
                 }
 
                 bindings.Add(new MaterialTextureBindingPlan(
-                    texture.Property, slot, texture.RelativePath, texture.Exists, texture.ResolvedPath));
+                    texture.Property, slot, texture.RelativePath, texture.Exists, texture.ResolvedPath,
+                    texture.MapOptions));
+                if (texture.MapOptions is { Count: > 0 })
+                    review.Add($"Texture '{texture.RelativePath}' has preserved MTL map options that still need target UV/sampler translation.");
                 if (!texture.Exists)
                     review.Add($"Texture '{texture.RelativePath}' is missing or unresolved.");
             }
@@ -167,7 +171,7 @@ public sealed class MaterialShaderTranslationPlanner
             [
                 "This is a per-material planning document, not Xbox 360 shader bytecode or a compiled material resource.",
                 "Estimated texture sampler and stage counts are simple source-feature counts, not verified hardware limits or compiler allocation.",
-                "Alpha sorting, blend/depth state, texture filtering, UV transforms, color spaces, lighting and normal-map conventions require target-renderer validation.",
+                "Alpha sorting, blend/depth state, texture filtering, UV transforms, color spaces, lighting and normal-map conventions require target-renderer validation; parsed MTL map options are retained but not applied to target sampler state.",
                 "PBR, refraction, transmission, halo effects, displacement and unsupported MTL properties need manual visual approximation."
             ]);
 
