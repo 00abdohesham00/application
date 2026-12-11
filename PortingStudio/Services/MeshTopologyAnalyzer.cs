@@ -195,11 +195,18 @@ public sealed class MeshTopologyAnalyzer
                 {
                     string[] corners = parts.Skip(1).ToArray();
                     if (!ObjPreparationService.TryTriangulateFace(
-                            corners, vertexPositions, out faceTriangles, out _))
+                            corners, vertexPositions, out List<(int A, int B, int C)> localTriangles, out _))
                     {
                         invalidPolygonCount++;
                         continue;
                     }
+
+                    // The shared triangulator returns indices into this face's corner
+                    // list. Convert those corner ordinals to the OBJ's resolved vertex
+                    // indices before topology metrics use the triangles.
+                    faceTriangles = localTriangles
+                        .Select(t => (indices[t.A], indices[t.B], indices[t.C]))
+                        .ToList();
                 }
 
                 if (triangles.Count + faceTriangles.Count > MaximumFaces)
