@@ -44,7 +44,7 @@ References:
 - DDXConv Xbox 360 DDX research (Fallout-specific worked example; not a universal game format): https://github.com/slfx77/bethesda-multitool/blob/main/docs/Xbox_360_DDX_Format.md
 - Example of format-specific Xenos endian and tiled-surface handling: https://github.com/hearhellacopters/tex_codec
 
-Implementation boundary: current DDS work is metadata inspection and payload-size estimation. It is not yet a decoder, Xenos unswizzler/reswizzler, mip-tail builder, or native Xbox texture writer. Before adding those stages, define a typed resource descriptor for format, element/block size, dimensions, pitch, tile mode, endian mode, array/depth, mip levels and packed-mip state; reject unknown combinations rather than guessing.
+Implementation boundary: current DDS work includes bounded CPU top-mip decoding for conventional linear DXGI RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 UNORM/SNORM single-surface 2D textures, plus metadata inspection and payload-size estimation for additional recognized formats. It is not a Xenos unswizzler/reswizzler, mip-tail builder, tiled-layout decoder, or native Xbox texture writer. Before adding those stages, define a typed resource descriptor for format, element/block size, dimensions, pitch, tile mode, endian mode, array/depth, mip levels and packed-mip state; reject unknown combinations rather than guessing.
 
 ## A — Model and geometry research
 
