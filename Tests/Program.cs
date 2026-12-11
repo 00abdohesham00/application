@@ -484,6 +484,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             .All(corner => corner.Count(ch => ch == '/') == 2) &&
         concaveText.Contains("vt 0.5 0.5") && concaveText.Contains("vn 0 0 1"));
 
+    string reversedConcaveObj = Path.Combine(project, "Models", "concave-reversed.obj");
+    File.WriteAllText(reversedConcaveObj,
+        "o ConcaveReversed\nv 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\n" +
+        "vt 0 0\nvt 1 0\nvt 1 1\nvt 0.5 0.5\nvt 0 1\nvn 0 0 1\n" +
+        "f 5/5/1 4/4/1 3/3/1 2/2/1 1/1/1\n");
+    ObjPreparationResult reversedConcavePrep = await new ObjPreparationService().PrepareAsync(
+        reversedConcaveObj, project, Path.Combine(temp, "PreparedConcaveReversed"));
+    var reversedPositions = new Dictionary<int, (double X, double Y)>
+    {
+        [1] = (0, 0), [2] = (2, 0), [3] = (2, 2), [4] = (1, 1), [5] = (0, 2)
+    };
+    double[] reversedTriangleSigns = File.ReadLines(reversedConcavePrep.Output)
+        .Where(line => line.StartsWith("f ", StringComparison.Ordinal))
+        .Select(line =>
+        {
+            int[] indices = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1)
+                .Select(corner => int.Parse(corner.Split('/')[0])).ToArray();
+            var a = reversedPositions[indices[0]];
+            var b = reversedPositions[indices[1]];
+            var d = reversedPositions[indices[2]];
+            return (b.X - a.X) * (d.Y - a.Y) - (b.Y - a.Y) * (d.X - a.X);
+        }).ToArray();
+    Check("OBJ ear clipping preserves reversed polygon winding",
+        reversedConcavePrep.Success && reversedConcavePrep.TrianglesWritten == 3 &&
+        reversedTriangleSigns.Length == 3 && reversedTriangleSigns.All(sign => sign < 0));
+
     string crossedObj = Path.Combine(project, "Models", "crossed.obj");
     File.WriteAllText(crossedObj,
         "o Crossed\nv 0 0 0\nv 2 2 0\nv 0 2 0\nv 2 0 0\nf 1 2 3 4\n");
