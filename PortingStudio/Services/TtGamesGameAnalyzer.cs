@@ -38,6 +38,14 @@ public sealed record TtGamesDatArchiveCandidate(
     string StructuralAssessment = "Not inspected.",
     string PrefixSha256 = "");
 
+public sealed record Ps4MetadataCorrelation(
+    string PackageFile,
+    string MetadataFile,
+    string PackageContentId,
+    string? MetadataContentId,
+    bool? ContentIdMatches,
+    string Assessment);
+
 public sealed record TtGamesGameAnalysisReport(
     string RootPath,
     int FilesScanned,
@@ -306,9 +314,34 @@ public sealed class TtGamesGameAnalyzer
             }
         }
 
+        var metadataCorrelations = new List<Ps4MetadataCorrelation>();
+        foreach (Ps4PkgHeaderReport pkg in pkgReports)
+        {
+            string? packageDirectory = Path.GetDirectoryName(pkg.SourcePath);
+            foreach (Ps4SfoReport sfo in sfoReports.Where(item =>
+                         string.Equals(Path.GetDirectoryName(item.SourcePath), packageDirectory,
+                             StringComparison.OrdinalIgnoreCase)))
+            {
+                string? metadataContentId = sfo.GetValue("CONTENT_ID");
+                bool? matches = string.IsNullOrWhiteSpace(metadataContentId)
+                    ? null
+                    : string.Equals(pkg.ContentId, metadataContentId, StringComparison.OrdinalIgnoreCase);
+                string assessment = matches switch
+                {
+                    true => "SFO CONTENT_ID matches the adjacent PKG public-header content ID.",
+                    false => "SFO CONTENT_ID does not match the adjacent PKG public-header content ID.",
+                    _ => "Adjacent SFO does not expose CONTENT_ID; direct identity comparison is unavailable."
+                };
+                metadataCorrelations.Add(new Ps4MetadataCorrelation(
+                    Path.GetRelativePath(root, pkg.SourcePath).Replace('\\', '/'),
+                    Path.GetRelativePath(root, sfo.SourcePath).Replace('\\', '/'),
+                    pkg.ContentId, metadataContentId, matches, assessment));
+            }
+        }
+
         return new TtGamesGameAnalysisReport(
             root, files, totalBytes, recognized, unknown.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
-            warnings, KnownProfiles, datCandidates, pkgReports, sfoReports);
+            warnings, KnownProfiles, datCandidates, pkgReports, sfoReports, metadataCorrelations);
     }
 
     public static TtGamesPortingAssessment AssessPorting(string sourceProfileId, string targetProfileId)
@@ -392,6 +425,9 @@ public sealed class TtGamesGameAnalyzer
                 text.AppendLine($"    {entry.Key} ({entry.Type}): {entry.Value}");
             foreach (string warning in sfo.Warnings) text.AppendLine($"    WARNING: {warning}");
         }
+        text.AppendLine($"Adjacent PKG/SFO metadata comparisons: {report.Ps4MetadataCorrelations?.Count ?? 0:N0}");
+        foreach (Ps4MetadataCorrelation correlation in report.Ps4MetadataCorrelations ?? Array.Empty<Ps4MetadataCorrelation>())
+            text.AppendLine($"  {correlation.PackageFile} ↔ {correlation.MetadataFile}: {correlation.Assessment}");
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
             text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], prefix SHA-256 (first up to 64 KiB): {dat.PrefixSha256}, HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
