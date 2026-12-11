@@ -714,20 +714,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Directory.CreateDirectory(mtlParserModels);
     Directory.CreateDirectory(mtlParserTextures);
 
-    string quotedTexture = Path.Combine(mtlParserTextures, "quoted texture.ppm");
+    string quotedTexture = Path.Combine(mtlParserTextures, "quoted # texture.ppm");
     string unquotedTexture = Path.Combine(mtlParserTextures, "unquoted texture.ppm");
-    File.WriteAllText(quotedTexture, "quoted texture fixture");
+    File.WriteAllText(quotedTexture, "quoted hash texture fixture");
     File.WriteAllText(unquotedTexture, "unquoted texture fixture");
 
-    string parserMtl = Path.Combine(mtlParserModels, "parser.mtl");
+    string parserMtl = Path.Combine(mtlParserModels, "parser material #1.mtl");
     File.WriteAllText(parserMtl,
         "newmtl ParserTest\n" +
-        "map_Kd -clamp on -bm 0.2 \"../Textures/quoted texture.ppm\"\n" +
+        "map_Kd -clamp on -bm 0.2 \"../Textures/quoted # texture.ppm\" # trailing comment\n" +
         "map_Ks -clamp on ../Textures/unquoted texture.ppm\n");
 
     string parserObj = Path.Combine(mtlParserModels, "parser.obj");
     File.WriteAllText(parserObj,
-        "mtllib parser.mtl\n" +
+        "mtllib \"parser material #1.mtl\" # quoted material library with hash\n" +
         "v 0 0 0\n" +
         "v 1 0 0\n" +
         "v 0 1 0\n" +
@@ -737,20 +737,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     ObjPreparationResult parserPrep = await new ObjPreparationService()
         .PrepareAsync(parserObj, mtlParserProject, parserOutput);
 
-    string copiedQuotedTexture = Path.Combine(parserOutput, "Textures", "quoted texture.ppm");
+    string copiedQuotedTexture = Path.Combine(parserOutput, "Textures", "quoted # texture.ppm");
     string copiedUnquotedTexture = Path.Combine(parserOutput, "Textures", "unquoted texture.ppm");
-    string copiedParserMtl = Path.Combine(parserOutput, "Models", "parser.mtl");
+    string copiedParserMtl = Path.Combine(parserOutput, "Models", "parser material #1.mtl");
 
-    Check("MTL map options and filenames with spaces",
+    Check("OBJ and MTL quoted dependency paths preserve spaces and hash characters",
         parserPrep.Success &&
         parserPrep.DependenciesCopied == 3 &&
         File.Exists(copiedParserMtl) &&
         File.Exists(copiedQuotedTexture) &&
         File.Exists(copiedUnquotedTexture));
 
-    Check("MTL spaced texture contents preserved",
+    Check("OBJ dependency parser strips only comments outside quoted paths",
         File.Exists(copiedQuotedTexture) &&
-        File.ReadAllText(copiedQuotedTexture) == "quoted texture fixture" &&
+        File.ReadAllText(copiedQuotedTexture) == "quoted hash texture fixture" &&
         File.Exists(copiedUnquotedTexture) &&
         File.ReadAllText(copiedUnquotedTexture) == "unquoted texture fixture");
     string invalidPrepared = Path.Combine(temp, "PreparedInvalid");
