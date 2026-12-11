@@ -75,6 +75,17 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(54, 2), 56);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(58, 2), 64);
     File.WriteAllBytes(elfPath, elfFixture);
+    string elf32BigEndianPath = Path.Combine(project, "game32-big-endian.elf");
+    byte[] elf32BigEndian = new byte[52];
+    elf32BigEndian[0] = 0x7F; elf32BigEndian[1] = (byte)'E'; elf32BigEndian[2] = (byte)'L'; elf32BigEndian[3] = (byte)'F';
+    elf32BigEndian[4] = 1; elf32BigEndian[5] = 2; elf32BigEndian[6] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(16, 2), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(18, 2), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(elf32BigEndian.AsSpan(20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(40, 2), 52);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(42, 2), 32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(46, 2), 40);
+    File.WriteAllBytes(elf32BigEndianPath, elf32BigEndian);
     string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
     byte[] invalidElfFixture = (byte[])elfFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
@@ -259,6 +270,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-program-table.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("program-header table extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer supports ELF32 big-endian header layouts",
+        consoleReport.Assets.Any(a => a.Asset == "game32-big-endian.elf" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("ELF32 big-endian", StringComparison.OrdinalIgnoreCase))));
 
     string topologyInvalidFaceObj = Path.Combine(project, "Models", "topology-invalid-faces.obj");
     File.WriteAllText(topologyInvalidFaceObj,
