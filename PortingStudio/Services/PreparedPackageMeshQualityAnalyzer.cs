@@ -24,7 +24,8 @@ public sealed record MeshSubmeshQuality(
     int ReferencedVertices = 0,
     int UnreferencedVertices = 0,
     int VertexCacheMisses = 0,
-    double EstimatedFifo16Acmr = 0);
+    double EstimatedFifo16Acmr = 0,
+    int ConnectedComponents = 0);
 
 public sealed record MeshFileQuality(
     string SourceRelativePath,
@@ -129,6 +130,8 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 warnings.Add("One or more submeshes do not contain tangent frames.");
             if (submeshDetails.Any(value => value.UnreferencedVertices > 0))
                 warnings.Add("One or more submeshes contain vertices not referenced by any triangle index.");
+            if (submeshDetails.Any(value => value.ConnectedComponents > 1))
+                warnings.Add("One or more submeshes contain disconnected geometry islands; review whether separate components are intentional.");
             if (submeshDetails.Any(value => value.EstimatedFifo16Acmr > 1.5))
                 warnings.Add("One or more submeshes have high estimated FIFO-16 vertex-cache misses per triangle; index reordering may improve reuse.");
 
@@ -213,11 +216,36 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         double areaCrossThreshold = Math.Max(1e-24, diagonalSquared * diagonalSquared * 1e-20);
         int degenerate = 0, repeated = 0, opposite = 0;
         var referencedVertices = new HashSet<ushort>();
+        int[] componentParents = Enumerable.Range(0, submesh.Vertices.Count).ToArray();
+        byte[] componentRanks = new byte[submesh.Vertices.Count];
         var fifoCache = new Queue<ushort>();
         var fifoCacheSet = new HashSet<ushort>();
         int cacheMisses = 0;
         const int simulatedCacheSize = 16;
         IReadOnlyList<IndexedMeshTangent>? tangents = submesh.Tangents;
+
+        int FindComponent(int vertex)
+        {
+            while (componentParents[vertex] != vertex)
+            {
+                componentParents[vertex] = componentParents[componentParents[vertex]];
+                vertex = componentParents[vertex];
+            }
+            return vertex;
+        }
+
+        void JoinComponents(int left, int right)
+        {
+            int leftRoot = FindComponent(left);
+            int rightRoot = FindComponent(right);
+            if (leftRoot == rightRoot)
+                return;
+            if (componentRanks[leftRoot] < componentRanks[rightRoot])
+                (leftRoot, rightRoot) = (rightRoot, leftRoot);
+            componentParents[rightRoot] = leftRoot;
+            if (componentRanks[leftRoot] == componentRanks[rightRoot])
+                componentRanks[leftRoot]++;
+        }
 
         void TrackVertex(ushort index)
         {
@@ -240,6 +268,8 @@ public sealed class PreparedPackageMeshQualityAnalyzer
             TrackVertex(ia);
             TrackVertex(ib);
             TrackVertex(ic);
+            JoinComponents(ia, ib);
+            JoinComponents(ib, ic);
 
             if (ia == ib || ib == ic || ia == ic)
             {
@@ -268,6 +298,11 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 opposite++;
         }
 
+        int connectedComponents = referencedVertices
+            .Select(FindComponent)
+            .Distinct()
+            .Count();
+
         return new MeshSubmeshQuality(
             submesh.MaterialName, submesh.Vertices.Count, submesh.Indices.Count / 3,
             degenerate, repeated, opposite, outsideUv,
@@ -277,6 +312,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
             referencedVertices.Count,
             submesh.Vertices.Count - referencedVertices.Count,
             cacheMisses,
-            submesh.Indices.Count == 0 ? 0 : (double)cacheMisses / (submesh.Indices.Count / 3));
+            submesh.Indices.Count == 0 ? 0 : (double)cacheMisses / (submesh.Indices.Count / 3),
+            connectedComponents);
     }
 }
