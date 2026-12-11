@@ -868,6 +868,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         translatedPolygonTopology.InvalidPolygonCount == 0 &&
         translatedPolygonTopology.DegenerateTriangleCount == 0);
 
+    string topologyTinyPolygonObj = Path.Combine(project, "Models", "topology-tiny-scale.obj");
+    File.WriteAllText(topologyTinyPolygonObj,
+        "v 0 0 0\nv 0.000000000001 0 0\nv 0 0.000000000001 0\nf 1 2 3\n");
+    MeshTopologyResult tinyPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyTinyPolygonObj);
+    Check("Topology preserves valid triangles at very small model scales",
+        tinyPolygonTopology.TriangleCount == 1 &&
+        tinyPolygonTopology.ZeroLengthEdgeCount == 0 &&
+        tinyPolygonTopology.DegenerateTriangleCount == 0);
+
     string topologyCollinearPolygonObj = Path.Combine(project, "Models", "topology-collinear-polygon.obj");
     File.WriteAllText(topologyCollinearPolygonObj,
         "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n");
