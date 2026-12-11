@@ -84,6 +84,17 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(28, 4), 4);
     "TITLE\0"u8.CopyTo(invalidDataSfo.AsSpan(36, 6));
     File.WriteAllBytes(invalidDataSfoPath, invalidDataSfo);
+    string unsupportedFormatSfoPath = Path.Combine(project, "unsupported-format.sfo");
+    byte[] unsupportedFormatSfo = (byte[])invalidDataSfo.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(unsupportedFormatSfo.AsSpan(24, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(unsupportedFormatSfo.AsSpan(28, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(unsupportedFormatSfo.AsSpan(22, 2), 0x7777);
+    File.WriteAllBytes(unsupportedFormatSfoPath, unsupportedFormatSfo);
+    string invalidIntegerSfoPath = Path.Combine(project, "invalid-integer.sfo");
+    byte[] invalidIntegerSfo = (byte[])unsupportedFormatSfo.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidIntegerSfo.AsSpan(22, 2), 0x0404);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidIntegerSfo.AsSpan(24, 4), 2);
+    File.WriteAllBytes(invalidIntegerSfoPath, invalidIntegerSfo);
 
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
@@ -106,6 +117,14 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-data-length.sfo" &&
             a.StructuralStatus == "Invalid" &&
             a.Notes.Any(n => n.Contains("invalid data length", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects unsupported PARAM.SFO data formats",
+        consoleReport.Assets.Any(a => a.Asset == "unsupported-format.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("unsupported data format", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects non-four-byte PARAM.SFO integer values",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-integer.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("32-bit integer data length", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer labels PS4 PKG by extension without claiming extraction",
         consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
             a.StructuralStatus == "Identified by extension only" &&
