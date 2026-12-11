@@ -148,7 +148,7 @@ public sealed class MtlMaterialConversionService
     private static bool IsEscaped(string value, int index)
     {
         int backslashes = 0;
-        for (int i = index - 1; i >= 0 && value[i] == '\\\\'; i--)
+        for (int i = index - 1; i >= 0 && value[i] == '\\'; i--)
             backslashes++;
         return (backslashes & 1) != 0;
     }
