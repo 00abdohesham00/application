@@ -27,7 +27,7 @@ public sealed class PreparedPackageAssetBudgetService
     private const int MaximumTextureFiles = 4_096;
     private static readonly HashSet<string> RasterExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff", ".tga", ".webp"
+        ".tif", ".tiff", ".tga", ".webp"
     };
 
     public PreparedPackageAssetBudgetResult CreateAndWrite(
@@ -60,7 +60,7 @@ public sealed class PreparedPackageAssetBudgetService
         var inputs = new List<Xbox360TextureBudgetInput>();
         var skipped = new List<string>();
         var ddsInspector = new DdsTextureInspector();
-        var ppmInspector = new PpmTextureInspector();
+        var ppmInspector = new PpmTextureInspector();\n        var rasterInspector = new RasterTextureHeaderInspector();
 
         foreach (string path in candidates)
         {
@@ -85,6 +85,14 @@ public sealed class PreparedPackageAssetBudgetService
                 else if (extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase))
                 {
                     var texture = ppmInspector.Inspect(path);
+                    inputs.Add(new Xbox360TextureBudgetInput(relative, texture.Width, texture.Height));
+                }
+                else if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
+                         extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase) ||
+                         extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                         extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+                {
+                    RasterTextureHeader texture = rasterInspector.Inspect(path);
                     inputs.Add(new Xbox360TextureBudgetInput(relative, texture.Width, texture.Height));
                 }
                 else
@@ -118,7 +126,7 @@ public sealed class PreparedPackageAssetBudgetService
             budget,
             skipped,
             [
-                "Only DDS and PPM textures are currently measured; other common raster formats are listed as skipped.",
+                "DDS, PPM, PNG, BMP, and JPEG dimensions are measured; TIFF, TGA, WebP, and other formats are listed as skipped.",
                 "DDS arrays, cube maps, and 3D textures are listed as skipped rather than flattened into an inaccurate 2D estimate.",
                 "Texture memory is estimated as uncompressed RGBA8 mip payload, not source-format or native Xenos allocation.",
                 budget.Limitation,
