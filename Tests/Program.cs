@@ -329,6 +329,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tgaResult.Count == 1 && tgaResult[0].Success && tgaResult[0].Width == 2 &&
         tgaPixels[2] == 255 && tgaPixels[3] == 0 && tgaPixels[1 + 4] == 255 && tgaPixels[7] == 255);
 
+    string grayTga = Path.Combine(project, "Textures", "gray.tga");
+    byte[] grayTgaBytes = new byte[19];
+    grayTgaBytes[2] = 3; grayTgaBytes[12] = 1; grayTgaBytes[14] = 1;
+    grayTgaBytes[16] = 8; grayTgaBytes[17] = 0x20; grayTgaBytes[18] = 128;
+    File.WriteAllBytes(grayTga, grayTgaBytes);
+    var grayTgaResult = await converter.ConvertBatchAsync([grayTga],
+        Path.Combine(temp, "GrayTgaDecoded"), project, "PNG");
+    byte[] grayPixels = new byte[4];
+    using (var grayStream = File.OpenRead(grayTgaResult[0].Output))
+    {
+        BitmapDecoder grayDecoder = BitmapDecoder.Create(grayStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var grayFrame = new FormatConvertedBitmap(grayDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        grayFrame.CopyPixels(grayPixels, 4, 0);
+    }
+    Check("Texture conversion decodes 8-bit grayscale TGA",
+        grayTgaResult[0].Success && grayPixels[0] == 128 && grayPixels[1] == 128 &&
+        grayPixels[2] == 128 && grayPixels[3] == 255);
+
+    string rleTga = Path.Combine(project, "Textures", "rle.tga");
+    byte[] rleTgaBytes = new byte[18];
+    rleTgaBytes[2] = 10; rleTgaBytes[12] = 1; rleTgaBytes[14] = 1; rleTgaBytes[16] = 24;
+    File.WriteAllBytes(rleTga, rleTgaBytes);
+    var rleTgaResult = await converter.ConvertBatchAsync([rleTga],
+        Path.Combine(temp, "RleTgaRejected"), project, "PNG");
+    Check("Texture conversion explicitly rejects compressed RLE TGA",
+        !rleTgaResult[0].Success && rleTgaResult[0].Message.Contains("RLE TGA", StringComparison.OrdinalIgnoreCase));
+
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     File.WriteAllBytes(unsupportedDds, [0x44, 0x44, 0x53, 0x20]);
     var unsupportedDdsResult = await converter.ConvertBatchAsync([unsupportedDds], Path.Combine(temp, "UnsupportedDds"), project, "PNG");
