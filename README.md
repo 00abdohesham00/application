@@ -174,3 +174,10 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - **E:** Added `RecommendIndexElementBits` to select a conventional 16-bit or 32-bit index width from the highest referenced vertex index. The helper rejects indices outside the vertex array and explicitly does not claim to encode a hardware-specific buffer.
 - **G:** Added boundary regressions for vertex index 65,535 (16-bit), 65,536 (32-bit), and an out-of-range index. Static regression inventory: **243 `Check(...)` call sites**, not executed pass count.
 - The Windows CI run for the preceding revision built the WPF application but failed compiling the regression runner due to over-escaped C# fixture text. That fixture has been corrected; the new revision's CI run is queued/in progress. No regression pass result is claimed yet.
+
+
+## Latest geometry and regression-runner continuation
+
+- **A:** Mesh repair now uses the existing conservative ear-clipping triangulator for concave polygons instead of an unconditional triangle fan. Faces that cannot be safely triangulated are preserved as review comments rather than silently emitted as potentially incorrect triangles.
+- **G:** Added a concave six-corner polygon regression checking the expected four triangles and zero degenerate triangles. The regression source currently contains **243 `Check(...)` call sites**; this is not an executed pass count.
+- The latest completed CI attempt built the WPF application, then exposed four regression-runner compile errors: one nullable-boolean assertion and a duplicated multi-frame TIFF fixture. Both source issues have been corrected. Newer CI attempts were cancelled while later commits superseded them; a clean run for the current branch head is still needed.
