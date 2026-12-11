@@ -3340,6 +3340,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 planning estimator flags profile thresholds without claiming certification",
         budgetReport.Warnings.Count >= 3 &&
         budgetReport.Limitation.Contains("not official Xbox 360 limits", StringComparison.OrdinalIgnoreCase));
+    Check("Xbox 360 planning estimator exposes per-texture and per-mip memory breakdown",
+        budgetReport.TextureBreakdown is { Count: 1 } textureBreakdown &&
+        textureBreakdown[0].Name == "oversized-atlas" &&
+        textureBreakdown[0].EstimatedRgbaBytes == budgetReport.EstimatedTextureRgbaBytes &&
+        textureBreakdown[0].MipBytes.SequenceEqual(new long[]
+        {
+            4096L * 4096 * 4,
+            2048L * 2048 * 4
+        }) &&
+        textureBreakdown[0].ExceedsDimensionThreshold);
+
+    bool invalidBudgetProfileRejected = false;
+    try
+    {
+        new Xbox360AssetBudgetEstimator().Estimate(
+            new CompatibilityProfile { RecommendedTextureMemoryBudgetBytes = 0 },
+            0, 0, Array.Empty<Xbox360TextureBudgetInput>());
+    }
+    catch (InvalidDataException) { invalidBudgetProfileRejected = true; }
+    Check("Xbox 360 planning estimator rejects invalid profile thresholds", invalidBudgetProfileRejected);
 
     bool impossibleBudgetMipChainRejected = false;
     try
