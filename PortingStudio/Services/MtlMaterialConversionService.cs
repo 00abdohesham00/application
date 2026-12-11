@@ -15,10 +15,15 @@ public sealed class MtlMaterialConversionService
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "d", "Tr", "illum", "Pr", "Pm", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Ns", "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
-    public MaterialConversionResult Convert(string mtlPath, string outputJsonPath)
+    public MaterialConversionResult Convert(string mtlPath, string outputJsonPath) =>
+        Convert(mtlPath, outputJsonPath, Path.GetDirectoryName(Path.GetFullPath(mtlPath))!);
+
+    public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string assetRoot)
     {
         if (!File.Exists(mtlPath)) throw new FileNotFoundException("MTL file not found.", mtlPath);
+        if (string.IsNullOrWhiteSpace(assetRoot)) throw new ArgumentException("Asset root is required.", nameof(assetRoot));
         string source = Path.GetFullPath(mtlPath), output = Path.GetFullPath(outputJsonPath);
+        string normalizedAssetRoot = Path.GetFullPath(assetRoot);
         if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase)) throw new IOException("Material manifest cannot overwrite its MTL source.");
         if (File.Exists(output)) throw new IOException("Choose a new output file; existing files are not overwritten.");
         var materials = new List<MutableMaterial>(); MutableMaterial? current = null;
@@ -103,7 +108,7 @@ public sealed class MtlMaterialConversionService
                     if (key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || key.Equals("bump", StringComparison.OrdinalIgnoreCase) || key.Equals("norm", StringComparison.OrdinalIgnoreCase) || key.Equals("disp", StringComparison.OrdinalIgnoreCase) || key.Equals("decal", StringComparison.OrdinalIgnoreCase) || key.Equals("refl", StringComparison.OrdinalIgnoreCase))
                     {
                         string texture = parts[^1].Trim('"');
-                        string? resolved = TryResolveTexturePath(source, texture);
+                        string? resolved = TryResolveTexturePath(source, texture, normalizedAssetRoot);
                         bool exists = resolved != null && File.Exists(resolved);
                         current.Textures.Add(new(key, texture, exists, exists ? resolved : null));
                         if (resolved == null)
@@ -121,14 +126,13 @@ public sealed class MtlMaterialConversionService
         return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
     }
 
-    private static string? TryResolveTexturePath(string sourceMtlPath, string texturePath)
+    private static string? TryResolveTexturePath(string sourceMtlPath, string texturePath, string assetRoot)
     {
         if (string.IsNullOrWhiteSpace(texturePath))
             return null;
 
-        // Texture dependencies are intentionally confined to the directory
-        // containing the MTL file. Absolute paths and parent-directory
-        // traversal must not silently escape the project asset folder.
+        // Texture dependencies may use relative paths across project folders,
+        // but must remain inside the caller-supplied project asset root.
         string normalized = texturePath
             .Replace('/', Path.DirectorySeparatorChar)
             .Replace('\\', Path.DirectorySeparatorChar);
@@ -137,13 +141,13 @@ public sealed class MtlMaterialConversionService
 
         try
         {
-            string root = Path.GetFullPath(Path.GetDirectoryName(sourceMtlPath)!);
-            string candidate = Path.GetFullPath(Path.Combine(root, normalized));
-            string relative = Path.GetRelativePath(root, candidate);
+            string candidate = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(sourceMtlPath)!, normalized));
+            string relative = Path.GetRelativePath(assetRoot, candidate);
             StringComparison comparison = OperatingSystem.IsWindows()
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;
-            if (Path.IsPathRooted(relative) ||
+            if (Path.IsPathRooted(candidate) ||
+                Path.IsPathRooted(relative) ||
                 relative.Equals("..", comparison) ||
                 relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison) ||
                 relative.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison))
