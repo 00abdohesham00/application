@@ -921,8 +921,11 @@ public sealed class CompatibilityAnalyzer
         if (declaredFileSize < minimumHeaderSize || declaredFileSize != (ulong)stream.Length)
             throw new InvalidDataException("SELF declared file size does not match the actual file length.");
         if (headerSize < minimumHeaderSize || headerSize > stream.Length ||
-            signatureSize > headerSize)
-            throw new InvalidDataException("SELF header or signature metadata size is outside the file bounds.");
+            signatureSize > stream.Length - headerSize)
+            throw new InvalidDataException("SELF header or metadata region extends beyond the file.");
+        ulong segmentDataStart = checked((ulong)headerSize + signatureSize);
+        if (segmentDataStart > declaredFileSize)
+            throw new InvalidDataException("SELF segment data begins beyond the declared file size.");
         if (segmentCount == 0 || segmentCount > maximumSegments)
             throw new InvalidDataException("SELF segment count is zero or exceeds the 4,096-segment inspection limit.");
 
@@ -946,7 +949,7 @@ public sealed class CompatibilityAnalyzer
             ulong storedSize = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(16, 8));
 
             if (storedSize > 0 &&
-                (offset < headerSize || offset > declaredFileSize ||
+                (offset < segmentDataStart || offset > declaredFileSize ||
                  storedSize > declaredFileSize - offset))
                 throw new InvalidDataException($"SELF segment {index} has a stored payload range outside the declared file.");
 
@@ -958,7 +961,7 @@ public sealed class CompatibilityAnalyzer
 
         return
         [
-            $"PS4 SELF header: {headerSize} bytes; signature/metadata field: {signatureSize} bytes; declared file size: {declaredFileSize} bytes; content type: {contentType}; program type: 0x{programType:X2}.",
+            $"PS4 SELF header: {headerSize} bytes; metadata size: {signatureSize} bytes; declared file size: {declaredFileSize} bytes; content type: {contentType}; program type: 0x{programType:X2}.",
             $"Segments: {segmentCount}; encrypted: {encryptedSegments}; compressed: {compressedSegments}; signed: {signedSegments}; blocked: {blockedSegments}.",
             "SELF header, segment table and stored payload ranges were structurally checked. Cryptographic signatures, decryption keys, decompression and embedded ELF contents were not validated."
         ];
