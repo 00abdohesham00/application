@@ -802,6 +802,16 @@ try
     Check("Topology analysis counts malformed and out-of-range face references",
         topologyInvalidFaces.InvalidFaceCount == 2 &&
         topologyInvalidFaces.Issues.Any(issue => issue.Name == "Invalid face references" && issue.Count == 2));
+    string topologyRejectedPolygonObj = Path.Combine(project, "Models", "topology-rejected-polygon-isolated.obj");
+    File.WriteAllText(topologyRejectedPolygonObj,
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 1\nf 1 2 3 4\n");
+    MeshTopologyResult rejectedPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyRejectedPolygonObj);
+    Check("Topology does not count vertices from rejected polygons as referenced geometry",
+        rejectedPolygonTopology.InvalidPolygonCount == 1 &&
+        rejectedPolygonTopology.TriangleCount == 0 &&
+        rejectedPolygonTopology.IsolatedVertexCount == 4);
+
 
     var inspector = new ObjModelInspector();
     ObjInspectionReport geometry = inspector.Inspect(obj);
