@@ -3,11 +3,11 @@
 ## Latest verified Windows CI — 11 December 2026
 
 - Branch: `part-a-development`; `main` was not modified.
-- Verified code commit: `9937ed0a44fcdbe374b628574ca90f481c518e3f`.
+- Verified code commit: `629b848004f081d06281c4907744816c84623419`.
 - Windows .NET 10 WPF Release build: **passed**.
-- CI run: [48886977803](https://github.com/00abdohesham00/application/actions/runs/48886977803).
+- CI run: [48887915657](https://github.com/00abdohesham00/application/actions/runs/48886977803).
 - Custom regression suite: **397 passed, 0 failed**.
-- New verification includes PSMB v2 tangent/normal checks, PSMB v1 backward compatibility, package-to-PSMB end-to-end conversion and analysis, malformed PSMB header/trailing-data rejection, combined mesh-reflection/UV-flip tangent handedness, DDS mip/row-pitch bounds, package manifest extension/hash checks, read-only TT Games wrapper-signature triage, and semantic OBJ→MTL→texture dependency-graph closure including missing and escaping references.
+- New verification includes PSMB v2 tangent/normal checks, PSMB v1 backward compatibility, package-to-PSMB end-to-end conversion and analysis, malformed PSMB header/trailing-data rejection, combined mesh-reflection/UV-flip tangent handedness, DDS mip/row-pitch bounds, package manifest extension/hash checks, read-only TT Games wrapper-signature triage, semantic OBJ→MTL→texture dependency-graph closure including missing and escaping references, and package-builder rejection of source/output paths containing reparse-point parent directories.
 - Xenos 2D and 3D texture primitives pass address-bijection/bounds tests for 1/2/4/8/16-byte blocks, synthetic untile conversion, explicit endian modes, cancellation, invalid descriptors and truncated source allocations. The 3D tests cover the documented address periods and a basic synthetic volume round-trip.
 - This verified checkpoint includes the 32-block 2D pitch correction, 3D converter, expanded multi-macro-tile 3D round-trip fixture, and conservative 2048x2048x1024 block-coordinate safety cap.
 - Xenos 2D untile now follows the documented 32-block storage pitch alignment separately from the 128/64/32-block address periods, and validates actual interleaved source addresses rather than assuming a simple pitch × height allocation.
