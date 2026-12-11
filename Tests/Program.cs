@@ -2642,7 +2642,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         CompatibilityProfile.BuiltIns[0], 3, 100_001,
         new[] { new Xbox360TextureBudgetInput("oversized-atlas", 4096, 4096, 2) });
     Check("Xbox 360 planning estimator calculates mesh and RGBA mip memory",
-        budgetReport.EstimatedMeshBufferBytes == 3 * 32 + 100_001L * 6 &&
+        budgetReport.EstimatedMeshBufferBytes == 3 * 48 + 100_001L * 6 &&
         budgetReport.EstimatedTextureRgbaBytes == 4096L * 4096 * 4 + 2048L * 2048 * 4);
     Check("Xbox 360 planning estimator flags profile thresholds without claiming certification",
         budgetReport.Warnings.Count >= 3 &&
