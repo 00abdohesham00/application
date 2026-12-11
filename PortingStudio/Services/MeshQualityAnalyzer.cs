@@ -198,6 +198,7 @@ public sealed class MeshQualityAnalyzer
                 // polygon records, not geometric degeneracy of a triangle.
                 if (face.Length == 3)
                 {
+                    triangulatableFaces++;
                     triangles++;
                     Vector3 a = vertices[face[0]]!.Value;
                     Vector3 b = vertices[face[1]]!.Value;
