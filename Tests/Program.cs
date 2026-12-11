@@ -1945,7 +1945,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { excessiveModelCountBlocked = true; }
     Check("Prepared package builder enforces selected-model safety limit", excessiveModelCountBlocked && !Directory.Exists(Path.Combine(temp, "TooManyModelsPackage")));
     string secondObj = Path.Combine(project, "Models", "second.obj");
-    File.WriteAllText(secondObj, "mtllib tiny.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    File.WriteAllText(secondObj,
+        "mtllib tiny.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\n" +
+        "v 3 0 0\nv 4 0 0\nv 3 1 0\nf 1 2 3\nf 4 5 6\n");
     string sharedPackageOutput = Path.Combine(temp, "SharedDependencyPackage");
     PreparedAssetPackageResult sharedPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj, secondObj], project, sharedPackageOutput);
     Check("Prepared package builder deduplicates identical shared dependencies", sharedPackage.ModelsPrepared == 2 && sharedPackage.SharedDependenciesDeduplicated == 2 && sharedPackage.FilesWritten == 4);
@@ -1956,7 +1958,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package batch-converts every OBJ to validated PSMB intermediates",
         batchMeshConversion.ModelsDiscovered == 2 &&
         batchMeshConversion.ModelsConverted == 2 &&
-        batchMeshConversion.TotalTriangles == 3 &&
+        batchMeshConversion.TotalTriangles == 4 &&
         batchMeshConversion.Items.All(item => item.ReadBackValidated) &&
         batchMeshConversion.Items.All(item => File.Exists(Path.Combine(sharedPackageOutput,
             item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)))));
@@ -2020,9 +2022,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 detail.EstimatedFifo16Acmr >= 0 &&
                 Math.Abs(detail.EstimatedFifo16Acmr -
                     (double)detail.VertexCacheMisses / detail.Triangles) < 1e-9)));
-    Check("Prepared mesh quality analyzer counts connected geometry islands",
+    Check("Prepared mesh quality analyzer distinguishes disconnected geometry islands",
         meshQualityResult.Report.Files.All(file =>
-            file.SubmeshDetails.All(detail => detail.ConnectedComponents == 1)));
+            file.SourceRelativePath.EndsWith("second.obj", StringComparison.OrdinalIgnoreCase)
+                ? file.SubmeshDetails.All(detail => detail.ConnectedComponents == 2)
+                : file.SubmeshDetails.All(detail => detail.ConnectedComponents == 1)));
 
     PreparedPackageAssetBudgetResult preparedBudgetResult =
         new PreparedPackageAssetBudgetService().CreateAndWrite(
