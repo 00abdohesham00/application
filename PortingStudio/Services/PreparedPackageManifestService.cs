@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace PortingStudio.Services;
 
 public sealed record PreparedPackageFile(string RelativePath, long SizeBytes, string Sha256, string Extension);
-public sealed record PreparedPackageManifest(string Schema, string PackageName, DateTimeOffset CreatedUtc, string SourceProject, string ValidationProfile, string PackageStatus, long TotalBytes, int FileCount, IReadOnlyList<PreparedPackageFile> Files, IReadOnlyList<string> Limitations);
+public sealed record PreparedPackageManifest(string Schema, string PackageName, DateTimeOffset CreatedUtc, string SourceProject, string ValidationProfile, string PackageStatus, long TotalBytes, int FileCount, IReadOnlyList<PreparedPackageFile> Files, IReadOnlyList<string> Limitations);\npublic sealed record PreparedPackageVerificationResult(bool IsValid, int VerifiedFiles, int MissingFiles, int UnexpectedFiles, int ModifiedFiles, IReadOnlyList<string> Issues);
 
 /// <summary>Creates a reproducible inventory/checksum manifest for a prepared asset folder; it does not create an executable console build.</summary>
 public sealed class PreparedPackageManifestService
@@ -38,7 +38,78 @@ public sealed class PreparedPackageManifestService
         File.WriteAllText(output,JsonSerializer.Serialize(manifest,new JsonSerializerOptions{WriteIndented=true}));
         return manifest;
     }
-    private static bool PathsOverlap(string a, string b)
+
+    /// <summary>Verifies a prepared package against its inventory manifest without modifying files.</summary>
+    public PreparedPackageVerificationResult Verify(string preparedRoot, string manifestPath)
+    {
+        if (!Directory.Exists(preparedRoot)) throw new DirectoryNotFoundException(preparedRoot);
+        string root = Path.GetFullPath(preparedRoot);
+        string manifest = Path.GetFullPath(manifestPath);
+        if (!IsWithin(root, manifest)) throw new InvalidOperationException("Package manifest must be inside the prepared package folder.");
+        if (!File.Exists(manifest)) throw new FileNotFoundException("Package manifest was not found.", manifest);
+        if (HasReparsePoint(root)) throw new InvalidOperationException("Package verification does not follow symbolic links or reparse points.");
+        if ((File.GetAttributes(manifest) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException("Package manifest cannot be a symbolic link or reparse point.");
+
+        PreparedPackageManifest data;
+        try
+        {
+            data = JsonSerializer.Deserialize<PreparedPackageManifest>(File.ReadAllText(manifest))
+                ?? throw new InvalidDataException("Package manifest is empty.");
+        }
+        catch (JsonException ex) { throw new InvalidDataException("Package manifest JSON is invalid.", ex); }
+
+        if (data.Schema != "PortingStudio.PreparedAssetPackage.v1")
+            throw new InvalidDataException("Package manifest schema is unsupported.");
+        if (data.Files is null || data.FileCount != data.Files.Count || data.TotalBytes < 0)
+            throw new InvalidDataException("Package manifest inventory totals are inconsistent.");
+
+        var issues = new List<string>();
+        var expected = new Dictionary<string, PreparedPackageFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (PreparedPackageFile item in data.Files)
+        {
+            string relative = item.RelativePath.Replace('/', Path.DirectorySeparatorChar);
+            if (string.IsNullOrWhiteSpace(item.RelativePath) || Path.IsPathRooted(item.RelativePath) ||
+                item.RelativePath.Contains('\\') || item.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
+                throw new InvalidDataException($"Manifest contains an unsafe relative path: '{item.RelativePath}'.");
+            string full = Path.GetFullPath(Path.Combine(root, relative));
+            if (!IsWithin(root, full)) throw new InvalidDataException($"Manifest path escapes package root: '{item.RelativePath}'.");
+            if (!expected.TryAdd(item.RelativePath, item))
+                throw new InvalidDataException($"Manifest contains duplicate paths: '{item.RelativePath}'.");
+            if (item.SizeBytes < 0 || item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit))
+                throw new InvalidDataException($"Manifest metadata is invalid for '{item.RelativePath}'.");
+        }
+
+        int verified = 0, missing = 0, modified = 0, unexpected = 0;
+        foreach (var pair in expected)
+        {
+            string full = Path.GetFullPath(Path.Combine(root, pair.Key.Replace('/', Path.DirectorySeparatorChar)));
+            if (!File.Exists(full)) { missing++; issues.Add($"Missing file: {pair.Key}"); continue; }
+            if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException($"Package contains a reparse-point file: {pair.Key}");
+            var info = new FileInfo(full);
+            if (info.Length != pair.Value.SizeBytes) { modified++; issues.Add($"Size mismatch: {pair.Key}"); continue; }
+            using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read);
+            string hash = Convert.ToHexString(SHA256.HashData(stream));
+            if (!string.Equals(hash, pair.Value.Sha256, StringComparison.OrdinalIgnoreCase))
+            { modified++; issues.Add($"SHA-256 mismatch: {pair.Key}"); }
+            else verified++;
+        }
+
+        var actual = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+            .Where(path => !string.Equals(path, Path.GetRelativePath(root, manifest).Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in actual)
+            if (!expected.ContainsKey(path)) { unexpected++; issues.Add($"Unexpected file: {path}"); }
+
+        long manifestTotal = 0;
+        foreach (PreparedPackageFile item in data.Files) manifestTotal = checked(manifestTotal + item.SizeBytes);
+        if (manifestTotal != data.TotalBytes) issues.Add("Manifest total byte count does not match its file entries.");
+        bool valid = issues.Count == 0 && verified == data.FileCount;
+        return new PreparedPackageVerificationResult(valid, verified, missing, unexpected, modified, issues);
+    }
+\n    private static bool PathsOverlap(string a, string b)
     {
         static string Normalize(string value) => Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string x = Normalize(a), y = Normalize(b);
