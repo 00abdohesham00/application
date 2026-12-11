@@ -650,18 +650,6 @@ public sealed class MeshRepairOptimizationService
         }
     }
 
-    private static bool HasReparsePointInPath(string path)
-    {
-        string full = Path.GetFullPath(path);
-        DirectoryInfo? current = new DirectoryInfo(full);
-        while (current != null)
-        {
-            if (current.Exists && (current.Attributes & FileAttributes.ReparsePoint) != 0) return true;
-            current = current.Parent;
-        }
-        return false;
-    }
-
     private static int OrientTriangles(List<Triangle> triangles)
     {
         var edges=new Dictionary<(int,int),List<(int Face,int Direction)>>();
