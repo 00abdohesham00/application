@@ -158,6 +158,7 @@ public sealed class TtGamesDatHeaderInspector
         uint inspectedRecords = 0;
         uint compressedRecords = 0;
         uint outOfBoundsRecords = 0;
+        var validPayloadRanges = new List<(ulong Start, ulong End, uint RecordIndex)>();
         for (uint i = 0; i < tableFiles; i++)
         {
             int entry = checked(recordOffset + checked((int)(i * (uint)physicalRecordSize)));
@@ -205,13 +206,58 @@ public sealed class TtGamesDatHeaderInspector
 
             if (payloadOffset > (ulong)datLength ||
                 compressedSize > (ulong)datLength - payloadOffset)
+            {
                 outOfBoundsRecords++;
+            }
+            else if (compressedSize > 0)
+            {
+                // Keep only bounded, in-file ranges. This is metadata validation;
+                // no payload bytes are read. Exact aliases are tracked separately
+                // from partial overlaps because some archives may intentionally
+                // reference one stored blob from multiple logical resources.
+                validPayloadRanges.Add((payloadOffset, checked(payloadOffset + compressedSize), i));
+            }
             inspectedRecords++;
+        }
+
+        uint overlappingRecords = 0;
+        uint exactAliasRecords = 0;
+        uint partialOverlapRecords = 0;
+        validPayloadRanges.Sort(static (left, right) =>
+        {
+            int byStart = left.Start.CompareTo(right.Start);
+            return byStart != 0 ? byStart : left.End.CompareTo(right.End);
+        });
+
+        ulong furthestEnd = 0;
+        ulong furthestStart = 0;
+        ulong furthestRangeEnd = 0;
+        bool hasPreviousRange = false;
+        foreach (var range in validPayloadRanges)
+        {
+            if (hasPreviousRange && range.Start < furthestEnd)
+            {
+                overlappingRecords++;
+                if (range.Start == furthestStart && range.End == furthestRangeEnd)
+                    exactAliasRecords++;
+                else
+                    partialOverlapRecords++;
+            }
+
+            if (!hasPreviousRange || range.End > furthestEnd)
+            {
+                furthestEnd = range.End;
+                furthestStart = range.Start;
+                furthestRangeEnd = range.End;
+                hasPreviousRange = true;
+            }
         }
 
         if (outOfBoundsRecords > 0)
             warnings.Add($"{outOfBoundsRecords:N0} of {inspectedRecords:N0} physical records point outside the DAT file bounds.");
-        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds. No payloads were read or decompressed.";
+        if (overlappingRecords > 0)
+            warnings.Add($"{overlappingRecords:N0} valid payload ranges overlap another record ({exactAliasRecords:N0} exact aliases, {partialOverlapRecords:N0} partial overlaps). Shared/overlapping storage may be intentional for this title; inspect before extraction.");
+        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds; {overlappingRecords:N0} valid ranges overlap ({exactAliasRecords:N0} exact aliases, {partialOverlapRecords:N0} partial overlaps). No payloads were read or decompressed.";
         if (headerSize != 0 && headerSize > remaining)
             warnings.Add("CC4 header-size field exceeds the available metadata source; field semantics may vary by title.");
         return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, reportOffset, remaining,
