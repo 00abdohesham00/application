@@ -1544,6 +1544,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (IOException) { repeatedBatchBlocked = true; }
     Check("Batch mesh conversion refuses to overwrite an existing output set", repeatedBatchBlocked);
 
+    string failingBatchRoot = Path.Combine(temp, "failing-mesh-batch");
+    Directory.CreateDirectory(failingBatchRoot);
+    File.Copy(obj, Path.Combine(failingBatchRoot, "a-valid.obj"));
+    File.WriteAllText(Path.Combine(failingBatchRoot, "z-invalid.obj"), "this file contains no OBJ geometry\\n");
+    bool invalidBatchRejected = false;
+    try { await new PreparedPackageMeshConversionService().ConvertAsync(failingBatchRoot); }
+    catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException or ArgumentException)
+    {
+        invalidBatchRejected = true;
+    }
+    Check("Failed package mesh conversion publishes no partial output folder",
+        invalidBatchRejected &&
+        !Directory.Exists(Path.Combine(failingBatchRoot, "Xbox360-Preparation", "IntermediateMeshes")) &&
+        !Directory.EnumerateDirectories(failingBatchRoot, ".portingstudio-meshbatch-*").Any());
+
     bool safetyBlocked = false;
     try { await new ObjPreparationService().PrepareAsync(obj, project, project); } catch (InvalidOperationException) { safetyBlocked = true; }
     Check("Output folder safety blocks source overwrite", safetyBlocked && File.Exists(obj));
