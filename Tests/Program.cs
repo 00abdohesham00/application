@@ -810,13 +810,40 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         sixteenBitPixels[3] == 255);
 
     string rleTga = Path.Combine(project, "Textures", "rle.tga");
-    byte[] rleTgaBytes = new byte[18];
-    rleTgaBytes[2] = 10; rleTgaBytes[12] = 1; rleTgaBytes[14] = 1; rleTgaBytes[16] = 24;
+    byte[] rleTgaBytes = new byte[22];
+    rleTgaBytes[2] = 10; rleTgaBytes[12] = 2; rleTgaBytes[14] = 1;
+    rleTgaBytes[16] = 24; rleTgaBytes[17] = 0x20;
+    rleTgaBytes[18] = 0x81; // one run packet containing two pixels
+    rleTgaBytes[19] = 0; rleTgaBytes[20] = 0; rleTgaBytes[21] = 255;
     File.WriteAllBytes(rleTga, rleTgaBytes);
     var rleTgaResult = await converter.ConvertBatchAsync([rleTga],
-        Path.Combine(temp, "RleTgaRejected"), project, "PNG");
-    Check("Texture conversion explicitly rejects compressed RLE TGA",
-        !rleTgaResult[0].Success && rleTgaResult[0].Message.Contains("RLE TGA", StringComparison.OrdinalIgnoreCase));
+        Path.Combine(temp, "RleTgaDecoded"), project, "PNG");
+    byte[] rleTgaPixels = new byte[8];
+    if (rleTgaResult[0].Success)
+    {
+        using var rleTgaStream = File.OpenRead(rleTgaResult[0].Output);
+        BitmapDecoder rleTgaDecoder = BitmapDecoder.Create(rleTgaStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var rleTgaFrame = new FormatConvertedBitmap(rleTgaDecoder.Frames[0],
+            PixelFormats.Bgra32, null, 0);
+        rleTgaFrame.CopyPixels(rleTgaPixels, 8, 0);
+    }
+    Check("Texture conversion decodes TGA RLE run packets across image pixels",
+        rleTgaResult[0].Success &&
+        rleTgaPixels[2] == 255 && rleTgaPixels[3] == 255 &&
+        rleTgaPixels[6] == 255 && rleTgaPixels[7] == 255);
+
+    string truncatedRleTga = Path.Combine(project, "Textures", "truncated-rle.tga");
+    byte[] truncatedRleBytes = new byte[21];
+    truncatedRleBytes[2] = 10; truncatedRleBytes[12] = 2; truncatedRleBytes[14] = 1;
+    truncatedRleBytes[16] = 24; truncatedRleBytes[17] = 0x20;
+    truncatedRleBytes[18] = 0x81; truncatedRleBytes[19] = 0; truncatedRleBytes[20] = 0;
+    File.WriteAllBytes(truncatedRleTga, truncatedRleBytes);
+    var truncatedRleResult = await converter.ConvertBatchAsync([truncatedRleTga],
+        Path.Combine(temp, "TruncatedRleTga"), project, "PNG");
+    Check("Texture conversion rejects truncated TGA RLE packet payloads",
+        !truncatedRleResult[0].Success &&
+        truncatedRleResult[0].Message.Contains("RLE run-packet pixel is truncated", StringComparison.OrdinalIgnoreCase));
 
     string invalidDescriptorTga = Path.Combine(project, "Textures", "invalid-descriptor.tga");
     byte[] invalidDescriptorBytes = new byte[22];
@@ -864,6 +891,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Compatibility analyzer recognizes 16-bit true-color TGA metadata",
         tgaReport.Assets.Any(a => a.Asset == "Textures/sixteen-bit-1555.tga" &&
             a.StructuralStatus == "Dimensions inspected" && a.BitsPerPixel == 16));
+    Check("Compatibility analyzer inspects RLE TGA packet bounds",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/rle.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1) &&
+        tgaReport.Assets.Any(a => a.Asset == "Textures/truncated-rle.tga" &&
+            a.StructuralStatus == "Invalid or unsupported"));
     Check("Compatibility analyzer flags unsupported or malformed TGA variants",
         tgaReport.Assets.Any(a => a.Asset == "Textures/rle.tga" &&
             a.StructuralStatus == "Invalid or unsupported") &&
