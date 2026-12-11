@@ -406,6 +406,15 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(missingMipCaps.AsSpan(108, 4), 0x1000);
     string missingMipCapsPath = Path.Combine(project, "Textures", "missing-mip-caps.dds");
     File.WriteAllBytes(missingMipCapsPath, missingMipCaps);
+    byte[] invalidMipCount = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidMipCount.AsSpan(8, 4), 0x21007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidMipCount.AsSpan(28, 4), 4);
+    string invalidMipCountPath = Path.Combine(project, "Textures", "invalid-mip-count.dds");
+    File.WriteAllBytes(invalidMipCountPath, invalidMipCount);
+    byte[] conflictingMipCount = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(conflictingMipCount.AsSpan(28, 4), 2);
+    string conflictingMipCountPath = Path.Combine(project, "Textures", "conflicting-mip-count.dds");
+    File.WriteAllBytes(conflictingMipCountPath, conflictingMipCount);
     byte[] missingTextureCap = (byte[])ddsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(missingTextureCap.AsSpan(108, 4), 0);
     string missingTextureCapPath = Path.Combine(project, "Textures", "missing-texture-cap.dds");
@@ -457,6 +466,14 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-mip-chain.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("mip levels: 3") && n.Contains("payload bytes: 24"))));
+    Check("Compatibility analyzer rejects DDS mip counts exceeding the possible dimension chain",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/invalid-mip-count.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("possible mip chain", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects DDS mip counts that conflict with header flags",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/conflicting-mip-count.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("conflicts with its header flags", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects DDS mip chains without matching capability flags",
         consoleReport.Assets.Any(a => a.Asset == "Textures/missing-mip-caps.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
@@ -911,6 +928,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string converted = Path.Combine(temp, "Converted");
     var converter = new TextureConversionService();
+    var invalidMipConversion = await converter.ConvertBatchAsync([invalidMipCountPath],
+        Path.Combine(temp, "InvalidMipCount"), project, "PNG");
+    var conflictingMipConversion = await converter.ConvertBatchAsync([conflictingMipCountPath],
+        Path.Combine(temp, "ConflictingMipCount"), project, "PNG");
+    Check("Texture conversion rejects impossible DDS mip-chain lengths",
+        invalidMipConversion.Count == 1 && !invalidMipConversion[0].Success &&
+        invalidMipConversion[0].Message.Contains("possible mip chain", StringComparison.OrdinalIgnoreCase));
+    Check("Texture conversion rejects DDS mip-count/header-flag conflicts",
+        conflictingMipConversion.Count == 1 && !conflictingMipConversion[0].Success &&
+        conflictingMipConversion[0].Message.Contains("conflicts with its header flags", StringComparison.OrdinalIgnoreCase));
+
     bool textureSafetyBlocked = false;
     try { await converter.ConvertBatchAsync([ppm], project, project, "PNG"); } catch (InvalidOperationException) { textureSafetyBlocked = true; }
     Check("Texture conversion blocks using source root as output", textureSafetyBlocked && File.Exists(ppm));
