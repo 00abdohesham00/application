@@ -90,3 +90,5 @@ TGA regression coverage also exercises 24-bit bottom-right-origin pixel reorderi
 
 
 Latest Windows .NET 10 CI verification: application and regression projects build with 0 warnings and 0 errors; the regression runner reports **107 passed, 0 failed** on the tested PR merge commit.
+
+OBJ triangulation regression coverage now also verifies that reversed concave input faces retain clockwise triangle winding.
