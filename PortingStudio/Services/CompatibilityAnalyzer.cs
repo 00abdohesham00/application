@@ -722,7 +722,7 @@ public sealed class CompatibilityAnalyzer
             if (tableOffset < minimumHeaderSize || tableEnd > (ulong)stream.Length)
                 throw new InvalidDataException("PS4 PKG entry table extends beyond the file.");
 
-            byte[] tableEntry = new byte[entrySize: 0x20];
+            byte[] tableEntry = new byte[0x20];
             for (uint index = 0; index < entryCount; index++)
             {
                 stream.Position = checked((long)tableOffset + (long)index * 0x20);
