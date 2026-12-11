@@ -546,15 +546,11 @@ public sealed class CompatibilityAnalyzer
             ulong flags = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(0, 8));
             ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(8, 8));
             ulong storedSize = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(16, 8));
-            ulong memorySize = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(24, 8));
 
             if (storedSize > 0 &&
                 (offset < headerSize || offset > declaredFileSize ||
                  storedSize > declaredFileSize - offset))
                 throw new InvalidDataException($"SELF segment {index} has a stored payload range outside the declared file.");
-
-            if (memorySize < storedSize && (flags & 0x8) == 0)
-                throw new InvalidDataException($"SELF segment {index} declares a memory size smaller than its stored size without the compressed flag.");
 
             if ((flags & 0x2) != 0) encryptedSegments++;
             if ((flags & 0x8) != 0) compressedSegments++;
