@@ -45,7 +45,7 @@ try
     File.WriteAllText(spacedTexturePath, "P3\n1 1\n255\n255 255 255\n");
     string spacedMtlPath = Path.Combine(spacedModelDirectory, "materials library.mtl");
     File.WriteAllText(spacedMtlPath,
-        "newmtl \"Spaced Material\"\nKd 1 1 1\nmap_Kd -clamp on -o 0 0 0 \"albedo map.ppm\"\n");
+        "newmtl \"Spaced Material\"\nKd 1 1 1\nmap_Kd -clamp on -o -1 0 0 \"albedo map.ppm\"\n");
     string spacedObjPath = Path.Combine(spacedModelDirectory, "quoted model.obj");
     File.WriteAllText(spacedObjPath,
         "mtllib \"materials library.mtl\"\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl \"Spaced Material\"\nf 1 2 3\n");
