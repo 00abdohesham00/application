@@ -8,6 +8,7 @@
 - Custom regression suite: **380 passed, 0 failed**.
 - New verification includes PSMB v2 tangent/normal checks, PSMB v1 backward compatibility, package-to-PSMB end-to-end conversion and analysis, malformed PSMB header/trailing-data rejection, combined mesh-reflection/UV-flip tangent handedness, DDS mip/row-pitch bounds, package manifest extension/hash checks, and read-only TT Games wrapper-signature triage.
 - New Xenos 2D texture primitives pass address-bijection/bounds tests for 1/2/4/8/16-byte blocks, synthetic untile conversion, truncation/invalid-pitch checks, and all four endian modes.
+- Xenos 2D untile now follows the documented 32-block storage pitch alignment separately from the 128/64/32-block address periods, and validates actual interleaved source addresses rather than assuming a simple pitch × height allocation.
 - The DAT signature classifier reports DFLT/RFPK/LZ2K/ZIPX/OODL only as unverified candidates; it does not decompress or extract them.
 - CI does not validate proprietary PS4 game assets, Xbox 360 hardware, or visual WPF interactions.
 
