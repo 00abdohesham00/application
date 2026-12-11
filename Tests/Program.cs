@@ -1780,6 +1780,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rejects impossible mip counts",
         invalidMipCountRejected);
 
+    Xbox360ResourcePlanner.TextureSetEstimate textureSet =
+        Xbox360ResourcePlanner.EstimateTextureSet(
+        [
+            new Xbox360ResourcePlanner.TextureRequest(256, 256, Xbox360ResourcePlanner.TextureFormat.Bc1),
+            new Xbox360ResourcePlanner.TextureRequest(128, 128, Xbox360ResourcePlanner.TextureFormat.Bc3)
+        ],
+        unifiedMemoryBudgetBytes: 1024 * 1024);
+    Check("Xbox 360 resource planner aggregates aligned texture-set memory",
+        textureSet.Textures.Count == 2 &&
+        textureSet.TotalAlignedBytes ==
+            textureSet.Textures.Sum(texture => texture.AlignedAllocationBytes) &&
+        textureSet.TotalLogicalBytes ==
+            textureSet.Textures.Sum(texture => texture.MipChainBytes));
+
+    Xbox360ResourcePlanner.TextureSetEstimate tinyBudget =
+        Xbox360ResourcePlanner.EstimateTextureSet(
+        [new Xbox360ResourcePlanner.TextureRequest(256, 256, Xbox360ResourcePlanner.TextureFormat.Rgba32)],
+        unifiedMemoryBudgetBytes: 1024);
+    Check("Xbox 360 resource planner flags aggregate texture budget overruns",
+        tinyBudget.ExceedsUnifiedMemoryBudget && tinyBudget.BudgetUtilizationPercent > 100);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
