@@ -916,6 +916,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             linearConverted.Count == 1 && linearConverted[0].Success &&
             File.Exists(linearConverted[0].Output) &&
             linearConverted[0].Width == 2 && linearConverted[0].Height == 1);
+
+        byte[] arrayTexture = linearDds.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(arrayTexture.AsSpan(140), 2);
+        string arrayTexturePath = Path.Combine(project, $"linear-array-{linearFormat}.dds");
+        File.WriteAllBytes(arrayTexturePath, arrayTexture);
+        bool arrayRejected = false;
+        try { _ = new DdsLinearDecoder().DecodeTopMip(arrayTexturePath); }
+        catch (NotSupportedException) { arrayRejected = true; }
+        Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} decoder rejects texture arrays",
+            arrayRejected);
+
+        byte[] invalidAlphaMode = linearDds.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(invalidAlphaMode.AsSpan(144), 5);
+        string invalidAlphaPath = Path.Combine(project, $"linear-invalid-alpha-{linearFormat}.dds");
+        File.WriteAllBytes(invalidAlphaPath, invalidAlphaMode);
+        bool invalidAlphaRejected = false;
+        try { _ = new DdsLinearDecoder().DecodeTopMip(invalidAlphaPath); }
+        catch (InvalidDataException) { invalidAlphaRejected = true; }
+        Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} decoder rejects reserved alpha modes",
+            invalidAlphaRejected);
     }
 
     foreach (string bcFormat in new[] { "ATI1", "ATI2" })
