@@ -91,3 +91,6 @@ A follow-up: degenerate OBJ polygons with zero-length edges or a degenerate fina
 C follow-up: the compatibility analyzer's supported MTL command list now matches the engine-neutral converter for PBR roughness/metallic values and their texture maps, preventing false unverified-property findings. The regression source contains 109 assertions (not verified passes).
 
 D follow-up: regression coverage now includes a PARAM.SFO file with invalid table offsets, verifying that out-of-range metadata structures are rejected. The source now contains 110 assertions (not verified passes).
+
+
+CI note: the first Windows .NET 10 workflow run restored successfully but failed at compile time because SFO inspection returned IReadOnlyList<string> while AssetValidationResult.Notes requires List<string>. Fixed by assigning details.ToList() in commit 9ba927b. A fresh run for the corrected latest revision has not yet been observed; do not treat the old run as a pass.
