@@ -82,8 +82,9 @@ The scanner recognizes PS4-related PKG, PSARC, PFS, SELF/SPRX and ELF assets. Co
 - PKG: validates the big-endian package header, declared file/body/content/PFS ranges, entry-table bounds, individual entry payload ranges and encrypted-entry/key-slot flags; plaintext PARAM.SFO entries are inspected in place and selected metadata such as TITLE is surfaced.
 - PSARC: validates the header, TOC, fixed 16-bit block-size table, block references and stored data ranges.
 - PFS: validates the little-endian superblock, format/version, block size, read-only/clean flags and basic inode metadata consistency.
-- SELF/SPRX: validates the SELF header, metadata region, segment table and stored segment payload bounds.
-- ELF: validates class/endianness, header and section/program table bounds, plus file-backed program segment sizes and alignment.
+- SELF/SPRX: validates the SELF header, metadata region, segment table and non-overlapping stored segment payload bounds; SELF magic is also detected in generic BIN/PRX files.
+- ELF: validates class/endianness, header and section/program table bounds, plus file-backed program segment sizes and alignment; ELF magic is also detected in generic BIN/PRX/object files.
+
 
 SELF/SPRX inspection also checks the embedded ELF header and its program/section table bounds. These checks do not decrypt packages or filesystems, verify cryptographic signatures, decompress archives, extract files or convert executable code. PARAM.SFO files receive bounded PSF-header/index-table validation and selected metadata fields are surfaced in the compatibility report. Structural inspection is not game compatibility certification.
 
