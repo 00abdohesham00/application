@@ -404,7 +404,7 @@ public sealed class CompatibilityAnalyzer
                     StructuralStatus = "Valid",
                     PlatformStatus = "Metadata only; game compatibility unverified",
                     SizeBytes = item.Record.SizeBytes,
-                    Notes = details
+                    Notes = details.ToList()
                 });
             }
             catch (Exception ex) when (
