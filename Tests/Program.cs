@@ -93,6 +93,14 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(60, 2), 1);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(62, 2), 1);
     File.WriteAllBytes(Path.Combine(project, "bad-section-index.elf"), invalidElfSectionIndex);
+    byte[] invalidElfSectionType = new byte[192];
+    elfFixture.CopyTo(invalidElfSectionType, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionType.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionType.AsSpan(58, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionType.AsSpan(60, 2), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionType.AsSpan(62, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionType.AsSpan(132, 4), 1);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-type.elf"), invalidElfSectionType);
     string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
     byte[] invalidElfFixture = (byte[])elfFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
@@ -688,6 +696,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-section-index.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("section-name string-table index is outside", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer requires ELF section-name indices to reference SHT_STRTAB",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-type.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("does not reference an SHT_STRTAB section", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects ELF program segments extending beyond the file",
         consoleReport.Assets.Any(a => a.Asset == "bad-segment-range.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
