@@ -6,6 +6,7 @@ public sealed class MeshTopologyAnalyzer
     private const int MaximumVertices = 2_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumLineLength = 1_000_000;
+    private const int MaximumLines = 5_000_000;
     private const int MaximumFaceCorners = 256;
 
     public MeshTopologyResult Analyze(string filePath)
@@ -31,9 +32,12 @@ public sealed class MeshTopologyAnalyzer
         int invalidPolygonCount = 0;
         var triangles = new List<(int A, int B, int C)>();
         var referencedVertices = new HashSet<int>();
+        int lineCount = 0;
 
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            if (++lineCount > MaximumLines)
+                throw new InvalidDataException("OBJ exceeds the 5,000,000 line topology-analysis limit.");
             if (rawLine.Length > MaximumLineLength)
                 throw new InvalidDataException("OBJ contains a line longer than the topology analysis safety limit.");
 
