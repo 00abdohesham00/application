@@ -39,7 +39,7 @@ public sealed class PreparedAssetPackageBuilder
         string root = Path.GetFullPath(projectRoot);
         string output = Path.GetFullPath(outputRoot);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Project root not found: {root}");
-        if (IsReparsePoint(root)) throw new InvalidOperationException("Project root cannot be a symbolic link or reparse point.");
+        FileSystemPathSafety.RejectReparsePoints(root, "Project root");
         if (PathsOverlap(root, output)) throw new InvalidOperationException("Prepared output must be completely separate from the source project.");
 
         string[] models = selectedObjPaths.Select(Path.GetFullPath)
@@ -53,13 +53,15 @@ public sealed class PreparedAssetPackageBuilder
         {
             if (!IsWithin(root, model)) throw new InvalidOperationException($"Selected model is outside the project root: {model}");
             if (!File.Exists(model)) throw new FileNotFoundException("Selected OBJ model was not found.", model);
+            FileSystemPathSafety.RejectReparsePoints(model, "Selected OBJ model");
             if (!Path.GetExtension(model).Equals(".obj", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Only OBJ files can be processed by this package builder: {model}");
             if (IsReparsePoint(model)) throw new InvalidOperationException($"Symbolic-link model is not accepted: {model}");
         }
 
+        FileSystemPathSafety.RejectReparsePoints(output, "Prepared package output path");
         Directory.CreateDirectory(output);
-        if (IsReparsePoint(output)) throw new InvalidOperationException("Output root cannot be a symbolic link or reparse point.");
+        FileSystemPathSafety.RejectReparsePoints(output, "Prepared package output root");
         if (Directory.EnumerateFileSystemEntries(output).Any())
             throw new IOException("Choose a new or empty output folder. Existing package files will never be overwritten.");
 
