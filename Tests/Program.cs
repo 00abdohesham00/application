@@ -1636,12 +1636,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException ex) { unsupportedVersionRejected = ex.Message.Contains("version", StringComparison.OrdinalIgnoreCase); }
     Check("PSMB reader rejects unsupported future container versions", unsupportedVersionRejected);
 
-    string trailingDataPath = Path.Combine(temp, "IndexedMesh", "trailing-data.psmb");
-    File.Copy(indexedMeshPath, trailingDataPath);
-    using (var trailingStream = new FileStream(trailingDataPath, FileMode.Append, FileAccess.Write))
+    string psmbUnexpectedTrailingDataPath = Path.Combine(temp, "IndexedMesh", "psmb-unexpected-trailing-data.psmb");
+    File.Copy(indexedMeshPath, psmbUnexpectedTrailingDataPath);
+    using (var trailingStream = new FileStream(psmbUnexpectedTrailingDataPath, FileMode.Append, FileAccess.Write))
         trailingStream.WriteByte(0x7f);
     bool psmbTrailingDataRejected = false;
-    try { new IndexedMeshBufferReader().Read(trailingDataPath); }
+    try { new IndexedMeshBufferReader().Read(psmbUnexpectedTrailingDataPath); }
     catch (InvalidDataException ex) { psmbTrailingDataRejected = ex.Message.Contains("trailing", StringComparison.OrdinalIgnoreCase); }
     Check("PSMB reader rejects unexpected trailing bytes", psmbTrailingDataRejected);
 
