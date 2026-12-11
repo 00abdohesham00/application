@@ -747,8 +747,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllText(outsideTexture, "must not be resolved from MTL");
     string unsafeMtl = Path.Combine(project, "Models", "unsafe-paths.mtl");
     File.WriteAllText(unsafeMtl,
-        "newmtl Unsafe\\nmap_Kd ../outside-secret.ppm\\nmap_Ks " +
-        outsideTexture.Replace("\\", "\\\\") + "\\n");
+        "newmtl Unsafe\nmap_Kd ../outside-secret.ppm\nmap_Ks " +
+        outsideTexture.Replace("\\", "\\\\") + "\n");
     string unsafeManifest = Path.Combine(temp, "MaterialExport", "unsafe-paths.material.json");
     MaterialConversionResult unsafeResult = new MtlMaterialConversionService().Convert(unsafeMtl, unsafeManifest);
     using JsonDocument unsafeDocument = JsonDocument.Parse(File.ReadAllText(unsafeManifest));
