@@ -232,7 +232,7 @@ public sealed class ObjPreparationService
                     }
                     else
                     {
-                        if (TryTriangulateFace(face, vertexPositions, out List<(int A, int B, int C)> triangulated))
+                        if (TryTriangulateFace(face, vertexPositions, out List<(int A, int B, int C)> triangulated, out bool selfIntersecting))
                         {
                             foreach (var triangle in triangulated)
                             {
@@ -243,9 +243,15 @@ public sealed class ObjPreparationService
                                 triangles++;
                             }
                         }
+                        else if (selfIntersecting)
+                        {
+                            invalid++;
+                            warnings.Add($"Line {lineNo}: self-intersecting polygon was skipped rather than emitted as invalid triangles.");
+                            rewritten.AppendLine($"# PORTING STUDIO: skipped self-intersecting polygon at source line {lineNo}: {raw}");
+                        }
                         else
                         {
-                            warnings.Add($"Line {lineNo}: polygon could not be safely ear-clipped (possibly non-planar, self-intersecting or degenerate); conservative fan triangulation was used.");
+                            warnings.Add($"Line {lineNo}: polygon could not be safely ear-clipped (possibly non-planar or degenerate); conservative fan triangulation was used.");
                             for (int i = 1; i < face.Length - 1; i++)
                             {
                                 rewritten.Append("f ").Append(face[0]).Append(' ')
@@ -502,9 +508,11 @@ public sealed class ObjPreparationService
     private static bool TryTriangulateFace(
         string[] corners,
         List<(double X, double Y, double Z)> vertices,
-        out List<(int A, int B, int C)> triangles)
+        out List<(int A, int B, int C)> triangles,
+        out bool selfIntersecting)
     {
         triangles = new List<(int A, int B, int C)>();
+        selfIntersecting = false;
         var points3 = new List<(double X, double Y, double Z)>();
         foreach (string corner in corners)
         {
@@ -561,7 +569,10 @@ public sealed class ObjPreparationService
                 int nextJ = (j + 1) % projected.Count;
                 if (i == j || nextI == j || nextJ == i) continue;
                 if (SegmentsIntersect(a, b, projected[j], projected[nextJ], epsilon, linearEpsilon))
+                {
+                    selfIntersecting = true;
                     return false;
+                }
             }
         }
 
