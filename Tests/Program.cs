@@ -813,9 +813,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
     Check("MTL conversion preserves optical density (Ni)", materialJson.Contains("OpticalDensity") && materialJson.Contains("1.45"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
+    string mapOptionsMtl = Path.Combine(project, "Models", "map-options.mtl");
+    File.WriteAllText(mapOptionsMtl,
+        "newmtl MapOptions\\nmap_Kd -clamp on -bm 0.2 \"../Textures/tiny.ppm\"\\n");
+    string mapOptionsJson = Path.Combine(temp, "MaterialExport", "map-options.material.json");
+    new MtlMaterialConversionService().Convert(mapOptionsMtl, mapOptionsJson, project);
+    using JsonDocument mapOptionsDocument = JsonDocument.Parse(File.ReadAllText(mapOptionsJson));
+    JsonElement mapOptionsTexture = mapOptionsDocument.RootElement
+        .GetProperty("Materials")[0].GetProperty("Textures")[0];
     Check("MTL conversion preserves quoted map filenames and source map options",
-        materialJson.Contains("../Textures/tiny.ppm") &&
-        materialJson.Contains("MapOptions"));
+        mapOptionsTexture.GetProperty("RelativePath").GetString() == "../Textures/tiny.ppm" &&
+        mapOptionsTexture.GetProperty("MapOptions").GetString() == "-clamp on -bm 0.2");
     bool materialOverwriteBlocked = false;
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
