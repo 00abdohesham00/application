@@ -99,7 +99,7 @@ public sealed class IndexedMeshBufferExporter
                         WriteFinite(writer, transformedTangent.X, "tangent X");
                         WriteFinite(writer, transformedTangent.Y, "tangent Y");
                         WriteFinite(writer, transformedTangent.Z, "tangent Z");
-                        WriteFinite(writer, tangent.Handedness * (transform.ReversesHandedness ? -1 : 1), "tangent handedness");
+                        WriteFinite(writer, tangent.Handedness * ((transform.ReversesHandedness ^ transform.FlipTextureV) ? -1 : 1), "tangent handedness");
                     }
 
                     for (int i = 0; i < part.Indices.Count; i += 3)
