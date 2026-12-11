@@ -85,3 +85,11 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 - C: MTL vector parsing now rejects malformed/non-finite components instead of silently substituting zero; malformed property diagnostics are covered by the regression fixture.
 - Added a concave polygon regression assertion. Regression source contains **91 `Check(...)` calls** (not executed).
 - No Windows/.NET 10 build or test execution has been performed in this environment.
+
+
+## A–D continuation — 11 December 2026
+
+- A: Self-intersecting OBJ polygons are now skipped and preserved as comments instead of being emitted as misleading fan triangles. Concave ear-clipping regression coverage also verifies each generated corner retains its UV and normal references.
+- B: TGA descriptor validation now rejects unsupported interleaving and alpha-bit metadata that conflicts with pixel depth. Compatibility analysis now inspects uncompressed TGA header/payload bounds and reports dimensions for supported grayscale/true-color variants.
+- D: Directory scanning now classifies PKG, PSARC, PFS and SDAT as console container candidates and PARAM.SFO as console metadata. The compatibility analyzer validates bounded SFO header/index/key/data table structure and extracts selected string metadata such as TITLE. Container extensions are inventory labels only; proprietary extraction/decryption is not implemented.
+- Regression source now contains 105 Check(...) calls (source count only; not executed). Windows/.NET 10 build and test verification remain pending.
