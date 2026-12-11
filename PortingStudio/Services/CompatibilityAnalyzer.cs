@@ -1190,6 +1190,7 @@ public sealed class CompatibilityAnalyzer
 
         ushort objectType = Read16(16);
         ushort machine = Read16(18);
+        ulong entryPoint = is64Bit ? Read64(24) : Read32(24);
         string objectTypeName = objectType switch
         {
             0 => "ET_NONE",
@@ -1248,6 +1249,7 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("ELF section-name string-table index is outside the section-header table.");
         int loadableSegmentCount = 0;
         int zeroFileSizeSegmentCount = 0;
+        bool entryPointInExecutableLoadSegment = false;
         if (programCount > 0)
         {
             int minimumEntrySize = is64Bit ? 56 : 32;
@@ -1266,6 +1268,9 @@ public sealed class CompatibilityAnalyzer
                 uint segmentType = littleEndian
                     ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(0, 4))
                     : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(0, 4));
+                uint segmentFlags = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(4, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(4, 4)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(24, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(24, 4)));
                 ulong fileOffset = is64Bit
                     ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(8, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(8, 8)))
                     : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(4, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(4, 4)));
@@ -1301,9 +1306,18 @@ public sealed class CompatibilityAnalyzer
                             : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(8, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(8, 4)))) % alignment))
                     throw new InvalidDataException($"ELF program header {index} has invalid p_align or incongruent file and virtual addresses.");
 
-                if (segmentType == 1) loadableSegmentCount++;
+                if (segmentType == 1)
+                {
+                    loadableSegmentCount++;
+                    if ((segmentFlags & 0x1) != 0 && entryPoint >= virtualAddress &&
+                        entryPoint - virtualAddress < memorySize)
+                        entryPointInExecutableLoadSegment = true;
+                }
                 if (fileSize == 0) zeroFileSizeSegmentCount++;
             }
+
+            if (objectType is 2 or 3 && entryPoint != 0 && !entryPointInExecutableLoadSegment)
+                throw new InvalidDataException("ELF entry point is not contained in an executable PT_LOAD segment.");
         }
 
         if (sectionCount == 0 && sectionOffset != 0)
