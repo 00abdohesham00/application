@@ -901,12 +901,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
         "vt 0 0\n" +
         "vn 0 0 1\n" +
-        "f 1/1/1 2/2/1 3/1/1\n");
+        "f 1/1/1 2/2/1 3/1/1\n" +
+        "f 1/1/2 2/2/1 3/1/1\n");
     MeshTopologyResult invalidAttributeTopology =
         new MeshTopologyAnalyzer().Analyze(topologyInvalidAttributeObj);
     Check("Topology rejects face corners with out-of-range OBJ texture-coordinate indices",
         invalidAttributeTopology.TriangleCount == 0 &&
-        invalidAttributeTopology.InvalidFaceCount == 1);
+        invalidAttributeTopology.InvalidFaceCount == 2);
 
     string topologyNegativeAttributeObj = Path.Combine(project, "Models", "topology-negative-attribute-index.obj");
     File.WriteAllText(topologyNegativeAttributeObj,
