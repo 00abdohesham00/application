@@ -125,3 +125,5 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - **A — preview:** The OBJ preview loader now enforces a 256 MB file limit, 1,000,000-character line limit and 5,000,000-line limit before tokenizing input.
 - **A — preparation:** OBJ preparation now also stops after 5,000,000 lines, complementing its existing file-size, line-length, declaration, face and polygon-corner limits.
 - Added regression source proving that the preview loader rejects an oversized line before tokenization. The static regression inventory is **221 `Check(...)` call sites**, not executed test passes.
+
+- **A — structural inspection:** The standalone OBJ model inspector now also enforces a 5,000,000-line ceiling. This keeps scanning, inspection, preview and preparation from having materially different total-line exposure.
