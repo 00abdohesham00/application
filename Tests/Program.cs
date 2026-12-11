@@ -474,7 +474,7 @@ try
     Check("Compatibility analyzer flags modern shader profiles and compute features",
         consoleReport.Assets.Any(a => a.Asset == "compute.hlsl" &&
             a.StructuralStatus == "Needs preparation" &&
-            a.Notes.Any(n => n.Contains("above the Xbox 360-era shader model 3", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("pragma target 5.0 exceeds shader model 3", StringComparison.OrdinalIgnoreCase)) &&
             a.Notes.Any(n => n.Contains("RWTexture", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects unbalanced shader source delimiters",
         consoleReport.Assets.Any(a => a.Asset == "broken-shader.hlsl" &&
