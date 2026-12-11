@@ -1061,6 +1061,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         concavePolygonTopology.DegenerateTriangleCount == 0 &&
         concavePolygonTopology.InvalidPolygonCount == 0);
 
+    string topologyOffsetIndicesObj = Path.Combine(project, "Models", "topology-offset-face-indices.obj");
+    File.WriteAllText(topologyOffsetIndicesObj,
+        "v -10 -10 0\nv -9 -10 0\nv -9 -9 0\nv -10 -9 0\nv -11 -9 0\n" +
+        "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\n" +
+        "f 6 7 8 9 10\n");
+    MeshTopologyResult offsetIndicesTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyOffsetIndicesObj);
+    Check("Topology maps ear-clipped face corners to non-sequential OBJ vertex indices",
+        offsetIndicesTopology.VertexCount == 10 &&
+        offsetIndicesTopology.TriangleCount == 3 &&
+        offsetIndicesTopology.BoundaryEdgeCount == 5 &&
+        offsetIndicesTopology.IsolatedVertexCount == 5 &&
+        offsetIndicesTopology.InvalidPolygonCount == 0);
+
     string topologyClockwiseConcaveObj = Path.Combine(project, "Models", "topology-clockwise-concave-polygon.obj");
     File.WriteAllText(topologyClockwiseConcaveObj,
         "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 5 4 3 2 1\n");
