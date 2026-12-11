@@ -1176,7 +1176,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string mapOptionsMtl = Path.Combine(project, "Models", "map-options.mtl");
     File.WriteAllText(mapOptionsMtl,
         "newmtl MapOptions\nmap_Kd -clamp on -bm 0.2 \"../Textures/albedo #1.ppm\" # trailing comment\n" +
-        "map_Ks ../Textures/unquoted map texture.ppm\n");
+        "map_Ks ../Textures/unquoted map texture.ppm\n" +
+        "map_Ke -o 1 2 0 -s 2 2 1 -t 0.1 0.2 0 \"../Textures/albedo #1.ppm\"\n");
     string mapOptionsJson = Path.Combine(temp, "MaterialExport", "map-options.material.json");
     new MtlMaterialConversionService().Convert(mapOptionsMtl, mapOptionsJson, project);
     using JsonDocument mapOptionsDocument = JsonDocument.Parse(File.ReadAllText(mapOptionsJson));
@@ -1188,9 +1189,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         mapOptionsTexture.GetProperty("Exists").GetBoolean() &&
         mapOptionsTexture.GetProperty("MapOptions").GetString() == "-clamp on -bm 0.2");
     Check("MTL conversion preserves unquoted texture paths containing spaces",
-        mapOptionsTextures.GetArrayLength() == 2 &&
+        mapOptionsTextures.GetArrayLength() == 3 &&
         mapOptionsTextures[1].GetProperty("RelativePath").GetString() == "../Textures/unquoted map texture.ppm" &&
-        mapOptionsTextures[1].GetProperty("Exists").GetBoolean());
+        mapOptionsTextures[1].GetProperty("Exists").GetBoolean() &&
+        mapOptionsTextures[2].GetProperty("MapOptions").GetString() == "-o 1 2 0 -s 2 2 1 -t 0.1 0.2 0" &&
+        mapOptionsTextures[2].GetProperty("Exists").GetBoolean());
     string duplicateNamesMtl = Path.Combine(project, "Models", "duplicate-names.mtl");
     File.WriteAllText(duplicateNamesMtl,
         "newmtl \"Shared Material\"\nKd 1 0 0\nnewmtl Shared Material\nKd 0 1 0\n");
