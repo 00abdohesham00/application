@@ -608,7 +608,7 @@ public sealed class TextureConversionService
                 int paletteIndex = (int)((indices >> (pixel * 3)) & 0x7);
                 int value = palette[paletteIndex];
                 decoded[pixel] = signed
-                    ? (byte)Math.Clamp((value + 127) * 255 / 254, 0, 255)
+                    ? (byte)Math.Clamp((int)Math.Round((value + 127) * 255.0 / 254.0, MidpointRounding.AwayFromZero), 0, 255)
                     : (byte)value;
             }
 
