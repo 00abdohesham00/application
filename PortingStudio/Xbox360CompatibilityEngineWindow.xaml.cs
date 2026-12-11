@@ -440,7 +440,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            MaterialConversionResult result = new MtlMaterialConversionService().Convert(source, dialog.FileName);
+            MaterialConversionResult result = new MtlMaterialConversionService().Convert(source, dialog.FileName, _scan.RootPath);
             OperationStatusText.Text = $"Material manifest exported: {result.Materials} materials, {result.TextureReferences} texture references, {result.UnsupportedProperties} unrecognized properties. Xbox shader conversion is not performed." + (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty);
             MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + result.OutputPath, "Material export complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
