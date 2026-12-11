@@ -896,6 +896,93 @@ public sealed class CompatibilityAnalyzer
         return magic.SequenceEqual(new byte[] { 0x4F, 0x15, 0x3D, 0x1D });
     }
 
+    private static string InspectEmbeddedElfHeader(FileStream stream, long offset, long headerEnd)
+    {
+        if (offset < 0 || offset > headerEnd - 16)
+            throw new InvalidDataException("SELF embedded ELF identification header is outside the declared SELF header.");
+
+        Span<byte> identification = stackalloc byte[16];
+        stream.Position = offset;
+        stream.ReadExactly(identification);
+        if (!identification[..4].SequenceEqual(new byte[] { 0x7F, (byte)'E', (byte)'L', (byte)'F' }))
+            throw new InvalidDataException("SELF segment table is not followed by an embedded ELF header.");
+
+        bool is64Bit = identification[4] switch
+        {
+            1 => false,
+            2 => true,
+            _ => throw new NotSupportedException("SELF embedded ELF class is not supported.")
+        };
+        bool littleEndian = identification[5] switch
+        {
+            1 => true,
+            2 => false,
+            _ => throw new NotSupportedException("SELF embedded ELF byte order is not supported.")
+        };
+        if (identification[6] != 1)
+            throw new InvalidDataException("SELF embedded ELF identification version is invalid.");
+
+        int elfHeaderSize = is64Bit ? 64 : 52;
+        if (offset > headerEnd - elfHeaderSize)
+            throw new InvalidDataException("SELF embedded ELF header extends beyond the declared SELF header.");
+
+        byte[] header = new byte[elfHeaderSize];
+        stream.Position = offset;
+        stream.ReadExactly(header);
+
+        ushort Read16(int position)
+        {
+            ReadOnlySpan<byte> value = header.AsSpan(position, 2);
+            return littleEndian
+                ? BinaryPrimitives.ReadUInt16LittleEndian(value)
+                : BinaryPrimitives.ReadUInt16BigEndian(value);
+        }
+        uint Read32(int position)
+        {
+            ReadOnlySpan<byte> value = header.AsSpan(position, 4);
+            return littleEndian
+                ? BinaryPrimitives.ReadUInt32LittleEndian(value)
+                : BinaryPrimitives.ReadUInt32BigEndian(value);
+        }
+        ulong Read64(int position)
+        {
+            ReadOnlySpan<byte> value = header.AsSpan(position, 8);
+            return littleEndian
+                ? BinaryPrimitives.ReadUInt64LittleEndian(value)
+                : BinaryPrimitives.ReadUInt64BigEndian(value);
+        }
+
+        ulong programOffset = is64Bit ? Read64(32) : Read32(28);
+        ulong sectionOffset = is64Bit ? Read64(40) : Read32(32);
+        ushort declaredHeaderSize = Read16(is64Bit ? 52 : 40);
+        ushort programEntrySize = Read16(is64Bit ? 54 : 42);
+        ushort programCount = Read16(is64Bit ? 56 : 44);
+        ushort sectionEntrySize = Read16(is64Bit ? 58 : 46);
+        ushort sectionCount = Read16(is64Bit ? 60 : 48);
+
+        if (Read32(20) != 1 || declaredHeaderSize != elfHeaderSize)
+            throw new InvalidDataException("SELF embedded ELF header size or version is invalid.");
+        if (programCount == ushort.MaxValue || (sectionCount == 0 && sectionOffset != 0))
+            throw new NotSupportedException("SELF embedded ELF extended table numbering is not supported.");
+
+        if (programCount > 0)
+        {
+            int minimumProgramEntrySize = is64Bit ? 56 : 32;
+            if (programEntrySize < minimumProgramEntrySize || programOffset < (ulong)elfHeaderSize ||
+                checked((ulong)offset + programOffset + (ulong)programEntrySize * programCount) > (ulong)headerEnd)
+                throw new InvalidDataException("SELF embedded ELF program-header table extends beyond the declared SELF header.");
+        }
+        if (sectionCount > 0)
+        {
+            int minimumSectionEntrySize = is64Bit ? 64 : 40;
+            if (sectionEntrySize < minimumSectionEntrySize || sectionOffset < (ulong)elfHeaderSize ||
+                checked((ulong)offset + sectionOffset + (ulong)sectionEntrySize * sectionCount) > (ulong)headerEnd)
+                throw new InvalidDataException("SELF embedded ELF section-header table extends beyond the declared SELF header.");
+        }
+
+        return $"Embedded ELF{(is64Bit ? "64" : "32")} {(littleEndian ? "little-endian" : "big-endian")} header inspected; program headers: {programCount}; section headers: {sectionCount}.";
+    }
+
     private static IReadOnlyList<string> ValidateSelfHeader(string path)
     {
         const int minimumHeaderSize = 0x20;
@@ -933,6 +1020,7 @@ public sealed class CompatibilityAnalyzer
         if (segmentTableEnd > headerSize || segmentTableEnd > stream.Length)
             throw new InvalidDataException("SELF segment table extends beyond the declared header.");
 
+        string embeddedElfDescription = InspectEmbeddedElfHeader(stream, segmentTableEnd, headerSize);
         byte[] segment = new byte[segmentEntrySize];
         int encryptedSegments = 0;
         int compressedSegments = 0;
@@ -963,6 +1051,7 @@ public sealed class CompatibilityAnalyzer
         [
             $"PS4 SELF header: {headerSize} bytes; metadata size: {signatureSize} bytes; declared file size: {declaredFileSize} bytes; content type: {contentType}; program type: 0x{programType:X2}.",
             $"Segments: {segmentCount}; encrypted: {encryptedSegments}; compressed: {compressedSegments}; signed: {signedSegments}; blocked: {blockedSegments}.",
+            embeddedElfDescription,
             "SELF header, segment table and stored payload ranges were structurally checked. Cryptographic signatures, decryption keys, decompression and embedded ELF contents were not validated."
         ];
     }
