@@ -68,3 +68,23 @@ A compact authorized sample set is sufficient; the full game need not be uploade
 - For textures: header fields, dimensions, format identifiers, mip count, array/depth fields and payload byte count.
 
 Never infer proprietary layout from a filename alone. Do not bypass encryption or claim support for a platform/build that has not been tested.
+
+### Additional D research — CC4 member compression families (11 December 2026)
+
+A newer public format note reports additional compression paths in later TT Games archives. These findings are useful for designing a future read-only member classifier, but they are title/build-specific observations and are not yet verified against the user's PS4 samples:
+
+- **DFLT:** reported in LEGO Star Wars: The Skywalker Saga 1.10.0 shader members. The note describes a 12-byte chunk header carrying stored and decoded lengths, followed by a DEFLATE block whose block-type bits differ from the standard zlib expectation in the observed files. Its implementation validates complete input consumption and exact decoded output length against the enclosing member.
+- **RFPK:** reported as a headerless command stream in compressed shader members for CC4 layouts -11 and -12 in LEGO City Undercover 1.0.2 and The LEGO NINJAGO Movie Video Game 1.0.2. The enclosing chunk provides input/output lengths; overlapping backreferences are required by the reported decoder.
+- **OODL:** the same note groups OODL with DFLT as a chunk-framed compression path. The current Porting Studio does not implement any of these payload decoders.
+
+Reference: nxnative packing research, including the reported title/builds and validation constraints: https://github.com/seedds/nxnative/blob/main/docs/reference/packing.md
+
+Implementation decision:
+1. Do not infer DFLT/RFPK/OODL from a DAT extension or from CC4 record version alone.
+2. First add a bounded, read-only member-prefix classifier that records raw signature/header bytes and validates declared compressed/uncompressed lengths against the indexed member range.
+3. Keep each decompressor behind a separate format-specific implementation with strict input-consumption, output-size, cancellation, and expansion-ratio limits.
+4. Add synthetic fixtures plus authorized samples from the exact PS4 Batman 3 and DC Super-Villains builds before marking any family supported.
+5. Never silently fall back to a different decoder when a signature or length check fails.
+
+This research does not establish that these compression families occur in LEGO Batman 3 PS4 or LEGO DC Super-Villains PS4. It does not add extraction or decryption support.
+
