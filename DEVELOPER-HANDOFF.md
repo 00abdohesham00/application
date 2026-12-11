@@ -104,3 +104,5 @@ Latest verification: Windows .NET 10 CI passed application and regression-runner
 A follow-up: the concave OBJ regression now runs in both original and reversed face order and verifies that each emitted triangle preserves the corresponding winding direction. Source assertion count is 112; the next Windows CI run is pending.
 
 D follow-up: PARAM.SFO validation now has a regression fixture for a string entry whose data length exceeds its allocated block. The source contains 113 assertions; the next Windows CI run must verify it.
+
+D follow-up: PARAM.SFO structural inspection now validates known PSF field-format tags (binary, UTF-8 string, and 32-bit integer), requires four-byte integer payloads, and rejects malformed UTF-8 in inspected strings/keys. Two regression assertions were added; source count is 115 pending CI execution.
