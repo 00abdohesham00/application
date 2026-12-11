@@ -392,6 +392,40 @@ public sealed class CompatibilityAnalyzer
                 continue;
             }
 
+            if (extension.Equals(".self", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".sprx", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    IReadOnlyList<string> details = ValidateSelfHeader(item.FullPath);
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PS4 SELF/SPRX executable container",
+                        StructuralStatus = "Header inspected",
+                        PlatformStatus = "SELF segment layout inspected; signatures, encryption and executable contents remain unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = details.ToList()
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or
+                    UnauthorizedAccessException or NotSupportedException or OverflowException or ArgumentException)
+                {
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PS4 SELF/SPRX executable container",
+                        StructuralStatus = "Invalid or unsupported",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [ex.Message]
+                    });
+                    Add(report, "Warning", "SELF/SPRX inspection failed", item.Record.RelativePath,
+                        ex.Message, "Check the SELF header and segment ranges. This tool does not verify signatures, decrypt segments or convert the executable.");
+                }
+                continue;
+            }
+
             if (extension.Equals(".elf", StringComparison.OrdinalIgnoreCase))
             {
                 try
@@ -464,6 +498,76 @@ public sealed class CompatibilityAnalyzer
                     "Restore or re-export the PARAM.SFO metadata file and run the analysis again.");
             }
         }
+    }
+
+    private static IReadOnlyList<string> ValidateSelfHeader(string path)
+    {
+        const int minimumHeaderSize = 0x20;
+        const int segmentEntrySize = 0x20;
+        const int maximumSegments = 4096;
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < minimumHeaderSize)
+            throw new InvalidDataException("SELF file is shorter than its 0x20-byte header.");
+
+        Span<byte> header = stackalloc byte[minimumHeaderSize];
+        stream.ReadExactly(header);
+        if (!header[..4].SequenceEqual(new byte[] { 0x4F, 0x15, 0x3D, 0x1D }))
+            throw new InvalidDataException("PS4 SELF magic is invalid; expected 4F 15 3D 1D.");
+
+        ushort headerSize = BinaryPrimitives.ReadUInt16LittleEndian(header[12..14]);
+        ushort signatureSize = BinaryPrimitives.ReadUInt16LittleEndian(header[14..16]);
+        uint declaredFileSize = BinaryPrimitives.ReadUInt32LittleEndian(header[16..20]);
+        ushort segmentCount = BinaryPrimitives.ReadUInt16LittleEndian(header[24..26]);
+
+        if (declaredFileSize < minimumHeaderSize || declaredFileSize != (ulong)stream.Length)
+            throw new InvalidDataException("SELF declared file size does not match the actual file length.");
+        if (headerSize < minimumHeaderSize || headerSize > stream.Length ||
+            signatureSize > headerSize)
+            throw new InvalidDataException("SELF header or signature metadata size is outside the file bounds.");
+        if (segmentCount == 0 || segmentCount > maximumSegments)
+            throw new InvalidDataException("SELF segment count is zero or exceeds the 4,096-segment inspection limit.");
+
+        long segmentTableEnd = checked(minimumHeaderSize + (long)segmentCount * segmentEntrySize);
+        if (segmentTableEnd > headerSize || segmentTableEnd > stream.Length)
+            throw new InvalidDataException("SELF segment table extends beyond the declared header.");
+
+        byte[] segment = new byte[segmentEntrySize];
+        int encryptedSegments = 0;
+        int compressedSegments = 0;
+        int signedSegments = 0;
+        int blockedSegments = 0;
+
+        for (int index = 0; index < segmentCount; index++)
+        {
+            stream.Position = minimumHeaderSize + (long)index * segmentEntrySize;
+            stream.ReadExactly(segment);
+
+            ulong flags = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(0, 8));
+            ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(8, 8));
+            ulong storedSize = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(16, 8));
+            ulong memorySize = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(24, 8));
+
+            if (storedSize > 0 &&
+                (offset < headerSize || offset > declaredFileSize ||
+                 storedSize > declaredFileSize - offset))
+                throw new InvalidDataException($"SELF segment {index} has a stored payload range outside the declared file.");
+
+            if (memorySize < storedSize && (flags & 0x8) == 0)
+                throw new InvalidDataException($"SELF segment {index} declares a memory size smaller than its stored size without the compressed flag.");
+
+            if ((flags & 0x2) != 0) encryptedSegments++;
+            if ((flags & 0x8) != 0) compressedSegments++;
+            if ((flags & 0x4) != 0) signedSegments++;
+            if ((flags & 0x800) != 0) blockedSegments++;
+        }
+
+        return
+        [
+            $"PS4 SELF header: {headerSize} bytes; signature/metadata field: {signatureSize} bytes; declared file size: {declaredFileSize} bytes.",
+            $"Segments: {segmentCount}; encrypted: {encryptedSegments}; compressed: {compressedSegments}; signed: {signedSegments}; blocked: {blockedSegments}.",
+            "SELF header, segment table and stored payload ranges were structurally checked. Cryptographic signatures, decryption keys, decompression and embedded ELF contents were not validated."
+        ];
     }
 
     private static IReadOnlyList<string> ValidateElfHeader(string path)
