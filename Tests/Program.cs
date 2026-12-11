@@ -948,6 +948,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         catch (InvalidDataException) { invalidAlphaRejected = true; }
         Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} decoder rejects reserved alpha modes",
             invalidAlphaRejected);
+
+        byte[] impossibleLinearMipChain = linearDds.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(impossibleLinearMipChain.AsSpan(28), 3);
+        string impossibleLinearMipPath = Path.Combine(project, $"linear-impossible-mips-{linearFormat}.dds");
+        File.WriteAllBytes(impossibleLinearMipPath, impossibleLinearMipChain);
+        bool impossibleLinearMipRejected = false;
+        try { _ = new DdsLinearDecoder().DecodeTopMip(impossibleLinearMipPath); }
+        catch (InvalidDataException) { impossibleLinearMipRejected = true; }
+        Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} decoder rejects impossible mip-chain lengths",
+            impossibleLinearMipRejected);
     }
 
     foreach (string bcFormat in new[] { "ATI1", "ATI2" })
