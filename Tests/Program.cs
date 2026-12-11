@@ -450,6 +450,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
 
+    string malformedMtl = Path.Combine(project, "Models", "malformed.mtl");
+    File.WriteAllText(malformedMtl, "newmtl Bad\\nKa nope 0 0\\nNs -2\\nTr invalid\\n");
+    MaterialConversionResult malformedMaterial = new MtlMaterialConversionService().Convert(
+        malformedMtl, Path.Combine(temp, "MaterialExport", "malformed.material.json"));
+    Check("MTL conversion warns on malformed vectors and scalar properties",
+        malformedMaterial.Warnings.Count >= 3 && malformedMaterial.Materials == 1);
+
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
     File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
