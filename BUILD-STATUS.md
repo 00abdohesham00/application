@@ -153,18 +153,20 @@ The following implementation work has been added after the last recorded Windows
 
 - **D follow-up:** PKG analysis now inventories plaintext versus encrypted table entries and key slots, validates the duplicated entry-count field, and inspects plaintext PARAM.SFO directly from its bounded package entry. Selected embedded metadata (including TITLE and CONTENT_ID) is surfaced without extracting the package.
 - **B follow-up:** BC5 support includes both unsigned ATI2/BC5U and signed BC5S channels; DXT2/DXT4 premultiplied alpha is unpremultiplied for raster export.
-- Current regression source count remains **194 Check(...) call sites**. The requested final build/test pass is still deferred; no new pass/fail result is claimed.
+- Current regression source count remains **195 Check(...) call sites**. The requested final build/test pass is still deferred; no new pass/fail result is claimed.
 
 - **D follow-up:** SELF/SPRX inspection now rejects overlapping stored segment ranges and checks the embedded ELF header's program/section table bounds before reporting the container as structurally inspected.
 - **A follow-up:** topology analysis now uses double precision from OBJ parsing through triangulation and scale-aware edge checks, including tests for tiny meshes and large translated coordinates.
-- Regression source currently contains **194 Check(...) call sites**; this remains a source count only, not a test result.
+- Regression source currently contains **195 Check(...) call sites**; this remains a source count only, not a test result.
 
 - **A follow-up:** topology analysis now validates face-corner UV and normal indices as well as vertex indices, including negative OBJ indices. New regression fixtures cover invalid UV/normal references and valid negative attribute indices.
 - **D follow-up:** generic BIN/PRX/object files are now classified by ELF magic as well as extension, while SELF magic continues to take precedence for SELF containers.
-- Current regression source contains **194 Check(...) call sites**. This is still source-only; the final execution is deferred.
+- Current regression source contains **195 Check(...) call sites**. This is still source-only; the final execution is deferred.
 
 - **D follow-up:** PKG analysis now avoids parsing encrypted PARAM.SFO payloads; it reports their encryption state and key-slot metadata instead. A regression fixture covers this path.
-- Current regression source contains **194 Check(...) call sites**; source count only, final execution remains deferred.
+- Current regression source contains **195 Check(...) call sites**; source count only, final execution remains deferred.
 
 - **D follow-up:** standalone ELF inspection now validates section-name string-table indices and rejects inconsistent empty program/section table metadata; a malformed section-index fixture was added.
-- Current regression source contains **194 Check(...) call sites**. No final test execution or pass count is claimed yet.
+- Current regression source contains **195 Check(...) call sites**. No final test execution or pass count is claimed yet.
+
+- **D follow-up:** ELF section-name table validation now verifies that the selected section actually has type SHT_STRTAB, not merely that its index is in range. Regression source count: **195 Check(...) call sites**; still not executed in the deferred final pass.
