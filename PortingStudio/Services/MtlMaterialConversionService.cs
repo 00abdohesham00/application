@@ -103,10 +103,13 @@ public sealed class MtlMaterialConversionService
                     if (key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || key.Equals("bump", StringComparison.OrdinalIgnoreCase) || key.Equals("norm", StringComparison.OrdinalIgnoreCase) || key.Equals("disp", StringComparison.OrdinalIgnoreCase) || key.Equals("decal", StringComparison.OrdinalIgnoreCase) || key.Equals("refl", StringComparison.OrdinalIgnoreCase))
                     {
                         string texture = parts[^1].Trim('"');
-                        string resolved = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, texture.Replace('/', Path.DirectorySeparatorChar)));
-                        bool exists = File.Exists(resolved);
+                        string? resolved = TryResolveTexturePath(source, texture);
+                        bool exists = resolved != null && File.Exists(resolved);
                         current.Textures.Add(new(key, texture, exists, exists ? resolved : null));
-                        if (!exists) warnings.Add($"Material '{current.Name}' references missing texture '{texture}'.");
+                        if (resolved == null)
+                            warnings.Add($"Material '{current.Name}' references texture '{texture}' outside the MTL directory or with an invalid path; it was not resolved.");
+                        else if (!exists)
+                            warnings.Add($"Material '{current.Name}' references missing texture '{texture}'.");
                     }
                     break;
             }
@@ -116,6 +119,43 @@ public sealed class MtlMaterialConversionService
         var document = new { Schema = "PortingStudio.MaterialManifest.v1", Source = Path.GetFileName(source), Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.", Materials = descriptions };
         File.WriteAllText(output, JsonSerializer.Serialize(document, new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
         return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
+    }
+
+    private static string? TryResolveTexturePath(string sourceMtlPath, string texturePath)
+    {
+        if (string.IsNullOrWhiteSpace(texturePath))
+            return null;
+
+        // Texture dependencies are intentionally confined to the directory
+        // containing the MTL file. Absolute paths and parent-directory
+        // traversal must not silently escape the project asset folder.
+        string normalized = texturePath
+            .Replace('/', Path.DirectorySeparatorChar)
+            .Replace('\\', Path.DirectorySeparatorChar);
+        if (Path.IsPathRooted(normalized))
+            return null;
+
+        try
+        {
+            string root = Path.GetFullPath(Path.GetDirectoryName(sourceMtlPath)!);
+            string candidate = Path.GetFullPath(Path.Combine(root, normalized));
+            string relative = Path.GetRelativePath(root, candidate);
+            StringComparison comparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            if (Path.IsPathRooted(relative) ||
+                relative.Equals("..", comparison) ||
+                relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison) ||
+                relative.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison))
+                return null;
+
+            return candidate;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or
+            NotSupportedException or PathTooLongException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic; public int? Illumination; public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
