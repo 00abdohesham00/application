@@ -93,3 +93,6 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 - B: TGA descriptor validation now rejects unsupported interleaving and alpha-bit metadata that conflicts with pixel depth. Compatibility analysis now inspects uncompressed TGA header/payload bounds and reports dimensions for supported grayscale/true-color variants.
 - D: Directory scanning now classifies PKG, PSARC, PFS and SDAT as console container candidates and PARAM.SFO as console metadata. The compatibility analyzer validates bounded SFO header/index/key/data table structure and extracts selected string metadata such as TITLE. Container extensions are inventory labels only; proprietary extraction/decryption is not implemented.
 - Regression source now contains 105 Check(...) calls (source count only; not executed). Windows/.NET 10 build and test verification remain pending.
+
+- C: MTL conversion now preserves common PBR extension values `Pr` (roughness), `Pm` (metallic), and `map_Pr`/`map_Pm` references. Out-of-range scalar values are clamped with warnings. Regression coverage checks both values and map dependencies.
+- Regression source now contains **107 Check(...) calls**; source count only, not executed.
