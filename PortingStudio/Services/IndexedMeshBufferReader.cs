@@ -100,6 +100,13 @@ public sealed class IndexedMeshBufferReader
                     float nz = ReadFinite(reader);
                     float u = ReadFinite(reader);
                     float v = ReadFinite(reader);
+                    if (version >= 2)
+                    {
+                        double normalLength = Math.Sqrt((double)nx * nx + (double)ny * ny + (double)nz * nz);
+                        if (Math.Abs(normalLength - 1.0) > 0.02)
+                            throw new InvalidDataException("A PSMB v2 vertex normal is not normalized.");
+                    }
+
                     vertices[i] = new IndexedMeshVertex(px, py, pz, nx, ny, nz, u, v);
                     if (tangents is not null)
                     {
