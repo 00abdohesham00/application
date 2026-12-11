@@ -191,7 +191,24 @@ public sealed class MtlMaterialConversionService
         if (HasReparsePointInPath(output))
             throw new IOException("Material manifest output path contains a symbolic link or reparse point.");
         var document = new { Schema = "PortingStudio.MaterialManifest.v1", Source = Path.GetFileName(source), Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.", Materials = descriptions };
-        File.WriteAllText(output, JsonSerializer.Serialize(document, new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
+        string serialized = JsonSerializer.Serialize(document,
+            new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
+        string temporaryOutput = Path.Combine(
+            Path.GetDirectoryName(output)!,
+            $".{Path.GetFileName(output)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            File.WriteAllText(temporaryOutput, serialized);
+            if (HasReparsePointInPath(temporaryOutput) || File.Exists(output))
+                throw new IOException("Material manifest output path changed or already exists.");
+            File.Move(temporaryOutput, output);
+        }
+        finally
+        {
+            if (File.Exists(temporaryOutput))
+                File.Delete(temporaryOutput);
+        }
+
         return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
     }
 
