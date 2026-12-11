@@ -277,6 +277,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Topology triangulates a four-sided polygon into two triangles",
         positivePolygonTopology.TriangleCount == 2 &&
         positivePolygonTopology.BoundaryEdgeCount == 4);
+
+    string topologyMalformedVertexObj = Path.Combine(project, "Models", "topology-malformed-vertex.obj");
+    File.WriteAllText(topologyMalformedVertexObj,
+        "v 0 0 0\\nv invalid 1 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3\\nf 1 3 4\\n");
+    MeshTopologyResult malformedVertexTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyMalformedVertexObj);
+    Check("Topology preserves OBJ index slots after malformed vertex declarations",
+        malformedVertexTopology.VertexCount == 4 &&
+        malformedVertexTopology.TriangleCount == 1 &&
+        malformedVertexTopology.Issues.Any(i =>
+            i.Name == "Invalid vertex declarations" && i.Count == 1 && i.Severity == "Error"));
+    Check("Topology excludes faces that reference malformed vertex slots",
+        malformedVertexTopology.IsolatedVertexCount == 0 &&
+        malformedVertexTopology.BoundaryEdgeCount == 3);
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
