@@ -192,6 +192,13 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidPfsFixture.AsSpan(0x20, 4), 3000);
     File.WriteAllBytes(Path.Combine(project, "invalid-block-size.pfs"), invalidPfsFixture);
 
+    byte[] excessivePfsDataBlocks = (byte[])pfsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(excessivePfsDataBlocks.AsSpan(0x38, 8), 2);
+    File.WriteAllBytes(Path.Combine(project, "excessive-data-blocks.pfs"), excessivePfsDataBlocks);
+    byte[] excessivePfsInodeBlocks = (byte[])pfsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(excessivePfsInodeBlocks.AsSpan(0x40, 8), 2);
+    File.WriteAllBytes(Path.Combine(project, "excessive-inode-blocks.pfs"), excessivePfsInodeBlocks);
+
     string pkgPath = Path.Combine(project, "game.pkg");
     byte[] pkgFixture = new byte[0x1060];
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0, 4), 0x7F434E54);
@@ -639,6 +646,14 @@ try
         consoleReport.Assets.Any(a => a.Asset == "invalid-block-size.pfs" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("power of two between 4 KiB and 32 MiB", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PFS data-block counts beyond the filesystem block count",
+        consoleReport.Assets.Any(a => a.Asset == "excessive-data-blocks.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("data-block or inode-block count exceeds", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PFS inode-block counts beyond the filesystem block count",
+        consoleReport.Assets.Any(a => a.Asset == "excessive-inode-blocks.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("data-block or inode-block count exceeds", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects PSARC TOC and block-size table bounds",
         consoleReport.Assets.Any(a => a.Asset == "game.psarc" &&
             a.StructuralStatus == "Header and table inspected" &&
