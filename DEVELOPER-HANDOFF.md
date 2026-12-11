@@ -70,6 +70,8 @@ The MTL intermediate manifest now preserves `Ni` as `OpticalDensity` and warns o
 
 ## A–C follow-up — 11 December 2026
 
+Additional A–C changes: OBJ ear clipping now uses scale-aware tolerances and checks projected polygon edges for self-intersection and zero-length edges before triangulating. TGA decoding supports uncompressed 8-bit grayscale and 24/32-bit true-color, including origin flags and alpha-bit metadata; RLE and color-mapped TGA are intentionally rejected. MTL conversion validates positive `Ni`, `illum` values 0–10, and warns when `d`/`Tr` are clamped. Regression cases cover concave/crossed OBJ faces, TGA alpha and MTL ranges. Run the full Windows/.NET 10 build and regression suite before merge.
+
 Raster conversion normalizes decoded images to BGRA32 to retain alpha where the selected output format supports it. MTL parsing now warns on malformed color vectors, invalid/negative `Ns`, and malformed `d`/`Tr` opacity values. Regression source contains 90 assertion calls, including transparent PNG and malformed MTL cases; execute on Windows before merge.
 
 
