@@ -1229,6 +1229,66 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             Math.Abs(Math.Sqrt((double)tangent.X * tangent.X + (double)tangent.Y * tangent.Y + (double)tangent.Z * tangent.Z) - 1.0) < 0.02 &&
             Math.Abs(Math.Abs(tangent.Handedness) - 1.0) < 0.01));
 
+    string legacyV1MeshPath = Path.Combine(temp, "IndexedMesh", "legacy-v1.psmb");
+    using (var legacyStream = File.Create(legacyV1MeshPath))
+    using (var legacyWriter = new BinaryWriter(legacyStream))
+    {
+        legacyWriter.Write(System.Text.Encoding.ASCII.GetBytes("PSMB"));
+        legacyWriter.Write((ushort)1);
+        legacyWriter.Write((ushort)0);
+        legacyWriter.Write(readBack.Submeshes.Count);
+        foreach (IndexedMeshSubmesh submesh in readBack.Submeshes)
+        {
+            legacyWriter.Write(submesh.MaterialName);
+            legacyWriter.Write(submesh.Vertices.Count);
+            legacyWriter.Write(submesh.Indices.Count);
+            legacyWriter.Write((byte)2);
+            legacyWriter.Write((byte)0);
+            legacyWriter.Write((ushort)0);
+            foreach (IndexedMeshVertex vertex in submesh.Vertices)
+            {
+                legacyWriter.Write(vertex.PositionX);
+                legacyWriter.Write(vertex.PositionY);
+                legacyWriter.Write(vertex.PositionZ);
+                legacyWriter.Write(vertex.NormalX);
+                legacyWriter.Write(vertex.NormalY);
+                legacyWriter.Write(vertex.NormalZ);
+                legacyWriter.Write(vertex.TextureU);
+                legacyWriter.Write(vertex.TextureV);
+            }
+            foreach (ushort index in submesh.Indices)
+                legacyWriter.Write(index);
+        }
+    }
+    IndexedMeshBufferDocument legacyV1ReadBack = new IndexedMeshBufferReader().Read(legacyV1MeshPath);
+    Check("PSMB reader remains backward-compatible with v1 vertex payloads",
+        legacyV1ReadBack.Version == 1 &&
+        legacyV1ReadBack.VertexCount == readBack.VertexCount &&
+        legacyV1ReadBack.TriangleCount == readBack.TriangleCount &&
+        legacyV1ReadBack.Submeshes[0].Tangents is null &&
+        legacyV1ReadBack.Submeshes[0].Vertices.SequenceEqual(readBack.Submeshes[0].Vertices));
+
+    string nonOrthogonalTangentPath = Path.Combine(temp, "IndexedMesh", "non-orthogonal-tangent.psmb");
+    byte[] nonOrthogonalTangentBytes = File.ReadAllBytes(indexedMeshPath);
+    // In v2, the first tangent starts after the 32-byte position/normal/UV payload.
+    using (var corruptTangentStream = new FileStream(nonOrthogonalTangentPath, FileMode.Create, FileAccess.Write))
+    {
+        corruptTangentStream.Write(nonOrthogonalTangentBytes);
+    }
+    using (var corruptTangentStream = new FileStream(nonOrthogonalTangentPath, FileMode.Open, FileAccess.Write))
+    {
+        corruptTangentStream.Position = 12 + 1 + System.Text.Encoding.UTF8.GetByteCount("Demo") + 12 + 32;
+        using var corruptTangentWriter = new BinaryWriter(corruptTangentStream);
+        corruptTangentWriter.Write(0.0f);
+        corruptTangentWriter.Write(0.0f);
+        corruptTangentWriter.Write(1.0f);
+    }
+    bool nonOrthogonalTangentRejected = false;
+    try { new IndexedMeshBufferReader().Read(nonOrthogonalTangentPath); }
+    catch (InvalidDataException ex) { nonOrthogonalTangentRejected = ex.Message.Contains("tangent frame", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB reader rejects tangent frames that are not orthogonal to their normals",
+        nonOrthogonalTangentRejected);
+
     string emptyMeshContainerPath = Path.Combine(temp, "IndexedMesh", "empty-container.psmb");
     using (var emptyMeshStream = File.Create(emptyMeshContainerPath))
     using (var emptyMeshWriter = new BinaryWriter(emptyMeshStream))
