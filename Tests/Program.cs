@@ -361,6 +361,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         positivePolygonTopology.TriangleCount == 2 &&
         positivePolygonTopology.BoundaryEdgeCount == 4);
 
+    string topologyConcavePolygonObj = Path.Combine(project, "Models", "topology-concave-polygon.obj");
+    File.WriteAllText(topologyConcavePolygonObj,
+        "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 1 2 3 4 5\n");
+    MeshTopologyResult concavePolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyConcavePolygonObj);
+    Check("Topology ear-clips concave polygons without degenerate fan triangles",
+        concavePolygonTopology.TriangleCount == 3 &&
+        concavePolygonTopology.BoundaryEdgeCount == 5 &&
+        concavePolygonTopology.DegenerateTriangleCount == 0 &&
+        concavePolygonTopology.InvalidPolygonCount == 0);
+
+    string topologyNonPlanarPolygonObj = Path.Combine(project, "Models", "topology-nonplanar-polygon.obj");
+    File.WriteAllText(topologyNonPlanarPolygonObj,
+        "v 0 0 0\nv 2 0 0\nv 2 2 1\nv 0 2 0\nf 1 2 3 4\n");
+    MeshTopologyResult nonPlanarPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyNonPlanarPolygonObj);
+    Check("Topology excludes non-planar polygons from misleading fan diagnostics",
+        nonPlanarPolygonTopology.TriangleCount == 0 &&
+        nonPlanarPolygonTopology.InvalidPolygonCount == 1 &&
+        nonPlanarPolygonTopology.Issues.Any(i => i.Name == "Untriangulable polygons" && i.Severity == "Error"));
+
     string topologyMalformedVertexObj = Path.Combine(project, "Models", "topology-malformed-vertex.obj");
     File.WriteAllText(topologyMalformedVertexObj,
         "v 0 0 0\nv invalid 1 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\n");
