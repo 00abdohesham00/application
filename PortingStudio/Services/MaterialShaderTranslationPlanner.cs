@@ -41,6 +41,9 @@ public sealed class MaterialShaderTranslationPlanner
 {
     private const int MaximumMaterials = 100_000;
     private const int MaximumTextureBindingsPerMaterial = 256;
+    private const int MaximumTextureBindingsTotal = 250_000;
+    private const int MaximumMaterialNameLength = 1_024;
+    private const int MaximumTexturePathLength = 4_096;
 
     public MaterialShaderTranslationPlanResult CreateAndWrite(
         IEnumerable<ConvertedMaterialDescription> source,
@@ -48,25 +51,35 @@ public sealed class MaterialShaderTranslationPlanner
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
-        ConvertedMaterialDescription[] materials = source.ToArray();
+        ConvertedMaterialDescription[] materials = source.Take(MaximumMaterials + 1).ToArray();
         if (materials.Length > MaximumMaterials)
             throw new InvalidDataException($"Shader planning exceeds the {MaximumMaterials:N0}-material limit.");
 
         var plans = new List<MaterialShaderTranslationItem>(materials.Length);
+        int totalTextureBindings = 0;
         foreach (ConvertedMaterialDescription material in materials)
         {
             if (material is null)
                 throw new InvalidDataException("Shader planning received a null material.");
-            if (string.IsNullOrWhiteSpace(material.Name))
-                throw new InvalidDataException("Shader planning received a material with no name.");
+            if (string.IsNullOrWhiteSpace(material.Name) || material.Name.Length > MaximumMaterialNameLength)
+                throw new InvalidDataException("Shader planning received a material with a missing or oversized name.");
+            if (material.Textures is null || material.UnsupportedProperties is null)
+                throw new InvalidDataException($"Material '{material.Name}' contains missing feature collections.");
             if (material.Textures.Count > MaximumTextureBindingsPerMaterial)
                 throw new InvalidDataException($"Material '{material.Name}' exceeds the {MaximumTextureBindingsPerMaterial} texture-binding limit.");
+            totalTextureBindings = checked(totalTextureBindings + material.Textures.Count);
+            if (totalTextureBindings > MaximumTextureBindingsTotal)
+                throw new InvalidDataException($"Shader planning exceeds the {MaximumTextureBindingsTotal:N0}-binding package limit.");
 
             var review = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             var fallbacks = new List<string>();
             var bindings = new List<MaterialTextureBindingPlan>();
             foreach (MaterialTextureReference texture in material.Textures)
             {
+                if (texture is null || string.IsNullOrWhiteSpace(texture.Property) ||
+                    string.IsNullOrWhiteSpace(texture.RelativePath) ||
+                    texture.Property.Length > 256 || texture.RelativePath.Length > MaximumTexturePathLength)
+                    throw new InvalidDataException($"Material '{material.Name}' contains an invalid or oversized texture reference.");
                 string? slot = MapSlot(texture.Property);
                 if (slot is null)
                 {
