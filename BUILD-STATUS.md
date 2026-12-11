@@ -21,9 +21,11 @@
 
 The PSMB files are engine-neutral intermediates, not Xbox 360-native GPU resources. A successful structural report is not a compatibility certificate or playable port.
 
+Historical status sections below are preserved for context; the current verified checkpoint is the 11 December section above.
+
 ---
 
-## Latest verified Windows CI
+## Historical Windows CI checkpoint — 10 December 2026
 
 - Target: Windows runner, .NET 10 SDK.
 - WPF Release build: **passed**.
@@ -32,7 +34,7 @@ The PSMB files are engine-neutral intermediates, not Xbox 360-native GPU resourc
 - CI runs the custom fixtures and `DemoAssets/PortingStudioDemoGame`, covering the supplied OBJ/MTL/PPM sample assets as well as synthetic edge cases.
 - CI compilation and regression tests do not replace a local UI walkthrough or testing against the user's own game assets.
 
-## Latest Part A changes
+## Earlier Part A implementation notes
 
 - Mesh simplification now offers opt-in feature-aware clustering that protects vertices on open boundaries, non-manifold edges and sharp edges (45-degree normal-change threshold); the UI enables this option by default when simplification is selected. This remains spatial clustering, not quadric-error edge collapse.
 - OBJ importing, mesh repair, topology analysis and dependency preparation share validated projected ear-clipping for concave polygons while preserving winding and original face-corner UV/normal references.
