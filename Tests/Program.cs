@@ -3406,12 +3406,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             2048L * 2048 * 4
         }) &&
         textureBreakdown[0].ExceedsDimensionThreshold);
+    Xbox360TextureBudgetItem recommendedTexture = budgetReport.TextureBreakdown![0];
     Check("Xbox 360 planning estimator suggests bounded downscale dimensions and revised mip bytes",
-        textureBreakdown[0].RecommendedWidth > 0 &&
-        textureBreakdown[0].RecommendedHeight > 0 &&
-        Math.Max(textureBreakdown[0].RecommendedWidth, textureBreakdown[0].RecommendedHeight) <=
+        recommendedTexture.RecommendedWidth > 0 &&
+        recommendedTexture.RecommendedHeight > 0 &&
+        Math.Max(recommendedTexture.RecommendedWidth, recommendedTexture.RecommendedHeight) <=
             CompatibilityProfile.BuiltIns[0].RecommendedMaxTextureDimension &&
-        textureBreakdown[0].EstimatedRgbaBytesAtRecommendedSize < textureBreakdown[0].EstimatedRgbaBytes);
+        recommendedTexture.EstimatedRgbaBytesAtRecommendedSize < recommendedTexture.EstimatedRgbaBytes);
 
     bool invalidBudgetProfileRejected = false;
     try
