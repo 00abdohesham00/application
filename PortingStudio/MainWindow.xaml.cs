@@ -2010,6 +2010,13 @@ public partial class MainWindow : Window
             File.WriteAllText(shaderAnalysisPath, System.Text.Json.JsonSerializer.Serialize(
                 shaderAnalysis, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
 
+            StatusText.Text = "Estimating prepared-package texture and mesh memory budgets...";
+            PreparedPackageAssetBudgetResult assetBudget = await Task.Run(() =>
+                new PreparedPackageAssetBudgetService().CreateAndWrite(
+                    folderPicker.FolderName,
+                    meshConversion,
+                    CompatibilityProfile.BuiltIns[0]));
+
             StatusText.Text = "Running structural validation on the prepared package and mesh outputs...";
             ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName);
             CompatibilityReport structuralValidation = await Task.Run(() =>
@@ -2079,6 +2086,8 @@ public partial class MainWindow : Window
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
                 $"{structuralValidation.MissingMaterialTextures} missing texture references; " +
                 $"{structuralValidation.WarningCount} warnings, {structuralValidation.CriticalCount} critical findings. " +
+                $"Asset budget: {assetBudget.Report.TextureCount} supported textures; {assetBudget.Report.SkippedTextureCount} skipped; estimated total {assetBudget.Report.Budget.EstimatedTotalBytes:N0} bytes (planning only). " +
+                $"Budget report: {Path.GetRelativePath(folderPicker.FolderName, assetBudget.OutputPath)}. " +
                 "PSMB intermediates passed read-back validation. They remain engine-neutral and are not Xbox 360-native resources.";
 
             MessageBox.Show(
