@@ -178,6 +178,66 @@ public static class Xbox360ResourcePlanner
             "Logical color/depth footprint estimate only. Actual Xenos eDRAM layout, compression, multisample storage, tile allocation, resolve surfaces and hardware packing are not modeled; validate against a legitimate Xbox 360 development toolchain.");
     }
 
+    public sealed record GeometryBufferEstimate(
+        int VertexCount,
+        int VertexStrideBytes,
+        int IndexCount,
+        int IndexElementBits,
+        long VertexBufferBytes,
+        long IndexBufferBytes,
+        long LogicalBytes,
+        long AlignedAllocationBytes,
+        long UnifiedMemoryBudgetBytes,
+        bool ExceedsUnifiedMemoryBudget,
+        string Qualification);
+
+    /// <summary>
+    /// Estimates conventional vertex/index buffer payloads for planning. This is not
+    /// a claim about Xenos fetch formats, cache-line layout, tiling or runtime residency.
+    /// </summary>
+    public static GeometryBufferEstimate EstimateGeometryBuffers(
+        int vertexCount,
+        int vertexStrideBytes,
+        int indexCount,
+        int indexElementBits = 16,
+        long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes,
+        int allocationAlignmentBytes = 4096)
+    {
+        if (vertexCount < 1 || vertexCount > 20_000_000)
+            throw new ArgumentOutOfRangeException(nameof(vertexCount),
+                "Vertex count must be between 1 and 20,000,000.");
+        if (vertexStrideBytes is < 1 or > 4096)
+            throw new ArgumentOutOfRangeException(nameof(vertexStrideBytes),
+                "Vertex stride must be between 1 and 4096 bytes.");
+        if (indexCount < 1 || indexCount > 120_000_000)
+            throw new ArgumentOutOfRangeException(nameof(indexCount),
+                "Index count must be between 1 and 120,000,000.");
+        if (indexElementBits is not (16 or 32))
+            throw new ArgumentOutOfRangeException(nameof(indexElementBits),
+                "Index elements must be 16-bit or 32-bit.");
+        if (indexElementBits == 16 && vertexCount > ushort.MaxValue + 1)
+            throw new ArgumentException(
+                "A 16-bit index buffer cannot address more than 65,536 vertices.",
+                nameof(vertexCount));
+        if (unifiedMemoryBudgetBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(unifiedMemoryBudgetBytes));
+        if (allocationAlignmentBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(allocationAlignmentBytes));
+
+        long vertexBytes = checked((long)vertexCount * vertexStrideBytes);
+        long indexBytes = checked((long)indexCount * (indexElementBits / 8));
+        long logicalBytes = checked(vertexBytes + indexBytes);
+        long alignedBytes = checked(
+            AlignUp(vertexBytes, allocationAlignmentBytes) +
+            AlignUp(indexBytes, allocationAlignmentBytes));
+
+        return new GeometryBufferEstimate(
+            vertexCount, vertexStrideBytes, indexCount, indexElementBits,
+            vertexBytes, indexBytes, logicalBytes, alignedBytes,
+            unifiedMemoryBudgetBytes, alignedBytes > unifiedMemoryBudgetBytes,
+            "Conventional vertex/index payload planning only. The estimate excludes vertex fetch format rules, Xenos cache-line and memory layout, duplicated runtime buffers, animation/skinning buffers, GPU residency and all other title memory. Alignment is configurable and is not a hardware guarantee.");
+    }
+
     private static void ValidateDimensions(int width, int height)
     {
         if (width is < 1 or > 16384)
