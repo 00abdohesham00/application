@@ -1918,7 +1918,7 @@ public sealed class CompatibilityAnalyzer
                         Notes =
                         [
                             $"DDS format: {dds.Format}; mip levels: {dds.MipCount}; compressed payload bytes: {dds.PayloadBytes}.",
-                            "DDS header and declared block-compressed mip payload were structurally checked; the conversion service decodes legacy DXT1-DXT5, while BC5/ATI2 pixel decoding and Xbox 360 texture tiling/swizzling remain unsupported."
+                            "DDS header and declared block-compressed mip payload were structurally checked; the conversion service decodes legacy DXT1-DXT5 and BC5/ATI2 two-channel blocks, while Xbox 360 texture tiling/swizzling remains unsupported."
                         ]
                     });
                     continue;
@@ -1936,7 +1936,7 @@ public sealed class CompatibilityAnalyzer
                         Notes = [ex.Message]
                     });
                     Add(report, "Warning", "DDS inspection failed", item.Record.RelativePath,
-                        ex.Message, "Use a structurally valid legacy DDS with supported DXT1-DXT5 or BC5 compression.");
+                        ex.Message, "Use a structurally valid legacy DDS with supported DXT1-DXT5 or BC5/ATI2 compression.");
                     continue;
                 }
             }
@@ -2336,6 +2336,7 @@ public sealed class CompatibilityAnalyzer
             0x35545844 => "DXT5",
             0x32495441 => "ATI2/BC5",
             0x55354342 => "BC5U",
+            0x53354342 => "BC5S",
             0x30315844 => throw new NotSupportedException("DDS DX10 extended headers require a dedicated DXGI format parser."),
             _ => throw new NotSupportedException("DDS FourCC compression is not supported by structural inspection.")
         };
