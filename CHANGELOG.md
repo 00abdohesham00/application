@@ -51,6 +51,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 ## A–C follow-up — 11 December 2026
 
+- A: Ear clipping now uses scale-aware geometric tolerances and rejects projected self-intersections/zero-length polygon edges before clipping. Regression coverage includes concave and crossed polygons; test fixture line endings were corrected.
+- B: Added bounded uncompressed TGA decoding for 8-bit grayscale and 24/32-bit true-color images, including top/bottom and left/right origin handling and descriptor-aware alpha. RLE and color-mapped TGA remain unsupported.
+- C: Added range validation for `Ni` and `illum`, plus explicit clamp warnings for out-of-range `d` and `Tr` values. Regression coverage verifies the resulting JSON values and omitted invalid properties.
+
 - Texture conversion now normalizes raster inputs to BGRA32 so transparent PNG/TIFF content is not discarded during decode; added a transparent-PNG round-trip regression assertion.
 - MTL conversion now reports malformed Ka/Kd/Ks/Ke vectors, negative/invalid Ns shininess, and invalid d/Tr opacity values rather than silently replacing malformed values with defaults.
 - Added regression coverage for malformed MTL properties.
