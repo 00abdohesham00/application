@@ -107,6 +107,7 @@ public sealed class ObjMeshLoader
         int missingUvFaces = 0;
         int missingNormalFaces = 0;
         int degenerateTrianglesSkipped = 0;
+        int vertexColorVertices = 0;
         int invalidFaces = 0;
         int lineNumber = 0;
 
@@ -158,6 +159,10 @@ public sealed class ObjMeshLoader
                     }
 
                     vertices.Add(new Point3D(x, y, z));
+                    // Common OBJ vertex-color extensions append RGB (or RGBA) values
+                    // after XYZ. The preview currently consumes position only.
+                    if (parts.Length >= 7)
+                        vertexColorVertices++;
                     break;
                 }
 
@@ -576,6 +581,13 @@ public sealed class ObjMeshLoader
             AddWarning(
                 warnings,
                 $"Skipped {degenerateTrianglesSkipped:N0} zero-area triangle(s) while building the preview mesh.");
+        }
+
+        if (vertexColorVertices > 0)
+        {
+            AddWarning(
+                warnings,
+                $"Detected color data on {vertexColorVertices:N0} OBJ vertex/vertices. Vertex RGB/RGBA extensions are not yet preserved by the preview or preparation pipeline.");
         }
 
         if (missingNormalFaces > 0)
