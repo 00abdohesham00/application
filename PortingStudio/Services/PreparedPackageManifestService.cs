@@ -19,24 +19,43 @@ public sealed class PreparedPackageManifestService
         if (File.Exists(output)) throw new IOException("Manifest output already exists; choose a new filename.");
         if (!IsWithin(root, output)) throw new InvalidOperationException("Package manifest must be written inside the prepared package folder.");
         if (HasReparsePoint(root)) throw new InvalidOperationException("Prepared package cannot contain symbolic links or reparse points.");
+        const int maximumPackageFiles = 1_000_000;
         var files = new List<PreparedPackageFile>();
+        long totalBytes = 0;
         foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
         {
             if (string.Equals(Path.GetFullPath(file), output, StringComparison.OrdinalIgnoreCase)) continue;
+            if (files.Count >= maximumPackageFiles)
+                throw new InvalidDataException("Prepared package exceeds the 1,000,000-file manifest limit.");
             var info = new FileInfo(file);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"Reparse-point file is not accepted: {file}");
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
             string hash = Convert.ToHexString(SHA256.HashData(stream));
+            totalBytes = checked(totalBytes + info.Length);
             files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),info.Length,hash,info.Extension.ToLowerInvariant()));
         }
         var manifest = new PreparedPackageManifest(
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
             source, profileName,
             "Prepared asset inventory only — NOT an Xbox 360 executable or certified console package.",
-            files.Sum(f=>f.SizeBytes),files.Count,files,
+            totalBytes,files.Count,files,
             ["Hashes establish package file identity, not semantic correctness.","Xbox 360 resource encoding, shader conversion, SDK packaging, executable generation and hardware/runtime validation are not performed.","Use only assets and development tools you are authorized to use."]);
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        File.WriteAllText(output,JsonSerializer.Serialize(manifest,new JsonSerializerOptions{WriteIndented=true}));
+        string outputDirectory = Path.GetDirectoryName(output)!;
+        Directory.CreateDirectory(outputDirectory);
+        string temporaryOutput = Path.Combine(outputDirectory, $".{Path.GetFileName(output)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (var stream = new FileStream(temporaryOutput, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, manifest, new JsonSerializerOptions { WriteIndented = true });
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temporaryOutput, output, overwrite: false);
+        }
+        finally
+        {
+            if (File.Exists(temporaryOutput)) File.Delete(temporaryOutput);
+        }
         return manifest;
     }
 
