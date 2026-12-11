@@ -839,6 +839,19 @@ MeshQualityResult largerQuality = new MeshQualityAnalyzer().Analyze(largerQualit
 Check("Mesh quality processes a larger 10,000-vertex OBJ fixture",
     largerQuality.VertexCount == 10000 && largerQuality.TriangleCount == 1 && largerQuality.InvalidFaceCount == 0);
 
+string oversizedQualityLineObj = Path.Combine(project, "Models", "quality-oversized-line.obj");
+File.WriteAllText(oversizedQualityLineObj,
+    "v 0 0 0\\n" + new string('x', 1_000_001) + "\\nv 1 0 0\\n");
+bool oversizedQualityLineRejected = false;
+try { new MeshQualityAnalyzer().Analyze(oversizedQualityLineObj); }
+catch (InvalidDataException ex)
+{
+    oversizedQualityLineRejected =
+        ex.Message.Contains("line longer than", StringComparison.OrdinalIgnoreCase);
+}
+Check("Mesh quality rejects oversized OBJ lines with a clear diagnostic",
+    oversizedQualityLineRejected);
+
 ScanReport windingScan = await new DirectoryAnalyzer().AnalyzeAsync(project);
 CompatibilityReport windingReport = new CompatibilityAnalyzer().Analyze(windingScan, CompatibilityProfile.BuiltIns[0]);
 Check("Compatibility report exposes per-asset winding findings",
