@@ -2525,11 +2525,11 @@ public sealed class CompatibilityAnalyzer
         bool grayscale = imageType is 3 or 11;
         bool rle = imageType is 10 or 11;
         if ((trueColor && bitsPerPixel is not (16 or 24 or 32)) ||
-            (grayscale && bitsPerPixel != 8))
-            throw new NotSupportedException("TGA true-color must be 16/24/32-bit and grayscale must be 8-bit.");
+            (grayscale && bitsPerPixel is not (8 or 16)))
+            throw new NotSupportedException("TGA true-color must be 16/24/32-bit and grayscale must be 8-bit or 16-bit grayscale-alpha.");
 
         if ((header[17] & 0xC0) != 0 ||
-            (grayscale && alphaBits != 0) ||
+            (grayscale && ((bitsPerPixel == 8 && alphaBits != 0) || (bitsPerPixel == 16 && alphaBits != 8))) ||
             (trueColor && bitsPerPixel == 16 && alphaBits is not (0 or 1)) ||
             (trueColor && bitsPerPixel == 24 && alphaBits != 0) ||
             (trueColor && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
