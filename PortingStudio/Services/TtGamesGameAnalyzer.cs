@@ -337,6 +337,8 @@ public sealed class TtGamesGameAnalyzer
                     Path.GetRelativePath(root, pkg.SourcePath).Replace('\\', '/'),
                     Path.GetRelativePath(root, sfo.SourcePath).Replace('\\', '/'),
                     pkg.ContentId, metadataContentId, matches, assessment));
+                if (matches == false)
+                    warnings.Add($"PS4 metadata mismatch: adjacent SFO '{Path.GetRelativePath(root, sfo.SourcePath)}' CONTENT_ID does not match PKG '{Path.GetRelativePath(root, pkg.SourcePath)}'.");
             }
         }
 
