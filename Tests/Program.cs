@@ -2083,8 +2083,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         validPackage.MissingFiles == 0 && validPackage.UnexpectedFiles == 0 && validPackage.ModifiedFiles == 0);
 
     string unsafeManifestText = packageManifestText.Replace(
-        "\\"RelativePath\\": \\"readme.txt\\"",
-        "\\"RelativePath\\": \\"../outside.txt\\"",
+        "\"RelativePath\": \"readme.txt\"",
+        "\"RelativePath\": \"../outside.txt\"",
         StringComparison.Ordinal);
     bool unsafeManifestPathRejected = false;
     if (unsafeManifestText != packageManifestText)
