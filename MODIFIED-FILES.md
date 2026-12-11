@@ -310,3 +310,8 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/Xbox360TextureTiling.cs` and `Xbox360TextureSurfaceConverter.cs` — add cancellation-token support through the Xenos untile/conversion loops.
 - Modified `Tests/Program.cs` — verify a pre-cancelled Xenos surface conversion stops before processing.
 - Modified `README.md` and `RESEARCH-NOTES-A-D.md` — document cancellable conversion behavior.
+
+- Modified `PortingStudio/Services/Xbox360TextureEndian.cs` — add cancellation checks while applying endian byte-lane transformations.
+- Modified `PortingStudio/Services/Xbox360TextureSurfaceConverter.cs` — reject undefined endian descriptor values before untile work and propagate cancellation into endian conversion.
+- Modified `Tests/Program.cs` — test endian-stage cancellation and early rejection of invalid descriptor modes.
+- Modified `README.md` and `RESEARCH-NOTES-A-D.md` — document cancellation and descriptor validation.
