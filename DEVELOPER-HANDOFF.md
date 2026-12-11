@@ -71,3 +71,8 @@ The MTL intermediate manifest now preserves `Ni` as `OpticalDensity` and warns o
 ## A–C follow-up — 11 December 2026
 
 Raster conversion normalizes decoded images to BGRA32 to retain alpha where the selected output format supports it. MTL parsing now warns on malformed color vectors, invalid/negative `Ns`, and malformed `d`/`Tr` opacity values. Regression source contains 90 assertion calls, including transparent PNG and malformed MTL cases; execute on Windows before merge.
+
+
+## A–C follow-up — 11 December 2026
+
+OBJ preparation now attempts planar concave polygon ear clipping using a dominant-axis 2D projection and Newell normal. Face-corner tokens are preserved so independent UV/normal indices remain attached. Failed/unsafe clipping uses the existing fan fallback with an explicit warning. MTL vector parsing now rejects malformed numeric components. A concave polygon regression assertion was added; run the 91-call regression suite and Windows/.NET 10 build before merging.
