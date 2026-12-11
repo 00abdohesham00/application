@@ -23,6 +23,7 @@ public sealed class ObjPreparationService
 {
     private const long MaximumObjBytes = 256L * 1024 * 1024;
     private const int MaximumLineLength = 1_000_000;
+    private const int MaximumLines = 5_000_000;
     private const int MaximumDeclarations = 2_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 256;
@@ -125,6 +126,8 @@ public sealed class ObjPreparationService
             ct.ThrowIfCancellationRequested();
 
             lineNo++;
+            if (lineNo > MaximumLines)
+                throw new InvalidDataException("OBJ exceeds the 5,000,000-line preparation limit.");
 
             if (raw.Length > MaximumLineLength)
                 throw new InvalidDataException($"OBJ line {lineNo} exceeds the 1,000,000-character preparation limit.");
