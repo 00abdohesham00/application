@@ -36,3 +36,12 @@ dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAsset
 ```
 
 Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler or test failures before treating this package as release-ready.
+
+
+## Follow-up — 11 December 2026
+
+- Added contradictory manifold winding-constraint detection to `MeshRepairOptimizationService`.
+- The repair result now warns when a connected manifold region contains mutually inconsistent winding requirements; it does not silently imply that every region was made globally consistent.
+- Added one regression assertion covering a repairable two-triangle manifold region.
+- The custom regression source now contains **85 `Check(...)` assertions**. This is a source count only; no build or test execution is claimed.
+- Windows verification remains required: `dotnet build .\PortingStudio\PortingStudio.csproj` and `dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame`.
