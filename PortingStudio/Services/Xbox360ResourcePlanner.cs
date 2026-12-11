@@ -238,6 +238,44 @@ public static class Xbox360ResourcePlanner
             "Conventional vertex/index payload planning only. The estimate excludes vertex fetch format rules, Xenos cache-line and memory layout, duplicated runtime buffers, animation/skinning buffers, GPU residency and all other title memory. Alignment is configurable and is not a hardware guarantee.");
     }
 
+    public sealed record UnifiedMemoryEstimate(
+        long TexturePayloadBytes,
+        long GeometryAllocationBytes,
+        long OtherReservedBytes,
+        long TotalPlannedBytes,
+        long BudgetBytes,
+        bool ExceedsBudget,
+        double BudgetUtilizationPercent,
+        string Qualification);
+
+    /// <summary>
+    /// Combines logical texture payload and aligned geometry-buffer estimates into a
+    /// conservative unified-memory planning view. This is not a measurement of actual
+    /// Xbox 360 title memory use or available memory.
+    /// </summary>
+    public static UnifiedMemoryEstimate EstimateUnifiedMemory(
+        long texturePayloadBytes,
+        long geometryAllocationBytes,
+        long otherReservedBytes = 0,
+        long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes)
+    {
+        if (texturePayloadBytes < 0)
+            throw new ArgumentOutOfRangeException(nameof(texturePayloadBytes));
+        if (geometryAllocationBytes < 0)
+            throw new ArgumentOutOfRangeException(nameof(geometryAllocationBytes));
+        if (otherReservedBytes < 0)
+            throw new ArgumentOutOfRangeException(nameof(otherReservedBytes));
+        if (unifiedMemoryBudgetBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(unifiedMemoryBudgetBytes));
+
+        long total = checked(checked(texturePayloadBytes + geometryAllocationBytes) + otherReservedBytes);
+        return new UnifiedMemoryEstimate(
+            texturePayloadBytes, geometryAllocationBytes, otherReservedBytes,
+            total, unifiedMemoryBudgetBytes, total > unifiedMemoryBudgetBytes,
+            total * 100d / unifiedMemoryBudgetBytes,
+            "Combined planning estimate only. Texture bytes are logical payload estimates; geometry bytes may include assumed allocation alignment. Other title memory (code, audio, animation, render targets, runtime overhead, caches and platform reservations) is not inferred unless explicitly supplied. This is not a Xenos layout, runtime residency or SDK measurement.");
+    }
+
     private static void ValidateDimensions(int width, int height)
     {
         if (width is < 1 or > 16384)
