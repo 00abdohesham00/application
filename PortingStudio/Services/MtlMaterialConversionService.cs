@@ -39,14 +39,19 @@ public sealed class MtlMaterialConversionService
             if (!Known.Contains(key)) { current.Unsupported.Add(key); continue; }
             switch (key.ToLowerInvariant())
             {
-                case "ka": current.Ambient = Vector(parts); break;
-                case "kd": current.Diffuse = Vector(parts); break;
-                case "ks": current.Specular = Vector(parts); break;
-                case "ke": current.Emissive = Vector(parts); break;
-                case "ns": current.Shininess = Scalar(parts, 0); break;
+                case "ka": current.Ambient = Vector(parts); if (current.Ambient == null) warnings.Add($"Material '{current.Name}' has an invalid Ka vector."); break;
+                case "kd": current.Diffuse = Vector(parts); if (current.Diffuse == null) warnings.Add($"Material '{current.Name}' has an invalid Kd vector."); break;
+                case "ks": current.Specular = Vector(parts); if (current.Specular == null) warnings.Add($"Material '{current.Name}' has an invalid Ks vector."); break;
+                case "ke": current.Emissive = Vector(parts); if (current.Emissive == null) warnings.Add($"Material '{current.Name}' has an invalid Ke vector."); break;
+                case "ns":
+                    if (TryScalar(parts, out double shininess) && shininess >= 0)
+                        current.Shininess = shininess;
+                    else
+                        warnings.Add($"Material '{current.Name}' has an invalid or negative Ns shininess value.");
+                    break;
                 case "ni": current.OpticalDensity = NullableScalar(parts); if (current.OpticalDensity == null) warnings.Add("Material '" + current.Name + "' has an invalid Ni optical-density value."); break;
-                case "d": current.Opacity = Math.Clamp(Scalar(parts, 1), 0, 1); break;
-                case "tr": current.Opacity = 1 - Math.Clamp(Scalar(parts, 1), 0, 1); break;
+                case "d": if (TryScalar(parts, out double dissolve)) current.Opacity = Math.Clamp(dissolve, 0, 1); else warnings.Add($"Material '{current.Name}' has an invalid d opacity value."); break;
+                case "tr": if (TryScalar(parts, out double transparency)) current.Opacity = 1 - Math.Clamp(transparency, 0, 1); else warnings.Add($"Material '{current.Name}' has an invalid Tr transparency value."); break;
                 case "illum": if (parts.Length > 1 && int.TryParse(parts[1], out int illum)) current.Illumination = illum; else current.Unsupported.Add("illum (invalid value)"); break;
                 default:
                     if (key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || key.Equals("bump", StringComparison.OrdinalIgnoreCase) || key.Equals("norm", StringComparison.OrdinalIgnoreCase) || key.Equals("disp", StringComparison.OrdinalIgnoreCase) || key.Equals("decal", StringComparison.OrdinalIgnoreCase) || key.Equals("refl", StringComparison.OrdinalIgnoreCase))
@@ -70,6 +75,6 @@ public sealed class MtlMaterialConversionService
     private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity; public int? Illumination; public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
     private static double[]? Vector(string[] p) { if(p.Length<4)return null; return new[]{Parse(p[1]),Parse(p[2]),Parse(p[3])}; }
     private static double? NullableScalar(string[] p)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:null;
-    private static double Scalar(string[] p,double fallback)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:fallback;
+    private static bool TryScalar(string[] p,out double value)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out value)&&double.IsFinite(value);
     private static double Parse(string s)=>double.TryParse(s,NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:0;
 }
