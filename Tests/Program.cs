@@ -305,6 +305,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     Check("Texture conversion preserves transparent PNG alpha", alphaResult.Count == 1 && alphaResult[0].Success && alphaPixels[3] == 0);
 
+    string tgaSource = Path.Combine(project, "Textures", "alpha-origin.tga");
+    byte[] tgaBytes = new byte[26];
+    tgaBytes[2] = 2;
+    tgaBytes[12] = 2;
+    tgaBytes[14] = 1;
+    tgaBytes[16] = 32;
+    tgaBytes[17] = 0x28;
+    tgaBytes[18] = 0; tgaBytes[19] = 0; tgaBytes[20] = 255; tgaBytes[21] = 0;
+    tgaBytes[22] = 0; tgaBytes[23] = 255; tgaBytes[24] = 0; tgaBytes[25] = 255;
+    File.WriteAllBytes(tgaSource, tgaBytes);
+    var tgaResult = await converter.ConvertBatchAsync([tgaSource],
+        Path.Combine(temp, "TgaDecoded"), project, "PNG");
+    byte[] tgaPixels = new byte[8];
+    using (var tgaStream = File.OpenRead(tgaResult[0].Output))
+    {
+        BitmapDecoder tgaDecoder = BitmapDecoder.Create(tgaStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var tgaFrame = new FormatConvertedBitmap(tgaDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        tgaFrame.CopyPixels(tgaPixels, 8, 0);
+    }
+    Check("Texture conversion decodes uncompressed TGA and preserves 32-bit alpha",
+        tgaResult.Count == 1 && tgaResult[0].Success && tgaResult[0].Width == 2 &&
+        tgaPixels[2] == 255 && tgaPixels[3] == 0 && tgaPixels[1 + 4] == 255 && tgaPixels[7] == 255);
+
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     File.WriteAllBytes(unsupportedDds, [0x44, 0x44, 0x53, 0x20]);
     var unsupportedDdsResult = await converter.ConvertBatchAsync([unsupportedDds], Path.Combine(temp, "UnsupportedDds"), project, "PNG");
