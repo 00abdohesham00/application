@@ -30,7 +30,7 @@ public sealed class MtlMaterialConversionService
         var warnings = new List<string>();
         foreach (string raw in File.ReadLines(source))
         {
-            string line = raw.Split('#')[0].Trim(); if (line.Length == 0) continue;
+            string line = StripComment(raw).Trim(); if (line.Length == 0) continue;
             string[] parts = Regex.Matches(line, "\"([^\"]*)\"|(\\S+)")
                 .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value)
                 .ToArray();
@@ -127,6 +127,20 @@ public sealed class MtlMaterialConversionService
         var document = new { Schema = "PortingStudio.MaterialManifest.v1", Source = Path.GetFileName(source), Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.", Materials = descriptions };
         File.WriteAllText(output, JsonSerializer.Serialize(document, new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }));
         return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
+    }
+
+    private static string StripComment(string line)
+    {
+        bool insideQuotes = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '"' && (i == 0 || line[i - 1] != '\\\\'))
+                insideQuotes = !insideQuotes;
+            else if (line[i] == '#' && !insideQuotes)
+                return line[..i];
+        }
+
+        return line;
     }
 
     private static string? TryResolveTexturePath(string sourceMtlPath, string texturePath, string assetRoot)
