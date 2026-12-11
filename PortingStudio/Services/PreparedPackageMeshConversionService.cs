@@ -55,11 +55,13 @@ public sealed class PreparedPackageMeshConversionService
         if (sources.Length == 0)
             throw new InvalidDataException("The prepared package contains no OBJ models to convert.");
 
-        string stagingRoot = Path.Combine(Path.GetTempPath(), "PortingStudio-MeshBatch-" + Guid.NewGuid().ToString("N"));
+        // Stage beside the final output so publication is a same-volume directory
+        // rename. This avoids exposing partially converted packages and avoids
+        // cross-volume copy behavior for large asset batches.
+        string stagingRoot = Path.Combine(root, ".portingstudio-meshbatch-" + Guid.NewGuid().ToString("N"));
         string stagingOutput = Path.Combine(stagingRoot, "IntermediateMeshes");
         Directory.CreateDirectory(stagingOutput);
         var items = new List<PreparedPackageMeshConversionItem>(sources.Length);
-        var committed = new List<string>();
         long totalBytes = 0;
 
         try
@@ -93,23 +95,21 @@ public sealed class PreparedPackageMeshConversionService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            string finalRoot = outputRoot;
-            Directory.CreateDirectory(finalRoot);
-            foreach (string stagedFile in Directory.EnumerateFiles(stagingOutput, "*.psmb", SearchOption.AllDirectories))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                string relative = Path.GetRelativePath(stagingOutput, stagedFile);
-                string destination = SafePath(finalRoot, relative);
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                if (File.Exists(destination) || Directory.Exists(destination))
-                    throw new IOException($"Mesh output already exists: {destination}");
-                File.Move(stagedFile, destination);
-                committed.Add(destination);
-            }
+            string outputParent = Path.GetDirectoryName(outputRoot)!;
+            Directory.CreateDirectory(outputParent);
+            if (IsReparsePoint(outputParent))
+                throw new InvalidOperationException("The intermediate mesh output parent cannot be a symbolic link or reparse point.");
+            if (File.Exists(outputRoot) || Directory.Exists(outputRoot))
+                throw new IOException("The intermediate mesh output folder was created by another process.");
+
+            // Directory.Move publishes the complete batch in one same-volume
+            // operation. If another process wins the destination race, this fails
+            // without replacing or deleting that process's output.
+            Directory.Move(stagingOutput, outputRoot);
 
             return new PreparedPackageMeshConversionResult(
                 root,
-                finalRoot,
+                outputRoot,
                 sources.Length,
                 items.Count,
                 items.Sum(item => item.Submeshes),
@@ -119,14 +119,9 @@ public sealed class PreparedPackageMeshConversionService
         }
         catch
         {
-            foreach (string file in committed.AsEnumerable().Reverse())
-            {
-                try { if (File.Exists(file)) File.Delete(file); } catch { }
-            }
-            if (Directory.Exists(outputRoot))
-            {
-                try { Directory.Delete(outputRoot, true); } catch { }
-            }
+            // Never remove outputRoot here: it may have been created by another
+            // process after the initial preflight. Only our uniquely named stage
+            // directory is safe to clean up.
             throw;
         }
         finally
