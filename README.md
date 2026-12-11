@@ -139,3 +139,5 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - The preview MTL loader now rejects an unterminated quoted texture-map filename at that declaration, while continuing to parse later materials in the same library.
 - Added a regression fixture with a malformed `map_Kd` followed by a valid material and diffuse color. This protects the rest of a library from one broken quoted texture path.
 - Static regression inventory: **224 `Check(...)` call sites**. The source inventory is not an executed test result; the full build and suite remain intentionally deferred.
+- **D — ELF segment alignment:** Added a second malformed ELF fixture for a power-of-two `p_align` whose file offset and virtual address are incongruent, alongside the non-power-of-two alignment fixture. The analyzer rejects both structural cases.
+- Static regression inventory is now **225 `Check(...)` call sites**; execution remains deferred.
