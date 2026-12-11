@@ -44,6 +44,156 @@ public sealed record PreparedPackageMeshConversionReport(
     IReadOnlyList<PreparedPackageMeshConversionReportFile> Files,
     IReadOnlyList<string> Limitations);
 
+public sealed record PreparedPackageMeshConversionVerificationResult(
+    bool IsValid,
+    int FilesVerified,
+    IReadOnlyList<string> Issues);
+
+/// <summary>
+/// Independently verifies a batch mesh-conversion report, its file hashes,
+/// and the geometry counts read back from each PSMB intermediate.
+/// </summary>
+public sealed class PreparedPackageMeshConversionReportVerifier
+{
+    private const long MaximumReportBytes = 16L * 1024 * 1024;
+    private const int MaximumReportFiles = 256;
+    private const string ExpectedSchema = "PortingStudio.PreparedPackageMeshConversion.v1";
+
+    public PreparedPackageMeshConversionVerificationResult Verify(
+        string packageRoot,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        string root = Path.GetFullPath(packageRoot);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
+
+        string outputRoot = Path.Combine(root, "Xbox360-Preparation", "IntermediateMeshes");
+        string reportPath = Path.Combine(outputRoot, "mesh-conversion-report.json");
+        if (!File.Exists(reportPath))
+            return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                ["Mesh-conversion report is missing."]);
+        FileSystemPathSafety.RejectReparsePoints(reportPath, "Mesh-conversion report");
+
+        var reportInfo = new FileInfo(reportPath);
+        if (reportInfo.Length > MaximumReportBytes)
+            return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                ["Mesh-conversion report exceeds the 16 MiB verification limit."]);
+
+        PreparedPackageMeshConversionReport? report;
+        try
+        {
+            using var stream = new FileStream(reportPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            report = JsonSerializer.Deserialize<PreparedPackageMeshConversionReport>(stream);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                [$"Mesh-conversion report could not be read: {ex.Message}"]);
+        }
+
+        if (report is null || report.Schema != ExpectedSchema || report.Files is null)
+            return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                ["Mesh-conversion report schema or file inventory is missing or unsupported."]);
+        if (report.Files.Count > MaximumReportFiles)
+            return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                [$"Mesh-conversion report exceeds the {MaximumReportFiles} file limit."]);
+        if (report.ModelsDiscovered < 0 || report.ModelsConverted < 0 ||
+            report.TotalSubmeshes < 0 || report.TotalVertices < 0 || report.TotalTriangles < 0 ||
+            report.ModelsDiscovered != report.ModelsConverted ||
+            report.ModelsConverted != report.Files.Count)
+            return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                ["Mesh-conversion report summary counts are inconsistent."]);
+
+        var issues = new List<string>();
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int verified = 0, submeshes = 0, vertices = 0, triangles = 0;
+
+        foreach (PreparedPackageMeshConversionReportFile? entry in report.Files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry is null || string.IsNullOrWhiteSpace(entry.RelativePath) ||
+                Path.IsPathRooted(entry.RelativePath) || entry.RelativePath.Contains('\\') ||
+                entry.RelativePath.Split('/').Any(part => part is "" or "." or "..") ||
+                !entry.RelativePath.StartsWith("Xbox360-Preparation/IntermediateMeshes/",
+                    StringComparison.OrdinalIgnoreCase) ||
+                !paths.Add(entry.RelativePath) ||
+                entry.SizeBytes <= 0 || entry.Submeshes < 0 || entry.Vertices < 0 ||
+                entry.Triangles < 0 || entry.Indices < 0 ||
+                string.IsNullOrWhiteSpace(entry.Sha256) || entry.Sha256.Length != 64 ||
+                !entry.Sha256.All(Uri.IsHexDigit))
+            {
+                issues.Add($"Invalid or duplicate mesh report entry: {entry?.RelativePath ?? "<null>"}");
+                continue;
+            }
+
+            string filePath = Path.GetFullPath(Path.Combine(root,
+                entry.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
+            string relativeToOutput = Path.GetRelativePath(outputRoot, filePath);
+            if (Path.IsPathRooted(relativeToOutput) || relativeToOutput == ".." ||
+                relativeToOutput.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            {
+                issues.Add($"Mesh report path escapes the intermediate output folder: {entry.RelativePath}");
+                continue;
+            }
+
+            try
+            {
+                if (!File.Exists(filePath))
+                {
+                    issues.Add($"Missing PSMB intermediate: {entry.RelativePath}");
+                    continue;
+                }
+                FileSystemPathSafety.RejectReparsePoints(filePath, "PSMB intermediate");
+                var info = new FileInfo(filePath);
+                if (info.Length != entry.SizeBytes)
+                {
+                    issues.Add($"PSMB size mismatch: {entry.RelativePath}");
+                    continue;
+                }
+
+                using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    string hash = System.Convert.ToHexString(SHA256.HashData(stream));
+                    if (!string.Equals(hash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add($"PSMB SHA-256 mismatch: {entry.RelativePath}");
+                        continue;
+                    }
+                }
+
+                IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(filePath);
+                long actualIndices = document.Submeshes.Sum(mesh => (long)mesh.Indices.Count);
+                if (document.Submeshes.Count != entry.Submeshes ||
+                    document.VertexCount != entry.Vertices ||
+                    document.TriangleCount != entry.Triangles ||
+                    actualIndices != entry.Indices)
+                {
+                    issues.Add($"PSMB geometry metadata mismatch: {entry.RelativePath}");
+                    continue;
+                }
+
+                submeshes = checked(submeshes + document.Submeshes.Count);
+                vertices = checked(vertices + document.VertexCount);
+                triangles = checked(triangles + document.TriangleCount);
+                verified++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
+            {
+                issues.Add($"Could not verify PSMB intermediate {entry.RelativePath}: {ex.Message}");
+            }
+        }
+
+        if (submeshes != report.TotalSubmeshes || vertices != report.TotalVertices ||
+            triangles != report.TotalTriangles)
+            issues.Add("Mesh-conversion report aggregate geometry totals do not match the verified PSMB files.");
+
+        return new PreparedPackageMeshConversionVerificationResult(
+            issues.Count == 0 && verified == report.Files.Count, verified, issues);
+    }
+}
+
 /// <summary>
 /// Converts every prepared OBJ in a dependency-closed package to a validated,
 /// engine-neutral PSMB intermediate. It does not emit Xbox 360-native resources.
