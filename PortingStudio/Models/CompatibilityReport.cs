@@ -38,6 +38,8 @@ public sealed class AssetValidationResult
     public long? EstimatedBc1MipChainBytes { get; init; }
     /// <summary>Alternative logical payload estimate using BC3 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
     public long? EstimatedBc3MipChainBytes { get; init; }
+    /// <summary>Alternative logical payload estimate using BC5 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
+    public long? EstimatedBc5MipChainBytes { get; init; }
     public List<string> Notes { get; init; } = [];
 }
 
