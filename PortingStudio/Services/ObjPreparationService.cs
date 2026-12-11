@@ -60,6 +60,7 @@ public sealed class ObjPreparationService
         if (!Directory.Exists(root))
             throw new DirectoryNotFoundException(
                 $"Project directory does not exist: {root}");
+        FileSystemPathSafety.RejectReparsePoints(root, "OBJ preparation project root");
 
         if (!File.Exists(source))
             throw new FileNotFoundException(
@@ -74,23 +75,15 @@ public sealed class ObjPreparationService
             throw new InvalidOperationException(
                 "The OBJ source is outside the selected project directory.");
 
-        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidOperationException(
-                "The project root cannot be a symbolic link.");
-
-        if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidOperationException(
-                "Symbolic-link OBJ sources are not accepted.");
+        FileSystemPathSafety.RejectReparsePoints(source, "OBJ preparation source");
 
         if (PathsOverlap(root, output))
             throw new InvalidOperationException(
                 "Choose an output folder completely separate from the original project directory.");
 
+        FileSystemPathSafety.RejectReparsePoints(output, "OBJ preparation output path");
         Directory.CreateDirectory(output);
-
-        if ((File.GetAttributes(output) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidOperationException(
-                "Choose a regular output directory, not a symbolic link.");
+        FileSystemPathSafety.RejectReparsePoints(output, "OBJ preparation output directory");
 
         string relativeObj = Path.GetRelativePath(root, source);
         string targetObj = SafeOutputPath(output, relativeObj);
