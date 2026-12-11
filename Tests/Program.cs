@@ -690,7 +690,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     // MTL intermediate material conversion regression coverage.
     string materialManifest = Path.Combine(temp, "MaterialExport", "tiny.material.json");
-    MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest);
+    MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest, project);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
     Check("MTL conversion preserves optical density (Ni)", materialJson.Contains("OpticalDensity") && materialJson.Contains("1.45"));
@@ -743,14 +743,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrOutOfRange.GetProperty("Roughness").GetDouble() == 1 &&
         pbrOutOfRange.GetProperty("Metallic").GetDouble() == 0);
 
-    string outsideTexture = Path.Combine(project, "outside-secret.ppm");
+    string outsideTexture = Path.Combine(temp, "outside-secret.ppm");
     File.WriteAllText(outsideTexture, "must not be resolved from MTL");
     string unsafeMtl = Path.Combine(project, "Models", "unsafe-paths.mtl");
     File.WriteAllText(unsafeMtl,
-        "newmtl Unsafe\nmap_Kd ../outside-secret.ppm\nmap_Ks " +
+        "newmtl Unsafe\nmap_Kd ../../outside-secret.ppm\nmap_Ks " +
         outsideTexture.Replace("\\", "\\\\") + "\n");
     string unsafeManifest = Path.Combine(temp, "MaterialExport", "unsafe-paths.material.json");
-    MaterialConversionResult unsafeResult = new MtlMaterialConversionService().Convert(unsafeMtl, unsafeManifest);
+    MaterialConversionResult unsafeResult = new MtlMaterialConversionService().Convert(unsafeMtl, unsafeManifest, project);
     using JsonDocument unsafeDocument = JsonDocument.Parse(File.ReadAllText(unsafeManifest));
     JsonElement unsafeTextures = unsafeDocument.RootElement.GetProperty("Materials")[0].GetProperty("Textures");
     Check("MTL conversion refuses parent-directory texture traversal",
