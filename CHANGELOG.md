@@ -93,3 +93,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - B: Added regression coverage for 24-bit TGA bottom-right-origin orientation and pixel ordering.
 - Regression source now contains 111 assertion calls; this is not an execution result.
+
+- Verification: Windows .NET 10 CI passed both Release builds with 0 warnings/errors and ran 107 regression checks successfully (0 failures).
