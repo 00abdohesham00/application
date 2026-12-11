@@ -217,7 +217,7 @@ try
     byte[] invalidPsarcFixture = (byte[])psarcFixture.Clone();
     invalidPsarcFixture[61] = 0xFF;
     File.WriteAllBytes(Path.Combine(project, "invalid-block-range.psarc"), invalidPsarcFixture);
-    File.WriteAllText(Path.Combine(project, "game.pfs"), "container candidate");
+    File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
     File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
         string invalidSfoPath = Path.Combine(project, "broken.sfo");
     File.WriteAllText(invalidSfoPath, "not SFO");
@@ -516,13 +516,13 @@ try
         consoleReport.Assets.Any(a => a.Asset == "raw-block.psarc" &&
             a.StructuralStatus == "Header and table inspected" &&
             a.Notes.Any(n => n.Contains("summed stored block bytes: 4", StringComparison.OrdinalIgnoreCase))));
-    Check("Compatibility analyzer handles one-byte and four-byte PSARC block-size tables",
+    Check("Compatibility analyzer rejects non-standard PSARC block-table widths and unused entries",
         consoleReport.Assets.Any(a => a.Asset == "one-byte-block-table.psarc" &&
-            a.StructuralStatus == "Header and table inspected" &&
-            a.Notes.Any(n => n.Contains("block-size entry width: 1", StringComparison.OrdinalIgnoreCase))) &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("not aligned to its entry width", StringComparison.OrdinalIgnoreCase))) &&
         consoleReport.Assets.Any(a => a.Asset == "four-byte-block-table.psarc" &&
-            a.StructuralStatus == "Header and table inspected" &&
-            a.Notes.Any(n => n.Contains("block-size entry width: 4", StringComparison.OrdinalIgnoreCase))));
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("unreferenced block entries", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects PSARC block payload ranges outside the archive",
         consoleReport.Assets.Any(a => a.Asset == "invalid-block-range.psarc" &&
             a.StructuralStatus == "Invalid or unsupported" &&
