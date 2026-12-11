@@ -675,7 +675,7 @@ public sealed class CompatibilityAnalyzer
         uint blockSize = BinaryPrimitives.ReadUInt32BigEndian(header[24..28]);
         uint archiveFlags = BinaryPrimitives.ReadUInt32BigEndian(header[28..32]);
 
-        if (compression is not ("zlib" or "lzma" or "oodl" or "\0\0\0\0"))
+        if (compression is not ("zlib" or "lzma" or "\0\0\0\0"))
             throw new NotSupportedException($"PSARC compression type '{compression}' is not supported for structural inspection.");
         if (entryCount == 0 || entryCount > maximumEntries)
             throw new InvalidDataException("PSARC entry count is zero or exceeds the 1,000,000-entry inspection limit.");
@@ -683,15 +683,14 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("PSARC TOC entry size is outside the supported range.");
         if (blockSize == 0 || blockSize > 64 * 1024 * 1024)
             throw new InvalidDataException("PSARC block size is zero or exceeds the 64 MB inspection limit.");
-        if ((archiveFlags & ~0x7u) != 0)
+        if ((archiveFlags & ~0x3u) != 0)
             throw new NotSupportedException("PSARC archive flags contain unsupported bits.");
 
         ulong entryTableEnd = checked((ulong)headerSize + (ulong)entrySize * entryCount);
         if (entryTableEnd > tocLength || tocLength > (ulong)stream.Length)
             throw new InvalidDataException("PSARC TOC or block-size table extends beyond the declared TOC/file bounds.");
 
-        int blockSizeEntryWidth = blockSize <= 256 ? 1 :
-            blockSize <= 65536 ? 2 : 4;
+        const int blockSizeEntryWidth = 2; // PSARC block-size entries are always big-endian UInt16 values.
         ulong blockTableBytes = tocLength - entryTableEnd;
         if (blockTableBytes % (uint)blockSizeEntryWidth != 0)
             throw new InvalidDataException("PSARC block-size table length is not aligned to its entry width.");
@@ -791,7 +790,7 @@ public sealed class CompatibilityAnalyzer
         ulong bodySize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(40, 8));
         ulong contentOffset = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(48, 8));
         ulong contentSize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(56, 8));
-        string contentId = Encoding.ASCII.GetString(header, 64, 36).TrimEnd('\0', ' ');
+        string contentId = Encoding.ASCII.GetString(header, 0x40, 0x30).TrimEnd('\0', ' ');
 
         if (entryCount > maximumEntries || fileCount > maximumEntries)
             throw new InvalidDataException("PS4 PKG file or entry count exceeds the 1,000,000-entry inspection limit.");
@@ -814,8 +813,8 @@ public sealed class CompatibilityAnalyzer
                 stream.ReadExactly(tableEntry);
 
                 uint entryId = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(0, 4));
-                uint payloadOffset = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(16, 4));
-                uint payloadSize = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(20, 4));
+                uint payloadOffset = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(12, 4));
+                uint payloadSize = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(16, 4));
 
                 if (payloadSize > 0 &&
                     (payloadOffset < minimumHeaderSize ||
