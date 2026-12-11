@@ -60,8 +60,16 @@ public sealed class DdsLinearDecoder
         uint dimension = BinaryPrimitives.ReadUInt32LittleEndian(header[132..136]);
         uint miscFlag = BinaryPrimitives.ReadUInt32LittleEndian(header[136..140]);
         uint arraySize = BinaryPrimitives.ReadUInt32LittleEndian(header[140..144]);
+        uint alphaMode = BinaryPrimitives.ReadUInt32LittleEndian(header[144..148]);
         if (dimension != 3 || arraySize != 1 || (miscFlag & 0x4) != 0)
             throw new NotSupportedException("Linear DDS decoding supports only one non-cube 2D texture surface.");
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header[24..28]) > 1)
+            throw new InvalidDataException("A DX10 2D texture cannot declare a depth greater than one.");
+        if ((alphaMode & ~0x7u) != 0 || (alphaMode & 0x7u) > 4)
+            throw new InvalidDataException("DDS DX10 alpha-mode metadata contains reserved or unsupported bits.");
+        uint declaredMipCount = BinaryPrimitives.ReadUInt32LittleEndian(header[28..32]);
+        if (declaredMipCount > 32)
+            throw new InvalidDataException("DDS mip count exceeds the 32-level decoding limit.");
 
         int rowBytes = checked(width * 4);
         uint declaredPitch = BinaryPrimitives.ReadUInt32LittleEndian(header[20..24]);
