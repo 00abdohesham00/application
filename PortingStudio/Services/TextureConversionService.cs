@@ -369,19 +369,20 @@ public sealed class TextureConversionService
         if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
             (long)width * height > 25_000_000)
             throw new InvalidDataException("TGA dimensions exceed the supported safety limits.");
-        if ((imageType == 2 && bitsPerPixel is not (24 or 32)) ||
+        if ((imageType == 2 && bitsPerPixel is not (16 or 24 or 32)) ||
             (imageType == 3 && bitsPerPixel != 8))
-            throw new NotSupportedException("TGA true-color input must be 24/32-bit and grayscale input must be 8-bit.");
+            throw new NotSupportedException("TGA true-color input must be 16/24/32-bit and grayscale input must be 8-bit.");
 
         int bytesPerPixel = bitsPerPixel / 8;
         int alphaBits = descriptor & 0x0F;
         if ((descriptor & 0xC0) != 0)
             throw new NotSupportedException("Interleaved TGA scanline layouts are not supported.");
         if ((imageType == 3 && alphaBits != 0) ||
+            (imageType == 2 && bitsPerPixel == 16 && alphaBits is not (0 or 1)) ||
             (imageType == 2 && bitsPerPixel == 24 && alphaBits != 0) ||
             (imageType == 2 && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
             throw new InvalidDataException("TGA descriptor alpha-bit metadata does not match the pixel depth.");
-        bool hasAlphaChannel = bytesPerPixel == 4 && alphaBits == 8;
+        bool hasAlphaChannel = (bytesPerPixel == 2 && alphaBits == 1) || (bytesPerPixel == 4 && alphaBits == 8);
         int pixelStart = checked(18 + idLength);
         long requiredLength = checked((long)pixelStart + (long)width * height * bytesPerPixel);
         if (requiredLength > data.Length)
@@ -406,6 +407,20 @@ public sealed class TextureConversionService
                     bgra[targetOffset + 1] = gray;
                     bgra[targetOffset + 2] = gray;
                     bgra[targetOffset + 3] = 255;
+                }
+                else if (bitsPerPixel == 16)
+                {
+                    ushort pixel = (ushort)(data[sourceOffset] | (data[sourceOffset + 1] << 8));
+                    sourceOffset += 2;
+                    byte blue5 = (byte)(pixel & 0x1F);
+                    byte green5 = (byte)((pixel >> 5) & 0x1F);
+                    byte red5 = (byte)((pixel >> 10) & 0x1F);
+                    bgra[targetOffset] = (byte)((blue5 << 3) | (blue5 >> 2));
+                    bgra[targetOffset + 1] = (byte)((green5 << 3) | (green5 >> 2));
+                    bgra[targetOffset + 2] = (byte)((red5 << 3) | (red5 >> 2));
+                    bgra[targetOffset + 3] = hasAlphaChannel && (pixel & 0x8000) == 0
+                        ? (byte)0
+                        : (byte)255;
                 }
                 else
                 {
