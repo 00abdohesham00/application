@@ -2201,25 +2201,61 @@ public sealed class CompatibilityAnalyzer
 
         if (colorMapType != 0)
             throw new NotSupportedException("Color-mapped TGA is not supported.");
-        if (imageType is not (2 or 3))
-            throw new NotSupportedException("Only uncompressed grayscale and true-color TGA are supported; RLE is not supported.");
+        if (imageType is not (2 or 3 or 10 or 11))
+            throw new NotSupportedException("TGA image type must be uncompressed or RLE true-color/grayscale.");
         if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
             (long)width * height > 25_000_000)
             throw new InvalidDataException("TGA dimensions exceed the supported safety limits.");
-        if ((imageType == 2 && bitsPerPixel is not (16 or 24 or 32)) ||
-            (imageType == 3 && bitsPerPixel != 8))
+
+        bool trueColor = imageType is 2 or 10;
+        bool grayscale = imageType is 3 or 11;
+        bool rle = imageType is 10 or 11;
+        if ((trueColor && bitsPerPixel is not (16 or 24 or 32)) ||
+            (grayscale && bitsPerPixel != 8))
             throw new NotSupportedException("TGA true-color must be 16/24/32-bit and grayscale must be 8-bit.");
+
         if ((header[17] & 0xC0) != 0 ||
-            (imageType == 3 && alphaBits != 0) ||
-            (imageType == 2 && bitsPerPixel == 16 && alphaBits is not (0 or 1)) ||
-            (imageType == 2 && bitsPerPixel == 24 && alphaBits != 0) ||
-            (imageType == 2 && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
+            (grayscale && alphaBits != 0) ||
+            (trueColor && bitsPerPixel == 16 && alphaBits is not (0 or 1)) ||
+            (trueColor && bitsPerPixel == 24 && alphaBits != 0) ||
+            (trueColor && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
             throw new InvalidDataException("TGA descriptor interleave or alpha-bit metadata is unsupported or inconsistent.");
 
         int bytesPerPixel = bitsPerPixel / 8;
-        long requiredLength = checked(18L + idLength + (long)width * height * bytesPerPixel);
-        if (requiredLength > stream.Length)
-            throw new InvalidDataException("TGA pixel payload is truncated.");
+        long pixelStart = checked(18L + idLength);
+        if (pixelStart > stream.Length)
+            throw new InvalidDataException("TGA image ID field extends beyond the file.");
+
+        if (!rle)
+        {
+            long requiredLength = checked(pixelStart + (long)width * height * bytesPerPixel);
+            if (requiredLength > stream.Length)
+                throw new InvalidDataException("TGA pixel payload is truncated.");
+        }
+        else
+        {
+            stream.Position = pixelStart;
+            long remainingPixels = (long)width * height;
+            while (remainingPixels > 0)
+            {
+                int packetHeader = stream.ReadByte();
+                if (packetHeader < 0)
+                    throw new InvalidDataException("TGA RLE packet header is truncated.");
+
+                int packetPixels = (packetHeader & 0x7F) + 1;
+                if (packetPixels > remainingPixels)
+                    throw new InvalidDataException("TGA RLE packet expands beyond the declared image dimensions.");
+
+                long packetBytes = (packetHeader & 0x80) != 0
+                    ? bytesPerPixel
+                    : (long)packetPixels * bytesPerPixel;
+                if (packetBytes > stream.Length - stream.Position)
+                    throw new InvalidDataException("TGA RLE packet pixel data is truncated.");
+
+                stream.Position += packetBytes;
+                remainingPixels -= packetPixels;
+            }
+        }
 
         return (width, height, bitsPerPixel);
     }
