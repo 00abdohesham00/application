@@ -496,18 +496,23 @@ public sealed class CompatibilityAnalyzer
             if (!keyTerminated)
                 throw new InvalidDataException("SFO entry " + i + " has an unterminated or oversized key name.");
 
-            string key = Encoding.UTF8.GetString(keyBytes.ToArray());
+            string key = new UTF8Encoding(false, true).GetString(keyBytes.ToArray());
             long dataStart = checked((long)dataTableOffset + dataOffset);
             long dataEnd = checked(dataStart + dataMaximumLength);
             if (dataLength > dataMaximumLength || dataStart < dataTableOffset || dataEnd > stream.Length)
                 throw new InvalidDataException("SFO entry " + i + " has invalid data length or an out-of-range data block.");
+
+            if (format is not (0x0004 or 0x0204 or 0x0404))
+                throw new InvalidDataException("SFO entry " + i + " uses an unsupported data format 0x" + format.ToString("X4") + ".");
+            if (format == 0x0404 && (dataLength != 4 || dataMaximumLength < 4))
+                throw new InvalidDataException("SFO entry " + i + " has an invalid 32-bit integer data length.");
 
             if (format == 0x0204 && dataLength > 0 && displayableKeys.Contains(key))
             {
                 byte[] valueBytes = new byte[checked((int)dataLength)];
                 stream.Position = dataStart;
                 stream.ReadExactly(valueBytes);
-                string value = Encoding.UTF8.GetString(valueBytes).TrimEnd('\0', ' ', '\t', '\r', '\n');
+                string value = new UTF8Encoding(false, true).GetString(valueBytes).TrimEnd('\0', ' ', '\t', '\r', '\n');
                 if (!string.IsNullOrWhiteSpace(value))
                     notes.Add(key + ": " + value);
             }
