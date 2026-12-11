@@ -68,7 +68,7 @@ try
 
     var scanner = new DirectoryAnalyzer();
     ScanReport scan = await scanner.AnalyzeAsync(project);
-    Check("Directory scanning", scan.Files.Count == 7);
+    Check("Directory scanning includes nested and spaced asset paths", scan.Files.Count == 10);
 
     string sfoPath = Path.Combine(project, "PARAM.SFO");
     byte[] sfoFixture = new byte[47];
