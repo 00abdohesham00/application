@@ -98,7 +98,7 @@ try
     selfFixture[4] = 0x00; selfFixture[5] = 0x01; selfFixture[6] = 0x01; selfFixture[7] = 0x12;
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(12, 2), 64);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(14, 2), 32);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(selfFixture.AsSpan(16, 4), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(16, 8), 64);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(24, 2), 1);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(26, 2), 0x22);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(40, 8), 64);
