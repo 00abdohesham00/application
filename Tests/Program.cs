@@ -341,7 +341,7 @@ try
     byte[] dxt2Fixture = (byte[])dxt3Fixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt2Fixture.AsSpan(84, 4), 0x32545844);
     Array.Fill(dxt2Fixture, (byte)0x88, 128, 8);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt2Fixture.AsSpan(136, 2), 0x4000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt2Fixture.AsSpan(136, 2), 0x8000);
     string dxt2Path = Path.Combine(project, "Textures", "dxt2.dds");
     File.WriteAllBytes(dxt2Path, dxt2Fixture);
     var dxt2Conversion = await converter.ConvertBatchAsync([dxt2Path],
@@ -361,7 +361,7 @@ try
     byte[] dxt4Fixture = (byte[])dxt5Fixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt4Fixture.AsSpan(84, 4), 0x34545844);
     dxt4Fixture[128] = 128; dxt4Fixture[129] = 0;
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt4Fixture.AsSpan(136, 2), 0x4000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt4Fixture.AsSpan(136, 2), 0x8000);
     string dxt4Path = Path.Combine(project, "Textures", "dxt4.dds");
     File.WriteAllBytes(dxt4Path, dxt4Fixture);
     var dxt4Conversion = await converter.ConvertBatchAsync([dxt4Path],
