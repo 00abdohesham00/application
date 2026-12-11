@@ -78,3 +78,8 @@ Raster conversion normalizes decoded images to BGRA32 to retain alpha where the 
 ## A–C follow-up — 11 December 2026
 
 OBJ preparation now attempts planar concave polygon ear clipping using a dominant-axis 2D projection and Newell normal. Face-corner tokens are preserved so independent UV/normal indices remain attached. Failed/unsafe clipping uses the existing fan fallback with an explicit warning. MTL vector parsing now rejects malformed numeric components. A concave polygon regression assertion was added; run the 91-call regression suite and Windows/.NET 10 build before merging.
+
+
+## A–D continuation — 11 December 2026
+
+The latest continuation skips self-intersecting OBJ polygons instead of generating invalid triangles, and tests UV/normal corner-reference preservation in concave triangulation. TGA decoding and compatibility inspection now validate origin/alpha metadata, interleaving flags, dimensions and payload bounds for supported uncompressed variants. PS4-oriented scanning recognizes PKG/PSARC/PFS/SDAT container extensions and validates PARAM.SFO header/index/key/data bounds while surfacing selected metadata strings. Container extensions are only inventory hints: no proprietary package extraction/decryption is implemented. The regression source contains 105 assertions, not verified passes. Run the Windows/.NET 10 build and suite before merging.
