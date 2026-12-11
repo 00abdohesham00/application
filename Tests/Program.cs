@@ -1547,12 +1547,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     byte[] xboxDdsFixture = new byte[164];
     ddsFixture.AsSpan(0, 128).CopyTo(xboxDdsFixture);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(84, 4), 0x584F4258);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(148, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(152, 4), 4096);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(156, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(160, 4), 0x12345678);
     File.WriteAllBytes(xboxDdsPath, xboxDdsFixture);
     var xboxDdsResult = await converter.ConvertBatchAsync([xboxDdsPath],
         Path.Combine(temp, "XboxDds"), project, "PNG");
     Check("Texture conversion explicitly rejects Xbox Xenos tiled DDS pending untile support",
         xboxDdsResult.Count == 1 && !xboxDdsResult[0].Success &&
-        xboxDdsResult[0].Message.Contains("Xenos tile mode", StringComparison.OrdinalIgnoreCase));
+        xboxDdsResult[0].Message.Contains("Xenos tile mode", StringComparison.OrdinalIgnoreCase) &&
+        xboxDdsResult[0].Message.Contains("tile mode=0x00000003", StringComparison.OrdinalIgnoreCase) &&
+        xboxDdsResult[0].Message.Contains("base alignment=4096", StringComparison.OrdinalIgnoreCase) &&
+        xboxDdsResult[0].Message.Contains("XDK version=0x12345678", StringComparison.OrdinalIgnoreCase));
 
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     byte[] unsupportedDdsFixture = (byte[])ddsFixture.Clone();
