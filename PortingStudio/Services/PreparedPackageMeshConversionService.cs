@@ -136,13 +136,11 @@ public sealed class PreparedPackageMeshConversionService
             foreach (PreparedPackageMeshConversionItem item in items)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string stagedMesh = SafePath(stagingOutput, Path.ChangeExtension(
-                    Path.GetRelativePath(root, Path.Combine(root, item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar))), ".psmb"));
                 // OutputRelativePath includes the Xbox360-Preparation/IntermediateMeshes prefix;
                 // map it back to the batch staging directory without trusting arbitrary paths.
                 string meshRelative = Path.GetRelativePath(outputRoot, Path.Combine(root,
                     item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)));
-                stagedMesh = SafePath(stagingOutput, meshRelative);
+                string stagedMesh = SafePath(stagingOutput, meshRelative);
                 var info = new FileInfo(stagedMesh);
                 using var stream = new FileStream(stagedMesh, FileMode.Open, FileAccess.Read, FileShare.Read);
                 string sha256 = Convert.ToHexString(SHA256.HashData(stream));
