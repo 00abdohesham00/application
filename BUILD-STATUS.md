@@ -70,6 +70,8 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 - A: Ear clipping uses scale-aware tolerances, rejects zero-length edges and projected self-intersections, and reports fan fallback when safe clipping is not possible. Concave and crossed-polygon regression fixtures are included.
 - B: Added uncompressed TGA decoding for 8-bit grayscale and 24/32-bit true-color with image-origin and alpha metadata handling. RLE and color-mapped TGA remain unsupported.
 - C: `Ni` must be positive, `illum` must be in the supported 0–10 range, and out-of-range `d`/`Tr` values are clamped with warnings. Added regression assertions for range behavior.
+- B: TGA regression coverage now includes 32-bit alpha, 8-bit grayscale and explicit RLE rejection.
+- Regression source now contains **97 `Check(...)` calls**. This is a source count only; it has not been executed. Windows/.NET 10 build and test verification remain pending.
 
 - B: Raster texture decoding now preserves alpha by normalizing to BGRA32; transparent PNG round-trip coverage was added.
 - C: Invalid MTL color vectors and invalid/negative shininess or malformed opacity values now produce warnings instead of silently defaulting.
