@@ -98,3 +98,5 @@ CI note: the first Windows .NET 10 workflow run restored successfully but failed
 D/reporting follow-up: the previous Windows regression run built both projects cleanly but reported 104 passing and two failing TGA analyzer assertions. The assertions use canonical `Textures/...` project-relative paths while Windows scanning had emitted backslash-separated paths. Scanner output now normalizes separators to `/`; a fresh Windows CI run is required to verify the correction.
 
 B follow-up: a 24-bit bottom-right-origin TGA fixture now checks the decoded pixel order, complementing the existing 32-bit alpha and grayscale fixtures. Source assertion count is 111; execution is pending.
+
+Latest verification: Windows .NET 10 CI passed application and regression-runner Release builds with 0 warnings and 0 errors, then reported 107 passed / 0 failed. The source has 111 Check call sites; 107 were exercised by this run's configured path. The portable asset-path fix resolved the previous TGA report lookup failures.
