@@ -312,7 +312,7 @@ public sealed class TextureConversionService
 
         if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff"))
             throw new NotSupportedException(
-                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF, uncompressed/RLE TGA and legacy DXT1/DXT3/DXT5 DDS. DX10, BC5, cubemaps, volume textures and Xbox-specific swizzling are not supported.");
+                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF, uncompressed/RLE TGA and legacy DXT1-DXT5 DDS. DX10, BC5, cubemaps, volume textures and Xbox-specific swizzling are not supported.");
 
         var info = new FileInfo(sourcePath);
         if (info.Length <= 0 || info.Length > 256L * 1024 * 1024)
