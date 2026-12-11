@@ -104,3 +104,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - D: Added PARAM.SFO format-tag validation, exact 32-bit integer-length checks, strict UTF-8 decoding, and regressions for unsupported formats and malformed integer fields.
 - Regression source now contains 115 assertion calls.
+
+- C: Added project-root containment for MTL texture dependency resolution and regression coverage for parent-directory traversal and absolute external paths.
