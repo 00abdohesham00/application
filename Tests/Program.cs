@@ -149,12 +149,12 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(56, 8), 0x20);
     System.Text.Encoding.ASCII.GetBytes("CUSA00001").CopyTo(pkgFixture.AsSpan(64));
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1000, 4), 0x1000);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x100C, 4), 0x1020);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1010, 4), 0x20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1010, 4), 0x1020);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1014, 4), 0x20);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(0x430, 8), (ulong)pkgFixture.Length);
     File.WriteAllBytes(pkgPath, pkgFixture);
     byte[] invalidPkgEntryFixture = (byte[])pkgFixture.Clone();
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgEntryFixture.AsSpan(0x100C, 4), 0xFFFFFFF0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgEntryFixture.AsSpan(0x1010, 4), 0xFFFFFFF0);
     File.WriteAllBytes(Path.Combine(project, "invalid-entry-range.pkg"), invalidPkgEntryFixture);
     string invalidPkgPath = Path.Combine(project, "invalid-table.pkg");
     byte[] invalidPkgFixture = (byte[])pkgFixture.Clone();
