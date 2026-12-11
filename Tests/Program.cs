@@ -318,14 +318,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string concaveObj = Path.Combine(project, "Models", "concave.obj");
     File.WriteAllText(concaveObj,
-        "o Concave\\nv 0 0 0\\nv 2 0 0\\nv 2 2 0\\nv 1 1 0\\nv 0 2 0\\nf 1 2 3 4 5\\n");
+        "o Concave\nv 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 1 2 3 4 5\n");
     ObjPreparationResult concavePrep = await new ObjPreparationService().PrepareAsync(
         concaveObj, project, Path.Combine(temp, "PreparedConcave"));
     string concaveText = File.ReadAllText(concavePrep.Output);
     Check("OBJ concave polygon uses ear clipping without fan fallback",
         concavePrep.Success && concavePrep.TrianglesWritten == 3 &&
         !concavePrep.Warnings.Any(w => w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)) &&
-        concaveText.Split('\\n').Count(line => line.StartsWith("f ", StringComparison.Ordinal)) == 3);
+        concaveText.Split('\n').Count(line => line.StartsWith("f ", StringComparison.Ordinal)) == 3);
+
+    string crossedObj = Path.Combine(project, "Models", "crossed.obj");
+    File.WriteAllText(crossedObj,
+        "o Crossed\\nv 0 0 0\\nv 2 2 0\\nv 0 2 0\\nv 2 0 0\\nf 1 2 3 4\\n");
+    ObjPreparationResult crossedPrep = await new ObjPreparationService().PrepareAsync(
+        crossedObj, project, Path.Combine(temp, "PreparedCrossed"));
+    Check("OBJ self-intersecting polygon is flagged for manual inspection",
+        crossedPrep.Success && crossedPrep.Warnings.Any(w =>
+            w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)));
 
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
     PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
@@ -436,7 +445,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string windingDiagnosticObj = Path.Combine(temp, "MeshRepair", "winding-diagnostic.obj");
     File.WriteAllText(windingDiagnosticObj,
-        "v 0 0 0\\nv 1 0 0\\nv 1 1 0\\nv 0 1 0\\nf 1 2 3\\nf 1 4 3\\n");
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 4 3\n");
     string windingDiagnosticOutput = Path.Combine(temp, "MeshRepair", "winding-diagnostic-fixed.obj");
     MeshRepairResult windingDiagnostic = new MeshRepairOptimizationService().Repair(
         windingDiagnosticObj, windingDiagnosticOutput, new MeshRepairOptions());
@@ -462,7 +471,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
 
     string malformedMtl = Path.Combine(project, "Models", "malformed.mtl");
-    File.WriteAllText(malformedMtl, "newmtl Bad\\nKa nope 0 0\\nNs -2\\nTr invalid\\n");
+    File.WriteAllText(malformedMtl, "newmtl Bad\nKa nope 0 0\nNs -2\nTr invalid\n");
     MaterialConversionResult malformedMaterial = new MtlMaterialConversionService().Convert(
         malformedMtl, Path.Combine(temp, "MaterialExport", "malformed.material.json"));
     Check("MTL conversion warns on malformed vectors and scalar properties",
