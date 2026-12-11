@@ -823,6 +823,9 @@ public sealed class CompatibilityAnalyzer
         uint paramSfoOffset = 0;
         uint paramSfoSize = 0;
         uint filenameTableEntries = 0;
+        uint encryptedEntries = 0;
+        uint plaintextEntries = 0;
+        var encryptionKeySlots = new SortedDictionary<uint, uint>();
         if (entryCount > 0)
         {
             ulong tableEnd = checked((ulong)tableOffset + (ulong)entryCount * entrySize);
@@ -836,8 +839,21 @@ public sealed class CompatibilityAnalyzer
                 stream.ReadExactly(tableEntry);
 
                 uint entryId = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(0, 4));
+                uint flags1 = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(8, 4));
+                uint flags2 = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(12, 4));
                 uint payloadOffset = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(16, 4));
                 uint payloadSize = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(20, 4));
+
+                if ((flags1 & 0x80000000) != 0)
+                {
+                    encryptedEntries++;
+                    uint keySlot = (flags2 >> 12) & 0xF;
+                    encryptionKeySlots[keySlot] = encryptionKeySlots.GetValueOrDefault(keySlot) + 1;
+                }
+                else
+                {
+                    plaintextEntries++;
+                }
 
                 if (payloadSize > 0 &&
                     (payloadOffset < minimumHeaderSize ||
@@ -900,6 +916,7 @@ public sealed class CompatibilityAnalyzer
             $"PS4 PKG header magic verified; package type 0x{packageType:X8}; files {fileCount}; table entries {entryCount}.",
             $"Entry table offset: 0x{tableOffset:X}; body range: 0x{bodyOffset:X}+0x{bodySize:X}; content range: 0x{contentOffset:X}+0x{contentSize:X}.",
             $"Content ID: {(string.IsNullOrWhiteSpace(contentId) ? "(not declared)" : contentId)}; PFS images: {pfsImageCount}; PARAM.SFO entries: {paramSfoEntries}; filename-table entries: {filenameTableEntries}.",
+            $"PKG entries: {plaintextEntries} plaintext, {encryptedEntries} encrypted; encryption key slots: {(encryptionKeySlots.Count == 0 ? "(none)" : string.Join(", ", encryptionKeySlots.Select(pair => $"{pair.Key}:{pair.Value}")))}.",
             $"Summed PKG entry payload bytes: {totalEntryPayloadBytes}.",
             "Header, entry-table bounds and declared body/content/PFS ranges were checked; entry decryption, PFS decryption, signature verification and extraction were not performed."
         };
