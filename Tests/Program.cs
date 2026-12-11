@@ -958,6 +958,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         catch (InvalidDataException) { impossibleLinearMipRejected = true; }
         Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} decoder rejects impossible mip-chain lengths",
             impossibleLinearMipRejected);
+
+        byte[] overflowingRowPitch = linearDds.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(overflowingRowPitch.AsSpan(20), uint.MaxValue);
+        string overflowingPitchPath = Path.Combine(project, $"linear-overflowing-pitch-{linearFormat}.dds");
+        File.WriteAllBytes(overflowingPitchPath, overflowingRowPitch);
+        bool overflowingPitchRejected = false;
+        try { _ = new DdsLinearDecoder().DecodeTopMip(overflowingPitchPath); }
+        catch (InvalidDataException) { overflowingPitchRejected = true; }
+        Check($"DXGI {(bgra ? "BGRA8" : "RGBA8")} decoder rejects overflowing row-pitch metadata",
+            overflowingPitchRejected);
     }
 
     foreach (string bcFormat in new[] { "ATI1", "ATI2" })
