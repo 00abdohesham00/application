@@ -62,13 +62,19 @@ try
     File.WriteAllBytes(sfoPath, sfoFixture);
     string pkgPath = Path.Combine(project, "game.pkg");
     File.WriteAllText(pkgPath, "not a real package");
-    string invalidSfoPath = Path.Combine(project, "broken.sfo");
+    File.WriteAllText(Path.Combine(project, "game.psarc"), "container candidate");
+    File.WriteAllText(Path.Combine(project, "game.pfs"), "container candidate");
+    File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
+        string invalidSfoPath = Path.Combine(project, "broken.sfo");
     File.WriteAllText(invalidSfoPath, "not SFO");
 
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
         consoleScan.Files.Any(f => f.Extension == ".pkg" && f.Category == "Archive / Container") &&
-        consoleScan.Files.Any(f => f.Extension == ".sfo" && f.Category == "Console Metadata"));
+        consoleScan.Files.Any(f => f.Extension == ".sfo" && f.Category == "Console Metadata") &&
+        consoleScan.Files.Any(f => f.Extension == ".psarc" && f.Category == "Archive / Container") &&
+        consoleScan.Files.Any(f => f.Extension == ".pfs" && f.Category == "Archive / Container") &&
+        consoleScan.Files.Any(f => f.Extension == ".sdat" && f.Category == "Archive / Container"));
     CompatibilityReport consoleReport = new CompatibilityAnalyzer().Analyze(consoleScan, CompatibilityProfile.BuiltIns[0]);
     Check("Compatibility analyzer validates PARAM.SFO header and bounded index tables",
         consoleReport.Assets.Any(a => a.Asset == "PARAM.SFO" && a.StructuralStatus == "Valid" &&
