@@ -102,3 +102,6 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 
 - C: Compatibility analysis now recognizes the same common PBR material values and map commands as the MTL exporter, avoiding false 'unverified MTL property' warnings for supported Pr/Pm/map_Pr/map_Pm entries. Regression coverage checks this alignment.
 - Regression source now contains **109 Check(...) calls** (source count only; not executed).
+
+- D: Added an additional malformed PARAM.SFO fixture to verify that invalid key/data table offsets are rejected, not merely flagged by extension.
+- Regression source now contains **110 Check(...) calls** (source count only; not executed).
