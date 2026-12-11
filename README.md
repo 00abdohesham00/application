@@ -67,6 +67,8 @@ In the Xbox 360 Compatibility Engine workspace, select one or more OBJ models in
 
 The compatibility workspace can also create `portingstudio-package-manifest.json` inside an existing prepared output folder. The manifest records relative file paths, sizes, SHA-256 hashes, profile and explicit limitations. The result is a dependency-prepared asset folder and inventory/checksum manifest only. It is not an Xbox 360 package, XEX or executable build.
 
+The main-window **Build Prepared Package** workflow also writes `Xbox360-Preparation/Dependencies/dependency-graph.json`. It inventories package files and records semantic edges from each OBJ `mtllib` declaration to its MTL file, then from each MTL texture-map property to its resolved texture. References that are missing, malformed, absolute or outside the prepared package are recorded as unresolved instead of being silently accepted. The graph is included in the final SHA-256 package manifest. MTL inspection has a read-only API so dependency analysis does not need to create throwaway material manifests. This validates reference closure only; it does not prove that the target engine can load the assets.
+
 ## Build and test on Windows
 
 Requirements: Windows 10/11, .NET 10 SDK and Windows Desktop Runtime.
@@ -82,7 +84,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI: WPF Release build succeeded and **328 regression checks passed, 0 failed** at commit `d5212468` (run [48663258504](https://github.com/00abdohesham00/application/actions/runs/48663258504)). This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest previously verified Windows CI checkpoint: WPF Release build succeeded and **394 regression checks passed, 0 failed** at code commit `5ae6e852` on `part-a-development`. The newer semantic dependency-graph increment is being verified separately; do not treat the 394-check result as verification of that later change. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 
