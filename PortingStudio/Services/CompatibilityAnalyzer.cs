@@ -1839,12 +1839,15 @@ public sealed class CompatibilityAnalyzer
             string root = Path.GetFullPath(projectRoot);
             string candidate = Path.GetFullPath(Path.Combine(baseDirectory, relative));
 
+            StringComparison pathComparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
             string prefix = root.TrimEnd(
                 Path.DirectorySeparatorChar,
                 Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
 
-            if (!candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
-                !candidate.Equals(root, StringComparison.OrdinalIgnoreCase))
+            if (!candidate.StartsWith(prefix, pathComparison) &&
+                !candidate.Equals(root, pathComparison))
             {
                 return false;
             }
@@ -1858,8 +1861,8 @@ public sealed class CompatibilityAnalyzer
             string? directory = Path.GetDirectoryName(candidate);
 
             while (!string.IsNullOrEmpty(directory) &&
-                   (directory.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
-                    directory.Equals(root, StringComparison.OrdinalIgnoreCase)))
+                   (directory.StartsWith(prefix, pathComparison) ||
+                    directory.Equals(root, pathComparison)))
             {
                 if (Directory.Exists(directory) &&
                     (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
@@ -1867,7 +1870,7 @@ public sealed class CompatibilityAnalyzer
                     return false;
                 }
 
-                if (directory.Equals(root, StringComparison.OrdinalIgnoreCase))
+                if (directory.Equals(root, pathComparison))
                     break;
 
                 directory = Path.GetDirectoryName(directory);
