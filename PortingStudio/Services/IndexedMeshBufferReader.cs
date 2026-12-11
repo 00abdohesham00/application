@@ -27,8 +27,7 @@ public sealed class IndexedMeshBufferReader
 
         if (!File.Exists(fullPath))
             throw new FileNotFoundException("The PSMB mesh file was not found.", fullPath);
-        if ((File.GetAttributes(fullPath) & FileAttributes.ReparsePoint) != 0)
-            throw new InvalidDataException("The PSMB file cannot be a symbolic link or reparse point.");
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "PSMB mesh source");
 
         var info = new FileInfo(fullPath);
         if (info.Length < 12 || info.Length > MaxFileLength)
