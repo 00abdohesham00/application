@@ -136,6 +136,25 @@ try
     catch (InvalidDataException) { invalidEndianLengthRejected = true; }
     Check("Xenos endian conversion rejects partial words", invalidEndianLengthRejected);
 
+    bool unsupportedEndianModeRejected = false;
+    try
+    {
+        Xbox360TextureEndian.Apply(endianInput, (Xbox360TextureEndianMode)99);
+    }
+    catch (ArgumentOutOfRangeException) { unsupportedEndianModeRejected = true; }
+    Check("Xenos endian conversion rejects unknown mode values", unsupportedEndianModeRejected);
+
+    bool unsupportedBlockSizeRejected = false;
+    try { Xbox360TextureTiling.GetTiled2DOffset(0, 0, 32, 3); }
+    catch (ArgumentOutOfRangeException) { unsupportedBlockSizeRejected = true; }
+    Check("Xenos tiled address calculation rejects unsupported non-power-of-two block sizes",
+        unsupportedBlockSizeRejected);
+
+    bool undersizedPitchRejected = false;
+    try { Xbox360TextureTiling.Untile2D(new byte[32 * 32 * 4], 33, 1, 32, 4); }
+    catch (ArgumentOutOfRangeException) { undersizedPitchRejected = true; }
+    Check("Xenos untile rejects pitch smaller than the logical width", undersizedPitchRejected);
+
     if (args.Length > 0 && Directory.Exists(args[0]))
     {
         string suppliedDemo = Path.GetFullPath(args[0]);
