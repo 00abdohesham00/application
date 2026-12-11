@@ -39,13 +39,26 @@ public sealed class RasterTextureHeaderInspector
 
     private static RasterTextureHeader InspectPng(Stream stream)
     {
-        Span<byte> header = stackalloc byte[24];
+        Span<byte> header = stackalloc byte[29];
         stream.ReadExactly(header);
         uint chunkLength = BinaryPrimitives.ReadUInt32BigEndian(header[8..12]);
         if (chunkLength != 13 || !header[12..16].SequenceEqual("IHDR"u8))
             throw new InvalidDataException("PNG does not begin with a valid 13-byte IHDR chunk.");
         int width = CheckedDimension(BinaryPrimitives.ReadUInt32BigEndian(header[16..20]), "PNG width");
         int height = CheckedDimension(BinaryPrimitives.ReadUInt32BigEndian(header[20..24]), "PNG height");
+        byte bitDepth = header[24];
+        byte colorType = header[25];
+        bool validBitDepth = colorType switch
+        {
+            0 => bitDepth is 1 or 2 or 4 or 8 or 16,
+            2 => bitDepth is 8 or 16,
+            3 => bitDepth is 1 or 2 or 4 or 8,
+            4 => bitDepth is 8 or 16,
+            6 => bitDepth is 8 or 16,
+            _ => false
+        };
+        if (!validBitDepth || header[26] != 0 || header[27] != 0 || header[28] > 1)
+            throw new InvalidDataException("PNG IHDR bit depth, color type, compression, filter, or interlace method is invalid.");
         ValidatePixels(width, height);
         return new RasterTextureHeader("PNG", width, height);
     }
@@ -107,10 +120,15 @@ public sealed class RasterTextureHeaderInspector
             {
                 if (segmentLength < 8)
                     throw new InvalidDataException("JPEG frame header is truncated.");
-                Span<byte> frame = stackalloc byte[5];
+                Span<byte> frame = stackalloc byte[6];
                 stream.ReadExactly(frame);
+                byte samplePrecision = frame[0];
                 int height = BinaryPrimitives.ReadUInt16BigEndian(frame[1..3]);
                 int width = BinaryPrimitives.ReadUInt16BigEndian(frame[3..5]);
+                int componentCount = frame[5];
+                if (samplePrecision is not (8 or 12) || componentCount is < 1 or > 4 ||
+                    segmentLength != 8 + 3 * componentCount)
+                    throw new InvalidDataException("JPEG frame precision, component count, or frame segment length is invalid.");
                 ValidatePixels(width, height);
                 return new RasterTextureHeader("JPEG", width, height);
             }
