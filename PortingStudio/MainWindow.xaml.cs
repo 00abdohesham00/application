@@ -1968,6 +1968,11 @@ public partial class MainWindow : Window
                     "The prepared mesh conversion report failed verification: " +
                     string.Join("; ", meshVerification.Issues));
 
+            StatusText.Text = "Analyzing mesh bounds, triangle quality, winding, and UV ranges...";
+            PreparedPackageMeshQualityResult meshQuality = await Task.Run(() =>
+                new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(
+                    folderPicker.FolderName, meshConversion));
+
             StatusText.Text = "Building and validating the package dependency graph...";
             PreparedPackageDependencyGraphResult dependencyGraph = await Task.Run(() =>
                 new PreparedPackageDependencyGraphService().AnalyzeAndWrite(folderPicker.FolderName));
@@ -2047,6 +2052,8 @@ public partial class MainWindow : Window
                 detailedWarnings.AddRange(shaderAnalysis.BlockingUnknowns.Select(warning => "SHADER ANALYSIS: " + warning));
                 detailedWarnings.AddRange(assetBudget.Report.Budget.Warnings.Select(warning => "ASSET BUDGET: " + warning));
                 detailedWarnings.AddRange(assetBudget.Report.SkippedTextures.Select(warning => "ASSET BUDGET INVENTORY: " + warning));
+                detailedWarnings.AddRange(meshQuality.Report.Files
+                    .SelectMany(file => file.Warnings.Select(warning => "MESH QUALITY " + file.SourceRelativePath + ": " + warning)));
                 if (materialWarnings.Count >= 10_000)
                     detailedWarnings.Add("MATERIAL: Warning log reached the 10,000-entry safety limit; additional material warnings were omitted.");
                 if (detailedWarnings.Count == 0)
@@ -2088,6 +2095,8 @@ public partial class MainWindow : Window
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
                 $"{structuralValidation.MissingMaterialTextures} missing texture references; " +
                 $"{structuralValidation.WarningCount} warnings, {structuralValidation.CriticalCount} critical findings. " +
+                $"Mesh quality: {meshQuality.Report.ModelsInspected} models; {meshQuality.Report.DegenerateTriangles} degenerate, {meshQuality.Report.RepeatedIndexTriangles} repeated-index, {meshQuality.Report.OppositeNormalTriangles} opposite-normal triangles. " +
+                $"Mesh quality report: {Path.GetRelativePath(folderPicker.FolderName, meshQuality.OutputPath)}. " +
                 $"Asset budget: {assetBudget.Report.TextureCount} supported textures; {assetBudget.Report.SkippedTextureCount} skipped; estimated total {assetBudget.Report.Budget.EstimatedTotalBytes:N0} bytes (planning only). " +
                 $"Budget report: {Path.GetRelativePath(folderPicker.FolderName, assetBudget.OutputPath)}. " +
                 "PSMB intermediates passed read-back validation. They remain engine-neutral and are not Xbox 360-native resources.";
