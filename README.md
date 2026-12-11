@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 215 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 219 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
 
 ## Platform and security limitations
 
@@ -109,3 +109,10 @@ MTL texture dependencies can be resolved against an explicit project asset root.
 
 
 Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zero-area triangles skipped during fan triangulation, while retaining valid triangles from the same file. The regression source includes a mixed valid/degenerate-face fixture; it has not yet been executed in the deferred final test pass.
+
+## Latest cross-section implementation update
+- **C — Materials:** Unknown MTL directives now preserve both the property key and the complete source line in the engine-neutral manifest, allowing later target-specific translators to inspect values that this converter does not understand.
+- **D — PS4 analysis:** ELF inspection now validates PT_LOAD virtual-memory ranges against the address space in addition to file-backed segment bounds. Added a malformed ELF fixture for virtual-range overflow.
+- **E — Xbox 360 adaptation:** Added conventional vertex/index buffer footprint estimates with configurable vertex stride, 16/32-bit index selection, allocation alignment and unified-memory budget comparison. This remains a planning estimate and does not model Xenos-specific fetch/cache layout.
+- **H — UI workflow:** The compatibility engine now displays an aggregate geometry-buffer estimate from inspected OBJ vertex/triangle counts, with the 32-byte vertex stride assumption and limitations shown explicitly.
+- **G — regression source:** Added coverage for unknown MTL directive preservation, ELF PT_LOAD virtual-range overflow and geometry-buffer planning. The source inventory is now 219 `Check(...)` call sites; these have not been executed in the deferred final test pass.
