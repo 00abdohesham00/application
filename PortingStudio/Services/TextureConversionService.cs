@@ -25,7 +25,7 @@ public sealed record TextureConversionResult(
     string Validation = "Not validated");
 
 /// <summary>
-/// Converts PPM textures into common image formats.
+/// Converts PPM and WPF-supported raster textures into common image formats.
 /// Source files are never modified.
 /// </summary>
 public sealed class TextureConversionService
@@ -139,32 +139,11 @@ public sealed class TextureConversionService
                         "Symbolic-link texture sources are not accepted.");
                 }
 
-                if (!string.Equals(
-                    Path.GetExtension(fullSource),
-                    ".ppm",
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new NotSupportedException(
-                        "Only PPM source textures are supported.");
-                }
-
-                PpmInspectionReport ppm = await Task.Run(
-                    () => _inspector.Inspect(fullSource),
+                BitmapSource bitmap = await Task.Run(
+                    () => DecodeSourceTexture(fullSource),
                     cancellationToken).ConfigureAwait(false);
 
                 cancellationToken.ThrowIfCancellationRequested();
-
-                BitmapSource bitmap = BitmapSource.Create(
-                    ppm.Width,
-                    ppm.Height,
-                    96,
-                    96,
-                    PixelFormats.Rgb24,
-                    null,
-                    ppm.RgbPixels,
-                    ppm.Width * 3);
-
-                bitmap.Freeze();
 
                 if (maximumDimension.HasValue &&
                     Math.Max(bitmap.PixelWidth, bitmap.PixelHeight) >
@@ -309,6 +288,58 @@ public sealed class TextureConversionService
             cancellationToken).ConfigureAwait(false);
 
         return results;
+    }
+
+    private BitmapSource DecodeSourceTexture(string sourcePath)
+    {
+        string extension = Path.GetExtension(sourcePath).ToLowerInvariant();
+        if (extension == ".ppm")
+        {
+            PpmInspectionReport ppm = _inspector.Inspect(sourcePath);
+            BitmapSource ppmBitmap = BitmapSource.Create(
+                ppm.Width, ppm.Height, 96, 96, PixelFormats.Rgb24,
+                null, ppm.RgbPixels, checked(ppm.Width * 3));
+            ppmBitmap.Freeze();
+            return ppmBitmap;
+        }
+
+        if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff"))
+            throw new NotSupportedException(
+                "Supported source textures are PPM, PNG, JPEG, BMP and TIFF. DDS and TGA require dedicated decoders.");
+
+        var info = new FileInfo(sourcePath);
+        if (info.Length <= 0 || info.Length > 256L * 1024 * 1024)
+            throw new InvalidDataException("Raster texture must be between 1 byte and 256 MB.");
+
+        try
+        {
+            BitmapSource decoded;
+            using (var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                BitmapDecoder decoder = BitmapDecoder.Create(
+                    stream,
+                    BitmapCreateOptions.PreservePixelFormat,
+                    BitmapCacheOption.OnLoad);
+                if (decoder.Frames.Count == 0)
+                    throw new InvalidDataException("Raster texture contains no image frames.");
+                decoded = decoder.Frames[0];
+                decoded.Freeze();
+            }
+
+            if (decoded.PixelWidth <= 0 || decoded.PixelHeight <= 0 ||
+                decoded.PixelWidth > 32768 || decoded.PixelHeight > 32768 ||
+                (long)decoded.PixelWidth * decoded.PixelHeight > 25_000_000)
+                throw new InvalidDataException("Raster texture dimensions exceed the supported safety limits.");
+
+            var converted = new FormatConvertedBitmap(decoded, PixelFormats.Rgb24, null, 0);
+            converted.Freeze();
+            return converted;
+        }
+        catch (InvalidDataException) { throw; }
+        catch (Exception ex) when (ex is NotSupportedException or FormatException or System.Runtime.InteropServices.COMException)
+        {
+            throw new InvalidDataException("Raster texture could not be decoded safely.", ex);
+        }
     }
 
     private static long EstimateRgbaMipChain(int width, int height)
