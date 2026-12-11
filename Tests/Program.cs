@@ -1919,6 +1919,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verifier detects files absent from the manifest",
         !extraFilePackage.IsValid && extraFilePackage.UnexpectedFiles == 1);
     File.Delete(unexpectedPackageFile);
+    File.Delete(packageReadme);
+    PreparedPackageVerificationResult missingPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier detects missing inventory files",
+        !missingPackage.IsValid && missingPackage.MissingFiles == 1);
     bool packageOverwriteBlocked = false;
     try { new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name); } catch (IOException) { packageOverwriteBlocked = true; }
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
