@@ -606,17 +606,20 @@ public sealed class ObjPreparationService
         if (points3.Any(p => !double.IsFinite(p.X) || !double.IsFinite(p.Y) || !double.IsFinite(p.Z)))
             return false;
 
-        // Newell normal selects the most stable 2D projection plane.
+        // Newell normal selects the most stable 2D projection plane. Translate
+        // to the first vertex first to reduce cancellation for large world coordinates.
+        var origin = points3[0];
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < points3.Count; i++)
         {
             var a = points3[i];
             var b = points3[(i + 1) % points3.Count];
-            nx += (a.Y - b.Y) * (a.Z + b.Z);
-            ny += (a.Z - b.Z) * (a.X + b.X);
-            nz += (a.X - b.X) * (a.Y + b.Y);
+            double ax = a.X - origin.X, ay = a.Y - origin.Y, az = a.Z - origin.Z;
+            double bx = b.X - origin.X, by = b.Y - origin.Y, bz = b.Z - origin.Z;
+            nx += ay * bz - az * by;
+            ny += az * bx - ax * bz;
+            nz += ax * by - ay * bx;
         }
-        var origin = points3[0];
         double scale = Math.Max(1e-12, points3.Max(p =>
             Math.Sqrt(Math.Pow(p.X - origin.X, 2) + Math.Pow(p.Y - origin.Y, 2) + Math.Pow(p.Z - origin.Z, 2))));
         double normalLength = Math.Sqrt(nx * nx + ny * ny + nz * nz);
@@ -633,9 +636,9 @@ public sealed class ObjPreparationService
             Math.Abs(ny) >= Math.Abs(nz) ? 1 : 2;
         var projected = points3.Select(p => dropAxis switch
         {
-            0 => (X: p.Y, Y: p.Z),
-            1 => (X: p.X, Y: p.Z),
-            _ => (X: p.X, Y: p.Y)
+            0 => (X: p.Y - origin.Y, Y: p.Z - origin.Z),
+            1 => (X: p.X - origin.X, Y: p.Z - origin.Z),
+            _ => (X: p.X - origin.X, Y: p.Y - origin.Y)
         }).ToList();
 
         double epsilon = scale * scale * 1e-12;
