@@ -762,6 +762,14 @@ try
     Check("UV and normal references", geometry.MissingUvReferenceCount == 0 && geometry.MissingNormalReferenceCount == 0);
     Check("Object/group/material declarations", geometry.ObjectDeclarationCount == 1 && geometry.GroupDeclarationCount == 1 && geometry.MaterialAssignmentCount == 1);
 
+    string degeneratePreviewObj = Path.Combine(project, "Models", "degenerate-preview.obj");
+    File.WriteAllText(degeneratePreviewObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 1 2\n");
+    ObjMeshData degeneratePreview = new ObjMeshLoader().Load(degeneratePreviewObj);
+    Check("OBJ preview reports skipped zero-area triangles without discarding valid geometry",
+        degeneratePreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
+        degeneratePreview.Warnings.Any(warning => warning.Contains("Skipped 1 zero-area triangle", StringComparison.OrdinalIgnoreCase)));
+
     string qualityObj = Path.Combine(project, "Models", "quality.obj");
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
