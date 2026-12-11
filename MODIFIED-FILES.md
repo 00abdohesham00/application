@@ -296,3 +296,6 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Created `PortingStudio/Services/Xbox360TextureSurfaceConverter.cs` — add a typed 2D Xenos surface descriptor and compose explicit untile/endian conversion stages.
 - Modified `Tests/Program.cs` — add an end-to-end synthetic surface conversion composition test.
+
+- Modified `PortingStudio/Services/Xbox360TextureTiling.cs` — align padded pitch and height validation to the correct 128/64/32-block period for 1/2/4+-byte elements.
+- Modified `Tests/Program.cs` — add low-bit-depth 1-byte and 2-byte untile fixtures to verify the larger pitch/height periods.
