@@ -92,6 +92,22 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfFixture.AsSpan(56, 2), 1);
     File.WriteAllBytes(invalidElfPath, invalidElfFixture);
 
+    string selfPath = Path.Combine(project, "eboot.self");
+    byte[] selfFixture = new byte[64];
+    selfFixture[0] = 0x4F; selfFixture[1] = 0x15; selfFixture[2] = 0x3D; selfFixture[3] = 0x1D;
+    selfFixture[4] = 0x00; selfFixture[5] = 0x01; selfFixture[6] = 0x01; selfFixture[7] = 0x12;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(12, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(14, 2), 32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(selfFixture.AsSpan(16, 4), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(24, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(26, 2), 0x22);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(40, 8), 64);
+    File.WriteAllBytes(selfPath, selfFixture);
+    string invalidSelfPath = Path.Combine(project, "invalid-segment.sprx");
+    byte[] invalidSelfFixture = (byte[])selfFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidSelfFixture.AsSpan(48, 8), 8);
+    File.WriteAllBytes(invalidSelfPath, invalidSelfFixture);
+
     string pkgPath = Path.Combine(project, "game.pkg");
     File.WriteAllText(pkgPath, "not a real package");
     File.WriteAllText(Path.Combine(project, "game.psarc"), "container candidate");
@@ -274,6 +290,13 @@ try
         consoleReport.Assets.Any(a => a.Asset == "game32-big-endian.elf" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("ELF32 big-endian", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer structurally inspects PS4 SELF segment tables without claiming decryption",
+        consoleReport.Assets.Any(a => a.Asset == "eboot.self" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("Segments: 1", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Assets.Any(a => a.Asset == "invalid-segment.sprx" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("stored payload range", StringComparison.OrdinalIgnoreCase))));
 
     string topologyInvalidFaceObj = Path.Combine(project, "Models", "topology-invalid-faces.obj");
     File.WriteAllText(topologyInvalidFaceObj,
