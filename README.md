@@ -64,13 +64,18 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 97 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 105 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
 
 ## Platform and security limitations
 
 - Configurable Xbox 360-oriented limits are conservative project-planning heuristics, not undocumented official hardware limits.
 - Structural validation does not prove Xbox 360 compatibility.
 - No PS4 executable decompilation, DRM/encryption bypass, shader compiler, console SDK packaging, XEX generation, or target hardware/runtime verification is provided.
-- OBJ preparation ear-clips planar concave polygons and rejects projected self-intersections before clipping. It falls back to fan triangulation with a warning for degenerate, non-planar, self-intersecting or otherwise unsupported polygons; visually inspect fallback faces.
+- OBJ preparation ear-clips planar concave polygons and rejects projected self-intersections before clipping. It skips self-intersecting polygons rather than emitting invalid triangles. Other unsupported, non-planar or degenerate polygons may use a warned fan fallback; visually inspect fallback faces.
 - Mesh repair writes a separate OBJ. Its MTL/texture references remain relative to the original layout; use the existing OBJ preparation pipeline to copy dependencies into a prepared package and verify the resulting relative paths. The repair window explicitly warns about this limitation.
 - Use only unencrypted assets you are authorized to inspect and legitimate development tools.
+
+
+### PS4 package and metadata inventory
+
+The scanner recognizes common PS4-related container extensions such as PKG, PSARC, PFS and SDAT for inventory purposes. It does not extract, decrypt or validate their proprietary contents. PARAM.SFO files receive bounded PSF-header/index-table validation and selected string fields (for example TITLE) are surfaced in the compatibility report. This is metadata inspection, not package validation or game compatibility certification.
