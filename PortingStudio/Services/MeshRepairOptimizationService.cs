@@ -124,6 +124,9 @@ public sealed class MeshRepairOptimizationService
             else { remap[i] = i; if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new(); list.Add(i); }
         }
 
+        var triangulationVertices = positions
+            .Select(position => ((double)position.X, (double)position.Y, (double)position.Z))
+            .ToList();
         var triangles = new List<Triangle>();
         var invalidFaceLines = new HashSet<int>();
         int inputTriangles = 0;
@@ -153,9 +156,6 @@ public sealed class MeshRepairOptimizationService
                 // Reuse the preparation pipeline's conservative ear clipper. A
                 // triangle fan is not valid for every concave polygon and can
                 // silently create geometry outside the source face.
-                var triangulationVertices = positions
-                    .Select(position => ((double)position.X, (double)position.Y, (double)position.Z))
-                    .ToList();
                 string[] triangulationCorners = corners
                     .Select(corner => (corner.V + 1).ToString(CultureInfo.InvariantCulture))
                     .ToArray();
