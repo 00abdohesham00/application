@@ -1089,6 +1089,44 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("JSON report generation", File.Exists(json) && File.ReadAllText(json).Contains("ProfileName"));
     Check("HTML report generation", File.Exists(html) && File.ReadAllText(html).Contains("Checks not performed"));
 
+    var rasterHeaderInspector = new RasterTextureHeaderInspector();
+    byte[] pngHeader = new byte[24];
+    new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }.CopyTo(pngHeader, 0);
+    BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(8, 4), 13);
+    "IHDR"u8.CopyTo(pngHeader.AsSpan(12, 4));
+    BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(16, 4), 640);
+    BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(20, 4), 480);
+    string pngHeaderPath = Path.Combine(temp, "header-only.png");
+    File.WriteAllBytes(pngHeaderPath, pngHeader);
+    RasterTextureHeader pngHeaderResult = rasterHeaderInspector.Inspect(pngHeaderPath);
+    Check("Raster header inspector reads bounded PNG IHDR dimensions",
+        pngHeaderResult.Format == "PNG" && pngHeaderResult.Width == 640 && pngHeaderResult.Height == 480);
+
+    byte[] bmpHeader = new byte[54];
+    bmpHeader[0] = (byte)'B'; bmpHeader[1] = (byte)'M';
+    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(14, 4), 40);
+    BinaryPrimitives.WriteInt32LittleEndian(bmpHeader.AsSpan(18, 4), 320);
+    BinaryPrimitives.WriteInt32LittleEndian(bmpHeader.AsSpan(22, 4), 200);
+    BinaryPrimitives.WriteUInt16LittleEndian(bmpHeader.AsSpan(26, 2), 1);
+    string bmpHeaderPath = Path.Combine(temp, "header-only.bmp");
+    File.WriteAllBytes(bmpHeaderPath, bmpHeader);
+    RasterTextureHeader bmpHeaderResult = rasterHeaderInspector.Inspect(bmpHeaderPath);
+    Check("Raster header inspector reads bounded BMP dimensions",
+        bmpHeaderResult.Format == "BMP" && bmpHeaderResult.Width == 320 && bmpHeaderResult.Height == 200);
+
+    byte[] jpegHeader = { 0xff, 0xd8, 0xff, 0xc0, 0x00, 0x08, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01 };
+    string jpegHeaderPath = Path.Combine(temp, "header-only.jpg");
+    File.WriteAllBytes(jpegHeaderPath, jpegHeader);
+    RasterTextureHeader jpegHeaderResult = rasterHeaderInspector.Inspect(jpegHeaderPath);
+    Check("Raster header inspector reads bounded JPEG SOF dimensions",
+        jpegHeaderResult.Format == "JPEG" && jpegHeaderResult.Width == 320 && jpegHeaderResult.Height == 200);
+
+    bool unsupportedRasterRejected = false;
+    try { rasterHeaderInspector.Inspect(ppm); }
+    catch (NotSupportedException) { unsupportedRasterRejected = true; }
+    Check("Raster header inspector rejects unsupported signatures instead of guessing",
+        unsupportedRasterRejected);
+
     string converted = Path.Combine(temp, "Converted");
     var converter = new TextureConversionService();
     bool textureSafetyBlocked = false;
