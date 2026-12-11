@@ -110,8 +110,8 @@ try
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 8, 4), 5);
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 12, 4), (uint)(entryIndex * 5));
     }
-    "TITLE\\0"u8.CopyTo(duplicateKeySfo.AsSpan(52));
-    "Game\\0Test\\0"u8.CopyTo(duplicateKeySfo.AsSpan(58));
+    "TITLE\0"u8.CopyTo(duplicateKeySfo.AsSpan(52));
+    "Game\0Test\0"u8.CopyTo(duplicateKeySfo.AsSpan(58));
     File.WriteAllBytes(duplicateKeySfoPath, duplicateKeySfo);
 
     string ddsPath = Path.Combine(project, "Textures", "valid-dxt1.dds");
