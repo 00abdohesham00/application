@@ -918,6 +918,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         rleTgaPixels[2] == 255 && rleTgaPixels[3] == 255 &&
         rleTgaPixels[6] == 255 && rleTgaPixels[7] == 255);
 
+    string rleGrayTga = Path.Combine(project, "Textures", "rle-gray.tga");
+    byte[] rleGrayBytes = new byte[21];
+    rleGrayBytes[2] = 11; rleGrayBytes[12] = 2; rleGrayBytes[14] = 1;
+    rleGrayBytes[16] = 8; rleGrayBytes[17] = 0x20;
+    rleGrayBytes[18] = 1; rleGrayBytes[19] = 32; rleGrayBytes[20] = 192; // raw packet, two grayscale pixels
+    File.WriteAllBytes(rleGrayTga, rleGrayBytes);
+    var rleGrayResult = await converter.ConvertBatchAsync([rleGrayTga],
+        Path.Combine(temp, "RleGrayTgaDecoded"), project, "PNG");
+    byte[] rleGrayPixels = new byte[8];
+    if (rleGrayResult[0].Success)
+    {
+        using var rleGrayStream = File.OpenRead(rleGrayResult[0].Output);
+        BitmapDecoder rleGrayDecoder = BitmapDecoder.Create(rleGrayStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var rleGrayFrame = new FormatConvertedBitmap(rleGrayDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        rleGrayFrame.CopyPixels(rleGrayPixels, 8, 0);
+    }
+    Check("Texture conversion decodes TGA grayscale RLE raw packets",
+        rleGrayResult[0].Success &&
+        rleGrayPixels[0] == 32 && rleGrayPixels[1] == 32 && rleGrayPixels[2] == 32 &&
+        rleGrayPixels[4] == 192 && rleGrayPixels[5] == 192 && rleGrayPixels[6] == 192);
+
     string truncatedRleTga = Path.Combine(project, "Textures", "truncated-rle.tga");
     byte[] truncatedRleBytes = new byte[21];
     truncatedRleBytes[2] = 10; truncatedRleBytes[12] = 2; truncatedRleBytes[14] = 1;
