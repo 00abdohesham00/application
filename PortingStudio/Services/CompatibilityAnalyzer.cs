@@ -531,7 +531,13 @@ public sealed class CompatibilityAnalyzer
                 continue;
             }
 
-            if (extension.Equals(".elf", StringComparison.OrdinalIgnoreCase))
+            bool elfExtension = extension.Equals(".elf", StringComparison.OrdinalIgnoreCase);
+            bool elfMagicCandidate =
+                (extension.Equals(".bin", StringComparison.OrdinalIgnoreCase) ||
+                 extension.Equals(".prx", StringComparison.OrdinalIgnoreCase) ||
+                 extension.Equals(".o", StringComparison.OrdinalIgnoreCase)) &&
+                HasElfMagic(item.FullPath);
+            if (elfExtension || elfMagicCandidate)
             {
                 try
                 {
@@ -922,6 +928,16 @@ public sealed class CompatibilityAnalyzer
         };
         resultNotes.AddRange(embeddedSfoNotes.Select(note => "Embedded PARAM.SFO: " + note));
         return resultNotes;
+    }
+
+    private static bool HasElfMagic(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < 4)
+            return false;
+        Span<byte> magic = stackalloc byte[4];
+        stream.ReadExactly(magic);
+        return magic.SequenceEqual(new byte[] { 0x7F, (byte)'E', (byte)'L', (byte)'F' });
     }
 
     private static bool HasSelfMagic(string path)
