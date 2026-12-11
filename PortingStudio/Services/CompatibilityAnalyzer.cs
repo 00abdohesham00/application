@@ -1116,6 +1116,26 @@ public sealed class CompatibilityAnalyzer
 
         ushort objectType = Read16(16);
         ushort machine = Read16(18);
+        string objectTypeName = objectType switch
+        {
+            0 => "ET_NONE",
+            1 => "ET_REL",
+            2 => "ET_EXEC",
+            3 => "ET_DYN",
+            4 => "ET_CORE",
+            _ => $"unknown ELF type 0x{objectType:X4}"
+        };
+        string machineName = machine switch
+        {
+            3 => "x86",
+            8 => "MIPS",
+            20 => "PowerPC",
+            21 => "PowerPC64",
+            40 => "ARM",
+            62 => "x86-64",
+            183 => "AArch64",
+            _ => $"machine 0x{machine:X4}"
+        };
         if (Read32(20) != 1)
             throw new InvalidDataException("ELF header version is invalid.");
 
@@ -1204,7 +1224,7 @@ public sealed class CompatibilityAnalyzer
 
         return
         [
-            $"ELF{(is64Bit ? "64" : "32")} {(littleEndian ? "little-endian" : "big-endian")}; object type {objectType}; machine {machine}.",
+            $"ELF{(is64Bit ? "64" : "32")} {(littleEndian ? "little-endian" : "big-endian")}; {objectTypeName}; {machineName}.",
             $"Program headers: {programCount} ({loadableSegmentCount} PT_LOAD); zero-file-size segments: {zeroFileSizeSegmentCount}; section headers: {sectionCount}.",
             "ELF header, program/section table bounds and program-header file ranges were inspected; executable contents, relocations, PS4 SELF signatures and runtime behavior were not validated."
         ];
