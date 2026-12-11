@@ -138,3 +138,15 @@ The first Windows .NET 10 workflow run successfully checked out the branch, inst
 
 - C: MTL conversion now accepts an explicit asset root and refuses absolute or parent-traversal texture dependencies that escape it, while preserving valid cross-folder references inside the project. Added regressions for traversal and absolute external paths.
 - Regression source now contains **117 Check(...) calls**. The latest completed run verified 111 checks before these newest MTL path tests; a fresh CI run is required.
+
+
+## A-D implementation expansion — 11 December 2026
+
+The following implementation work has been added after the last recorded Windows CI result. The expanded regression source currently contains **188 `Check(...)` call sites**; this is a source count, not a passing-test count.
+
+- **A — OBJ / topology:** polygon triangulation now uses translated projection coordinates for better numerical stability at large world-coordinate offsets. Topology analysis retains double-precision vertex positions and uses coordinate-magnitude-aware zero-length edge detection. Regression fixtures cover large translated and very small meshes.
+- **B — textures:** DDS conversion now decodes DXT1-DXT5, including premultiplied-alpha DXT2/DXT4, plus unsigned ATI2/BC5U and signed BC5S two-channel blocks. DDS mip-count/header consistency and maximum mip-chain length are validated. Multi-frame raster inputs are explicitly rejected rather than silently dropping frames. DDS raster exports clearly report that only the base mip is emitted.
+- **C — materials:** MTL conversion now preserves `Tf` transmission-filter vectors and `sharpness`, supports `d -halo`, and validates common texture-map option arguments before retaining the options in the material manifest.
+- **D — PS4 inspection:** PKG entry payloads are checked against the declared body, and plaintext PARAM.SFO metadata can be inspected directly from a PKG entry. PSARC inspection uses the documented 16-bit block-size table and verifies complete, non-overlapping block references. PFS superblock reporting includes mode/backup metadata. SELF/SPRX inspection validates metadata and segment ranges plus embedded ELF headers; ELF inspection checks program-header file ranges, alignment and architecture.
+
+**Verification status:** the full final Windows .NET 10 build and regression run has deliberately not been started for this implementation batch. It remains pending until the A-D implementation pass is closer to the requested 90% threshold. Do not interpret the 188 source call sites as executed tests or as a pass count.
