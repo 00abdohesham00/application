@@ -30,7 +30,7 @@ public sealed class DirectoryAnalyzer
         new(StringComparer.OrdinalIgnoreCase)
         {
             ".obj", ".fbx", ".gltf", ".glb",
-            ".dae", ".3ds", ".ply", ".stl"
+            ".dae", ".3ds", ".ply", ".stl", ".psmb"
         };
 
     private static readonly HashSet<string> MaterialExtensions =
