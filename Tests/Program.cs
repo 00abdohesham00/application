@@ -63,6 +63,16 @@ try
         syntheticLinear.Length == untileWidth * untileHeight * untileBytesPerBlock &&
         untileOrderValid);
 
+    var xenosSurfaceDescriptor = new Xbox360Texture2DDescriptor(
+        untileWidth, untileHeight, 32, untileBytesPerBlock,
+        Xbox360TextureEndianMode.Swap8In16);
+    byte[] convertedXenosSurface = Xbox360TextureSurfaceConverter.ConvertTiled2D(
+        syntheticTiled, xenosSurfaceDescriptor);
+    byte[] expectedXenosSurface = Xbox360TextureEndian.Apply(
+        syntheticLinear, Xbox360TextureEndianMode.Swap8In16);
+    Check("Xenos 2D surface converter composes untile and explicit endian stages",
+        convertedXenosSurface.SequenceEqual(expectedXenosSurface));
+
     bool truncatedXenosPayloadRejected = false;
     try
     {
