@@ -21,6 +21,12 @@ public sealed record ObjPreparationResult(
 /// </summary>
 public sealed class ObjPreparationService
 {
+    private const long MaximumObjBytes = 256L * 1024 * 1024;
+    private const int MaximumLineLength = 1_000_000;
+    private const int MaximumDeclarations = 2_000_000;
+    private const int MaximumFaces = 2_000_000;
+    private const int MaximumFaceCorners = 256;
+    private const int MaximumMaterialLibraries = 4096;
     public Task<ObjPreparationResult> PrepareAsync(
         string objPath,
         string projectRoot,
@@ -50,6 +56,8 @@ public sealed class ObjPreparationService
             throw new FileNotFoundException(
                 "OBJ source file was not found.",
                 source);
+        if (new FileInfo(source).Length > MaximumObjBytes)
+            throw new InvalidDataException("OBJ file exceeds the 256 MB preparation limit.");
 
         if (!IsWithin(root, source))
             throw new InvalidOperationException(
@@ -96,6 +104,7 @@ public sealed class ObjPreparationService
         int invalid = 0;
         int copied = 0;
         int lineNo = 0;
+        int facesSeen = 0;
 
         var validVertices = new HashSet<int>();
         var vertexPositions = new List<(double X, double Y, double Z)>();
@@ -114,6 +123,9 @@ public sealed class ObjPreparationService
             ct.ThrowIfCancellationRequested();
 
             lineNo++;
+
+            if (raw.Length > MaximumLineLength)
+                throw new InvalidDataException($"OBJ line {lineNo} exceeds the 1,000,000-character preparation limit.");
 
             string trimmed = raw.Trim();
             string noComment = StripComment(trimmed).Trim();
@@ -139,6 +151,8 @@ public sealed class ObjPreparationService
             switch (tokens[0])
             {
                 case "v":
+                    if (vertices >= MaximumDeclarations)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 vertex-declaration preparation limit.");
                     vertices++;
 
                     if (tokens.Length >= 4 &&
@@ -160,6 +174,8 @@ public sealed class ObjPreparationService
                     break;
 
                 case "vt":
+                    if (uvs >= MaximumDeclarations)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 texture-coordinate declaration preparation limit.");
                     uvs++;
 
                     if (tokens.Length is >= 2 and <= 4 &&
@@ -176,6 +192,8 @@ public sealed class ObjPreparationService
                     break;
 
                 case "vn":
+                    if (normals >= MaximumDeclarations)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 normal declaration preparation limit.");
                     normals++;
 
                     if (tokens.Length == 4 &&
@@ -202,13 +220,28 @@ public sealed class ObjPreparationService
                     else
                     {
                         foreach (string reference in tokens.Skip(1))
+                        {
                             mtlRefs.Add(reference);
+                            if (mtlRefs.Count > MaximumMaterialLibraries)
+                                throw new InvalidDataException("OBJ references more than 4,096 material libraries.");
+                        }
                     }
 
                     break;
 
                 case "f":
+                    if (++facesSeen > MaximumFaces)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 face preparation limit.");
+
                     string[] face = tokens.Skip(1).ToArray();
+
+                    if (face.Length > MaximumFaceCorners)
+                    {
+                        invalid++;
+                        warnings.Add($"Line {lineNo}: face exceeds the 256-corner triangulation safety limit and was skipped.");
+                        rewritten.AppendLine($"# PORTING STUDIO: skipped oversized face at source line {lineNo}: {raw}");
+                        continue;
+                    }
 
                     if (face.Length < 3 ||
                         face.Any(corner =>
