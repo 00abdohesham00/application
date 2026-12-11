@@ -218,7 +218,6 @@ try
     invalidPsarcFixture[61] = 0xFF;
     File.WriteAllBytes(Path.Combine(project, "invalid-block-range.psarc"), invalidPsarcFixture);
     File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
-    File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
         string invalidSfoPath = Path.Combine(project, "broken.sfo");
     File.WriteAllText(invalidSfoPath, "not SFO");
     string invalidOffsetsSfoPath = Path.Combine(project, "bad-offsets.sfo");
