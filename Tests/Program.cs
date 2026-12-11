@@ -671,13 +671,15 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("DXT4"))));
-    Check("Compatibility analyzer recognizes unsigned and signed BC5 DDS formats",
+    Check("Compatibility analyzer recognizes unsigned and signed BC5 DDS formats and exposes BC5 memory estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-ati2.dds" &&
             a.StructuralStatus == "Header inspected" &&
-            a.Notes.Any(n => n.Contains("ATI2/BC5"))) &&
+            a.Notes.Any(n => n.Contains("ATI2/BC5")) &&
+            a.EstimatedBc5MipChainBytes == 16) &&
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-signed.dds" &&
             a.StructuralStatus == "Header inspected" &&
-            a.Notes.Any(n => n.Contains("BC5S"))));
+            a.Notes.Any(n => n.Contains("BC5S")) &&
+            a.EstimatedBc5MipChainBytes == 16));
     Check("Compatibility analyzer rejects truncated DDS compressed payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
