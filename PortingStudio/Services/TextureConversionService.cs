@@ -441,8 +441,7 @@ public sealed class TextureConversionService
         Span<byte> bc5RedChannel = stackalloc byte[16];
         Span<byte> bc5GreenChannel = stackalloc byte[16];
         Span<byte> alphaPalette = stackalloc byte[8];
-        Span<(byte R, byte G, byte B, byte A)> dxtPalette =
-            stackalloc (byte R, byte G, byte B, byte A)[4];
+        var dxtPalette = new (byte R, byte G, byte B, byte A)[4];
 
         for (int blockY = 0; blockY < blocksHighBase; blockY++)
         {
