@@ -604,7 +604,8 @@ try
     Check("Compatibility analyzer structurally inspects PS4 SELF segment tables without claiming decryption",
         consoleReport.Assets.Any(a => a.Asset == "eboot.self" &&
             a.StructuralStatus == "Header inspected" &&
-            a.Notes.Any(n => n.Contains("Segments: 1", StringComparison.OrdinalIgnoreCase))) &&
+            a.Notes.Any(n => n.Contains("Segments: 1", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("Embedded ELF64", StringComparison.OrdinalIgnoreCase))) &&
         consoleReport.Assets.Any(a => a.Asset == "invalid-segment.sprx" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("stored payload range", StringComparison.OrdinalIgnoreCase))));
