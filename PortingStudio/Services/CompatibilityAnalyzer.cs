@@ -91,7 +91,7 @@ public sealed class CompatibilityAnalyzer
             "Convert inspected PPM and supported raster/TGA textures to PNG, BMP, JPEG or TIFF for downstream tooling; this is not Xbox-specific encoding.");
 
         report.ConversionRecommendations.Add(
-            "Prepare structurally valid OBJ polygons using planar concave ear clipping where supported; inspect any warned fan-triangulation fallback and copied dependencies.");
+            "Prepare structurally valid OBJ polygons using planar concave ear clipping where supported; inspect any warned fan-triangulation fallback, skipped invalid faces and copied dependencies.");
 
         report.ConversionRecommendations.Add(
             "Identify and add dedicated parsers for unverified model, shader, audio, archive and proprietary formats before porting.");
@@ -106,7 +106,7 @@ public sealed class CompatibilityAnalyzer
             "Texture memory is an uncompressed RGBA estimate; actual allocation depends on format, tiling, alignment, mip policy and runtime use.");
 
         report.Limitations.Add(
-            "OBJ planar concave polygons use ear clipping; unsupported, non-planar, degenerate or self-intersecting polygons use a warned fan fallback that requires visual review.");
+            "OBJ planar concave polygons use ear clipping; self-intersecting polygons are skipped, while unsupported non-planar or degenerate polygons may use a warned fan fallback that requires visual review.");
 
         report.ChecksNotPerformed.AddRange(
         [
