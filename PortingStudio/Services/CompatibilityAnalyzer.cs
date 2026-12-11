@@ -637,10 +637,6 @@ public sealed class CompatibilityAnalyzer
         if (inodeCount == 0 || inodeBlockCount == 0 || superRootInode >= inodeCount)
             throw new InvalidDataException("PFS inode counts or super-root inode index are inconsistent.");
 
-        ulong minimumInodeCapacity = checked(inodeBlockCount * ((ulong)blockSize / 0x100));
-        if (inodeCount > minimumInodeCapacity)
-            throw new InvalidDataException("PFS inode count exceeds the declared inode-block capacity.");
-
         return
         [
             $"PFS version {version}; block size {blockSize}; mode 0x{mode:X4}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
