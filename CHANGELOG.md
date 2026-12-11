@@ -79,3 +79,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - C: Added engine-neutral MTL preservation for common PBR `Pr` roughness, `Pm` metallic and `map_Pr`/`map_Pm` texture references, including range validation and clamping diagnostics.
 - Regression source now contains 107 assertion calls; this is not an execution result.
+
+- A: Added conservative rejection of degenerate OBJ polygons (zero-length edges and degenerate final ear) alongside self-intersection rejection; invalid faces are preserved as comments rather than active triangles.
+- Regression source now contains 108 assertion calls; this is not an execution result.
