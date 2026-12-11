@@ -41,7 +41,7 @@ Select an MTL file and export an engine-neutral JSON manifest. Common ambient/di
 
 ## Texture conversion
 
-PPM P3/P6, PNG, JPEG, BMP, TIFF and uncompressed 8-bit grayscale / 24- or 32-bit true-color TGA source textures can be decoded and converted to PNG, BMP, JPEG or TIFF. Raster input is normalized to BGRA32 to preserve alpha where the source and destination formats support it. RLE/color-mapped TGA and DDS remain unsupported. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. DDS and Xbox 360-specific tiled/compressed formats are not implemented and require a legitimate external toolchain/SDK where applicable.
+PPM P3/P6, PNG, JPEG, BMP, TIFF, uncompressed and RLE TGA (8-bit grayscale, 16-bit grayscale-alpha, and 16/24/32-bit true-color), and legacy DXT1-DXT5 / BC5-ATI2 DDS source textures can be decoded and converted to PNG, BMP, JPEG or TIFF. Raster input is normalized to BGRA32 to preserve alpha where the source and destination formats support it. DDS conversion emits the base mip only; source mip levels are validated for payload bounds but are not copied into raster output. DX10 DDS, cubemaps, volume textures, color-mapped TGA and Xbox 360-specific tiled/swizzled formats remain unsupported. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes.
 
 ## Integrated prepared asset package workflow
 
@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 223 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 225 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
 
 ## Platform and security limitations
 
@@ -113,6 +113,11 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 ## Latest cross-section implementation update
 - **C — Materials:** Unknown MTL directives now preserve both the property key and the complete source line in the engine-neutral manifest, allowing later target-specific translators to inspect values that this converter does not understand.
 - **D — PS4 analysis:** ELF inspection now validates PT_LOAD virtual-memory ranges against the address space in addition to file-backed segment bounds. Added a malformed ELF fixture for virtual-range overflow.
+- **A — geometry:** OBJ preview and preparation input ceilings are aligned at 256 MB, 1,000,000 characters per line and 5,000,000 lines; malformed MTL quoted map paths are isolated so later materials remain readable.
+- **B — textures:** The current decoder supports uncompressed/RLE TGA and legacy DXT1-DXT5 plus BC5/ATI2 DDS. DDS conversion validates the declared mip payload but emits only the base mip; DX10, cubemaps, volume textures and Xbox 360 swizzling remain unsupported.
+- **C — materials:** MTL conversion preserves unsupported directive source lines as well as keys, and texture-map vector options correctly consume negative numeric components.
+- **D — PS4 analysis:** ELF PT_LOAD validation also rejects non-power-of-two alignment and incongruent file-offset/virtual-address alignment.
+- Static regression inventory: **225 `Check(...)` call sites**; source count only, not executed results.
 - **E — Xbox 360 adaptation:** Added conventional vertex/index buffer footprint estimates with configurable vertex stride, 16/32-bit index selection, allocation alignment and unified-memory budget comparison. This remains a planning estimate and does not model Xenos-specific fetch/cache layout.
 - **H — UI workflow:** The compatibility engine now displays an aggregate geometry-buffer estimate from inspected OBJ vertex/triangle counts, with the 32-byte vertex stride assumption and limitations shown explicitly.
 - **G — regression source:** Added coverage for unknown MTL directive preservation, ELF PT_LOAD virtual-range overflow and geometry-buffer planning. The source inventory is now 223 `Check(...)` call sites; these have not been executed in the deferred final test pass.
