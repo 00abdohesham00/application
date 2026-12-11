@@ -1904,6 +1904,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         batchMeshConversion.Items.All(item => item.ReadBackValidated) &&
         batchMeshConversion.Items.All(item => File.Exists(Path.Combine(sharedPackageOutput,
             item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)))));
+    string meshConversionReportPath = Path.Combine(sharedPackageOutput, "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
+    using (var meshReportDocument = System.Text.Json.JsonDocument.Parse(File.ReadAllText(meshConversionReportPath)))
+    {
+        var meshReportRoot = meshReportDocument.RootElement;
+        Check("Batch mesh conversion writes a hash-backed per-model audit report",
+            meshReportRoot.GetProperty("Schema").GetString() == "PortingStudio.PreparedPackageMeshConversion.v1" &&
+            meshReportRoot.GetProperty("Files").GetArrayLength() == 2 &&
+            meshReportRoot.GetProperty("Files").EnumerateArray().All(file =>
+                file.GetProperty("Sha256").GetString() is string hash && hash.Length == 64 &&
+                file.GetProperty("SizeBytes").GetInt64() > 0) &&
+            meshReportRoot.GetProperty("Limitations").GetArrayLength() >= 2);
+    }
     Check("Prepared package mesh outputs are independently readable",
         batchMeshConversion.Items.All(item =>
         {
