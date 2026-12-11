@@ -1501,7 +1501,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string vertexColorPrepObj = Path.Combine(project, "Models", "vertex-colors-prep.obj");
     File.WriteAllText(vertexColorPrepObj,
-        "v 0 0 0 1 0 0\\nv 1 0 0 0 1 0\\nv 0 1 0 0 0 1\\nf 1 2 3\\n");
+        "v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\nf 1 2 3\n");
     ObjPreparationResult vertexColorPrep = await new ObjPreparationService().PrepareAsync(
         vertexColorPrepObj, project, Path.Combine(temp, "PreparedVertexColors"));
     Check("OBJ preparation warns that vertex RGB extensions are not converted to target vertex colors",
