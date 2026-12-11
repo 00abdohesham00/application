@@ -20,6 +20,8 @@ public sealed class MeshTopologyAnalyzer
             throw new NotSupportedException("Topology analysis currently supports OBJ files only.");
 
         var vertices = new List<Vector3>();
+        var validVertexIndices = new HashSet<int>();
+        int invalidVertexCount = 0;
         var triangles = new List<(int A, int B, int C)>();
 
         foreach (string rawLine in File.ReadLines(fullPath))
@@ -33,16 +35,25 @@ public sealed class MeshTopologyAnalyzer
 
             if (parts[0] == "v")
             {
-                if (parts.Length < 4 ||
-                    !TryFinite(parts[1], out float x) ||
-                    !TryFinite(parts[2], out float y) ||
-                    !TryFinite(parts[3], out float z))
-                    continue;
-
                 if (vertices.Count >= MaximumVertices)
                     throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
 
-                vertices.Add(new Vector3(x, y, z));
+                int vertexIndex = vertices.Count;
+                if (parts.Length >= 4 &&
+                    TryFinite(parts[1], out float x) &&
+                    TryFinite(parts[2], out float y) &&
+                    TryFinite(parts[3], out float z))
+                {
+                    vertices.Add(new Vector3(x, y, z));
+                    validVertexIndices.Add(vertexIndex);
+                }
+                else
+                {
+                    // OBJ indices count every vertex declaration, including malformed ones.
+                    // Keep the slot so later positive and negative face indices stay aligned.
+                    vertices.Add(new Vector3(float.NaN, float.NaN, float.NaN));
+                    invalidVertexCount++;
+                }
             }
             else if (parts[0] == "f")
             {
@@ -67,7 +78,8 @@ public sealed class MeshTopologyAnalyzer
                     }
 
                     int index = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
-                    if (index < 0 || index >= vertices.Count)
+                    if (index < 0 || index >= vertices.Count ||
+                        !validVertexIndices.Contains(index))
                     {
                         valid = false;
                         break;
@@ -118,9 +130,12 @@ public sealed class MeshTopologyAnalyzer
 
         int boundaryEdges = edgeUse.Count(e => e.Value == 1);
         int nonManifoldEdges = edgeUse.Count(e => e.Value > 2);
-        int isolatedVertices = vertices.Count - usedVertices.Count;
+        int isolatedVertices = validVertexIndices.Count - usedVertices.Count;
 
         var issues = new List<MeshTopologyIssue>();
+
+        AddIssue(invalidVertexCount, "Invalid vertex declarations", "Error",
+            "Malformed or non-finite vertex declarations. Their OBJ index slots are preserved, but faces referencing them are excluded.");
 
         AddIssue(boundaryEdges, "Boundary edges", "Warning",
             "Edges belonging to only one triangle. These may indicate open borders or holes.");
