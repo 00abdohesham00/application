@@ -102,6 +102,7 @@ public sealed class MeshTopologyAnalyzer
 
         var usedVertices = new HashSet<int>();
         var edgeUse = new Dictionary<(int A, int B), int>();
+        var edgeDirectionBalance = new Dictionary<(int A, int B), int>();
         var duplicateFaces = new HashSet<string>(StringComparer.Ordinal);
         int duplicateFaceCount = 0;
         var zeroLengthEdges = new HashSet<(int A, int B)>();
@@ -130,6 +131,8 @@ public sealed class MeshTopologyAnalyzer
 
         int boundaryEdges = edgeUse.Count(e => e.Value == 1);
         int nonManifoldEdges = edgeUse.Count(e => e.Value > 2);
+        int inconsistentWindingEdges = edgeUse.Count(e =>
+            e.Value == 2 && Math.Abs(edgeDirectionBalance.GetValueOrDefault(e.Key)) == 2);
         int isolatedVertices = validVertexIndices.Count - usedVertices.Count;
 
         var issues = new List<MeshTopologyIssue>();
@@ -142,6 +145,9 @@ public sealed class MeshTopologyAnalyzer
 
         AddIssue(nonManifoldEdges, "Non-manifold edges", "Error",
             "Edges shared by more than two triangles.");
+
+        AddIssue(inconsistentWindingEdges, "Inconsistent face winding", "Warning",
+            "Manifold edges whose two adjacent triangles traverse the shared edge in the same direction.");
 
         AddIssue(duplicateFaceCount, "Duplicate faces", "Warning",
             "Repeated triangles using the same vertex indices.");
@@ -168,6 +174,12 @@ public sealed class MeshTopologyAnalyzer
         {
             var key = first < second ? (first, second) : (second, first);
             edgeUse[key] = edgeUse.GetValueOrDefault(key) + 1;
+
+            // Consistently oriented adjacent triangles traverse a shared edge
+            // in opposite directions. A balance of +/-2 means both agree.
+            int direction = first < second ? 1 : -1;
+            edgeDirectionBalance[key] =
+                edgeDirectionBalance.GetValueOrDefault(key) + direction;
         }
 
         bool SamePosition(int first, int second)
