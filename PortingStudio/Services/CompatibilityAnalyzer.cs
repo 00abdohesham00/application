@@ -491,8 +491,12 @@ public sealed class CompatibilityAnalyzer
                 continue;
             }
 
-            if (extension.Equals(".self", StringComparison.OrdinalIgnoreCase) ||
-                extension.Equals(".sprx", StringComparison.OrdinalIgnoreCase))
+            bool selfExtension = extension.Equals(".self", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".sprx", StringComparison.OrdinalIgnoreCase);
+            bool selfMagicCandidate = (extension.Equals(".bin", StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(".prx", StringComparison.OrdinalIgnoreCase)) &&
+                HasSelfMagic(item.FullPath);
+            if (selfExtension || selfMagicCandidate)
             {
                 try
                 {
@@ -854,6 +858,14 @@ public sealed class CompatibilityAnalyzer
             $"Summed PKG entry payload bytes: {totalEntryPayloadBytes}.",
             "Header, entry-table bounds and declared body/content/PFS ranges were checked; entry decryption, PFS decryption, signature verification and extraction were not performed."
         ];
+    }
+
+    private static bool HasSelfMagic(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> magic = stackalloc byte[4];
+        return stream.Read(magic) == 4 &&
+            magic.SequenceEqual(new byte[] { 0x4F, 0x15, 0x3D, 0x1D });
     }
 
     private static IReadOnlyList<string> ValidateSelfHeader(string path)
