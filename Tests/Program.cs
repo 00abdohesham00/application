@@ -402,6 +402,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         concavePolygonTopology.DegenerateTriangleCount == 0 &&
         concavePolygonTopology.InvalidPolygonCount == 0);
 
+    string topologyCollinearPolygonObj = Path.Combine(project, "Models", "topology-collinear-polygon.obj");
+    File.WriteAllText(topologyCollinearPolygonObj,
+        "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n");
+    MeshTopologyResult collinearPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyCollinearPolygonObj);
+    Check("Topology triangulates polygons with intermediate collinear corners without degenerate triangles",
+        collinearPolygonTopology.TriangleCount == 2 &&
+        collinearPolygonTopology.DegenerateTriangleCount == 0 &&
+        collinearPolygonTopology.InvalidPolygonCount == 0 &&
+        collinearPolygonTopology.IsolatedVertexCount == 0);
+
     string topologyNonPlanarPolygonObj = Path.Combine(project, "Models", "topology-nonplanar-polygon.obj");
     File.WriteAllText(topologyNonPlanarPolygonObj,
         "v 0 0 0\nv 2 0 0\nv 2 2 1\nv 0 2 0\nf 1 2 3 4\n");
