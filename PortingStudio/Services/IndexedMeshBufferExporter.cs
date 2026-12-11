@@ -13,6 +13,8 @@ public sealed class IndexedMeshBufferExporter
     private static readonly byte[] Magic = "PSMB"u8.ToArray();
     private const ushort FormatVersion = 2;
     private const long MaxOutputFileLength = 512L * 1024 * 1024;
+    private const int MaxTotalVertices = 10_000_000;
+    private const int MaxTotalIndices = 60_000_000;
 
     private sealed record ExportSubmesh(
         string MaterialName,
@@ -72,6 +74,11 @@ public sealed class IndexedMeshBufferExporter
 
                 foreach (ExportSubmesh part in submeshes)
                 {
+                    int projectedVertices = checked(totalVertices + part.Positions.Count);
+                    int projectedIndices = checked(totalIndices + part.Indices.Count);
+                    if (projectedVertices > MaxTotalVertices || projectedIndices > MaxTotalIndices)
+                        throw new InvalidDataException("The PSMB output exceeds the reader's aggregate geometry safety limits.");
+
                     writer.Write(part.MaterialName);
                     writer.Write(part.Positions.Count);
                     writer.Write(part.Indices.Count);
