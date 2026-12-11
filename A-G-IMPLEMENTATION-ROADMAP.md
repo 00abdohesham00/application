@@ -513,5 +513,5 @@ These are implementation estimates, not measured percentages of a playable port.
 - The graph records unresolved references, rejects absolute/traversal paths and reparse points, and is bounded by package file/byte, OBJ line/reference, warning and graph-edge limits.
 - Integrated `dependency-graph.json` into the main prepared-package workflow before final manifest creation, so the graph itself is covered by the package SHA-256 manifest.
 - Added regression coverage for complete two-model/shared-dependency closure, missing MTL references, escaping paths and read-only MTL inspection.
-- Current increment CI status: pending; no new pass count is claimed yet.
+- Verified: Windows .NET 10 WPF Release build passed; **397 regression checks passed, 0 failed** at code commit `9937ed0a` ([CI run 48886977803](https://github.com/00abdohesham00/application/actions/runs/48886977803)).
 - Remaining package gate: integrate repaired OBJ outputs into the dependency-closed package without changing source files or breaking relative MTL/texture references.
