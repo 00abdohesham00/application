@@ -101,3 +101,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - D: Added PARAM.SFO regression coverage for data-length values larger than the allocated data block.
 - Regression source now contains 113 assertion calls.
+
+- D: Added PARAM.SFO format-tag validation, exact 32-bit integer-length checks, strict UTF-8 decoding, and regressions for unsupported formats and malformed integer fields.
+- Regression source now contains 115 assertion calls.
