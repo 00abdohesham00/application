@@ -497,10 +497,10 @@ public partial class Xbox360CompatibilityEngineWindow : Window
 
             string summary =
                 $"Prepared package created. Models: {result.ModelsPrepared}; source files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; source triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}." +
-                $"
-Validated intermediate meshes: {meshResult.ModelsConverted}/{meshResult.ModelsDiscovered}; submeshes: {meshResult.TotalSubmeshes}; vertices: {meshResult.TotalVertices:N0}; triangles: {meshResult.TotalTriangles:N0}." +
-                $"
-Manifest inventory: {manifest.FileCount} files ({FormatBytes(manifest.TotalBytes)})." +
+                Environment.NewLine +
+                $"Validated intermediate meshes: {meshResult.ModelsConverted}/{meshResult.ModelsDiscovered}; submeshes: {meshResult.TotalSubmeshes}; vertices: {meshResult.TotalVertices:N0}; triangles: {meshResult.TotalTriangles:N0}." +
+                Environment.NewLine +
+                $"Manifest inventory: {manifest.FileCount} files ({FormatBytes(manifest.TotalBytes)})." +
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
                 Environment.NewLine + "This is a dependency-prepared asset folder with engine-neutral PSMB intermediates, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
