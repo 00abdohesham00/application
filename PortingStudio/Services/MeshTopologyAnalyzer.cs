@@ -186,9 +186,6 @@ public sealed class MeshTopologyAnalyzer
                     continue;
                 }
 
-                foreach (int index in indices)
-                    referencedVertices.Add(index);
-
                 List<(int A, int B, int C)> faceTriangles;
                 if (indices.Length == 3)
                 {
@@ -207,6 +204,9 @@ public sealed class MeshTopologyAnalyzer
 
                 if (triangles.Count + faceTriangles.Count > MaximumFaces)
                     throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
+
+                foreach (int index in indices)
+                    referencedVertices.Add(index);
 
                 triangles.AddRange(faceTriangles);
             }
