@@ -32,7 +32,8 @@ public sealed class Xbox360AssetBudgetEstimator
         CompatibilityProfile profile,
         int vertexCount,
         int triangleCount,
-        IEnumerable<Xbox360TextureBudgetInput> textures)
+        IEnumerable<Xbox360TextureBudgetInput> textures,
+        int? largestModelTriangleCount = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(textures);
@@ -41,7 +42,7 @@ public sealed class Xbox360AssetBudgetEstimator
             profile.RecommendedTextureMemoryBudgetBytes <= 0 ||
             profile.RecommendedMaxTrianglesPerModel <= 0)
             throw new InvalidDataException("The selected planning profile contains invalid name or budget thresholds.");
-        if (vertexCount < 0 || triangleCount < 0)
+        if (vertexCount < 0 || triangleCount < 0 || largestModelTriangleCount < 0)
             throw new ArgumentOutOfRangeException(nameof(vertexCount), "Geometry counts cannot be negative.");
 
         // PSMB v2 stores position, normal, UV and tangent+handedness (48 bytes/vertex), plus 16-bit triangle indices.
@@ -50,8 +51,9 @@ public sealed class Xbox360AssetBudgetEstimator
         var warnings = new List<string>();
         var textureBreakdown = new List<Xbox360TextureBudgetItem>();
 
-        if (triangleCount > profile.RecommendedMaxTrianglesPerModel)
-            warnings.Add($"Triangle count ({triangleCount:N0}) exceeds the profile planning threshold ({profile.RecommendedMaxTrianglesPerModel:N0}).");
+        int thresholdTriangleCount = largestModelTriangleCount ?? triangleCount;
+        if (thresholdTriangleCount > profile.RecommendedMaxTrianglesPerModel)
+            warnings.Add($"Largest model triangle count ({thresholdTriangleCount:N0}) exceeds the profile planning threshold ({profile.RecommendedMaxTrianglesPerModel:N0}).");
 
         foreach (Xbox360TextureBudgetInput texture in textures)
         {
