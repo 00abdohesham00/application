@@ -153,8 +153,8 @@ public sealed class MeshRepairOptimizationService
         {
             triangles.RemoveAll(t => { var c=t.Corners; bool bad=c[0].V==c[1].V||c[1].V==c[2].V||c[2].V==c[0].V || Area2(positions[Canonical(c[0].V,remap)],positions[Canonical(c[1].V,remap)],positions[Canonical(c[2].V,remap)]) < 1e-20; if(bad)degenerateRemoved++; return bad; });
         }
-        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, out int windingConflicts) : 0;
-        if (!options.RepairFaceWinding) windingConflicts = 0;
+        int windingConflicts = 0;
+        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, out windingConflicts) : 0;
 
         var used = triangles.SelectMany(t=>t.Corners).Select(c=>c.V).ToHashSet();
         if (!options.RemoveUnusedVertices) foreach (int i in Enumerable.Range(0,positions.Count).Where(i=>valid[i])) used.Add(remap[i]);
