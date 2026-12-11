@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 214 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 215 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
 
 ## Platform and security limitations
 
@@ -106,3 +106,6 @@ PARAM.SFO structural regression coverage also verifies that a string's declared 
 PARAM.SFO validation now recognizes the supported binary, UTF-8 string and 32-bit integer field formats, rejects unknown formats and malformed integer lengths, and decodes inspected UTF-8 fields strictly.
 
 MTL texture dependencies can be resolved against an explicit project asset root. Relative references that escape that root and absolute external paths are left unresolved with warnings; project-internal references across folders remain supported.
+
+
+Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zero-area triangles skipped during fan triangulation, while retaining valid triangles from the same file. The regression source includes a mixed valid/degenerate-face fixture; it has not yet been executed in the deferred final test pass.
