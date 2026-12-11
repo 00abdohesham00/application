@@ -552,6 +552,7 @@ Manifest inventory: {manifest.FileCount} files ({FormatBytes(manifest.TotalBytes
                     ? string.Empty
                     : $"\n\n{operationDetails}") +
                 $"\nFiles scanned: {outputReport.Assets.Count:N0}" +
+                $"\nValidated intermediate meshes: {outputReport.ValidIntermediateMeshCount}/{outputReport.IntermediateMeshCount}" +
                 $"\nFindings: {outputReport.Issues.Count:N0}" +
                 $"\nWarnings: {outputReport.WarningCount:N0}" +
                 $"\nCritical findings: {outputReport.CriticalCount:N0}" +
