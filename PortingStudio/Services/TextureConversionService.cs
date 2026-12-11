@@ -388,8 +388,6 @@ public sealed class TextureConversionService
         if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
             (long)width * height > 25_000_000)
             throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
-        if ((pixelFormatFlags & 0x4) == 0)
-            throw new NotSupportedException("Only legacy FourCC-compressed DDS textures are supported.");
         if (fourCc == 0x30315844) // DX10
             throw new NotSupportedException("DDS DX10 headers require a dedicated DXGI decoder.");
         if ((caps2 & (ddsCaps2CubeMapAndFaces | ddsCaps2Volume)) != 0 ||
