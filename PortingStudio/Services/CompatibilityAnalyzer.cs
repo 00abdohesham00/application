@@ -1066,6 +1066,55 @@ public sealed class CompatibilityAnalyzer
             if (!File.Exists(item.FullPath))
                 continue;
 
+            if (item.Record.Extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var dds = InspectDdsHeader(item.FullPath);
+                    long baseBytes = checked((long)dds.Width * dds.Height * 4);
+                    long mipBytes = CalculateMipChainBytes(dds.Width, dds.Height, 4);
+                    report.EstimatedTextureRgbaBytes += baseBytes;
+                    report.EstimatedTextureMipChainBytes += mipBytes;
+                    totalMipBytes = checked(totalMipBytes + mipBytes);
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "DDS block-compressed texture",
+                        StructuralStatus = dds.Width > profile.RecommendedMaxTextureDimension ||
+                            dds.Height > profile.RecommendedMaxTextureDimension ? "Needs preparation" : "Header inspected",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Width = dds.Width,
+                        Height = dds.Height,
+                        BitsPerPixel = dds.BitsPerPixel,
+                        EstimatedRgbaBytes = baseBytes,
+                        EstimatedMipChainBytes = mipBytes,
+                        Notes =
+                        [
+                            $"DDS format: {dds.Format}; mip levels: {dds.MipCount}; compressed payload bytes: {dds.PayloadBytes}.",
+                            "DDS header and declared block-compressed mip payload were structurally checked; pixel decoding and Xbox 360 texture tiling/swizzling are not supported."
+                        ]
+                    });
+                    continue;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                    InvalidDataException or NotSupportedException or OverflowException)
+                {
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "DDS texture",
+                        StructuralStatus = "Invalid or unsupported",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [ex.Message]
+                    });
+                    Add(report, "Warning", "DDS inspection failed", item.Record.RelativePath,
+                        ex.Message, "Use a structurally valid legacy DDS with supported DXT1, DXT3, DXT5 or BC5 compression.");
+                    continue;
+                }
+            }
+
             if (item.Record.Extension.Equals(".tga", StringComparison.OrdinalIgnoreCase))
             {
                 try
@@ -1382,6 +1431,72 @@ public sealed class CompatibilityAnalyzer
                 $"Combined estimated RGBA mip-chain memory for inspected textures is {FormatBytes(totalMipBytes)}, above the profile planning budget of {FormatBytes(profile.RecommendedTextureMemoryBudgetBytes)}.",
                 "Review texture residency, compression, streaming and mip policy. The budget is a configurable planning heuristic, not an official console limit.");
         }
+    }
+
+    private static (int Width, int Height, int BitsPerPixel, string Format, int MipCount, long PayloadBytes) InspectDdsHeader(string path)
+    {
+        const long maximumLength = 512L * 1024 * 1024;
+        var info = new FileInfo(path);
+        if (info.Length < 128 || info.Length > maximumLength)
+            throw new InvalidDataException("DDS file length is outside the supported structural inspection range.");
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> header = stackalloc byte[128];
+        stream.ReadExactly(header);
+        if (!header[..4].SequenceEqual("DDS "u8))
+            throw new InvalidDataException("DDS magic is invalid.");
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]) != 124 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(header[76..80]) != 32)
+            throw new InvalidDataException("DDS header or pixel-format structure size is invalid.");
+
+        uint flags = BinaryPrimitives.ReadUInt32LittleEndian(header[8..12]);
+        uint heightValue = BinaryPrimitives.ReadUInt32LittleEndian(header[12..16]);
+        uint widthValue = BinaryPrimitives.ReadUInt32LittleEndian(header[16..20]);
+        uint mipValue = BinaryPrimitives.ReadUInt32LittleEndian(header[28..32]);
+        uint pixelFlags = BinaryPrimitives.ReadUInt32LittleEndian(header[80..84]);
+        uint fourCc = BinaryPrimitives.ReadUInt32LittleEndian(header[84..88]);
+        if ((flags & 0x1007) != 0x1007 || (pixelFlags & 0x4) == 0)
+            throw new InvalidDataException("DDS is missing required dimensions or a FourCC compressed pixel format.");
+        if (widthValue is 0 or > 32768 || heightValue is 0 or > 32768 ||
+            checked((long)widthValue * heightValue) > 25_000_000)
+            throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
+
+        int width = checked((int)widthValue);
+        int height = checked((int)heightValue);
+        int mipCount = mipValue == 0 ? 1 : checked((int)mipValue);
+        int maximumMipCount = 1;
+        for (int dimension = Math.Max(width, height); dimension > 1; dimension >>= 1)
+            maximumMipCount++;
+        if (mipCount < 1 || mipCount > maximumMipCount)
+            throw new InvalidDataException("DDS mip count exceeds the dimensions' possible mip chain.");
+
+        string format = fourCc switch
+        {
+            0x31545844 => "DXT1",
+            0x33545844 => "DXT3",
+            0x35545844 => "DXT5",
+            0x32495441 => "ATI2/BC5",
+            0x55354342 => "BC5U",
+            0x30315844 => throw new NotSupportedException("DDS DX10 extended headers require a dedicated DXGI format parser."),
+            _ => throw new NotSupportedException("DDS FourCC compression is not supported by structural inspection.")
+        };
+        int blockBytes = format == "DXT1" ? 8 : 16;
+        int bitsPerPixel = format == "DXT1" ? 4 : 8;
+        long requiredPayload = 0;
+        int mipWidth = width, mipHeight = height;
+        for (int level = 0; level < mipCount; level++)
+        {
+            long blocksWide = Math.Max(1, (mipWidth + 3L) / 4);
+            long blocksHigh = Math.Max(1, (mipHeight + 3L) / 4);
+            requiredPayload = checked(requiredPayload + blocksWide * blocksHigh * blockBytes);
+            mipWidth = Math.Max(1, mipWidth / 2);
+            mipHeight = Math.Max(1, mipHeight / 2);
+        }
+
+        long payloadBytes = info.Length - 128;
+        if (payloadBytes < requiredPayload)
+            throw new InvalidDataException($"DDS compressed mip payload is truncated; expected at least {requiredPayload} bytes but found {payloadBytes}.");
+        return (width, height, bitsPerPixel, format, mipCount, payloadBytes);
     }
 
     private static (int Width, int Height, int BitsPerPixel) InspectTgaHeader(string path)
