@@ -26,7 +26,11 @@ public sealed class MtlMaterialConversionService
     /// Pass the scanned project root to support conventional references such as ../Textures/albedo.png safely.
     /// </param>
     public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string? allowedRootDirectory = null)
-        => ConvertCore(mtlPath, outputJsonPath, allowedRootDirectory);
+    {
+        if (string.IsNullOrWhiteSpace(outputJsonPath))
+            throw new ArgumentException("A material manifest output path is required.", nameof(outputJsonPath));
+        return ConvertCore(mtlPath, outputJsonPath, allowedRootDirectory);
+    }
 
     /// <summary>
     /// Reads material properties and resolves texture references without writing a manifest.
