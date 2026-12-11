@@ -28,6 +28,8 @@ public static class Xbox360TextureSurfaceConverter
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         cancellationToken.ThrowIfCancellationRequested();
+        if (!Enum.IsDefined(descriptor.EndianMode))
+            throw new ArgumentOutOfRangeException(nameof(descriptor.EndianMode));
 
         byte[] linear = Xbox360TextureTiling.Untile2D(
             tiledData,
@@ -37,6 +39,6 @@ public static class Xbox360TextureSurfaceConverter
             descriptor.BytesPerBlock,
             cancellationToken);
 
-        return Xbox360TextureEndian.Apply(linear, descriptor.EndianMode);
+        return Xbox360TextureEndian.Apply(linear, descriptor.EndianMode, cancellationToken);
     }
 }
