@@ -2754,6 +2754,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         budgetReport.Warnings.Count >= 3 &&
         budgetReport.Limitation.Contains("not official Xbox 360 limits", StringComparison.OrdinalIgnoreCase));
 
+    bool impossibleBudgetMipChainRejected = false;
+    try
+    {
+        new Xbox360AssetBudgetEstimator().Estimate(
+            CompatibilityProfile.BuiltIns[0], 0, 0,
+            new[] { new Xbox360TextureBudgetInput("impossible-mips", 4, 4, 4) });
+    }
+    catch (InvalidDataException) { impossibleBudgetMipChainRejected = true; }
+    Check("Xbox 360 planning estimator rejects mip counts beyond the full dimension chain",
+        impossibleBudgetMipChainRejected);
+
     var textureStorageEstimator = new TextureStorageEstimator();
     TextureStorageEstimate bc1Storage = textureStorageEstimator.Estimate(
         new TextureStorageEstimateInput("bc1-odd", 5, 7, 3, TextureStorageFormat.Bc1));
