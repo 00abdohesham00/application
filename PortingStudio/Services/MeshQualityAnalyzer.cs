@@ -203,7 +203,7 @@ public sealed class MeshQualityAnalyzer
                     Vector3 a = vertices[face[0]]!.Value;
                     Vector3 b = vertices[face[1]]!.Value;
                     Vector3 c = vertices[face[2]]!.Value;
-                    float areaSquared = Vector3.Cross(b - a, c - a).LengthSquared();
+                    double areaSquared = CalculateAreaSquared(a, b, c);
                     if (!float.IsFinite(areaSquared) ||
                         areaSquared <= DegenerateAreaSquaredThreshold)
                     {
@@ -227,8 +227,7 @@ public sealed class MeshQualityAnalyzer
                 Vector3 b = vertices[face[triangle.B]]!.Value;
                 Vector3 c = vertices[face[triangle.C]]!.Value;
 
-                Vector3 cross = Vector3.Cross(b - a, c - a);
-                float areaSquared = cross.LengthSquared();
+                double areaSquared = CalculateAreaSquared(a, b, c);
 
                 if (!float.IsFinite(areaSquared) ||
                     areaSquared <= DegenerateAreaSquaredThreshold)
@@ -249,6 +248,24 @@ public sealed class MeshQualityAnalyzer
             degenerateTriangles,
             invalidFaces,
             inconsistentWindingEdges);
+    }
+
+    private static double CalculateAreaSquared(Vector3 a, Vector3 b, Vector3 c)
+    {
+        // Promote before subtraction and multiplication: float cross products overflow
+        // for large but finite OBJ coordinates, incorrectly marking valid triangles degenerate.
+        double abX = (double)b.X - a.X;
+        double abY = (double)b.Y - a.Y;
+        double abZ = (double)b.Z - a.Z;
+        double acX = (double)c.X - a.X;
+        double acY = (double)c.Y - a.Y;
+        double acZ = (double)c.Z - a.Z;
+
+        double crossX = abY * acZ - abZ * acY;
+        double crossY = abZ * acX - abX * acZ;
+        double crossZ = abX * acY - abY * acX;
+
+        return crossX * crossX + crossY * crossY + crossZ * crossZ;
     }
 
     private static (double X, double Y, double Z) GetPositionBucket(Vector3 vertex)
