@@ -27,13 +27,15 @@ public sealed class CompatibilityAnalyzer
 
     private static readonly HashSet<string> MaterialTextureCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        "map_Ka", "map_Kd", "map_Ks", "map_Ns", "map_d",
-        "bump", "map_Bump", "disp", "decal", "refl", "norm"
+        "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_Ns", "map_d",
+        "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "disp", "decal", "refl", "norm"
     };
 
     private static readonly HashSet<string> SupportedMaterialCommands = new(StringComparer.OrdinalIgnoreCase)
     {
-        "newmtl", "Ka", "Kd", "Ks", "Ns", "d", "Tr", "illum", "map_Kd"
+        "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "d", "Tr", "illum",
+        "Pr", "Pm", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_Ns", "map_d",
+        "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "disp", "decal", "refl", "norm"
     };
 
     private static readonly HashSet<string> KnownInspectable = new(StringComparer.OrdinalIgnoreCase)
