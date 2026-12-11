@@ -178,7 +178,7 @@ try
         xenos3DAddressPeriodsValid);
 
     const int volumeWidth = 40, volumeHeight = 20, volumeDepth = 9;
-    const int volumePitch = 64, volumePaddedHeight = 32, volumePaddedDepth = 16;
+    const int volumePitch = 64, volumePaddedHeight = 32, volumePaddedDepth = 12;
     byte[] syntheticVolume = new byte[volumePitch * volumePaddedHeight * volumePaddedDepth * 4];
     for (int z = 0; z < volumeDepth; z++)
     for (int y = 0; y < volumeHeight; y++)
@@ -216,7 +216,7 @@ try
     try
     {
         Xbox360Texture3DTiling.Untile3D(
-            syntheticVolume.AsSpan(0, 8), volumeWidth, volumeHeight, volumeDepth, 32, 4);
+            syntheticVolume.AsSpan(0, 8), volumeWidth, volumeHeight, volumeDepth, volumePitch, 4);
     }
     catch (InvalidDataException) { truncatedVolumeRejected = true; }
     Check("Xenos 3D untile rejects truncated interleaved source allocation",
