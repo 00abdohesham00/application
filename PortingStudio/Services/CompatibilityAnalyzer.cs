@@ -651,6 +651,8 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("PFS clean and read-only fields must each be 0 or 1.");
         if (blockCount == 0)
             throw new InvalidDataException("PFS declared filesystem block count is zero.");
+        if (dataBlockCount > blockCount || inodeBlockCount > blockCount)
+            throw new InvalidDataException("PFS data-block or inode-block count exceeds the declared filesystem block count.");
         if (inodeCount == 0 || inodeBlockCount == 0 || superRootInode >= inodeCount)
             throw new InvalidDataException("PFS inode counts or super-root inode index are inconsistent.");
 
