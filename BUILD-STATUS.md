@@ -132,3 +132,6 @@ The first Windows .NET 10 workflow run successfully checked out the branch, inst
 
 - D: Added a malformed PARAM.SFO fixture whose declared string data length exceeds its allocation; validation must reject the entry.
 - Regression source now contains **113 Check(...) calls**; fresh Windows CI is pending.
+
+- D: PARAM.SFO validation now accepts only known binary/string/32-bit integer format tags, checks integer field lengths, and strictly decodes UTF-8 key/value strings. Added regressions for unknown format tags and malformed integer lengths.
+- Regression source now contains **115 Check(...) calls**; the newest Windows CI run is pending.
