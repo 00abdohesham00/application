@@ -398,9 +398,8 @@ public sealed class TextureConversionService
         int blockBytes = format switch
         {
             "DXT1" => 8,
-            "DXT2" or "DXT3" or "DXT4" or "DXT5" => 16,
-            "ATI2" or "BC5U" or "BC5S" => throw new NotSupportedException("DDS BC5/ATI2 normal-map decoding is not implemented."),
-            _ => throw new NotSupportedException($"DDS FourCC '{format}' is not supported; supported formats are DXT1, DXT3 and DXT5.")
+            "DXT2" or "DXT3" or "DXT4" or "DXT5" or "ATI2" or "BC5U" or "BC5S" => 16,
+            _ => throw new NotSupportedException($"DDS FourCC '{format}' is not supported; supported formats are DXT1-DXT5 and BC5/ATI2.")
         };
 
         bool declaresMipCount = (flags & 0x00020000) != 0;
@@ -439,6 +438,34 @@ public sealed class TextureConversionService
         {
             for (int blockX = 0; blockX < blocksWideBase; blockX++)
             {
+                if (format is "ATI2" or "BC5U" or "BC5S")
+                {
+                    bool signedBc5 = format == "BC5S";
+                    byte[] redChannel = DecodeBc4Channel(data.AsSpan(sourceOffset, 8), signedBc5);
+                    byte[] greenChannel = DecodeBc4Channel(data.AsSpan(sourceOffset + 8, 8), signedBc5);
+
+                    for (int pixelY = 0; pixelY < 4; pixelY++)
+                    {
+                        for (int pixelX = 0; pixelX < 4; pixelX++)
+                        {
+                            int x = blockX * 4 + pixelX;
+                            int y = blockY * 4 + pixelY;
+                            if (x >= width || y >= height)
+                                continue;
+
+                            int pixelIndex = pixelY * 4 + pixelX;
+                            int target = checked((y * width + x) * 4);
+                            bgra[target] = 0;
+                            bgra[target + 1] = greenChannel[pixelIndex];
+                            bgra[target + 2] = redChannel[pixelIndex];
+                            bgra[target + 3] = 255;
+                        }
+                    }
+
+                    sourceOffset += blockBytes;
+                    continue;
+                }
+
                 int colorOffset = sourceOffset + (format == "DXT1" ? 0 : 8);
                 ulong alphaBits = 0;
                 byte[] alphaPalette = new byte[8];
@@ -544,6 +571,49 @@ public sealed class TextureConversionService
             width, height, 96, 96, PixelFormats.Bgra32, null, bgra, checked(width * 4));
         bitmap.Freeze();
         return bitmap;
+
+        static byte[] DecodeBc4Channel(ReadOnlySpan<byte> block, bool signed)
+        {
+            int endpoint0 = signed ? (sbyte)block[0] : block[0];
+            int endpoint1 = signed ? (sbyte)block[1] : block[1];
+            if (signed)
+            {
+                endpoint0 = Math.Max(-127, endpoint0);
+                endpoint1 = Math.Max(-127, endpoint1);
+            }
+
+            int[] palette = new int[8];
+            palette[0] = endpoint0;
+            palette[1] = endpoint1;
+            if (endpoint0 > endpoint1)
+            {
+                for (int i = 1; i <= 6; i++)
+                    palette[i + 1] = ((7 - i) * endpoint0 + i * endpoint1) / 7;
+            }
+            else
+            {
+                for (int i = 1; i <= 4; i++)
+                    palette[i + 1] = ((5 - i) * endpoint0 + i * endpoint1) / 5;
+                palette[6] = signed ? -127 : 0;
+                palette[7] = signed ? 127 : 255;
+            }
+
+            ulong indices = 0;
+            for (int i = 0; i < 6; i++)
+                indices |= (ulong)block[2 + i] << (8 * i);
+
+            byte[] decoded = new byte[16];
+            for (int pixel = 0; pixel < 16; pixel++)
+            {
+                int paletteIndex = (int)((indices >> (pixel * 3)) & 0x7);
+                int value = palette[paletteIndex];
+                decoded[pixel] = signed
+                    ? (byte)Math.Clamp((value + 127) * 255 / 254, 0, 255)
+                    : (byte)value;
+            }
+
+            return decoded;
+        }
 
         static (byte R, byte G, byte B, byte A) Decode565(ushort value, byte alpha)
         {
