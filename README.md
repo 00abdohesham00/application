@@ -132,3 +132,5 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - **A/C — OBJ material dependencies:** Added a fixture covering quoted material-library filenames, material names and texture filenames containing spaces, plus map options, through the actual OBJ preview loader.
 - **D — ELF validation:** Added a malformed PT_LOAD fixture proving that non-power-of-two segment alignment is rejected by structural inspection.
 - Static regression inventory: **223 `Check(...)` call sites**. This is source coverage inventory only; the full suite remains deferred and has not been run for this revision.
+
+- **C — material preview correctness:** The OBJ MTL preview loader now treats negative numeric components in `-o`, `-s` and `-t` texture-map vector options as values, not as new options. The quoted-path regression now uses a negative offset to cover this case.
