@@ -1136,6 +1136,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "v 0 0 0\n" +
         "v 1 0 0\n" +
         "v 0 1 0\n" +
+        "usemtl ParserTest\n" +
+        "f 1 2 3\n" +
+        "usemtl MissingMaterial\n" +
         "f 1 2 3\n");
 
     string parserOutput = Path.Combine(temp, "MtlParserPrepared");
@@ -1152,6 +1155,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         File.Exists(copiedParserMtl) &&
         File.Exists(copiedQuotedTexture) &&
         File.Exists(copiedUnquotedTexture));
+    Check("OBJ preparation warns when usemtl names are missing from copied MTL libraries",
+        parserPrep.Warnings.Any(w => w.Contains("MissingMaterial", StringComparison.OrdinalIgnoreCase) &&
+            w.Contains("no copied MTL library defines", StringComparison.OrdinalIgnoreCase)));
 
     Check("OBJ dependency parser strips only comments outside quoted paths",
         File.Exists(copiedQuotedTexture) &&
