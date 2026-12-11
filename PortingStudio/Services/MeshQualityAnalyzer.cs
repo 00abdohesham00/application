@@ -168,16 +168,42 @@ public sealed class MeshQualityAnalyzer
 
         int triangles = 0;
         int degenerateTriangles = 0;
+        int triangulatableFaces = 0;
 
         foreach (int[] face in faces)
         {
-            for (int i = 1; i < face.Length - 1; i++)
+            // Use the same conservative ear-clipping routine as OBJ preparation.
+            // A fan can report the right triangle count while introducing degenerate
+            // or geometrically incorrect triangles for concave polygons.
+            var facePositions = new List<(double X, double Y, double Z)>(face.Length);
+            foreach (int index in face)
+            {
+                Vector3 position = vertices[index]!.Value;
+                facePositions.Add((position.X, position.Y, position.Z));
+            }
+
+            string[] cornerTokens = Enumerable.Range(1, face.Length)
+                .Select(index => index.ToString(CultureInfo.InvariantCulture))
+                .ToArray();
+
+            if (!ObjPreparationService.TryTriangulateFace(
+                    cornerTokens,
+                    facePositions,
+                    out List<(int A, int B, int C)> faceTriangles,
+                    out _))
+            {
+                invalidFaces++;
+                continue;
+            }
+
+            triangulatableFaces++;
+            foreach (var triangle in faceTriangles)
             {
                 triangles++;
 
-                Vector3 a = vertices[face[0]]!.Value;
-                Vector3 b = vertices[face[i]]!.Value;
-                Vector3 c = vertices[face[i + 1]]!.Value;
+                Vector3 a = vertices[face[triangle.A]]!.Value;
+                Vector3 b = vertices[face[triangle.B]]!.Value;
+                Vector3 c = vertices[face[triangle.C]]!.Value;
 
                 Vector3 cross = Vector3.Cross(b - a, c - a);
                 float areaSquared = cross.LengthSquared();
@@ -196,7 +222,7 @@ public sealed class MeshQualityAnalyzer
             vertices.Count(vertex => vertex.HasValue),
             vertices.Count(vertex => vertex.HasValue) - duplicateVertices,
             duplicateVertices,
-            faces.Count,
+            triangulatableFaces,
             triangles,
             degenerateTriangles,
             invalidFaces,
