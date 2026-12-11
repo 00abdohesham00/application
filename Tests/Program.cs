@@ -132,6 +132,19 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(embeddedElfOffset + 54, 2), 56);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(embeddedElfOffset + 58, 2), 64);
     File.WriteAllBytes(selfPath, selfFixture);
+    byte[] overlappingSelfFixture = new byte[204];
+    selfFixture.AsSpan(0, 32).CopyTo(overlappingSelfFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(overlappingSelfFixture.AsSpan(12, 2), 160);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(16, 8), 204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(overlappingSelfFixture.AsSpan(24, 2), 2);
+    selfFixture.AsSpan(64, 64).CopyTo(overlappingSelfFixture.AsSpan(96, 64));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(40, 8), 192);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(48, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(56, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(72, 8), 196);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(80, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(88, 8), 8);
+    File.WriteAllBytes(Path.Combine(project, "overlapping-segments.self"), overlappingSelfFixture);
     File.WriteAllBytes(Path.Combine(project, "eboot.bin"), selfFixture);
     string invalidSelfPath = Path.Combine(project, "invalid-segment.sprx");
     byte[] invalidSelfFixture = (byte[])selfFixture.Clone();
@@ -674,6 +687,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "invalid-segment.sprx" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("stored payload range", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects overlapping PS4 SELF segment payloads",
+        consoleReport.Assets.Any(a => a.Asset == "overlapping-segments.self" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("overlapping stored payload ranges", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer detects SELF content in an eboot.bin file by magic",
         consoleReport.Assets.Any(a => a.Asset == "eboot.bin" &&
             a.AssetType == "PS4 SELF/SPRX executable container" &&
