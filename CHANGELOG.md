@@ -140,3 +140,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **A/G:** Added a concave polygon fixture with collinear corners. The regression suite currently contains 248 `Check(...)` call sites (source inventory, not a pass count).
 - **H/C:** Fixed the material-export UI to resolve MTL texture references against the scanned project root, allowing legitimate sibling-folder dependencies such as `../Textures/albedo.png` while retaining root-containment checks.
 - Windows CI previously reached 242 passing checks and one failing large-OBJ expectation; the face-classification correction is in the latest branch revision and awaits a fresh CI result.
+
+## Geometry precision and material dependency regression — 11 December 2026
+
+- **A:** Mesh triangle area checks now use double-precision intermediate arithmetic after promoting finite OBJ coordinates, preventing large-coordinate cross-product overflow.
+- **A/G:** Added a large-coordinate triangle fixture and corrected its newline escaping after CI exposed the malformed fixture.
+- **C/G:** Added an integration regression proving that MTL texture references in sibling folders resolve against the selected project root and point to the actual texture file.
+- Windows .NET 10 CI: **245 passed, 0 failed**; both application and regression runner builds succeeded.
