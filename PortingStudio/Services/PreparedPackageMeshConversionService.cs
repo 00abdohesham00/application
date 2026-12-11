@@ -95,6 +95,20 @@ public sealed class PreparedPackageMeshConversionService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            int totalSubmeshes = 0;
+            int totalVertices = 0;
+            int totalTriangles = 0;
+            foreach (PreparedPackageMeshConversionItem item in items)
+            {
+                totalSubmeshes = checked(totalSubmeshes + item.Submeshes);
+                totalVertices = checked(totalVertices + item.Vertices);
+                totalTriangles = checked(totalTriangles + item.Triangles);
+            }
+
+            var result = new PreparedPackageMeshConversionResult(
+                root, outputRoot, sources.Length, items.Count,
+                totalSubmeshes, totalVertices, totalTriangles, items);
+
             string outputParent = Path.GetDirectoryName(outputRoot)!;
             Directory.CreateDirectory(outputParent);
             if (IsReparsePoint(outputParent))
@@ -106,16 +120,7 @@ public sealed class PreparedPackageMeshConversionService
             // operation. If another process wins the destination race, this fails
             // without replacing or deleting that process's output.
             Directory.Move(stagingOutput, outputRoot);
-
-            return new PreparedPackageMeshConversionResult(
-                root,
-                outputRoot,
-                sources.Length,
-                items.Count,
-                items.Sum(item => item.Submeshes),
-                items.Sum(item => item.Vertices),
-                items.Sum(item => item.Triangles),
-                items);
+            return result;
         }
         catch
         {
