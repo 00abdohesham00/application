@@ -144,12 +144,53 @@ public sealed class MeshRepairOptimizationService
             }
             if (!ok) { invalidFaceLines.Add(li); continue; }
             int n = corners.Count - 2; inputTriangles += n;
-            if (options.TriangulatePolygons)
+            if (options.TriangulatePolygons && corners.Count == 3)
             {
-                for (int j=1;j<corners.Count-1;j++) triangles.Add(new(){Corners=new[]{corners[0],corners[j],corners[j+1]},LineIndex=li});
+                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
             }
-            else if (corners.Count == 3) triangles.Add(new(){Corners=corners.ToArray(),LineIndex=li});
-            else { invalidFaceLines.Add(li); }
+            else if (options.TriangulatePolygons)
+            {
+                // Reuse the preparation pipeline's conservative ear clipper. A
+                // triangle fan is not valid for every concave polygon and can
+                // silently create geometry outside the source face.
+                var triangulationVertices = positions
+                    .Select(position => ((double)position.X, (double)position.Y, (double)position.Z))
+                    .ToList();
+                string[] triangulationCorners = corners
+                    .Select(corner => (corner.V + 1).ToString(CultureInfo.InvariantCulture))
+                    .ToArray();
+
+                if (ObjPreparationService.TryTriangulateFace(
+                        triangulationCorners, triangulationVertices,
+                        out List<(int A, int B, int C)> triangulated, out _))
+                {
+                    foreach (var triangle in triangulated)
+                    {
+                        triangles.Add(new()
+                        {
+                            Corners = new[]
+                            {
+                                corners[triangle.A],
+                                corners[triangle.B],
+                                corners[triangle.C]
+                            },
+                            LineIndex = li
+                        });
+                    }
+                }
+                else
+                {
+                    invalidFaceLines.Add(li);
+                }
+            }
+            else if (corners.Count == 3)
+            {
+                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
+            }
+            else
+            {
+                invalidFaceLines.Add(li);
+            }
         }
 
         int degenerateRemoved = 0;
