@@ -7,10 +7,13 @@ using System.Windows.Media.Media3D;
 
 namespace PortingStudio.Services;
 
+public readonly record struct MeshTangent(Vector3D Direction, double Handedness);
+
 public sealed record ObjMeshPart(
     string MaterialName,
     MeshGeometry3D Mesh,
-    IReadOnlyList<int>? SourcePositionIndices = null);
+    IReadOnlyList<int>? SourcePositionIndices = null,
+    IReadOnlyList<MeshTangent>? Tangents = null);
 
 public sealed record ObjMeshData(
     IReadOnlyList<ObjMeshPart> Parts,
@@ -496,10 +499,11 @@ public sealed class ObjMeshLoader
             if (mesh.TriangleIndices.Count == 0)
                 continue;
 
+            IReadOnlyList<MeshTangent> tangents = BuildTangents(mesh);
             mesh.Freeze();
 
             partsResult.Add(
-                new ObjMeshPart(entry.Key, mesh, builder.SourcePositionIndices.ToArray()));
+                new ObjMeshPart(entry.Key, mesh, builder.SourcePositionIndices.ToArray(), tangents));
         }
 
         if (partsResult.Count == 0)
@@ -610,6 +614,84 @@ public sealed class ObjMeshLoader
             warnings.Distinct(
                 StringComparer.OrdinalIgnoreCase).ToList());
     }
+
+
+    private static IReadOnlyList<MeshTangent> BuildTangents(MeshGeometry3D mesh)
+    {
+        int vertexCount = mesh.Positions.Count;
+        var tangentSums = new Vector3D[vertexCount];
+        var bitangentSums = new Vector3D[vertexCount];
+
+        for (int i = 0; i + 2 < mesh.TriangleIndices.Count; i += 3)
+        {
+            int i0 = mesh.TriangleIndices[i];
+            int i1 = mesh.TriangleIndices[i + 1];
+            int i2 = mesh.TriangleIndices[i + 2];
+
+            Point3D p0 = mesh.Positions[i0];
+            Point3D p1 = mesh.Positions[i1];
+            Point3D p2 = mesh.Positions[i2];
+            Point uv0 = mesh.TextureCoordinates[i0];
+            Point uv1 = mesh.TextureCoordinates[i1];
+            Point uv2 = mesh.TextureCoordinates[i2];
+
+            Vector3D edge1 = p1 - p0;
+            Vector3D edge2 = p2 - p0;
+            double du1 = uv1.X - uv0.X;
+            double dv1 = uv1.Y - uv0.Y;
+            double du2 = uv2.X - uv0.X;
+            double dv2 = uv2.Y - uv0.Y;
+            double determinant = du1 * dv2 - du2 * dv1;
+
+            if (!double.IsFinite(determinant) || Math.Abs(determinant) < 1e-20)
+                continue;
+
+            double reciprocal = 1.0 / determinant;
+            Vector3D tangent = (edge1 * dv2 - edge2 * dv1) * reciprocal;
+            Vector3D bitangent = (edge2 * du1 - edge1 * du2) * reciprocal;
+            if (!IsFinite(tangent) || !IsFinite(bitangent))
+                continue;
+
+            tangentSums[i0] += tangent;
+            tangentSums[i1] += tangent;
+            tangentSums[i2] += tangent;
+            bitangentSums[i0] += bitangent;
+            bitangentSums[i1] += bitangent;
+            bitangentSums[i2] += bitangent;
+        }
+
+        var result = new MeshTangent[vertexCount];
+        for (int i = 0; i < vertexCount; i++)
+        {
+            Vector3D normal = mesh.Normals[i];
+            if (!IsFinite(normal) || normal.LengthSquared < 1e-30)
+                normal = new Vector3D(0, 0, 1);
+            else
+                normal.Normalize();
+
+            Vector3D tangent = tangentSums[i] - normal * Vector3D.DotProduct(normal, tangentSums[i]);
+            if (!IsFinite(tangent) || tangent.LengthSquared < 1e-30)
+            {
+                Vector3D axis = Math.Abs(normal.Z) < 0.9
+                    ? new Vector3D(0, 0, 1)
+                    : new Vector3D(0, 1, 0);
+                tangent = Vector3D.CrossProduct(axis, normal);
+            }
+
+            tangent.Normalize();
+            Vector3D bitangent = bitangentSums[i];
+            double handedness = IsFinite(bitangent) && bitangent.LengthSquared > 1e-30 &&
+                Vector3D.DotProduct(Vector3D.CrossProduct(normal, tangent), bitangent) < 0
+                    ? -1.0
+                    : 1.0;
+            result[i] = new MeshTangent(tangent, handedness);
+        }
+
+        return result;
+    }
+
+    private static bool IsFinite(Vector3D value) =>
+        double.IsFinite(value.X) && double.IsFinite(value.Y) && double.IsFinite(value.Z);
 
     internal static bool TryTriangulatePolygon(
         IReadOnlyList<FaceCorner> corners,
