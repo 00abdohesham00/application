@@ -11,6 +11,7 @@ namespace PortingStudio.Services;
 public static class Xbox360TextureTiling
 {
     private const int MaximumDimensionInBlocks = 8_192;
+    private const int StoragePitchHeightAlignmentBlocks = 32;
     private const long MaximumBufferBytes = 512L * 1024 * 1024;
 
     /// <summary>
@@ -66,21 +67,20 @@ public static class Xbox360TextureTiling
             throw new ArgumentOutOfRangeException(nameof(widthInBlocks),
                 "Texture block dimensions must be between 1 and 8192.");
 
-        int tileGranularity = GetTileGranularity(bytesPerBlock);
         if (pitchInBlocks < widthInBlocks ||
             pitchInBlocks > MaximumDimensionInBlocks ||
-            pitchInBlocks % tileGranularity != 0)
+            pitchInBlocks % StoragePitchHeightAlignmentBlocks != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchInBlocks),
-                $"Xenos tiled pitch must cover the width and be aligned to {tileGranularity} blocks.");
+                "Xenos 2D tiled pitch must cover the width and be aligned to 32 blocks.");
 
-        int paddedHeight = AlignUp(heightInBlocks, tileGranularity);
-        long requiredSourceBytes = checked((long)pitchInBlocks * paddedHeight * bytesPerBlock);
         long outputBytes = checked((long)widthInBlocks * heightInBlocks * bytesPerBlock);
-        if (requiredSourceBytes > MaximumBufferBytes || outputBytes > MaximumBufferBytes)
+        if (outputBytes > MaximumBufferBytes || tiledData.Length > MaximumBufferBytes)
             throw new InvalidDataException("Xenos texture surface exceeds the 512 MiB conversion safety limit.");
-        if (tiledData.Length < requiredSourceBytes)
-            throw new InvalidDataException("Xenos tiled texture payload is shorter than its padded 2D storage extent.");
 
+        // Tiled2D interleaves bank/pipe bits into the address. Consequently,
+        // pitch * height * bytesPerBlock is not necessarily the byte extent
+        // containing the highest referenced address (especially for 1/2 B blocks).
+        // Validate each computed address against the actual supplied allocation.
         byte[] linear = new byte[checked((int)outputBytes)];
         for (int y = 0; y < heightInBlocks; y++)
         {
@@ -106,20 +106,12 @@ public static class Xbox360TextureTiling
             throw new ArgumentOutOfRangeException(nameof(x),
                 "Xenos texture block coordinates must be between 0 and 8191.");
         int tileGranularity = GetTileGranularity(bytesPerBlock);
-        if (pitchInBlocks < tileGranularity ||
+        if (pitchInBlocks < StoragePitchHeightAlignmentBlocks ||
             pitchInBlocks > MaximumDimensionInBlocks ||
-            pitchInBlocks % tileGranularity != 0 ||
+            pitchInBlocks % StoragePitchHeightAlignmentBlocks != 0 ||
             x >= pitchInBlocks)
             throw new ArgumentOutOfRangeException(nameof(pitchInBlocks),
-                $"Xenos tiled pitch must be a {tileGranularity}-block multiple and contain the X coordinate.");
-    }
-
-    private static int GetTileGranularity(int bytesPerBlock)
-    {
-        int log2 = BitOperationsLog2(bytesPerBlock);
-        // Xenos 2D address periods are 128x128 for 1-byte blocks,
-        // 64x64 for 2-byte blocks, and 32x32 for 4-byte-or-larger blocks.
-        return 1 << (7 - Math.Min(2, log2));
+                "Xenos 2D tiled pitch must be a 32-block multiple and contain the X coordinate.");
     }
 
     private static int BitOperationsLog2(int value) => value switch
