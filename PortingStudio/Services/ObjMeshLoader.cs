@@ -26,6 +26,9 @@ public sealed class ObjMeshLoader
     private const int MaxFaceVertices = 100_000;
     private const int MaxMaterialLibraries = 256;
     private const int MaxWarnings = 10_000;
+    private const long MaxObjBytes = 256L * 1024 * 1024;
+    private const int MaxLineLength = 1_000_000;
+    private const int MaxLines = 5_000_000;
 
     private readonly ObjMaterialLoader _materialLoader = new();
 
@@ -70,6 +73,10 @@ public sealed class ObjMeshLoader
                 fullObjPath);
         }
 
+        long objLength = new FileInfo(fullObjPath).Length;
+        if (objLength > MaxObjBytes)
+            throw new InvalidDataException("OBJ file exceeds the 256 MB preview limit.");
+
         if (IsReparsePoint(fullObjPath))
         {
             throw new InvalidDataException(
@@ -106,6 +113,10 @@ public sealed class ObjMeshLoader
         foreach (string rawLine in File.ReadLines(fullObjPath))
         {
             lineNumber++;
+            if (lineNumber > MaxLines)
+                throw new InvalidDataException("OBJ file exceeds the 5,000,000-line preview limit.");
+            if (rawLine.Length > MaxLineLength)
+                throw new InvalidDataException($"OBJ line {lineNumber} exceeds the 1,000,000-character preview limit.");
 
             string line = rawLine.Trim();
 
