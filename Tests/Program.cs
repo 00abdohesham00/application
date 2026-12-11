@@ -2704,6 +2704,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         shaderReport.MaterialsWithNormalMaps == 1 &&
         shaderReport.MaterialsWithPbrProperties == 1 &&
         shaderReport.Features.Any(x => x.Feature == "Normal mapping") &&
+        shaderReport.Features.Any(x => x.Feature == "Normal mapping" &&
+            x.TranslationStatus.Contains("CPU tangent directions", StringComparison.OrdinalIgnoreCase)) &&
         shaderReport.Features.Any(x => x.Feature == "PBR metallic/roughness") &&
         shaderReport.Features.Any(x => x.Feature == "Ambient term") &&
         shaderReport.Features.Any(x => x.Feature == "Index of refraction") &&
