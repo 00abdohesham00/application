@@ -90,3 +90,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Regression source now contains 110 assertion calls; this is not an execution result.
 
 - D: Standardized scanned asset relative paths to forward slashes for consistent cross-platform report output and deterministic path-based validation.
+
+- B: Added regression coverage for 24-bit TGA bottom-right-origin orientation and pixel ordering.
+- Regression source now contains 111 assertion calls; this is not an execution result.
