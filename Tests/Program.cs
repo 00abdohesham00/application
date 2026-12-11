@@ -1,5 +1,7 @@
 using PortingStudio.Models;
 using PortingStudio.Services;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 int passed = 0, failed = 0;
 string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid.NewGuid().ToString("N"));
@@ -287,6 +289,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string pngRoundTripOutput = Path.Combine(temp, "RasterRoundTrip");
     var pngRoundTrip = await converter.ConvertBatchAsync([pngSource], pngRoundTripOutput, converted, "TIFF");
     Check("Texture conversion accepts and decodes PNG source textures", pngRoundTrip.Count == 1 && pngRoundTrip[0].Success && pngRoundTrip[0].Width == 1 && pngRoundTrip[0].Height == 1 && File.Exists(pngRoundTrip[0].Output));
+
+    string alphaPng = Path.Combine(project, "Textures", "alpha.png");
+    BitmapSource alphaBitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0, 0, 255, 0 }, 4);
+    var alphaEncoder = new PngBitmapEncoder();
+    alphaEncoder.Frames.Add(BitmapFrame.Create(alphaBitmap));
+    using (var alphaStream = File.Create(alphaPng)) alphaEncoder.Save(alphaStream);
+    var alphaResult = await converter.ConvertBatchAsync([alphaPng], Path.Combine(temp, "AlphaPreserved"), project, "PNG");
+    byte[] alphaPixels = new byte[4];
+    using (var alphaStream = File.OpenRead(alphaResult[0].Output))
+    {
+        BitmapDecoder alphaDecoder = BitmapDecoder.Create(alphaStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var alphaFrame = new FormatConvertedBitmap(alphaDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        alphaFrame.CopyPixels(alphaPixels, 4, 0);
+    }
+    Check("Texture conversion preserves transparent PNG alpha", alphaResult.Count == 1 && alphaResult[0].Success && alphaPixels[3] == 0);
 
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     File.WriteAllBytes(unsupportedDds, [0x44, 0x44, 0x53, 0x20]);
