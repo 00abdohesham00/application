@@ -1,4 +1,5 @@
 ﻿
+using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
@@ -39,7 +40,7 @@ public sealed class CompatibilityAnalyzer
         ".obj", ".mtl", ".ppm", ".txt", ".json", ".xml", ".ini", ".cfg",
         ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".tga", ".dds",
         ".fbx", ".gltf", ".glb", ".wav", ".ogg", ".mp3",
-        ".zip", ".pak", ".xex", ".self", ".sprx"
+        ".zip", ".pak", ".xex", ".self", ".sprx", ".pkg", ".psarc", ".pfs", ".sdat", ".sfo", ".prx", ".elf"
     };
 
     private readonly ObjModelInspector _objInspector = new();
@@ -86,10 +87,10 @@ public sealed class CompatibilityAnalyzer
             report.SeverityRules[rule.Key] = rule.Value;
 
         report.ConversionRecommendations.Add(
-            "Convert inspected PPM textures to PNG, BMP, JPEG or TIFF for downstream tooling; this is not Xbox-specific encoding.");
+            "Convert inspected PPM and supported raster/TGA textures to PNG, BMP, JPEG or TIFF for downstream tooling; this is not Xbox-specific encoding.");
 
         report.ConversionRecommendations.Add(
-            "Triangulate structurally valid OBJ polygon faces and copy in-project MTL/texture dependencies; visually review fan-triangulated polygons.");
+            "Prepare structurally valid OBJ polygons using planar concave ear clipping where supported; inspect any warned fan-triangulation fallback and copied dependencies.");
 
         report.ConversionRecommendations.Add(
             "Identify and add dedicated parsers for unverified model, shader, audio, archive and proprietary formats before porting.");
@@ -98,13 +99,13 @@ public sealed class CompatibilityAnalyzer
             "Structural validation does not prove runtime or hardware compatibility with an Xbox 360.");
 
         report.Limitations.Add(
-            "No PS4 executable, shader, audio, archive/container or proprietary game-package conversion is implemented.");
+            "PS4 package/container files are inventoried by extension and PARAM.SFO metadata is structurally checked; proprietary PKG/PFS/PSARC extraction, decryption and executable conversion are not implemented.");
 
         report.Limitations.Add(
             "Texture memory is an uncompressed RGBA estimate; actual allocation depends on format, tiling, alignment, mip policy and runtime use.");
 
         report.Limitations.Add(
-            "OBJ fan triangulation is suitable for convex/simple polygons; concave or self-intersecting polygons may triangulate incorrectly.");
+            "OBJ planar concave polygons use ear clipping; unsupported, non-planar, degenerate or self-intersecting polygons use a warned fan fallback that requires visual review.");
 
         report.ChecksNotPerformed.AddRange(
         [
@@ -208,6 +209,7 @@ public sealed class CompatibilityAnalyzer
         }
 
         AnalyzeGameManifest(root, safeFiles, report, cancellationToken);
+        AnalyzeConsoleContainers(safeFiles, report, cancellationToken);
 
         foreach (var group in safeFiles
                      .GroupBy(
@@ -233,7 +235,10 @@ public sealed class CompatibilityAnalyzer
                       (x.Record.Category is "Other" or "No extension")) ||
                      (x.Record.Category == "3D Model" &&
                       !x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase)) ||
-                     (x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") ||
+                     ((x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") &&
+                      !IsConsoleContainerExtension(x.Record.Extension) &&
+                      !x.Record.Extension.Equals(".prx", StringComparison.OrdinalIgnoreCase) &&
+                      !x.Record.Extension.Equals(".elf", StringComparison.OrdinalIgnoreCase)) ||
                      (x.Record.Category == "Material" &&
                       !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase))))
         {
