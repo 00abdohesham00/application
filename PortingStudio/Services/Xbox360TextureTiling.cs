@@ -67,15 +67,14 @@ public static class Xbox360TextureTiling
             throw new ArgumentOutOfRangeException(nameof(widthInBlocks),
                 "Texture block dimensions must be between 1 and 8192.");
 
+        int tileGranularity = GetTileGranularity(bytesPerBlock);
         if (pitchInBlocks < widthInBlocks ||
             pitchInBlocks > MaximumDimensionInBlocks ||
-            pitchInBlocks % MacroTileBlocks != 0)
+            pitchInBlocks % tileGranularity != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchInBlocks),
-                "Xenos tiled pitch must cover the width and be aligned to 32 blocks.");
+                $"Xenos tiled pitch must cover the width and be aligned to {tileGranularity} blocks.");
 
-        _ = BitOperationsLog2(bytesPerBlock);
-
-        int paddedHeight = AlignUp(heightInBlocks, MacroTileBlocks);
+        int paddedHeight = AlignUp(heightInBlocks, tileGranularity);
         long requiredSourceBytes = checked((long)pitchInBlocks * paddedHeight * bytesPerBlock);
         long outputBytes = checked((long)widthInBlocks * heightInBlocks * bytesPerBlock);
         if (requiredSourceBytes > MaximumBufferBytes || outputBytes > MaximumBufferBytes)
