@@ -21,6 +21,10 @@ public sealed class MeshTopologyAnalyzer
 
         var vertexPositions = new List<(double X, double Y, double Z)>();
         var validVertexIndices = new HashSet<int>();
+        int textureCoordinateCount = 0;
+        int normalCount = 0;
+        var validTextureCoordinateIndices = new HashSet<int>();
+        var validNormalIndices = new HashSet<int>();
         int invalidVertexCount = 0;
         int invalidFaceCount = 0;
         int facesSeen = 0;
@@ -63,6 +67,26 @@ public sealed class MeshTopologyAnalyzer
                     invalidVertexCount++;
                 }
             }
+            else if (parts[0] == "vt")
+            {
+                if (textureCoordinateCount >= MaximumVertices)
+                    throw new InvalidDataException("OBJ exceeds the topology texture-coordinate analysis limit.");
+
+                int textureIndex = textureCoordinateCount++;
+                if (parts.Length is >= 2 and <= 4 &&
+                    parts.Skip(1).All(value => TryFinite(value, out _)))
+                    validTextureCoordinateIndices.Add(textureIndex);
+            }
+            else if (parts[0] == "vn")
+            {
+                if (normalCount >= MaximumVertices)
+                    throw new InvalidDataException("OBJ exceeds the topology normal-analysis limit.");
+
+                int normalIndex = normalCount++;
+                if (parts.Length >= 4 &&
+                    parts.Skip(1).Take(3).All(value => TryFinite(value, out _)))
+                    validNormalIndices.Add(normalIndex);
+            }
             else if (parts[0] == "f")
             {
                 if (++facesSeen > MaximumFaces)
@@ -85,24 +109,71 @@ public sealed class MeshTopologyAnalyzer
 
                 for (int i = 0; i < count; i++)
                 {
-                    string token = parts[i + 1].Split('/')[0];
-
-                    if (!int.TryParse(token, NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out int rawIndex) || rawIndex == 0)
+                    string[] corner = parts[i + 1].Split('/');
+                    if (corner.Length is < 1 or > 3 ||
+                        !int.TryParse(corner[0], NumberStyles.Integer,
+                            CultureInfo.InvariantCulture, out int rawVertexIndex) ||
+                        rawVertexIndex == 0 ||
+                        (corner.Length == 2 && string.IsNullOrEmpty(corner[1])) ||
+                        (corner.Length == 3 && string.IsNullOrEmpty(corner[2])))
                     {
                         valid = false;
                         break;
                     }
 
-                    int index = rawIndex > 0 ? rawIndex - 1 : vertexPositions.Count + rawIndex;
-                    if (index < 0 || index >= vertexPositions.Count ||
-                        !validVertexIndices.Contains(index))
+                    int vertexIndex = rawVertexIndex > 0
+                        ? rawVertexIndex - 1
+                        : vertexPositions.Count + rawVertexIndex;
+                    if (vertexIndex < 0 || vertexIndex >= vertexPositions.Count ||
+                        !validVertexIndices.Contains(vertexIndex))
                     {
                         valid = false;
                         break;
                     }
 
-                    indices[i] = index;
+                    if (corner.Length >= 2 && !string.IsNullOrEmpty(corner[1]))
+                    {
+                        if (!int.TryParse(corner[1], NumberStyles.Integer,
+                                CultureInfo.InvariantCulture, out int rawTextureIndex) ||
+                            rawTextureIndex == 0)
+                        {
+                            valid = false;
+                            break;
+                        }
+
+                        int textureIndex = rawTextureIndex > 0
+                            ? rawTextureIndex - 1
+                            : textureCoordinateCount + rawTextureIndex;
+                        if (textureIndex < 0 || textureIndex >= textureCoordinateCount ||
+                            !validTextureCoordinateIndices.Contains(textureIndex))
+                        {
+                            valid = false;
+                            break;
+                        }
+                    }
+
+                    if (corner.Length == 3)
+                    {
+                        if (!int.TryParse(corner[2], NumberStyles.Integer,
+                                CultureInfo.InvariantCulture, out int rawNormalIndex) ||
+                            rawNormalIndex == 0)
+                        {
+                            valid = false;
+                            break;
+                        }
+
+                        int normalIndex = rawNormalIndex > 0
+                            ? rawNormalIndex - 1
+                            : normalCount + rawNormalIndex;
+                        if (normalIndex < 0 || normalIndex >= normalCount ||
+                            !validNormalIndices.Contains(normalIndex))
+                        {
+                            valid = false;
+                            break;
+                        }
+                    }
+
+                    indices[i] = vertexIndex;
                 }
 
                 if (!valid)
