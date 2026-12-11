@@ -60,7 +60,8 @@ public sealed class PreparedPackageAssetBudgetService
         var inputs = new List<Xbox360TextureBudgetInput>();
         var skipped = new List<string>();
         var ddsInspector = new DdsTextureInspector();
-        var ppmInspector = new PpmTextureInspector();\n        var rasterInspector = new RasterTextureHeaderInspector();
+        var ppmInspector = new PpmTextureInspector();
+        var rasterInspector = new RasterTextureHeaderInspector();
 
         foreach (string path in candidates)
         {
