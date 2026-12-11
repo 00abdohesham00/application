@@ -389,6 +389,48 @@ try
     }
     Check("Texture conversion decodes premultiplied-alpha DXT4 DDS blocks",
         dxt4Conversion[0].Success && dxt4Pixel[2] >= 240 && dxt4Pixel[3] == 128);
+    var bc5Conversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "bc5-ati2.dds")],
+        Path.Combine(temp, "DdsBc5Decoded"), project, "PNG");
+    byte[] bc5Pixel = new byte[4];
+    if (bc5Conversion[0].Success)
+    {
+        using var bc5Stream = File.OpenRead(bc5Conversion[0].Output);
+        BitmapDecoder bc5Decoder = BitmapDecoder.Create(bc5Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var bc5Frame = new FormatConvertedBitmap(bc5Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        bc5Frame.CopyPixels(bc5Pixel, 4, 0);
+    }
+    Check("Texture conversion decodes unsigned BC5/ATI2 two-channel blocks",
+        bc5Conversion[0].Success && bc5Pixel[2] == 255 && bc5Pixel[1] == 128 && bc5Pixel[3] == 255);
+
+    var bc5SignedConversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "bc5-signed.dds")],
+        Path.Combine(temp, "DdsBc5SignedDecoded"), project, "PNG");
+    byte[] bc5SignedPixel = new byte[4];
+    if (bc5SignedConversion[0].Success)
+    {
+        using var bc5SignedStream = File.OpenRead(bc5SignedConversion[0].Output);
+        BitmapDecoder bc5SignedDecoder = BitmapDecoder.Create(bc5SignedStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var bc5SignedFrame = new FormatConvertedBitmap(bc5SignedDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        bc5SignedFrame.CopyPixels(bc5SignedPixel, 4, 0);
+    }
+    Check("Texture conversion decodes signed BC5S channel endpoints",
+        bc5SignedConversion[0].Success && bc5SignedPixel[2] == 255 &&
+        bc5SignedPixel[1] is >= 127 and <= 128 && bc5SignedPixel[3] == 255);
+    byte[] bc5Fixture = new byte[144];
+    ddsFixture.AsSpan(0, 128).CopyTo(bc5Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5Fixture.AsSpan(84, 4), 0x32495441);
+    bc5Fixture[128] = 255; bc5Fixture[129] = 0;
+    bc5Fixture[136] = 128; bc5Fixture[137] = 0;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-ati2.dds"), bc5Fixture);
+    byte[] bc5SignedFixture = (byte[])bc5Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5SignedFixture.AsSpan(84, 4), 0x53354342);
+    bc5SignedFixture[128] = 127; bc5SignedFixture[129] = 0x81;
+    bc5SignedFixture[136] = 0; bc5SignedFixture[137] = 0x81;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-signed.dds"), bc5SignedFixture);
+
     byte[] cubemapDdsFixture = (byte[])ddsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cubemapDdsFixture.AsSpan(112, 4), 0x00000200);
     File.WriteAllBytes(Path.Combine(project, "Textures", "cubemap.dds"), cubemapDdsFixture);
@@ -464,6 +506,13 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("DXT4"))));
+    Check("Compatibility analyzer recognizes unsigned and signed BC5 DDS formats",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-ati2.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("ATI2/BC5"))) &&
+        consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-signed.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("BC5S"))));
     Check("Compatibility analyzer rejects truncated DDS compressed payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
