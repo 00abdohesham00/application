@@ -1274,7 +1274,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     var pngRoundTrip = await converter.ConvertBatchAsync([pngSource], pngRoundTripOutput, converted, "TIFF");
     Check("Texture conversion accepts and decodes PNG source textures", pngRoundTrip.Count == 1 && pngRoundTrip[0].Success && pngRoundTrip[0].Width == 1 && pngRoundTrip[0].Height == 1 && File.Exists(pngRoundTrip[0].Output));
 
-        multiFrameResult[0].Message.Contains("Multi-frame raster textures", StringComparison.OrdinalIgnoreCase));
 
     string alphaPng = Path.Combine(project, "Textures", "alpha.png");
     BitmapSource alphaBitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0, 0, 255, 0 }, 4);
