@@ -24,3 +24,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a WPF **Build dependency-closed package** action and extended-selection OBJ list to the Xbox 360 Compatibility Engine workspace. It packages all selected OBJ models, its referenced MTL files and referenced texture maps, then writes a package manifest and runs structural revalidation.
 - Added regression assertions for OBJ preparation, dependency closure, source preservation, output-folder safety, out-of-root model rejection, and shared dependency deduplication.
 - This remains an asset preparation package, not an Xbox 360 executable or certified console package.
+
+
+## Mesh winding diagnostics follow-up
+
+- Extended OBJ mesh repair winding propagation to detect contradictory orientation constraints in already-visited manifold adjacency.
+- Added a user-facing warning when a connected region cannot satisfy all local winding constraints; each conflicting adjacency is counted once.
+- Added a regression assertion for a repairable two-triangle manifold region to guard against false contradiction warnings.
+- Regression execution remains pending on Windows/.NET 10.
