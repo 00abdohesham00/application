@@ -597,7 +597,7 @@ try
     Check("Compatibility analysis incorporates safe polygon topology instead of relying only on OBJ fan counts",
         consoleReport.Assets.Any(a => a.Asset == "Models/topology-nonplanar-polygon.obj" &&
             a.StructuralStatus == "Invalid" &&
-            !a.FanTriangulationStructurallyPossible &&
+            a.FanTriangulationStructurallyPossible == false &&
             a.Notes.Any(note => note.Contains("Untriangulable polygons", StringComparison.OrdinalIgnoreCase))) &&
         consoleReport.Issues.Any(issue =>
             issue.Asset == "Models/topology-nonplanar-polygon.obj" &&
