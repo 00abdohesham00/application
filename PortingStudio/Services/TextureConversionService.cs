@@ -303,9 +303,12 @@ public sealed class TextureConversionService
             return ppmBitmap;
         }
 
+        if (extension == ".tga")
+            return DecodeTga(sourcePath);
+
         if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff"))
             throw new NotSupportedException(
-                "Supported source textures are PPM, PNG, JPEG, BMP and TIFF. DDS and TGA require dedicated decoders.");
+                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF and uncompressed TGA (8-bit grayscale or 24/32-bit true color). DDS and compressed/RLE TGA require dedicated decoders.");
 
         var info = new FileInfo(sourcePath);
         if (info.Length <= 0 || info.Length > 256L * 1024 * 1024)
@@ -340,6 +343,74 @@ public sealed class TextureConversionService
         {
             throw new InvalidDataException("Raster texture could not be decoded safely.", ex);
         }
+    }
+
+    private static BitmapSource DecodeTga(string sourcePath)
+    {
+        var info = new FileInfo(sourcePath);
+        if (info.Length < 18 || info.Length > 256L * 1024 * 1024)
+            throw new InvalidDataException("TGA texture must be between 18 bytes and 256 MB.");
+
+        byte[] data = File.ReadAllBytes(sourcePath);
+        int idLength = data[0];
+        int colorMapType = data[1];
+        int imageType = data[2];
+        int width = data[12] | data[13] << 8;
+        int height = data[14] | data[15] << 8;
+        int bitsPerPixel = data[16];
+        byte descriptor = data[17];
+
+        if (colorMapType != 0)
+            throw new NotSupportedException("Color-mapped TGA files are not supported.");
+        if (imageType is not (2 or 3))
+            throw new NotSupportedException("Only uncompressed true-color and grayscale TGA images are supported; RLE TGA is not supported.");
+        if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
+            (long)width * height > 25_000_000)
+            throw new InvalidDataException("TGA dimensions exceed the supported safety limits.");
+        if ((imageType == 2 && bitsPerPixel is not (24 or 32)) ||
+            (imageType == 3 && bitsPerPixel != 8))
+            throw new NotSupportedException("TGA true-color input must be 24/32-bit and grayscale input must be 8-bit.");
+
+        int bytesPerPixel = bitsPerPixel / 8;
+        int pixelStart = checked(18 + idLength);
+        long requiredLength = checked((long)pixelStart + (long)width * height * bytesPerPixel);
+        if (requiredLength > data.Length)
+            throw new InvalidDataException("TGA pixel data is truncated.");
+
+        byte[] bgra = new byte[checked(width * height * 4)];
+        bool topOrigin = (descriptor & 0x20) != 0;
+        bool rightOrigin = (descriptor & 0x10) != 0;
+        int sourceOffset = pixelStart;
+
+        for (int sourceY = 0; sourceY < height; sourceY++)
+        {
+            int targetY = topOrigin ? sourceY : height - 1 - sourceY;
+            for (int sourceX = 0; sourceX < width; sourceX++)
+            {
+                int targetX = rightOrigin ? width - 1 - sourceX : sourceX;
+                int targetOffset = checked((targetY * width + targetX) * 4);
+                if (imageType == 3)
+                {
+                    byte gray = data[sourceOffset++];
+                    bgra[targetOffset] = gray;
+                    bgra[targetOffset + 1] = gray;
+                    bgra[targetOffset + 2] = gray;
+                    bgra[targetOffset + 3] = 255;
+                }
+                else
+                {
+                    bgra[targetOffset] = data[sourceOffset++];
+                    bgra[targetOffset + 1] = data[sourceOffset++];
+                    bgra[targetOffset + 2] = data[sourceOffset++];
+                    bgra[targetOffset + 3] = bytesPerPixel == 4 ? data[sourceOffset++] : (byte)255;
+                }
+            }
+        }
+
+        BitmapSource bitmap = BitmapSource.Create(
+            width, height, 96, 96, PixelFormats.Bgra32, null, bgra, checked(width * 4));
+        bitmap.Freeze();
+        return bitmap;
     }
 
     private static long EstimateRgbaMipChain(int width, int height)
