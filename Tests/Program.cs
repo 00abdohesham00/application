@@ -156,6 +156,11 @@ try
     byte[] invalidPkgEntryFixture = (byte[])pkgFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgEntryFixture.AsSpan(0x1010, 4), 0xFFFFFFF0);
     File.WriteAllBytes(Path.Combine(project, "invalid-entry-range.pkg"), invalidPkgEntryFixture);
+    byte[] outsideBodyPkgFixture = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(outsideBodyPkgFixture.AsSpan(40, 8), 0x10);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1010, 4), 0x1030);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1014, 4), 0x10);
+    File.WriteAllBytes(Path.Combine(project, "outside-body.pkg"), outsideBodyPkgFixture);
     string invalidPkgPath = Path.Combine(project, "invalid-table.pkg");
     byte[] invalidPkgFixture = (byte[])pkgFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgFixture.AsSpan(24, 4), 0xFFFFFFF0);
@@ -455,6 +460,10 @@ try
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("file-table entry 0", StringComparison.OrdinalIgnoreCase) &&
                 n.Contains("payload range outside", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PS4 PKG payloads outside the declared body but inside the file",
+        consoleReport.Assets.Any(a => a.Asset == "outside-body.pkg" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("outside the declared package body range", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects ELF class, byte order and bounded headers",
         consoleReport.Assets.Any(a => a.Asset == "game.elf" &&
             a.StructuralStatus == "Header inspected" &&
