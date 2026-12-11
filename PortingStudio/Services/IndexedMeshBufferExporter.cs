@@ -80,7 +80,10 @@ public sealed class IndexedMeshBufferExporter
                     {
                         Point3D position = transform.Apply(part.Positions[i]);
                         Vector3D normal = transform.ApplyNormal(part.Normals[i]);
-                        Point uv = part.TextureCoordinates[i];
+                        Point sourceUv = part.TextureCoordinates[i];
+                        Point uv = transform.FlipTextureV
+                            ? new Point(sourceUv.X, 1.0 - sourceUv.Y)
+                            : sourceUv;
 
                         WriteFinite(writer, position.X, "position X");
                         WriteFinite(writer, position.Y, "position Y");
@@ -361,12 +364,13 @@ public sealed record IndexedMeshExportResult(
     int IndexCount,
     IReadOnlyList<string> Warnings);
 
-/// <summary>Optional scale and axis reflection applied during intermediate export.</summary>
+/// <summary>Optional scale, axis reflection, and texture-V convention conversion for intermediate export.</summary>
 public sealed record MeshCoordinateTransform(
     double Scale = 1.0,
     bool FlipX = false,
     bool FlipY = false,
-    bool FlipZ = false)
+    bool FlipZ = false,
+    bool FlipTextureV = false)
 {
     internal bool ReversesHandedness =>
         (FlipX ? 1 : 0) + (FlipY ? 1 : 0) + (FlipZ ? 1 : 0) is 1 or 3;
