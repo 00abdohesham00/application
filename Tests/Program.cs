@@ -109,6 +109,15 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidSelfFixture.AsSpan(48, 8), 8);
     File.WriteAllBytes(invalidSelfPath, invalidSelfFixture);
 
+    File.WriteAllText(Path.Combine(project, "legacy.hlsl"),
+        "// RWTexture2D is only a comment and must not trigger a feature warning\n" +
+        "float4 PSMain() : COLOR0 { return float4(1, 0, 0, 1); }\n");
+    File.WriteAllText(Path.Combine(project, "compute.hlsl"),
+        "#pragma target 5.0\nTexture2DArray<float4> Input;\nRWTexture2D<float4> Output;\n" +
+        "[numthreads(8,8,1)] void CSMain(uint3 id : SV_DispatchThreadID) { }\n");
+    File.WriteAllText(Path.Combine(project, "broken-shader.hlsl"),
+        "float4 main() { return float4(1, 0, 0, 1);\n");
+
     string pfsPath = Path.Combine(project, "game.pfs");
     byte[] pfsFixture = new byte[4096];
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0, 8), 1);
@@ -458,6 +467,18 @@ try
         consoleReport.Assets.Any(a => a.Asset == "game32-big-endian.elf" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("ELF32 big-endian", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer statically inspects shader source while ignoring comments",
+        consoleReport.Assets.Any(a => a.Asset == "legacy.hlsl" &&
+            a.StructuralStatus == "Source inspected" &&
+            !a.Notes.Any(n => n.Contains("Potentially unsupported", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer flags modern shader profiles and compute features",
+        consoleReport.Assets.Any(a => a.Asset == "compute.hlsl" &&
+            a.StructuralStatus == "Needs preparation" &&
+            a.Notes.Any(n => n.Contains("above the Xbox 360-era shader model 3", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("RWTexture", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects unbalanced shader source delimiters",
+        consoleReport.Assets.Any(a => a.Asset == "broken-shader.hlsl" &&
+            a.StructuralStatus == "Invalid or unreadable"));
     Check("Compatibility analyzer structurally inspects PS4 SELF segment tables without claiming decryption",
         consoleReport.Assets.Any(a => a.Asset == "eboot.self" &&
             a.StructuralStatus == "Header inspected" &&
