@@ -94,3 +94,5 @@ Latest Windows .NET 10 CI verification: application and regression projects buil
 OBJ triangulation regression coverage now also verifies that reversed concave input faces retain clockwise triangle winding.
 
 PARAM.SFO structural regression coverage also verifies that a string's declared data length cannot exceed its allocated data block.
+
+PARAM.SFO validation now recognizes the supported binary, UTF-8 string and 32-bit integer field formats, rejects unknown formats and malformed integer lengths, and decodes inspected UTF-8 fields strictly.
