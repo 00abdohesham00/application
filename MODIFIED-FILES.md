@@ -293,3 +293,6 @@ All other application source files and demo assets from the supplied Advanced ar
 - Created `PortingStudio/Services/Xbox360TextureEndian.cs` — add NONE, 8-in-16, 8-in-32 and 16-in-32 byte-lane transforms.
 - Modified `Tests/Program.cs` — test address bijection/bounds for 1/2/4/8/16-byte blocks, multi-tile surfaces, synthetic untile output, truncated data, invalid pitch, and all endian modes.
 - Modified `README.md` and `RESEARCH-NOTES-A-D.md` — document the implemented primitives, technical references and limitations.
+
+- Created `PortingStudio/Services/Xbox360TextureSurfaceConverter.cs` — add a typed 2D Xenos surface descriptor and compose explicit untile/endian conversion stages.
+- Modified `Tests/Program.cs` — add an end-to-end synthetic surface conversion composition test.
