@@ -99,6 +99,7 @@ public sealed class ObjPreparationService
         int lineNo = 0;
 
         var validVertices = new HashSet<int>();
+        var vertexPositions = new List<(double X, double Y, double Z)>();
         var validUvs = new HashSet<int>();
         var validNormals = new HashSet<int>();
 
@@ -144,9 +145,14 @@ public sealed class ObjPreparationService
                         Number(tokens[3]))
                     {
                         validVertices.Add(vertices);
+                        vertexPositions.Add((
+                            double.Parse(tokens[1], CultureInfo.InvariantCulture),
+                            double.Parse(tokens[2], CultureInfo.InvariantCulture),
+                            double.Parse(tokens[3], CultureInfo.InvariantCulture)));
                     }
                     else
                     {
+                        vertexPositions.Add((double.NaN, double.NaN, double.NaN));
                         warnings.Add(
                             $"Line {lineNo}: invalid vertex declaration. Faces referencing it will be rejected.");
                     }
@@ -226,17 +232,26 @@ public sealed class ObjPreparationService
                     }
                     else
                     {
-                        for (int i = 1; i < face.Length - 1; i++)
+                        if (TryTriangulateFace(face, vertexPositions, out List<(int A, int B, int C)> triangulated))
                         {
-                            rewritten
-                                .Append("f ")
-                                .Append(face[0])
-                                .Append(' ')
-                                .Append(face[i])
-                                .Append(' ')
-                                .AppendLine(face[i + 1]);
-
-                            triangles++;
+                            foreach (var triangle in triangulated)
+                            {
+                                rewritten.Append("f ")
+                                    .Append(face[triangle.A]).Append(' ')
+                                    .Append(face[triangle.B]).Append(' ')
+                                    .AppendLine(face[triangle.C]);
+                                triangles++;
+                            }
+                        }
+                        else
+                        {
+                            warnings.Add($"Line {lineNo}: polygon could not be safely ear-clipped (possibly non-planar, self-intersecting or degenerate); conservative fan triangulation was used.");
+                            for (int i = 1; i < face.Length - 1; i++)
+                            {
+                                rewritten.Append("f ").Append(face[0]).Append(' ')
+                                    .Append(face[i]).Append(' ').AppendLine(face[i + 1]);
+                                triangles++;
+                            }
                         }
                     }
 
@@ -466,8 +481,8 @@ public sealed class ObjPreparationService
                 "Invalid faces were not converted. They are preserved as comments in the output OBJ, not as active geometry.");
         }
 
-        warnings.Add(
-            "Fan triangulation can produce incorrect results for concave, non-planar or self-intersecting polygons. Visually validate prepared models.");
+        if (warnings.Any(w => w.Contains("conservative fan triangulation", StringComparison.OrdinalIgnoreCase)))
+            warnings.Add("At least one polygon used fallback fan triangulation. Inspect those faces in a 3D viewer before downstream conversion.");
 
         string message = invalid == 0
             ? "OBJ triangulation and dependency copying completed."
@@ -482,6 +497,111 @@ public sealed class ObjPreparationService
             copied,
             warnings,
             message);
+    }
+
+    private static bool TryTriangulateFace(
+        string[] corners,
+        List<(double X, double Y, double Z)> vertices,
+        out List<(int A, int B, int C)> triangles)
+    {
+        triangles = new List<(int A, int B, int C)>();
+        var points3 = new List<(double X, double Y, double Z)>();
+        foreach (string corner in corners)
+        {
+            string indexText = corner.Split('/')[0];
+            if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rawIndex) || rawIndex == 0)
+                return false;
+            int index = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
+            if (index < 0 || index >= vertices.Count) return false;
+            points3.Add(vertices[index]);
+        }
+
+        if (points3.Any(p => !double.IsFinite(p.X) || !double.IsFinite(p.Y) || !double.IsFinite(p.Z)))
+            return false;
+
+        // Newell normal selects the most stable 2D projection plane.
+        double nx = 0, ny = 0, nz = 0;
+        for (int i = 0; i < points3.Count; i++)
+        {
+            var a = points3[i];
+            var b = points3[(i + 1) % points3.Count];
+            nx += (a.Y - b.Y) * (a.Z + b.Z);
+            ny += (a.Z - b.Z) * (a.X + b.X);
+            nz += (a.X - b.X) * (a.Y + b.Y);
+        }
+        double normalLength = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+        if (!double.IsFinite(normalLength) || normalLength < 1e-12) return false;
+        nx /= normalLength; ny /= normalLength; nz /= normalLength;
+
+        var origin = points3[0];
+        double scale = Math.Max(1.0, points3.Max(p =>
+            Math.Sqrt(Math.Pow(p.X - origin.X, 2) + Math.Pow(p.Y - origin.Y, 2) + Math.Pow(p.Z - origin.Z, 2))));
+        if (points3.Any(p => Math.Abs((p.X - origin.X) * nx + (p.Y - origin.Y) * ny + (p.Z - origin.Z) * nz) > scale * 1e-5))
+            return false;
+
+        int dropAxis = Math.Abs(nx) >= Math.Abs(ny) && Math.Abs(nx) >= Math.Abs(nz) ? 0 :
+            Math.Abs(ny) >= Math.Abs(nz) ? 1 : 2;
+        var projected = points3.Select(p => dropAxis switch
+        {
+            0 => (X: p.Y, Y: p.Z),
+            1 => (X: p.X, Y: p.Z),
+            _ => (X: p.X, Y: p.Y)
+        }).ToList();
+
+        double area2 = 0;
+        for (int i = 0; i < projected.Count; i++)
+        {
+            var a = projected[i]; var b = projected[(i + 1) % projected.Count];
+            area2 += a.X * b.Y - b.X * a.Y;
+        }
+        if (Math.Abs(area2) < 1e-12) return false;
+        double orientation = Math.Sign(area2);
+
+        var remaining = Enumerable.Range(0, corners.Length).ToList();
+        int guard = corners.Length * corners.Length;
+        while (remaining.Count > 3 && guard-- > 0)
+        {
+            bool clipped = false;
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                int previous = remaining[(i - 1 + remaining.Count) % remaining.Count];
+                int current = remaining[i];
+                int next = remaining[(i + 1) % remaining.Count];
+                var a = projected[previous]; var b = projected[current]; var d = projected[next];
+                double cross = (b.X - a.X) * (d.Y - b.Y) - (b.Y - a.Y) * (d.X - b.X);
+                if (cross * orientation <= 1e-12) continue;
+
+                bool containsOther = false;
+                foreach (int candidate in remaining)
+                {
+                    if (candidate == previous || candidate == current || candidate == next) continue;
+                    if (PointInTriangle(projected[candidate], a, b, d, orientation))
+                    { containsOther = true; break; }
+                }
+                if (containsOther) continue;
+
+                triangles.Add((previous, current, next));
+                remaining.RemoveAt(i);
+                clipped = true;
+                break;
+            }
+            if (!clipped) { triangles.Clear(); return false; }
+        }
+
+        if (remaining.Count != 3) { triangles.Clear(); return false; }
+        triangles.Add((remaining[0], remaining[1], remaining[2]));
+        return triangles.Count == corners.Length - 2;
+    }
+
+    private static bool PointInTriangle(
+        (double X, double Y) p, (double X, double Y) a,
+        (double X, double Y) b, (double X, double Y) c, double orientation)
+    {
+        const double epsilon = 1e-12;
+        double ab = (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
+        double bc = (c.X - b.X) * (p.Y - b.Y) - (c.Y - b.Y) * (p.X - b.X);
+        double ca = (a.X - c.X) * (p.Y - c.Y) - (a.Y - c.Y) * (p.X - c.X);
+        return ab * orientation >= -epsilon && bc * orientation >= -epsilon && ca * orientation >= -epsilon;
     }
 
     private static bool ValidCorner(
