@@ -479,14 +479,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string rangeMtl = Path.Combine(project, "Models", "range-check.mtl");
     File.WriteAllText(rangeMtl,
-        "newmtl RangeCheck\\nNi -1\\nd 1.5\\nTr -0.2\\nillum 99\\n");
+        "newmtl RangeCheck\nNi -1\nd 1.5\nTr -0.2\nillum 99\n");
     string rangeJson = Path.Combine(temp, "MaterialExport", "range-check.material.json");
     MaterialConversionResult rangeMaterial = new MtlMaterialConversionService().Convert(rangeMtl, rangeJson);
-    string rangeText = File.ReadAllText(rangeJson);
+    using JsonDocument rangeDocument = JsonDocument.Parse(File.ReadAllText(rangeJson));
+    JsonElement rangeMaterialJson = rangeDocument.RootElement.GetProperty("Materials")[0];
     Check("MTL conversion clamps opacity and warns on out-of-range values",
-        rangeMaterial.Warnings.Count >= 4 && rangeText.Contains("\\"Opacity\\": 0"));
+        rangeMaterial.Warnings.Count >= 4 && rangeMaterialJson.GetProperty("Opacity").GetDouble() == 0);
     Check("MTL conversion omits invalid optical density and illumination model",
-        !rangeText.Contains("OpticalDensity") && !rangeText.Contains("IlluminationModel"));
+        !rangeMaterialJson.TryGetProperty("OpticalDensity", out _) &&
+        !rangeMaterialJson.TryGetProperty("IlluminationModel", out _));
 
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
