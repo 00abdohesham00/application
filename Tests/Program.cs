@@ -64,6 +64,23 @@ try
     byte[] invalidUtf8Sfo = (byte[])sfoFixture.Clone();
     invalidUtf8Sfo[42] = 0xFF;
     File.WriteAllBytes(invalidUtf8SfoPath, invalidUtf8Sfo);
+    string elfPath = Path.Combine(project, "game.elf");
+    byte[] elfFixture = new byte[64];
+    elfFixture[0] = 0x7F; elfFixture[1] = (byte)'E'; elfFixture[2] = (byte)'L'; elfFixture[3] = (byte)'F';
+    elfFixture[4] = 2; elfFixture[5] = 1; elfFixture[6] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(16, 2), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(18, 2), 62);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(52, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(54, 2), 56);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(58, 2), 64);
+    File.WriteAllBytes(elfPath, elfFixture);
+    string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
+    byte[] invalidElfFixture = (byte[])elfFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfFixture.AsSpan(56, 2), 1);
+    File.WriteAllBytes(invalidElfPath, invalidElfFixture);
+
     string pkgPath = Path.Combine(project, "game.pkg");
     File.WriteAllText(pkgPath, "not a real package");
     File.WriteAllText(Path.Combine(project, "game.psarc"), "container candidate");
@@ -234,6 +251,14 @@ try
             a.Notes.Any(n => n.Contains("not been validated", StringComparison.OrdinalIgnoreCase))) &&
         consoleReport.Issues.Any(i => i.Asset == "game.pkg" &&
             i.Category == "Console container requires dedicated parser"));
+    Check("Compatibility analyzer inspects ELF class, byte order and bounded headers",
+        consoleReport.Assets.Any(a => a.Asset == "game.elf" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("ELF64 little-endian", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF program-header tables extending beyond the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-program-table.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("program-header table extends beyond the file", StringComparison.OrdinalIgnoreCase))));
 
     string topologyInvalidFaceObj = Path.Combine(project, "Models", "topology-invalid-faces.obj");
     File.WriteAllText(topologyInvalidFaceObj,
