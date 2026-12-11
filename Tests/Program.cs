@@ -103,6 +103,7 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(26, 2), 0x22);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(40, 8), 64);
     File.WriteAllBytes(selfPath, selfFixture);
+    File.WriteAllBytes(Path.Combine(project, "eboot.bin"), selfFixture);
     string invalidSelfPath = Path.Combine(project, "invalid-segment.sprx");
     byte[] invalidSelfFixture = (byte[])selfFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidSelfFixture.AsSpan(48, 8), 8);
@@ -464,6 +465,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "invalid-segment.sprx" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("stored payload range", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer detects SELF content in an eboot.bin file by magic",
+        consoleReport.Assets.Any(a => a.Asset == "eboot.bin" &&
+            a.AssetType == "PS4 SELF/SPRX executable container" &&
+            a.StructuralStatus == "Header inspected"));
 
     string topologyInvalidFaceObj = Path.Combine(project, "Models", "topology-invalid-faces.obj");
     File.WriteAllText(topologyInvalidFaceObj,
