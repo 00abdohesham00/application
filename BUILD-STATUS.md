@@ -195,3 +195,11 @@ The following implementation work has been added after the last recorded Windows
 - **A:** Mesh repair now reuses the shared conservative ear-clipping implementation for concave polygons; unsafe polygons are retained as comments rather than fan-triangulated into potentially invalid geometry.
 - Added a concave polygon regression (four triangles expected; zero degenerate triangles).
 - Static regression inventory: 243 `Check(...)` calls. This is not an executed pass count. A clean Windows CI run for the current branch head is still pending.
+
+
+## Mesh-quality and material workflow follow-up — 11 December 2026
+
+- **A:** Mesh quality reports now share the conservative OBJ ear-clipping path for concave polygon metrics. Degenerate triangles remain counted without incorrectly increasing malformed-face totals; a concave polygon with collinear corners is covered by a regression fixture.
+- **C/H:** Material manifest export now passes the scanned project root into MTL dependency resolution, fixing cross-folder texture references from the UI without relaxing path containment.
+- Regression source inventory: **248 `Check(...)` call sites**. This is not the number of passing tests.
+- Previous completed CI revision reported **242 passed, 1 failed**; the failure was the large-OBJ fixture's degenerate triangle classification. The correction and subsequent UI path fix are committed, and the latest Windows CI run is pending.
