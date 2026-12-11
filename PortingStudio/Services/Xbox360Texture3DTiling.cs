@@ -11,7 +11,7 @@ namespace PortingStudio.Services;
 /// </summary>
 public static class Xbox360Texture3DTiling
 {
-    private const int MaximumWidthOrHeightInBlocks = 8_192;
+    private const int MaximumWidthOrHeightInBlocks = 2_048;
     private const int MaximumDepthInBlocks = 1_024;
     private const int StorageAlignmentBlocks = 32;
     private const long MaximumBufferBytes = 512L * 1024 * 1024;
@@ -34,7 +34,7 @@ public static class Xbox360Texture3DTiling
             y >= MaximumWidthOrHeightInBlocks ||
             z >= MaximumDepthInBlocks)
             throw new ArgumentOutOfRangeException(nameof(x),
-                "Xenos 3D block coordinates exceed the supported 8192x8192x1024 bounds.");
+                "Xenos 3D block coordinates exceed the supported 2048x2048x1024 bounds.");
 
         if (pitchInBlocks < StorageAlignmentBlocks ||
             pitchInBlocks > MaximumWidthOrHeightInBlocks ||
@@ -95,7 +95,7 @@ public static class Xbox360Texture3DTiling
             widthInBlocks > MaximumWidthOrHeightInBlocks ||
             heightInBlocks > MaximumWidthOrHeightInBlocks)
             throw new ArgumentOutOfRangeException(nameof(widthInBlocks),
-                "Xenos 3D width and height must be between 1 and 8192 blocks.");
+                "Xenos 3D width and height must be between 1 and 2048 blocks.");
         if (depthInBlocks <= 0 || depthInBlocks > MaximumDepthInBlocks)
             throw new ArgumentOutOfRangeException(nameof(depthInBlocks),
                 "Xenos 3D depth must be between 1 and 1024 blocks.");
