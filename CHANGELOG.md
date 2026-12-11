@@ -76,3 +76,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - B: Added strict TGA descriptor checks for interleaving and alpha-bit metadata; compatibility reports now inspect supported uncompressed TGA header and payload bounds.
 - D: Added PS4-oriented inventory classification for PKG, PSARC, PFS and SDAT containers and bounded PARAM.SFO structural validation with selected metadata extraction (TITLE, TITLE_ID, CATEGORY and version fields). No proprietary container extraction or decryption is claimed.
 - Regression source contains 105 assertion calls; this is not an execution result.
+
+- C: Added engine-neutral MTL preservation for common PBR `Pr` roughness, `Pm` metallic and `map_Pr`/`map_Pm` texture references, including range validation and clamping diagnostics.
+- Regression source now contains 107 assertion calls; this is not an execution result.
