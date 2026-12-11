@@ -625,6 +625,7 @@ public sealed class CompatibilityAnalyzer
         byte readOnly = header[0x1A];
         ushort mode = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(0x1C, 2));
         uint blockSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x20, 4));
+        uint backupCount = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x24, 4));
         ulong blockCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x28, 8));
         ulong inodeCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x30, 8));
         ulong dataBlockCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x38, 8));
@@ -649,7 +650,8 @@ public sealed class CompatibilityAnalyzer
 
         return
         [
-            $"PFS version {version}; block size {blockSize}; mode 0x{mode:X4}; clean: {(clean == 1 ? "yes" : "no")}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
+            $"PFS version {version}; block size {blockSize}; backup headers: {backupCount}; clean: {(clean == 1 ? "yes" : "no")}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
+            $"Mode 0x{mode:X4}: signature bit {(mode & 1) != 0 ? "set" : "clear"}; inode width {(mode & 2) != 0 ? "64-bit" : "32-bit"}; encrypted: {(mode & 4) != 0}; case-insensitive: {(mode & 8) != 0}.",
             $"Filesystem blocks: {blockCount}; inodes: {inodeCount}; inode blocks: {inodeBlockCount}; data blocks: {dataBlockCount}; super-root inode: {superRootInode}.",
             "PFS superblock fields and basic metadata consistency were inspected; filesystem traversal, per-block signatures, encryption and embedded PFSC decompression were not performed."
         ];
