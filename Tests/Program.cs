@@ -1231,6 +1231,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Mesh coordinate conversion reverses triangle winding for one axis flip",
         flipXWindingValid);
 
+    string flipTextureVPath = Path.Combine(temp, "IndexedMesh", "flip-texture-v.psmb");
+    new IndexedMeshBufferExporter().Export(obj, flipTextureVPath,
+        new MeshCoordinateTransform(FlipTextureV: true));
+    IndexedMeshSubmesh flipTextureVPart =
+        new IndexedMeshBufferReader().Read(flipTextureVPath).Submeshes[0];
+    bool flipTextureVValid = originalPart.Vertices.Zip(flipTextureVPart.Vertices).All(pair =>
+        Math.Abs(pair.First.TextureU - pair.Second.TextureU) < 0.00001 &&
+        Math.Abs(pair.First.TextureV + pair.Second.TextureV - 1.0) < 0.00001);
+    Check("Mesh export can flip the texture V axis without changing geometry or U coordinates",
+        flipTextureVValid &&
+        originalPart.Indices.SequenceEqual(flipTextureVPart.Indices));
+
     string twoFlipMeshPath = Path.Combine(temp, "IndexedMesh", "flip-xy.psmb");
     new IndexedMeshBufferExporter().Export(obj, twoFlipMeshPath,
         new MeshCoordinateTransform(FlipX: true, FlipY: true));
