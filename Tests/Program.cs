@@ -3425,6 +3425,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Math.Max(recommendedTexture.RecommendedWidth, recommendedTexture.RecommendedHeight) <=
             CompatibilityProfile.BuiltIns[0].RecommendedMaxTextureDimension &&
         recommendedTexture.EstimatedRgbaBytesAtRecommendedSize < recommendedTexture.EstimatedRgbaBytes);
+    Check("Xbox 360 planning estimator aggregates projected texture savings",
+        budgetReport.EstimatedTextureRgbaBytesAtRecommendedSizes ==
+            recommendedTexture.EstimatedRgbaBytesAtRecommendedSize &&
+        budgetReport.EstimatedPotentialTextureSavingsBytes ==
+            budgetReport.EstimatedTextureRgbaBytes -
+            budgetReport.EstimatedTextureRgbaBytesAtRecommendedSizes);
 
     bool invalidBudgetProfileRejected = false;
     try
