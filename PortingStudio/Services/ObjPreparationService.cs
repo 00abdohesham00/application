@@ -577,7 +577,10 @@ public sealed class ObjPreparationService
         nx /= normalLength; ny /= normalLength; nz /= normalLength;
 
         if (points3.Any(p => Math.Abs((p.X - origin.X) * nx + (p.Y - origin.Y) * ny + (p.Z - origin.Z) * nz) > scale * 1e-5))
+        {
+            rejectFace = true;
             return false;
+        }
 
         int dropAxis = Math.Abs(nx) >= Math.Abs(ny) && Math.Abs(nx) >= Math.Abs(nz) ? 0 :
             Math.Abs(ny) >= Math.Abs(nz) ? 1 : 2;
