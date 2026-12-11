@@ -433,7 +433,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string concaveObj = Path.Combine(project, "Models", "concave.obj");
     File.WriteAllText(concaveObj,
-        "o Concave\nv 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 1 2 3 4 5\n");
+        "o Concave\nv 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0.5 0.5\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1 4/4/1 5/5/1\n");
     ObjPreparationResult concavePrep = await new ObjPreparationService().PrepareAsync(
         concaveObj, project, Path.Combine(temp, "PreparedConcave"));
     string concaveText = File.ReadAllText(concavePrep.Output);
@@ -441,6 +441,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         concavePrep.Success && concavePrep.TrianglesWritten == 3 &&
         !concavePrep.Warnings.Any(w => w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)) &&
         concaveText.Split('\n').Count(line => line.StartsWith("f ", StringComparison.Ordinal)) == 3);
+    Check("OBJ ear clipping preserves per-corner UV and normal references",
+        concaveText.Split('\n').Where(line => line.StartsWith("f ", StringComparison.Ordinal))
+            .SelectMany(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1))
+            .All(corner => corner.Count(ch => ch == '/') == 2) &&
+        concaveText.Contains("vt 0.5 0.5") && concaveText.Contains("vn 0 0 1"));
 
     string crossedObj = Path.Combine(project, "Models", "crossed.obj");
     File.WriteAllText(crossedObj,
