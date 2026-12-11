@@ -523,3 +523,12 @@ These are implementation estimates, not measured percentages of a playable port.
 - `PreparedPackageMeshConversionService` applies the same path-ancestry validation to the prepared package root and intermediate-mesh output parent.
 - Added conditional Windows regression coverage for a symlinked project root and a symlinked output parent. The checks are included in the existing path-safety test so environments without symlink-creation privileges remain supported.
 - Verified Windows .NET 10 WPF Release build and **397 regression checks passed, 0 failed** at commit `629b8480` ([CI run 48887915657](https://github.com/00abdohesham00/application/actions/runs/48887915657)).
+
+
+## Standalone OBJ preparation and mesh-repair path hardening — 12 December 2026
+
+- Extended the shared reparse-point ancestry check to the standalone OBJ preparation workflow. Project root, selected OBJ source, and output path are checked before output creation or source parsing.
+- Extended the same check to mesh repair. The source path is validated before file metadata/content processing, and the output directory is validated before it is created.
+- Added conditional Windows symlink regression cases for linked project roots and linked output parents across package building, OBJ preparation and mesh repair.
+- Removed the superseded mesh-repair-only path helper in favor of the shared implementation.
+- Verified at commit `c83ad39e`: Windows .NET 10 WPF Release build passed; **397 regression checks passed, 0 failed** ([CI run 48888509862](https://github.com/00abdohesham00/application/actions/runs/48888509862)).
