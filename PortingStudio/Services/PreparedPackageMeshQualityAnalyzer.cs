@@ -20,7 +20,11 @@ public sealed record MeshSubmeshQuality(
     double MinimumV,
     double MaximumU,
     double MaximumV,
-    bool HasTangentFrames);
+    bool HasTangentFrames,
+    int ReferencedVertices = 0,
+    int UnreferencedVertices = 0,
+    int VertexCacheMisses = 0,
+    double EstimatedFifo16Acmr = 0);
 
 public sealed record MeshFileQuality(
     string SourceRelativePath,
@@ -121,6 +125,10 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 warnings.Add("One or more texture coordinates lie outside [0,1]; this may be intentional for wrapping or atlas layouts.");
             if (submeshDetails.Any(value => !value.HasTangentFrames))
                 warnings.Add("One or more submeshes do not contain tangent frames.");
+            if (submeshDetails.Any(value => value.UnreferencedVertices > 0))
+                warnings.Add("One or more submeshes contain vertices not referenced by any triangle index.");
+            if (submeshDetails.Any(value => value.EstimatedFifo16Acmr > 1.5))
+                warnings.Add("One or more submeshes have high estimated FIFO-16 vertex-cache misses per triangle; index reordering may improve reuse.");
 
             files.Add(new MeshFileQuality(
                 item.SourceRelativePath, item.OutputRelativePath,
@@ -200,11 +208,28 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         double diagonalSquared = dx * dx + dy * dy + dz * dz;
         double areaCrossThreshold = Math.Max(1e-24, diagonalSquared * diagonalSquared * 1e-20);
         int degenerate = 0, repeated = 0, opposite = 0;
+        var referencedVertices = new HashSet<ushort>();
+        var fifoCache = new Queue<ushort>();
+        var fifoCacheSet = new HashSet<ushort>();
+        int cacheMisses = 0;
+        const int simulatedCacheSize = 16;
         IReadOnlyList<IndexedMeshTangent>? tangents = submesh.Tangents;
 
         for (int i = 0; i < submesh.Indices.Count; i += 3)
         {
-            int ia = submesh.Indices[i], ib = submesh.Indices[i + 1], ic = submesh.Indices[i + 2];
+            ushort ia = submesh.Indices[i], ib = submesh.Indices[i + 1], ic = submesh.Indices[i + 2];
+            foreach (ushort index in new[] { ia, ib, ic })
+            {
+                referencedVertices.Add(index);
+                if (fifoCacheSet.Add(index))
+                {
+                    cacheMisses++;
+                    fifoCache.Enqueue(index);
+                    if (fifoCache.Count > simulatedCacheSize)
+                        fifoCacheSet.Remove(fifoCache.Dequeue());
+                }
+            }
+
             if (ia == ib || ib == ic || ia == ic)
             {
                 repeated++;
@@ -237,6 +262,10 @@ public sealed class PreparedPackageMeshQualityAnalyzer
             degenerate, repeated, opposite, outsideUv,
             minX, minY, minZ, maxX, maxY, maxZ,
             minU, minV, maxU, maxV,
-            tangents is not null && tangents.Count == submesh.Vertices.Count);
+            tangents is not null && tangents.Count == submesh.Vertices.Count,
+            referencedVertices.Count,
+            submesh.Vertices.Count - referencedVertices.Count,
+            cacheMisses,
+            submesh.Indices.Count == 0 ? 0 : (double)cacheMisses / (submesh.Indices.Count / 3));
     }
 }
