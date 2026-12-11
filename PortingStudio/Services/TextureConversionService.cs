@@ -440,6 +440,9 @@ public sealed class TextureConversionService
         int sourceOffset = ddsHeaderBytes;
         Span<byte> bc5RedChannel = stackalloc byte[16];
         Span<byte> bc5GreenChannel = stackalloc byte[16];
+        Span<byte> alphaPalette = stackalloc byte[8];
+        Span<(byte R, byte G, byte B, byte A)> dxtPalette =
+            stackalloc (byte R, byte G, byte B, byte A)[4];
 
         for (int blockY = 0; blockY < blocksHighBase; blockY++)
         {
@@ -475,7 +478,7 @@ public sealed class TextureConversionService
 
                 int colorOffset = sourceOffset + (format == "DXT1" ? 0 : 8);
                 ulong alphaBits = 0;
-                byte[] alphaPalette = new byte[8];
+                alphaPalette.Clear();
 
                 if (format is "DXT2" or "DXT3")
                 {
@@ -510,20 +513,19 @@ public sealed class TextureConversionService
                 ushort color1 = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(colorOffset + 2, 2));
                 uint colorIndices = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(colorOffset + 4, 4));
 
-                var palette = new (byte R, byte G, byte B, byte A)[4];
-                palette[0] = Decode565(color0, 255);
-                palette[1] = Decode565(color1, 255);
+                dxtPalette[0] = Decode565(color0, 255);
+                dxtPalette[1] = Decode565(color1, 255);
                 bool fourColorMode = format != "DXT1" || color0 > color1;
 
                 if (fourColorMode)
                 {
-                    palette[2] = InterpolateColor(palette[0], palette[1], 2, 1, 3);
-                    palette[3] = InterpolateColor(palette[0], palette[1], 1, 2, 3);
+                    dxtPalette[2] = InterpolateColor(dxtPalette[0], dxtPalette[1], 2, 1, 3);
+                    dxtPalette[3] = InterpolateColor(dxtPalette[0], dxtPalette[1], 1, 2, 3);
                 }
                 else
                 {
-                    palette[2] = InterpolateColor(palette[0], palette[1], 1, 1, 2);
-                    palette[3] = (0, 0, 0, 0);
+                    dxtPalette[2] = InterpolateColor(dxtPalette[0], dxtPalette[1], 1, 1, 2);
+                    dxtPalette[3] = (0, 0, 0, 0);
                 }
 
                 for (int pixelY = 0; pixelY < 4; pixelY++)
@@ -537,7 +539,7 @@ public sealed class TextureConversionService
 
                         int pixelIndex = pixelY * 4 + pixelX;
                         int colorIndex = (int)((colorIndices >> (pixelIndex * 2)) & 0x3);
-                        var color = palette[colorIndex];
+                        var color = dxtPalette[colorIndex];
                         byte alpha = color.A;
 
                         if (format is "DXT2" or "DXT3")
