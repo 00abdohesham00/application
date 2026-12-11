@@ -95,6 +95,24 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidIntegerSfo.AsSpan(22, 2), 0x0404);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidIntegerSfo.AsSpan(24, 4), 2);
     File.WriteAllBytes(invalidIntegerSfoPath, invalidIntegerSfo);
+    string duplicateKeySfoPath = Path.Combine(project, "duplicate-key.sfo");
+    byte[] duplicateKeySfo = new byte[68];
+    duplicateKeySfo[1] = (byte)'P'; duplicateKeySfo[2] = (byte)'S'; duplicateKeySfo[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(8, 4), 52);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(12, 4), 58);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(16, 4), 2);
+    for (int entryIndex = 0; entryIndex < 2; entryIndex++)
+    {
+        int entryOffset = 20 + entryIndex * 16;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(duplicateKeySfo.AsSpan(entryOffset, 2), 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 2, 2), 0x0204);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 4, 4), 5);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 8, 4), 5);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 12, 4), (uint)(entryIndex * 5));
+    }
+    "TITLE\\0"u8.CopyTo(duplicateKeySfo.AsSpan(52));
+    "Game\\0Test\\0"u8.CopyTo(duplicateKeySfo.AsSpan(58));
+    File.WriteAllBytes(duplicateKeySfoPath, duplicateKeySfo);
 
     string ddsPath = Path.Combine(project, "Textures", "valid-dxt1.dds");
     byte[] ddsFixture = new byte[136];
@@ -176,6 +194,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "invalid-integer.sfo" &&
             a.StructuralStatus == "Invalid" &&
             a.Notes.Any(n => n.Contains("32-bit integer data length", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects duplicate PARAM.SFO keys",
+        consoleReport.Assets.Any(a => a.Asset == "duplicate-key.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("duplicate key name", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer labels PS4 PKG by extension without claiming extraction",
         consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
             a.StructuralStatus == "Identified by extension only" &&
