@@ -50,7 +50,7 @@ public sealed class MeshTopologyAnalyzer
                     throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
 
                 int vertexIndex = vertexPositions.Count;
-                if (parts.Length >= 4 &&
+                if (parts.Length is 4 or 5 &&
                     parts.Skip(1).All(value => TryFinite(value, out _)) &&
                     TryFinite(parts[1], out double x) &&
                     TryFinite(parts[2], out double y) &&
@@ -83,8 +83,8 @@ public sealed class MeshTopologyAnalyzer
                     throw new InvalidDataException("OBJ exceeds the topology normal-analysis limit.");
 
                 int normalIndex = normalCount++;
-                if (parts.Length >= 4 &&
-                    parts.Skip(1).Take(3).All(value => TryFinite(value, out _)))
+                if (parts.Length == 4 &&
+                    parts.Skip(1).All(value => TryFinite(value, out _)))
                     validNormalIndices.Add(normalIndex);
             }
             else if (parts[0] == "f")
