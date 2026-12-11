@@ -84,7 +84,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest previously verified Windows CI checkpoint: WPF Release build succeeded and **394 regression checks passed, 0 failed** at code commit `5ae6e852` on `part-a-development`. The newer semantic dependency-graph increment is being verified separately; do not treat the 394-check result as verification of that later change. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The Windows GitHub Actions workflow builds the WPF application with the .NET 10 SDK and runs the regression harness against synthetic fixtures and `DemoAssets/PortingStudioDemoGame`. Latest verified Windows CI checkpoint: WPF Release build succeeded and **397 regression checks passed, 0 failed** at code commit `9937ed0a` on `part-a-development` ([run 48886977803](https://github.com/00abdohesham00/application/actions/runs/48886977803)). This includes semantic dependency-graph closure tests; it does not replace a local run against your own game assets. This is CI verification on a Windows runner; it does not replace a local run against your own game assets.
 
 ## Platform and security limitations
 
