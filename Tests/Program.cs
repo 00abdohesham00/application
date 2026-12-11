@@ -406,14 +406,14 @@ try
     File.WriteAllBytes(ddsPath, ddsFixture);
     var dxt1Conversion = await converter.ConvertBatchAsync([ddsPath],
         Path.Combine(temp, "DdsDxt1Decoded"), project, "PNG");
-    byte[] dxt1Pixel = new byte[4];
+    byte[] dxt1Pixel = new byte[64];
     if (dxt1Conversion[0].Success)
     {
         using var dxt1Stream = File.OpenRead(dxt1Conversion[0].Output);
         BitmapDecoder dxt1Decoder = BitmapDecoder.Create(dxt1Stream,
             BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var dxt1Frame = new FormatConvertedBitmap(dxt1Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        dxt1Frame.CopyPixels(dxt1Pixel, 4, 0);
+        dxt1Frame.CopyPixels(dxt1Pixel, 16, 0);
     }
     Check("Texture conversion decodes DXT1 DDS blocks",
         dxt1Conversion[0].Success && dxt1Pixel[3] == 255);
@@ -428,14 +428,14 @@ try
     File.WriteAllBytes(dxt3Path, dxt3Fixture);
     var dxt3Conversion = await converter.ConvertBatchAsync([dxt3Path],
         Path.Combine(temp, "DdsDxt3Decoded"), project, "PNG");
-    byte[] dxt3Pixel = new byte[4];
+    byte[] dxt3Pixel = new byte[64];
     if (dxt3Conversion[0].Success)
     {
         using var dxt3Stream = File.OpenRead(dxt3Conversion[0].Output);
         BitmapDecoder dxt3Decoder = BitmapDecoder.Create(dxt3Stream,
             BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var dxt3Frame = new FormatConvertedBitmap(dxt3Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        dxt3Frame.CopyPixels(dxt3Pixel, 4, 0);
+        dxt3Frame.CopyPixels(dxt3Pixel, 16, 0);
     }
     Check("Texture conversion decodes DXT3 color and explicit alpha blocks",
         dxt3Conversion[0].Success && dxt3Pixel[2] == 255 && dxt3Pixel[3] == 255);
@@ -450,14 +450,14 @@ try
     File.WriteAllBytes(dxt5Path, dxt5Fixture);
     var dxt5Conversion = await converter.ConvertBatchAsync([dxt5Path],
         Path.Combine(temp, "DdsDxt5Decoded"), project, "PNG");
-    byte[] dxt5Pixel = new byte[4];
+    byte[] dxt5Pixel = new byte[64];
     if (dxt5Conversion[0].Success)
     {
         using var dxt5Stream = File.OpenRead(dxt5Conversion[0].Output);
         BitmapDecoder dxt5Decoder = BitmapDecoder.Create(dxt5Stream,
             BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var dxt5Frame = new FormatConvertedBitmap(dxt5Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        dxt5Frame.CopyPixels(dxt5Pixel, 4, 0);
+        dxt5Frame.CopyPixels(dxt5Pixel, 16, 0);
     }
     Check("Texture conversion decodes DXT5 interpolated alpha blocks",
         dxt5Conversion[0].Success && dxt5Pixel[2] == 255 && dxt5Pixel[3] == 255);
@@ -469,14 +469,14 @@ try
     File.WriteAllBytes(dxt2Path, dxt2Fixture);
     var dxt2Conversion = await converter.ConvertBatchAsync([dxt2Path],
         Path.Combine(temp, "DdsDxt2Decoded"), project, "PNG");
-    byte[] dxt2Pixel = new byte[4];
+    byte[] dxt2Pixel = new byte[64];
     if (dxt2Conversion[0].Success)
     {
         using var dxt2Stream = File.OpenRead(dxt2Conversion[0].Output);
         BitmapDecoder dxt2Decoder = BitmapDecoder.Create(dxt2Stream,
             BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var dxt2Frame = new FormatConvertedBitmap(dxt2Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        dxt2Frame.CopyPixels(dxt2Pixel, 4, 0);
+        dxt2Frame.CopyPixels(dxt2Pixel, 16, 0);
     }
     Check("Texture conversion decodes premultiplied-alpha DXT2 DDS blocks",
         dxt2Conversion[0].Success && dxt2Pixel[2] >= 240 && dxt2Pixel[3] == 136);
@@ -489,28 +489,28 @@ try
     File.WriteAllBytes(dxt4Path, dxt4Fixture);
     var dxt4Conversion = await converter.ConvertBatchAsync([dxt4Path],
         Path.Combine(temp, "DdsDxt4Decoded"), project, "PNG");
-    byte[] dxt4Pixel = new byte[4];
+    byte[] dxt4Pixel = new byte[64];
     if (dxt4Conversion[0].Success)
     {
         using var dxt4Stream = File.OpenRead(dxt4Conversion[0].Output);
         BitmapDecoder dxt4Decoder = BitmapDecoder.Create(dxt4Stream,
             BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var dxt4Frame = new FormatConvertedBitmap(dxt4Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        dxt4Frame.CopyPixels(dxt4Pixel, 4, 0);
+        dxt4Frame.CopyPixels(dxt4Pixel, 16, 0);
     }
     Check("Texture conversion decodes premultiplied-alpha DXT4 DDS blocks",
         dxt4Conversion[0].Success && dxt4Pixel[2] >= 240 && dxt4Pixel[3] == 128);
     var bc5Conversion = await converter.ConvertBatchAsync(
         [Path.Combine(project, "Textures", "bc5-ati2.dds")],
         Path.Combine(temp, "DdsBc5Decoded"), project, "PNG");
-    byte[] bc5Pixel = new byte[4];
+    byte[] bc5Pixel = new byte[64];
     if (bc5Conversion[0].Success)
     {
         using var bc5Stream = File.OpenRead(bc5Conversion[0].Output);
         BitmapDecoder bc5Decoder = BitmapDecoder.Create(bc5Stream,
             BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var bc5Frame = new FormatConvertedBitmap(bc5Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        bc5Frame.CopyPixels(bc5Pixel, 4, 0);
+        bc5Frame.CopyPixels(bc5Pixel, 16, 0);
     }
     Check("Texture conversion decodes unsigned BC5/ATI2 two-channel blocks",
         bc5Conversion[0].Success && bc5Pixel[2] == 255 && bc5Pixel[1] == 128 && bc5Pixel[3] == 255);
@@ -518,14 +518,14 @@ try
     var bc5SignedConversion = await converter.ConvertBatchAsync(
         [Path.Combine(project, "Textures", "bc5-signed.dds")],
         Path.Combine(temp, "DdsBc5SignedDecoded"), project, "PNG");
-    byte[] bc5SignedPixel = new byte[4];
+    byte[] bc5SignedPixel = new byte[64];
     if (bc5SignedConversion[0].Success)
     {
         using var bc5SignedStream = File.OpenRead(bc5SignedConversion[0].Output);
         BitmapDecoder bc5SignedDecoder = BitmapDecoder.Create(bc5SignedStream,
             BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var bc5SignedFrame = new FormatConvertedBitmap(bc5SignedDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
-        bc5SignedFrame.CopyPixels(bc5SignedPixel, 4, 0);
+        bc5SignedFrame.CopyPixels(bc5SignedPixel, 16, 0);
     }
     Check("Texture conversion decodes signed BC5S channel endpoints",
         bc5SignedConversion[0].Success && bc5SignedPixel[2] == 255 &&
