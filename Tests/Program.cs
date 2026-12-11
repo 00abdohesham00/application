@@ -458,6 +458,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         crossedPrep.Warnings.Any(w => w.Contains("polygon was skipped", StringComparison.OrdinalIgnoreCase)) &&
         File.ReadAllText(crossedPrep.Output).Contains("skipped unsafe polygon"));
 
+    string degeneratePolygonObj = Path.Combine(project, "Models", "degenerate-polygon.obj");
+    File.WriteAllText(degeneratePolygonObj,
+        "o Degenerate\nv 0 0 0\nv 1 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 4\n");
+    ObjPreparationResult degeneratePolygonPrep = await new ObjPreparationService().PrepareAsync(
+        degeneratePolygonObj, project, Path.Combine(temp, "PreparedDegeneratePolygon"));
+    Check("OBJ polygon with a zero-length edge is skipped safely",
+        degeneratePolygonPrep.Success && degeneratePolygonPrep.InvalidFaces == 1 &&
+        degeneratePolygonPrep.TrianglesWritten == 0 &&
+        File.ReadAllText(degeneratePolygonPrep.Output).Contains("skipped unsafe polygon"));
+
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
     PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
     Check("Prepared package builder triangulates selected OBJ", builtPackage.ModelsPrepared == 1 && builtPackage.TrianglesWritten == 2 && File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.obj")));
