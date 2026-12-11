@@ -50,6 +50,20 @@ References:
 
 Implementation boundary: current DDS work includes bounded CPU top-mip decoding for conventional linear DXGI RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 UNORM/SNORM single-surface 2D textures, plus metadata inspection and payload-size estimation for additional recognized formats. It is not a Xenos unswizzler/reswizzler, mip-tail builder, tiled-layout decoder, or native Xbox texture writer. Before adding those stages, define a typed resource descriptor for format, element/block size, dimensions, pitch, tile mode, endian mode, array/depth, mip levels and packed-mip state; reject unknown combinations rather than guessing.
 
+### Implemented Xenos 2D tiling and endian primitives (11 December 2026)
+
+The project now has a bounded 2D Xenos block-address calculator and untile-to-linear operation. The address calculation follows the independently documented Xenia Tiled2D model: 32x32 macro tiles, bank/pipe interleave, and a block-size-dependent address period. The required period is 128x128 blocks for 1-byte elements, 64x64 for 2-byte elements, and 32x32 for 4-byte-or-larger elements. The untile routine requires a padded source pitch/height, checks the source extent and caps input/output at 512 MiB.
+
+A separate endian helper implements the four Xenos byte-lane modes: NONE, 8-in-16, 8-in-32 and 16-in-32. The mode must come from a validated texture descriptor; the helper does not infer it. Regression tests check address uniqueness/bounds across all five supported block sizes, a multi-tile surface, a synthetic untile round-trip, truncated input, invalid pitch, and exact endian byte patterns.
+
+This is deliberately a **primitive, not a finished texture pipeline**. It does not parse a PS4 texture container, derive a Xenos resource descriptor, support 3D/cube/array textures, packed mip tails, decode/encode BC data in target layout, or emit native GPU resources. Xenia's notes also warn that pitch/height alignment and actual guest allocation sizes can differ, so the simple padded-surface requirement here must not be generalized to every console texture allocation.
+
+Additional references:
+- Xenia-canary texture_address.h (Tiled2D address equation, bank/pipe interleave, macro-tile periods): https://github.com/xenia-canary/xenia-canary/blob/canary_experimental/src/xenia/gpu/texture_address.h
+- Xenia xenos.h (format/endian fields and format-dependent texture address granularity): https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/xenos.h
+- Xenia texture-layout notes (pitch, 32x32 alignment, packed mips, linear row alignment and endian behavior): https://github.com/PaulCombal/mw2-recompiled/blob/master/docs/textures.md
+- Xbox 360 endian-mode reference table: https://github.com/jrobiche/xbox360-aurora-developer-documentation/blob/main/docs/aurora-0.7b.2r1655-assets/README.md
+
 ## A — Model and geometry research
 
 The current geometry-quality stage accepts OBJ position/face data and performs structural checks. OBJ is an intermediate format, not evidence that the proprietary PS4 game model container has been decoded. The next major model milestones remain vertex attributes, index buffers, coordinate conventions, skeleton/skin weights, animation tracks, material bindings, LODs and collision data.
