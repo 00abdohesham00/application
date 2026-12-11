@@ -612,6 +612,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !rangeMaterialJson.TryGetProperty("OpticalDensity", out _) &&
         !rangeMaterialJson.TryGetProperty("IlluminationModel", out _));
 
+    string roughnessMap = Path.Combine(project, "Models", "roughness.ppm");
+    string metallicMap = Path.Combine(project, "Models", "metallic.ppm");
+    File.WriteAllText(roughnessMap, "texture fixture");
+    File.WriteAllText(metallicMap, "texture fixture");
+    string pbrMtl = Path.Combine(project, "Models", "pbr.mtl");
+    File.WriteAllText(pbrMtl,
+        "newmtl Pbr\\nPr 0.35\\nPm 0.8\\nmap_Pr roughness.ppm\\nmap_Pm metallic.ppm\\n" +
+        "newmtl PbrOutOfRange\\nPr 1.2\\nPm -0.5\\n");
+    string pbrJson = Path.Combine(temp, "MaterialExport", "pbr.material.json");
+    MaterialConversionResult pbrResult = new MtlMaterialConversionService().Convert(pbrMtl, pbrJson);
+    using JsonDocument pbrDocument = JsonDocument.Parse(File.ReadAllText(pbrJson));
+    JsonElement pbrMaterials = pbrDocument.RootElement.GetProperty("Materials");
+    JsonElement pbrMaterial = pbrMaterials[0];
+    JsonElement pbrOutOfRange = pbrMaterials[1];
+    Check("MTL conversion preserves PBR roughness and metallic properties",
+        pbrResult.Materials == 2 && pbrResult.TextureReferences == 2 &&
+        Math.Abs(pbrMaterial.GetProperty("Roughness").GetDouble() - 0.35) < 0.0001 &&
+        Math.Abs(pbrMaterial.GetProperty("Metallic").GetDouble() - 0.8) < 0.0001 &&
+        pbrMaterial.GetProperty("Textures").GetArrayLength() == 2);
+    Check("MTL conversion clamps out-of-range PBR values with warnings",
+        pbrResult.Warnings.Count(w => w.Contains("outside [0, 1]", StringComparison.OrdinalIgnoreCase)) == 2 &&
+        pbrOutOfRange.GetProperty("Roughness").GetDouble() == 1 &&
+        pbrOutOfRange.GetProperty("Metallic").GetDouble() == 0);
+
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
     File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
