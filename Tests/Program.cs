@@ -131,6 +131,14 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(84, 4), 0x31545844);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(108, 4), 0x1000);
     File.WriteAllBytes(ddsPath, ddsFixture);
+    byte[] cubemapDdsFixture = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cubemapDdsFixture.AsSpan(112, 4), 0x00000200);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "cubemap.dds"), cubemapDdsFixture);
+    byte[] volumeDdsFixture = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(8, 4), 0x00801007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(24, 4), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(112, 4), 0x00200000);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "volume.dds"), volumeDdsFixture);
     string truncatedDdsPath = Path.Combine(project, "Textures", "truncated.dds");
     File.WriteAllBytes(truncatedDdsPath, ddsFixture[..130]);
     byte[] mipDdsFixture = new byte[152];
@@ -165,6 +173,13 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("payload is truncated", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer explicitly rejects unsupported DDS cubemaps and volume textures",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/cubemap.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("cubemaps and volume textures", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Assets.Any(a => a.Asset == "Textures/volume.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("cubemaps and volume textures", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer validates DDS mip-chain payload and capability flags",
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-mip-chain.dds" &&
             a.StructuralStatus == "Header inspected" &&
