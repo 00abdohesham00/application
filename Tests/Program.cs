@@ -743,6 +743,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrOutOfRange.GetProperty("Roughness").GetDouble() == 1 &&
         pbrOutOfRange.GetProperty("Metallic").GetDouble() == 0);
 
+    string outsideTexture = Path.Combine(project, "outside-secret.ppm");
+    File.WriteAllText(outsideTexture, "must not be resolved from MTL");
+    string unsafeMtl = Path.Combine(project, "Models", "unsafe-paths.mtl");
+    File.WriteAllText(unsafeMtl,
+        "newmtl Unsafe\\nmap_Kd ../outside-secret.ppm\\nmap_Ks " +
+        outsideTexture.Replace("\\", "\\\\") + "\\n");
+    string unsafeManifest = Path.Combine(temp, "MaterialExport", "unsafe-paths.material.json");
+    MaterialConversionResult unsafeResult = new MtlMaterialConversionService().Convert(unsafeMtl, unsafeManifest);
+    using JsonDocument unsafeDocument = JsonDocument.Parse(File.ReadAllText(unsafeManifest));
+    JsonElement unsafeTextures = unsafeDocument.RootElement.GetProperty("Materials")[0].GetProperty("Textures");
+    Check("MTL conversion refuses parent-directory texture traversal",
+        unsafeResult.Warnings.Any(w => w.Contains("outside the MTL directory", StringComparison.OrdinalIgnoreCase)) &&
+        !unsafeTextures[0].GetProperty("Exists").GetBoolean() &&
+        unsafeTextures[0].GetProperty("ResolvedPath").ValueKind == JsonValueKind.Null);
+    Check("MTL conversion refuses absolute external texture paths",
+        unsafeTextures[1].GetProperty("ResolvedPath").ValueKind == JsonValueKind.Null &&
+        unsafeResult.Warnings.Count(w => w.Contains("outside the MTL directory", StringComparison.OrdinalIgnoreCase)) == 2);
+
     string pbrObj = Path.Combine(project, "Models", "pbr.obj");
     File.WriteAllText(pbrObj,
         "mtllib pbr.mtl\nusemtl Pbr\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
