@@ -11,9 +11,9 @@ This roadmap restores the original seven workstreams so development can proceed 
 | C — Materials and shaders | Material property mapping, shader feature inventory, target shader strategy | MTL → engine-neutral JSON preserves common legacy and PBR properties/maps; package preparation converts each discovered MTL, runs shader-feature analysis, writes a JSON report, and includes material findings in the package warning log | Add target-specific material translation tests and reference-render comparisons; native shader compilation remains dependent on legitimate SDK/toolchain and source shader semantics |
 | D — PS4 game analysis | Local game-folder inventory, title/profile identification, archive and asset inspection | TT Games profile references, bounded extension inventory, DAT/HDR metadata inspection, CC4 record-layout handling for 12/16-byte variants, payload-bound checks | Validate the community-derived record fields against authorized samples from the exact game/build; only then consider safe index reconstruction/extraction |
 | E — Xbox 360 adaptation | Hardware-oriented limits, memory/format planning, platform profile, runtime adaptation | Conservative configurable planning profile and structural compatibility report; limitations explicitly stated | Use the new transparent mesh/texture memory estimator as an early planning gate; replace heuristics with verified title/runtime constraints and define resource conversion contracts for Xenos/runtime |
-| F — Xbox 360 output | Package assembly, build orchestration, executable/runtime integration | Dependency-closed prepared asset packages, SHA-256 manifest, validation reports and engine-neutral PSMB outputs | Build a separate homebrew/runtime packaging target; XEX generation requires legitimate SDK/toolchain and a defined runtime, not just assets |
+| F — Xbox 360 output | Package assembly, build orchestration, executable/runtime integration | Dependency-closed prepared asset packages, semantic OBJ→MTL→texture dependency graph, SHA-256 manifest, validation reports and engine-neutral PSMB outputs | Build a separate homebrew/runtime packaging target; XEX generation requires legitimate SDK/toolchain and a defined runtime, not just assets |
 | G — automated testing | Unit/regression tests, malformed-input tests, pipeline checks, target validation | Windows .NET 10 CI builds WPF app and runs custom regression harness; synthetic fixtures cover core mesh/material/package and TT scanner behavior | Expand golden-file tests for real authorized assets, fuzz malformed binary readers, then test emulator/hardware where lawful tooling is available |
-| H — interface and workflow | WPF navigation, previews, conversion actions, progress, reports and usability | Existing asset browser, mesh/material/texture workspaces, package-preparation workflow, validation summaries and report output; latest package workflow reports material-analysis findings | Run a local visual walkthrough with real authorized sample assets; improve per-stage progress/cancellation and surface detailed findings without modal-only workflows |
+| H — interface and workflow | WPF navigation, previews, conversion actions, progress, reports and usability | Existing asset browser, mesh/material/texture workspaces, package-preparation workflow, semantic dependency graph, validation summaries and report output; latest package workflow reports material-analysis findings | Run a local visual walkthrough with real authorized sample assets; improve per-stage progress/cancellation and surface detailed findings without modal-only workflows |
 
 ## Latest increment
 
@@ -504,3 +504,14 @@ These are implementation estimates, not measured percentages of a playable port.
 - Material manifest export now writes UTF-8 JSON to a unique same-directory temporary file, flushes it, and moves it into place without overwriting an existing destination. Failed writes clean up their temporary file where possible.
 - The output directory path is checked for reparse points before it is created or used, preventing manifest writes through symlinked parent directories.
 - Added conditional symlink-output regression coverage alongside DAT/SFO/PKG path checks. Windows CI verification is pending.
+
+
+## Semantic prepared-package dependency graph — 12 December 2026
+
+- Added a read-only MTL inspection API that parses material properties and resolves texture references without writing a material manifest.
+- Added `PreparedPackageDependencyGraphService`, which inventories the prepared package and records OBJ `mtllib` → MTL and MTL texture-property → texture edges.
+- The graph records unresolved references, rejects absolute/traversal paths and reparse points, and is bounded by package file/byte, OBJ line/reference, warning and graph-edge limits.
+- Integrated `dependency-graph.json` into the main prepared-package workflow before final manifest creation, so the graph itself is covered by the package SHA-256 manifest.
+- Added regression coverage for complete two-model/shared-dependency closure, missing MTL references, escaping paths and read-only MTL inspection.
+- Current increment CI status: pending; no new pass count is claimed yet.
+- Remaining package gate: integrate repaired OBJ outputs into the dependency-closed package without changing source files or breaking relative MTL/texture references.
