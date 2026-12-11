@@ -1562,11 +1562,12 @@ public sealed class CompatibilityAnalyzer
         if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
             (long)width * height > 25_000_000)
             throw new InvalidDataException("TGA dimensions exceed the supported safety limits.");
-        if ((imageType == 2 && bitsPerPixel is not (24 or 32)) ||
+        if ((imageType == 2 && bitsPerPixel is not (16 or 24 or 32)) ||
             (imageType == 3 && bitsPerPixel != 8))
-            throw new NotSupportedException("TGA true-color must be 24/32-bit and grayscale must be 8-bit.");
+            throw new NotSupportedException("TGA true-color must be 16/24/32-bit and grayscale must be 8-bit.");
         if ((header[17] & 0xC0) != 0 ||
             (imageType == 3 && alphaBits != 0) ||
+            (imageType == 2 && bitsPerPixel == 16 && alphaBits is not (0 or 1)) ||
             (imageType == 2 && bitsPerPixel == 24 && alphaBits != 0) ||
             (imageType == 2 && bitsPerPixel == 32 && alphaBits is not (0 or 8)))
             throw new InvalidDataException("TGA descriptor interleave or alpha-bit metadata is unsupported or inconsistent.");
