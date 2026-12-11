@@ -112,7 +112,7 @@ public sealed class MtlMaterialConversionService
                         bool exists = resolved != null && File.Exists(resolved);
                         current.Textures.Add(new(key, texture, exists, exists ? resolved : null));
                         if (resolved == null)
-                            warnings.Add($"Material '{current.Name}' references texture '{texture}' outside the MTL directory or with an invalid path; it was not resolved.");
+                            warnings.Add($"Material '{current.Name}' references texture '{texture}' outside the project asset root or with an invalid path; it was not resolved.");
                         else if (!exists)
                             warnings.Add($"Material '{current.Name}' references missing texture '{texture}'.");
                     }
