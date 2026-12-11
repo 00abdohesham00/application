@@ -60,6 +60,10 @@ try
     "TITLE\0"u8.CopyTo(sfoFixture.AsSpan(36));
     "Game\0"u8.CopyTo(sfoFixture.AsSpan(42));
     File.WriteAllBytes(sfoPath, sfoFixture);
+    string invalidUtf8SfoPath = Path.Combine(project, "invalid-utf8.sfo");
+    byte[] invalidUtf8Sfo = (byte[])sfoFixture.Clone();
+    invalidUtf8Sfo[42] = 0xFF;
+    File.WriteAllBytes(invalidUtf8SfoPath, invalidUtf8Sfo);
     string pkgPath = Path.Combine(project, "game.pkg");
     File.WriteAllText(pkgPath, "not a real package");
     File.WriteAllText(Path.Combine(project, "game.psarc"), "container candidate");
@@ -178,6 +182,9 @@ try
             a.AssetType == "PARAM.SFO metadata" && a.Notes.Any(n => n == "TITLE: Game")));
     Check("Compatibility analyzer marks malformed SFO metadata invalid",
         consoleReport.Assets.Any(a => a.Asset == "broken.sfo" && a.StructuralStatus == "Invalid"));
+    Check("Compatibility analyzer rejects malformed UTF-8 in PARAM.SFO string fields",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-utf8.sfo" &&
+            a.StructuralStatus == "Invalid"));
     Check("Compatibility analyzer rejects SFO index-table offsets outside the file",
         consoleReport.Assets.Any(a => a.Asset == "bad-offsets.sfo" &&
             a.StructuralStatus == "Invalid" &&
