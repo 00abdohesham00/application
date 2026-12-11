@@ -4,7 +4,8 @@ using System.Text.Json;
 namespace PortingStudio.Services;
 
 public sealed record PreparedPackageFile(string RelativePath, long SizeBytes, string Sha256, string Extension);
-public sealed record PreparedPackageManifest(string Schema, string PackageName, DateTimeOffset CreatedUtc, string SourceProject, string ValidationProfile, string PackageStatus, long TotalBytes, int FileCount, IReadOnlyList<PreparedPackageFile> Files, IReadOnlyList<string> Limitations);\npublic sealed record PreparedPackageVerificationResult(bool IsValid, int VerifiedFiles, int MissingFiles, int UnexpectedFiles, int ModifiedFiles, IReadOnlyList<string> Issues);
+public sealed record PreparedPackageManifest(string Schema, string PackageName, DateTimeOffset CreatedUtc, string SourceProject, string ValidationProfile, string PackageStatus, long TotalBytes, int FileCount, IReadOnlyList<PreparedPackageFile> Files, IReadOnlyList<string> Limitations);
+public sealed record PreparedPackageVerificationResult(bool IsValid, int VerifiedFiles, int MissingFiles, int UnexpectedFiles, int ModifiedFiles, IReadOnlyList<string> Issues);
 
 /// <summary>Creates a reproducible inventory/checksum manifest for a prepared asset folder; it does not create an executable console build.</summary>
 public sealed class PreparedPackageManifestService
@@ -115,7 +116,8 @@ public sealed class PreparedPackageManifestService
         bool valid = issues.Count == 0 && verified == data.FileCount;
         return new PreparedPackageVerificationResult(valid, verified, missing, unexpected, modified, issues);
     }
-\n    private static bool PathsOverlap(string a, string b)
+
+    private static bool PathsOverlap(string a, string b)
     {
         static string Normalize(string value) => Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string x = Normalize(a), y = Normalize(b);
