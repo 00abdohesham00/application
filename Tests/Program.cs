@@ -403,6 +403,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !invalidDescriptorResult[0].Success &&
         invalidDescriptorResult[0].Message.Contains("alpha-bit metadata", StringComparison.OrdinalIgnoreCase));
 
+    ScanReport tgaScan = await scanner.AnalyzeAsync(project);
+    CompatibilityReport tgaReport = new CompatibilityAnalyzer().Analyze(tgaScan, CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analyzer inspects supported TGA dimensions and payload bounds",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/alpha-origin.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1));
+    Check("Compatibility analyzer flags unsupported or malformed TGA variants",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/rle.tga" &&
+            a.StructuralStatus == "Invalid or unsupported") &&
+        tgaReport.Assets.Any(a => a.Asset == "Textures/invalid-descriptor.tga" &&
+            a.StructuralStatus == "Invalid or unsupported"));
+
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     File.WriteAllBytes(unsupportedDds, [0x44, 0x44, 0x53, 0x20]);
     var unsupportedDdsResult = await converter.ConvertBatchAsync([unsupportedDds], Path.Combine(temp, "UnsupportedDds"), project, "PNG");
