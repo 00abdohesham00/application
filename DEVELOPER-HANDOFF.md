@@ -102,3 +102,5 @@ B follow-up: a 24-bit bottom-right-origin TGA fixture now checks the decoded pix
 Latest verification: Windows .NET 10 CI passed application and regression-runner Release builds with 0 warnings and 0 errors, then reported 107 passed / 0 failed. The source has 111 Check call sites; 107 were exercised by this run's configured path. The portable asset-path fix resolved the previous TGA report lookup failures.
 
 A follow-up: the concave OBJ regression now runs in both original and reversed face order and verifies that each emitted triangle preserves the corresponding winding direction. Source assertion count is 112; the next Windows CI run is pending.
+
+D follow-up: PARAM.SFO validation now has a regression fixture for a string entry whose data length exceeds its allocated block. The source contains 113 assertions; the next Windows CI run must verify it.
