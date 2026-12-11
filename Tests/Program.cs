@@ -654,6 +654,16 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
             a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
             a.BitsPerPixel == 4 && a.Notes.Any(n => n.Contains("DXT1") && n.Contains("payload bytes: 8"))));
+
+    Check("Compatibility analyzer identifies Xbox DDS extension metadata without claiming to untile it",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/xbox-tiled.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("Xbox-specific DDS extension detected") &&
+                n.Contains("tile mode") && n.Contains("Xenos"))));
+    Check("Compatibility analyzer reports truncated Xbox DDS extension headers",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/truncated-xbox-header.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("Xbox DDS extension header is truncated"))));
     Check("Compatibility analyzer recognizes DXT2 and DXT4 premultiplied-alpha formats",
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt2.dds" &&
             a.StructuralStatus == "Header inspected" &&
