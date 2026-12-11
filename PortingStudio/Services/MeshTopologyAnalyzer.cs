@@ -26,6 +26,7 @@ public sealed class MeshTopologyAnalyzer
         int invalidFaceCount = 0;
         int invalidPolygonCount = 0;
         var triangles = new List<(int A, int B, int C)>();
+        var referencedVertices = new HashSet<int>();
 
         foreach (string rawLine in File.ReadLines(fullPath))
         {
@@ -103,6 +104,9 @@ public sealed class MeshTopologyAnalyzer
                     continue;
                 }
 
+                foreach (int index in indices)
+                    referencedVertices.Add(index);
+
                 List<(int A, int B, int C)> faceTriangles;
                 if (indices.Length == 3)
                 {
@@ -159,7 +163,7 @@ public sealed class MeshTopologyAnalyzer
         int nonManifoldEdges = edgeUse.Count(e => e.Value > 2);
         int inconsistentWindingEdges = edgeUse.Count(e =>
             e.Value == 2 && Math.Abs(edgeDirectionBalance.GetValueOrDefault(e.Key)) == 2);
-        int isolatedVertices = validVertexIndices.Count - usedVertices.Count;
+        int isolatedVertices = validVertexIndices.Count - referencedVertices.Count;
         int degenerateTriangleCount = triangles.Count(t =>
             IsDegenerateTriangle(t.A, t.B, t.C));
 
