@@ -778,6 +778,19 @@ try
         degeneratePreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
         degeneratePreview.Warnings.Any(warning => warning.Contains("Skipped 1 zero-area triangle", StringComparison.OrdinalIgnoreCase)));
 
+    string oversizedPreviewObj = Path.Combine(project, "Models", "oversized-preview.obj");
+    File.WriteAllText(oversizedPreviewObj,
+        "v 0 0 0\\n" + new string('x', 1_000_001) + "\\nf 1 1 1\\n");
+    bool oversizedPreviewRejected = false;
+    try { new ObjMeshLoader().Load(oversizedPreviewObj); }
+    catch (InvalidDataException ex)
+    {
+        oversizedPreviewRejected =
+            ex.Message.Contains("preview limit", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("OBJ preview rejects oversized lines before tokenization",
+        oversizedPreviewRejected);
+
     string qualityObj = Path.Combine(project, "Models", "quality.obj");
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
