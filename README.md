@@ -82,3 +82,6 @@ The scanner recognizes common PS4-related container extensions such as PKG, PSAR
 
 
 MTL conversion also preserves common PBR extension values (`Pr` roughness and `Pm` metallic) and their `map_Pr` / `map_Pm` texture references in the engine-neutral manifest, with [0, 1] clamp warnings. These fields are not translated into console shader bytecode.
+
+
+Directory scan results now normalize relative asset paths to forward slashes on every operating system, so report references and compatibility checks remain stable between Windows and Unix-like hosts.
