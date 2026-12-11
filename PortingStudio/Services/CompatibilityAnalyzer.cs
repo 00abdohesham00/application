@@ -109,7 +109,7 @@ public sealed class CompatibilityAnalyzer
             "Texture memory is an uncompressed RGBA estimate; actual allocation depends on format, tiling, alignment, mip policy and runtime use.");
 
         report.Limitations.Add(
-            "OBJ planar concave polygons use ear clipping; self-intersecting polygons are skipped, while unsupported non-planar or degenerate polygons may use a warned fan fallback that requires visual review.");
+            "OBJ planar concave polygons use ear clipping; self-intersecting, non-planar and degenerate polygons are skipped rather than emitted through an unsafe fan-triangulation fallback.");
 
         report.ChecksNotPerformed.AddRange(
         [
