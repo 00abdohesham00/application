@@ -193,6 +193,24 @@ public sealed class MeshQualityAnalyzer
                     out _))
             {
                 invalidFaces++;
+
+                // A three-corner face is already a triangle, even when it is
+                // degenerate. Keep it in the degeneracy metric instead of
+                // silently dropping the defect from the report.
+                if (face.Length == 3)
+                {
+                    triangles++;
+                    Vector3 a = vertices[face[0]]!.Value;
+                    Vector3 b = vertices[face[1]]!.Value;
+                    Vector3 c = vertices[face[2]]!.Value;
+                    float areaSquared = Vector3.Cross(b - a, c - a).LengthSquared();
+                    if (!float.IsFinite(areaSquared) ||
+                        areaSquared <= DegenerateAreaSquaredThreshold)
+                    {
+                        degenerateTriangles++;
+                    }
+                }
+
                 continue;
             }
 
