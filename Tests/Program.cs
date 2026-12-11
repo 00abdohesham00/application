@@ -1886,6 +1886,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             warning.Contains("1 valid payload ranges overlap", StringComparison.OrdinalIgnoreCase) &&
             warning.Contains("1 partial overlaps", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] aliasedCc4Header = new byte[92];
+    overlappingCc4Header.AsSpan(0, 44).CopyTo(aliasedCc4Header);
+    BinaryPrimitives.WriteUInt32BigEndian(aliasedCc4Header.AsSpan(0, 4), (uint)aliasedCc4Header.Length);
+    BinaryPrimitives.WriteUInt32BigEndian(aliasedCc4Header.AsSpan(40, 4), 3);
+    // A containing range precedes two identical nested ranges. The analyzer
+    // must still recognize the latter pair as an exact alias.
+    BinaryPrimitives.WriteUInt32BigEndian(aliasedCc4Header.AsSpan(44, 4), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(aliasedCc4Header.AsSpan(48, 4), 70);
+    BinaryPrimitives.WriteUInt32BigEndian(aliasedCc4Header.AsSpan(52, 4), 70);
+    aliasedCc4Header[59] = 90;
+    for (int record = 1; record <= 2; record++)
+    {
+        int offset = 44 + record * 16;
+        BinaryPrimitives.WriteUInt32BigEndian(aliasedCc4Header.AsSpan(offset + 4, 4), 20);
+        BinaryPrimitives.WriteUInt32BigEndian(aliasedCc4Header.AsSpan(offset + 8, 4), 20);
+        aliasedCc4Header[offset + 15] = 100;
+    }
+    string aliasedDatPath = Path.Combine(ttGameFixture, "ALIASED.DAT");
+    string aliasedHdrPath = Path.Combine(ttGameFixture, "ALIASED.HDR");
+    File.WriteAllBytes(aliasedDatPath, new byte[256]);
+    File.WriteAllBytes(aliasedHdrPath, aliasedCc4Header);
+    TtGamesDatHeaderReport aliasedCc4Report = new TtGamesDatHeaderInspector().Inspect(
+        aliasedDatPath, aliasedHdrPath);
+    Check("TT Games DAT inspector distinguishes exact aliases nested inside a larger payload range",
+        aliasedCc4Report.Warnings.Any(warning =>
+            warning.Contains("2 valid payload ranges overlap", StringComparison.OrdinalIgnoreCase) &&
+            warning.Contains("1 exact aliases", StringComparison.OrdinalIgnoreCase) &&
+            warning.Contains("1 partial overlaps", StringComparison.OrdinalIgnoreCase)));
+
     File.WriteAllBytes(Path.Combine(ttGameFixture, "PATH-GUARD.SFO"), new byte[20]);
     File.WriteAllBytes(Path.Combine(ttGameFixture, "PATH-GUARD.PKG"), new byte[0x5A0]);
     bool datParentSymlinkSupported = false;
