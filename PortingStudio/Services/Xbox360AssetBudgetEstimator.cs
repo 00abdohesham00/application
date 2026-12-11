@@ -47,6 +47,14 @@ public sealed class Xbox360AssetBudgetEstimator
                 throw new InvalidDataException($"Texture '{texture.Name}' has invalid dimensions.");
             if (texture.MipCount < 1 || texture.MipCount > 32)
                 throw new InvalidDataException($"Texture '{texture.Name}' has an invalid mip count.");
+            int maximumMipCount = 1;
+            for (int mipDimension = Math.Max(texture.Width, texture.Height);
+                 mipDimension > 1;
+                 mipDimension >>= 1)
+                maximumMipCount++;
+            if (texture.MipCount > maximumMipCount)
+                throw new InvalidDataException(
+                    $"Texture '{texture.Name}' requests {texture.MipCount} mip levels, but {texture.Width}x{texture.Height} can contain at most {maximumMipCount}.");
             if (texture.Width > profile.RecommendedMaxTextureDimension || texture.Height > profile.RecommendedMaxTextureDimension)
                 warnings.Add($"Texture '{texture.Name}' ({texture.Width}x{texture.Height}) exceeds the profile planning dimension ({profile.RecommendedMaxTextureDimension}).");
 
