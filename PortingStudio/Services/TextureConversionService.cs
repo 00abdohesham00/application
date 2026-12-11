@@ -589,7 +589,7 @@ public sealed class TextureConversionService
                 endpoint1 = Math.Max(-127, endpoint1);
             }
 
-            int[] palette = new int[8];
+            Span<int> palette = stackalloc int[8];
             palette[0] = endpoint0;
             palette[1] = endpoint1;
             if (endpoint0 > endpoint1)
