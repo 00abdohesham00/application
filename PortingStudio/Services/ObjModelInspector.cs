@@ -199,6 +199,7 @@ public sealed class ObjModelInspector
                 "vertex");
 
             if (parts.Length < 4 ||
+                parts.Skip(1).Any(value => !Number(value, out _)) ||
                 !Number(parts[1], out double x) ||
                 !Number(parts[2], out double y) ||
                 !Number(parts[3], out double z))
@@ -263,7 +264,7 @@ public sealed class ObjModelInspector
                 normalDeclarations,
                 "normal");
 
-            if (parts.Length < 4 ||
+            if (parts.Length != 4 ||
                 !Number(parts[1], out _) ||
                 !Number(parts[2], out _) ||
                 !Number(parts[3], out _))
