@@ -102,13 +102,13 @@ try
     Check("OBJ import generates one normalized tangent frame per render vertex",
         tangentPart.Tangents is { Count: > 0 } &&
         tangentPart.Tangents.Count == tangentPart.Mesh.Positions.Count &&
-        tangentPart.Tangents.All((tangent, index) =>
-            double.IsFinite(tangent.Direction.X) &&
-            double.IsFinite(tangent.Direction.Y) &&
-            double.IsFinite(tangent.Direction.Z) &&
-            Math.Abs(tangent.Direction.Length - 1.0) < 0.000001 &&
-            Math.Abs(Vector3D.DotProduct(tangent.Direction, tangentPart.Mesh.Normals[index])) < 0.000001 &&
-            tangent.Handedness is -1.0 or 1.0));
+        tangentPart.Tangents.Select((tangent, index) => (tangent, index)).All(pair =>
+            double.IsFinite(pair.tangent.Direction.X) &&
+            double.IsFinite(pair.tangent.Direction.Y) &&
+            double.IsFinite(pair.tangent.Direction.Z) &&
+            Math.Abs(pair.tangent.Direction.Length - 1.0) < 0.000001 &&
+            Math.Abs(Vector3D.DotProduct(pair.tangent.Direction, tangentPart.Mesh.Normals[pair.index])) < 0.000001 &&
+            pair.tangent.Handedness is -1.0 or 1.0));
     Check("Object/group/material declarations", geometry.ObjectDeclarationCount == 1 && geometry.GroupDeclarationCount == 1 && geometry.MaterialAssignmentCount == 1);
 
     string concaveObj = Path.Combine(project, "Models", "concave.obj");
