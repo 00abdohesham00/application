@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PortingStudio.Services;
 
 public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath, string? MapOptions = null);
-public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double? OpticalDensity, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? Roughness = null, double? Metallic = null, double[]? TransmissionFilter = null, double? Sharpness = null, bool HaloOpacity = false);
+public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double? OpticalDensity, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? Roughness = null, double? Metallic = null, double[]? TransmissionFilter = null, double? Sharpness = null, bool HaloOpacity = false, IReadOnlyList<string>? UnsupportedPropertyLines = null);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings);
 
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
@@ -67,7 +67,12 @@ public sealed class MtlMaterialConversionService
                 current = new MutableMaterial { Name = materialName }; materials.Add(current); continue;
             }
             if (current == null) { warnings.Add($"Property '{key}' occurs before the first newmtl declaration."); continue; }
-            if (!Known.Contains(key)) { current.Unsupported.Add(key); continue; }
+            if (!Known.Contains(key))
+            {
+                current.Unsupported.Add(key);
+                current.UnsupportedLines.Add(line);
+                continue;
+            }
 
             string normalizedKey = key.ToLowerInvariant();
             if (normalizedKey is "ka" or "kd" or "ks" or "ke" or "tf" or "ns" or "ni" or "d" or "tr" or "illum" or "pr" or "pm" or "sharpness")
@@ -200,7 +205,7 @@ public sealed class MtlMaterialConversionService
                     break;
             }
         }
-        var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.OpticalDensity,m.Illumination,m.Textures,m.Unsupported,m.Roughness,m.Metallic,m.TransmissionFilter,m.Sharpness,m.HaloOpacity)).ToList();
+        var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.OpticalDensity,m.Illumination,m.Textures,m.Unsupported,m.Roughness,m.Metallic,m.TransmissionFilter,m.Sharpness,m.HaloOpacity,m.UnsupportedLines)).ToList();
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         if (HasReparsePointInPath(output))
             throw new IOException("Material manifest output path contains a symbolic link or reparse point.");
@@ -464,7 +469,7 @@ public sealed class MtlMaterialConversionService
         return false;
     }
 
-    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic,Sharpness; public double[]? TransmissionFilter; public bool HaloOpacity; public int? Illumination; public HashSet<string> SeenProperties=new(StringComparer.OrdinalIgnoreCase); public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
+    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic,Sharpness; public double[]? TransmissionFilter; public bool HaloOpacity; public int? Illumination; public HashSet<string> SeenProperties=new(StringComparer.OrdinalIgnoreCase); public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); public List<string> UnsupportedLines=new(); }
     private static double[]? Vector(string[] p)
     {
         if (p.Length != 4 ||
