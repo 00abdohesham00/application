@@ -103,7 +103,7 @@ public sealed class CompatibilityAnalyzer
             "Structural validation does not prove runtime or hardware compatibility with an Xbox 360.");
 
         report.Limitations.Add(
-            "PS4 package/container files are inventoried by extension and PARAM.SFO metadata is structurally checked; proprietary PKG/PFS/PSARC extraction, decryption and executable conversion are not implemented.");
+            "PS4 PKG, PSARC and PFS headers/tables plus SELF/SPRX and ELF headers are structurally inspected only; archive extraction, PFS decryption, SELF signature verification/decryption and executable conversion are not implemented.");
 
         report.Limitations.Add(
             "Texture memory is an uncompressed RGBA estimate; actual allocation depends on format, tiling, alignment, mip policy and runtime use.");
