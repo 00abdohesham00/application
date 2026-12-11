@@ -75,6 +75,7 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(54, 2), 56);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(58, 2), 64);
     File.WriteAllBytes(elfPath, elfFixture);
+    File.WriteAllBytes(Path.Combine(project, "raw-elf.bin"), elfFixture);
     string elf32BigEndianPath = Path.Combine(project, "game32-big-endian.elf");
     byte[] elf32BigEndian = new byte[52];
     elf32BigEndian[0] = 0x7F; elf32BigEndian[1] = (byte)'E'; elf32BigEndian[2] = (byte)'L'; elf32BigEndian[3] = (byte)'F';
@@ -659,6 +660,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "game32-big-endian.elf" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("ELF32 big-endian", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer detects ELF content in generic BIN files by magic",
+        consoleReport.Assets.Any(a => a.Asset == "raw-elf.bin" &&
+            a.AssetType == "ELF executable/object" &&
+            a.StructuralStatus == "Header inspected"));
     Check("Compatibility analyzer inspects ELF PT_LOAD program headers",
         consoleReport.Assets.Any(a => a.Asset == "elf-with-segment.elf" &&
             a.StructuralStatus == "Header inspected" &&
