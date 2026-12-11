@@ -713,11 +713,35 @@ public sealed class CompatibilityAnalyzer
         if (duplicateEntryCount != 0 && duplicateEntryCount != entryCount)
             throw new InvalidDataException("PS4 PKG duplicate entry-count fields disagree.");
 
+        ulong totalEntryPayloadBytes = 0;
+        uint paramSfoEntries = 0;
+        uint filenameTableEntries = 0;
         if (entryCount > 0)
         {
             ulong tableEnd = checked((ulong)tableOffset + (ulong)entryCount * entrySize);
             if (tableOffset < minimumHeaderSize || tableEnd > (ulong)stream.Length)
                 throw new InvalidDataException("PS4 PKG entry table extends beyond the file.");
+
+            byte[] tableEntry = new byte[entrySize: 0x20];
+            for (uint index = 0; index < entryCount; index++)
+            {
+                stream.Position = checked((long)tableOffset + (long)index * 0x20);
+                stream.ReadExactly(tableEntry);
+
+                uint entryId = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(0, 4));
+                uint payloadOffset = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(16, 4));
+                uint payloadSize = BinaryPrimitives.ReadUInt32BigEndian(tableEntry.AsSpan(20, 4));
+
+                if (payloadSize > 0 &&
+                    (payloadOffset < minimumHeaderSize ||
+                     payloadOffset > (ulong)stream.Length ||
+                     payloadSize > (ulong)stream.Length - payloadOffset))
+                    throw new InvalidDataException($"PS4 PKG file-table entry {index} has a payload range outside the package.");
+
+                totalEntryPayloadBytes = checked(totalEntryPayloadBytes + payloadSize);
+                if (entryId == 0x1000) paramSfoEntries++;
+                if (entryId == 0x0200) filenameTableEntries++;
+            }
         }
 
         static bool RangeInsideFile(ulong offset, ulong size, ulong length) =>
@@ -747,7 +771,8 @@ public sealed class CompatibilityAnalyzer
         [
             $"PS4 PKG header magic verified; package type 0x{packageType:X8}; files {fileCount}; table entries {entryCount}.",
             $"Entry table offset: 0x{tableOffset:X}; body range: 0x{bodyOffset:X}+0x{bodySize:X}; content range: 0x{contentOffset:X}+0x{contentSize:X}.",
-            $"Content ID: {(string.IsNullOrWhiteSpace(contentId) ? "(not declared)" : contentId)}; PFS images: {pfsImageCount}.",
+            $"Content ID: {(string.IsNullOrWhiteSpace(contentId) ? "(not declared)" : contentId)}; PFS images: {pfsImageCount}; PARAM.SFO entries: {paramSfoEntries}; filename-table entries: {filenameTableEntries}.",
+            $"Summed PKG entry payload bytes: {totalEntryPayloadBytes}.",
             "Header, entry-table bounds and declared body/content/PFS ranges were checked; entry decryption, PFS decryption, signature verification and extraction were not performed."
         ];
     }
