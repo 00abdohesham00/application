@@ -96,3 +96,5 @@ OBJ triangulation regression coverage now also verifies that reversed concave in
 PARAM.SFO structural regression coverage also verifies that a string's declared data length cannot exceed its allocated data block.
 
 PARAM.SFO validation now recognizes the supported binary, UTF-8 string and 32-bit integer field formats, rejects unknown formats and malformed integer lengths, and decodes inspected UTF-8 fields strictly.
+
+MTL texture dependencies can be resolved against an explicit project asset root. Relative references that escape that root and absolute external paths are left unresolved with warnings; project-internal references across folders remain supported.
