@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 220 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 221 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
 
 ## Platform and security limitations
 
@@ -115,8 +115,13 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - **D — PS4 analysis:** ELF inspection now validates PT_LOAD virtual-memory ranges against the address space in addition to file-backed segment bounds. Added a malformed ELF fixture for virtual-range overflow.
 - **E — Xbox 360 adaptation:** Added conventional vertex/index buffer footprint estimates with configurable vertex stride, 16/32-bit index selection, allocation alignment and unified-memory budget comparison. This remains a planning estimate and does not model Xenos-specific fetch/cache layout.
 - **H — UI workflow:** The compatibility engine now displays an aggregate geometry-buffer estimate from inspected OBJ vertex/triangle counts, with the 32-byte vertex stride assumption and limitations shown explicitly.
-- **G — regression source:** Added coverage for unknown MTL directive preservation, ELF PT_LOAD virtual-range overflow and geometry-buffer planning. The source inventory is now 220 `Check(...)` call sites; these have not been executed in the deferred final test pass.
+- **G — regression source:** Added coverage for unknown MTL directive preservation, ELF PT_LOAD virtual-range overflow and geometry-buffer planning. The source inventory is now 221 `Check(...)` call sites; these have not been executed in the deferred final test pass.
 
 ## Latest mesh-analysis hardening
 - **A:** Mesh quality analysis now rejects OBJ files containing a line longer than 1,000,000 characters or more than 5,000,000 lines, with explicit diagnostics. Topology analysis now applies the same 5,000,000-line total-input ceiling in addition to its existing per-line, vertex and face limits.
-- Added regression source for the oversized-line quality-analysis rejection. The static regression inventory is now 220 `Check(...)` call sites; the suite remains intentionally unexecuted during this implementation phase.
+- Added regression source for the oversized-line quality-analysis rejection. The static regression inventory is now 221 `Check(...)` call sites; the suite remains intentionally unexecuted during this implementation phase.
+
+## Latest OBJ preview and preparation safeguards
+- **A — preview:** The OBJ preview loader now enforces a 256 MB file limit, 1,000,000-character line limit and 5,000,000-line limit before tokenizing input.
+- **A — preparation:** OBJ preparation now also stops after 5,000,000 lines, complementing its existing file-size, line-length, declaration, face and polygon-corner limits.
+- Added regression source proving that the preview loader rejects an oversized line before tokenization. The static regression inventory is **221 `Check(...)` call sites**, not executed test passes.
