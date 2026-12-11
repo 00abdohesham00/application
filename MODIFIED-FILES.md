@@ -306,3 +306,7 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/Xbox360TextureTiling.cs` — correct 2D storage pitch validation to the documented 32-block alignment, retain separate address periods, and validate actual interleaved source addresses instead of assuming pitch × height is the allocation extent.
 - Modified `Tests/Program.cs` — test 1-/2-byte elements at 32-block pitch and reject undersized source allocations based on computed addresses.
 - Modified `README.md` and `RESEARCH-NOTES-A-D.md` — document the distinction between address periods, storage alignment and actual source allocation extent.
+
+- Modified `PortingStudio/Services/Xbox360TextureTiling.cs` and `Xbox360TextureSurfaceConverter.cs` — add cancellation-token support through the Xenos untile/conversion loops.
+- Modified `Tests/Program.cs` — verify a pre-cancelled Xenos surface conversion stops before processing.
+- Modified `README.md` and `RESEARCH-NOTES-A-D.md` — document cancellable conversion behavior.
