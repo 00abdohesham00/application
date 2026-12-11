@@ -675,11 +675,11 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-ati2.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("ATI2/BC5")) &&
-            a.EstimatedBc5MipChainBytes == 16) &&
+            a.EstimatedBc5MipChainBytes == 48) &&
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-signed.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("BC5S")) &&
-            a.EstimatedBc5MipChainBytes == 16));
+            a.EstimatedBc5MipChainBytes == 48));
     Check("Compatibility analyzer rejects truncated DDS compressed payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
