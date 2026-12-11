@@ -82,7 +82,7 @@ public sealed class MaterialShaderFeatureAnalyzer
                 "Requires a view-angle-dependent transparency term; a constant opacity stage is not equivalent.",
                 "Bake the appearance from reference views or omit only after visual review.");
             AddIf(hasNormal, "Normal mapping", "norm, bump or map_Bump",
-                "Requires tangent basis generation, normal-map convention validation and target texture encoding.", "Bake lighting into diffuse or use vertex normals if tangent-space support is unavailable.");
+                "CPU tangent directions and handedness are generated for imported OBJ meshes; source normal-map convention, bitangent sign, channel packing and target texture encoding still require validation.", "Bake lighting into diffuse or use vertex normals if tangent-space support is unavailable.");
             AddIf(material.Roughness.HasValue || material.Metallic.HasValue ||
                   material.Textures.Any(t => IsTextureProperty(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA")),
                 "PBR metallic/roughness", "Pr, Pm, map_Pr, map_Pm, map_ORM or map_RMA",
