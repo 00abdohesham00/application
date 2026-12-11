@@ -220,6 +220,20 @@ try
     Check("Xenos 3D untile rejects truncated interleaved source allocation",
         truncatedVolumeRejected);
 
+    using (var canceledVolumeConversion = new CancellationTokenSource())
+    {
+        canceledVolumeConversion.Cancel();
+        bool volumeCancellationObserved = false;
+        try
+        {
+            Xbox360Texture3DTiling.Untile3D(
+                syntheticVolume, volumeWidth, volumeHeight, volumeDepth, 32, 4,
+                canceledVolumeConversion.Token);
+        }
+        catch (OperationCanceledException) { volumeCancellationObserved = true; }
+        Check("Xenos 3D volume untile honors cancellation", volumeCancellationObserved);
+    }
+
     byte[] endianInput = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef };
     byte[] endianNone = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.None);
     byte[] endian8In16 = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.Swap8In16);
