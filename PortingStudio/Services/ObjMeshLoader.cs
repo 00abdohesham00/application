@@ -99,6 +99,7 @@ public sealed class ObjMeshLoader
         int faceCount = 0;
         int missingUvFaces = 0;
         int missingNormalFaces = 0;
+        int degenerateTrianglesSkipped = 0;
         int invalidFaces = 0;
         int lineNumber = 0;
 
@@ -371,7 +372,10 @@ public sealed class ObjMeshLoader
                             p2 - p0);
 
                         if (faceNormal.Length < 0.0000001)
+                        {
+                            degenerateTrianglesSkipped++;
                             continue;
+                        }
 
                         int i0 = GetOrCreateVertex(
                             builder,
@@ -554,6 +558,13 @@ public sealed class ObjMeshLoader
                 warnings,
                 $"Automatic UV mapping generated for {missingUvFaces:N0} face(s) " +
                 "using box projection. Original valid UV coordinates were preserved.");
+        }
+
+        if (degenerateTrianglesSkipped > 0)
+        {
+            AddWarning(
+                warnings,
+                $"Skipped {degenerateTrianglesSkipped:N0} zero-area triangle(s) while building the preview mesh.");
         }
 
         if (missingNormalFaces > 0)
