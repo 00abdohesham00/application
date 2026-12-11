@@ -1289,6 +1289,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("PSMB reader rejects tangent frames that are not orthogonal to their normals",
         nonOrthogonalTangentRejected);
 
+    string invalidNormalPath = Path.Combine(temp, "IndexedMesh", "invalid-normal.psmb");
+    File.Copy(indexedMeshPath, invalidNormalPath);
+    using (var corruptNormalStream = new FileStream(invalidNormalPath, FileMode.Open, FileAccess.Write))
+    {
+        // First vertex normal starts 12 bytes after the position in the 32-byte base payload.
+        corruptNormalStream.Position = 12 + 1 + System.Text.Encoding.UTF8.GetByteCount("Demo") + 12 + 12;
+        using var corruptNormalWriter = new BinaryWriter(corruptNormalStream);
+        corruptNormalWriter.Write(0.0f);
+        corruptNormalWriter.Write(0.0f);
+        corruptNormalWriter.Write(0.0f);
+    }
+    bool invalidNormalRejected = false;
+    try { new IndexedMeshBufferReader().Read(invalidNormalPath); }
+    catch (InvalidDataException ex) { invalidNormalRejected = ex.Message.Contains("normal", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB v2 reader rejects zero-length or non-normalized vertex normals",
+        invalidNormalRejected);
+
     string emptyMeshContainerPath = Path.Combine(temp, "IndexedMesh", "empty-container.psmb");
     using (var emptyMeshStream = File.Create(emptyMeshContainerPath))
     using (var emptyMeshWriter = new BinaryWriter(emptyMeshStream))
