@@ -71,3 +71,11 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 - C: Invalid MTL color vectors and invalid/negative shininess or malformed opacity values now produce warnings instead of silently defaulting.
 - Added two regression assertions; source now contains **90 `Check(...)` calls** (not executed).
 - Build and regression execution remain pending on Windows/.NET 10.
+
+
+## A–C follow-up — 11 December 2026
+
+- A: Planar concave OBJ faces now use ear-clipping triangulation after projection onto the dominant plane. Original face corner strings are retained in generated triangles. If safe clipping cannot be completed (e.g. degenerate/non-planar/self-intersecting polygon), the service uses its conservative fan fallback and emits a face-specific warning.
+- C: MTL vector parsing now rejects malformed/non-finite components instead of silently substituting zero; malformed property diagnostics are covered by the regression fixture.
+- Added a concave polygon regression assertion. Regression source contains **91 `Check(...)` calls** (not executed).
+- No Windows/.NET 10 build or test execution has been performed in this environment.
