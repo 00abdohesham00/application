@@ -2009,6 +2009,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verification detects unlisted files",
         !extraFilePackage.IsValid && extraFilePackage.Issues.Any(i => i.Contains("Unexpected package file", StringComparison.Ordinal)));
     File.Delete(Path.Combine(packageFolder, "unexpected.bin"));
+    PreparedPackageManifest badExtensionManifest = packageManifest with
+    {
+        Files = packageManifest.Files.Select((entry, index) =>
+            index == 0 ? entry with { Extension = ".wrong" } : entry).ToArray()
+    };
+    File.WriteAllText(packageManifestPath,
+        System.Text.Json.JsonSerializer.Serialize(badExtensionManifest));
+    PreparedPackageVerificationResult badExtensionPackage =
+        new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification rejects incorrect file-extension metadata",
+        !badExtensionPackage.IsValid &&
+        badExtensionPackage.Issues.Any(i => i.Contains("extension metadata", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(packageManifestPath, packageManifestText);
     string unsafeManifestText = packageManifestText.Replace(
         "model.obj", "../escape.obj", StringComparison.Ordinal);
     File.WriteAllText(packageManifestPath, unsafeManifestText);
