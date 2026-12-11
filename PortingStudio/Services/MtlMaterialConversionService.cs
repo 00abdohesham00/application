@@ -73,8 +73,28 @@ public sealed class MtlMaterialConversionService
     }
 
     private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity; public int? Illumination; public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
-    private static double[]? Vector(string[] p) { if(p.Length<4)return null; return new[]{Parse(p[1]),Parse(p[2]),Parse(p[3])}; }
+    private static double[]? Vector(string[] p)
+    {
+        if (p.Length < 4 ||
+            !TryNumber(p[1], out double x) ||
+            !TryNumber(p[2], out double y) ||
+            !TryNumber(p[3], out double z))
+            return null;
+        return new[] { x, y, z };
+    }
+    private static bool TryNumber(string text, out double value)
+    {
+        value = 0;
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+            double.IsFinite(value);
+    }
     private static double? NullableScalar(string[] p)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:null;
-    private static bool TryScalar(string[] p, out double value)\n    {\n        value = 0;\n        return p.Length > 1 && double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);\n    }
-    private static double Parse(string s)=>double.TryParse(s,NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:0;
+    private static bool TryScalar(string[] p, out double value)
+    {
+        value = 0;
+        return p.Length > 1 &&
+            double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+            double.IsFinite(value);
+    }
+    
 }
