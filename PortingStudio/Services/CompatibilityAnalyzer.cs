@@ -590,7 +590,7 @@ public sealed class CompatibilityAnalyzer
         uint blockSize = BinaryPrimitives.ReadUInt32BigEndian(header[24..28]);
         uint archiveFlags = BinaryPrimitives.ReadUInt32BigEndian(header[28..32]);
 
-        if (compression is not ("zlib" or "lzma" or "\0\0\0\0"))
+        if (compression is not ("zlib" or "lzma" or "oodl" or "\0\0\0\0"))
             throw new NotSupportedException($"PSARC compression type '{compression}' is not supported for structural inspection.");
         if (entryCount == 0 || entryCount > maximumEntries)
             throw new InvalidDataException("PSARC entry count is zero or exceeds the 1,000,000-entry inspection limit.");
