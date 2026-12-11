@@ -2068,18 +2068,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string psmbValidationRoot = Path.Combine(temp, "PSMBValidation");
     Directory.CreateDirectory(psmbValidationRoot);
-    File.Copy(indexedMeshPath, Path.Combine(psmbValidationRoot, "valid.psmb"));
+    File.Copy(indexedMeshPath, Path.Combine(psmbValidationRoot, "valid-v2.psmb"));
+    File.Copy(legacyV1MeshPath, Path.Combine(psmbValidationRoot, "valid-v1.psmb"));
     File.Copy(invalidNormalPath, Path.Combine(psmbValidationRoot, "invalid.psmb"));
     ScanReport psmbValidationScan = await new DirectoryAnalyzer().AnalyzeAsync(psmbValidationRoot);
     CompatibilityReport psmbValidationReport =
         new CompatibilityAnalyzer().Analyze(psmbValidationScan);
     Check("Compatibility analysis recognizes and validates PSMB intermediate meshes",
-        psmbValidationReport.IntermediateMeshCount == 2 &&
-        psmbValidationReport.ValidIntermediateMeshCount == 1 &&
+        psmbValidationReport.IntermediateMeshCount == 3 &&
+        psmbValidationReport.ValidIntermediateMeshCount == 2 &&
         psmbValidationReport.Assets.Any(asset =>
-            asset.Asset == "valid.psmb" &&
+            asset.Asset == "valid-v2.psmb" &&
             asset.StructuralStatus == "Valid" &&
-            asset.AssetType == "PSMB intermediate mesh"));
+            asset.AssetType == "PSMB intermediate mesh") &&
+        psmbValidationReport.Assets.Any(asset =>
+            asset.Asset == "valid-v1.psmb" &&
+            asset.StructuralStatus == "Valid" &&
+            asset.Notes.Any(note => note.Contains("Legacy PSMB v1", StringComparison.Ordinal)));
     Check("Compatibility analysis reports malformed PSMB intermediates as critical",
         psmbValidationReport.Assets.Any(asset =>
             asset.Asset == "invalid.psmb" &&
