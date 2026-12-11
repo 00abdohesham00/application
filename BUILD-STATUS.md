@@ -211,3 +211,12 @@ The following implementation work has been added after the last recorded Windows
 - **B/C/G:** Added a regression that checks an MTL texture reference such as ../Textures/tiny.ppm resolves to the actual sibling-folder texture under the selected project root.
 - Latest Windows .NET 10 CI for commit 6da2cc9: **245 passed, 0 failed**. WPF build, regression runner build, and regression execution all succeeded.
 - Regression source inventory: **249 Check(...) call sites**; the executed CI result is 245 passed. These counts differ because some check sites are conditionally executed or not reached in a given environment.
+
+## BC5 planning and package-integrity verification — 11 December 2026
+
+- **B/E:** Xbox 360 logical texture planning now includes BC5 two-channel block-compressed payload estimates (4×4 blocks, 16 bytes per block). This is payload planning only; it does not implement Xenos tiling or untile.
+- **E/G:** Texture-set planning now validates allocation alignment before iterating requests, including empty input collections.
+- **D/G:** Added regression fixtures confirming Xbox-specific DDS extension metadata is detected and refused by the linear texture decoder when Xenos tile handling is unavailable, including truncated extension metadata.
+- **G:** Package verification regression coverage now includes path traversal rejection, case-insensitive duplicate manifest paths, inconsistent aggregate byte totals, changed payloads, unexpected files, and missing files.
+- Latest Windows .NET 10 CI for commit 25bddce: **254 passed, 0 failed**. WPF application build, regression runner build, and regression execution all succeeded.
+- These checks do not establish real PS4 decryption, Xenos untile correctness, Xbox 360 shader compilation, or XEX generation.
