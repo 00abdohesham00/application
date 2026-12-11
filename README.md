@@ -162,3 +162,6 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - **D — ELF section validation:** Every ELF section header is now inspected for file-backed payload bounds and valid power-of-two alignment. SHT_NOBITS is correctly treated as memory-only and excluded from file payload range checks.
 - **G — regression source:** Added preview/preparation OBJ vertex-color warning checks and malformed ELF fixtures for out-of-file section payloads and invalid section alignment.
 - Static regression source inventory: **238 `Check(...)` call sites**. This is a source count, not an executed pass count. Build and regression execution remain deferred as requested.
+
+
+ELF executable inspection now checks that a non-zero entry point in standard ET_EXEC/ET_DYN files falls inside the memory range of an executable PT_LOAD segment. This is a structural consistency check only; it does not validate relocations, signatures, loader behavior or runtime compatibility.
