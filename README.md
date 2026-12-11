@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 105 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 107 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
 
 ## Platform and security limitations
 
@@ -79,3 +79,6 @@ The runner reports each assertion and a final `RESULT: ... passed, ... failed` l
 ### PS4 package and metadata inventory
 
 The scanner recognizes common PS4-related container extensions such as PKG, PSARC, PFS and SDAT for inventory purposes. It does not extract, decrypt or validate their proprietary contents. PARAM.SFO files receive bounded PSF-header/index-table validation and selected string fields (for example TITLE) are surfaced in the compatibility report. This is metadata inspection, not package validation or game compatibility certification.
+
+
+MTL conversion also preserves common PBR extension values (`Pr` roughness and `Pm` metallic) and their `map_Pr` / `map_Pm` texture references in the engine-neutral manifest, with [0, 1] clamp warnings. These fields are not translated into console shader bytecode.
