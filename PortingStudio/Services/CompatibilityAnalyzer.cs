@@ -1455,20 +1455,37 @@ public sealed class CompatibilityAnalyzer
         uint mipValue = BinaryPrimitives.ReadUInt32LittleEndian(header[28..32]);
         uint pixelFlags = BinaryPrimitives.ReadUInt32LittleEndian(header[80..84]);
         uint fourCc = BinaryPrimitives.ReadUInt32LittleEndian(header[84..88]);
+        uint caps = BinaryPrimitives.ReadUInt32LittleEndian(header[108..112]);
+        const uint ddsdMipMapCount = 0x00020000;
+        const uint ddsCapsComplex = 0x00000008;
+        const uint ddsCapsTexture = 0x00001000;
+        const uint ddsCapsMipMap = 0x00400000;
+
         if ((flags & 0x1007) != 0x1007 || (pixelFlags & 0x4) == 0)
             throw new InvalidDataException("DDS is missing required dimensions or a FourCC compressed pixel format.");
+        if ((caps & ddsCapsTexture) == 0)
+            throw new InvalidDataException("DDS texture capability flag is missing.");
         if (widthValue is 0 or > 32768 || heightValue is 0 or > 32768 ||
             checked((long)widthValue * heightValue) > 25_000_000)
             throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
 
+        bool declaresMipCount = (flags & ddsdMipMapCount) != 0;
+        if ((declaresMipCount && mipValue == 0) || (!declaresMipCount && mipValue > 1))
+            throw new InvalidDataException("DDS mip-count field conflicts with its header flags.");
+
         int width = checked((int)widthValue);
         int height = checked((int)heightValue);
-        int mipCount = mipValue == 0 ? 1 : checked((int)mipValue);
+        int mipCount = declaresMipCount ? checked((int)mipValue) : 1;
         int maximumMipCount = 1;
         for (int dimension = Math.Max(width, height); dimension > 1; dimension >>= 1)
             maximumMipCount++;
         if (mipCount < 1 || mipCount > maximumMipCount)
             throw new InvalidDataException("DDS mip count exceeds the dimensions' possible mip chain.");
+
+        bool hasComplexCap = (caps & ddsCapsComplex) != 0;
+        bool hasMipMapCap = (caps & ddsCapsMipMap) != 0;
+        if (hasComplexCap != hasMipMapCap || (mipCount > 1 && (!hasComplexCap || !hasMipMapCap)))
+            throw new InvalidDataException("DDS mip levels require matching COMPLEX and MIPMAP capability flags.");
 
         string format = fourCc switch
         {
