@@ -1989,6 +1989,38 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rejects 16-bit indices for more than 65,536 vertices",
         invalidGeometryIndexWidthRejected);
 
+    Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedMemory =
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            texturePayloadBytes: 120_000_000,
+            geometryAllocationBytes: 80_000_000,
+            otherReservedBytes: 16_000_000,
+            unifiedMemoryBudgetBytes: 256_000_000);
+    Check("Xbox 360 resource planner combines texture, geometry and explicit reserve estimates",
+        combinedMemory.TotalPlannedBytes == 216_000_000 &&
+        combinedMemory.BudgetBytes == 256_000_000 &&
+        !combinedMemory.ExceedsBudget &&
+        Math.Abs(combinedMemory.BudgetUtilizationPercent - 84.375) < 0.0001);
+
+    Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedOverBudget =
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            texturePayloadBytes: 200_000_000,
+            geometryAllocationBytes: 100_000_000,
+            unifiedMemoryBudgetBytes: 256_000_000);
+    Check("Xbox 360 resource planner flags combined texture and geometry budget overruns",
+        combinedOverBudget.ExceedsBudget && combinedOverBudget.TotalPlannedBytes == 300_000_000);
+
+    bool negativeCombinedMemoryRejected = false;
+    try { Xbox360ResourcePlanner.EstimateUnifiedMemory(-1, 0); }
+    catch (ArgumentOutOfRangeException) { negativeCombinedMemoryRejected = true; }
+    Check("Xbox 360 resource planner rejects negative combined-memory inputs",
+        negativeCombinedMemoryRejected);
+
+    bool combinedMemoryOverflowRejected = false;
+    try { Xbox360ResourcePlanner.EstimateUnifiedMemory(long.MaxValue, 1); }
+    catch (OverflowException) { combinedMemoryOverflowRejected = true; }
+    Check("Xbox 360 resource planner rejects combined-memory arithmetic overflow",
+        combinedMemoryOverflowRejected);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
