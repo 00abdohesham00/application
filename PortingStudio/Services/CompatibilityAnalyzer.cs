@@ -512,14 +512,22 @@ public sealed class CompatibilityAnalyzer
             if (format == 0x0404 && (dataLength != 4 || dataMaximumLength < 4))
                 throw new InvalidDataException("SFO entry " + i + " has an invalid 32-bit integer data length.");
 
-            if (format == 0x0204 && dataLength > 0 && displayableKeys.Contains(key))
+            if (format == 0x0204 && dataLength > 0)
             {
+                // Validate every declared string field, not only the small set
+                // displayed in the report. Hidden malformed strings still make
+                // the metadata structurally unsafe to consume.
                 byte[] valueBytes = new byte[checked((int)dataLength)];
                 stream.Position = dataStart;
                 stream.ReadExactly(valueBytes);
-                string value = new UTF8Encoding(false, true).GetString(valueBytes).TrimEnd('\0', ' ', '\t', '\r', '\n');
-                if (!string.IsNullOrWhiteSpace(value))
-                    notes.Add(key + ": " + value);
+                string decodedValue = new UTF8Encoding(false, true).GetString(valueBytes);
+
+                if (displayableKeys.Contains(key))
+                {
+                    string value = decodedValue.TrimEnd('\0', ' ', '\t', '\r', '\n');
+                    if (!string.IsNullOrWhiteSpace(value))
+                        notes.Add(key + ": " + value);
+                }
             }
         }
 
