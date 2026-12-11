@@ -70,6 +70,15 @@ public sealed class DdsLinearDecoder
         uint declaredMipCount = BinaryPrimitives.ReadUInt32LittleEndian(header[28..32]);
         if (declaredMipCount > 32)
             throw new InvalidDataException("DDS mip count exceeds the 32-level decoding limit.");
+        int mipCount = Math.Max(1, checked((int)declaredMipCount));
+        int maximumMipCount = 1;
+        for (int dimensionSize = Math.Max(width, height);
+             dimensionSize > 1;
+             dimensionSize >>= 1)
+            maximumMipCount++;
+        if (mipCount > maximumMipCount)
+            throw new InvalidDataException(
+                $"DDS mip count ({mipCount}) exceeds the maximum chain length ({maximumMipCount}) for its dimensions.");
 
         int rowBytes = checked(width * 4);
         uint declaredPitch = BinaryPrimitives.ReadUInt32LittleEndian(header[20..24]);
