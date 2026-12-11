@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using System.Threading;
 using System.Windows.Media.Media3D;
 using PortingStudio.Models;
 using PortingStudio.Services;
@@ -72,6 +73,20 @@ try
         syntheticLinear, Xbox360TextureEndianMode.Swap8In16);
     Check("Xenos 2D surface converter composes untile and explicit endian stages",
         convertedXenosSurface.SequenceEqual(expectedXenosSurface));
+
+    using (var canceledXenosConversion = new CancellationTokenSource())
+    {
+        canceledXenosConversion.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360TextureSurfaceConverter.ConvertTiled2D(
+                syntheticTiled, xenosSurfaceDescriptor, canceledXenosConversion.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos 2D surface conversion honors cancellation before processing",
+            cancellationObserved);
+    }
 
     bool truncatedXenosPayloadRejected = false;
     try
