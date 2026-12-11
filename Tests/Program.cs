@@ -1085,9 +1085,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             a.StructuralStatus == "Invalid or unsupported"));
 
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
-    File.WriteAllBytes(unsupportedDds, [0x44, 0x44, 0x53, 0x20]);
+    byte[] unsupportedDdsFixture = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(unsupportedDdsFixture.AsSpan(84, 4), 0x31585858);
+    File.WriteAllBytes(unsupportedDds, unsupportedDdsFixture);
     var unsupportedDdsResult = await converter.ConvertBatchAsync([unsupportedDds], Path.Combine(temp, "UnsupportedDds"), project, "PNG");
-    Check("Texture conversion explicitly rejects DDS without a dedicated decoder", unsupportedDdsResult.Count == 1 && !unsupportedDdsResult[0].Success && unsupportedDdsResult[0].Message.Contains("dedicated decoders", StringComparison.OrdinalIgnoreCase));
+    Check("Texture conversion rejects unsupported legacy DDS FourCC values", unsupportedDdsResult.Count == 1 && !unsupportedDdsResult[0].Success && unsupportedDdsResult[0].Message.Contains("not supported", StringComparison.OrdinalIgnoreCase));
 
     string prepared = Path.Combine(temp, "Prepared");
     ObjPreparationResult prep = await new ObjPreparationService().PrepareAsync(obj, project, prepared);
