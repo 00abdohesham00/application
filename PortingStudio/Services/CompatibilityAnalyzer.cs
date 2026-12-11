@@ -1,5 +1,6 @@
 ﻿
 using System.Buffers.Binary;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
@@ -395,7 +396,7 @@ public sealed class CompatibilityAnalyzer
 
             try
             {
-                string detail = ValidateSfo(item.FullPath);
+                IReadOnlyList<string> details = ValidateSfo(item.FullPath);
                 report.Assets.Add(new AssetValidationResult
                 {
                     Asset = item.Record.RelativePath,
@@ -403,7 +404,7 @@ public sealed class CompatibilityAnalyzer
                     StructuralStatus = "Valid",
                     PlatformStatus = "Metadata only; game compatibility unverified",
                     SizeBytes = item.Record.SizeBytes,
-                    Notes = [detail]
+                    Notes = details
                 });
             }
             catch (Exception ex) when (
@@ -431,11 +432,12 @@ public sealed class CompatibilityAnalyzer
         }
     }
 
-    private static string ValidateSfo(string path)
+    private static IReadOnlyList<string> ValidateSfo(string path)
     {
         const int headerLength = 20;
         const int entryLength = 16;
         const long maximumLength = 16L * 1024 * 1024;
+        var notes = new List<string>();
 
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length < headerLength || stream.Length > maximumLength)
@@ -460,6 +462,11 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("SFO index count or key/data table offsets are invalid.");
 
         byte[] entry = new byte[entryLength];
+        var displayableKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "TITLE", "TITLE_ID", "CATEGORY", "APP_VER", "VERSION", "SYSTEM_VER"
+        };
+
         for (uint i = 0; i < entryCount; i++)
         {
             long entryOffset = checked(headerLength + (long)i * entryLength);
@@ -467,6 +474,7 @@ public sealed class CompatibilityAnalyzer
             stream.ReadExactly(entry);
 
             ushort keyOffset = BinaryPrimitives.ReadUInt16LittleEndian(entry.AsSpan(0, 2));
+            ushort format = BinaryPrimitives.ReadUInt16LittleEndian(entry.AsSpan(2, 2));
             uint dataLength = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(4, 4));
             uint dataMaximumLength = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(8, 4));
             uint dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(12, 4));
@@ -476,24 +484,40 @@ public sealed class CompatibilityAnalyzer
                 throw new InvalidDataException("SFO entry " + i + " has a key offset outside the key table.");
 
             stream.Position = keyPosition;
+            var keyBytes = new List<byte>(32);
             bool keyTerminated = false;
-            for (long position = keyPosition; position < dataTableOffset; position++)
+            for (int keyLength = 0; keyLength < 256 && stream.Position < dataTableOffset; keyLength++)
             {
                 int value = stream.ReadByte();
                 if (value < 0) break;
                 if (value == 0) { keyTerminated = true; break; }
+                keyBytes.Add((byte)value);
             }
             if (!keyTerminated)
-                throw new InvalidDataException("SFO entry " + i + " has an unterminated key name.");
+                throw new InvalidDataException("SFO entry " + i + " has an unterminated or oversized key name.");
 
-            if (dataLength > dataMaximumLength ||
-                checked((long)dataTableOffset + dataOffset + dataMaximumLength) > stream.Length)
+            string key = Encoding.UTF8.GetString(keyBytes.ToArray());
+            long dataStart = checked((long)dataTableOffset + dataOffset);
+            long dataEnd = checked(dataStart + dataMaximumLength);
+            if (dataLength > dataMaximumLength || dataStart < dataTableOffset || dataEnd > stream.Length)
                 throw new InvalidDataException("SFO entry " + i + " has invalid data length or an out-of-range data block.");
+
+            if (format == 0x0204 && dataLength > 0 && displayableKeys.Contains(key))
+            {
+                byte[] valueBytes = new byte[checked((int)dataLength)];
+                stream.Position = dataStart;
+                stream.ReadExactly(valueBytes);
+                string value = Encoding.UTF8.GetString(valueBytes).TrimEnd('\0', ' ', '\t', '\r', '\n');
+                if (!string.IsNullOrWhiteSpace(value))
+                    notes.Add(key + ": " + value);
+            }
         }
 
-        return "Valid PSF header and " + entryCount + " bounded index entr" +
+        notes.Insert(0,
+            "Valid PSF header and " + entryCount + " bounded index entr" +
             (entryCount == 1 ? "y" : "ies") +
-            "; values are inventoried structurally, not interpreted as proof of game compatibility.";
+            "; values are inventoried structurally, not interpreted as proof of game compatibility.");
+        return notes;
     }
 
     private static void AnalyzeGameManifest(
