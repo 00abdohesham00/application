@@ -22,7 +22,9 @@ public sealed record Xbox360AssetBudgetReport(
     int TriangleCount,
     IReadOnlyList<string> Warnings,
     string Limitation,
-    IReadOnlyList<Xbox360TextureBudgetItem>? TextureBreakdown = null);
+    IReadOnlyList<Xbox360TextureBudgetItem>? TextureBreakdown = null,
+    long EstimatedTextureRgbaBytesAtRecommendedSizes = 0,
+    long EstimatedPotentialTextureSavingsBytes = 0);
 
 /// <summary>
 /// Produces transparent planning estimates for a selected Xbox 360-oriented profile.
@@ -129,11 +131,14 @@ public sealed class Xbox360AssetBudgetEstimator
         if (textureBytes > profile.RecommendedTextureMemoryBudgetBytes)
             warnings.Add($"Estimated uncompressed RGBA texture memory ({textureBytes:N0} bytes) exceeds the profile planning budget ({profile.RecommendedTextureMemoryBudgetBytes:N0} bytes).");
 
+        long recommendedTextureBytes = textureBreakdown.Aggregate(
+            0L, (sum, item) => checked(sum + item.EstimatedRgbaBytesAtRecommendedSize));
+        long potentialTextureSavings = checked(textureBytes - recommendedTextureBytes);
         long total = checked(meshBytes + textureBytes);
         return new Xbox360AssetBudgetReport(
             profile.Name, meshBytes, textureBytes, total,
             profile.RecommendedTextureMemoryBudgetBytes, vertexCount, triangleCount, warnings,
             "Planning estimate only. Excludes engine/runtime overhead, alignment, tiling, swizzling, compression, residency, render targets, audio, code and other assets; profile values are not official Xbox 360 limits.",
-            textureBreakdown);
+            textureBreakdown, recommendedTextureBytes, potentialTextureSavings);
     }
 }
