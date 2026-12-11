@@ -1,4 +1,6 @@
 using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace PortingStudio.Services;
 
@@ -21,6 +23,26 @@ public sealed record PreparedPackageMeshConversionResult(
     int TotalVertices,
     int TotalTriangles,
     IReadOnlyList<PreparedPackageMeshConversionItem> Items);
+
+public sealed record PreparedPackageMeshConversionReportFile(
+    string RelativePath,
+    long SizeBytes,
+    string Sha256,
+    int Submeshes,
+    int Vertices,
+    int Triangles,
+    int Indices);
+
+public sealed record PreparedPackageMeshConversionReport(
+    string Schema,
+    DateTimeOffset GeneratedUtc,
+    int ModelsDiscovered,
+    int ModelsConverted,
+    int TotalSubmeshes,
+    int TotalVertices,
+    int TotalTriangles,
+    IReadOnlyList<PreparedPackageMeshConversionReportFile> Files,
+    IReadOnlyList<string> Limitations);
 
 /// <summary>
 /// Converts every prepared OBJ in a dependency-closed package to a validated,
@@ -107,6 +129,40 @@ public sealed class PreparedPackageMeshConversionService
             var result = new PreparedPackageMeshConversionResult(
                 root, outputRoot, sources.Length, items.Count,
                 totalSubmeshes, totalVertices, totalTriangles, items);
+
+            // Keep a portable, independently auditable inventory beside the generated
+            // intermediates. The outer package manifest will hash this report too.
+            var reportFiles = new List<PreparedPackageMeshConversionReportFile>(items.Count);
+            foreach (PreparedPackageMeshConversionItem item in items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string stagedMesh = SafePath(stagingOutput, Path.ChangeExtension(
+                    Path.GetRelativePath(root, Path.Combine(root, item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar))), ".psmb"));
+                // OutputRelativePath includes the Xbox360-Preparation/IntermediateMeshes prefix;
+                // map it back to the batch staging directory without trusting arbitrary paths.
+                string meshRelative = Path.GetRelativePath(outputRoot, Path.Combine(root,
+                    item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                stagedMesh = SafePath(stagingOutput, meshRelative);
+                var info = new FileInfo(stagedMesh);
+                using var stream = new FileStream(stagedMesh, FileMode.Open, FileAccess.Read, FileShare.Read);
+                string sha256 = Convert.ToHexString(SHA256.HashData(stream));
+                reportFiles.Add(new PreparedPackageMeshConversionReportFile(
+                    item.OutputRelativePath, info.Length, sha256, item.Submeshes,
+                    item.Vertices, item.Triangles, item.Indices));
+            }
+
+            var report = new PreparedPackageMeshConversionReport(
+                "PortingStudio.PreparedPackageMeshConversion.v1", DateTimeOffset.UtcNow,
+                sources.Length, items.Count, totalSubmeshes, totalVertices, totalTriangles,
+                reportFiles,
+                ["PSMB is an engine-neutral intermediate, not an Xbox 360-native mesh resource.",
+                 "Read-back validation proves serialization consistency, not target-engine or hardware compatibility."]);
+            string reportPath = Path.Combine(stagingOutput, "mesh-conversion-report.json");
+            using (var reportStream = new FileStream(reportPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(reportStream, report, new JsonSerializerOptions { WriteIndented = true });
+                reportStream.Flush(true);
+            }
 
             string outputParent = Path.GetDirectoryName(outputRoot)!;
             FileSystemPathSafety.RejectReparsePoints(outputParent, "Intermediate mesh output path");
