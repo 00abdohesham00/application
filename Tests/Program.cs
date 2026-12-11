@@ -1946,6 +1946,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
     Check("Mesh-conversion report verifier accepts restored PSMB output",
         restoredMeshReport.IsValid && restoredMeshReport.FilesVerified == 2);
+    File.Delete(auditedMeshPath);
+    PreparedPackageMeshConversionVerificationResult missingMeshOutput =
+        new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
+    Check("Mesh-conversion report verifier detects a missing PSMB output",
+        !missingMeshOutput.IsValid &&
+        missingMeshOutput.Issues.Any(issue => issue.Contains("missing", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllBytes(auditedMeshPath, auditedMeshBytes);
 
     string originalMeshReportJson = File.ReadAllText(meshConversionReportPath);
     string firstReportedMeshPath = batchMeshConversion.Items[0].OutputRelativePath.Replace('\\', '/');
