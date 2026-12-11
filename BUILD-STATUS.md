@@ -55,3 +55,11 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 - Added two regression assertions: PNG source decoding/conversion and explicit DDS decoder boundary.
 - Regression source now contains **87 `Check(...)` assertions** (source count only; not executed).
 - Build and regression execution remain pending on Windows/.NET 10.
+
+
+## Material conversion follow-up — 11 December 2026
+
+- MTL `Ni` optical density is now retained as `OpticalDensity` in the intermediate JSON material description; invalid values are reported as warnings.
+- Added a regression assertion for `Ni 1.45` preservation.
+- The regression runner contains **88 `Check(...)` assertion calls**. These are source-level assertions and have not been executed in this environment.
+- Windows/.NET 10 build and regression execution remain pending.
