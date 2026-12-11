@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 
 namespace PortingStudio.Services;
 
@@ -20,8 +21,10 @@ public static class Xbox360TextureEndian
 {
     public static byte[] Apply(
         ReadOnlySpan<byte> source,
-        Xbox360TextureEndianMode mode)
+        Xbox360TextureEndianMode mode,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         int wordSize = mode switch
         {
             Xbox360TextureEndianMode.None => 1,
@@ -43,12 +46,16 @@ public static class Xbox360TextureEndian
 
             case Xbox360TextureEndianMode.Swap8In16:
                 for (int i = 0; i < result.Length; i += 2)
+                {
+                    if ((i & 0xFFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
                     (result[i], result[i + 1]) = (result[i + 1], result[i]);
+                }
                 break;
 
             case Xbox360TextureEndianMode.Swap8In32:
                 for (int i = 0; i < result.Length; i += 4)
                 {
+                    if ((i & 0xFFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
                     (result[i], result[i + 3]) = (result[i + 3], result[i]);
                     (result[i + 1], result[i + 2]) = (result[i + 2], result[i + 1]);
                 }
@@ -57,6 +64,7 @@ public static class Xbox360TextureEndian
             case Xbox360TextureEndianMode.Swap16In32:
                 for (int i = 0; i < result.Length; i += 4)
                 {
+                    if ((i & 0xFFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
                     (result[i], result[i + 2]) = (result[i + 2], result[i]);
                     (result[i + 1], result[i + 3]) = (result[i + 3], result[i + 1]);
                 }
