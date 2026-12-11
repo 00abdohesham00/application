@@ -2105,7 +2105,7 @@ public partial class MainWindow : Window
                 $"Shader plan: {Path.GetRelativePath(folderPicker.FolderName, shaderPlan.OutputPath)}. " +
                 $"Mesh quality: {meshQuality.Report.ModelsInspected} models; {meshQuality.Report.DegenerateTriangles} degenerate, {meshQuality.Report.RepeatedIndexTriangles} repeated-index, {meshQuality.Report.OppositeNormalTriangles} opposite-normal triangles. " +
                 $"Mesh quality report: {Path.GetRelativePath(folderPicker.FolderName, meshQuality.OutputPath)}. " +
-                $"Asset budget: {assetBudget.Report.TextureCount} supported textures; {assetBudget.Report.SkippedTextureCount} skipped; estimated total {assetBudget.Report.Budget.EstimatedTotalBytes:N0} bytes (planning only). " +
+                $"Asset budget: {assetBudget.Report.TextureCount} supported textures; {assetBudget.Report.SkippedTextureCount} skipped; estimated total {assetBudget.Report.Budget.EstimatedTotalBytes:N0} bytes; projected RGBA8 payload after suggested downscales {assetBudget.Report.Budget.EstimatedTextureRgbaBytesAtRecommendedSizes:N0} bytes (potential savings {assetBudget.Report.Budget.EstimatedPotentialTextureSavingsBytes:N0} bytes; planning only). " +
                 $"Budget report: {Path.GetRelativePath(folderPicker.FolderName, assetBudget.OutputPath)}. " +
                 "PSMB intermediates passed read-back validation. They remain engine-neutral and are not Xbox 360-native resources.";
 
