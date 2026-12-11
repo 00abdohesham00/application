@@ -125,6 +125,22 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionType.AsSpan(62, 2), 1);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionType.AsSpan(132, 4), 1);
     File.WriteAllBytes(Path.Combine(project, "bad-section-type.elf"), invalidElfSectionType);
+    byte[] invalidElfSectionRange = new byte[192];
+    elfFixture.CopyTo(invalidElfSectionRange, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionRange.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionRange.AsSpan(58, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionRange.AsSpan(60, 2), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionRange.AsSpan(62, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionRange.AsSpan(68, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionRange.AsSpan(88, 8), 188);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionRange.AsSpan(96, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionRange.AsSpan(132, 4), 3);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-payload-range.elf"), invalidElfSectionRange);
+    byte[] invalidElfSectionAlignment = (byte[])invalidElfSectionRange.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(88, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(96, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(112, 8), 3);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-alignment.elf"), invalidElfSectionAlignment);
     string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
     byte[] invalidElfFixture = (byte[])elfFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
@@ -750,6 +766,14 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-section-type.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("does not reference an SHT_STRTAB section", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF file-backed section payloads extending beyond the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-payload-range.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("section header 0 file-backed range extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects non-power-of-two ELF section alignment",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-alignment.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("non-power-of-two sh_addralign", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects ELF program segments extending beyond the file",
         consoleReport.Assets.Any(a => a.Asset == "bad-segment-range.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
