@@ -646,6 +646,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrOutOfRange.GetProperty("Roughness").GetDouble() == 1 &&
         pbrOutOfRange.GetProperty("Metallic").GetDouble() == 0);
 
+    string pbrObj = Path.Combine(project, "Models", "pbr.obj");
+    File.WriteAllText(pbrObj,
+        "mtllib pbr.mtl\nusemtl Pbr\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    CompatibilityReport pbrCompatibility = new CompatibilityAnalyzer().Analyze(
+        await scanner.AnalyzeAsync(project), CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analysis recognizes converted PBR MTL values and texture maps",
+        !pbrCompatibility.Issues.Any(issue =>
+            issue.Asset == "Models/pbr.obj" &&
+            (issue.Category == "Unverified MTL property" ||
+             issue.Category == "Unverified MTL texture property")));
+
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
     File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
