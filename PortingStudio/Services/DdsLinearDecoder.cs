@@ -1,0 +1,115 @@
+using System.Buffers.Binary;
+
+namespace PortingStudio.Services;
+
+public sealed record DdsLinearDecodedTexture(
+    int Width,
+    int Height,
+    byte[] RgbaPixels,
+    string SourceFormat);
+
+/// <summary>
+/// Decodes the top mip of single-surface DXGI RGBA8/BGRA8 DDS textures.
+/// This is a linear CPU image decoder, not an Xbox 360 texture-layout decoder.
+/// </summary>
+public sealed class DdsLinearDecoder
+{
+    private const int HeaderLength = 148;
+    private const long MaximumFileBytes = 512L * 1024 * 1024;
+    private const long MaximumPixels = 64L * 1024 * 1024;
+
+    public DdsLinearDecodedTexture DecodeTopMip(
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        string path = Path.GetFullPath(filePath);
+        var info = new FileInfo(path);
+        if (!info.Exists) throw new FileNotFoundException("DDS texture not found.", path);
+        if (info.Length > MaximumFileBytes)
+            throw new InvalidDataException("DDS file exceeds the 512 MiB decoding limit.");
+        if (info.Length < HeaderLength)
+            throw new InvalidDataException("DX10 DDS file is shorter than its extended header.");
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        Span<byte> header = stackalloc byte[HeaderLength];
+        stream.ReadExactly(header);
+        if (!header[..4].SequenceEqual("DDS "u8) ||
+            BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]) != 124 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(header[76..80]) != 32 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(header[84..88]) != FourCc("DX10"))
+            throw new InvalidDataException("DDS does not contain a valid DX10 header.");
+
+        int height = CheckedDimension(BinaryPrimitives.ReadUInt32LittleEndian(header[12..16]), "height");
+        int width = CheckedDimension(BinaryPrimitives.ReadUInt32LittleEndian(header[16..20]), "width");
+        long pixels = checked((long)width * height);
+        if (pixels > MaximumPixels)
+            throw new InvalidDataException("DDS dimensions exceed the 64-million-pixel decode limit.");
+
+        uint dxgiFormat = BinaryPrimitives.ReadUInt32LittleEndian(header[128..132]);
+        bool sourceIsBgra = dxgiFormat is 87 or 91;
+        string format = dxgiFormat switch
+        {
+            28 => "DXGI R8G8B8A8_UNORM",
+            29 => "DXGI R8G8B8A8_UNORM_SRGB",
+            87 => "DXGI B8G8R8A8_UNORM",
+            91 => "DXGI B8G8R8A8_UNORM_SRGB",
+            _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear RGBA8/BGRA8 format.")
+        };
+
+        uint dimension = BinaryPrimitives.ReadUInt32LittleEndian(header[132..136]);
+        uint miscFlag = BinaryPrimitives.ReadUInt32LittleEndian(header[136..140]);
+        uint arraySize = BinaryPrimitives.ReadUInt32LittleEndian(header[140..144]);
+        if (dimension != 3 || arraySize != 1 || (miscFlag & 0x4) != 0)
+            throw new NotSupportedException("Linear DDS decoding supports only one non-cube 2D texture surface.");
+
+        int rowBytes = checked(width * 4);
+        uint declaredPitch = BinaryPrimitives.ReadUInt32LittleEndian(header[20..24]);
+        int rowPitch = declaredPitch == 0 ? rowBytes : checked((int)declaredPitch);
+        if (rowPitch < rowBytes || rowPitch > rowBytes + 1_048_576)
+            throw new InvalidDataException("DDS row pitch is invalid or exceeds the supported padding limit.");
+
+        long requiredBytes = checked((long)rowPitch * height);
+        if (requiredBytes > stream.Length - HeaderLength)
+            throw new InvalidDataException("DDS top-mip pixel payload is truncated.");
+
+        byte[] rgba = new byte[checked((int)pixels * 4)];
+        byte[] row = new byte[rowPitch];
+        stream.Position = HeaderLength;
+        for (int y = 0; y < height; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            stream.ReadExactly(row);
+            int destination = y * rowBytes;
+            for (int x = 0; x < width; x++)
+            {
+                int source = x * 4;
+                if (sourceIsBgra)
+                {
+                    rgba[destination + source] = row[source + 2];
+                    rgba[destination + source + 1] = row[source + 1];
+                    rgba[destination + source + 2] = row[source];
+                }
+                else
+                {
+                    rgba[destination + source] = row[source];
+                    rgba[destination + source + 1] = row[source + 1];
+                    rgba[destination + source + 2] = row[source + 2];
+                }
+                rgba[destination + source + 3] = row[source + 3];
+            }
+        }
+
+        return new DdsLinearDecodedTexture(width, height, rgba, format);
+    }
+
+    private static int CheckedDimension(uint value, string name)
+    {
+        if (value is 0 or > 32768)
+            throw new InvalidDataException($"DDS {name} must be between 1 and 32768.");
+        return (int)value;
+    }
+
+    private static uint FourCc(string value) =>
+        (uint)value[0] | ((uint)value[1] << 8) | ((uint)value[2] << 16) | ((uint)value[3] << 24);
+}
