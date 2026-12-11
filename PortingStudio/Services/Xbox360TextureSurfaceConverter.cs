@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 namespace PortingStudio.Services;
 
@@ -22,16 +23,19 @@ public static class Xbox360TextureSurfaceConverter
     /// </summary>
     public static byte[] ConvertTiled2D(
         ReadOnlySpan<byte> tiledData,
-        Xbox360Texture2DDescriptor descriptor)
+        Xbox360Texture2DDescriptor descriptor,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
+        cancellationToken.ThrowIfCancellationRequested();
 
         byte[] linear = Xbox360TextureTiling.Untile2D(
             tiledData,
             descriptor.WidthInBlocks,
             descriptor.HeightInBlocks,
             descriptor.PitchInBlocks,
-            descriptor.BytesPerBlock);
+            descriptor.BytesPerBlock,
+            cancellationToken);
 
         return Xbox360TextureEndian.Apply(linear, descriptor.EndianMode);
     }
