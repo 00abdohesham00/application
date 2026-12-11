@@ -46,6 +46,42 @@ try
     ScanReport scan = await scanner.AnalyzeAsync(project);
     Check("Directory scanning", scan.Files.Count == 7);
 
+    string sfoPath = Path.Combine(project, "PARAM.SFO");
+    byte[] sfoFixture = new byte[47];
+    sfoFixture[1] = (byte)'P'; sfoFixture[2] = (byte)'S'; sfoFixture[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(8, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(12, 4), 42);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(sfoFixture.AsSpan(20, 2), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(sfoFixture.AsSpan(22, 2), 0x0204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(24, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(28, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(32, 4), 0);
+    "TITLE\\0"u8.CopyTo(sfoFixture.AsSpan(36));
+    "Game\\0"u8.CopyTo(sfoFixture.AsSpan(42));
+    File.WriteAllBytes(sfoPath, sfoFixture);
+    string pkgPath = Path.Combine(project, "game.pkg");
+    File.WriteAllText(pkgPath, "not a real package");
+    string invalidSfoPath = Path.Combine(project, "broken.sfo");
+    File.WriteAllText(invalidSfoPath, "not SFO");
+
+    ScanReport consoleScan = await scanner.AnalyzeAsync(project);
+    Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
+        consoleScan.Files.Any(f => f.Extension == ".pkg" && f.Category == "Archive / Container") &&
+        consoleScan.Files.Any(f => f.Extension == ".sfo" && f.Category == "Console Metadata"));
+    CompatibilityReport consoleReport = new CompatibilityAnalyzer().Analyze(consoleScan, CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analyzer validates PARAM.SFO header and bounded index tables",
+        consoleReport.Assets.Any(a => a.Asset == "PARAM.SFO" && a.StructuralStatus == "Valid" &&
+            a.AssetType == "PARAM.SFO metadata"));
+    Check("Compatibility analyzer marks malformed SFO metadata invalid",
+        consoleReport.Assets.Any(a => a.Asset == "broken.sfo" && a.StructuralStatus == "Invalid"));
+    Check("Compatibility analyzer labels PS4 PKG by extension without claiming extraction",
+        consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
+            a.StructuralStatus == "Identified by extension only" &&
+            a.Notes.Any(n => n.Contains("not been validated", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Issues.Any(i => i.Asset == "game.pkg" &&
+            i.Category == "Console container requires dedicated parser"));
+
     var inspector = new ObjModelInspector();
     ObjInspectionReport geometry = inspector.Inspect(obj);
     Check("OBJ parsing and negative indices", geometry.VertexCount == 4 && geometry.FaceCount == 1 && geometry.TriangleCount == 2 && geometry.InvalidFaceCount == 0);
