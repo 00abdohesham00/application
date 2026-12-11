@@ -73,6 +73,7 @@ public sealed class RasterTextureHeaderInspector
     {
         long scanned = 2;
         stream.Position = 2;
+        Span<byte> lengthBytes = stackalloc byte[2];
         while (stream.Position < stream.Length && scanned < MaximumJpegHeaderScanBytes)
         {
             int prefix = stream.ReadByte();
@@ -96,7 +97,6 @@ public sealed class RasterTextureHeaderInspector
             if (marker == 0xda)
                 break;
 
-            Span<byte> lengthBytes = stackalloc byte[2];
             stream.ReadExactly(lengthBytes);
             scanned += 2;
             int segmentLength = BinaryPrimitives.ReadUInt16BigEndian(lengthBytes);
