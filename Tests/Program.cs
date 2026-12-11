@@ -423,6 +423,13 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
             a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
             a.BitsPerPixel == 4 && a.Notes.Any(n => n.Contains("DXT1") && n.Contains("payload bytes: 8"))));
+    Check("Compatibility analyzer recognizes DXT2 and DXT4 premultiplied-alpha formats",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dxt2.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("DXT2"))) &&
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("DXT4"))));
     Check("Compatibility analyzer rejects truncated DDS compressed payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
