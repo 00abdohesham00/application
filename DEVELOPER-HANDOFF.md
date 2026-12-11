@@ -66,3 +66,8 @@ Texture conversion now decodes PPM, PNG, JPEG, BMP and TIFF source files, applie
 ## Material conversion follow-up — 11 December 2026
 
 The MTL intermediate manifest now preserves `Ni` as `OpticalDensity` and warns on malformed values rather than silently dropping them. A regression assertion covers `Ni 1.45`. This does not implement Xbox 360 shader compilation or material binary output. Build/test execution remains pending on Windows.
+
+
+## A–C follow-up — 11 December 2026
+
+Raster conversion normalizes decoded images to BGRA32 to retain alpha where the selected output format supports it. MTL parsing now warns on malformed color vectors, invalid/negative `Ns`, and malformed `d`/`Tr` opacity values. Regression source contains 90 assertion calls, including transparent PNG and malformed MTL cases; execute on Windows before merge.
