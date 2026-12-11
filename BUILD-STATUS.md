@@ -150,3 +150,7 @@ The following implementation work has been added after the last recorded Windows
 - **D — PS4 inspection:** PKG entry payloads are checked against the declared body, and plaintext PARAM.SFO metadata can be inspected directly from a PKG entry. PSARC inspection uses the documented 16-bit block-size table and verifies complete, non-overlapping block references. PFS superblock reporting includes mode/backup metadata. SELF/SPRX inspection validates metadata and segment ranges plus embedded ELF headers; ELF inspection checks program-header file ranges, alignment and architecture.
 
 **Verification status:** the full final Windows .NET 10 build and regression run has deliberately not been started for this implementation batch. It remains pending until the A-D implementation pass is closer to the requested 90% threshold. Do not interpret the 188 source call sites as executed tests or as a pass count.
+
+- **D follow-up:** PKG analysis now inventories plaintext versus encrypted table entries and key slots, validates the duplicated entry-count field, and inspects plaintext PARAM.SFO directly from its bounded package entry. Selected embedded metadata (including TITLE and CONTENT_ID) is surfaced without extracting the package.
+- **B follow-up:** BC5 support includes both unsigned ATI2/BC5U and signed BC5S channels; DXT2/DXT4 premultiplied alpha is unpremultiplied for raster export.
+- Current regression source count remains **188 Check(...) call sites**. The requested final build/test pass is still deferred; no new pass/fail result is claimed.
