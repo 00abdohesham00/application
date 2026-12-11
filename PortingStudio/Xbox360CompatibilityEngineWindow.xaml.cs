@@ -476,6 +476,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         if (output == null) return;
 
         SetBusy(true, $"Preparing {selectedModels.Count} selected model(s) and resolving all referenced dependencies...");
+        bool packageBuilt = false;
         try
         {
             string[] sources = selectedModels
@@ -483,21 +484,35 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 .ToArray();
             PreparedAssetPackageResult result = await _packageBuilder.BuildAsync(
                 sources, _scan.RootPath, output);
+            packageBuilt = true;
+
+            OperationStatusText.Text =
+                $"Prepared {result.ModelsPrepared} model(s). Converting every prepared OBJ into validated PSMB v2 intermediates...";
+            PreparedPackageMeshConversionResult meshResult =
+                await new PreparedPackageMeshConversionService().ConvertAsync(output);
 
             string manifestPath = Path.Combine(output, "portingstudio-package-manifest.json");
             PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
                 output, manifestPath, _scan.RootPath, profile.Name);
 
             string summary =
-                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files." +
+                $"Prepared package created. Models: {result.ModelsPrepared}; source files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; source triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}." +
+                $"
+Validated intermediate meshes: {meshResult.ModelsConverted}/{meshResult.ModelsDiscovered}; submeshes: {meshResult.TotalSubmeshes}; vertices: {meshResult.TotalVertices:N0}; triangles: {meshResult.TotalTriangles:N0}." +
+                $"
+Manifest inventory: {manifest.FileCount} files ({FormatBytes(manifest.TotalBytes)})." +
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
-                Environment.NewLine + "This is a dependency-prepared asset folder, not an Xbox 360 executable or certified console package.";
+                Environment.NewLine + "This is a dependency-prepared asset folder with engine-neutral PSMB intermediates, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
             await RevalidateOutputFolderAsync(output, "Prepared asset package", summary);
         }
         catch (Exception ex)
         {
-            ShowError("Prepared package creation failed", ex);
+            ShowError(
+                packageBuilt
+                    ? "Prepared package exists, but mesh conversion or manifest creation failed"
+                    : "Prepared package creation failed",
+                ex);
         }
         finally
         {
