@@ -419,6 +419,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !invalidDescriptorResult[0].Success &&
         invalidDescriptorResult[0].Message.Contains("alpha-bit metadata", StringComparison.OrdinalIgnoreCase));
 
+    string bottomRightTga = Path.Combine(project, "Textures", "bottom-right-24bit.tga");
+    byte[] bottomRightTgaBytes = new byte[30];
+    bottomRightTgaBytes[2] = 2; bottomRightTgaBytes[12] = 2; bottomRightTgaBytes[14] = 2;
+    bottomRightTgaBytes[16] = 24; bottomRightTgaBytes[17] = 0x10;
+    // TGA bottom-right origin: bottom-right white, bottom-left blue, top-right green, top-left red.
+    byte[] bottomRightPixels = [255,255,255, 255,0,0, 0,255,0, 0,0,255];
+    Array.Copy(bottomRightPixels, 0, bottomRightTgaBytes, 18, bottomRightPixels.Length);
+    File.WriteAllBytes(bottomRightTga, bottomRightTgaBytes);
+    var bottomRightResult = await converter.ConvertBatchAsync([bottomRightTga],
+        Path.Combine(temp, "BottomRightTga"), project, "PNG");
+    byte[] bottomRightDecoded = new byte[16];
+    using (var bottomRightStream = File.OpenRead(bottomRightResult[0].Output))
+    {
+        BitmapDecoder bottomRightDecoder = BitmapDecoder.Create(bottomRightStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var bottomRightFrame = new FormatConvertedBitmap(bottomRightDecoder.Frames[0],
+            PixelFormats.Bgra32, null, 0);
+        bottomRightFrame.CopyPixels(bottomRightDecoded, 8, 0);
+    }
+    Check("Texture conversion handles 24-bit TGA bottom-right origin",
+        bottomRightResult[0].Success &&
+        bottomRightDecoded[2] == 255 && bottomRightDecoded[3] == 255 &&
+        bottomRightDecoded[5] == 255 && bottomRightDecoded[7] == 255 &&
+        bottomRightDecoded[8] == 255 && bottomRightDecoded[11] == 255 &&
+        bottomRightDecoded[12] == 255 && bottomRightDecoded[13] == 255 &&
+        bottomRightDecoded[14] == 255 && bottomRightDecoded[15] == 255);
+
     ScanReport tgaScan = await scanner.AnalyzeAsync(project);
     CompatibilityReport tgaReport = new CompatibilityAnalyzer().Analyze(tgaScan, CompatibilityProfile.BuiltIns[0]);
     Check("Compatibility analyzer inspects supported TGA dimensions and payload bounds",
