@@ -392,6 +392,39 @@ public sealed class CompatibilityAnalyzer
                 continue;
             }
 
+            if (extension.Equals(".elf", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    IReadOnlyList<string> details = ValidateElfHeader(item.FullPath);
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "ELF executable/object",
+                        StructuralStatus = "Header inspected",
+                        PlatformStatus = "ELF structure inspected; PS4 signing and runtime compatibility unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = details.ToList()
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or
+                    UnauthorizedAccessException or NotSupportedException or OverflowException or ArgumentException)
+                {
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "ELF executable/object",
+                        StructuralStatus = "Invalid or unsupported",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [ex.Message]
+                    });
+                    Add(report, "Warning", "ELF inspection failed", item.Record.RelativePath,
+                        ex.Message, "Check the ELF header and table bounds. This inspector does not validate PS4 SELF signing or decrypt protected executables.");
+                }
+                continue;
+            }
+
             if (!extension.Equals(".sfo", StringComparison.OrdinalIgnoreCase))
                 continue;
 
@@ -431,6 +464,118 @@ public sealed class CompatibilityAnalyzer
                     "Restore or re-export the PARAM.SFO metadata file and run the analysis again.");
             }
         }
+    }
+
+    private static IReadOnlyList<string> ValidateElfHeader(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < 16)
+            throw new InvalidDataException("ELF file is shorter than its 16-byte identification header.");
+
+        Span<byte> identification = stackalloc byte[16];
+        stream.ReadExactly(identification);
+        if (!identification[..4].SequenceEqual(new byte[] { 0x7F, (byte)'E', (byte)'L', (byte)'F' }))
+            throw new InvalidDataException("ELF magic is invalid.");
+        if (identification[6] != 1)
+            throw new NotSupportedException("ELF identification version is not supported.");
+
+        bool is64Bit = identification[4] switch
+        {
+            1 => false,
+            2 => true,
+            _ => throw new NotSupportedException("ELF class must be 32-bit or 64-bit.")
+        };
+        bool littleEndian = identification[5] switch
+        {
+            1 => true,
+            2 => false,
+            _ => throw new NotSupportedException("ELF byte order must be little-endian or big-endian.")
+        };
+
+        int headerSize = is64Bit ? 64 : 52;
+        if (stream.Length < headerSize)
+            throw new InvalidDataException($"ELF{(is64Bit ? "64" : "32")} header is truncated.");
+
+        byte[] header = new byte[headerSize];
+        stream.Position = 0;
+        stream.ReadExactly(header);
+
+        ushort Read16(int offset)
+        {
+            ReadOnlySpan<byte> value = header.AsSpan(offset, 2);
+            return littleEndian
+                ? BinaryPrimitives.ReadUInt16LittleEndian(value)
+                : BinaryPrimitives.ReadUInt16BigEndian(value);
+        }
+        uint Read32(int offset)
+        {
+            ReadOnlySpan<byte> value = header.AsSpan(offset, 4);
+            return littleEndian
+                ? BinaryPrimitives.ReadUInt32LittleEndian(value)
+                : BinaryPrimitives.ReadUInt32BigEndian(value);
+        }
+        ulong Read64(int offset)
+        {
+            ReadOnlySpan<byte> value = header.AsSpan(offset, 8);
+            return littleEndian
+                ? BinaryPrimitives.ReadUInt64LittleEndian(value)
+                : BinaryPrimitives.ReadUInt64BigEndian(value);
+        }
+
+        ushort objectType = Read16(16);
+        ushort machine = Read16(18);
+        if (Read32(20) != 1)
+            throw new InvalidDataException("ELF header version is invalid.");
+
+        int programOffsetField = is64Bit ? 32 : 28;
+        int sectionOffsetField = is64Bit ? 40 : 32;
+        int headerSizeField = is64Bit ? 52 : 40;
+        int programEntrySizeField = is64Bit ? 54 : 42;
+        int programCountField = is64Bit ? 56 : 44;
+        int sectionEntrySizeField = is64Bit ? 58 : 46;
+        int sectionCountField = is64Bit ? 60 : 48;
+
+        ulong programOffset = is64Bit ? Read64(programOffsetField) : Read32(programOffsetField);
+        ulong sectionOffset = is64Bit ? Read64(sectionOffsetField) : Read32(sectionOffsetField);
+        ushort declaredHeaderSize = Read16(headerSizeField);
+        ushort programEntrySize = Read16(programEntrySizeField);
+        ushort programCount = Read16(programCountField);
+        ushort sectionEntrySize = Read16(sectionEntrySizeField);
+        ushort sectionCount = Read16(sectionCountField);
+
+        if (declaredHeaderSize != headerSize)
+            throw new InvalidDataException("ELF e_ehsize does not match its declared class.");
+
+        if (programCount == ushort.MaxValue)
+            throw new NotSupportedException("ELF extended program-header numbering is not supported.");
+        if (programCount > 0)
+        {
+            int minimumEntrySize = is64Bit ? 56 : 32;
+            if (programOffset < (ulong)headerSize || programEntrySize < minimumEntrySize)
+                throw new InvalidDataException("ELF program-header offset or entry size is invalid.");
+            ulong programEnd = checked(programOffset + (ulong)programEntrySize * programCount);
+            if (programEnd > (ulong)stream.Length)
+                throw new InvalidDataException("ELF program-header table extends beyond the file.");
+        }
+
+        if (sectionCount == 0 && sectionOffset != 0)
+            throw new NotSupportedException("ELF extended section-header numbering is not supported.");
+        if (sectionCount > 0)
+        {
+            int minimumEntrySize = is64Bit ? 64 : 40;
+            if (sectionOffset < (ulong)headerSize || sectionEntrySize < minimumEntrySize)
+                throw new InvalidDataException("ELF section-header offset or entry size is invalid.");
+            ulong sectionEnd = checked(sectionOffset + (ulong)sectionEntrySize * sectionCount);
+            if (sectionEnd > (ulong)stream.Length)
+                throw new InvalidDataException("ELF section-header table extends beyond the file.");
+        }
+
+        return
+        [
+            $"ELF{(is64Bit ? "64" : "32")} {(littleEndian ? "little-endian" : "big-endian")}; object type {objectType}; machine {machine}.",
+            $"Program headers: {programCount}; section headers: {sectionCount}.",
+            "ELF header and declared table bounds were inspected; executable contents, relocations, PS4 SELF signatures and runtime behavior were not validated."
+        ];
     }
 
     private static IReadOnlyList<string> ValidateSfo(string path)
