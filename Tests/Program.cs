@@ -829,7 +829,7 @@ try
 
     string vertexColorObj = Path.Combine(project, "Models", "vertex-colors.obj");
     File.WriteAllText(vertexColorObj,
-        "v 0 0 0 1 0 0\\nv 1 0 0 0 1 0\\nv 0 1 0 0 0 1\\nf 1 2 3\\n");
+        "v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\nf 1 2 3\n");
     ObjMeshData vertexColorPreview = new ObjMeshLoader().Load(vertexColorObj);
     Check("OBJ preview warns when vertex RGB extensions would otherwise be silently discarded",
         vertexColorPreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
