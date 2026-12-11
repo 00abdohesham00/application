@@ -28,17 +28,19 @@ public sealed class MtlMaterialConversionService
         if (File.Exists(output)) throw new IOException("Choose a new output file; existing files are not overwritten.");
         var materials = new List<MutableMaterial>(); MutableMaterial? current = null;
         var warnings = new List<string>();
+        var materialNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string raw in File.ReadLines(source))
         {
             string line = StripComment(raw).Trim(); if (line.Length == 0) continue;
-            string[] parts = Regex.Matches(line, "\"([^\"]*)\"|(\\S+)")
-                .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value)
-                .ToArray();
+            string[] parts = Tokenize(line);
             string key = parts[0];
             if (key.Equals("newmtl", StringComparison.OrdinalIgnoreCase))
             {
                 if (parts.Length < 2) { warnings.Add("An empty newmtl declaration was ignored."); current = null; continue; }
-                current = new MutableMaterial { Name = string.Join(" ", parts.Skip(1)) }; materials.Add(current); continue;
+                string materialName = string.Join(" ", parts.Skip(1));
+                if (!materialNames.Add(materialName))
+                    warnings.Add($"Material name '{materialName}' is declared more than once; duplicate entries are preserved in source order.");
+                current = new MutableMaterial { Name = materialName }; materials.Add(current); continue;
             }
             if (current == null) { warnings.Add($"Property '{key}' occurs before the first newmtl declaration."); continue; }
             if (!Known.Contains(key)) { current.Unsupported.Add(key); continue; }
@@ -134,13 +136,70 @@ public sealed class MtlMaterialConversionService
         bool insideQuotes = false;
         for (int i = 0; i < line.Length; i++)
         {
-            if (line[i] == '"' && (i == 0 || line[i - 1] != '\\'))
+            if (line[i] == '"' && !IsEscaped(line, i))
                 insideQuotes = !insideQuotes;
             else if (line[i] == '#' && !insideQuotes)
                 return line[..i];
         }
 
         return line;
+    }
+
+    private static bool IsEscaped(string value, int index)
+    {
+        int backslashes = 0;
+        for (int i = index - 1; i >= 0 && value[i] == '\\\\'; i--)
+            backslashes++;
+        return (backslashes & 1) != 0;
+    }
+
+    private static string[] Tokenize(string line)
+    {
+        var tokens = new List<string>();
+        var token = new System.Text.StringBuilder();
+        bool inQuotes = false;
+        bool tokenStarted = false;
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            char current = line[i];
+            if (current == '"' && !IsEscaped(line, i))
+            {
+                inQuotes = !inQuotes;
+                tokenStarted = true;
+                continue;
+            }
+
+            if (current == '"' && inQuotes && IsEscaped(line, i))
+            {
+                token.Length--;
+                token.Append('"');
+                tokenStarted = true;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(current) && !inQuotes)
+            {
+                if (tokenStarted)
+                {
+                    tokens.Add(token.ToString());
+                    token.Clear();
+                    tokenStarted = false;
+                }
+                continue;
+            }
+
+            token.Append(current);
+            tokenStarted = true;
+        }
+
+        if (inQuotes)
+            throw new InvalidDataException("An MTL line contains an unterminated quoted value.");
+
+        if (tokenStarted)
+            tokens.Add(token.ToString());
+
+        return tokens.ToArray();
     }
 
     private static string? TryResolveTexturePath(string sourceMtlPath, string texturePath, string assetRoot)
