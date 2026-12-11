@@ -2014,6 +2014,9 @@ public partial class MainWindow : Window
             string shaderAnalysisPath = Path.Combine(materialOutputRoot, "shader-feature-analysis.json");
             File.WriteAllText(shaderAnalysisPath, System.Text.Json.JsonSerializer.Serialize(
                 shaderAnalysis, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            string shaderPlanPath = Path.Combine(materialOutputRoot, "shader-translation-plan.json");
+            MaterialShaderTranslationPlanResult shaderPlan =
+                new MaterialShaderTranslationPlanner().CreateAndWrite(convertedMaterials, shaderPlanPath);
 
             StatusText.Text = "Estimating prepared-package texture and mesh memory budgets...";
             PreparedPackageAssetBudgetResult assetBudget = await Task.Run(() =>
@@ -2050,6 +2053,9 @@ public partial class MainWindow : Window
                 detailedWarnings.AddRange(dependencyGraph.Warnings.Select(warning => "DEPENDENCY GRAPH: " + warning));
                 detailedWarnings.AddRange(materialWarnings.Select(warning => "MATERIAL: " + warning));
                 detailedWarnings.AddRange(shaderAnalysis.BlockingUnknowns.Select(warning => "SHADER ANALYSIS: " + warning));
+                detailedWarnings.AddRange(shaderPlan.Plan.Materials
+                    .SelectMany(material => material.ManualReviewItems.Select(warning =>
+                        "SHADER PLAN " + material.MaterialName + ": " + warning)));
                 detailedWarnings.AddRange(assetBudget.Report.Budget.Warnings.Select(warning => "ASSET BUDGET: " + warning));
                 detailedWarnings.AddRange(assetBudget.Report.SkippedTextures.Select(warning => "ASSET BUDGET INVENTORY: " + warning));
                 detailedWarnings.AddRange(meshQuality.Report.Files
@@ -2095,6 +2101,8 @@ public partial class MainWindow : Window
                 $"{structuralValidation.MissingMaterialLibraries} missing MTL libraries; " +
                 $"{structuralValidation.MissingMaterialTextures} missing texture references; " +
                 $"{structuralValidation.WarningCount} warnings, {structuralValidation.CriticalCount} critical findings. " +
+                $"Shader translation plan: {shaderPlan.Plan.MaterialsPlanned} materials; {shaderPlan.Plan.MaterialsRequiringManualReview} require manual review. " +
+                $"Shader plan: {Path.GetRelativePath(folderPicker.FolderName, shaderPlan.OutputPath)}. " +
                 $"Mesh quality: {meshQuality.Report.ModelsInspected} models; {meshQuality.Report.DegenerateTriangles} degenerate, {meshQuality.Report.RepeatedIndexTriangles} repeated-index, {meshQuality.Report.OppositeNormalTriangles} opposite-normal triangles. " +
                 $"Mesh quality report: {Path.GetRelativePath(folderPicker.FolderName, meshQuality.OutputPath)}. " +
                 $"Asset budget: {assetBudget.Report.TextureCount} supported textures; {assetBudget.Report.SkippedTextureCount} skipped; estimated total {assetBudget.Report.Budget.EstimatedTotalBytes:N0} bytes (planning only). " +
