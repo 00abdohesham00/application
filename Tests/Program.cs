@@ -1925,6 +1925,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             return document.TriangleCount == item.Triangles &&
                 document.Submeshes.Count == item.Submeshes;
         }));
+    PreparedPackageMeshConversionVerificationResult meshReportVerified =
+        new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
+    Check("Mesh-conversion report verifier checks hashes and PSMB geometry totals",
+        meshReportVerified.IsValid && meshReportVerified.FilesVerified == 2 &&
+        meshReportVerified.Issues.Count == 0);
+    string auditedMeshPath = Path.Combine(sharedPackageOutput,
+        batchMeshConversion.Items[0].OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    byte[] auditedMeshBytes = File.ReadAllBytes(auditedMeshPath);
+    byte[] modifiedMeshBytes = auditedMeshBytes.ToArray();
+    modifiedMeshBytes[^1] ^= 0x01;
+    File.WriteAllBytes(auditedMeshPath, modifiedMeshBytes);
+    PreparedPackageMeshConversionVerificationResult tamperedMeshReport =
+        new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
+    Check("Mesh-conversion report verifier detects modified PSMB output",
+        !tamperedMeshReport.IsValid &&
+        tamperedMeshReport.Issues.Any(issue => issue.Contains("SHA-256 mismatch", StringComparison.Ordinal)));
+    File.WriteAllBytes(auditedMeshPath, auditedMeshBytes);
+    PreparedPackageMeshConversionVerificationResult restoredMeshReport =
+        new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
+    Check("Mesh-conversion report verifier accepts restored PSMB output",
+        restoredMeshReport.IsValid && restoredMeshReport.FilesVerified == 2);
 
     PreparedPackageDependencyGraphResult dependencyGraph =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(sharedPackageOutput);
