@@ -820,6 +820,8 @@ public sealed class CompatibilityAnalyzer
 
         ulong totalEntryPayloadBytes = 0;
         uint paramSfoEntries = 0;
+        uint paramSfoOffset = 0;
+        uint paramSfoSize = 0;
         uint filenameTableEntries = 0;
         if (entryCount > 0)
         {
@@ -850,7 +852,14 @@ public sealed class CompatibilityAnalyzer
                     throw new InvalidDataException($"PS4 PKG file-table entry {index} payload is outside the declared package body range.");
 
                 totalEntryPayloadBytes = checked(totalEntryPayloadBytes + payloadSize);
-                if (entryId == 0x1000) paramSfoEntries++;
+                if (entryId == 0x1000)
+                {
+                    paramSfoEntries++;
+                    if (paramSfoEntries > 1)
+                        throw new InvalidDataException("PS4 PKG contains more than one PARAM.SFO entry.");
+                    paramSfoOffset = payloadOffset;
+                    paramSfoSize = payloadSize;
+                }
                 if (entryId == 0x0200) filenameTableEntries++;
             }
         }
@@ -878,14 +887,24 @@ public sealed class CompatibilityAnalyzer
         if (contentId.Any(ch => ch != '\0' && ch != ' ' && (ch < 0x21 || ch > 0x7E)))
             throw new InvalidDataException("PS4 PKG content ID contains non-printable ASCII bytes.");
 
-        return
-        [
+        IReadOnlyList<string> embeddedSfoNotes = Array.Empty<string>();
+        if (paramSfoEntries == 1)
+        {
+            if (paramSfoSize == 0)
+                throw new InvalidDataException("PS4 PKG PARAM.SFO entry has an empty payload.");
+            embeddedSfoNotes = ValidateSfo(stream, paramSfoOffset, paramSfoSize);
+        }
+
+        var resultNotes = new List<string>
+        {
             $"PS4 PKG header magic verified; package type 0x{packageType:X8}; files {fileCount}; table entries {entryCount}.",
             $"Entry table offset: 0x{tableOffset:X}; body range: 0x{bodyOffset:X}+0x{bodySize:X}; content range: 0x{contentOffset:X}+0x{contentSize:X}.",
             $"Content ID: {(string.IsNullOrWhiteSpace(contentId) ? "(not declared)" : contentId)}; PFS images: {pfsImageCount}; PARAM.SFO entries: {paramSfoEntries}; filename-table entries: {filenameTableEntries}.",
             $"Summed PKG entry payload bytes: {totalEntryPayloadBytes}.",
             "Header, entry-table bounds and declared body/content/PFS ranges were checked; entry decryption, PFS decryption, signature verification and extraction were not performed."
-        ];
+        };
+        resultNotes.AddRange(embeddedSfoNotes.Select(note => "Embedded PARAM.SFO: " + note));
+        return resultNotes;
     }
 
     private static bool HasSelfMagic(string path)
