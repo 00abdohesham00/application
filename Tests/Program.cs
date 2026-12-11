@@ -156,6 +156,70 @@ try
     Check("Xenos untile rejects a source allocation shorter than its highest interleaved address",
         undersizedLowBitDepthStorageRejected);
 
+    bool xenos3DAddressPeriodsValid = true;
+    foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
+    {
+        int tileWidth = bytesPerBlock == 1 ? 64 : 32;
+        var addresses = new HashSet<long>();
+        bool inBounds = true;
+        for (int z = 0; z < 8; z++)
+        for (int y = 0; y < 32; y++)
+        for (int x = 0; x < tileWidth; x++)
+        {
+            long address = Xbox360Texture3DTiling.GetTiled3DOffset(
+                x, y, z, tileWidth, 32, bytesPerBlock);
+            addresses.Add(address);
+            inBounds &= address >= 0 &&
+                address <= (long)tileWidth * 32 * 8 * bytesPerBlock - bytesPerBlock;
+        }
+        xenos3DAddressPeriodsValid &= addresses.Count == tileWidth * 32 * 8 && inBounds;
+    }
+    Check("Xenos 3D address mapping is bijective and bounded for every supported block size",
+        xenos3DAddressPeriodsValid);
+
+    const int volumeWidth = 3, volumeHeight = 3, volumeDepth = 3;
+    byte[] syntheticVolume = new byte[32 * 32 * 8 * 4];
+    for (int z = 0; z < volumeDepth; z++)
+    for (int y = 0; y < volumeHeight; y++)
+    for (int x = 0; x < volumeWidth; x++)
+    {
+        long offset = Xbox360Texture3DTiling.GetTiled3DOffset(x, y, z, 32, 32, 4);
+        BinaryPrimitives.WriteInt32LittleEndian(
+            syntheticVolume.AsSpan(checked((int)offset), 4), z * 100 + y * 10 + x);
+    }
+    byte[] linearVolume = Xbox360Texture3DTiling.Untile3D(
+        syntheticVolume, volumeWidth, volumeHeight, volumeDepth, 32, 4);
+    bool volumeOrderValid = true;
+    for (int z = 0; z < volumeDepth; z++)
+    for (int y = 0; y < volumeHeight; y++)
+    for (int x = 0; x < volumeWidth; x++)
+    {
+        int actual = BinaryPrimitives.ReadInt32LittleEndian(
+            linearVolume.AsSpan(((z * volumeHeight + y) * volumeWidth + x) * 4, 4));
+        volumeOrderValid &= actual == z * 100 + y * 10 + x;
+    }
+    Check("Xenos 3D untile reconstructs synthetic volume blocks in linear Z/Y/X order",
+        volumeOrderValid);
+
+    var xenos3DDescriptor = new Xbox360Texture3DDescriptor(
+        volumeWidth, volumeHeight, volumeDepth, 32, 4,
+        Xbox360TextureEndianMode.Swap8In32);
+    byte[] convertedVolume = Xbox360TextureSurfaceConverter3D.ConvertTiled3D(
+        syntheticVolume, xenos3DDescriptor);
+    Check("Xenos 3D surface converter composes untile and endian stages",
+        convertedVolume.SequenceEqual(Xbox360TextureEndian.Apply(
+            linearVolume, Xbox360TextureEndianMode.Swap8In32)));
+
+    bool truncatedVolumeRejected = false;
+    try
+    {
+        Xbox360Texture3DTiling.Untile3D(
+            syntheticVolume.AsSpan(0, 8), volumeWidth, volumeHeight, volumeDepth, 32, 4);
+    }
+    catch (InvalidDataException) { truncatedVolumeRejected = true; }
+    Check("Xenos 3D untile rejects truncated interleaved source allocation",
+        truncatedVolumeRejected);
+
     byte[] endianInput = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef };
     byte[] endianNone = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.None);
     byte[] endian8In16 = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.Swap8In16);
