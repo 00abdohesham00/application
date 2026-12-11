@@ -1518,6 +1518,40 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { truncatedFileRejected = true; }
     Check("PSMB reader rejects truncated vertex/index payloads", truncatedFileRejected);
 
+    string unsupportedFlagsPath = Path.Combine(temp, "IndexedMesh", "unsupported-flags.psmb");
+    File.Copy(indexedMeshPath, unsupportedFlagsPath);
+    using (var flagsStream = new FileStream(unsupportedFlagsPath, FileMode.Open, FileAccess.Write))
+    {
+        flagsStream.Position = 6;
+        flagsStream.WriteByte(0x01);
+    }
+    bool unsupportedFlagsRejected = false;
+    try { new IndexedMeshBufferReader().Read(unsupportedFlagsPath); }
+    catch (InvalidDataException ex) { unsupportedFlagsRejected = ex.Message.Contains("flags", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB reader rejects unsupported container header flags", unsupportedFlagsRejected);
+
+    string unsupportedVersionPath = Path.Combine(temp, "IndexedMesh", "unsupported-version.psmb");
+    File.Copy(indexedMeshPath, unsupportedVersionPath);
+    using (var versionStream = new FileStream(unsupportedVersionPath, FileMode.Open, FileAccess.Write))
+    {
+        versionStream.Position = 4;
+        using var versionWriter = new BinaryWriter(versionStream);
+        versionWriter.Write((ushort)3);
+    }
+    bool unsupportedVersionRejected = false;
+    try { new IndexedMeshBufferReader().Read(unsupportedVersionPath); }
+    catch (InvalidDataException ex) { unsupportedVersionRejected = ex.Message.Contains("version", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB reader rejects unsupported future container versions", unsupportedVersionRejected);
+
+    string trailingDataPath = Path.Combine(temp, "IndexedMesh", "trailing-data.psmb");
+    File.Copy(indexedMeshPath, trailingDataPath);
+    using (var trailingStream = new FileStream(trailingDataPath, FileMode.Append, FileAccess.Write))
+        trailingStream.WriteByte(0x7f);
+    bool trailingDataRejected = false;
+    try { new IndexedMeshBufferReader().Read(trailingDataPath); }
+    catch (InvalidDataException ex) { trailingDataRejected = ex.Message.Contains("trailing", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB reader rejects unexpected trailing bytes", trailingDataRejected);
+
     string trailingMeshPath = Path.Combine(temp, "IndexedMesh", "trailing-data.psmb");
     File.Copy(indexedMeshPath, trailingMeshPath);
     using (var trailingStream = new FileStream(trailingMeshPath, FileMode.Append, FileAccess.Write))
