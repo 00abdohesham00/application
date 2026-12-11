@@ -146,8 +146,7 @@ public sealed class MtlMaterialConversionService
             StringComparison comparison = OperatingSystem.IsWindows()
                 ? StringComparison.OrdinalIgnoreCase
                 : StringComparison.Ordinal;
-            if (Path.IsPathRooted(candidate) ||
-                Path.IsPathRooted(relative) ||
+            if (Path.IsPathRooted(relative) ||
                 relative.Equals("..", comparison) ||
                 relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison) ||
                 relative.StartsWith(".." + Path.AltDirectorySeparatorChar, comparison))
