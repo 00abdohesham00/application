@@ -10,6 +10,8 @@ namespace PortingStudio.Services;
 public sealed class MeshQualityAnalyzer
 {
     private const int MaximumVertices = 2_000_000;
+    private const int MaximumLineLength = 1_000_000;
+    private const int MaximumLines = 5_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 100_000;
     private const double DuplicatePositionTolerance = 0.000001;
@@ -34,9 +36,15 @@ public sealed class MeshQualityAnalyzer
 
         int duplicateVertices = 0;
         int invalidFaces = 0;
+        int lineCount = 0;
 
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            if (++lineCount > MaximumLines)
+                throw new InvalidDataException($"OBJ exceeds the {MaximumLines:N0} line quality-analysis limit.");
+            if (rawLine.Length > MaximumLineLength)
+                throw new InvalidDataException($"OBJ contains a line longer than the {MaximumLineLength:N0}-character quality-analysis limit.");
+
             string line = rawLine;
             int comment = line.IndexOf('#');
 
