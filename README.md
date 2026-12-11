@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 107 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 127 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
 
 ## Platform and security limitations
 
