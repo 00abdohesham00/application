@@ -1,0 +1,142 @@
+using System.Buffers.Binary;
+
+namespace PortingStudio.Services;
+
+public sealed record RasterTextureHeader(string Format, int Width, int Height);
+
+/// <summary>
+/// Reads dimensions from common raster headers without decoding pixel payloads.
+/// This is metadata inspection only; it does not validate full image integrity.
+/// </summary>
+public sealed class RasterTextureHeaderInspector
+{
+    private const int MaximumDimension = 32768;
+    private const long MaximumPixels = 64L * 1024 * 1024;
+    private const long MaximumJpegHeaderScanBytes = 4L * 1024 * 1024;
+
+    public RasterTextureHeader Inspect(string filePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        string path = Path.GetFullPath(filePath);
+        FileSystemPathSafety.RejectReparsePoints(path, "Raster texture");
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < 8)
+            throw new InvalidDataException("Raster file is too short to contain a supported image header.");
+
+        Span<byte> signature = stackalloc byte[8];
+        stream.ReadExactly(signature);
+        stream.Position = 0;
+
+        if (signature.SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+            return InspectPng(stream);
+        if (signature[0] == (byte)'B' && signature[1] == (byte)'M')
+            return InspectBmp(stream);
+        if (signature[0] == 0xff && signature[1] == 0xd8)
+            return InspectJpeg(stream);
+
+        throw new NotSupportedException("Supported header-only raster formats are PNG, BMP, and JPEG.");
+    }
+
+    private static RasterTextureHeader InspectPng(Stream stream)
+    {
+        Span<byte> header = stackalloc byte[24];
+        stream.ReadExactly(header);
+        uint chunkLength = BinaryPrimitives.ReadUInt32BigEndian(header[8..12]);
+        if (chunkLength != 13 || !header[12..16].SequenceEqual("IHDR"u8))
+            throw new InvalidDataException("PNG does not begin with a valid 13-byte IHDR chunk.");
+        int width = CheckedDimension(BinaryPrimitives.ReadUInt32BigEndian(header[16..20]), "PNG width");
+        int height = CheckedDimension(BinaryPrimitives.ReadUInt32BigEndian(header[20..24]), "PNG height");
+        ValidatePixels(width, height);
+        return new RasterTextureHeader("PNG", width, height);
+    }
+
+    private static RasterTextureHeader InspectBmp(Stream stream)
+    {
+        Span<byte> header = stackalloc byte[54];
+        stream.ReadExactly(header);
+        uint dibSize = BinaryPrimitives.ReadUInt32LittleEndian(header[14..18]);
+        if (dibSize < 40 || stream.Length < 14L + dibSize)
+            throw new InvalidDataException("BMP DIB header is unsupported or truncated.");
+
+        int width = BinaryPrimitives.ReadInt32LittleEndian(header[18..22]);
+        int signedHeight = BinaryPrimitives.ReadInt32LittleEndian(header[22..26]);
+        ushort planes = BinaryPrimitives.ReadUInt16LittleEndian(header[26..28]);
+        if (width <= 0 || signedHeight == 0 || signedHeight == int.MinValue || planes != 1)
+            throw new InvalidDataException("BMP dimensions or plane count are invalid.");
+
+        int height = Math.Abs(signedHeight);
+        ValidatePixels(width, height);
+        return new RasterTextureHeader("BMP", width, height);
+    }
+
+    private static RasterTextureHeader InspectJpeg(Stream stream)
+    {
+        long scanned = 2;
+        stream.Position = 2;
+        while (stream.Position < stream.Length && scanned < MaximumJpegHeaderScanBytes)
+        {
+            int prefix = stream.ReadByte();
+            scanned++;
+            if (prefix < 0)
+                break;
+            if (prefix != 0xff)
+                throw new InvalidDataException("JPEG marker stream is malformed before its frame header.");
+
+            int marker;
+            do
+            {
+                marker = stream.ReadByte();
+                scanned++;
+            } while (marker == 0xff && scanned < MaximumJpegHeaderScanBytes);
+
+            if (marker < 0 || marker == 0x00)
+                throw new InvalidDataException("JPEG marker is invalid.");
+            if (marker is 0xd8 or 0xd9 or >= 0xd0 and <= 0xd7)
+                continue;
+            if (marker == 0xda)
+                break;
+
+            Span<byte> lengthBytes = stackalloc byte[2];
+            stream.ReadExactly(lengthBytes);
+            scanned += 2;
+            int segmentLength = BinaryPrimitives.ReadUInt16BigEndian(lengthBytes);
+            if (segmentLength < 2 || stream.Position + segmentLength - 2 > stream.Length)
+                throw new InvalidDataException("JPEG segment length is invalid or truncated.");
+
+            if (IsStartOfFrame(marker))
+            {
+                if (segmentLength < 8)
+                    throw new InvalidDataException("JPEG frame header is truncated.");
+                Span<byte> frame = stackalloc byte[5];
+                stream.ReadExactly(frame);
+                int height = BinaryPrimitives.ReadUInt16BigEndian(frame[1..3]);
+                int width = BinaryPrimitives.ReadUInt16BigEndian(frame[3..5]);
+                ValidatePixels(width, height);
+                return new RasterTextureHeader("JPEG", width, height);
+            }
+
+            stream.Seek(segmentLength - 2, SeekOrigin.Current);
+            scanned += segmentLength - 2;
+        }
+
+        throw new InvalidDataException("JPEG dimensions were not found within the bounded header scan.");
+    }
+
+    private static bool IsStartOfFrame(int marker) =>
+        marker is 0xc0 or 0xc1 or 0xc2 or 0xc3 or 0xc5 or 0xc6 or 0xc7 or
+            0xc9 or 0xca or 0xcb or 0xcd or 0xce or 0xcf;
+
+    private static int CheckedDimension(uint value, string name)
+    {
+        if (value == 0 || value > MaximumDimension)
+            throw new InvalidDataException($"{name} must be between 1 and {MaximumDimension}.");
+        return (int)value;
+    }
+
+    private static void ValidatePixels(int width, int height)
+    {
+        if (width <= 0 || height <= 0 || width > MaximumDimension ||
+            height > MaximumDimension || (long)width * height > MaximumPixels)
+            throw new InvalidDataException($"Raster dimensions {width}x{height} exceed safe inspection limits.");
+    }
+}
