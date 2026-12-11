@@ -338,6 +338,45 @@ try
     }
     Check("Texture conversion decodes DXT5 interpolated alpha blocks",
         dxt5Conversion[0].Success && dxt5Pixel[2] == 255 && dxt5Pixel[3] == 255);
+    byte[] dxt2Fixture = (byte[])dxt3Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt2Fixture.AsSpan(84, 4), 0x32545844);
+    Array.Fill(dxt2Fixture, (byte)0x88, 128, 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt2Fixture.AsSpan(136, 2), 0x4000);
+    string dxt2Path = Path.Combine(project, "Textures", "dxt2.dds");
+    File.WriteAllBytes(dxt2Path, dxt2Fixture);
+    var dxt2Conversion = await converter.ConvertBatchAsync([dxt2Path],
+        Path.Combine(temp, "DdsDxt2Decoded"), project, "PNG");
+    byte[] dxt2Pixel = new byte[4];
+    if (dxt2Conversion[0].Success)
+    {
+        using var dxt2Stream = File.OpenRead(dxt2Conversion[0].Output);
+        BitmapDecoder dxt2Decoder = BitmapDecoder.Create(dxt2Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt2Frame = new FormatConvertedBitmap(dxt2Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt2Frame.CopyPixels(dxt2Pixel, 4, 0);
+    }
+    Check("Texture conversion decodes premultiplied-alpha DXT2 DDS blocks",
+        dxt2Conversion[0].Success && dxt2Pixel[2] >= 240 && dxt2Pixel[3] == 136);
+
+    byte[] dxt4Fixture = (byte[])dxt5Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt4Fixture.AsSpan(84, 4), 0x34545844);
+    dxt4Fixture[128] = 128; dxt4Fixture[129] = 0;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt4Fixture.AsSpan(136, 2), 0x4000);
+    string dxt4Path = Path.Combine(project, "Textures", "dxt4.dds");
+    File.WriteAllBytes(dxt4Path, dxt4Fixture);
+    var dxt4Conversion = await converter.ConvertBatchAsync([dxt4Path],
+        Path.Combine(temp, "DdsDxt4Decoded"), project, "PNG");
+    byte[] dxt4Pixel = new byte[4];
+    if (dxt4Conversion[0].Success)
+    {
+        using var dxt4Stream = File.OpenRead(dxt4Conversion[0].Output);
+        BitmapDecoder dxt4Decoder = BitmapDecoder.Create(dxt4Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt4Frame = new FormatConvertedBitmap(dxt4Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt4Frame.CopyPixels(dxt4Pixel, 4, 0);
+    }
+    Check("Texture conversion decodes premultiplied-alpha DXT4 DDS blocks",
+        dxt4Conversion[0].Success && dxt4Pixel[2] >= 240 && dxt4Pixel[3] == 128);
     byte[] cubemapDdsFixture = (byte[])ddsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cubemapDdsFixture.AsSpan(112, 4), 0x00000200);
     File.WriteAllBytes(Path.Combine(project, "Textures", "cubemap.dds"), cubemapDdsFixture);
