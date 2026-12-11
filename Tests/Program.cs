@@ -96,6 +96,22 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidIntegerSfo.AsSpan(24, 4), 2);
     File.WriteAllBytes(invalidIntegerSfoPath, invalidIntegerSfo);
 
+    string ddsPath = Path.Combine(project, "Textures", "valid-dxt1.dds");
+    byte[] ddsFixture = new byte[136];
+    "DDS "u8.CopyTo(ddsFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(4, 4), 124);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(8, 4), 0x1007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(12, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(16, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(28, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(76, 4), 32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(80, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(84, 4), 0x31545844);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(108, 4), 0x1000);
+    File.WriteAllBytes(ddsPath, ddsFixture);
+    string truncatedDdsPath = Path.Combine(project, "Textures", "truncated.dds");
+    File.WriteAllBytes(truncatedDdsPath, ddsFixture[..130]);
+
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
         consoleScan.Files.Any(f => f.Extension == ".pkg" && f.Category == "Archive / Container") &&
@@ -104,6 +120,14 @@ try
         consoleScan.Files.Any(f => f.Extension == ".pfs" && f.Category == "Archive / Container") &&
         consoleScan.Files.Any(f => f.Extension == ".sdat" && f.Category == "Archive / Container"));
     CompatibilityReport consoleReport = new CompatibilityAnalyzer().Analyze(consoleScan, CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analyzer inspects DXT1 DDS dimensions and compressed mip payload",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
+            a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
+            a.BitsPerPixel == 4 && a.Notes.Any(n => n.Contains("DXT1") && n.Contains("8 bytes"))));
+    Check("Compatibility analyzer rejects truncated DDS compressed payload",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("payload is truncated", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer validates PARAM.SFO header and bounded index tables",
         consoleReport.Assets.Any(a => a.Asset == "PARAM.SFO" && a.StructuralStatus == "Valid" &&
             a.AssetType == "PARAM.SFO metadata" && a.Notes.Any(n => n == "TITLE: Game")));
