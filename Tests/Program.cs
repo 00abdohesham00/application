@@ -1640,10 +1640,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.Copy(indexedMeshPath, trailingDataPath);
     using (var trailingStream = new FileStream(trailingDataPath, FileMode.Append, FileAccess.Write))
         trailingStream.WriteByte(0x7f);
-    bool trailingDataRejected = false;
+    bool psmbTrailingDataRejected = false;
     try { new IndexedMeshBufferReader().Read(trailingDataPath); }
-    catch (InvalidDataException ex) { trailingDataRejected = ex.Message.Contains("trailing", StringComparison.OrdinalIgnoreCase); }
-    Check("PSMB reader rejects unexpected trailing bytes", trailingDataRejected);
+    catch (InvalidDataException ex) { psmbTrailingDataRejected = ex.Message.Contains("trailing", StringComparison.OrdinalIgnoreCase); }
+    Check("PSMB reader rejects unexpected trailing bytes", psmbTrailingDataRejected);
 
     string trailingMeshPath = Path.Combine(temp, "IndexedMesh", "trailing-data.psmb");
     File.Copy(indexedMeshPath, trailingMeshPath);
