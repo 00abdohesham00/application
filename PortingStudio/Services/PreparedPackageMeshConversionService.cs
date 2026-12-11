@@ -179,7 +179,7 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                 triangles = checked(triangles + document.TriangleCount);
                 verified++;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OverflowException)
             {
                 issues.Add($"Could not verify PSMB intermediate {entry.RelativePath}: {ex.Message}");
             }
