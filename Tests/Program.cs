@@ -3361,6 +3361,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { invalidBudgetProfileRejected = true; }
     Check("Xbox 360 planning estimator rejects invalid profile thresholds", invalidBudgetProfileRejected);
 
+    bool excessiveBudgetTexturesRejected = false;
+    try
+    {
+        new Xbox360AssetBudgetEstimator().Estimate(
+            CompatibilityProfile.BuiltIns[0], 0, 0,
+            Enumerable.Repeat(new Xbox360TextureBudgetInput("bounded", 1, 1), 4_097));
+    }
+    catch (InvalidDataException) { excessiveBudgetTexturesRejected = true; }
+    Check("Xbox 360 planning estimator enforces a bounded texture inventory",
+        excessiveBudgetTexturesRejected);
+
     bool impossibleBudgetMipChainRejected = false;
     try
     {
