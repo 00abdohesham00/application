@@ -232,7 +232,7 @@ public sealed class ObjPreparationService
                     }
                     else
                     {
-                        if (TryTriangulateFace(face, vertexPositions, out List<(int A, int B, int C)> triangulated, out bool selfIntersecting))
+                        if (TryTriangulateFace(face, vertexPositions, out List<(int A, int B, int C)> triangulated, out bool rejectFace))
                         {
                             foreach (var triangle in triangulated)
                             {
@@ -243,11 +243,11 @@ public sealed class ObjPreparationService
                                 triangles++;
                             }
                         }
-                        else if (selfIntersecting)
+                        else if (rejectFace)
                         {
                             invalid++;
-                            warnings.Add($"Line {lineNo}: self-intersecting polygon was skipped rather than emitted as invalid triangles.");
-                            rewritten.AppendLine($"# PORTING STUDIO: skipped self-intersecting polygon at source line {lineNo}: {raw}");
+                            warnings.Add($"Line {lineNo}: self-intersecting or degenerate polygon was skipped rather than emitted as invalid triangles.");
+                            rewritten.AppendLine($"# PORTING STUDIO: skipped unsafe polygon at source line {lineNo}: {raw}");
                         }
                         else
                         {
@@ -509,10 +509,10 @@ public sealed class ObjPreparationService
         string[] corners,
         List<(double X, double Y, double Z)> vertices,
         out List<(int A, int B, int C)> triangles,
-        out bool selfIntersecting)
+        out bool rejectFace)
     {
         triangles = new List<(int A, int B, int C)>();
-        selfIntersecting = false;
+        rejectFace = false;
         var points3 = new List<(double X, double Y, double Z)>();
         foreach (string corner in corners)
         {
@@ -541,7 +541,7 @@ public sealed class ObjPreparationService
         double scale = Math.Max(1e-12, points3.Max(p =>
             Math.Sqrt(Math.Pow(p.X - origin.X, 2) + Math.Pow(p.Y - origin.Y, 2) + Math.Pow(p.Z - origin.Z, 2))));
         double normalLength = Math.Sqrt(nx * nx + ny * ny + nz * nz);
-        if (!double.IsFinite(normalLength) || normalLength < scale * scale * 1e-12) return false;
+        if (!double.IsFinite(normalLength) || normalLength < scale * scale * 1e-12) { rejectFace = true; return false; }
         nx /= normalLength; ny /= normalLength; nz /= normalLength;
 
         if (points3.Any(p => Math.Abs((p.X - origin.X) * nx + (p.Y - origin.Y) * ny + (p.Z - origin.Z) * nz) > scale * 1e-5))
@@ -562,7 +562,7 @@ public sealed class ObjPreparationService
         {
             var a = projected[i];
             var b = projected[(i + 1) % projected.Count];
-            if (DistanceSquared(a, b) <= linearEpsilon * linearEpsilon) return false;
+            if (DistanceSquared(a, b) <= linearEpsilon * linearEpsilon) { rejectFace = true; return false; }
             for (int j = i + 1; j < projected.Count; j++)
             {
                 int nextI = (i + 1) % projected.Count;
@@ -570,7 +570,7 @@ public sealed class ObjPreparationService
                 if (i == j || nextI == j || nextJ == i) continue;
                 if (SegmentsIntersect(a, b, projected[j], projected[nextJ], epsilon, linearEpsilon))
                 {
-                    selfIntersecting = true;
+                    rejectFace = true;
                     return false;
                 }
             }
@@ -582,7 +582,7 @@ public sealed class ObjPreparationService
             var a = projected[i]; var b = projected[(i + 1) % projected.Count];
             area2 += a.X * b.Y - b.X * a.Y;
         }
-        if (Math.Abs(area2) <= epsilon) return false;
+        if (Math.Abs(area2) <= epsilon) { rejectFace = true; return false; }
         double orientation = Math.Sign(area2);
 
         var remaining = Enumerable.Range(0, corners.Length).ToList();
@@ -613,10 +613,16 @@ public sealed class ObjPreparationService
                 clipped = true;
                 break;
             }
-            if (!clipped) { triangles.Clear(); return false; }
+            if (!clipped) { triangles.Clear(); rejectFace = true; return false; }
         }
 
-        if (remaining.Count != 3) { triangles.Clear(); return false; }
+        if (remaining.Count != 3) { triangles.Clear(); rejectFace = true; return false; }
+        var finalA = projected[remaining[0]];
+        var finalB = projected[remaining[1]];
+        var finalC = projected[remaining[2]];
+        double finalCross = (finalB.X - finalA.X) * (finalC.Y - finalB.Y) -
+            (finalB.Y - finalA.Y) * (finalC.X - finalB.X);
+        if (finalCross * orientation <= epsilon) { triangles.Clear(); rejectFace = true; return false; }
         triangles.Add((remaining[0], remaining[1], remaining[2]));
         return triangles.Count == corners.Length - 2;
     }
