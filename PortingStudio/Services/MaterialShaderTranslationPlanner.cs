@@ -1,0 +1,199 @@
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record MaterialTextureBindingPlan(
+    string SourceProperty,
+    string Slot,
+    string RelativePath,
+    bool Exists,
+    string? ResolvedPath);
+
+public sealed record MaterialShaderTranslationItem(
+    string MaterialName,
+    string BaseColorMode,
+    string LightingModel,
+    string AlphaMode,
+    string NormalMode,
+    int EstimatedTextureSamplers,
+    int EstimatedTextureStages,
+    IReadOnlyList<MaterialTextureBindingPlan> TextureBindings,
+    IReadOnlyList<string> ManualReviewItems,
+    IReadOnlyList<string> Fallbacks);
+
+public sealed record MaterialShaderTranslationPlan(
+    string Schema,
+    DateTimeOffset GeneratedUtc,
+    int MaterialsPlanned,
+    int MaterialsRequiringManualReview,
+    IReadOnlyList<MaterialShaderTranslationItem> Materials,
+    IReadOnlyList<string> Limitations);
+
+public sealed record MaterialShaderTranslationPlanResult(
+    string OutputPath,
+    MaterialShaderTranslationPlan Plan);
+
+/// <summary>
+/// Creates an explicit per-material translation/fallback plan from parsed MTL
+/// data. It does not emit, assemble, or compile Xbox 360 shader bytecode.
+/// </summary>
+public sealed class MaterialShaderTranslationPlanner
+{
+    private const int MaximumMaterials = 100_000;
+    private const int MaximumTextureBindingsPerMaterial = 256;
+
+    public MaterialShaderTranslationPlanResult CreateAndWrite(
+        IEnumerable<ConvertedMaterialDescription> source,
+        string outputPath)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        ConvertedMaterialDescription[] materials = source.ToArray();
+        if (materials.Length > MaximumMaterials)
+            throw new InvalidDataException($"Shader planning exceeds the {MaximumMaterials:N0}-material limit.");
+
+        var plans = new List<MaterialShaderTranslationItem>(materials.Length);
+        foreach (ConvertedMaterialDescription material in materials)
+        {
+            if (material is null)
+                throw new InvalidDataException("Shader planning received a null material.");
+            if (string.IsNullOrWhiteSpace(material.Name))
+                throw new InvalidDataException("Shader planning received a material with no name.");
+            if (material.Textures.Count > MaximumTextureBindingsPerMaterial)
+                throw new InvalidDataException($"Material '{material.Name}' exceeds the {MaximumTextureBindingsPerMaterial} texture-binding limit.");
+
+            var review = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            var fallbacks = new List<string>();
+            var bindings = new List<MaterialTextureBindingPlan>();
+            foreach (MaterialTextureReference texture in material.Textures)
+            {
+                string? slot = MapSlot(texture.Property);
+                if (slot is null)
+                {
+                    review.Add($"Texture property '{texture.Property}' has no recognized target binding.");
+                    continue;
+                }
+
+                bindings.Add(new MaterialTextureBindingPlan(
+                    texture.Property, slot, texture.RelativePath, texture.Exists, texture.ResolvedPath));
+                if (!texture.Exists)
+                    review.Add($"Texture '{texture.RelativePath}' is missing or unresolved.");
+            }
+
+            string baseColorMode = material.Textures.Any(t => Is(t.Property, "map_Kd"))
+                ? "Texture map_Kd"
+                : material.Diffuse is not null ? "Constant Kd color" : "Default white";
+            string lightingModel = material.Textures.Any(t => Is(t.Property, "norm", "bump", "map_Bump"))
+                ? "Tangent-space normal-map candidate"
+                : material.Specular is not null || material.Shininess > 0 ||
+                  material.Textures.Any(t => Is(t.Property, "map_Ks", "map_Ns"))
+                    ? "Diffuse plus specular candidate"
+                    : "Diffuse-only candidate";
+
+            bool hasAlphaMap = material.Textures.Any(t => Is(t.Property, "map_d"));
+            string alphaMode = hasAlphaMap || material.HaloDissolveFactor.HasValue
+                ? "Alpha-test/blend requires manual selection"
+                : material.Opacity < 0.999 ? "Blended transparency candidate" : "Opaque";
+            if (hasAlphaMap)
+                review.Add("map_d does not establish whether the target should use alpha test or blending; inspect source alpha and sorting.");
+            if (material.HaloDissolveFactor.HasValue)
+                review.Add("The MTL halo dissolve effect is view-dependent and has no equivalent in this simple plan.");
+
+            string normalMode = material.Textures.Any(t => Is(t.Property, "norm", "bump", "map_Bump"))
+                ? "Normal map; validate tangent basis, handedness, channel convention and texture encoding"
+                : "Vertex normals only";
+
+            if (material.Roughness.HasValue || material.Metallic.HasValue ||
+                material.Textures.Any(t => Is(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA")))
+            {
+                review.Add("PBR roughness/metallic data needs an offline legacy-lighting approximation; values are not mapped directly.");
+                fallbacks.Add("Bake a reference-lit diffuse/specular approximation and compare against the source renderer.");
+            }
+            if (material.Emissive is not null || material.Textures.Any(t => Is(t.Property, "map_Ke")))
+                fallbacks.Add("Preserve emissive contribution as a separate stage where supported, otherwise bake it into albedo.");
+            if (material.OpticalDensity != 1.0 || material.TransmissionFilter is not null)
+                review.Add("Refraction or colored transmission requires a custom visual approximation.");
+            if (material.IlluminationModel.HasValue)
+                review.Add($"MTL illumination model {material.IlluminationModel.Value} needs an explicit target lighting policy.");
+            foreach (string unsupported in material.UnsupportedProperties)
+                review.Add($"Unsupported source property: {unsupported}.");
+
+            if (bindings.Count == 0)
+                fallbacks.Add("Use a constant diffuse material and vertex normals.");
+            if (material.Opacity < 0.999 && !hasAlphaMap)
+                fallbacks.Add("Use blended transparency only after confirming sorting and depth-write behavior.");
+            if (material.Textures.Any(t => Is(t.Property, "norm", "bump", "map_Bump")))
+                fallbacks.Add("If tangent-space sampling is unavailable, bake normal detail into diffuse lighting.");
+
+            int samplerCount = bindings.Select(binding => binding.Slot)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            int stageEstimate = 1 + (bindings.Any(binding => binding.Slot == "Normal") ? 1 : 0) +
+                (bindings.Any(binding => binding.Slot == "Specular") ? 1 : 0) +
+                (bindings.Any(binding => binding.Slot == "Emissive") ? 1 : 0) +
+                (alphaMode != "Opaque" ? 1 : 0);
+
+            plans.Add(new MaterialShaderTranslationItem(
+                material.Name, baseColorMode, lightingModel, alphaMode, normalMode,
+                samplerCount, stageEstimate, bindings, review.ToArray(), fallbacks));
+        }
+
+        string fullOutput = Path.GetFullPath(outputPath);
+        string outputDirectory = Path.GetDirectoryName(fullOutput)
+            ?? throw new InvalidDataException("Shader plan output directory could not be determined.");
+        Directory.CreateDirectory(outputDirectory);
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Shader translation plan output directory");
+        if (File.Exists(fullOutput))
+            throw new IOException("Shader translation plan already exists; choose a fresh package output.");
+
+        var plan = new MaterialShaderTranslationPlan(
+            "PortingStudio.MaterialShaderTranslationPlan.v1",
+            DateTimeOffset.UtcNow,
+            plans.Count,
+            plans.Count(item => item.ManualReviewItems.Count > 0),
+            plans,
+            [
+                "This is a per-material planning document, not Xbox 360 shader bytecode or a compiled material resource.",
+                "Estimated texture sampler and stage counts are simple source-feature counts, not verified hardware limits or compiler allocation.",
+                "Alpha sorting, blend/depth state, texture filtering, UV transforms, color spaces, lighting and normal-map conventions require target-renderer validation.",
+                "PBR, refraction, transmission, halo effects, displacement and unsupported MTL properties need manual visual approximation."
+            ]);
+
+        string temporary = fullOutput + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, plan, new JsonSerializerOptions { WriteIndented = true });
+                stream.Flush(true);
+            }
+            File.Move(temporary, fullOutput, false);
+        }
+        finally
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+        }
+
+        return new MaterialShaderTranslationPlanResult(fullOutput, plan);
+    }
+
+    private static string? MapSlot(string property) => property.ToLowerInvariant() switch
+    {
+        "map_kd" => "BaseColor",
+        "map_ka" => "Ambient",
+        "map_ks" => "Specular",
+        "map_ns" => "SpecularPower",
+        "map_ke" => "Emissive",
+        "map_d" => "Opacity",
+        "map_pr" => "Roughness",
+        "map_pm" => "Metallic",
+        "map_orm" or "map_rma" => "PackedPbr",
+        "norm" or "bump" or "map_bump" => "Normal",
+        "disp" => "Displacement",
+        "decal" => "Decal",
+        "refl" => "Reflection",
+        _ => null
+    };
+
+    private static bool Is(string property, params string[] names) =>
+        names.Any(name => property.Equals(name, StringComparison.OrdinalIgnoreCase));
+}
