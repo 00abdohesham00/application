@@ -1230,12 +1230,20 @@ public sealed class CompatibilityAnalyzer
         ushort programCount = Read16(programCountField);
         ushort sectionEntrySize = Read16(sectionEntrySizeField);
         ushort sectionCount = Read16(sectionCountField);
+        ushort sectionStringIndex = Read16(is64Bit ? 62 : 50);
 
         if (declaredHeaderSize != headerSize)
             throw new InvalidDataException("ELF e_ehsize does not match its declared class.");
 
-        if (programCount == ushort.MaxValue)
-            throw new NotSupportedException("ELF extended program-header numbering is not supported.");
+        if (programCount == ushort.MaxValue || sectionStringIndex == ushort.MaxValue ||
+            (sectionCount == 0 && sectionOffset != 0))
+            throw new NotSupportedException("ELF extended program/section numbering is not supported.");
+        if (programCount == 0 && programOffset != 0)
+            throw new InvalidDataException("ELF declares a program-header offset without any program headers.");
+        if (sectionCount == 0 && sectionStringIndex != 0)
+            throw new InvalidDataException("ELF declares a section-name string-table index without section headers.");
+        if (sectionCount > 0 && sectionStringIndex != 0 && sectionStringIndex >= sectionCount)
+            throw new InvalidDataException("ELF section-name string-table index is outside the section-header table.");
         int loadableSegmentCount = 0;
         int zeroFileSizeSegmentCount = 0;
         if (programCount > 0)
