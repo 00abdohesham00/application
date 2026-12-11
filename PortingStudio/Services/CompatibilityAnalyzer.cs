@@ -244,7 +244,7 @@ public sealed class CompatibilityAnalyzer
                       ((x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") &&
                        !IsConsoleContainerExtension(x.Record.Extension)) ||
                       (x.Record.Category == "Material" &&
-                       !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase))))
+                       !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase)))))
         {
             Add(
                 report,
@@ -659,7 +659,7 @@ public sealed class CompatibilityAnalyzer
         return
         [
             $"PFS version {version}; block size {blockSize}; backup headers: {backupCount}; clean: {(clean == 1 ? "yes" : "no")}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
-            $"Mode 0x{mode:X4}: signature bit {(mode & 1) != 0 ? "set" : "clear"}; inode width {(mode & 2) != 0 ? "64-bit" : "32-bit"}; encrypted: {(mode & 4) != 0}; case-insensitive: {(mode & 8) != 0}.",
+            $"Mode 0x{mode:X4}: signature bit {((mode & 1) != 0 ? "set" : "clear")}; inode width {((mode & 2) != 0 ? "64-bit" : "32-bit")}; encrypted: {(mode & 4) != 0}; case-insensitive: {(mode & 8) != 0}.",
             $"Filesystem blocks: {blockCount}; inodes: {inodeCount}; inode blocks: {inodeBlockCount}; data blocks: {dataBlockCount}; super-root inode: {superRootInode}.",
             "PFS superblock fields and basic metadata consistency were inspected; filesystem traversal, per-block signatures, encryption and embedded PFSC decompression were not performed."
         ];
