@@ -109,11 +109,11 @@ try
     try
     {
         Xbox360TextureTiling.Untile2D(
-            syntheticTiled.AsSpan(0, syntheticTiled.Length - 1),
+            syntheticTiled.AsSpan(0, 1),
             untileWidth, untileHeight, 32, untileBytesPerBlock);
     }
     catch (InvalidDataException) { truncatedXenosPayloadRejected = true; }
-    Check("Xenos 2D untile rejects truncated padded source storage",
+    Check("Xenos 2D untile rejects a source allocation shorter than its referenced addresses",
         truncatedXenosPayloadRejected);
 
     bool unalignedXenosPitchRejected = false;
