@@ -1031,6 +1031,8 @@ public sealed class CompatibilityAnalyzer
 
         if (programCount == ushort.MaxValue)
             throw new NotSupportedException("ELF extended program-header numbering is not supported.");
+        int loadableSegmentCount = 0;
+        int zeroFileSizeSegmentCount = 0;
         if (programCount > 0)
         {
             int minimumEntrySize = is64Bit ? 56 : 32;
@@ -1039,6 +1041,44 @@ public sealed class CompatibilityAnalyzer
             ulong programEnd = checked(programOffset + (ulong)programEntrySize * programCount);
             if (programEnd > (ulong)stream.Length)
                 throw new InvalidDataException("ELF program-header table extends beyond the file.");
+
+            byte[] programHeader = new byte[minimumEntrySize];
+            for (int index = 0; index < programCount; index++)
+            {
+                stream.Position = checked((long)programOffset + (long)index * programEntrySize);
+                stream.ReadExactly(programHeader);
+
+                uint segmentType = littleEndian
+                    ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(0, 4))
+                    : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(0, 4));
+                ulong fileOffset = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(8, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(8, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(4, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(4, 4)));
+                ulong fileSize = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(32, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(32, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(16, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(16, 4)));
+                ulong memorySize = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(40, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(40, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(20, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(20, 4)));
+                ulong alignment = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(48, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(48, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(28, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(28, 4)));
+
+                if (fileSize > memorySize)
+                    throw new InvalidDataException($"ELF program header {index} has p_filesz greater than p_memsz.");
+                if (fileSize > 0 &&
+                    (fileOffset > (ulong)stream.Length || fileSize > (ulong)stream.Length - fileOffset))
+                    throw new InvalidDataException($"ELF program header {index} file-backed segment extends beyond the file.");
+                if (alignment > 1 &&
+                    ((alignment & (alignment - 1)) != 0 || fileOffset % alignment !=
+                        (is64Bit
+                            ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(16, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(16, 8)))
+                            : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(8, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(8, 4)))) % alignment))
+                    throw new InvalidDataException($"ELF program header {index} has invalid p_align or incongruent file and virtual addresses.");
+
+                if (segmentType == 1) loadableSegmentCount++;
+                if (fileSize == 0) zeroFileSizeSegmentCount++;
+            }
         }
 
         if (sectionCount == 0 && sectionOffset != 0)
@@ -1056,8 +1096,8 @@ public sealed class CompatibilityAnalyzer
         return
         [
             $"ELF{(is64Bit ? "64" : "32")} {(littleEndian ? "little-endian" : "big-endian")}; object type {objectType}; machine {machine}.",
-            $"Program headers: {programCount}; section headers: {sectionCount}.",
-            "ELF header and declared table bounds were inspected; executable contents, relocations, PS4 SELF signatures and runtime behavior were not validated."
+            $"Program headers: {programCount} ({loadableSegmentCount} PT_LOAD); zero-file-size segments: {zeroFileSizeSegmentCount}; section headers: {sectionCount}.",
+            "ELF header, program/section table bounds and program-header file ranges were inspected; executable contents, relocations, PS4 SELF signatures and runtime behavior were not validated."
         ];
     }
 
