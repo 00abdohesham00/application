@@ -137,6 +137,22 @@ public sealed class MeshTopologyAnalyzer
             }
         }
 
+        double minX = double.PositiveInfinity, minY = double.PositiveInfinity, minZ = double.PositiveInfinity;
+        double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity, maxZ = double.NegativeInfinity;
+        foreach (int index in validVertexIndices)
+        {
+            var point = vertexPositions[index];
+            minX = Math.Min(minX, point.X); minY = Math.Min(minY, point.Y); minZ = Math.Min(minZ, point.Z);
+            maxX = Math.Max(maxX, point.X); maxY = Math.Max(maxY, point.Y); maxZ = Math.Max(maxZ, point.Z);
+        }
+        double modelScale = validVertexIndices.Count == 0
+            ? 0
+            : Math.Max(maxX - minX, Math.Max(maxY - minY, maxZ - minZ));
+        double zeroLengthTolerance = modelScale * 1e-12;
+        double zeroLengthToleranceSquared = zeroLengthTolerance * zeroLengthTolerance;
+        if (!double.IsFinite(zeroLengthToleranceSquared))
+            zeroLengthToleranceSquared = 0;
+
         var usedVertices = new HashSet<int>();
         var edgeUse = new Dictionary<(int A, int B), int>();
         var edgeDirectionBalance = new Dictionary<(int A, int B), int>();
@@ -267,7 +283,7 @@ public sealed class MeshTopologyAnalyzer
             var a = vertexPositions[first];
             var b = vertexPositions[second];
             double dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
-            return dx * dx + dy * dy + dz * dz <= 1e-20;
+            return dx * dx + dy * dy + dz * dz <= zeroLengthToleranceSquared;
         }
 
         void AddZeroLengthEdge(int first, int second)
