@@ -1,7 +1,6 @@
 
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace PortingStudio.Services;
 
@@ -117,16 +116,19 @@ public sealed class ObjPreparationService
             lineNo++;
 
             string trimmed = raw.Trim();
-            string noComment = trimmed.Split('#')[0].Trim();
+            string noComment = StripComment(trimmed).Trim();
+            string[] tokens;
 
-            string[] tokens = Regex.Matches(
-                    noComment,
-                    "\"([^\"]*)\"|(\\S+)")
-                .Select(m =>
-                    m.Groups[1].Success
-                        ? m.Groups[1].Value
-                        : m.Groups[2].Value)
-                .ToArray();
+            try
+            {
+                tokens = Tokenize(noComment);
+            }
+            catch (InvalidDataException ex)
+            {
+                warnings.Add($"Line {lineNo}: {ex.Message} The line was preserved as a comment.");
+                rewritten.AppendLine($"# PORTING STUDIO: skipped malformed quoted line {lineNo}: {raw}");
+                continue;
+            }
 
             if (tokens.Length == 0)
             {
@@ -352,7 +354,7 @@ public sealed class ObjPreparationService
 
                 string mtlText = File.ReadAllText(mtlSource);
 
-                foreach (string textureRef in ExtractMapPaths(mtlText))
+                foreach (string textureRef in ExtractMapPaths(mtlText, warnings, mtlRef))
                 {
                     ct.ThrowIfCancellationRequested();
 
@@ -746,23 +748,30 @@ public sealed class ObjPreparationService
                double.IsFinite(number);
     }
 
-    private static IEnumerable<string> ExtractMapPaths(string text)
+    private static IEnumerable<string> ExtractMapPaths(string text, ICollection<string> warnings, string mtlReference)
     {
         foreach (string raw in text.Split('\n'))
         {
-            string line = raw.Split('#')[0].Trim();
+            string line = StripComment(raw).Trim();
 
             if (line.Length == 0)
                 continue;
 
-            MatchCollection matches = Regex.Matches(
-                line,
-                "\"([^\"]*)\"|(\\S+)");
+            string[] parsed;
+            try
+            {
+                parsed = Tokenize(line);
+            }
+            catch (InvalidDataException ex)
+            {
+                warnings.Add($"MTL dependency '{mtlReference}' contains a malformed quoted map line: {ex.Message}");
+                continue;
+            }
 
-            if (matches.Count < 2)
+            if (parsed.Length < 2)
                 continue;
 
-            string command = matches[0].Groups[2].Value;
+            string command = parsed[0];
 
             bool isMapDirective =
                 command.StartsWith(
@@ -787,17 +796,7 @@ public sealed class ObjPreparationService
             if (!isMapDirective)
                 continue;
 
-            var tokens = new List<string>();
-
-            for (int i = 1; i < matches.Count; i++)
-            {
-                Match match = matches[i];
-
-                tokens.Add(
-                    match.Groups[1].Success
-                        ? match.Groups[1].Value
-                        : match.Groups[2].Value);
-            }
+            var tokens = parsed.Skip(1).ToList();
 
             int index = 0;
 
@@ -875,6 +874,77 @@ public sealed class ObjPreparationService
             if (path.Length > 0)
                 yield return path;
         }
+    }
+
+    private static string StripComment(string line)
+    {
+        bool insideQuotes = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '"' && !IsEscaped(line, i))
+                insideQuotes = !insideQuotes;
+            else if (line[i] == '#' && !insideQuotes)
+                return line[..i];
+        }
+
+        return line;
+    }
+
+    private static bool IsEscaped(string value, int index)
+    {
+        int backslashes = 0;
+        for (int i = index - 1; i >= 0 && value[i] == '\\'; i--)
+            backslashes++;
+        return (backslashes & 1) != 0;
+    }
+
+    private static string[] Tokenize(string line)
+    {
+        var tokens = new List<string>();
+        var token = new StringBuilder();
+        bool inQuotes = false;
+        bool tokenStarted = false;
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            char current = line[i];
+            if (current == '"' && !IsEscaped(line, i))
+            {
+                inQuotes = !inQuotes;
+                tokenStarted = true;
+                continue;
+            }
+
+            if (current == '"' && inQuotes && IsEscaped(line, i))
+            {
+                token.Length--;
+                token.Append('"');
+                tokenStarted = true;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(current) && !inQuotes)
+            {
+                if (tokenStarted)
+                {
+                    tokens.Add(token.ToString());
+                    token.Clear();
+                    tokenStarted = false;
+                }
+                continue;
+            }
+
+            token.Append(current);
+            tokenStarted = true;
+        }
+
+        if (inQuotes)
+            throw new InvalidDataException("An unterminated quoted value was found.");
+
+        if (tokenStarted)
+            tokens.Add(token.ToString());
+
+        return tokens.ToArray();
     }
 
     private static bool TryResolve(
