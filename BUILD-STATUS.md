@@ -63,3 +63,11 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 - Added a regression assertion for `Ni 1.45` preservation.
 - The regression runner contains **88 `Check(...)` assertion calls**. These are source-level assertions and have not been executed in this environment.
 - Windows/.NET 10 build and regression execution remain pending.
+
+
+## A–C follow-up — 11 December 2026
+
+- B: Raster texture decoding now preserves alpha by normalizing to BGRA32; transparent PNG round-trip coverage was added.
+- C: Invalid MTL color vectors and invalid/negative shininess or malformed opacity values now produce warnings instead of silently defaulting.
+- Added two regression assertions; source now contains **90 `Check(...)` calls** (not executed).
+- Build and regression execution remain pending on Windows/.NET 10.
