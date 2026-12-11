@@ -2167,6 +2167,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         bc5OddDimensions.BlockWidth == 4 &&
         bc5OddDimensions.BlockHeight == 4);
 
+    bool emptyTextureSetRejectsInvalidAlignment = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateTextureSet(
+            Array.Empty<Xbox360ResourcePlanner.TextureRequest>(),
+            allocationAlignmentBytes: 0);
+    }
+    catch (ArgumentOutOfRangeException) { emptyTextureSetRejectsInvalidAlignment = true; }
+    Check("Xbox 360 resource planner validates alignment even for an empty texture set",
+        emptyTextureSetRejectsInvalidAlignment);
+
     Xbox360ResourcePlanner.TextureEstimate bc1Mips = Xbox360ResourcePlanner.EstimateTexture(
         4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1);
     Check("Xbox 360 resource planner counts minimum one block per compressed mip",
