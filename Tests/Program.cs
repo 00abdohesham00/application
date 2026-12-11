@@ -165,7 +165,7 @@ try
     File.WriteAllBytes(Path.Combine(project, "invalid-block-size.pfs"), invalidPfsFixture);
 
     string pkgPath = Path.Combine(project, "game.pkg");
-    byte[] pkgFixture = new byte[0x1040];
+    byte[] pkgFixture = new byte[0x1060];
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0, 4), 0x7F434E54);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(4, 4), 0x81000001);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(12, 4), 1);
@@ -173,13 +173,26 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(pkgFixture.AsSpan(22, 2), 1);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(24, 4), 0x1000);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(32, 8), 0x1020);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(40, 8), 0x20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(40, 8), 0x40);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(48, 8), 0x1020);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(56, 8), 0x20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(56, 8), 0x40);
     System.Text.Encoding.ASCII.GetBytes("CUSA00001").CopyTo(pkgFixture.AsSpan(64));
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1000, 4), 0x1000);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1010, 4), 0x1020);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1014, 4), 0x20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1014, 4), 0x2F);
+    int embeddedSfoOffset = 0x1020;
+    pkgFixture[embeddedSfoOffset] = 0;
+    pkgFixture[embeddedSfoOffset + 1] = (byte)'P';
+    pkgFixture[embeddedSfoOffset + 2] = (byte)'S';
+    pkgFixture[embeddedSfoOffset + 3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 8, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 12, 4), 42);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 22, 2), 0x0204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 24, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 28, 4), 5);
+    "TITLE\0"u8.CopyTo(pkgFixture.AsSpan(embeddedSfoOffset + 36));
+    "Game\0"u8.CopyTo(pkgFixture.AsSpan(embeddedSfoOffset + 42));
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(0x430, 8), (ulong)pkgFixture.Length);
     File.WriteAllBytes(pkgPath, pkgFixture);
     byte[] invalidPkgEntryFixture = (byte[])pkgFixture.Clone();
@@ -187,7 +200,8 @@ try
     File.WriteAllBytes(Path.Combine(project, "invalid-entry-range.pkg"), invalidPkgEntryFixture);
     byte[] outsideBodyPkgFixture = (byte[])pkgFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(outsideBodyPkgFixture.AsSpan(40, 8), 0x10);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1010, 4), 0x1030);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1000, 4), 0x1001);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1010, 4), 0x1050);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1014, 4), 0x10);
     File.WriteAllBytes(Path.Combine(project, "outside-body.pkg"), outsideBodyPkgFixture);
     string invalidPkgPath = Path.Combine(project, "invalid-table.pkg");
