@@ -2269,13 +2269,22 @@ public sealed class CompatibilityAnalyzer
                         NotSupportedException or ArgumentException or FormatException or
                         InvalidOperationException or OverflowException)
                     {
+                        report.Assets.Add(new AssetValidationResult
+                        {
+                            Asset = item.Record.RelativePath,
+                            AssetType = "Raster texture",
+                            StructuralStatus = "Invalid or unsupported",
+                            PlatformStatus = "Unverified",
+                            SizeBytes = item.Record.SizeBytes,
+                            Notes = [ex.Message]
+                        });
                         Add(
                             report,
                             "Warning",
                             "Raster texture inspection failed",
                             item.Record.RelativePath,
                             ex.Message,
-                            "Check the image file and its codec support.");
+                            "Check the image file and its codec support; multi-frame images require frame-aware conversion.");
                     }
                 }
 
