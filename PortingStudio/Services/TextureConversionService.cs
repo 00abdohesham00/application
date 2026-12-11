@@ -325,6 +325,8 @@ public sealed class TextureConversionService
                     BitmapCacheOption.OnLoad);
                 if (decoder.Frames.Count == 0)
                     throw new InvalidDataException("Raster texture contains no image frames.");
+                if (decoder.Frames.Count > 1)
+                    throw new NotSupportedException("Multi-frame raster textures are not supported yet; no frames were silently discarded. Export the intended frame or sequence explicitly.");
                 decoded = decoder.Frames[0];
                 decoded.Freeze();
             }
