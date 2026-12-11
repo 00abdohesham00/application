@@ -871,9 +871,11 @@ public sealed class CompatibilityAnalyzer
         if (!header[..4].SequenceEqual(new byte[] { 0x4F, 0x15, 0x3D, 0x1D }))
             throw new InvalidDataException("PS4 SELF magic is invalid; expected 4F 15 3D 1D.");
 
+        byte contentType = header[8];
+        byte programType = header[9];
         ushort headerSize = BinaryPrimitives.ReadUInt16LittleEndian(header[12..14]);
         ushort signatureSize = BinaryPrimitives.ReadUInt16LittleEndian(header[14..16]);
-        uint declaredFileSize = BinaryPrimitives.ReadUInt32LittleEndian(header[16..20]);
+        ulong declaredFileSize = BinaryPrimitives.ReadUInt64LittleEndian(header[16..24]);
         ushort segmentCount = BinaryPrimitives.ReadUInt16LittleEndian(header[24..26]);
 
         if (declaredFileSize < minimumHeaderSize || declaredFileSize != (ulong)stream.Length)
@@ -916,7 +918,7 @@ public sealed class CompatibilityAnalyzer
 
         return
         [
-            $"PS4 SELF header: {headerSize} bytes; signature/metadata field: {signatureSize} bytes; declared file size: {declaredFileSize} bytes.",
+            $"PS4 SELF header: {headerSize} bytes; signature/metadata field: {signatureSize} bytes; declared file size: {declaredFileSize} bytes; content type: {contentType}; program type: 0x{programType:X2}.",
             $"Segments: {segmentCount}; encrypted: {encryptedSegments}; compressed: {compressedSegments}; signed: {signedSegments}; blocked: {blockedSegments}.",
             "SELF header, segment table and stored payload ranges were structurally checked. Cryptographic signatures, decryption keys, decompression and embedded ELF contents were not validated."
         ];
