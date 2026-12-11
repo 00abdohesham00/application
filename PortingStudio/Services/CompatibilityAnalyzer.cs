@@ -1811,7 +1811,7 @@ public sealed class CompatibilityAnalyzer
                         Notes =
                         [
                             $"DDS format: {dds.Format}; mip levels: {dds.MipCount}; compressed payload bytes: {dds.PayloadBytes}.",
-                            "DDS header and declared block-compressed mip payload were structurally checked; pixel decoding and Xbox 360 texture tiling/swizzling are not supported."
+                            "DDS header and declared block-compressed mip payload were structurally checked; the conversion service decodes legacy DXT1-DXT5, while BC5/ATI2 pixel decoding and Xbox 360 texture tiling/swizzling remain unsupported."
                         ]
                     });
                     continue;
