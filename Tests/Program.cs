@@ -2440,6 +2440,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games DAT inspector identifies whole-archive CMP2 compression without treating it as an index", 
         cmp2Report.Format == "Unknown/unverified" && cmp2Report.Assessment.Contains("CMP2", StringComparison.Ordinal));
 
+    foreach (string wrapperSignature in new[] { "DFLT", "RFPK", "LZ2K", "ZIPX", "OODL" })
+    {
+        string wrapperDatPath = Path.Combine(ttGameFixture, $"WRAPPER-{wrapperSignature}.DAT");
+        byte[] wrapperPrefix = new byte[8];
+        Encoding.ASCII.GetBytes(wrapperSignature).CopyTo(wrapperPrefix, 0);
+        File.WriteAllBytes(wrapperDatPath, wrapperPrefix);
+        TtGamesDatHeaderReport wrapperReport =
+            new TtGamesDatHeaderInspector().Inspect(wrapperDatPath);
+        Check($"TT Games DAT inspector classifies {wrapperSignature} as an unverified wrapper candidate",
+            wrapperReport.Format == "Unknown/unverified" &&
+            wrapperReport.Assessment.Contains(wrapperSignature, StringComparison.Ordinal) &&
+            wrapperReport.Assessment.Contains("no decompression", StringComparison.OrdinalIgnoreCase));
+    }
+
     string oversizedMetadataDatPath = Path.Combine(ttGameFixture, "OVERSIZED-METADATA.DAT");
     using (var oversizedMetadataStream = new FileStream(oversizedMetadataDatPath, FileMode.CreateNew, FileAccess.ReadWrite))
     {
