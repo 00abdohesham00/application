@@ -26,6 +26,19 @@ public sealed class MtlMaterialConversionService
     /// Pass the scanned project root to support conventional references such as ../Textures/albedo.png safely.
     /// </param>
     public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string? allowedRootDirectory = null)
+        => ConvertCore(mtlPath, outputJsonPath, allowedRootDirectory);
+
+    /// <summary>
+    /// Reads material properties and resolves texture references without writing a manifest.
+    /// Useful for validation and dependency analysis workflows.
+    /// </summary>
+    public MaterialConversionResult Inspect(string mtlPath, string? allowedRootDirectory = null)
+        => ConvertCore(mtlPath, null, allowedRootDirectory);
+
+    private MaterialConversionResult ConvertCore(
+        string mtlPath,
+        string? outputJsonPath,
+        string? allowedRootDirectory)
     {
         if (string.IsNullOrWhiteSpace(mtlPath)) throw new ArgumentException("An MTL source path is required.", nameof(mtlPath));
         if (!File.Exists(mtlPath)) throw new FileNotFoundException("MTL file not found.", mtlPath);
@@ -34,7 +47,9 @@ public sealed class MtlMaterialConversionService
         string sourceDirectory = Path.GetDirectoryName(source)
             ?? throw new InvalidDataException("The MTL source directory could not be determined.");
         string root = Path.GetFullPath(allowedRootDirectory ?? sourceDirectory);
-        string output = Path.GetFullPath(outputJsonPath);
+        string output = string.IsNullOrWhiteSpace(outputJsonPath)
+            ? string.Empty
+            : Path.GetFullPath(outputJsonPath);
 
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Allowed project root not found: {root}");
         if (IsReparsePoint(root) || HasReparsePointBetween(root, source))
@@ -43,10 +58,13 @@ public sealed class MtlMaterialConversionService
             throw new InvalidOperationException("The MTL source is outside the selected project directory.");
         if (new FileInfo(source).Length > MaxMaterialFileSize)
             throw new InvalidDataException($"The MTL exceeds the {MaxMaterialFileSize / (1024 * 1024)} MiB safety limit.");
-        if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Material manifest cannot overwrite its MTL source.");
-        if (File.Exists(output) || Directory.Exists(output))
-            throw new IOException("Choose a new output file; existing files are not overwritten.");
+        if (output.Length > 0)
+        {
+            if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Material manifest cannot overwrite its MTL source.");
+            if (File.Exists(output) || Directory.Exists(output))
+                throw new IOException("Choose a new output file; existing files are not overwritten.");
+        }
 
         var materials = new List<MutableMaterial>();
         var materialIndices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -223,19 +241,22 @@ public sealed class MtlMaterialConversionService
             m.Shininess, m.OpticalDensity, m.TransmissionFilter, m.Sharpness,
             m.Roughness, m.Metallic, m.Illumination, m.Textures, m.Unsupported, m.HaloDissolveFactor)).ToList();
 
-        string outputDirectory = Path.GetDirectoryName(output)!;
-        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Material manifest output directory");
-        Directory.CreateDirectory(outputDirectory);
-        var document = new
+        if (output.Length > 0)
         {
-            Schema = "PortingStudio.MaterialManifest.v1",
-            Source = Path.GetFileName(source),
-            Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.",
-            Materials = descriptions
-        };
-        string json = JsonSerializer.Serialize(document,
-            new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
-        WriteManifestAtomically(output, json);
+            string outputDirectory = Path.GetDirectoryName(output)!;
+            FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Material manifest output directory");
+            Directory.CreateDirectory(outputDirectory);
+            var document = new
+            {
+                Schema = "PortingStudio.MaterialManifest.v1",
+                Source = Path.GetFileName(source),
+                Target = "Engine-neutral intermediate description; no Xbox 360 shader bytecode generated.",
+                Materials = descriptions
+            };
+            string json = JsonSerializer.Serialize(document,
+                new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
+            WriteManifestAtomically(output, json);
+        }
 
         return new(source, output, descriptions.Count, descriptions.Sum(m => m.Textures.Count),
             descriptions.Sum(m => m.UnsupportedProperties.Count), warnings, descriptions);
