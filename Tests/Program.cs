@@ -167,6 +167,21 @@ try
     byte[] rawBlockPsarcFixture = (byte[])psarcFixture.Clone();
     rawBlockPsarcFixture[63] = 0; // zero marker means one raw, uncompressed block
     File.WriteAllBytes(Path.Combine(project, "raw-block.psarc"), rawBlockPsarcFixture);
+    byte[] oneByteBlockPsarc = new byte[67];
+    psarcFixture.AsSpan(0, 62).CopyTo(oneByteBlockPsarc);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oneByteBlockPsarc.AsSpan(12, 4), 63);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oneByteBlockPsarc.AsSpan(24, 4), 256);
+    oneByteBlockPsarc[61] = 63; oneByteBlockPsarc[62] = 4;
+    oneByteBlockPsarc[63] = 1; oneByteBlockPsarc[64] = 2; oneByteBlockPsarc[65] = 3; oneByteBlockPsarc[66] = 4;
+    File.WriteAllBytes(Path.Combine(project, "one-byte-block-table.psarc"), oneByteBlockPsarc);
+    byte[] fourByteBlockPsarc = new byte[70];
+    psarcFixture.AsSpan(0, 62).CopyTo(fourByteBlockPsarc);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(fourByteBlockPsarc.AsSpan(12, 4), 66);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(fourByteBlockPsarc.AsSpan(24, 4), 131072);
+    fourByteBlockPsarc[61] = 66;
+    fourByteBlockPsarc[65] = 4;
+    fourByteBlockPsarc[66] = 1; fourByteBlockPsarc[67] = 2; fourByteBlockPsarc[68] = 3; fourByteBlockPsarc[69] = 4;
+    File.WriteAllBytes(Path.Combine(project, "four-byte-block-table.psarc"), fourByteBlockPsarc);
     byte[] invalidPsarcFixture = (byte[])psarcFixture.Clone();
     invalidPsarcFixture[61] = 0xFF;
     File.WriteAllBytes(Path.Combine(project, "invalid-block-range.psarc"), invalidPsarcFixture);
@@ -410,6 +425,13 @@ try
         consoleReport.Assets.Any(a => a.Asset == "raw-block.psarc" &&
             a.StructuralStatus == "Header and table inspected" &&
             a.Notes.Any(n => n.Contains("summed stored block bytes: 4", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer handles one-byte and four-byte PSARC block-size tables",
+        consoleReport.Assets.Any(a => a.Asset == "one-byte-block-table.psarc" &&
+            a.StructuralStatus == "Header and table inspected" &&
+            a.Notes.Any(n => n.Contains("block-size entry width: 1", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Assets.Any(a => a.Asset == "four-byte-block-table.psarc" &&
+            a.StructuralStatus == "Header and table inspected" &&
+            a.Notes.Any(n => n.Contains("block-size entry width: 4", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects PSARC block payload ranges outside the archive",
         consoleReport.Assets.Any(a => a.Asset == "invalid-block-range.psarc" &&
             a.StructuralStatus == "Invalid or unsupported" &&
