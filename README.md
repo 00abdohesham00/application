@@ -50,7 +50,7 @@ Select an MTL file and export an engine-neutral JSON manifest. Common ambient/di
 
 ## Texture conversion
 
-PPM P3/P6, supported single-surface BC1/BC2/BC3/BC4/BC5 DDS top mips, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. DDS conversion decodes only the top mip and rejects arrays, cube maps, volume textures, BC6H and BC7. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. The selected-texture preview and batch converter support conventional linear BC1/BC2/BC3/BC4/BC5 UNORM/SNORM single-2D DDS surfaces. This is not Xbox 360 Xenos texture decoding or native resource generation.
+PPM P3/P6, supported single-surface DXGI RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 DDS top mips, PNG, BMP, JPEG and TIFF sources can be converted to PNG, BMP, JPEG or TIFF using WPF decoders/encoders. DDS conversion decodes only the top mip and rejects arrays, cube maps, volume textures, BC6H and BC7. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes. The selected-texture preview and batch converter support conventional linear DXGI RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 UNORM/SNORM single-2D DDS surfaces. This is not Xbox 360 Xenos texture decoding or native resource generation.
 
 ## Integrated prepared asset package workflow
 
@@ -89,7 +89,7 @@ The PSMB exporter partitions submeshes to satisfy both the unsigned 16-bit verte
 
 ### Texture conversion
 
-The batch converter accepts PPM, PNG, BMP, JPEG and TIFF source images and can emit PNG, BMP, JPEG or TIFF. The main window exposes a multi-file **Convert Textures to PNG** workflow; choose a destination folder outside the source project. Windows .NET 10 CI verified the WPF build and 160 regression checks. Inputs are size-bounded and raster dimensions are checked before full decoding. Successful outputs are decoded again for basic read-back validation. This does not generate Xbox 360-native texture containers, swizzled layouts, mipmaps or platform-specific compression.
+The batch converter accepts PPM, supported linear DXGI RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 DDS top mips, PNG, BMP, JPEG and TIFF source images and can emit PNG, BMP, JPEG or TIFF. The main window exposes a multi-file **Convert Textures to PNG** workflow; choose a destination folder outside the source project. Windows .NET 10 CI verified the WPF build and 160 regression checks. Inputs are size-bounded and raster dimensions are checked before full decoding. Successful outputs are decoded again for basic read-back validation. This does not generate Xbox 360-native texture containers, swizzled layouts, mipmaps or platform-specific compression.
 
 
 ## Main-window prepared package workflow
