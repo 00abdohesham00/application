@@ -658,6 +658,7 @@ public sealed class ObjPreparationService
             return false;
         }
 
+        int expectedTriangleCount = remaining.Count - 2;
         int guard = corners.Length * corners.Length;
         while (remaining.Count > 3 && guard-- > 0)
         {
@@ -696,7 +697,7 @@ public sealed class ObjPreparationService
             (finalB.Y - finalA.Y) * (finalC.X - finalB.X);
         if (finalCross * orientation <= epsilon) { triangles.Clear(); rejectFace = true; return false; }
         triangles.Add((remaining[0], remaining[1], remaining[2]));
-        return triangles.Count == remaining.Count - 2;
+        return triangles.Count == expectedTriangleCount;
     }
 
     private static double DistanceSquared((double X, double Y) a, (double X, double Y) b)
