@@ -32,7 +32,7 @@ try
     string ppm = Path.Combine(project, "Textures", "tiny.ppm");
     File.WriteAllText(ppm, "P3\n2 2\n255\n255 0 0  0 255 0\n0 0 255  255 255 255\n");
     string mtl = Path.Combine(project, "Models", "tiny.mtl");
-    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nmap_Kd ../Textures/tiny.ppm\n");
+    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nNi 1.45\nmap_Kd ../Textures/tiny.ppm\n");
     string obj = Path.Combine(project, "Models", "tiny.obj");
     File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
     File.WriteAllText(Path.Combine(project, "empty.bin"), "");
@@ -427,6 +427,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
+    Check("MTL conversion preserves optical density (Ni)", materialJson.Contains("OpticalDensity") && materialJson.Contains("1.45"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
     bool materialOverwriteBlocked = false;
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
