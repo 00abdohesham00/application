@@ -177,18 +177,20 @@ try
     Check("Xenos 3D address mapping is bijective and bounded for every supported block size",
         xenos3DAddressPeriodsValid);
 
-    const int volumeWidth = 3, volumeHeight = 3, volumeDepth = 3;
-    byte[] syntheticVolume = new byte[32 * 32 * 8 * 4];
+    const int volumeWidth = 40, volumeHeight = 20, volumeDepth = 9;
+    const int volumePitch = 64, volumePaddedHeight = 32, volumePaddedDepth = 16;
+    byte[] syntheticVolume = new byte[volumePitch * volumePaddedHeight * volumePaddedDepth * 4];
     for (int z = 0; z < volumeDepth; z++)
     for (int y = 0; y < volumeHeight; y++)
     for (int x = 0; x < volumeWidth; x++)
     {
-        long offset = Xbox360Texture3DTiling.GetTiled3DOffset(x, y, z, 32, 32, 4);
+        long offset = Xbox360Texture3DTiling.GetTiled3DOffset(
+            x, y, z, volumePitch, volumePaddedHeight, 4);
         BinaryPrimitives.WriteInt32LittleEndian(
-            syntheticVolume.AsSpan(checked((int)offset), 4), z * 100 + y * 10 + x);
+            syntheticVolume.AsSpan(checked((int)offset), 4), z * 10_000 + y * 100 + x);
     }
     byte[] linearVolume = Xbox360Texture3DTiling.Untile3D(
-        syntheticVolume, volumeWidth, volumeHeight, volumeDepth, 32, 4);
+        syntheticVolume, volumeWidth, volumeHeight, volumeDepth, volumePitch, 4);
     bool volumeOrderValid = true;
     for (int z = 0; z < volumeDepth; z++)
     for (int y = 0; y < volumeHeight; y++)
@@ -196,13 +198,13 @@ try
     {
         int actual = BinaryPrimitives.ReadInt32LittleEndian(
             linearVolume.AsSpan(((z * volumeHeight + y) * volumeWidth + x) * 4, 4));
-        volumeOrderValid &= actual == z * 100 + y * 10 + x;
+        volumeOrderValid &= actual == z * 10_000 + y * 100 + x;
     }
-    Check("Xenos 3D untile reconstructs synthetic volume blocks in linear Z/Y/X order",
+    Check("Xenos 3D untile reconstructs a multi-macro-tile volume across X/Y/Z boundaries",
         volumeOrderValid);
 
     var xenos3DDescriptor = new Xbox360Texture3DDescriptor(
-        volumeWidth, volumeHeight, volumeDepth, 32, 4,
+        volumeWidth, volumeHeight, volumeDepth, volumePitch, 4,
         Xbox360TextureEndianMode.Swap8In32);
     byte[] convertedVolume = Xbox360TextureSurfaceConverter3D.ConvertTiled3D(
         syntheticVolume, xenos3DDescriptor);
@@ -227,7 +229,7 @@ try
         try
         {
             Xbox360Texture3DTiling.Untile3D(
-                syntheticVolume, volumeWidth, volumeHeight, volumeDepth, 32, 4,
+                syntheticVolume, volumeWidth, volumeHeight, volumeDepth, volumePitch, 4,
                 canceledVolumeConversion.Token);
         }
         catch (OperationCanceledException) { volumeCancellationObserved = true; }
