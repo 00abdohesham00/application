@@ -110,3 +110,6 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 ## CI verification note — 11 December 2026
 
 The first Windows .NET 10 workflow run successfully checked out the branch, installed the SDK and restored both projects, then failed during the application build on a type mismatch assigning SFO notes (`IReadOnlyList<string>` to the report's `List<string>` property). The source was corrected to materialize the notes with `ToList()` and the fix was pushed. GitHub did not start a new run for the later API-authored commits, so the corrected latest revision still requires a fresh Windows CI run. No tests passed/failed count is claimed for the corrected revision.
+
+- D / reporting reliability: normalized scanner relative asset paths to `/` separators across platforms. This addresses Windows-only regression lookups that expected canonical project-relative paths such as `Textures/alpha-origin.tga`.
+- Latest CI run before this fix: both .NET builds passed; regression suite reported 104 passed / 2 failed. The two failures were TGA analyzer lookups using canonical slash-separated paths; a cross-platform path normalization fix has now been pushed. Fresh CI result is pending.
