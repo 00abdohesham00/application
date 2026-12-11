@@ -357,6 +357,39 @@ public sealed class CompatibilityAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             string extension = item.Record.Extension;
 
+            if (extension.Equals(".pfs", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    IReadOnlyList<string> details = ValidatePfsHeader(item.FullPath);
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PS4 PFS filesystem image",
+                        StructuralStatus = "Superblock inspected",
+                        PlatformStatus = "PFS superblock inspected; inode traversal, signature checks and encrypted payload access are not implemented",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = details.ToList()
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or
+                    UnauthorizedAccessException or NotSupportedException or OverflowException or ArgumentException)
+                {
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PS4 PFS filesystem image",
+                        StructuralStatus = "Invalid or unsupported",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [ex.Message]
+                    });
+                    Add(report, "Warning", "PFS inspection failed", item.Record.RelativePath,
+                        ex.Message, "Check whether the image is a plaintext PS4 PFS superblock. Encrypted PKG/PFS payloads are not decrypted or traversed.");
+                }
+                continue;
+            }
+
             if (extension.Equals(".psarc", StringComparison.OrdinalIgnoreCase))
             {
                 try
@@ -564,6 +597,56 @@ public sealed class CompatibilityAnalyzer
                     "Restore or re-export the PARAM.SFO metadata file and run the analysis again.");
             }
         }
+    }
+
+    private static IReadOnlyList<string> ValidatePfsHeader(string path)
+    {
+        const int headerSize = 0x50;
+        const ulong pfsFormatMagic = 20130315;
+        const uint minimumBlockSize = 4096;
+        const uint maximumBlockSize = 32 * 1024 * 1024;
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < headerSize)
+            throw new InvalidDataException("PFS file is shorter than its 0x50-byte superblock.");
+
+        byte[] header = new byte[headerSize];
+        stream.ReadExactly(header);
+
+        ulong version = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0, 8));
+        ulong format = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(8, 8));
+        byte readOnly = header[0x1A];
+        ushort mode = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(0x1C, 2));
+        uint blockSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x20, 4));
+        ulong inodeCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x30, 8));
+        ulong dataBlockCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x38, 8));
+        ulong inodeBlockCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x40, 8));
+        ulong superRootInode = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x48, 8));
+
+        if (version != 1)
+            throw new NotSupportedException($"PFS version {version} is not a supported PS4 version.");
+        if (format != pfsFormatMagic)
+            throw new InvalidDataException("PFS superblock format marker is invalid; expected 20130315.");
+        if (blockSize < minimumBlockSize || blockSize > maximumBlockSize ||
+            (blockSize & (blockSize - 1)) != 0)
+            throw new InvalidDataException("PFS block size must be a power of two between 4 KiB and 32 MiB.");
+        if ((mode & ~0x000F) != 0)
+            throw new NotSupportedException("PFS mode contains unknown bits.");
+        if (readOnly > 1)
+            throw new InvalidDataException("PFS read-only field must be 0 or 1.");
+        if (inodeCount == 0 || inodeBlockCount == 0 || superRootInode >= inodeCount)
+            throw new InvalidDataException("PFS inode counts or super-root inode index are inconsistent.");
+
+        ulong minimumInodeCapacity = checked(inodeBlockCount * ((ulong)blockSize / 0x100));
+        if (inodeCount > minimumInodeCapacity)
+            throw new InvalidDataException("PFS inode count exceeds the declared inode-block capacity.");
+
+        return
+        [
+            $"PFS version {version}; block size {blockSize}; mode 0x{mode:X4}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
+            $"Inodes: {inodeCount}; inode blocks: {inodeBlockCount}; data blocks: {dataBlockCount}; super-root inode: {superRootInode}.",
+            "PFS superblock fields and basic inode-capacity bounds were inspected; filesystem traversal, per-block signatures, encryption and embedded PFSC decompression were not performed."
+        ];
     }
 
     private static IReadOnlyList<string> ValidatePsarcHeader(string path)
