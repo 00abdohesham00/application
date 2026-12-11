@@ -354,6 +354,13 @@ public sealed class MtlMaterialConversionService
                     return false;
                 }
 
+                ReadOnlySpan<string> optionArguments = parts.AsSpan(index, fixedArguments);
+                if (!ValidMapOptionArguments(option, optionArguments))
+                {
+                    error = $"map option '{option}' has invalid argument values";
+                    return false;
+                }
+
                 index += fixedArguments;
             }
         }
@@ -373,6 +380,29 @@ public sealed class MtlMaterialConversionService
 
         mapOptions = index > 1 ? string.Join(" ", parts.Skip(1).Take(index - 1)) : null;
         return true;
+    }
+
+    private static bool ValidMapOptionArguments(string option, ReadOnlySpan<string> arguments)
+    {
+        static bool FiniteNumber(string value) =>
+            double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) &&
+            double.IsFinite(number);
+
+        static bool OnOff(string value) =>
+            value.Equals("on", StringComparison.OrdinalIgnoreCase) ||
+            value.Equals("off", StringComparison.OrdinalIgnoreCase);
+
+        return option switch
+        {
+            "-mm" or "-turb" => arguments.ToArray().All(FiniteNumber),
+            "-bm" or "-boost" => FiniteNumber(arguments[0]),
+            "-texres" => int.TryParse(arguments[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int resolution) && resolution > 0,
+            "-clamp" or "-blendu" or "-blendv" or "-cc" => OnOff(arguments[0]),
+            "-imfchan" => new[] { "r", "g", "b", "m", "l", "z" }.Contains(arguments[0], StringComparer.OrdinalIgnoreCase),
+            "-type" => new[] { "sphere", "cube_top", "cube_bottom", "cube_front", "cube_back", "cube_left", "cube_right" }
+                .Contains(arguments[0], StringComparer.OrdinalIgnoreCase),
+            _ => false
+        };
     }
 
     private static string? TryResolveTexturePath(string sourceMtlPath, string texturePath, string assetRoot)
