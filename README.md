@@ -85,7 +85,7 @@ The scanner recognizes PS4-related PKG, PSARC, PFS, SELF/SPRX and ELF assets. Co
 - SELF/SPRX: validates the SELF header, metadata region, segment table and stored segment payload bounds.
 - ELF: validates class/endianness, header and section/program table bounds, plus file-backed program segment sizes and alignment.
 
-These checks do not decrypt packages or filesystems, verify cryptographic signatures, decompress archives, extract files or convert executable code. PARAM.SFO files receive bounded PSF-header/index-table validation and selected metadata fields are surfaced in the compatibility report. Structural inspection is not game compatibility certification.
+SELF/SPRX inspection also checks the embedded ELF header and its program/section table bounds. These checks do not decrypt packages or filesystems, verify cryptographic signatures, decompress archives, extract files or convert executable code. PARAM.SFO files receive bounded PSF-header/index-table validation and selected metadata fields are surfaced in the compatibility report. Structural inspection is not game compatibility certification.
 
 
 MTL conversion preserves common classic and PBR material values, including `Tf` transmission filter, `sharpness`, `Pr` roughness and `Pm` metallic. Texture map options and quoted paths are retained in the engine-neutral manifest. This manifest is not translated into Xbox 360 shader bytecode.
