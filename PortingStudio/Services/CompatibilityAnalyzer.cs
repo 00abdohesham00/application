@@ -44,7 +44,7 @@ public sealed class CompatibilityAnalyzer
         ".obj", ".mtl", ".ppm", ".txt", ".json", ".xml", ".ini", ".cfg",
         ".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".tga", ".dds",
         ".fbx", ".gltf", ".glb", ".wav", ".ogg", ".mp3",
-        ".zip", ".pak", ".xex", ".self", ".sprx"
+        ".zip", ".pak", ".xex", ".self", ".sprx", ".psmb"
     };
 
     private readonly ObjModelInspector _objInspector = new();
@@ -102,6 +102,9 @@ public sealed class CompatibilityAnalyzer
 
         report.Limitations.Add(
             "Structural validation does not prove runtime or hardware compatibility with an Xbox 360.");
+
+        report.Limitations.Add(
+            "PSMB files are engine-neutral intermediate meshes; successful PSMB validation does not mean they are Xbox 360-native GPU resources.");
 
         report.Limitations.Add(
             "No PS4 executable, shader, audio, archive/container or proprietary game-package conversion is implemented.");
@@ -231,6 +234,7 @@ public sealed class CompatibilityAnalyzer
         }
 
         AnalyzeModels(root, safeFiles, report, profile, cancellationToken);
+        AnalyzeIntermediateMeshes(safeFiles, report, cancellationToken);
         AnalyzeTextures(root, safeFiles, report, profile, cancellationToken);
         AnalyzeMaterials(root, safeFiles, report, profile, cancellationToken);
 
@@ -238,7 +242,8 @@ public sealed class CompatibilityAnalyzer
                      (!KnownInspectable.Contains(x.Record.Extension) &&
                       (x.Record.Category is "Other" or "No extension")) ||
                      (x.Record.Category == "3D Model" &&
-                      !x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase)) ||
+                      !x.Record.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase) &&
+                      !x.Record.Extension.Equals(".psmb", StringComparison.OrdinalIgnoreCase)) ||
                      (x.Record.Category is "Archive / Container" or "Executable / Binary" or "Shader" or "Audio") ||
                      (x.Record.Category == "Material" &&
                       !x.Record.Extension.Equals(".mtl", StringComparison.OrdinalIgnoreCase))))
@@ -866,7 +871,9 @@ public sealed class CompatibilityAnalyzer
             }
         }
 
-        if (objs.Count == 0)
+        bool hasIntermediateMeshes = files.Any(item =>
+            item.Record.Extension.Equals(".psmb", StringComparison.OrdinalIgnoreCase));
+        if (objs.Count == 0 && !hasIntermediateMeshes)
         {
             Add(
                 report,
@@ -875,6 +882,68 @@ public sealed class CompatibilityAnalyzer
                 root,
                 "No OBJ models were found; other model formats cannot be structurally validated by this build.",
                 "Add a format-specific importer for the model formats used by this game.");
+        }
+    }
+
+    private static void AnalyzeIntermediateMeshes(
+        List<(FileRecord Record, string FullPath)> files,
+        CompatibilityReport report,
+        CancellationToken cancellationToken)
+    {
+        var meshes = files
+            .Where(item => item.Record.Extension.Equals(".psmb", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        report.IntermediateMeshCount = meshes.Count;
+        var reader = new IndexedMeshBufferReader();
+
+        foreach (var item in meshes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                IndexedMeshBufferDocument document = reader.Read(item.FullPath);
+                report.ValidIntermediateMeshCount++;
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "PSMB intermediate mesh",
+                    StructuralStatus = "Valid",
+                    PlatformStatus = "Engine-neutral only — Xbox 360 native format unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    VertexCount = document.VertexCount,
+                    TriangleCount = document.TriangleCount,
+                    Notes =
+                    [
+                        $"PSMB version {document.Version}; submeshes: {document.Submeshes.Count}.",
+                        document.Version >= 2
+                            ? "Tangent frames are present and passed finite, normalization, orthogonality and handedness checks."
+                            : "Legacy PSMB v1 contains no serialized tangent frames.",
+                        "This validates the intermediate container only; no native Xbox 360 vertex declaration, buffer layout or GPU resource is produced."
+                    ]
+                });
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                NotSupportedException or ArgumentException or OverflowException)
+            {
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "PSMB intermediate mesh",
+                    StructuralStatus = "Invalid",
+                    PlatformStatus = "Not validated",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes = [$"PSMB validation failed: {ex.Message}"]
+                });
+                Add(
+                    report,
+                    "Critical",
+                    "Intermediate mesh validation failed",
+                    item.Record.RelativePath,
+                    ex.Message,
+                    "Regenerate the PSMB file from a valid source OBJ and run read-back validation before using it in later conversion stages.");
+            }
         }
     }
 
