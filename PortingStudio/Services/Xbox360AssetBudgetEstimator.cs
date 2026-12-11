@@ -31,7 +31,8 @@ public sealed class Xbox360AssetBudgetEstimator
         if (vertexCount < 0 || triangleCount < 0)
             throw new ArgumentOutOfRangeException(nameof(vertexCount), "Geometry counts cannot be negative.");
 
-        long meshBytes = checked(checked((long)vertexCount * 32) + checked((long)triangleCount * 3 * 2));
+        // PSMB v2 stores position, normal, UV and tangent+handedness (48 bytes/vertex), plus 16-bit triangle indices.
+        long meshBytes = checked(checked((long)vertexCount * 48) + checked((long)triangleCount * 3 * 2));
         long textureBytes = 0;
         var warnings = new List<string>();
 
