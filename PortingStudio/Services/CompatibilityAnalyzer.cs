@@ -1469,7 +1469,10 @@ public sealed class CompatibilityAnalyzer
         uint pixelFlags = BinaryPrimitives.ReadUInt32LittleEndian(header[80..84]);
         uint fourCc = BinaryPrimitives.ReadUInt32LittleEndian(header[84..88]);
         uint caps = BinaryPrimitives.ReadUInt32LittleEndian(header[108..112]);
+        uint caps2 = BinaryPrimitives.ReadUInt32LittleEndian(header[112..116]);
+        uint depthValue = BinaryPrimitives.ReadUInt32LittleEndian(header[24..28]);
         const uint ddsdMipMapCount = 0x00020000;
+        const uint ddsdDepth = 0x00800000;
         const uint ddsCapsComplex = 0x00000008;
         const uint ddsCapsTexture = 0x00001000;
         const uint ddsCapsMipMap = 0x00400000;
@@ -1478,6 +1481,10 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("DDS is missing required dimensions or a FourCC compressed pixel format.");
         if ((caps & ddsCapsTexture) == 0)
             throw new InvalidDataException("DDS texture capability flag is missing.");
+        // This inspector accounts for one 2D image and its mip chain only.
+        // Cubemaps and volume textures need face/slice-aware payload sizing.
+        if (caps2 != 0 || (flags & ddsdDepth) != 0 || depthValue > 1)
+            throw new NotSupportedException("DDS cubemaps and volume textures are not supported by the current 2D texture inspector.");
         if (widthValue is 0 or > 32768 || heightValue is 0 or > 32768 ||
             checked((long)widthValue * heightValue) > 25_000_000)
             throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
