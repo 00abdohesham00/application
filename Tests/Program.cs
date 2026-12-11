@@ -108,6 +108,23 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidSelfFixture.AsSpan(48, 8), 8);
     File.WriteAllBytes(invalidSelfPath, invalidSelfFixture);
 
+    string pfsPath = Path.Combine(project, "game.pfs");
+    byte[] pfsFixture = new byte[4096];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(8, 8), 20130315);
+    pfsFixture[0x1A] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(pfsFixture.AsSpan(0x1C, 2), 0x0008);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pfsFixture.AsSpan(0x20, 4), 4096);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x28, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x30, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x38, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x40, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x48, 8), 0);
+    File.WriteAllBytes(pfsPath, pfsFixture);
+    byte[] invalidPfsFixture = (byte[])pfsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidPfsFixture.AsSpan(0x20, 4), 3000);
+    File.WriteAllBytes(Path.Combine(project, "invalid-block-size.pfs"), invalidPfsFixture);
+
     string pkgPath = Path.Combine(project, "game.pkg");
     byte[] pkgFixture = new byte[0x1040];
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0, 4), 0x7F434E54);
@@ -319,6 +336,14 @@ try
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("PS4 PKG header magic verified", StringComparison.OrdinalIgnoreCase)) &&
             a.Notes.Any(n => n.Contains("decryption", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects PS4 PFS superblock and block metadata",
+        consoleReport.Assets.Any(a => a.Asset == "game.pfs" &&
+            a.StructuralStatus == "Superblock inspected" &&
+            a.Notes.Any(n => n.Contains("PFS version 1; block size 4096", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects invalid PS4 PFS block sizes",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-block-size.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("power of two between 4 KiB and 32 MiB", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects PSARC TOC and block-size table bounds",
         consoleReport.Assets.Any(a => a.Asset == "game.psarc" &&
             a.StructuralStatus == "Header and table inspected" &&
