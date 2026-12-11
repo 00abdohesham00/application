@@ -1888,6 +1888,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner flags aggregate texture budget overruns",
         tinyBudget.ExceedsUnifiedMemoryBudget && tinyBudget.BudgetUtilizationPercent > 100);
 
+    Xbox360ResourcePlanner.GeometryBufferEstimate geometryBuffers =
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            vertexCount: 1000, vertexStrideBytes: 32, indexCount: 6000,
+            indexElementBits: 16, unifiedMemoryBudgetBytes: 100_000,
+            allocationAlignmentBytes: 256);
+    Check("Xbox 360 resource planner estimates aligned vertex and index buffers",
+        geometryBuffers.VertexBufferBytes == 32_000 &&
+        geometryBuffers.IndexBufferBytes == 12_000 &&
+        geometryBuffers.LogicalBytes == 44_000 &&
+        geometryBuffers.AlignedAllocationBytes == 44_032 &&
+        !geometryBuffers.ExceedsUnifiedMemoryBudget);
+    bool invalidGeometryIndexWidthRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            65_537, 32, 100, 16);
+    }
+    catch (ArgumentException) { invalidGeometryIndexWidthRejected = true; }
+    Check("Xbox 360 resource planner rejects 16-bit indices for more than 65,536 vertices",
+        invalidGeometryIndexWidthRejected);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
