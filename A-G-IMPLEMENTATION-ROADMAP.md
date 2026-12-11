@@ -515,3 +515,11 @@ These are implementation estimates, not measured percentages of a playable port.
 - Added regression coverage for complete two-model/shared-dependency closure, missing MTL references, escaping paths and read-only MTL inspection.
 - Verified: Windows .NET 10 WPF Release build passed; **397 regression checks passed, 0 failed** at code commit `9937ed0a` ([CI run 48886977803](https://github.com/00abdohesham00/application/actions/runs/48886977803)).
 - Remaining package gate: integrate repaired OBJ outputs into the dependency-closed package without changing source files or breaking relative MTL/texture references.
+
+
+## Prepared-package path ancestry hardening — 12 December 2026
+
+- `PreparedAssetPackageBuilder` now rejects reparse points in every existing component of the source project path, each selected OBJ path, and the destination path before creating or writing package output.
+- `PreparedPackageMeshConversionService` applies the same path-ancestry validation to the prepared package root and intermediate-mesh output parent.
+- Added conditional Windows regression coverage for a symlinked project root and a symlinked output parent. The checks are included in the existing path-safety test so environments without symlink-creation privileges remain supported.
+- Verified Windows .NET 10 WPF Release build and **397 regression checks passed, 0 failed** at commit `629b8480` ([CI run 48887915657](https://github.com/00abdohesham00/application/actions/runs/48887915657)).
