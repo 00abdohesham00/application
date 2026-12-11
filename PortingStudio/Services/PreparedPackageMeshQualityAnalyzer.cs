@@ -299,7 +299,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         }
 
         int connectedComponents = referencedVertices
-            .Select(FindComponent)
+            .Select(index => FindComponent(index))
             .Distinct()
             .Count();
 
