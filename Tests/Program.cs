@@ -1707,6 +1707,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MeshRepairResult negativeRepair = await new MeshRepairOptimizationService().RepairAsync(negativeRepairSource, negativeRepairOutput);
     ObjInspectionReport negativeRepairInspection = new ObjModelInspector().Inspect(negativeRepairOutput);
     Check("Mesh repair resolves negative OBJ indices at the face declaration", negativeRepair.OutputTriangles == 1 && negativeRepairInspection.TriangleCount == 1 && negativeRepairInspection.InvalidFaceCount == 0);
+    string concaveRepairObj = Path.Combine(project, "Models", "concave-repair.obj");
+    File.WriteAllText(concaveRepairObj,
+        "o ConcaveRepair\nv 0 0 0\nv 2 0 0\nv 2 1 0\nv 1 1 0\nv 1 2 0\nv 0 2 0\nf 1 2 3 4 5 6\n");
+    string concaveRepairOutput = Path.Combine(temp, "ConcaveRepair", "concave-repair.obj");
+    MeshRepairResult concaveRepair = new MeshRepairOptimizationService().Repair(
+        concaveRepairObj, concaveRepairOutput, new MeshRepairOptions());
+    MeshQualityResult concaveRepairQuality = new MeshQualityAnalyzer().Analyze(concaveRepairOutput);
+    Check("Mesh repair ear-clips concave polygons without fan-generated degenerate triangles",
+        concaveRepair.OutputTriangles == 4 &&
+        concaveRepairQuality.TriangleCount == 4 &&
+        concaveRepairQuality.DegenerateTriangleCount == 0 &&
+        concaveRepair.InvalidFacesPreservedAsComments == 0);
 
     string windingDiagnosticObj = Path.Combine(temp, "MeshRepair", "winding-diagnostic.obj");
     File.WriteAllText(windingDiagnosticObj,
