@@ -2045,6 +2045,8 @@ public partial class MainWindow : Window
                 detailedWarnings.AddRange(dependencyGraph.Warnings.Select(warning => "DEPENDENCY GRAPH: " + warning));
                 detailedWarnings.AddRange(materialWarnings.Select(warning => "MATERIAL: " + warning));
                 detailedWarnings.AddRange(shaderAnalysis.BlockingUnknowns.Select(warning => "SHADER ANALYSIS: " + warning));
+                detailedWarnings.AddRange(assetBudget.Report.Budget.Warnings.Select(warning => "ASSET BUDGET: " + warning));
+                detailedWarnings.AddRange(assetBudget.Report.SkippedTextures.Select(warning => "ASSET BUDGET INVENTORY: " + warning));
                 if (materialWarnings.Count >= 10_000)
                     detailedWarnings.Add("MATERIAL: Warning log reached the 10,000-entry safety limit; additional material warnings were omitted.");
                 if (detailedWarnings.Count == 0)
