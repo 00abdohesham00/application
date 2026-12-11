@@ -91,6 +91,23 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfFixture.AsSpan(56, 2), 1);
     File.WriteAllBytes(invalidElfPath, invalidElfFixture);
+    string elfWithSegmentPath = Path.Combine(project, "elf-with-segment.elf");
+    byte[] elfWithSegment = new byte[120];
+    elfFixture.CopyTo(elfWithSegment, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(32, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfWithSegment.AsSpan(56, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfWithSegment.AsSpan(64, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfWithSegment.AsSpan(68, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(72, 8), 120);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(80, 8), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(96, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(104, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(112, 8), 1);
+    File.WriteAllBytes(elfWithSegmentPath, elfWithSegment);
+    byte[] invalidElfSegment = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(96, 8), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(104, 8), 4);
+    File.WriteAllBytes(Path.Combine(project, "bad-segment-range.elf"), invalidElfSegment);
 
     string selfPath = Path.Combine(project, "eboot.self");
     byte[] selfFixture = new byte[64];
@@ -476,6 +493,14 @@ try
         consoleReport.Assets.Any(a => a.Asset == "game32-big-endian.elf" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("ELF32 big-endian", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects ELF PT_LOAD program headers",
+        consoleReport.Assets.Any(a => a.Asset == "elf-with-segment.elf" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("1 PT_LOAD", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF program segments extending beyond the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-segment-range.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("file-backed segment extends beyond the file", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer statically inspects shader source while ignoring comments",
         consoleReport.Assets.Any(a => a.Asset == "legacy.hlsl" &&
             a.StructuralStatus == "Source inspected" &&
