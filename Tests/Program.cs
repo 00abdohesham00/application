@@ -91,28 +91,38 @@ try
         unalignedXenosPitchRejected);
 
     bool lowBitDepthUntileValid = true;
-    foreach (var layout in new[] { (Bytes: 1, Period: 128), (Bytes: 2, Period: 64) })
+    foreach (var layout in new[] { (Bytes: 1, AddressPeriod: 128), (Bytes: 2, AddressPeriod: 64) })
     {
-        byte[] source = new byte[layout.Period * layout.Period * layout.Bytes];
+        byte[] source = new byte[4096];
         for (int y = 0; y < 3; y++)
         for (int x = 0; x < 3; x++)
         {
             long offset = Xbox360TextureTiling.GetTiled2DOffset(
-                x, y, layout.Period, layout.Bytes);
+                x, y, 32, layout.Bytes);
             for (int b = 0; b < layout.Bytes; b++)
                 source[checked((int)offset) + b] = (byte)(y * 17 + x * 3 + b);
         }
 
         byte[] output = Xbox360TextureTiling.Untile2D(
-            source, 3, 3, layout.Period, layout.Bytes);
+            source, 3, 3, 32, layout.Bytes);
         for (int y = 0; y < 3; y++)
         for (int x = 0; x < 3; x++)
         for (int b = 0; b < layout.Bytes; b++)
             lowBitDepthUntileValid &= output[(y * 3 + x) * layout.Bytes + b] ==
                 (byte)(y * 17 + x * 3 + b);
+        lowBitDepthUntileValid &= layout.AddressPeriod == (layout.Bytes == 1 ? 128 : 64);
     }
-    Check("Xenos untile uses 128- and 64-block pitch/height periods for 1- and 2-byte elements",
+    Check("Xenos 1- and 2-byte surfaces use 32-block pitch while retaining larger address periods",
         lowBitDepthUntileValid);
+
+    bool undersizedLowBitDepthStorageRejected = false;
+    try
+    {
+        Xbox360TextureTiling.Untile2D(new byte[16], 3, 3, 32, 2);
+    }
+    catch (InvalidDataException) { undersizedLowBitDepthStorageRejected = true; }
+    Check("Xenos untile rejects a source allocation shorter than its highest interleaved address",
+        undersizedLowBitDepthStorageRejected);
 
     byte[] endianInput = { 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef };
     byte[] endianNone = Xbox360TextureEndian.Apply(endianInput, Xbox360TextureEndianMode.None);
