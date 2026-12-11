@@ -331,7 +331,7 @@ public sealed class TextureConversionService
                 (long)decoded.PixelWidth * decoded.PixelHeight > 25_000_000)
                 throw new InvalidDataException("Raster texture dimensions exceed the supported safety limits.");
 
-            var converted = new FormatConvertedBitmap(decoded, PixelFormats.Rgb24, null, 0);
+            var converted = new FormatConvertedBitmap(decoded, PixelFormats.Bgra32, null, 0);
             converted.Freeze();
             return converted;
         }
