@@ -105,3 +105,8 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 
 - D: Added an additional malformed PARAM.SFO fixture to verify that invalid key/data table offsets are rejected, not merely flagged by extension.
 - Regression source now contains **110 Check(...) calls** (source count only; not executed).
+
+
+## CI verification note — 11 December 2026
+
+The first Windows .NET 10 workflow run successfully checked out the branch, installed the SDK and restored both projects, then failed during the application build on a type mismatch assigning SFO notes (`IReadOnlyList<string>` to the report's `List<string>` property). The source was corrected to materialize the notes with `ToList()` and the fix was pushed. GitHub did not start a new run for the later API-authored commits, so the corrected latest revision still requires a fresh Windows CI run. No tests passed/failed count is claimed for the corrected revision.
