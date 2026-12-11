@@ -146,3 +146,10 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - Static regression inventory: **224 `Check(...)` call sites**. The source inventory is not an executed test result; the full build and suite remain intentionally deferred.
 - **D — ELF segment alignment:** Added a second malformed ELF fixture for a power-of-two `p_align` whose file offset and virtual address are incongruent, alongside the non-power-of-two alignment fixture. The analyzer rejects both structural cases.
 - Static regression inventory is now **225 `Check(...)` call sites**; execution remains deferred.
+
+
+## Latest continuation — combined Xbox 360 memory planning
+- **E:** Added a combined unified-memory estimate that totals logical texture mip payloads, aligned geometry-buffer allocations and an explicitly supplied reserve. It reports budget utilization and over-budget status, and rejects negative inputs and arithmetic overflow.
+- **H:** The compatibility dashboard now shows combined texture-plus-geometry utilization alongside the geometry estimate. It explicitly notes that unmodeled title costs and actual Xenos layout/residency are not inferred.
+- **G:** Added regression source for combined totals, budget overruns, negative values and overflow. The current static source inventory is **229 `Check(...)` call sites**; these are not executed test results.
+- Full build and regression execution remain deferred until the implementation pass is substantially complete.
