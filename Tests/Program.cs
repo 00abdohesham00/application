@@ -73,6 +73,17 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidOffsetsSfo.AsSpan(8, 4), 20);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidOffsetsSfo.AsSpan(12, 4), 20);
     File.WriteAllBytes(invalidOffsetsSfoPath, invalidOffsetsSfo);
+    string invalidDataSfoPath = Path.Combine(project, "bad-data-length.sfo");
+    byte[] invalidDataSfo = new byte[46];
+    invalidDataSfo[1] = (byte)'P'; invalidDataSfo[2] = (byte)'S'; invalidDataSfo[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(8, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(12, 4), 42);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidDataSfo.AsSpan(22, 2), 0x0204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(24, 4), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(28, 4), 4);
+    "TITLE\0"u8.CopyTo(invalidDataSfo.AsSpan(36, 6));
+    File.WriteAllBytes(invalidDataSfoPath, invalidDataSfo);
 
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
@@ -91,6 +102,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-offsets.sfo" &&
             a.StructuralStatus == "Invalid" &&
             a.Notes.Any(n => n.Contains("offsets are invalid", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PARAM.SFO data length larger than its allocation",
+        consoleReport.Assets.Any(a => a.Asset == "bad-data-length.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("invalid data length", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer labels PS4 PKG by extension without claiming extraction",
         consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
             a.StructuralStatus == "Identified by extension only" &&
