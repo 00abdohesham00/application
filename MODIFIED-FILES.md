@@ -322,3 +322,5 @@ All other application source files and demo assets from the supplied Advanced ar
 - Modified `PortingStudio/Services/Xbox360TextureSurfaceConverter.cs` — add a typed 3D descriptor and composed volume untile/endian conversion.
 - Modified `Tests/Program.cs` — test 3D address periods, bijection/bounds, synthetic volume round-trip, composed conversion and truncated input.
 - Modified `README.md`, `RESEARCH-NOTES-A-D.md` and `BUILD-STATUS.md` — document the 3D path, evidence and limitations.
+
+- Modified `Tests/Program.cs` — verify cancellation is honored by the 3D Xenos volume untile path.
