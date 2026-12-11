@@ -44,8 +44,7 @@ public sealed class PreparedPackageMeshConversionService
         string root = Path.GetFullPath(packageRoot);
         if (!Directory.Exists(root))
             throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
-        if (IsReparsePoint(root))
-            throw new InvalidOperationException("Prepared package root cannot be a symbolic link or reparse point.");
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
 
         string outputRoot = Path.Combine(root, "Xbox360-Preparation", "IntermediateMeshes");
         if (File.Exists(outputRoot) || Directory.Exists(outputRoot))
@@ -110,9 +109,9 @@ public sealed class PreparedPackageMeshConversionService
                 totalSubmeshes, totalVertices, totalTriangles, items);
 
             string outputParent = Path.GetDirectoryName(outputRoot)!;
+            FileSystemPathSafety.RejectReparsePoints(outputParent, "Intermediate mesh output path");
             Directory.CreateDirectory(outputParent);
-            if (IsReparsePoint(outputParent))
-                throw new InvalidOperationException("The intermediate mesh output parent cannot be a symbolic link or reparse point.");
+            FileSystemPathSafety.RejectReparsePoints(outputParent, "Intermediate mesh output parent");
             if (File.Exists(outputRoot) || Directory.Exists(outputRoot))
                 throw new IOException("The intermediate mesh output folder was created by another process.");
 
