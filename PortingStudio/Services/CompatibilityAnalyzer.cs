@@ -1272,6 +1272,9 @@ public sealed class CompatibilityAnalyzer
                 ulong fileSize = is64Bit
                     ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(32, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(32, 8)))
                     : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(16, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(16, 4)));
+                ulong virtualAddress = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(16, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(16, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(8, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(8, 4)));
                 ulong memorySize = is64Bit
                     ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(programHeader.AsSpan(40, 8)) : BinaryPrimitives.ReadUInt64BigEndian(programHeader.AsSpan(40, 8)))
                     : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(programHeader.AsSpan(20, 4)) : BinaryPrimitives.ReadUInt32BigEndian(programHeader.AsSpan(20, 4)));
@@ -1281,6 +1284,13 @@ public sealed class CompatibilityAnalyzer
 
                 if (fileSize > memorySize)
                     throw new InvalidDataException($"ELF program header {index} has p_filesz greater than p_memsz.");
+                if (segmentType == 1 && memorySize > 0)
+                {
+                    ulong addressSpaceLimit = is64Bit ? ulong.MaxValue : 1UL << 32;
+                    if (virtualAddress >= addressSpaceLimit ||
+                        memorySize > addressSpaceLimit - virtualAddress)
+                        throw new InvalidDataException($"ELF PT_LOAD program header {index} virtual memory range exceeds the ELF address space.");
+                }
                 if (fileSize > 0 &&
                     (fileOffset > (ulong)stream.Length || fileSize > (ulong)stream.Length - fileOffset))
                     throw new InvalidDataException($"ELF program header {index} file-backed segment extends beyond the file.");
