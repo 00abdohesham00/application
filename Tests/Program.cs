@@ -392,6 +392,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Texture conversion explicitly rejects compressed RLE TGA",
         !rleTgaResult[0].Success && rleTgaResult[0].Message.Contains("RLE TGA", StringComparison.OrdinalIgnoreCase));
 
+    string invalidDescriptorTga = Path.Combine(project, "Textures", "invalid-descriptor.tga");
+    byte[] invalidDescriptorBytes = new byte[22];
+    invalidDescriptorBytes[2] = 2; invalidDescriptorBytes[12] = 1; invalidDescriptorBytes[14] = 1;
+    invalidDescriptorBytes[16] = 24; invalidDescriptorBytes[17] = 0x28;
+    File.WriteAllBytes(invalidDescriptorTga, invalidDescriptorBytes);
+    var invalidDescriptorResult = await converter.ConvertBatchAsync([invalidDescriptorTga],
+        Path.Combine(temp, "InvalidTgaDescriptor"), project, "PNG");
+    Check("Texture conversion rejects inconsistent TGA alpha descriptor metadata",
+        !invalidDescriptorResult[0].Success &&
+        invalidDescriptorResult[0].Message.Contains("alpha-bit metadata", StringComparison.OrdinalIgnoreCase));
+
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     File.WriteAllBytes(unsupportedDds, [0x44, 0x44, 0x53, 0x20]);
     var unsupportedDdsResult = await converter.ConvertBatchAsync([unsupportedDds], Path.Combine(temp, "UnsupportedDds"), project, "PNG");
