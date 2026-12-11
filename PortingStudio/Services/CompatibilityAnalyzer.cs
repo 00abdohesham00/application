@@ -339,6 +339,163 @@ public sealed class CompatibilityAnalyzer
         return report;
     }
 
+    private static bool IsConsoleContainerExtension(string extension) =>
+        extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase) ||
+        extension.Equals(".psarc", StringComparison.OrdinalIgnoreCase) ||
+        extension.Equals(".pfs", StringComparison.OrdinalIgnoreCase) ||
+        extension.Equals(".sdat", StringComparison.OrdinalIgnoreCase);
+
+    private static void AnalyzeConsoleContainers(
+        List<(FileRecord Record, string FullPath)> files,
+        CompatibilityReport report,
+        CancellationToken cancellationToken)
+    {
+        foreach (var item in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string extension = item.Record.Extension;
+
+            if (IsConsoleContainerExtension(extension))
+            {
+                string format = extension.ToLowerInvariant() switch
+                {
+                    ".pkg" => "PS4 package candidate",
+                    ".psarc" => "PSARC archive candidate",
+                    ".pfs" => "PFS filesystem container candidate",
+                    ".sdat" => "SDAT data container candidate",
+                    _ => "Console container candidate"
+                };
+
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = format,
+                    StructuralStatus = "Identified by extension only",
+                    PlatformStatus = "Unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes =
+                    [
+                        "The extension is recognized for inventory purposes only; the file header, encryption, contents and integrity have not been validated.",
+                        "No extraction, decryption or proprietary container conversion is implemented."
+                    ]
+                });
+
+                Add(
+                    report,
+                    "Unknown",
+                    "Console container requires dedicated parser",
+                    item.Record.RelativePath,
+                    format + " was identified from its filename extension only. Its binary format and contents remain unverified.",
+                    "Use a lawful, format-specific extractor or parser, then rescan the extracted assets. Do not treat extension detection as proof of a valid PS4 package.");
+                continue;
+            }
+
+            if (!extension.Equals(".sfo", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            try
+            {
+                string detail = ValidateSfo(item.FullPath);
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "PARAM.SFO metadata",
+                    StructuralStatus = "Valid",
+                    PlatformStatus = "Metadata only; game compatibility unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes = [detail]
+                });
+            }
+            catch (Exception ex) when (
+                ex is IOException or InvalidDataException or OverflowException or
+                UnauthorizedAccessException or ArgumentException)
+            {
+                report.Assets.Add(new AssetValidationResult
+                {
+                    Asset = item.Record.RelativePath,
+                    AssetType = "PARAM.SFO metadata",
+                    StructuralStatus = "Invalid",
+                    PlatformStatus = "Unverified",
+                    SizeBytes = item.Record.SizeBytes,
+                    Notes = [ex.Message]
+                });
+
+                Add(
+                    report,
+                    "Warning",
+                    "Invalid SFO metadata structure",
+                    item.Record.RelativePath,
+                    ex.Message,
+                    "Restore or re-export the PARAM.SFO metadata file and run the analysis again.");
+            }
+        }
+    }
+
+    private static string ValidateSfo(string path)
+    {
+        const int headerLength = 20;
+        const int entryLength = 16;
+        const long maximumLength = 16L * 1024 * 1024;
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < headerLength || stream.Length > maximumLength)
+            throw new InvalidDataException("SFO file length is outside the supported structural inspection range.");
+
+        Span<byte> header = stackalloc byte[headerLength];
+        stream.ReadExactly(header);
+        if (header[0] != 0 || header[1] != (byte)'P' ||
+            header[2] != (byte)'S' || header[3] != (byte)'F')
+            throw new InvalidDataException("SFO magic is invalid; expected the 00 50 53 46 signature.");
+
+        uint keyTableOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[8..12]);
+        uint dataTableOffset = BinaryPrimitives.ReadUInt32LittleEndian(header[12..16]);
+        uint entryCount = BinaryPrimitives.ReadUInt32LittleEndian(header[16..20]);
+        long indexEnd = checked(headerLength + (long)entryCount * entryLength);
+
+        if (entryCount > 65536 ||
+            indexEnd > stream.Length ||
+            keyTableOffset < indexEnd ||
+            keyTableOffset >= dataTableOffset ||
+            dataTableOffset > stream.Length)
+            throw new InvalidDataException("SFO index count or key/data table offsets are invalid.");
+
+        byte[] entry = new byte[entryLength];
+        for (uint i = 0; i < entryCount; i++)
+        {
+            long entryOffset = checked(headerLength + (long)i * entryLength);
+            stream.Position = entryOffset;
+            stream.ReadExactly(entry);
+
+            ushort keyOffset = BinaryPrimitives.ReadUInt16LittleEndian(entry.AsSpan(0, 2));
+            uint dataLength = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(4, 4));
+            uint dataMaximumLength = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(8, 4));
+            uint dataOffset = BinaryPrimitives.ReadUInt32LittleEndian(entry.AsSpan(12, 4));
+
+            long keyPosition = checked((long)keyTableOffset + keyOffset);
+            if (keyPosition >= dataTableOffset)
+                throw new InvalidDataException("SFO entry " + i + " has a key offset outside the key table.");
+
+            stream.Position = keyPosition;
+            bool keyTerminated = false;
+            for (long position = keyPosition; position < dataTableOffset; position++)
+            {
+                int value = stream.ReadByte();
+                if (value < 0) break;
+                if (value == 0) { keyTerminated = true; break; }
+            }
+            if (!keyTerminated)
+                throw new InvalidDataException("SFO entry " + i + " has an unterminated key name.");
+
+            if (dataLength > dataMaximumLength ||
+                checked((long)dataTableOffset + dataOffset + dataMaximumLength) > stream.Length)
+                throw new InvalidDataException("SFO entry " + i + " has invalid data length or an out-of-range data block.");
+        }
+
+        return "Valid PSF header and " + entryCount + " bounded index entr" +
+            (entryCount == 1 ? "y" : "ies") +
+            "; values are inventoried structurally, not interpreted as proof of game compatibility.";
+    }
+
     private static void AnalyzeGameManifest(
         string root,
         List<(FileRecord Record, string FullPath)> files,
