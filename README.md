@@ -155,3 +155,10 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 - **H:** The compatibility dashboard now shows combined texture-plus-geometry utilization alongside the geometry estimate. It explicitly notes that unmodeled title costs and actual Xenos layout/residency are not inferred.
 - **G:** Added regression source for combined totals, budget overruns, negative values and overflow. The current static source inventory is **229 `Check(...)` call sites**; these are not executed test results.
 - Full build and regression execution remain deferred until the implementation pass is substantially complete.
+
+
+## Latest implementation continuation
+- **A — OBJ vertex-color diagnostics:** Preview detects OBJ vertex RGB/RGBA extension attributes and warns that they are not preserved. Preparation retains original vertex declarations but warns that it does not convert them into target vertex-color streams.
+- **D — ELF section validation:** Every ELF section header is now inspected for file-backed payload bounds and valid power-of-two alignment. SHT_NOBITS is correctly treated as memory-only and excluded from file payload range checks.
+- **G — regression source:** Added preview/preparation OBJ vertex-color warning checks and malformed ELF fixtures for out-of-file section payloads and invalid section alignment.
+- Static regression source inventory: **238 `Check(...)` call sites**. This is a source count, not an executed pass count. Build and regression execution remain deferred as requested.
