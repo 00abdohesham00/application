@@ -900,13 +900,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         malformedMaterial.Warnings.Count >= 3 && malformedMaterial.Materials == 1);
     string duplicatePropertiesMtl = Path.Combine(project, "Models", "duplicate-properties.mtl");
     File.WriteAllText(duplicatePropertiesMtl,
-        "newmtl DuplicateProperties\nKd 1 0 0\nKd 0 1 0\nNs 20 30\nKa 0 0 0 1\n");
+        "newmtl DuplicateProperties\nKd 1 0 0\nKd 0 1 0\nKd 1 0 0 1\nNs 20 30\nKa 0 0 0 1\n");
+    string duplicatePropertiesJson = Path.Combine(temp, "MaterialExport", "duplicate-properties.material.json");
     MaterialConversionResult duplicateProperties = new MtlMaterialConversionService().Convert(
-        duplicatePropertiesMtl, Path.Combine(temp, "MaterialExport", "duplicate-properties.material.json"));
+        duplicatePropertiesMtl, duplicatePropertiesJson);
+    using JsonDocument duplicatePropertiesDocument = JsonDocument.Parse(File.ReadAllText(duplicatePropertiesJson));
+    double[] retainedDiffuse = duplicatePropertiesDocument.RootElement.GetProperty("Materials")[0]
+        .GetProperty("Diffuse").EnumerateArray().Select(value => value.GetDouble()).ToArray();
     Check("MTL conversion warns on repeated properties and rejects extra vector/scalar components",
         duplicateProperties.Warnings.Any(w => w.Contains("declares 'Kd' more than once", StringComparison.OrdinalIgnoreCase)) &&
         duplicateProperties.Warnings.Any(w => w.Contains("invalid Kd vector", StringComparison.OrdinalIgnoreCase)) &&
-        duplicateProperties.Warnings.Any(w => w.Contains("invalid or negative Ns", StringComparison.OrdinalIgnoreCase)));
+        duplicateProperties.Warnings.Any(w => w.Contains("invalid or negative Ns", StringComparison.OrdinalIgnoreCase)) &&
+        retainedDiffuse.SequenceEqual(new[] { 0d, 1d, 0d }));
 
     string rangeMtl = Path.Combine(project, "Models", "range-check.mtl");
     File.WriteAllText(rangeMtl,
