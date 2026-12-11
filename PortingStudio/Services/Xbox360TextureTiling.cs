@@ -28,25 +28,25 @@ public static class Xbox360TextureTiling
         ValidateBlockLayout(x, y, pitchInBlocks, bytesPerBlock);
 
         int bytesPerBlockLog2 = BitOperationsLog2(bytesPerBlock);
-        long outerBlocks = checked(
-            ((long)(y >> 5) * (pitchInBlocks >> 5) + (x >> 5)) << 6);
-        long innerBlocks = (((long)(y >> 1) & 0b111) << 3) | (x & 0b111);
-        long outerInnerBytes = checked((outerBlocks | innerBlocks) << bytesPerBlockLog2);
+        ulong outerBlocks = checked(
+            ((ulong)(y >> 5) * (uint)(pitchInBlocks >> 5) + (uint)(x >> 5)) << 6);
+        ulong innerBlocks = (((ulong)(y >> 1) & 0b111UL) << 3) | (uint)(x & 0b111);
+        ulong outerInnerBytes = checked((outerBlocks | innerBlocks) << bytesPerBlockLog2);
 
-        uint bank = (uint)((y >> 4) & 1);
-        uint pipe = (uint)(((x >> 3) & 0b11) ^ (((y >> 3) & 1) << 1));
-        uint yLsb = (uint)(y & 1);
+        ulong bank = (uint)((y >> 4) & 1);
+        ulong pipe = (uint)(((x >> 3) & 0b11) ^ (((y >> 3) & 1) << 1));
+        ulong yLsb = (uint)(y & 1);
 
-        long address =
-            ((long)yLsb << 4) |
-            ((long)pipe << 6) |
-            ((long)bank << 11) |
-            (outerInnerBytes & 0b1111) |
-            (((outerInnerBytes >> 4) & 1) << 5) |
-            (((outerInnerBytes >> 5) & 0b111) << 8) |
+        ulong address =
+            (yLsb << 4) |
+            (pipe << 6) |
+            (bank << 11) |
+            (outerInnerBytes & 0b1111UL) |
+            (((outerInnerBytes >> 4) & 1UL) << 5) |
+            (((outerInnerBytes >> 5) & 0b111UL) << 8) |
             ((outerInnerBytes >> 8) << 12);
 
-        return address;
+        return checked((long)address);
     }
 
     /// <summary>
