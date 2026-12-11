@@ -49,10 +49,38 @@ public sealed class MtlMaterialConversionService
                     else
                         warnings.Add($"Material '{current.Name}' has an invalid or negative Ns shininess value.");
                     break;
-                case "ni": current.OpticalDensity = NullableScalar(parts); if (current.OpticalDensity == null) warnings.Add("Material '" + current.Name + "' has an invalid Ni optical-density value."); break;
-                case "d": if (TryScalar(parts, out double dissolve)) current.Opacity = Math.Clamp(dissolve, 0, 1); else warnings.Add($"Material '{current.Name}' has an invalid d opacity value."); break;
-                case "tr": if (TryScalar(parts, out double transparency)) current.Opacity = 1 - Math.Clamp(transparency, 0, 1); else warnings.Add($"Material '{current.Name}' has an invalid Tr transparency value."); break;
-                case "illum": if (parts.Length > 1 && int.TryParse(parts[1], out int illum)) current.Illumination = illum; else current.Unsupported.Add("illum (invalid value)"); break;
+                case "ni":
+                    current.OpticalDensity = NullableScalar(parts);
+                    if (current.OpticalDensity == null || current.OpticalDensity <= 0)
+                    {
+                        current.OpticalDensity = null;
+                        warnings.Add($"Material '{current.Name}' has an invalid or non-positive Ni optical-density value.");
+                    }
+                    break;
+                case "d":
+                    if (TryScalar(parts, out double dissolve))
+                    {
+                        if (dissolve < 0 || dissolve > 1)
+                            warnings.Add($"Material '{current.Name}' has d opacity outside [0, 1]; the value was clamped.");
+                        current.Opacity = Math.Clamp(dissolve, 0, 1);
+                    }
+                    else warnings.Add($"Material '{current.Name}' has an invalid d opacity value.");
+                    break;
+                case "tr":
+                    if (TryScalar(parts, out double transparency))
+                    {
+                        if (transparency < 0 || transparency > 1)
+                            warnings.Add($"Material '{current.Name}' has Tr transparency outside [0, 1]; the value was clamped.");
+                        current.Opacity = 1 - Math.Clamp(transparency, 0, 1);
+                    }
+                    else warnings.Add($"Material '{current.Name}' has an invalid Tr transparency value.");
+                    break;
+                case "illum":
+                    if (parts.Length > 1 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int illum) && illum is >= 0 and <= 10)
+                        current.Illumination = illum;
+                    else
+                        warnings.Add($"Material '{current.Name}' has an invalid illum model; expected an integer from 0 to 10."); 
+                    break;
                 default:
                     if (key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || key.Equals("bump", StringComparison.OrdinalIgnoreCase) || key.Equals("norm", StringComparison.OrdinalIgnoreCase) || key.Equals("disp", StringComparison.OrdinalIgnoreCase) || key.Equals("decal", StringComparison.OrdinalIgnoreCase) || key.Equals("refl", StringComparison.OrdinalIgnoreCase))
                     {
