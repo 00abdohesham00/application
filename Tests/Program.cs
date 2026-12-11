@@ -329,7 +329,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string crossedObj = Path.Combine(project, "Models", "crossed.obj");
     File.WriteAllText(crossedObj,
-        "o Crossed\\nv 0 0 0\\nv 2 2 0\\nv 0 2 0\\nv 2 0 0\\nf 1 2 3 4\\n");
+        "o Crossed\nv 0 0 0\nv 2 2 0\nv 0 2 0\nv 2 0 0\nf 1 2 3 4\n");
     ObjPreparationResult crossedPrep = await new ObjPreparationService().PrepareAsync(
         crossedObj, project, Path.Combine(temp, "PreparedCrossed"));
     Check("OBJ self-intersecting polygon is flagged for manual inspection",
