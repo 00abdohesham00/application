@@ -152,7 +152,7 @@ public sealed class MtlMaterialConversionService
             return candidate;
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or
-            NotSupportedException or PathTooLongException or UnauthorizedAccessException)
+            NotSupportedException or UnauthorizedAccessException)
         {
             return null;
         }
