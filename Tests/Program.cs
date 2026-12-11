@@ -1947,6 +1947,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Mesh-conversion report verifier accepts restored PSMB output",
         restoredMeshReport.IsValid && restoredMeshReport.FilesVerified == 2);
 
+    string originalMeshReportJson = File.ReadAllText(meshConversionReportPath);
+    string firstReportedMeshPath = batchMeshConversion.Items[0].OutputRelativePath.Replace('\\', '/');
+    string traversalMeshReportJson = originalMeshReportJson.Replace(
+        firstReportedMeshPath,
+        "Xbox360-Preparation/IntermediateMeshes/../../../../outside.psmb",
+        StringComparison.Ordinal);
+    File.WriteAllText(meshConversionReportPath, traversalMeshReportJson);
+    PreparedPackageMeshConversionVerificationResult traversalMeshReport =
+        new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
+    Check("Mesh-conversion report verifier rejects traversal paths",
+        !traversalMeshReport.IsValid &&
+        traversalMeshReport.Issues.Any(issue => issue.Contains("Invalid or duplicate", StringComparison.Ordinal)));
+    File.WriteAllText(meshConversionReportPath, "{ malformed json");
+    PreparedPackageMeshConversionVerificationResult malformedMeshReport =
+        new PreparedPackageMeshConversionReportVerifier().Verify(sharedPackageOutput);
+    Check("Mesh-conversion report verifier reports malformed JSON without crashing",
+        !malformedMeshReport.IsValid &&
+        malformedMeshReport.Issues.Any(issue => issue.Contains("could not be read", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(meshConversionReportPath, originalMeshReportJson);
+    string missingMeshReportRoot = Path.Combine(temp, "MissingMeshReportPackage");
+    Directory.CreateDirectory(missingMeshReportRoot);
+    PreparedPackageMeshConversionVerificationResult missingMeshReport =
+        new PreparedPackageMeshConversionReportVerifier().Verify(missingMeshReportRoot);
+    Check("Mesh-conversion report verifier clearly reports a missing report",
+        !missingMeshReport.IsValid && missingMeshReport.FilesVerified == 0 &&
+        missingMeshReport.Issues.Any(issue => issue.Contains("missing", StringComparison.OrdinalIgnoreCase)));
+
     PreparedPackageDependencyGraphResult dependencyGraph =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(sharedPackageOutput);
     string dependencyGraphJson = File.ReadAllText(dependencyGraph.OutputPath);
