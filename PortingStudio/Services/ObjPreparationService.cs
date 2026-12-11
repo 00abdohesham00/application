@@ -549,17 +549,18 @@ public sealed class ObjPreparationService
         }).ToList();
 
         double epsilon = scale * scale * 1e-12;
+        double linearEpsilon = scale * 1e-12;
         for (int i = 0; i < projected.Count; i++)
         {
             var a = projected[i];
             var b = projected[(i + 1) % projected.Count];
-            if (DistanceSquared(a, b) <= epsilon) return false;
+            if (DistanceSquared(a, b) <= linearEpsilon * linearEpsilon) return false;
             for (int j = i + 1; j < projected.Count; j++)
             {
                 int nextI = (i + 1) % projected.Count;
                 int nextJ = (j + 1) % projected.Count;
                 if (i == j || nextI == j || nextJ == i) continue;
-                if (SegmentsIntersect(a, b, projected[j], projected[nextJ], epsilon))
+                if (SegmentsIntersect(a, b, projected[j], projected[nextJ], epsilon, linearEpsilon))
                     return false;
             }
         }
@@ -619,7 +620,7 @@ public sealed class ObjPreparationService
     private static bool SegmentsIntersect(
         (double X, double Y) a, (double X, double Y) b,
         (double X, double Y) c, (double X, double Y) d,
-        double epsilon)
+        double epsilon, double linearEpsilon)
     {
         static double Cross((double X, double Y) p, (double X, double Y) q, (double X, double Y) r) =>
             (q.X - p.X) * (r.Y - p.Y) - (q.Y - p.Y) * (r.X - p.X);
@@ -632,10 +633,10 @@ public sealed class ObjPreparationService
         if (((abC > epsilon && abD < -epsilon) || (abC < -epsilon && abD > epsilon)) &&
             ((cdA > epsilon && cdB < -epsilon) || (cdA < -epsilon && cdB > epsilon)))
             return true;
-        return Math.Abs(abC) <= epsilon && OnSegment(a, c, b, epsilon) ||
-               Math.Abs(abD) <= epsilon && OnSegment(a, d, b, epsilon) ||
-               Math.Abs(cdA) <= epsilon && OnSegment(c, a, d, epsilon) ||
-               Math.Abs(cdB) <= epsilon && OnSegment(c, b, d, epsilon);
+        return Math.Abs(abC) <= epsilon && OnSegment(a, c, b, linearEpsilon) ||
+               Math.Abs(abD) <= epsilon && OnSegment(a, d, b, linearEpsilon) ||
+               Math.Abs(cdA) <= epsilon && OnSegment(c, a, d, linearEpsilon) ||
+               Math.Abs(cdB) <= epsilon && OnSegment(c, b, d, linearEpsilon);
     }
 
     private static bool PointInTriangle(
