@@ -53,6 +53,15 @@ try
     Check("OBJ preview resolves quoted material-library and texture paths with spaces and map options",
         spacedMaterialMesh.Materials.TryGetValue("Spaced Material", out ObjMaterialDefinition? spacedMaterial) &&
         string.Equals(spacedMaterial?.DiffuseTexturePath, spacedTexturePath, StringComparison.OrdinalIgnoreCase));
+    string malformedMapLibrary = Path.Combine(spacedModelDirectory, "malformed-map.mtl");
+    File.WriteAllText(malformedMapLibrary,
+        "newmtl Broken Map\\nmap_Kd \\"unterminated texture name\\nnewmtl Valid After Error\\nKd 0.25 0.5 0.75\\n");
+    Dictionary<string, ObjMaterialDefinition> recoveredMaterials =
+        new ObjMaterialLoader().Load(new[] { malformedMapLibrary });
+    Check("OBJ material loader skips malformed quoted texture map and continues later materials",
+        recoveredMaterials.ContainsKey("Broken Map") &&
+        recoveredMaterials.TryGetValue("Valid After Error", out ObjMaterialDefinition? recoveredMaterial) &&
+        recoveredMaterial?.DiffuseColor == Color.FromRgb(64, 128, 191));
     File.WriteAllText(Path.Combine(project, "empty.bin"), "");
     File.WriteAllText(Path.Combine(project, "copy.txt"), "same"); Directory.CreateDirectory(Path.Combine(project, "other")); File.WriteAllText(Path.Combine(project, "other", "copy.txt"), "same");
     File.WriteAllText(Path.Combine(project, "opaque.fbx"), "synthetic unsupported model fixture");
