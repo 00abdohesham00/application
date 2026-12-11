@@ -221,6 +221,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MeshTopologyResult boundaryTopology = new MeshTopologyAnalyzer().Analyze(topologyBoundaryObj);
     Check("Topology detects boundary edges", boundaryTopology.BoundaryEdgeCount == 4);
     Check("Topology recognizes shared manifold edge", boundaryTopology.NonManifoldEdgeCount == 0);
+    Check("Topology accepts consistently wound adjacent faces",
+        !boundaryTopology.Issues.Any(i => i.Name == "Inconsistent face winding"));
+
+    string topologyWindingObj = Path.Combine(project, "Models", "topology-inconsistent-winding.obj");
+    File.WriteAllText(topologyWindingObj,
+        "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 0 -1 0\\nf 1 2 3\\nf 1 4 3\\n");
+    MeshTopologyResult windingTopology = new MeshTopologyAnalyzer().Analyze(topologyWindingObj);
+    Check("Topology detects same-direction traversal on a shared manifold edge",
+        windingTopology.Issues.Any(i =>
+            i.Name == "Inconsistent face winding" && i.Count == 1 && i.Severity == "Warning"));
 
     string topologyNonManifoldObj = Path.Combine(project, "Models", "topology-nonmanifold.obj");
     File.WriteAllText(topologyNonManifoldObj,
