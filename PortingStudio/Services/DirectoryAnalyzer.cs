@@ -236,8 +236,10 @@ public sealed class DirectoryAnalyzer
 
                         string extension = info.Extension.ToLowerInvariant();
                         string relativePath = Path.GetRelativePath(
-                            normalizedRoot,
-                            info.FullName);
+                                normalizedRoot,
+                                info.FullName)
+                            .Replace(Path.DirectorySeparatorChar, '/')
+                            .Replace(Path.AltDirectorySeparatorChar, '/');
 
                         report.Files.Add(new FileRecord(
                             RelativePath: relativePath,
