@@ -700,6 +700,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         concavePolygonTopology.DegenerateTriangleCount == 0 &&
         concavePolygonTopology.InvalidPolygonCount == 0);
 
+    string topologyTranslatedPolygonObj = Path.Combine(project, "Models", "topology-translated-polygon.obj");
+    File.WriteAllText(topologyTranslatedPolygonObj,
+        "v 1000000000000 1000000000000 1000000000000\n" +
+        "v 1000000000002 1000000000000 1000000000000\n" +
+        "v 1000000000002 1000000000002 1000000000000\n" +
+        "v 1000000000001 1000000000001 1000000000000\n" +
+        "v 1000000000000 1000000000002 1000000000000\n" +
+        "f 1 2 3 4 5\n");
+    MeshTopologyResult translatedPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyTranslatedPolygonObj);
+    Check("Topology triangulates concave polygons at large translated world coordinates",
+        translatedPolygonTopology.TriangleCount == 3 &&
+        translatedPolygonTopology.InvalidPolygonCount == 0 &&
+        translatedPolygonTopology.DegenerateTriangleCount == 0);
+
     string topologyCollinearPolygonObj = Path.Combine(project, "Models", "topology-collinear-polygon.obj");
     File.WriteAllText(topologyCollinearPolygonObj,
         "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n");
