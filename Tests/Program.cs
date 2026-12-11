@@ -72,7 +72,7 @@ try
     CompatibilityReport consoleReport = new CompatibilityAnalyzer().Analyze(consoleScan, CompatibilityProfile.BuiltIns[0]);
     Check("Compatibility analyzer validates PARAM.SFO header and bounded index tables",
         consoleReport.Assets.Any(a => a.Asset == "PARAM.SFO" && a.StructuralStatus == "Valid" &&
-            a.AssetType == "PARAM.SFO metadata"));
+            a.AssetType == "PARAM.SFO metadata" && a.Notes.Any(n => n == "TITLE: Game")));
     Check("Compatibility analyzer marks malformed SFO metadata invalid",
         consoleReport.Assets.Any(a => a.Asset == "broken.sfo" && a.StructuralStatus == "Invalid"));
     Check("Compatibility analyzer labels PS4 PKG by extension without claiming extraction",
