@@ -818,6 +818,15 @@ public sealed class CompatibilityAnalyzer
         if (duplicateEntryCount != entryCount)
             throw new InvalidDataException("PS4 PKG duplicate entry-count fields disagree.");
 
+        static bool RangeInsideFile(ulong offset, ulong size, ulong length) =>
+            offset <= length && size <= length - offset;
+
+        ulong fileLength = (ulong)stream.Length;
+        if (bodySize > 0 && !RangeInsideFile(bodyOffset, bodySize, fileLength))
+            throw new InvalidDataException("PS4 PKG body range extends beyond the file.");
+        if (contentSize > 0 && !RangeInsideFile(contentOffset, contentSize, fileLength))
+            throw new InvalidDataException("PS4 PKG content range extends beyond the file.");
+
         ulong totalEntryPayloadBytes = 0;
         uint paramSfoEntries = 0;
         uint paramSfoOffset = 0;
@@ -879,15 +888,6 @@ public sealed class CompatibilityAnalyzer
                 if (entryId == 0x0200) filenameTableEntries++;
             }
         }
-
-        static bool RangeInsideFile(ulong offset, ulong size, ulong length) =>
-            offset <= length && size <= length - offset;
-
-        ulong fileLength = (ulong)stream.Length;
-        if (bodySize > 0 && !RangeInsideFile(bodyOffset, bodySize, fileLength))
-            throw new InvalidDataException("PS4 PKG body range extends beyond the file.");
-        if (contentSize > 0 && !RangeInsideFile(contentOffset, contentSize, fileLength))
-            throw new InvalidDataException("PS4 PKG content range extends beyond the file.");
 
         uint pfsImageCount = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0x404, 4));
         ulong pfsImageOffset = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(0x410, 8));
