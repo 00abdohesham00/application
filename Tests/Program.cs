@@ -316,6 +316,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string preparedText = File.ReadAllText(prep.Output);
     Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
 
+    string concaveObj = Path.Combine(project, "Models", "concave.obj");
+    File.WriteAllText(concaveObj,
+        "o Concave\\nv 0 0 0\\nv 2 0 0\\nv 2 2 0\\nv 1 1 0\\nv 0 2 0\\nf 1 2 3 4 5\\n");
+    ObjPreparationResult concavePrep = await new ObjPreparationService().PrepareAsync(
+        concaveObj, project, Path.Combine(temp, "PreparedConcave"));
+    string concaveText = File.ReadAllText(concavePrep.Output);
+    Check("OBJ concave polygon uses ear clipping without fan fallback",
+        concavePrep.Success && concavePrep.TrianglesWritten == 3 &&
+        !concavePrep.Warnings.Any(w => w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)) &&
+        concaveText.Split('\\n').Count(line => line.StartsWith("f ", StringComparison.Ordinal)) == 3);
+
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
     PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
     Check("Prepared package builder triangulates selected OBJ", builtPackage.ModelsPrepared == 1 && builtPackage.TrianglesWritten == 2 && File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.obj")));
