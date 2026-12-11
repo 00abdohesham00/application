@@ -1419,9 +1419,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool flipTextureVValid = originalPart.Vertices.Zip(flipTextureVPart.Vertices).All(pair =>
         Math.Abs(pair.First.TextureU - pair.Second.TextureU) < 0.00001 &&
         Math.Abs(pair.First.TextureV + pair.Second.TextureV - 1.0) < 0.00001);
-    Check("Mesh export can flip the texture V axis without changing geometry or U coordinates",
+    bool flipTextureVHandednessValid =
+        originalPart.Tangents is { Count: > 0 } originalTangents &&
+        flipTextureVPart.Tangents is { Count: > 0 } flippedTangents &&
+        originalTangents.Zip(flippedTangents).All(pair =>
+            Math.Abs(pair.First.Handedness + pair.Second.Handedness) < 0.001);
+    Check("Mesh export can flip the texture V axis and correctly invert tangent handedness",
         flipTextureVValid &&
-        originalPart.Indices.SequenceEqual(flipTextureVPart.Indices));
+        originalPart.Indices.SequenceEqual(flipTextureVPart.Indices) &&
+        flipTextureVHandednessValid);
 
     string twoFlipMeshPath = Path.Combine(temp, "IndexedMesh", "flip-xy.psmb");
     new IndexedMeshBufferExporter().Export(obj, twoFlipMeshPath,
