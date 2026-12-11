@@ -2068,6 +2068,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rounds BC3 partial blocks upward",
         bc3OddDimensions.BaseLevelBytes == 64);
 
+    Xbox360ResourcePlanner.TextureEstimate bc5OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
+        5, 7, Xbox360ResourcePlanner.TextureFormat.Bc5, mipLevels: 1);
+    Check("Xbox 360 resource planner estimates BC5 two-channel partial blocks",
+        bc5OddDimensions.BaseLevelBytes == 64 &&
+        bc5OddDimensions.BytesPerBlock == 16 &&
+        bc5OddDimensions.BlockWidth == 4 &&
+        bc5OddDimensions.BlockHeight == 4);
+
     Xbox360ResourcePlanner.TextureEstimate bc1Mips = Xbox360ResourcePlanner.EstimateTexture(
         4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1);
     Check("Xbox 360 resource planner counts minimum one block per compressed mip",
