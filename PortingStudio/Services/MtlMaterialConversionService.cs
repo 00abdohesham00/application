@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PortingStudio.Services;
 
 public sealed record MaterialTextureReference(string Property, string RelativePath, bool Exists, string? ResolvedPath, string? MapOptions = null);
-public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double? OpticalDensity, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? Roughness = null, double? Metallic = null);
+public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double? OpticalDensity, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? Roughness = null, double? Metallic = null, double[]? TransmissionFilter = null, double? Sharpness = null);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings);
 
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
@@ -18,7 +18,7 @@ public sealed class MtlMaterialConversionService
     private const int MaximumMaterials = 100_000;
     private const int MaximumTextureReferences = 200_000;
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
-    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "d", "Tr", "illum", "Pr", "Pm", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Ns", "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
+    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Tf", "Ns", "Ni", "d", "Tr", "illum", "Pr", "Pm", "sharpness", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Ns", "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
     public MaterialConversionResult Convert(string mtlPath, string outputJsonPath) =>
         Convert(mtlPath, outputJsonPath, Path.GetDirectoryName(Path.GetFullPath(mtlPath))!);
@@ -70,7 +70,7 @@ public sealed class MtlMaterialConversionService
             if (!Known.Contains(key)) { current.Unsupported.Add(key); continue; }
 
             string normalizedKey = key.ToLowerInvariant();
-            if (normalizedKey is "ka" or "kd" or "ks" or "ke" or "ns" or "ni" or "d" or "tr" or "illum" or "pr" or "pm")
+            if (normalizedKey is "ka" or "kd" or "ks" or "ke" or "tf" or "ns" or "ni" or "d" or "tr" or "illum" or "pr" or "pm" or "sharpness")
             {
                 if (!current.SeenProperties.Add(normalizedKey))
                     warnings.Add($"Material '{current.Name}' declares '{key}' more than once; the last valid value is retained.");
@@ -108,6 +108,19 @@ public sealed class MtlMaterialConversionService
                         warnings.Add($"Material '{current.Name}' has an invalid Ke vector.");
                     else
                         current.Emissive = emissive;
+                    break;
+                case "tf":
+                    double[]? transmissionFilter = Vector(parts);
+                    if (transmissionFilter == null)
+                        warnings.Add($"Material '{current.Name}' has an invalid Tf transmission-filter vector.");
+                    else
+                        current.TransmissionFilter = transmissionFilter;
+                    break;
+                case "sharpness":
+                    if (TryScalar(parts, out double sharpness) && sharpness >= 0 && sharpness <= 1000)
+                        current.Sharpness = sharpness;
+                    else
+                        warnings.Add($"Material '{current.Name}' has an invalid sharpness value; expected a finite number from 0 to 1000.");
                     break;
                 case "ns":
                     if (TryScalar(parts, out double shininess) && shininess >= 0)
@@ -186,7 +199,7 @@ public sealed class MtlMaterialConversionService
                     break;
             }
         }
-        var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.OpticalDensity,m.Illumination,m.Textures,m.Unsupported,m.Roughness,m.Metallic)).ToList();
+        var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.OpticalDensity,m.Illumination,m.Textures,m.Unsupported,m.Roughness,m.Metallic,m.TransmissionFilter,m.Sharpness)).ToList();
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         if (HasReparsePointInPath(output))
             throw new IOException("Material manifest output path contains a symbolic link or reparse point.");
@@ -420,7 +433,7 @@ public sealed class MtlMaterialConversionService
         return false;
     }
 
-    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic; public int? Illumination; public HashSet<string> SeenProperties=new(StringComparer.OrdinalIgnoreCase); public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
+    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic,Sharpness; public double[]? TransmissionFilter; public int? Illumination; public HashSet<string> SeenProperties=new(StringComparer.OrdinalIgnoreCase); public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
     private static double[]? Vector(string[] p)
     {
         if (p.Length != 4 ||
