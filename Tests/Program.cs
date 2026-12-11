@@ -618,8 +618,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllText(metallicMap, "texture fixture");
     string pbrMtl = Path.Combine(project, "Models", "pbr.mtl");
     File.WriteAllText(pbrMtl,
-        "newmtl Pbr\\nPr 0.35\\nPm 0.8\\nmap_Pr roughness.ppm\\nmap_Pm metallic.ppm\\n" +
-        "newmtl PbrOutOfRange\\nPr 1.2\\nPm -0.5\\n");
+        "newmtl Pbr\nPr 0.35\nPm 0.8\nmap_Pr roughness.ppm\nmap_Pm metallic.ppm\n" +
+        "newmtl PbrOutOfRange\nPr 1.2\nPm -0.5\n");
     string pbrJson = Path.Combine(temp, "MaterialExport", "pbr.material.json");
     MaterialConversionResult pbrResult = new MtlMaterialConversionService().Convert(pbrMtl, pbrJson);
     using JsonDocument pbrDocument = JsonDocument.Parse(File.ReadAllText(pbrJson));
