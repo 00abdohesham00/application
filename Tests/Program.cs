@@ -123,6 +123,10 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(96, 8), 4);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(104, 8), 4);
     File.WriteAllBytes(Path.Combine(project, "bad-segment-range.elf"), invalidElfSegment);
+    byte[] invalidElfVirtualRange = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfVirtualRange.AsSpan(80, 8), ulong.MaxValue - 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfVirtualRange.AsSpan(104, 8), 8);
+    File.WriteAllBytes(Path.Combine(project, "bad-virtual-range.elf"), invalidElfVirtualRange);
 
     string selfPath = Path.Combine(project, "eboot.self");
     byte[] selfFixture = new byte[160];
@@ -719,6 +723,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-segment-range.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("file-backed segment extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF PT_LOAD virtual memory ranges beyond the address space",
+        consoleReport.Assets.Any(a => a.Asset == "bad-virtual-range.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("virtual memory range exceeds the ELF address space", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer statically inspects shader source while ignoring comments",
         consoleReport.Assets.Any(a => a.Asset == "legacy.hlsl" &&
             a.StructuralStatus == "Source inspected" &&
