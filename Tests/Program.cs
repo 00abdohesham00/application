@@ -57,8 +57,8 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(24, 4), 5);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(28, 4), 5);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(32, 4), 0);
-    "TITLE\\0"u8.CopyTo(sfoFixture.AsSpan(36));
-    "Game\\0"u8.CopyTo(sfoFixture.AsSpan(42));
+    "TITLE\0"u8.CopyTo(sfoFixture.AsSpan(36));
+    "Game\0"u8.CopyTo(sfoFixture.AsSpan(42));
     File.WriteAllBytes(sfoPath, sfoFixture);
     string pkgPath = Path.Combine(project, "game.pkg");
     File.WriteAllText(pkgPath, "not a real package");
