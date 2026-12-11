@@ -142,9 +142,7 @@ public sealed class ObjPreparationService
                     vertices++;
 
                     if (tokens.Length >= 4 &&
-                        Number(tokens[1]) &&
-                        Number(tokens[2]) &&
-                        Number(tokens[3]))
+                        tokens.Skip(1).All(Number))
                     {
                         validVertices.Add(vertices);
                         vertexPositions.Add((
@@ -180,7 +178,7 @@ public sealed class ObjPreparationService
                 case "vn":
                     normals++;
 
-                    if (tokens.Length >= 4 &&
+                    if (tokens.Length == 4 &&
                         Number(tokens[1]) &&
                         Number(tokens[2]) &&
                         Number(tokens[3]))
