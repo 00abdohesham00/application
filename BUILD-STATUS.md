@@ -220,3 +220,12 @@ The following implementation work has been added after the last recorded Windows
 - **G:** Package verification regression coverage now includes path traversal rejection, case-insensitive duplicate manifest paths, inconsistent aggregate byte totals, changed payloads, unexpected files, and missing files.
 - Latest Windows .NET 10 CI for commit 25bddce: **254 passed, 0 failed**. WPF application build, regression runner build, and regression execution all succeeded.
 - These checks do not establish real PS4 decryption, Xenos untile correctness, Xbox 360 shader compilation, or XEX generation.
+
+
+## Mesh output safety and compressed DDS planning — 11 December 2026
+
+- **A/G:** Mesh repair now stages the generated OBJ beside the destination and commits it using a no-overwrite rename. This avoids writing a partial final OBJ and protects an existing destination from a concurrent creation race. Regression coverage confirms an existing destination remains unchanged.
+- **B/E:** Compatibility analysis now exposes BC5 alternative mip-chain payload estimates for inspected DDS textures, alongside existing BC1 and BC3 alternatives.
+- **H/E:** The compatibility window displays BC1, BC3 and BC5 DDS-only memory scenarios separately from the RGBA scenario to avoid double-counting the same DDS assets.
+- Windows .NET 10 CI for commit 0643ac0: **255 passed, 0 failed**. WPF application build, regression runner build and regression execution all succeeded.
+- These are logical payload planning estimates only; they do not implement Xenos tiling/untile or prove Xbox 360 GPU compatibility.
