@@ -3543,7 +3543,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         0.5, 48, 1.45, new[] { 0.8, 0.9, 1.0 }, 60, 0.35, 0.8, 2,
         new[]
         {
-            new MaterialTextureReference("map_Kd", "suit_diffuse.png", true, "suit_diffuse.png"),
+            new MaterialTextureReference("map_Kd", "suit_diffuse.png", true, "suit_diffuse.png",
+                new Dictionary<string, string> { ["-s"] = "2 2 1", ["-clamp"] = "on" }),
             new MaterialTextureReference("norm", "suit_normal.png", true, "suit_normal.png"),
             new MaterialTextureReference("map_Pr", "suit_roughness.png", false, null)
         },
@@ -3582,6 +3583,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         shaderPlanResult.Plan.MaterialsPlanned == 2 &&
         shaderPlanResult.Plan.MaterialsRequiringManualReview >= 1 &&
         shaderPlanResult.Plan.Materials[0].EstimatedTextureSamplers > 0 &&
+        shaderPlanResult.Plan.Materials[0].TextureBindings[0].MapOptions?["-s"] == "2 2 1" &&
+        shaderPlanResult.Plan.Materials[0].ManualReviewItems.Any(item =>
+            item.Contains("UV/sampler translation", StringComparison.OrdinalIgnoreCase)) &&
         File.Exists(shaderPlanOutput));
 
     bool excessiveShaderMaterialSequenceRejected = false;
