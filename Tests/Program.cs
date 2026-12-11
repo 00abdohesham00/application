@@ -227,6 +227,14 @@ try
         consoleReport.Issues.Any(i => i.Asset == "game.pkg" &&
             i.Category == "Console container requires dedicated parser"));
 
+    string topologyInvalidFaceObj = Path.Combine(project, "Models", "topology-invalid-faces.obj");
+    File.WriteAllText(topologyInvalidFaceObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\nf 1 2\nf 1 2 3\n");
+    MeshTopologyResult topologyInvalidFaces = new MeshTopologyAnalyzer().Analyze(topologyInvalidFaceObj);
+    Check("Topology analysis counts malformed and out-of-range face references",
+        topologyInvalidFaces.InvalidFaceCount == 2 &&
+        topologyInvalidFaces.Issues.Any(issue => issue.Name == "Invalid face references" && issue.Count == 2));
+
     var inspector = new ObjModelInspector();
     ObjInspectionReport geometry = inspector.Inspect(obj);
     Check("OBJ parsing and negative indices", geometry.VertexCount == 4 && geometry.FaceCount == 1 && geometry.TriangleCount == 2 && geometry.InvalidFaceCount == 0);
