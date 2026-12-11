@@ -121,8 +121,14 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(48, 8), 0x1020);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(56, 8), 0x20);
     System.Text.Encoding.ASCII.GetBytes("CUSA00001").CopyTo(pkgFixture.AsSpan(64));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1000, 4), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1010, 4), 0x1020);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1014, 4), 0x20);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(0x430, 8), (ulong)pkgFixture.Length);
     File.WriteAllBytes(pkgPath, pkgFixture);
+    byte[] invalidPkgEntryFixture = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgEntryFixture.AsSpan(0x1010, 4), 0xFFFFFFF0);
+    File.WriteAllBytes(Path.Combine(project, "invalid-entry-range.pkg"), invalidPkgEntryFixture);
     string invalidPkgPath = Path.Combine(project, "invalid-table.pkg");
     byte[] invalidPkgFixture = (byte[])pkgFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgFixture.AsSpan(24, 4), 0xFFFFFFF0);
@@ -330,6 +336,11 @@ try
         consoleReport.Assets.Any(a => a.Asset == "invalid-table.pkg" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("entry table extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PS4 PKG file-table payload ranges outside the package",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-entry-range.pkg" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("file-table entry 0", StringComparison.OrdinalIgnoreCase) &&
+                n.Contains("payload range outside", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer inspects ELF class, byte order and bounded headers",
         consoleReport.Assets.Any(a => a.Asset == "game.elf" &&
             a.StructuralStatus == "Header inspected" &&
