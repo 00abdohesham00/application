@@ -7,7 +7,11 @@ public sealed record Xbox360TextureBudgetItem(
     string Name,
     long EstimatedRgbaBytes,
     IReadOnlyList<long> MipBytes,
-    bool ExceedsDimensionThreshold);
+    bool ExceedsDimensionThreshold,
+    int RecommendedWidth = 0,
+    int RecommendedHeight = 0,
+    int RecommendedMipCount = 0,
+    long EstimatedRgbaBytesAtRecommendedSize = 0);
 public sealed record Xbox360AssetBudgetReport(
     string ProfileName,
     long EstimatedMeshBufferBytes,
@@ -91,8 +95,35 @@ public sealed class Xbox360AssetBudgetEstimator
                 width = Math.Max(1, width / 2);
                 height = Math.Max(1, height / 2);
             }
+            int recommendedWidth = texture.Width;
+            int recommendedHeight = texture.Height;
+            if (exceedsDimension)
+            {
+                double scale = (double)profile.RecommendedMaxTextureDimension /
+                    Math.Max(texture.Width, texture.Height);
+                recommendedWidth = Math.Max(1, (int)Math.Floor(texture.Width * scale));
+                recommendedHeight = Math.Max(1, (int)Math.Floor(texture.Height * scale));
+            }
+
+            int recommendedMipCount = Math.Min(texture.MipCount, 1 +
+                (int)Math.Floor(Math.Log2(Math.Max(recommendedWidth, recommendedHeight))));
+            long recommendedBytes = 0;
+            int recommendedMipWidth = recommendedWidth;
+            int recommendedMipHeight = recommendedHeight;
+            for (int mip = 0; mip < recommendedMipCount; mip++)
+            {
+                recommendedBytes = checked(recommendedBytes +
+                    checked(checked((long)recommendedMipWidth * recommendedMipHeight) * 4));
+                recommendedMipWidth = Math.Max(1, recommendedMipWidth / 2);
+                recommendedMipHeight = Math.Max(1, recommendedMipHeight / 2);
+            }
+
             textureBytes = checked(textureBytes + bytes);
-            textureBreakdown.Add(new(texture.Name, bytes, mipBytes, exceedsDimension));
+            if (exceedsDimension)
+                warnings.Add($"Texture '{texture.Name}' could be downscaled to approximately {recommendedWidth}x{recommendedHeight}; the estimated RGBA8 mip payload would be {recommendedBytes:N0} bytes instead of {bytes:N0} bytes. This is a planning suggestion, not a converted texture.");
+            textureBreakdown.Add(new(
+                texture.Name, bytes, mipBytes, exceedsDimension,
+                recommendedWidth, recommendedHeight, recommendedMipCount, recommendedBytes));
         }
 
         if (textureBytes > profile.RecommendedTextureMemoryBudgetBytes)
