@@ -134,7 +134,7 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(12, 4), 64);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(16, 4), 30);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(20, 4), 1);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(24, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(24, 4), 65536);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(28, 4), 0);
     psarcFixture[56] = 4; // 40-bit uncompressed size
     psarcFixture[61] = 64; // 40-bit data offset
