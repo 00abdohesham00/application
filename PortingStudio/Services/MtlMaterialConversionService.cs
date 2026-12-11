@@ -123,13 +123,13 @@ public sealed class MtlMaterialConversionService
                         current.OpticalDensity = opticalDensity;
                     break;
                 case "d":
-                    if (TryScalar(parts, out double dissolve))
+                    if (TryOpacityScalar(parts, out double dissolve))
                     {
                         if (dissolve < 0 || dissolve > 1)
                             warnings.Add($"Material '{current.Name}' has d opacity outside [0, 1]; the value was clamped.");
                         current.Opacity = Math.Clamp(dissolve, 0, 1);
                     }
-                    else warnings.Add($"Material '{current.Name}' has an invalid d opacity value.");
+                    else warnings.Add($"Material '{current.Name}' has an invalid d opacity value; expected 'd factor' or 'd -halo factor'.");
                     break;
                 case "tr":
                     if (TryScalar(parts, out double transparency))
@@ -420,6 +420,14 @@ public sealed class MtlMaterialConversionService
             double.IsFinite(value);
     }
     private static double? NullableScalar(string[] p)=>p.Length==2&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:null;
+    private static bool TryOpacityScalar(string[] parts, out double value)
+    {
+        if (parts.Length == 3 && parts[1].Equals("-halo", StringComparison.OrdinalIgnoreCase))
+            return TryNumber(parts[2], out value);
+
+        return TryScalar(parts, out value);
+    }
+
     private static bool TryScalar(string[] p, out double value)
     {
         value = 0;
