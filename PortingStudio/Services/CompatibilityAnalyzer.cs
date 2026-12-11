@@ -357,6 +357,39 @@ public sealed class CompatibilityAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             string extension = item.Record.Extension;
 
+            if (extension.Equals(".pkg", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    IReadOnlyList<string> details = ValidatePkgHeader(item.FullPath);
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PS4 PKG package",
+                        StructuralStatus = "Header inspected",
+                        PlatformStatus = "PKG header inspected; PFS decryption, signature verification and extraction are not implemented",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = details.ToList()
+                    });
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or
+                    UnauthorizedAccessException or NotSupportedException or OverflowException or ArgumentException)
+                {
+                    report.Assets.Add(new AssetValidationResult
+                    {
+                        Asset = item.Record.RelativePath,
+                        AssetType = "PS4 PKG package",
+                        StructuralStatus = "Invalid or unsupported",
+                        PlatformStatus = "Unverified",
+                        SizeBytes = item.Record.SizeBytes,
+                        Notes = [ex.Message]
+                    });
+                    Add(report, "Warning", "PKG inspection failed", item.Record.RelativePath,
+                        ex.Message, "Check the PS4 PKG header and table bounds. Protected PFS contents are not decrypted or extracted.");
+                }
+                continue;
+            }
+
             if (IsConsoleContainerExtension(extension))
             {
                 string format = extension.ToLowerInvariant() switch
@@ -498,6 +531,76 @@ public sealed class CompatibilityAnalyzer
                     "Restore or re-export the PARAM.SFO metadata file and run the analysis again.");
             }
         }
+    }
+
+    private static IReadOnlyList<string> ValidatePkgHeader(string path)
+    {
+        const int minimumHeaderSize = 0x1000;
+        const int entrySize = 0x20;
+        const uint maximumEntries = 1_000_000;
+
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < minimumHeaderSize)
+            throw new InvalidDataException("PS4 PKG is shorter than its 0x1000-byte header.");
+
+        byte[] header = new byte[minimumHeaderSize];
+        stream.ReadExactly(header);
+        if (BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0, 4)) != 0x7F434E54)
+            throw new InvalidDataException("PS4 PKG magic is invalid; expected 7F 43 4E 54.");
+
+        uint packageType = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(4, 4));
+        uint fileCount = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(12, 4));
+        uint entryCount = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(16, 4));
+        ushort duplicateEntryCount = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(22, 2));
+        uint tableOffset = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(24, 4));
+        ulong bodyOffset = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(32, 8));
+        ulong bodySize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(40, 8));
+        ulong contentOffset = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(48, 8));
+        ulong contentSize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(56, 8));
+        string contentId = Encoding.ASCII.GetString(header, 64, 36).TrimEnd('\0', ' ');
+
+        if (entryCount > maximumEntries || fileCount > maximumEntries)
+            throw new InvalidDataException("PS4 PKG file or entry count exceeds the 1,000,000-entry inspection limit.");
+        if (duplicateEntryCount != 0 && duplicateEntryCount != entryCount)
+            throw new InvalidDataException("PS4 PKG duplicate entry-count fields disagree.");
+
+        if (entryCount > 0)
+        {
+            ulong tableEnd = checked((ulong)tableOffset + (ulong)entryCount * entrySize);
+            if (tableOffset < minimumHeaderSize || tableEnd > (ulong)stream.Length)
+                throw new InvalidDataException("PS4 PKG entry table extends beyond the file.");
+        }
+
+        static bool RangeInsideFile(ulong offset, ulong size, ulong length) =>
+            offset <= length && size <= length - offset;
+
+        ulong fileLength = (ulong)stream.Length;
+        if (bodySize > 0 && !RangeInsideFile(bodyOffset, bodySize, fileLength))
+            throw new InvalidDataException("PS4 PKG body range extends beyond the file.");
+        if (contentSize > 0 && !RangeInsideFile(contentOffset, contentSize, fileLength))
+            throw new InvalidDataException("PS4 PKG content range extends beyond the file.");
+
+        uint pfsImageCount = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(0x404, 4));
+        ulong pfsImageOffset = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(0x410, 8));
+        ulong pfsImageSize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(0x418, 8));
+        if (pfsImageCount > 0 &&
+            (pfsImageSize == 0 || !RangeInsideFile(pfsImageOffset, pfsImageSize, fileLength)))
+            throw new InvalidDataException("PS4 PKG PFS image range extends beyond the file or has an empty size.");
+
+        ulong declaredPackageSize = BinaryPrimitives.ReadUInt64BigEndian(header.AsSpan(0x430, 8));
+        if (declaredPackageSize != 0 && declaredPackageSize != fileLength)
+            throw new InvalidDataException("PS4 PKG declared package size does not match the actual file length.");
+
+        if (contentId.Any(ch => ch != '\0' && ch != ' ' && (ch < 0x21 || ch > 0x7E)))
+            throw new InvalidDataException("PS4 PKG content ID contains non-printable ASCII bytes.");
+
+        return
+        [
+            $"PS4 PKG header magic verified; package type 0x{packageType:X8}; files {fileCount}; table entries {entryCount}.",
+            $"Entry table offset: 0x{tableOffset:X}; body range: 0x{bodyOffset:X}+0x{bodySize:X}; content range: 0x{contentOffset:X}+0x{contentSize:X}.",
+            $"Content ID: {(string.IsNullOrWhiteSpace(contentId) ? "(not declared)" : contentId)}; PFS images: {pfsImageCount}.",
+            "Header, entry-table bounds and declared body/content/PFS ranges were checked; entry decryption, PFS decryption, signature verification and extraction were not performed."
+        ];
     }
 
     private static IReadOnlyList<string> ValidateSelfHeader(string path)
