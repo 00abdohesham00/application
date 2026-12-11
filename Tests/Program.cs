@@ -267,6 +267,7 @@ try
     "Game\0Test\0"u8.CopyTo(duplicateKeySfo.AsSpan(58));
     File.WriteAllBytes(duplicateKeySfoPath, duplicateKeySfo);
 
+    var converter = new TextureConversionService();
     string ddsPath = Path.Combine(project, "Textures", "valid-dxt1.dds");
     byte[] ddsFixture = new byte[136];
     "DDS "u8.CopyTo(ddsFixture);
@@ -927,7 +928,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("HTML report generation", File.Exists(html) && File.ReadAllText(html).Contains("Checks not performed"));
 
     string converted = Path.Combine(temp, "Converted");
-    var converter = new TextureConversionService();
     var invalidMipConversion = await converter.ConvertBatchAsync([invalidMipCountPath],
         Path.Combine(temp, "InvalidMipCount"), project, "PNG");
     var conflictingMipConversion = await converter.ConvertBatchAsync([conflictingMipCountPath],
