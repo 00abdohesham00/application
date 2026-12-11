@@ -2084,7 +2084,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         psmbValidationReport.Assets.Any(asset =>
             asset.Asset == "valid-v1.psmb" &&
             asset.StructuralStatus == "Valid" &&
-            asset.Notes.Any(note => note.Contains("Legacy PSMB v1", StringComparison.Ordinal)));
+            asset.Notes.Any(note => note.Contains("Legacy PSMB v1", StringComparison.Ordinal))));
     Check("Compatibility analysis reports malformed PSMB intermediates as critical",
         psmbValidationReport.Assets.Any(asset =>
             asset.Asset == "invalid.psmb" &&
