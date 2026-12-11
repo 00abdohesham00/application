@@ -58,6 +58,8 @@ public sealed class CompatibilityReport
     public int UnknownCheckCount { get; set; }
     public int ObjModelCount { get; set; }
     public int ValidObjModelCount { get; set; }
+    public int IntermediateMeshCount { get; set; }
+    public int ValidIntermediateMeshCount { get; set; }
     public int TotalVertices { get; set; }
     public int TotalFaces { get; set; }
     public int TotalTriangles { get; set; }
