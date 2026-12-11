@@ -276,6 +276,23 @@ public static class Xbox360ResourcePlanner
             "Combined planning estimate only. Texture bytes are logical payload estimates; geometry bytes may include assumed allocation alignment. Other title memory (code, audio, animation, render targets, runtime overhead, caches and platform reservations) is not inferred unless explicitly supplied. This is not a Xenos layout, runtime residency or SDK measurement.");
     }
 
+    /// <summary>
+    /// Chooses a conventional index element width from the highest referenced vertex.
+    /// This is a planning helper; it does not encode or validate a platform-specific
+    /// Xbox 360 vertex declaration or runtime index buffer.
+    /// </summary>
+    public static int RecommendIndexElementBits(int vertexCount, int maximumReferencedVertexIndex)
+    {
+        if (vertexCount is < 1 or > 20_000_000)
+            throw new ArgumentOutOfRangeException(nameof(vertexCount),
+                "Vertex count must be between 1 and 20,000,000.");
+        if (maximumReferencedVertexIndex < 0 || maximumReferencedVertexIndex >= vertexCount)
+            throw new ArgumentOutOfRangeException(nameof(maximumReferencedVertexIndex),
+                "The maximum referenced vertex index must be within the vertex array.");
+
+        return maximumReferencedVertexIndex <= ushort.MaxValue ? 16 : 32;
+    }
+
     private static void ValidateDimensions(int width, int height)
     {
         if (width is < 1 or > 16384)
