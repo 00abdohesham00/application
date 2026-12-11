@@ -82,3 +82,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - A: Added conservative rejection of degenerate OBJ polygons (zero-length edges and degenerate final ear) alongside self-intersection rejection; invalid faces are preserved as comments rather than active triangles.
 - Regression source now contains 108 assertion calls; this is not an execution result.
+
+- C: Aligned compatibility-report MTL property recognition with the PBR exporter for `Pr`, `Pm`, `map_Pr`, `map_Pm` and related supported map commands; added a regression check against false unverified-property warnings.
+- Regression source now contains 109 assertion calls; this is not an execution result.
