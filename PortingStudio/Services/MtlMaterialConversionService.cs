@@ -44,7 +44,18 @@ public sealed class MtlMaterialConversionService
             }
             if (current == null) { warnings.Add($"Property '{key}' occurs before the first newmtl declaration."); continue; }
             if (!Known.Contains(key)) { current.Unsupported.Add(key); continue; }
-            switch (key.ToLowerInvariant())
+
+            string normalizedKey = key.ToLowerInvariant();
+            if (normalizedKey is "ka" or "kd" or "ks" or "ke" or "ns" or "ni" or "d" or "tr" or "illum" or "pr" or "pm")
+            {
+                if (!current.SeenProperties.Add(normalizedKey))
+                    warnings.Add($"Material '{current.Name}' declares '{key}' more than once; the last valid value is retained.");
+                if ((normalizedKey == "d" && current.SeenProperties.Contains("tr")) ||
+                    (normalizedKey == "tr" && current.SeenProperties.Contains("d")))
+                    warnings.Add($"Material '{current.Name}' declares both d and Tr opacity values; source order determines the final opacity.");
+            }
+
+            switch (normalizedKey)
             {
                 case "ka": current.Ambient = Vector(parts); if (current.Ambient == null) warnings.Add($"Material '{current.Name}' has an invalid Ka vector."); break;
                 case "kd": current.Diffuse = Vector(parts); if (current.Diffuse == null) warnings.Add($"Material '{current.Name}' has an invalid Kd vector."); break;
@@ -83,7 +94,7 @@ public sealed class MtlMaterialConversionService
                     else warnings.Add($"Material '{current.Name}' has an invalid Tr transparency value.");
                     break;
                 case "illum":
-                    if (parts.Length > 1 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int illum) && illum is >= 0 and <= 10)
+                    if (parts.Length == 2 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int illum) && illum is >= 0 and <= 10)
                         current.Illumination = illum;
                     else
                         warnings.Add($"Material '{current.Name}' has an invalid illum model; expected an integer from 0 to 10."); 
@@ -109,12 +120,14 @@ public sealed class MtlMaterialConversionService
                 default:
                     if (key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || key.Equals("bump", StringComparison.OrdinalIgnoreCase) || key.Equals("norm", StringComparison.OrdinalIgnoreCase) || key.Equals("disp", StringComparison.OrdinalIgnoreCase) || key.Equals("decal", StringComparison.OrdinalIgnoreCase) || key.Equals("refl", StringComparison.OrdinalIgnoreCase))
                     {
-                        string texture = parts[^1].Trim('"');
+                        if (!TryParseMapReference(parts, out string texture, out string? mapOptions, out string? mapError))
+                        {
+                            warnings.Add($"Material '{current.Name}' has an invalid or unsupported '{key}' map declaration: {mapError}");
+                            break;
+                        }
+
                         string? resolved = TryResolveTexturePath(source, texture, normalizedAssetRoot);
                         bool exists = resolved != null && File.Exists(resolved);
-                        string? mapOptions = parts.Length > 2
-                            ? string.Join(" ", parts.Skip(1).Take(parts.Length - 2))
-                            : null;
                         current.Textures.Add(new(key, texture, exists, exists ? resolved : null, mapOptions));
                         if (resolved == null)
                             warnings.Add($"Material '{current.Name}' references texture '{texture}' outside the project asset root or with an invalid path; it was not resolved.");
@@ -202,6 +215,85 @@ public sealed class MtlMaterialConversionService
         return tokens.ToArray();
     }
 
+    private static bool TryParseMapReference(
+        string[] parts,
+        out string texturePath,
+        out string? mapOptions,
+        out string? error)
+    {
+        texturePath = string.Empty;
+        mapOptions = null;
+        error = null;
+        int index = 1;
+
+        while (index < parts.Length && parts[index].StartsWith("-", StringComparison.Ordinal))
+        {
+            string option = parts[index].ToLowerInvariant();
+            index++;
+
+            int fixedArguments = option switch
+            {
+                "-mm" => 2,
+                "-turb" => 3,
+                "-bm" or "-boost" or "-texres" or "-clamp" or "-blendu" or
+                "-blendv" or "-cc" or "-imfchan" or "-type" => 1,
+                "-halo" => 0,
+                "-o" or "-s" or "-t" => -1,
+                _ => -2
+            };
+
+            if (fixedArguments == -2)
+            {
+                error = $"unknown map option '{option}'";
+                return false;
+            }
+
+            if (fixedArguments == -1)
+            {
+                int consumed = 0;
+                while (index < parts.Length && consumed < 3 &&
+                       double.TryParse(parts[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double value) &&
+                       double.IsFinite(value))
+                {
+                    index++;
+                    consumed++;
+                }
+
+                if (consumed == 0)
+                {
+                    error = $"map option '{option}' requires one to three finite numeric values";
+                    return false;
+                }
+            }
+            else
+            {
+                if (parts.Length - index < fixedArguments)
+                {
+                    error = $"map option '{option}' is missing {fixedArguments} argument(s)";
+                    return false;
+                }
+
+                index += fixedArguments;
+            }
+        }
+
+        if (index >= parts.Length)
+        {
+            error = "texture filename is missing";
+            return false;
+        }
+
+        texturePath = string.Join(" ", parts.Skip(index)).Trim();
+        if (texturePath.Length == 0)
+        {
+            error = "texture filename is empty";
+            return false;
+        }
+
+        mapOptions = index > 1 ? string.Join(" ", parts.Skip(1).Take(index - 1)) : null;
+        return true;
+    }
+
     private static string? TryResolveTexturePath(string sourceMtlPath, string texturePath, string assetRoot)
     {
         if (string.IsNullOrWhiteSpace(texturePath))
@@ -237,10 +329,10 @@ public sealed class MtlMaterialConversionService
         }
     }
 
-    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic; public int? Illumination; public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
+    private sealed class MutableMaterial { public string Name=""; public double[]? Ambient,Diffuse,Specular,Emissive; public double Opacity=1,Shininess; public double? OpticalDensity,Roughness,Metallic; public int? Illumination; public HashSet<string> SeenProperties=new(StringComparer.OrdinalIgnoreCase); public List<MaterialTextureReference> Textures=new(); public List<string> Unsupported=new(); }
     private static double[]? Vector(string[] p)
     {
-        if (p.Length < 4 ||
+        if (p.Length != 4 ||
             !TryNumber(p[1], out double x) ||
             !TryNumber(p[2], out double y) ||
             !TryNumber(p[3], out double z))
@@ -253,11 +345,11 @@ public sealed class MtlMaterialConversionService
         return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
             double.IsFinite(value);
     }
-    private static double? NullableScalar(string[] p)=>p.Length>1&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:null;
+    private static double? NullableScalar(string[] p)=>p.Length==2&&double.TryParse(p[1],NumberStyles.Float,CultureInfo.InvariantCulture,out double d)&&double.IsFinite(d)?d:null;
     private static bool TryScalar(string[] p, out double value)
     {
         value = 0;
-        return p.Length > 1 &&
+        return p.Length == 2 &&
             double.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
             double.IsFinite(value);
     }
