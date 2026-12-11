@@ -230,8 +230,6 @@ public sealed class TtGamesDatHeaderInspector
         });
 
         ulong furthestEnd = 0;
-        ulong furthestStart = 0;
-        ulong furthestRangeEnd = 0;
         bool hasPreviousRange = false;
         var seenPayloadRanges = new HashSet<(ulong Start, ulong End)>();
         foreach (var range in validPayloadRanges)
