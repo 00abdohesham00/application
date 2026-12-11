@@ -1064,6 +1064,7 @@ public sealed class CompatibilityAnalyzer
         int compressedSegments = 0;
         int signedSegments = 0;
         int blockedSegments = 0;
+        var segmentRanges = new List<(ulong Start, ulong End, int Index)>();
 
         for (int index = 0; index < segmentCount; index++)
         {
@@ -1074,15 +1075,25 @@ public sealed class CompatibilityAnalyzer
             ulong offset = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(8, 8));
             ulong storedSize = BinaryPrimitives.ReadUInt64LittleEndian(segment.AsSpan(16, 8));
 
-            if (storedSize > 0 &&
-                (offset < segmentDataStart || offset > declaredFileSize ||
-                 storedSize > declaredFileSize - offset))
-                throw new InvalidDataException($"SELF segment {index} has a stored payload range outside the declared file.");
+            if (storedSize > 0)
+            {
+                if (offset < segmentDataStart || offset > declaredFileSize ||
+                    storedSize > declaredFileSize - offset)
+                    throw new InvalidDataException($"SELF segment {index} has a stored payload range outside the declared file.");
+                segmentRanges.Add((offset, offset + storedSize, index));
+            }
 
             if ((flags & 0x2) != 0) encryptedSegments++;
             if ((flags & 0x8) != 0) compressedSegments++;
             if ((flags & 0x4) != 0) signedSegments++;
             if ((flags & 0x800) != 0) blockedSegments++;
+        }
+
+        segmentRanges.Sort((left, right) => left.Start.CompareTo(right.Start));
+        for (int index = 1; index < segmentRanges.Count; index++)
+        {
+            if (segmentRanges[index].Start < segmentRanges[index - 1].End)
+                throw new InvalidDataException($"SELF segments {segmentRanges[index - 1].Index} and {segmentRanges[index].Index} have overlapping stored payload ranges.");
         }
 
         return
