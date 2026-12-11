@@ -44,6 +44,7 @@ public sealed class MeshTopologyAnalyzer
 
                 int vertexIndex = vertices.Count;
                 if (parts.Length >= 4 &&
+                    parts.Skip(1).All(value => TryFinite(value, out _)) &&
                     TryFinite(parts[1], out float x) &&
                     TryFinite(parts[2], out float y) &&
                     TryFinite(parts[3], out float z))
