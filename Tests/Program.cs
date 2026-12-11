@@ -2361,6 +2361,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         readOnlyMaterialInspection.Materials == 1 &&
         readOnlyMaterialInspection.MaterialDescriptions![0].Textures.Count == 2 &&
         readOnlyMaterialInspection.MaterialDescriptions[0].Textures.All(texture => texture.Exists));
+    string textureOptionsMtl = Path.Combine(project, "Models", "texture-map-options.mtl");
+    File.WriteAllText(textureOptionsMtl,
+        "newmtl TextureOptions\nmap_Kd -s 2 2 1 -o 0.25 0.5 0 -clamp on -imfchan r ../Textures/tiny.ppm\n");
+    MaterialConversionResult textureOptionsResult =
+        new MtlMaterialConversionService().Inspect(textureOptionsMtl, project);
+    MaterialTextureReference parsedTextureOptions =
+        textureOptionsResult.MaterialDescriptions![0].Textures.Single();
+    Check("MTL conversion preserves texture-map scale offset clamp and channel options",
+        parsedTextureOptions.Exists &&
+        parsedTextureOptions.MapOptions is not null &&
+        parsedTextureOptions.MapOptions["-s"] == "2 2 1" &&
+        parsedTextureOptions.MapOptions["-o"] == "0.25 0.5 0" &&
+        parsedTextureOptions.MapOptions["-clamp"] == "on" &&
+        parsedTextureOptions.MapOptions["-imfchan"] == "r");
+
     string malformedQuotedMaterialMtl = Path.Combine(project, "Models", "malformed-quoted-material.mtl");
     File.WriteAllText(malformedQuotedMaterialMtl,
         "newmtl BrokenQuote\nmap_Kd \"../Textures/tiny.ppm\n");
