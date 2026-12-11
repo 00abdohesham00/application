@@ -2585,6 +2585,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool sfoParentSymlinkRejected = false;
     bool pkgParentSymlinkRejected = false;
     bool materialOutputSymlinkRejected = false;
+    bool packageProjectSymlinkRejected = false;
+    bool packageOutputParentSymlinkRejected = false;
     string datParentSymlink = Path.Combine(temp, "tt-game-parent-link");
     try
     {
@@ -2623,6 +2625,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         {
             materialOutputSymlinkRejected = ex.Message.Contains("reparse point", StringComparison.OrdinalIgnoreCase);
         }
+        try
+        {
+            await new PreparedAssetPackageBuilder().BuildAsync(
+                [obj], datParentSymlink, Path.Combine(temp, "PackageFromLinkedProject"));
+        }
+        catch (InvalidDataException)
+        {
+            packageProjectSymlinkRejected = true;
+        }
+        try
+        {
+            await new PreparedAssetPackageBuilder().BuildAsync(
+                [obj], project, Path.Combine(datParentSymlink, "PackageThroughLinkedParent"));
+        }
+        catch (InvalidDataException)
+        {
+            packageOutputParentSymlinkRejected = true;
+        }
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
     {
@@ -2630,7 +2650,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     Check("DAT, SFO and PKG inspectors reject reparse-point parent directories when symlink creation is supported",
         !datParentSymlinkSupported ||
-        (datParentSymlinkRejected && sfoParentSymlinkRejected && pkgParentSymlinkRejected && materialOutputSymlinkRejected));
+        (datParentSymlinkRejected && sfoParentSymlinkRejected && pkgParentSymlinkRejected &&
+         materialOutputSymlinkRejected && packageProjectSymlinkRejected && packageOutputParentSymlinkRejected));
 
     byte[] badPayloadHdr = hdrBytes.ToArray();
     BinaryPrimitives.WriteUInt32BigEndian(badPayloadHdr.AsSpan(4 + 44, 4), 128);
