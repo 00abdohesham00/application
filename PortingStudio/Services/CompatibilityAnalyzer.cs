@@ -1317,6 +1317,36 @@ public sealed class CompatibilityAnalyzer
             if (sectionEnd > (ulong)stream.Length)
                 throw new InvalidDataException("ELF section-header table extends beyond the file.");
 
+            int minimumSectionSize = is64Bit ? 64 : 40;
+            byte[] sectionHeader = new byte[minimumSectionSize];
+            for (int index = 0; index < sectionCount; index++)
+            {
+                long sectionHeaderOffset = checked((long)sectionOffset + (long)index * sectionEntrySize);
+                stream.Position = sectionHeaderOffset;
+                stream.ReadExactly(sectionHeader);
+
+                uint sectionType = littleEndian
+                    ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(4, 4))
+                    : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(4, 4));
+                ulong sectionFileOffset = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(sectionHeader.AsSpan(24, 8)) : BinaryPrimitives.ReadUInt64BigEndian(sectionHeader.AsSpan(24, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(16, 4)) : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(16, 4)));
+                ulong sectionSize = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(sectionHeader.AsSpan(32, 8)) : BinaryPrimitives.ReadUInt64BigEndian(sectionHeader.AsSpan(32, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(20, 4)) : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(20, 4)));
+                ulong sectionAlignment = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(sectionHeader.AsSpan(48, 8)) : BinaryPrimitives.ReadUInt64BigEndian(sectionHeader.AsSpan(48, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(32, 4)) : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(32, 4)));
+
+                if (sectionAlignment > 1 && (sectionAlignment & (sectionAlignment - 1)) != 0)
+                    throw new InvalidDataException($"ELF section header {index} has a non-power-of-two sh_addralign value.");
+                // SHT_NOBITS occupies memory but has no bytes in the file.
+                if (sectionType != 8 && sectionSize > 0 &&
+                    (sectionFileOffset > (ulong)stream.Length ||
+                     sectionSize > (ulong)stream.Length - sectionFileOffset))
+                    throw new InvalidDataException($"ELF section header {index} file-backed range extends beyond the file.");
+            }
+
             if (sectionStringIndex != 0)
             {
                 long stringSectionHeader = checked((long)sectionOffset + (long)sectionStringIndex * sectionEntrySize);
