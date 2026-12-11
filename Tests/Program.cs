@@ -477,6 +477,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion warns on malformed vectors and scalar properties",
         malformedMaterial.Warnings.Count >= 3 && malformedMaterial.Materials == 1);
 
+    string rangeMtl = Path.Combine(project, "Models", "range-check.mtl");
+    File.WriteAllText(rangeMtl,
+        "newmtl RangeCheck\\nNi -1\\nd 1.5\\nTr -0.2\\nillum 99\\n");
+    string rangeJson = Path.Combine(temp, "MaterialExport", "range-check.material.json");
+    MaterialConversionResult rangeMaterial = new MtlMaterialConversionService().Convert(rangeMtl, rangeJson);
+    string rangeText = File.ReadAllText(rangeJson);
+    Check("MTL conversion clamps opacity and warns on out-of-range values",
+        rangeMaterial.Warnings.Count >= 4 && rangeText.Contains("\\"Opacity\\": 0"));
+    Check("MTL conversion omits invalid optical density and illumination model",
+        !rangeText.Contains("OpticalDensity") && !rangeText.Contains("IlluminationModel"));
+
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
     File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
