@@ -1729,6 +1729,57 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
 
 
+    Xbox360ResourcePlanner.TextureEstimate bc1Base = Xbox360ResourcePlanner.EstimateTexture(
+        4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, mipLevels: 1);
+    Check("Xbox 360 resource planner calculates BC1 4x4 block payload",
+        bc1Base.BaseLevelBytes == 8 && bc1Base.MipChainBytes == 8);
+
+    Xbox360ResourcePlanner.TextureEstimate bc3OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
+        5, 7, Xbox360ResourcePlanner.TextureFormat.Bc3, mipLevels: 1);
+    Check("Xbox 360 resource planner rounds BC3 partial blocks upward",
+        bc3OddDimensions.BaseLevelBytes == 64);
+
+    Xbox360ResourcePlanner.TextureEstimate bc1Mips = Xbox360ResourcePlanner.EstimateTexture(
+        4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1);
+    Check("Xbox 360 resource planner counts minimum one block per compressed mip",
+        bc1Mips.MipLevels == 3 && bc1Mips.MipChainBytes == 24);
+
+    Xbox360ResourcePlanner.TextureEstimate rgbaMips = Xbox360ResourcePlanner.EstimateTexture(
+        4, 4, Xbox360ResourcePlanner.TextureFormat.Rgba32);
+    Check("Xbox 360 resource planner calculates uncompressed RGBA mip chain",
+        rgbaMips.BaseLevelBytes == 64 && rgbaMips.MipChainBytes == 84);
+
+    Check("Xbox 360 resource planner applies configurable allocation alignment",
+        bc1Mips.AlignedAllocationBytes == 4096 &&
+        Xbox360ResourcePlanner.EstimateTexture(4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1,
+            mipLevels: 1, allocationAlignmentBytes: 16).AlignedAllocationBytes == 16);
+
+    Xbox360ResourcePlanner.RenderTargetEstimate hdTarget =
+        Xbox360ResourcePlanner.EstimateRenderTarget(1280, 720);
+    Xbox360ResourcePlanner.RenderTargetEstimate fullHdTarget =
+        Xbox360ResourcePlanner.EstimateRenderTarget(1920, 1080);
+    Xbox360ResourcePlanner.RenderTargetEstimate multisampledTarget =
+        Xbox360ResourcePlanner.EstimateRenderTarget(1280, 720, samples: 4);
+    Check("Xbox 360 resource planner keeps 720p logical target under nominal eDRAM budget",
+        !hdTarget.ExceedsEdramBudget && hdTarget.LogicalBytes == 7_372_800);
+    Check("Xbox 360 resource planner flags 1080p color/depth target over nominal eDRAM budget",
+        fullHdTarget.ExceedsEdramBudget && fullHdTarget.LogicalBytes == 16_588_800);
+    Check("Xbox 360 resource planner accounts for multisample footprint",
+        multisampledTarget.ExceedsEdramBudget &&
+        multisampledTarget.LogicalBytes == hdTarget.LogicalBytes * 4);
+
+    bool invalidTextureDimensionsRejected = false;
+    try { Xbox360ResourcePlanner.EstimateTexture(0, 16, Xbox360ResourcePlanner.TextureFormat.Bc1); }
+    catch (ArgumentOutOfRangeException) { invalidTextureDimensionsRejected = true; }
+    Check("Xbox 360 resource planner rejects invalid texture dimensions",
+        invalidTextureDimensionsRejected);
+
+    bool invalidMipCountRejected = false;
+    try { Xbox360ResourcePlanner.EstimateTexture(4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, mipLevels: 4); }
+    catch (ArgumentOutOfRangeException) { invalidMipCountRejected = true; }
+    Check("Xbox 360 resource planner rejects impossible mip counts",
+        invalidMipCountRejected);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
