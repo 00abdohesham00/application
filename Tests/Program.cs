@@ -813,6 +813,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
     Check("MTL conversion preserves optical density (Ni)", materialJson.Contains("OpticalDensity") && materialJson.Contains("1.45"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
+    Check("MTL conversion preserves quoted map filenames and source map options",
+        materialJson.Contains("../Textures/tiny.ppm") &&
+        materialJson.Contains("MapOptions"));
     bool materialOverwriteBlocked = false;
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
