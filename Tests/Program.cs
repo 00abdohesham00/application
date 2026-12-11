@@ -141,6 +141,9 @@ try
     psarcFixture[63] = 4; // one 16-bit stored block size
     psarcFixture[64] = 1; psarcFixture[65] = 2; psarcFixture[66] = 3; psarcFixture[67] = 4;
     File.WriteAllBytes(Path.Combine(project, "game.psarc"), psarcFixture);
+    byte[] rawBlockPsarcFixture = (byte[])psarcFixture.Clone();
+    rawBlockPsarcFixture[63] = 0; // zero marker means one raw, uncompressed block
+    File.WriteAllBytes(Path.Combine(project, "raw-block.psarc"), rawBlockPsarcFixture);
     byte[] invalidPsarcFixture = (byte[])psarcFixture.Clone();
     invalidPsarcFixture[61] = 0xFF;
     File.WriteAllBytes(Path.Combine(project, "invalid-block-range.psarc"), invalidPsarcFixture);
@@ -314,6 +317,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "game.psarc" &&
             a.StructuralStatus == "Header and table inspected" &&
             a.Notes.Any(n => n.Contains("PSARC version 0x00010004", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("summed stored block bytes: 4", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer accounts for PSARC zero-sized raw block markers",
+        consoleReport.Assets.Any(a => a.Asset == "raw-block.psarc" &&
+            a.StructuralStatus == "Header and table inspected" &&
             a.Notes.Any(n => n.Contains("summed stored block bytes: 4", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects PSARC block payload ranges outside the archive",
         consoleReport.Assets.Any(a => a.Asset == "invalid-block-range.psarc" &&
