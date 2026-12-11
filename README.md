@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 95 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 97 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. The Codex continuation environment did not contain the .NET SDK, so the current source was not compiled or executed there.
 
 ## Platform and security limitations
 
