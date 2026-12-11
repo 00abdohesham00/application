@@ -115,6 +115,8 @@ public sealed class ObjPreparationService
 
         var mtlRefs = new HashSet<string>(
             StringComparer.OrdinalIgnoreCase);
+        var usedMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var definedMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var rewritten = new StringBuilder();
 
@@ -209,6 +211,13 @@ public sealed class ObjPreparationService
                             $"Line {lineNo}: invalid normal declaration. Faces referencing it will be rejected.");
                     }
 
+                    break;
+
+                case "usemtl":
+                    if (tokens.Length < 2)
+                        warnings.Add($"Line {lineNo}: usemtl declaration has no material name.");
+                    else
+                        usedMaterials.Add(string.Join(" ", tokens.Skip(1)));
                     break;
 
                 case "mtllib":
@@ -382,7 +391,39 @@ public sealed class ObjPreparationService
                     stagedFiles.Add(targetMtl, stagedMtl);
                 }
 
+                if (new FileInfo(mtlSource).Length > 32L * 1024 * 1024)
+                {
+                    warnings.Add($"MTL dependency exceeds the 32 MB material-inspection limit: {mtlRef}");
+                    continue;
+                }
+
                 string mtlText = File.ReadAllText(mtlSource);
+                using (var mtlReader = new StringReader(mtlText))
+                {
+                    string? mtlLine;
+                    int mtlLineNumber = 0;
+                    while ((mtlLine = mtlReader.ReadLine()) != null)
+                    {
+                        mtlLineNumber++;
+                        if (mtlLine.Length > MaximumLineLength)
+                        {
+                            warnings.Add($"MTL dependency '{mtlRef}' line {mtlLineNumber} exceeds the line inspection limit.");
+                            continue;
+                        }
+
+                        try
+                        {
+                            string[] mtlTokens = Tokenize(StripComment(mtlLine).Trim());
+                            if (mtlTokens.Length >= 2 &&
+                                mtlTokens[0].Equals("newmtl", StringComparison.OrdinalIgnoreCase))
+                                definedMaterials.Add(string.Join(" ", mtlTokens.Skip(1)));
+                        }
+                        catch (InvalidDataException ex)
+                        {
+                            warnings.Add($"MTL dependency '{mtlRef}' line {mtlLineNumber} could not be parsed: {ex.Message}");
+                        }
+                    }
+                }
 
                 foreach (string textureRef in ExtractMapPaths(mtlText, warnings, mtlRef))
                 {
@@ -432,6 +473,12 @@ public sealed class ObjPreparationService
                             stagedTexture);
                     }
                 }
+            }
+
+            foreach (string usedMaterial in usedMaterials)
+            {
+                if (!definedMaterials.Contains(usedMaterial))
+                    warnings.Add($"OBJ references material '{usedMaterial}', but no copied MTL library defines that material.");
             }
 
             // Verify all destinations before committing.
