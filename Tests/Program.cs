@@ -2067,6 +2067,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         geometryBuffers.LogicalBytes == 44_000 &&
         geometryBuffers.AlignedAllocationBytes == 44_032 &&
         !geometryBuffers.ExceedsUnifiedMemoryBudget);
+    Check("Xbox 360 resource planner recommends 16-bit indices at the 65,536-vertex boundary",
+        Xbox360ResourcePlanner.RecommendIndexElementBits(65_536, 65_535) == 16);
+    Check("Xbox 360 resource planner recommends 32-bit indices when a higher vertex is referenced",
+        Xbox360ResourcePlanner.RecommendIndexElementBits(65_537, 65_536) == 32);
+    bool invalidReferencedVertexRejected = false;
+    try { Xbox360ResourcePlanner.RecommendIndexElementBits(100, 100); }
+    catch (ArgumentOutOfRangeException) { invalidReferencedVertexRejected = true; }
+    Check("Xbox 360 resource planner rejects out-of-range referenced vertex indices",
+        invalidReferencedVertexRejected);
     bool invalidGeometryIndexWidthRejected = false;
     try
     {
