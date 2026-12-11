@@ -621,9 +621,11 @@ public sealed class CompatibilityAnalyzer
 
         ulong version = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0, 8));
         ulong format = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(8, 8));
+        byte clean = header[0x19];
         byte readOnly = header[0x1A];
         ushort mode = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(0x1C, 2));
         uint blockSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(0x20, 4));
+        ulong blockCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x28, 8));
         ulong inodeCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x30, 8));
         ulong dataBlockCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x38, 8));
         ulong inodeBlockCount = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(0x40, 8));
@@ -638,16 +640,18 @@ public sealed class CompatibilityAnalyzer
             throw new InvalidDataException("PFS block size must be a power of two between 4 KiB and 32 MiB.");
         if ((mode & ~0x000F) != 0)
             throw new NotSupportedException("PFS mode contains unknown bits.");
-        if (readOnly > 1)
-            throw new InvalidDataException("PFS read-only field must be 0 or 1.");
+        if (clean > 1 || readOnly > 1)
+            throw new InvalidDataException("PFS clean and read-only fields must each be 0 or 1.");
+        if (blockCount == 0)
+            throw new InvalidDataException("PFS declared filesystem block count is zero.");
         if (inodeCount == 0 || inodeBlockCount == 0 || superRootInode >= inodeCount)
             throw new InvalidDataException("PFS inode counts or super-root inode index are inconsistent.");
 
         return
         [
-            $"PFS version {version}; block size {blockSize}; mode 0x{mode:X4}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
-            $"Inodes: {inodeCount}; inode blocks: {inodeBlockCount}; data blocks: {dataBlockCount}; super-root inode: {superRootInode}.",
-            "PFS superblock fields and basic inode-capacity bounds were inspected; filesystem traversal, per-block signatures, encryption and embedded PFSC decompression were not performed."
+            $"PFS version {version}; block size {blockSize}; mode 0x{mode:X4}; clean: {(clean == 1 ? "yes" : "no")}; read-only: {(readOnly == 1 ? "yes" : "no")}.",
+            $"Filesystem blocks: {blockCount}; inodes: {inodeCount}; inode blocks: {inodeBlockCount}; data blocks: {dataBlockCount}; super-root inode: {superRootInode}.",
+            "PFS superblock fields and basic metadata consistency were inspected; filesystem traversal, per-block signatures, encryption and embedded PFSC decompression were not performed."
         ];
     }
 
