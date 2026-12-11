@@ -330,3 +330,5 @@ All other application source files and demo assets from the supplied Advanced ar
 
 - Modified `PortingStudio/Services/Xbox360Texture3DTiling.cs` — bound 3D width/height coordinates to 2048 blocks and depth to 1024 as a conservative safety limit.
 - Modified `RESEARCH-NOTES-A-D.md` — clarify the 3D coordinate limit is a safety cap, not format-specific validation.
+
+- Modified `Tests/Program.cs` — expand the synthetic Xenos 3D volume round-trip across X/Y/Z macro-tile boundaries and use a four-slice-aligned fixture.
