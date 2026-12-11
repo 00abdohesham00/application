@@ -2540,6 +2540,7 @@ public sealed class CompatibilityAnalyzer
             0x55354342 => "BC5U",
             0x53354342 => "BC5S",
             0x30315844 => throw new NotSupportedException("DDS DX10 extended headers require a dedicated DXGI format parser."),
+            0x584F4258 => throw new NotSupportedException("Xbox-specific DDS extension detected; Xenos tile mode and swizzled payload require an Xbox 360-aware untile parser."),
             _ => throw new NotSupportedException("DDS FourCC compression is not supported by structural inspection.")
         };
         int blockBytes = format == "DXT1" ? 8 : 16;
