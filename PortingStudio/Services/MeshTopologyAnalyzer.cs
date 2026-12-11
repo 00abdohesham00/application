@@ -1,6 +1,4 @@
 ﻿using System.Globalization;
-using System.Numerics;
-
 namespace PortingStudio.Services;
 
 public sealed class MeshTopologyAnalyzer
@@ -21,7 +19,6 @@ public sealed class MeshTopologyAnalyzer
         if (!Path.GetExtension(fullPath).Equals(".obj", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Topology analysis currently supports OBJ files only.");
 
-        var vertices = new List<Vector3>();
         var vertexPositions = new List<(double X, double Y, double Z)>();
         var validVertexIndices = new HashSet<int>();
         int invalidVertexCount = 0;
@@ -45,17 +42,16 @@ public sealed class MeshTopologyAnalyzer
 
             if (parts[0] == "v")
             {
-                if (vertices.Count >= MaximumVertices)
+                if (vertexPositions.Count >= MaximumVertices)
                     throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
 
-                int vertexIndex = vertices.Count;
+                int vertexIndex = vertexPositions.Count;
                 if (parts.Length >= 4 &&
                     parts.Skip(1).All(value => TryFinite(value, out _)) &&
-                    TryFinite(parts[1], out float x) &&
-                    TryFinite(parts[2], out float y) &&
-                    TryFinite(parts[3], out float z))
+                    TryFinite(parts[1], out double x) &&
+                    TryFinite(parts[2], out double y) &&
+                    TryFinite(parts[3], out double z))
                 {
-                    vertices.Add(new Vector3(x, y, z));
                     vertexPositions.Add((x, y, z));
                     validVertexIndices.Add(vertexIndex);
                 }
@@ -63,7 +59,6 @@ public sealed class MeshTopologyAnalyzer
                 {
                     // OBJ indices count every vertex declaration, including malformed ones.
                     // Keep the slot so later positive and negative face indices stay aligned.
-                    vertices.Add(new Vector3(float.NaN, float.NaN, float.NaN));
                     vertexPositions.Add((double.NaN, double.NaN, double.NaN));
                     invalidVertexCount++;
                 }
@@ -99,8 +94,8 @@ public sealed class MeshTopologyAnalyzer
                         break;
                     }
 
-                    int index = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
-                    if (index < 0 || index >= vertices.Count ||
+                    int index = rawIndex > 0 ? rawIndex - 1 : vertexPositions.Count + rawIndex;
+                    if (index < 0 || index >= vertexPositions.Count ||
                         !validVertexIndices.Contains(index))
                     {
                         valid = false;
@@ -214,7 +209,7 @@ public sealed class MeshTopologyAnalyzer
             "Unique triangle edges whose endpoints occupy the same position.");
 
         return new MeshTopologyResult(
-            vertices.Count,
+            vertexPositions.Count,
             triangles.Count,
             boundaryEdges,
             nonManifoldEdges,
@@ -269,8 +264,10 @@ public sealed class MeshTopologyAnalyzer
 
         bool SamePosition(int first, int second)
         {
-            Vector3 difference = vertices[first] - vertices[second];
-            return difference.LengthSquared() <= 1e-20f;
+            var a = vertexPositions[first];
+            var b = vertexPositions[second];
+            double dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+            return dx * dx + dy * dy + dz * dz <= 1e-20;
         }
 
         void AddZeroLengthEdge(int first, int second)
@@ -289,9 +286,9 @@ public sealed class MeshTopologyAnalyzer
         }
     }
 
-    private static bool TryFinite(string value, out float result) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
-        float.IsFinite(result);
+    private static bool TryFinite(string value, out double result) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
+        double.IsFinite(result);
 }
 
 public sealed record MeshTopologyIssue(
