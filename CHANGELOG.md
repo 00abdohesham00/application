@@ -55,3 +55,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - MTL conversion now reports malformed Ka/Kd/Ks/Ke vectors, negative/invalid Ns shininess, and invalid d/Tr opacity values rather than silently replacing malformed values with defaults.
 - Added regression coverage for malformed MTL properties.
 - The regression runner contains 90 `Check(...)` assertion calls. This is a source count only; the suite has not been executed here.
+
+
+## A–C follow-up — 11 December 2026
+
+- A: Added projected 2D ear-clipping triangulation for planar concave OBJ polygons, preserving the original face-corner tokens (including UV/normal indices). Degenerate, self-intersecting or non-planar cases fall back to the previous fan strategy with a targeted warning.
+- Added a concave five-corner OBJ regression fixture.
+- C: Tightened MTL color-vector parsing so malformed numeric components are rejected and warned about rather than silently converted to zero. Also corrected the scalar parser implementation.
+- Regression source now contains **91 `Check(...)` assertion calls**; execution remains pending.
