@@ -165,3 +165,12 @@ Latest OBJ preview diagnostics: the WPF OBJ loader now reports the number of zer
 
 
 ELF executable inspection now checks that a non-zero entry point in standard ET_EXEC/ET_DYN files falls inside the memory range of an executable PT_LOAD segment. This is a structural consistency check only; it does not validate relocations, signatures, loader behavior or runtime compatibility.
+
+
+## Latest continuation — MTL recovery, index planning and ELF reporting
+
+- **A/C:** Corrected the malformed MTL regression fixture so it contains actual newline and quote escapes; it now exercises an unterminated texture filename followed by a valid material declaration.
+- **D:** The ELF report now prints the entry-point address and whether an executable PT_LOAD mapping was found, alongside the structural validation.
+- **E:** Added `RecommendIndexElementBits` to select a conventional 16-bit or 32-bit index width from the highest referenced vertex index. The helper rejects indices outside the vertex array and explicitly does not claim to encode a hardware-specific buffer.
+- **G:** Added boundary regressions for vertex index 65,535 (16-bit), 65,536 (32-bit), and an out-of-range index. Static regression inventory: **243 `Check(...)` call sites**, not executed pass count.
+- The Windows CI run for the preceding revision built the WPF application but failed compiling the regression runner due to over-escaped C# fixture text. That fixture has been corrected; the new revision's CI run is queued/in progress. No regression pass result is claimed yet.
