@@ -45,3 +45,13 @@ Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler 
 - Added one regression assertion covering a repairable two-triangle manifold region.
 - The custom regression source now contains **85 `Check(...)` assertions**. This is a source count only; no build or test execution is claimed.
 - Windows verification remains required: `dotnet build .\PortingStudio\PortingStudio.csproj` and `dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame`.
+
+
+## Texture conversion follow-up — 11 December 2026
+
+- `TextureConversionService` now accepts PPM, PNG, JPEG, BMP and TIFF source textures and normalizes decoded raster frames to RGB24 before output encoding.
+- Added 256 MB file, 32768-pixel dimension and 25-million-pixel count limits for raster input.
+- DDS and TGA remain explicitly unsupported; this change does not implement PS4 texture extraction, Xbox 360 swizzling or Xenos-native encoding.
+- Added two regression assertions: PNG source decoding/conversion and explicit DDS decoder boundary.
+- Regression source now contains **87 `Check(...)` assertions** (source count only; not executed).
+- Build and regression execution remain pending on Windows/.NET 10.
