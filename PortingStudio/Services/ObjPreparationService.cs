@@ -106,6 +106,7 @@ public sealed class ObjPreparationService
         int copied = 0;
         int lineNo = 0;
         int facesSeen = 0;
+        int vertexColorVertices = 0;
 
         var validVertices = new HashSet<int>();
         var vertexPositions = new List<(double X, double Y, double Z)>();
@@ -159,6 +160,8 @@ public sealed class ObjPreparationService
                     if (vertices >= MaximumDeclarations)
                         throw new InvalidDataException("OBJ exceeds the 2,000,000 vertex-declaration preparation limit.");
                     vertices++;
+                    if (tokens.Length >= 7)
+                        vertexColorVertices++;
 
                     if (tokens.Length >= 4 &&
                         tokens.Skip(1).All(Number))
@@ -309,6 +312,12 @@ public sealed class ObjPreparationService
             }
 
             rewritten.AppendLine(raw);
+        }
+
+        if (vertexColorVertices > 0)
+        {
+            warnings.Add(
+                $"Detected color data on {vertexColorVertices:N0} OBJ vertex/vertices. Vertex RGB/RGBA extensions are retained as source declarations but are not converted into target vertex-color data.");
         }
 
         // Stage every output before committing anything.
