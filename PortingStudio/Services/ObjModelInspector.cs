@@ -391,9 +391,10 @@ public sealed class ObjModelInspector
 
             if (indices.Length == 3)
             {
+                // v//vn and v/vt/vn are valid; a trailing empty normal
+                // field (v/vt/) is not a complete OBJ corner tuple.
                 return indices[0].Length > 0 &&
-                       (indices[1].Length > 0 ||
-                        indices[2].Length > 0);
+                       indices[2].Length > 0;
             }
 
             return false;
