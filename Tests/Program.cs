@@ -1524,6 +1524,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         multiFrameTiffConversion.Count == 1 && !multiFrameTiffConversion[0].Success &&
         multiFrameTiffConversion[0].Message.Contains("Multi-frame raster", StringComparison.OrdinalIgnoreCase));
 
+    string xboxDdsPath = Path.Combine(project, "Textures", "xbox-xenos.dds");
+    byte[] xboxDdsFixture = new byte[164];
+    ddsFixture.AsSpan(0, 128).CopyTo(xboxDdsFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(84, 4), 0x584F4258);
+    File.WriteAllBytes(xboxDdsPath, xboxDdsFixture);
+    var xboxDdsResult = await converter.ConvertBatchAsync([xboxDdsPath],
+        Path.Combine(temp, "XboxDds"), project, "PNG");
+    Check("Texture conversion explicitly rejects Xbox Xenos tiled DDS pending untile support",
+        xboxDdsResult.Count == 1 && !xboxDdsResult[0].Success &&
+        xboxDdsResult[0].Message.Contains("Xenos tile mode", StringComparison.OrdinalIgnoreCase));
+
     string unsupportedDds = Path.Combine(project, "unsupported.dds");
     byte[] unsupportedDdsFixture = (byte[])ddsFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(unsupportedDdsFixture.AsSpan(84, 4), 0x31585858);
