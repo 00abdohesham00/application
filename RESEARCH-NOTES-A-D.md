@@ -58,7 +58,7 @@ A separate endian helper implements the four Xenos byte-lane modes: NONE, 8-in-1
 
 ### Implemented Xenos 3D volume tiling (11 December 2026)
 
-A separate 3D address and untile implementation now follows Xenia's Tiled3D equation rather than reusing the 2D function. It models 32x16x4 macro tiles, the Z-dependent bank/pipe interleave, 3D storage height alignment, and the distinct address periods: 64x32x8 blocks for 1-byte elements and 32x32x8 for 2-byte-or-larger elements. A typed 3D descriptor composes volume untile with an explicit endian stage. The implementation is bounded to 8192x8192x1024 block coordinates and 512 MiB buffers, supports cancellation, and checks every source address against the supplied allocation.
+A separate 3D address and untile implementation now follows Xenia's Tiled3D equation rather than reusing the 2D function. It models 32x16x4 macro tiles, the Z-dependent bank/pipe interleave, 3D storage height alignment, and the distinct address periods: 64x32x8 blocks for 1-byte elements and 32x32x8 for 2-byte-or-larger elements. A typed 3D descriptor composes volume untile with an explicit endian stage. The implementation is bounded to 2048x2048x1024 block coordinates as a conservative safety cap and 512 MiB buffers, supports cancellation, and checks every source address against the supplied allocation.
 
 Regression tests cover address bijection and bounds for 1/2/4/8/16-byte blocks, a synthetic 3D volume round-trip, composed untile/endian conversion, and truncated source data. This remains one 3D subresource only: it does not parse a PS4 volume descriptor, support arrays/cubemaps, reconstruct mip chains or packed mip tails, or emit a native Xbox 360 GPU resource.
 
