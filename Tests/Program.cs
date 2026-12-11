@@ -827,6 +827,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         mapOptionsTexture.GetProperty("RelativePath").GetString() == "../Textures/albedo #1.ppm" &&
         mapOptionsTexture.GetProperty("Exists").GetBoolean() &&
         mapOptionsTexture.GetProperty("MapOptions").GetString() == "-clamp on -bm 0.2");
+    string duplicateNamesMtl = Path.Combine(project, "Models", "duplicate-names.mtl");
+    File.WriteAllText(duplicateNamesMtl,
+        "newmtl \"Shared Material\"\nKd 1 0 0\nnewmtl Shared Material\nKd 0 1 0\n");
+    MaterialConversionResult duplicateNamesResult = new MtlMaterialConversionService().Convert(
+        duplicateNamesMtl, Path.Combine(temp, "MaterialExport", "duplicate-names.material.json"));
+    Check("MTL conversion warns on duplicate material names without dropping either declaration",
+        duplicateNamesResult.Materials == 2 &&
+        duplicateNamesResult.Warnings.Any(w => w.Contains("declared more than once", StringComparison.OrdinalIgnoreCase)));
+
+    string unterminatedMtl = Path.Combine(project, "Models", "unterminated-quote.mtl");
+    File.WriteAllText(unterminatedMtl, "newmtl Broken\nmap_Kd \"textures/albedo.png\n");
+    bool unterminatedQuoteRejected = false;
+    try
+    {
+        new MtlMaterialConversionService().Convert(
+            unterminatedMtl, Path.Combine(temp, "MaterialExport", "unterminated.material.json"));
+    }
+    catch (InvalidDataException)
+    {
+        unterminatedQuoteRejected = true;
+    }
+    Check("MTL conversion rejects unterminated quoted values instead of silently truncating paths",
+        unterminatedQuoteRejected);
     bool materialOverwriteBlocked = false;
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
