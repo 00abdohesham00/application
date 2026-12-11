@@ -164,9 +164,8 @@ public sealed class ObjPreparationService
                 case "vt":
                     uvs++;
 
-                    if (tokens.Length >= 3 &&
-                        Number(tokens[1]) &&
-                        Number(tokens[2]))
+                    if (tokens.Length is >= 2 and <= 4 &&
+                        tokens.Skip(1).All(Number))
                     {
                         validUvs.Add(uvs);
                     }
@@ -735,8 +734,9 @@ public sealed class ObjPreparationService
                    Resolve(parts[1], vtCount, validVt);
         }
 
-        // v//vn or v/vt/vn
-        if (parts[1].Length == 0 && parts[2].Length == 0)
+        // v//vn or v/vt/vn; the normal component must be present
+        // when the third slash-separated field is supplied.
+        if (parts[2].Length == 0)
             return false;
 
         if (parts[1].Length > 0 &&
