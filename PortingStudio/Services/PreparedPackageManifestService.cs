@@ -13,6 +13,7 @@ public sealed class PreparedPackageManifestService
     private const int MaximumPackageFiles = 100_000;
     private const long MaximumPackageBytes = 4L * 1024 * 1024 * 1024;
     private const long MaximumManifestBytes = 64L * 1024 * 1024;
+    private const int MaximumScannedEntries = 250_000;
 
     public PreparedPackageManifest Create(string preparedRoot, string outputJson, string sourceProject, string profileName)
     {
@@ -22,10 +23,10 @@ public sealed class PreparedPackageManifestService
         if (PathsOverlap(root, source)) throw new InvalidOperationException("Prepared package folder must be separate from the original source project.");
         if (File.Exists(output)) throw new IOException("Manifest output already exists; choose a new filename.");
         if (!IsWithin(root, output)) throw new InvalidOperationException("Package manifest must be written inside the prepared package folder.");
-        if (HasReparsePoint(root)) throw new InvalidOperationException("Prepared package cannot contain symbolic links or reparse points.");
+        string[] packageFiles = EnumeratePackageFiles(root);
         var files = new List<PreparedPackageFile>();
         long totalBytes = 0;
-        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
+        foreach (string file in packageFiles)
         {
             if (string.Equals(Path.GetFullPath(file), output, StringComparison.OrdinalIgnoreCase)) continue;
             if (files.Count >= MaximumPackageFiles)
@@ -74,8 +75,7 @@ public sealed class PreparedPackageManifestService
             throw new InvalidOperationException("Package manifest must be inside the prepared package folder.");
         if (!File.Exists(manifestFile))
             throw new FileNotFoundException("Package manifest was not found.", manifestFile);
-        if (HasReparsePoint(root))
-            throw new InvalidOperationException("Prepared package cannot contain symbolic links or reparse points.");
+        string[] actualPackageFiles = EnumeratePackageFiles(root);
 
         const int maximumFiles = MaximumPackageFiles;
         const long maximumBytes = MaximumPackageBytes;
@@ -181,7 +181,7 @@ public sealed class PreparedPackageManifestService
             issues.Add("Manifest summary totals do not match the verified package contents.");
 
         var actualPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        foreach (string path in actualPackageFiles)
         {
             if (string.Equals(Path.GetFullPath(path), manifestFile, StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -210,5 +210,42 @@ public sealed class PreparedPackageManifestService
         return string.Equals(x,y,StringComparison.OrdinalIgnoreCase) || x.StartsWith(y+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || y.StartsWith(x+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
     }
     private static bool IsWithin(string root,string path){string rel=Path.GetRelativePath(root,path);return !Path.IsPathRooted(rel)&&rel!=".."&&!rel.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal);}
-    private static bool HasReparsePoint(string root){var di=new DirectoryInfo(root);if((di.Attributes&FileAttributes.ReparsePoint)!=0)return true;return Directory.EnumerateFileSystemEntries(root,"*",SearchOption.AllDirectories).Any(p=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0);}
+    private static string[] EnumeratePackageFiles(string root)
+    {
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
+        var pendingDirectories = new Stack<string>();
+        var files = new List<string>();
+        pendingDirectories.Push(root);
+        int scannedEntries = 0;
+
+        while (pendingDirectories.Count > 0)
+        {
+            string directory = pendingDirectories.Pop();
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                scannedEntries++;
+                if (scannedEntries > MaximumScannedEntries)
+                    throw new InvalidDataException(
+                        $"Prepared package scan exceeds the {MaximumScannedEntries:N0}-entry safety limit.");
+
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidOperationException(
+                        $"Prepared package cannot contain symbolic links or reparse points: {entry}");
+
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    pendingDirectories.Push(entry);
+                    continue;
+                }
+
+                files.Add(entry);
+                if (files.Count > MaximumPackageFiles)
+                    throw new InvalidDataException(
+                        $"Package exceeds the {MaximumPackageFiles:N0}-file safety limit.");
+            }
+        }
+
+        return files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
 }
