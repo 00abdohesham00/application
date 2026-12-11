@@ -2722,12 +2722,22 @@ public sealed class CompatibilityAnalyzer
                     notes.Add("Shader profiles above the Xbox 360-era shader model 3 target require redesign or a compatible lower-profile implementation: " +
                         string.Join(", ", highProfiles) + ".");
 
+                // Shader Model 4/5 resource-object types and system-value semantics
+                // are not interchangeable with the Xbox 360-era Shader Model 3
+                // sampler/semantic model. These are compatibility signals, not a
+                // substitute for compiling with the target SDK.
                 string[] unsupportedTokens =
                 [
-                    "Texture2DArray", "TextureCubeArray", "RWTexture", "RWBuffer",
-                    "StructuredBuffer", "ByteAddressBuffer", "AppendStructuredBuffer",
+                    "Texture1D", "Texture2D", "Texture3D", "TextureCube",
+                    "Texture1DArray", "Texture2DArray", "TextureCubeArray",
+                    "SamplerState", "SamplerComparisonState",
+                    "Buffer", "Buffer1D", "Buffer2D", "Buffer3D",
+                    "RWTexture", "RWBuffer", "StructuredBuffer",
+                    "ByteAddressBuffer", "AppendStructuredBuffer",
                     "ConsumeStructuredBuffer", "groupshared", "numthreads",
                     "SV_DispatchThreadID", "SV_GroupThreadID", "SV_GroupID",
+                    "SV_GroupIndex", "SV_VertexID", "SV_InstanceID",
+                    "SV_PrimitiveID", "SV_IsFrontFace", "SV_Coverage",
                     "Interlocked", "WaveActive", "WavePrefix", "HullShader",
                     "DomainShader", "tessellation"
                 ];
@@ -2737,8 +2747,9 @@ public sealed class CompatibilityAnalyzer
                     .ToList();
 
                 if (detectedFeatures.Count > 0)
-                    notes.Add("Potentially unsupported modern GPU features detected: " +
-                        string.Join(", ", detectedFeatures) + ".");
+                    notes.Add("Potentially unsupported modern GPU resource types, semantics or pipeline features detected: " +
+                        string.Join(", ", detectedFeatures) +
+                        ". Confirm each feature against the Xbox 360 Shader Model 3 toolchain and rewrite it where necessary.");
 
                 Match targetProfile = Regex.Match(
                     sanitized,
