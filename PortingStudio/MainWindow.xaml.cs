@@ -2123,6 +2123,9 @@ public partial class MainWindow : Window
                 $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
                 $"features: {shaderAnalysis.Features.Count}; unresolved findings: {shaderAnalysis.BlockingUnknowns.Count}\n" +
                 $"Material analysis: {Path.GetRelativePath(folderPicker.FolderName, shaderAnalysisPath)}\n" +
+                $"Shader translation plan: {shaderPlan.Plan.MaterialsPlanned} materials; {shaderPlan.Plan.MaterialsRequiringManualReview} need review\n" +
+                $"Mesh quality: {meshQuality.Report.DegenerateTriangles} degenerate; {meshQuality.Report.RepeatedIndexTriangles} repeated-index; {meshQuality.Report.OppositeNormalTriangles} opposite-normal triangles\n" +
+                $"Texture budget: {assetBudget.Report.TextureCount} measured; {assetBudget.Report.SkippedTextureCount} skipped; projected savings {assetBudget.Report.Budget.EstimatedPotentialTextureSavingsBytes:N0} bytes (RGBA8 estimate)\n" +
                 $"Manifest: {Path.GetFileName(manifestPath)} (all {verification.VerifiedFileCount} files verified)\n" +
                 $"Validation reports: {Path.GetRelativePath(folderPicker.FolderName, validationJsonPath)} and " +
                 $"{Path.GetRelativePath(folderPicker.FolderName, validationHtmlPath)}\n" +
