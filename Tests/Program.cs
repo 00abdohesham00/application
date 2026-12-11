@@ -67,6 +67,12 @@ try
     File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
         string invalidSfoPath = Path.Combine(project, "broken.sfo");
     File.WriteAllText(invalidSfoPath, "not SFO");
+    string invalidOffsetsSfoPath = Path.Combine(project, "bad-offsets.sfo");
+    byte[] invalidOffsetsSfo = new byte[20];
+    invalidOffsetsSfo[1] = (byte)'P'; invalidOffsetsSfo[2] = (byte)'S'; invalidOffsetsSfo[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidOffsetsSfo.AsSpan(8, 4), 20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidOffsetsSfo.AsSpan(12, 4), 20);
+    File.WriteAllBytes(invalidOffsetsSfoPath, invalidOffsetsSfo);
 
     ScanReport consoleScan = await scanner.AnalyzeAsync(project);
     Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
@@ -81,6 +87,10 @@ try
             a.AssetType == "PARAM.SFO metadata" && a.Notes.Any(n => n == "TITLE: Game")));
     Check("Compatibility analyzer marks malformed SFO metadata invalid",
         consoleReport.Assets.Any(a => a.Asset == "broken.sfo" && a.StructuralStatus == "Invalid"));
+    Check("Compatibility analyzer rejects SFO index-table offsets outside the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-offsets.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("offsets are invalid", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer labels PS4 PKG by extension without claiming extraction",
         consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
             a.StructuralStatus == "Identified by extension only" &&
