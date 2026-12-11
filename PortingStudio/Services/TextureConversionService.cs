@@ -147,7 +147,7 @@ public sealed class TextureConversionService
 
                 string sourceExtension = Path.GetExtension(fullSource).ToLowerInvariant();
                 if (sourceExtension is not (".ppm" or ".dds" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff"))
-                    throw new NotSupportedException("Supported source textures are PPM, supported BC1/BC2/BC3 DDS, PNG, BMP, JPEG and TIFF.");
+                    throw new NotSupportedException("Supported source textures are PPM, supported linear RGBA/BGRA and BC1/BC2/BC3/BC4/BC5 DDS, PNG, BMP, JPEG and TIFF.");
 
                 BitmapSource bitmap = await Task.Run(
                     () => LoadSourceBitmap(fullSource, sourceExtension, cancellationToken),
@@ -313,7 +313,15 @@ public sealed class TextureConversionService
             byte[] rgba;
             int ddsWidth;
             int ddsHeight;
-            if (dds.PixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
+            if (dds.PixelFormat.Contains("DXGI R8G8B8A8", StringComparison.OrdinalIgnoreCase) ||
+                dds.PixelFormat.Contains("DXGI B8G8R8A8", StringComparison.OrdinalIgnoreCase))
+            {
+                DdsLinearDecodedTexture decoded = new DdsLinearDecoder().DecodeTopMip(path, cancellationToken);
+                rgba = decoded.RgbaPixels;
+                ddsWidth = decoded.Width;
+                ddsHeight = decoded.Height;
+            }
+            else if (dds.PixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
             {
                 DdsDecodedTexture decoded = new DdsBc1Decoder().DecodeTopMip(path);
                 rgba = decoded.RgbaPixels;
