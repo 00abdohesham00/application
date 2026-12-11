@@ -72,7 +72,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 $"\nModels: {_report.ObjModelCount:N0} | valid: {_report.ValidObjModelCount:N0} | triangles: {_report.TotalTriangles:N0}" +
                 $"\nMesh quality: {_report.TotalDuplicatePositions:N0} duplicate positions | {_report.TotalDegenerateTriangles:N0} degenerate triangles | {_report.TotalInconsistentWindingEdges:N0} inconsistent winding edges" +
                 $"\nPPM textures: {_report.PpmTextureCount:N0} | all decoded textures RGBA base: {FormatBytes(_report.EstimatedTextureRgbaBytes)} | mip chains: {FormatBytes(_report.EstimatedTextureMipChainBytes)}" +
-                $"\nMTL libraries: {_report.MaterialLibraryCount:N0} | missing libraries: {_report.MissingMaterialLibraries:N0} | missing definitions: {_report.MissingMaterialDefinitions:N0} | missing textures: {_report.MissingMaterialTextures:N0}";
+                $"\nMTL libraries: {_report.MaterialLibraryCount:N0} | missing libraries: {_report.MissingMaterialLibraries:N0} | missing definitions: {_report.MissingMaterialDefinitions:N0} | missing textures: {_report.MissingMaterialTextures:N0}" +
+                $"\nGeometry buffer planning: {BuildGeometryBufferSummary(_report)}";
 
             AssetGrid.ItemsSource = _report.Assets;
 
@@ -201,6 +202,27 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             (asset.Notes.Count > 0
                 ? "\n" + string.Join("; ", asset.Notes)
                 : "");
+    }
+
+    private static string BuildGeometryBufferSummary(CompatibilityReport report)
+    {
+        var meshAssets = report.Assets
+            .Where(asset => asset.VertexCount.HasValue && asset.TriangleCount.HasValue)
+            .ToList();
+        long vertices = meshAssets.Sum(asset => (long)asset.VertexCount!.Value);
+        long triangles = meshAssets.Sum(asset => (long)asset.TriangleCount!.Value);
+        long indices = checked(triangles * 3);
+
+        if (vertices == 0 || vertices > 20_000_000 || indices < 1 || indices > 120_000_000)
+            return "not estimated (no meshes or aggregate exceeds planner limits)";
+
+        int indexBits = vertices <= ushort.MaxValue + 1 ? 16 : 32;
+        Xbox360ResourcePlanner.GeometryBufferEstimate estimate =
+            Xbox360ResourcePlanner.EstimateGeometryBuffers(
+                (int)vertices, vertexStrideBytes: 32, indexCount: (int)indices,
+                indexElementBits: indexBits);
+
+        return $"{vertices:N0} vertices / {indices:N0} indices at an assumed 32-byte vertex stride, {indexBits}-bit indices: {FormatBytes(estimate.AlignedAllocationBytes)} aligned logical buffer allocation. Planning estimate only; not a Xenos memory-layout or residency measurement.";
     }
 
     private static string FormatBytes(long bytes)
