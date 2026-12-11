@@ -53,6 +53,8 @@ public static class Xbox360ResourcePlanner
         ArgumentNullException.ThrowIfNull(textures);
         if (unifiedMemoryBudgetBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(unifiedMemoryBudgetBytes));
+        if (allocationAlignmentBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(allocationAlignmentBytes));
 
         var estimates = new List<TextureEstimate>();
         long logicalTotal = 0;
