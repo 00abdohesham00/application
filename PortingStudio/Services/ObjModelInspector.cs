@@ -21,6 +21,7 @@ public sealed class ObjModelInspector
     private const int MaxFaces = 2_000_000;
     private const int MaxFaceVertices = 100_000;
     private const int MaxWarnings = 10_000;
+    private const int MaxLines = 5_000_000;
 
     public ObjInspectionReport Inspect(string filePath)
     {
@@ -83,6 +84,8 @@ public sealed class ObjModelInspector
         foreach (string raw in File.ReadLines(fullPath))
         {
             lineNumber++;
+            if (lineNumber > MaxLines)
+                throw new InvalidDataException("OBJ exceeds the 5,000,000-line inspection limit.");
 
             if (raw.Length > MaxLineLength)
             {
