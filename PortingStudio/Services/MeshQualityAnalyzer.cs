@@ -15,7 +15,7 @@ public sealed class MeshQualityAnalyzer
     private const int MaximumLineLength = 1_000_000;
     private const int MaximumLines = 5_000_000;
     private const int MaximumFaces = 2_000_000;
-    private const int MaximumFaceCorners = 100_000;
+    private const int MaximumFaceCorners = 256;
     private const double DuplicatePositionTolerance = 0.000001;
     private const long MaximumDuplicatePositionComparisons = 25_000_000;
     private const double DegenerateAreaSquaredThreshold = 1e-20;
