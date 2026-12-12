@@ -1013,6 +1013,14 @@ string qualityObj = Path.Combine(project, "Models", "quality.obj");
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
     MeshQualityResult quality = new MeshQualityAnalyzer().Analyze(qualityObj);
     Check("Mesh quality detects duplicate positions", quality.DuplicatePositionCount == 1 && quality.UniquePositionCount == 3);
+
+    string repeatedPositionsObj = Path.Combine(project, "Models", "quality-repeated-positions.obj");
+    File.WriteAllLines(repeatedPositionsObj, Enumerable.Repeat("v 1 2 3", 15_000));
+    MeshQualityResult repeatedPositionsQuality =
+        new MeshQualityAnalyzer().Analyze(repeatedPositionsObj);
+    Check("Mesh quality handles large repeated-position clusters without quadratic rescanning",
+        repeatedPositionsQuality.DuplicatePositionCount == 14_999 &&
+        repeatedPositionsQuality.UniquePositionCount == 1);
     Check("Mesh quality detects degenerate triangles", quality.DegenerateTriangleCount == 1 && quality.TriangleCount == 2);
 
     string largeCoordinateQualityObj = Path.Combine(project, "Models", "quality-large-coordinates.obj");
