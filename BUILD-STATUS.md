@@ -7,23 +7,31 @@
 - **Latest code commit:** `acc2f1cac049bf65fd4a04940445470afe9ea46b`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - `main` remains untouched; PR #1 remains open and in draft.
-- **Latest completed Windows .NET 10 CI:** [run #1060](https://github.com/00abdohesham00/application/actions/runs/49015923907) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **294 passed, 0 failed**. The job's post-run cleanup was still finishing when this status was recorded.
+- **Latest completed Windows .NET 10 CI:** [run #1125](https://github.com/00abdohesham00/application/actions/runs/49018741760) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **299 passed, 0 failed**. Run #1126 for the same commit was still in progress when this status was refreshed; #1125 is the completed verification result.
 
 ## Estimated implementation progress
 
 | Section | Area | Progress |
 |---|---|---:|
 | A | Models and geometry | **94%** |
-| B | Textures | **91%** |
+| B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **94%** |
-| E | Xbox 360 adaptation | **61%** |
-| F | Build and output | **39%** |
-| G | Testing | **94%** |
-| H | UI and integration | **89%** |
-|  | **Overall application development** | **86%** |
+| E | Xbox 360 adaptation | **63%** |
+| F | Build and output | **42%** |
+| G | Testing | **95%** |
+| H | UI and integration | **90%** |
+|  | **Overall application development** | **88%** |
 
 These are engineering estimates of the application, not test-pass percentages or a claim that a commercial PS4 game can already be ported end to end. The major remaining gaps are real PS4 decryption/content extraction, Xenos-specific texture tiling and untile, Xbox 360 shader compilation/toolchain integration, executable/XEX generation, and hardware/runtime validation.
+
+## Latest verified continuation — 12 December 2026
+
+- **Verified branch head:** `78810f41d7f05c02cbb9342381f374fc3a020da9`.
+- **B/E:** DDS alternative BC1/BC2/BC3/BC5 estimates now respect the source DDS mip count. Raster, PPM and TGA analysis expose BC5 planning estimates alongside the other block-compressed alternatives.
+- **B/G:** HTML and JSON compatibility reports include aggregate block-compressed planning totals; regression coverage checks those exports, source-mip handling and raster/TGA estimates.
+- **Verification:** Windows .NET 10 CI run #1125 built both projects with 0 warnings and 0 errors and reported **299 passed / 0 failed**. A duplicate run #1126 for the same commit was still in progress at the time of this update.
+- These estimates remain logical format comparisons. Xenos tiling/swizzling, pitch, alignment, runtime residency and hardware allocation remain unimplemented/unverified.
 
 ## Latest verified work
 
