@@ -574,6 +574,10 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10CubeFixture.AsSpan(136, 4), 4);
     File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-cube.dds"), dx10CubeFixture);
 
+    byte[] dx10ReservedMiscFlagFixture = (byte[])dx10Bc1Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10ReservedMiscFlagFixture.AsSpan(136, 4), 1);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-reserved-misc-flag.dds"), dx10ReservedMiscFlagFixture);
+
     File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-truncated.dds"), dx10Bc1Fixture[..140]);
     var dxt1Conversion = await converter.ConvertBatchAsync([ddsPath],
         Path.Combine(temp, "DdsDxt1Decoded"), project, "PNG");
@@ -720,6 +724,14 @@ try
     Check("Texture conversion decodes DX10 BC1 using the extended-header payload offset",
         dx10Bc1Conversion.Count == 1 && dx10Bc1Conversion[0].Success &&
         File.Exists(dx10Bc1Conversion[0].Output));
+
+    var dx10ReservedMiscFlagConversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-reserved-misc-flag.dds")],
+        Path.Combine(temp, "DdsDx10ReservedMiscFlag"), project, "PNG");
+    Check("Texture conversion rejects reserved DX10 miscFlag bits",
+        dx10ReservedMiscFlagConversion.Count == 1 &&
+        !dx10ReservedMiscFlagConversion[0].Success &&
+        dx10ReservedMiscFlagConversion[0].Message.Contains("reserved", StringComparison.OrdinalIgnoreCase));
 
     var dx10Bc2Conversion = await converter.ConvertBatchAsync(
         [Path.Combine(project, "Textures", "dx10-bc2.dds")],
