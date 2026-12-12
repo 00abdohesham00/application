@@ -532,6 +532,15 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc1Fixture.AsSpan(140, 4), 1);
     File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc1.dds"), dx10Bc1Fixture);
 
+    byte[] dx10Bc2Fixture = new byte[164];
+    dx10Bc1Fixture.AsSpan(0, 148).CopyTo(dx10Bc2Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc2Fixture.AsSpan(128, 4), 74);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc2.dds"), dx10Bc2Fixture);
+
+    byte[] dx10Bc3Fixture = (byte[])dx10Bc2Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc3Fixture.AsSpan(128, 4), 77);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc3.dds"), dx10Bc3Fixture);
+
     byte[] dx10Bc5Fixture = new byte[164];
     dx10Bc1Fixture.AsSpan(0, 148).CopyTo(dx10Bc5Fixture);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc5Fixture.AsSpan(128, 4), 83);
@@ -705,6 +714,20 @@ try
         dx10Bc1Conversion.Count == 1 && dx10Bc1Conversion[0].Success &&
         File.Exists(dx10Bc1Conversion[0].Output));
 
+    var dx10Bc2Conversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-bc2.dds")],
+        Path.Combine(temp, "DdsDx10Bc2Decoded"), project, "PNG");
+    Check("Texture conversion decodes DX10 BC2 explicit-alpha blocks",
+        dx10Bc2Conversion.Count == 1 && dx10Bc2Conversion[0].Success &&
+        File.Exists(dx10Bc2Conversion[0].Output));
+
+    var dx10Bc3Conversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-bc3.dds")],
+        Path.Combine(temp, "DdsDx10Bc3Decoded"), project, "PNG");
+    Check("Texture conversion decodes DX10 BC3 interpolated-alpha blocks",
+        dx10Bc3Conversion.Count == 1 && dx10Bc3Conversion[0].Success &&
+        File.Exists(dx10Bc3Conversion[0].Output));
+
     var dx10Bc5Conversion = await converter.ConvertBatchAsync(
         [Path.Combine(project, "Textures", "dx10-bc5.dds")],
         Path.Combine(temp, "DdsDx10Bc5Decoded"), project, "PNG");
@@ -728,6 +751,19 @@ try
     Check("Texture conversion decodes DX10 BC4 unsigned single-channel blocks",
         dx10Bc4Conversion.Count == 1 && dx10Bc4Conversion[0].Success &&
         File.Exists(dx10Bc4Conversion[0].Output));
+
+    byte[] dx10Bc4Pixel = new byte[64];
+    if (dx10Bc4Conversion[0].Success)
+    {
+        using var dx10Bc4Stream = File.OpenRead(dx10Bc4Conversion[0].Output);
+        BitmapDecoder dx10Bc4Decoder = BitmapDecoder.Create(dx10Bc4Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dx10Bc4Frame = new FormatConvertedBitmap(dx10Bc4Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dx10Bc4Frame.CopyPixels(dx10Bc4Pixel, 16, 0);
+    }
+    Check("DX10 BC4 preview expands its single channel to opaque grayscale",
+        dx10Bc4Conversion[0].Success && dx10Bc4Pixel[0] == 255 &&
+        dx10Bc4Pixel[1] == 255 && dx10Bc4Pixel[2] == 255 && dx10Bc4Pixel[3] == 255);
 
     var dx10Bc4SignedConversion = await converter.ConvertBatchAsync(
         [Path.Combine(project, "Textures", "dx10-bc4-signed.dds")],

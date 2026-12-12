@@ -526,4 +526,5 @@ The following implementation work has been added after the last recorded Windows
 - **B:** Extended the DX10 decoder to BC4 UNORM and SNORM. The single decoded channel is emitted as opaque grayscale for preview/export; signed endpoint normalization uses the existing BC4 channel decoder.
 - **G:** Added unsigned and signed DX10 BC4 conversion fixtures and regression checks.
 - BC6H/BC7 and non-block DXGI formats remain unsupported for pixel conversion; arrays/cubemaps/volumes and Xbox-specific tiled/swizzled payloads remain unsupported.
-- Windows .NET 10 CI run #1239 on commit `832e74e` verified DX10 BC1/BC5 decoding: **368 passed / 0 failed**; both builds had **0 warnings and 0 errors**. BC4 additions await CI.
+- Windows .NET 10 CI run #1239 on commit `832e74e` verified DX10 BC1/BC5 decoding: **368 passed / 0 failed**; both builds had **0 warnings and 0 errors**.
+- Windows .NET 10 CI run #1241 on commit `5bb3f83` verified DX10 BC4 unsigned/signed decoding: **370 passed / 0 failed**; both builds had **0 warnings and 0 errors**. Additional BC2/BC3 decode and BC4 grayscale-pixel assertions are being added.
