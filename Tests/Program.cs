@@ -169,6 +169,23 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(96, 8), 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(112, 8), 3);
     File.WriteAllBytes(Path.Combine(project, "bad-section-alignment.elf"), invalidElfSectionAlignment);
+
+    byte[] elfWithSectionNames = new byte[195];
+    elfFixture.CopyTo(elfWithSectionNames, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSectionNames.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfWithSectionNames.AsSpan(58, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfWithSectionNames.AsSpan(60, 2), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfWithSectionNames.AsSpan(62, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfWithSectionNames.AsSpan(128, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfWithSectionNames.AsSpan(132, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSectionNames.AsSpan(152, 8), 192);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSectionNames.AsSpan(160, 8), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSectionNames.AsSpan(176, 8), 1);
+    elfWithSectionNames[193] = (byte)'x';
+    File.WriteAllBytes(Path.Combine(project, "elf-with-section-names.elf"), elfWithSectionNames);
+    byte[] invalidElfSectionNameOffset = (byte[])elfWithSectionNames.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionNameOffset.AsSpan(128, 4), 3);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-name-offset.elf"), invalidElfSectionNameOffset);
     string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
     byte[] invalidElfFixture = (byte[])elfFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
@@ -921,6 +938,12 @@ try
         consoleReport.Assets.Any(a => a.Asset == "invalid-entrypoint.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("entry point is not contained in an executable PT_LOAD", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer validates ELF section-name offsets against the string table",
+        consoleReport.Assets.Any(a => a.Asset == "elf-with-section-names.elf" &&
+            a.StructuralStatus == "Header inspected") &&
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-name-offset.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("name offset is outside the section-name string table", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects ELF section-name indices outside the section table",
         consoleReport.Assets.Any(a => a.Asset == "bad-section-index.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
