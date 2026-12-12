@@ -34,6 +34,9 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | No unnecessary NuGet dependencies | Implemented | No new package references added. |
 | Backups | Partial | Work performed on a separate extracted copy; no in-place original files changed. No per-file backup snapshots created inside the package. |
 
+| Xenos mip source-size planning | Extended / verified | Public 2D/3D minimum addressed-source-size helpers; per-level and aggregate address-work limits; exact-length and truncated-payload regressions. Does not infer packed mip tails or container metadata. |
+| Typed Xbox 360 memory estimate validation | Extended / verified | Rejects negative or inconsistent texture/volume totals and geometry allocations smaller than logical payloads before aggregation. |
+
 ## Tests and verification
 
 | Requirement | Status | Notes |
@@ -76,4 +79,4 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | DX10 BC4 mip-aware report estimates | Verified | DDS-declared mip counts are used consistently for BC4 alongside BC1/BC2/BC3/BC5; one- and two-mip fixtures cover the distinction. |
 | Compatibility issue CSV export | Implemented / verified | Dashboard exports quoted issue rows; tests cover commas, multiline text and formula-leading cell neutralization. |
 | Engine-window compressed-memory alternatives | Extended / verified | BC4 appears beside BC1/BC2/BC3/BC5 in the engine's alternative DDS scenarios; values remain logical estimates only. |
-| Windows .NET 10 CI | Verified for prior revision; latest increment pending | Run #1268: **389 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**, including four semantic-report exporter checks. |
+| Windows .NET 10 CI | Verified | Run #1280: **401 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Includes Xenos mip payload/work-limit tests, typed resource-planner validation and mesh duplicate-face analysis. |
