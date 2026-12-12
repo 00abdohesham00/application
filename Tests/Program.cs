@@ -3777,6 +3777,58 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rejects combined-memory arithmetic overflow",
         combinedMemoryOverflowRejected);
 
+    string semanticReportRoot = Path.Combine(temp, "SemanticReportFixture");
+    Directory.CreateDirectory(semanticReportRoot);
+    var semanticReportResult = new PreparedPackageSemanticValidationResult(
+        ObjFilesChecked: 2,
+        MaterialLibrariesChecked: 1,
+        ReferencesChecked: 4,
+        Issues: Array.Empty<string>());
+    string semanticReportPath = new PreparedPackageSemanticValidationReportExporter().Write(
+        semanticReportRoot, semanticReportResult);
+    string semanticReportJson = File.ReadAllText(semanticReportPath);
+    using (JsonDocument semanticReportDocument = JsonDocument.Parse(semanticReportJson))
+    {
+        JsonElement semanticReport = semanticReportDocument.RootElement;
+        Check("Prepared-package semantic report exports stable schema and validation counts",
+            semanticReport.GetProperty("schemaVersion").GetInt32() == 1 &&
+            semanticReport.GetProperty("isValid").GetBoolean() &&
+            semanticReport.GetProperty("objFilesChecked").GetInt32() == 2 &&
+            semanticReport.GetProperty("materialLibrariesChecked").GetInt32() == 1 &&
+            semanticReport.GetProperty("referencesChecked").GetInt32() == 4 &&
+            semanticReport.GetProperty("issues").GetArrayLength() == 0);
+        Check("Prepared-package semantic report omits absolute filesystem paths",
+            !semanticReportJson.Contains(Path.GetFullPath(semanticReportRoot), StringComparison.OrdinalIgnoreCase));
+    }
+
+    bool semanticReportOverwriteRejected = false;
+    try
+    {
+        new PreparedPackageSemanticValidationReportExporter().Write(
+            semanticReportRoot, semanticReportResult);
+    }
+    catch (IOException) { semanticReportOverwriteRejected = true; }
+    Check("Prepared-package semantic report refuses to overwrite an existing report",
+        semanticReportOverwriteRejected);
+
+    string cancelledSemanticReportRoot = Path.Combine(temp, "CancelledSemanticReportFixture");
+    Directory.CreateDirectory(cancelledSemanticReportRoot);
+    using (var cancelledSemanticReport = new CancellationTokenSource())
+    {
+        cancelledSemanticReport.Cancel();
+        bool semanticReportCancellationHonored = false;
+        try
+        {
+            new PreparedPackageSemanticValidationReportExporter().Write(
+                cancelledSemanticReportRoot, semanticReportResult, cancelledSemanticReport.Token);
+        }
+        catch (OperationCanceledException) { semanticReportCancellationHonored = true; }
+        Check("Prepared-package semantic report honors cancellation before writing",
+            semanticReportCancellationHonored &&
+            !File.Exists(Path.Combine(cancelledSemanticReportRoot,
+                PreparedPackageSemanticValidationReportExporter.ReportFileName)));
+    }
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
