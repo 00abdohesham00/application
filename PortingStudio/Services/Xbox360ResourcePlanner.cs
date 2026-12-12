@@ -460,6 +460,31 @@ public static class Xbox360ResourcePlanner
         long otherReservedBytes = 0,
         long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes)
     {
+        if (textures is not null &&
+            (textures.TotalLogicalBytes < 0 ||
+             textures.TotalAlignedBytes < textures.TotalLogicalBytes ||
+             textures.UnifiedMemoryBudgetBytes <= 0 ||
+             !double.IsFinite(textures.BudgetUtilizationPercent) ||
+             textures.BudgetUtilizationPercent < 0))
+            throw new ArgumentException("The supplied 2D texture-set estimate contains inconsistent or negative totals.", nameof(textures));
+
+        if (volumeTextures is not null &&
+            (volumeTextures.TotalLogicalBytes < 0 ||
+             volumeTextures.TotalAlignedBytes < volumeTextures.TotalLogicalBytes ||
+             volumeTextures.UnifiedMemoryBudgetBytes <= 0 ||
+             !double.IsFinite(volumeTextures.BudgetUtilizationPercent) ||
+             volumeTextures.BudgetUtilizationPercent < 0))
+            throw new ArgumentException("The supplied 3D texture-set estimate contains inconsistent or negative totals.", nameof(volumeTextures));
+
+        if (geometry is not null &&
+            (geometry.VertexCount < 1 || geometry.VertexStrideBytes < 1 ||
+             geometry.IndexCount < 1 || geometry.IndexElementBits is not (16 or 32) ||
+             geometry.VertexBufferBytes < 0 || geometry.IndexBufferBytes < 0 ||
+             geometry.LogicalBytes < 0 ||
+             geometry.AlignedAllocationBytes < geometry.LogicalBytes ||
+             geometry.UnifiedMemoryBudgetBytes <= 0))
+            throw new ArgumentException("The supplied geometry estimate contains inconsistent or negative values.", nameof(geometry));
+
         long textureBytes = checked(
             (textures?.TotalLogicalBytes ?? 0) +
             (volumeTextures?.TotalLogicalBytes ?? 0));
