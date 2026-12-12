@@ -39,8 +39,8 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Requirement | Status | Notes |
 |---|---|---|
 | Existing custom regression runner | Present / verified | Latest Windows .NET 10 run #1259: **385 passed / 0 failed**. |
-| New mesh repair regression coverage | Added, not executed | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
-| MTL manifest regression coverage | Added, not executed | Material export, texture path and overwrite guard. |
+| New mesh repair regression coverage | Verified in CI | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
+| MTL manifest regression coverage | Verified in CI | Material export, texture path and overwrite guard. |
 | Package manifest regression coverage | Verified | SHA-256 inventory, explicit non-executable status, overwrite guard, tampering, missing/unexpected files and unsafe paths. |
 | Package semantic dependency regression coverage | Verified / extended | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation; four semantic-report exporter checks are verified in CI.
 | Build | Verified in Windows CI | Both WPF and regression projects built in Release on .NET 10.
