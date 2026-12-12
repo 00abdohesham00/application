@@ -467,3 +467,12 @@ The following implementation work has been added after the last recorded Windows
 - Current branch includes the concave OBJ preview implementation and regression from commit `b0f0b939ccab9f3a2bd5b372b857229e6da76862`.
 - GitHub cancelled the overlapping push/pull-request workflow attempts before restore/build/test began. This is **not** a code failure and is **not** a successful verification.
 - No further source changes are being queued in this verification batch; the next completed Windows .NET 10 run should be used to confirm the OBJ preview fix and regression.
+
+
+## Independent Xenos 3D mip-set untile — 12 December 2026
+
+- **E:** Added Xbox360TextureMip3D descriptors and Untile3DMips for independently stored 3D mip payloads. Each level supplies its own visible dimensions, depth, padded storage height, pitch, byte order and exact source slice.
+- Aggregate output is checked before allocation, with the existing per-level output cap, 1–32 level bound and cancellation support.
+- Added regression coverage for matching each batch result to individual 3D untile calls, aggregate-budget rejection, empty descriptors and cancellation.
+- The method deliberately does not guess packed mip-tail offsets, array/cubemap strides or proprietary container metadata. It requires verified per-level layout data.
+- Latest verified Windows .NET 10 CI before this addition: run #1224 on commit 1070255, 338 passed / 0 failed; WPF and regression-runner builds succeeded with 0 warnings and 0 errors. The 3D mip-set addition awaits its own CI run.

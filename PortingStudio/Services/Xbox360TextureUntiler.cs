@@ -25,8 +25,77 @@ public sealed record Xbox360TextureMip2D(
     int BytesPerBlock,
     Xbox360TextureEndianMode EndianMode = Xbox360TextureEndianMode.None);
 
+/// <summary>
+/// One independently stored 3D Xenos texture mip. Storage dimensions and
+/// pitch are supplied from verified metadata; packed mip-tail offsets are not inferred.
+/// </summary>
+public sealed record Xbox360TextureMip3D(
+    ReadOnlyMemory<byte> TiledData,
+    int WidthBlocks,
+    int HeightBlocks,
+    int DepthBlocks,
+    int PitchBlocks,
+    int StorageHeightBlocks,
+    int BytesPerBlock,
+    Xbox360TextureEndianMode EndianMode = Xbox360TextureEndianMode.None);
+
 public static class Xbox360TextureUntiler
 {
+    /// <summary>
+    /// Untiles independently stored 3D mip payloads. Each level supplies its
+    /// own exact slice, visible dimensions, padded storage dimensions and pitch.
+    /// Packed mip-tail offsets and container metadata are intentionally not inferred.
+    /// Aggregate output is bounded before any level is allocated.
+    /// </summary>
+    public static IReadOnlyList<byte[]> Untile3DMips(
+        IReadOnlyList<Xbox360TextureMip3D> mips,
+        long maximumTotalOutputBytes = 512L * 1024 * 1024,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mips);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (mips.Count is < 1 or > 32)
+            throw new ArgumentOutOfRangeException(nameof(mips),
+                "A 3D mip set must contain between 1 and 32 independently described levels.");
+        if (maximumTotalOutputBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
+
+        long totalOutputBytes = 0;
+        foreach (Xbox360TextureMip3D mip in mips)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ArgumentNullException.ThrowIfNull(mip);
+            ValidateVolumeDimensions(mip.WidthBlocks, mip.HeightBlocks, mip.DepthBlocks,
+                mip.PitchBlocks, mip.StorageHeightBlocks, mip.BytesPerBlock);
+            int endianUnitSize = GetEndianUnitSize(mip.EndianMode);
+            if (mip.BytesPerBlock % endianUnitSize != 0)
+                throw new InvalidDataException(
+                    $"The {mip.BytesPerBlock}-byte block size is incompatible with {mip.EndianMode}.");
+            long outputBytes = checked((long)mip.WidthBlocks * mip.HeightBlocks *
+                mip.DepthBlocks * mip.BytesPerBlock);
+            if (outputBytes > MaximumOutputBytes)
+                throw new InvalidDataException(
+                    $"A 3D mip exceeds the per-level output limit of {MaximumOutputBytes:N0} bytes.");
+            totalOutputBytes = checked(totalOutputBytes + outputBytes);
+            if (totalOutputBytes > maximumTotalOutputBytes)
+                throw new InvalidDataException(
+                    $"3D mip set output exceeds the configured aggregate limit of {maximumTotalOutputBytes:N0} bytes.");
+        }
+
+        var results = new List<byte[]>(mips.Count);
+        foreach (Xbox360TextureMip3D mip in mips)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            results.Add(Untile3D(mip.TiledData.Span, mip.WidthBlocks,
+                mip.HeightBlocks, mip.DepthBlocks, mip.PitchBlocks,
+                mip.StorageHeightBlocks, mip.BytesPerBlock, mip.EndianMode,
+                cancellationToken));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return results;
+    }
+
     /// <summary>
     /// Untiles a sequence of independently stored 2D mip payloads. The caller
     /// supplies each mip's exact source slice and layout; this method does not

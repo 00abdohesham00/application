@@ -2880,6 +2880,36 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             syntheticXenos3D, 32, 16, 4, 32, 32, 8)
             .SequenceEqual(expectedXenos3D));
 
+    var independentVolumeMips = new[]
+    {
+        new Xbox360TextureMip3D(syntheticXenos3D, 32, 16, 4, 32, 32, 8),
+        new Xbox360TextureMip3D(syntheticXenos3D, 16, 8, 2, 32, 32, 8)
+    };
+    IReadOnlyList<byte[]> untiledVolumeMipSet =
+        Xbox360TextureUntiler.Untile3DMips(independentVolumeMips);
+    Check("Xenos independently stored 3D mip set matches individual level untile",
+        untiledVolumeMipSet.Count == 2 &&
+        untiledVolumeMipSet[0].SequenceEqual(
+            Xbox360TextureUntiler.Untile3D(syntheticXenos3D, 32, 16, 4, 32, 32, 8)) &&
+        untiledVolumeMipSet[1].SequenceEqual(
+            Xbox360TextureUntiler.Untile3D(syntheticXenos3D, 16, 8, 2, 32, 32, 8)));
+    bool volumeMipBudgetRejected = false;
+    try { Xbox360TextureUntiler.Untile3DMips(independentVolumeMips, maximumTotalOutputBytes: 100); }
+    catch (InvalidDataException) { volumeMipBudgetRejected = true; }
+    Check("Xenos 3D mip set enforces aggregate output budget", volumeMipBudgetRejected);
+    bool emptyVolumeMipSetRejected = false;
+    try { Xbox360TextureUntiler.Untile3DMips(Array.Empty<Xbox360TextureMip3D>()); }
+    catch (ArgumentOutOfRangeException) { emptyVolumeMipSetRejected = true; }
+    Check("Xenos 3D mip set rejects empty descriptors", emptyVolumeMipSetRejected);
+    using (var cancelledVolumeMipSet = new CancellationTokenSource())
+    {
+        cancelledVolumeMipSet.Cancel();
+        bool cancellationObserved = false;
+        try { Xbox360TextureUntiler.Untile3DMips(independentVolumeMips, cancellationToken: cancelledVolumeMipSet.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos 3D mip set observes cancellation before processing", cancellationObserved);
+    }
+
     var xenos3DOneBytePeriod = Xbox360TextureUntiler.GetAddressPeriod3DBlocks(1);
     var xenos3DBc1Period = Xbox360TextureUntiler.GetAddressPeriod3DBlocks(8);
     Check("Xenos 3D address periods distinguish 1-byte from larger elements",
