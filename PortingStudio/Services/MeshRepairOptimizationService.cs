@@ -156,6 +156,13 @@ public sealed class MeshRepairOptimizationService
             .Select(position => ((double)position.X, (double)position.Y, (double)position.Z))
             .ToList();
         var triangles = new List<Triangle>();
+        void AddTriangle(Triangle triangle)
+        {
+            if (triangles.Count >= MaximumTopologyTriangles)
+                throw new InvalidDataException(
+                    $"OBJ exceeds the {MaximumTopologyTriangles:N0}-triangle mesh repair topology limit.");
+            triangles.Add(triangle);
+        }
         var invalidFaceLines = new HashSet<int>();
         int inputTriangles = 0;
         for (int li=0; li<lines.Count; li++)
@@ -177,7 +184,7 @@ public sealed class MeshRepairOptimizationService
             int n = corners.Count - 2; inputTriangles += n;
             if (options.TriangulatePolygons && corners.Count == 3)
             {
-                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
+                AddTriangle(new() { Corners = corners.ToArray(), LineIndex = li });
             }
             else if (options.TriangulatePolygons)
             {
@@ -194,7 +201,7 @@ public sealed class MeshRepairOptimizationService
                 {
                     foreach (var triangle in triangulated)
                     {
-                        triangles.Add(new()
+                        AddTriangle(new()
                         {
                             Corners = new[]
                             {
@@ -213,7 +220,7 @@ public sealed class MeshRepairOptimizationService
             }
             else if (corners.Count == 3)
             {
-                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
+                AddTriangle(new() { Corners = corners.ToArray(), LineIndex = li });
             }
             else
             {
@@ -226,10 +233,6 @@ public sealed class MeshRepairOptimizationService
         {
             triangles.RemoveAll(t => { var c=t.Corners; bool bad=c[0].V==c[1].V||c[1].V==c[2].V||c[2].V==c[0].V || Area2(positions[Canonical(c[0].V,remap)],positions[Canonical(c[1].V,remap)],positions[Canonical(c[2].V,remap)]) < 1e-20; if(bad)degenerateRemoved++; return bad; });
         }
-        if (triangles.Count > MaximumTopologyTriangles)
-            throw new InvalidDataException(
-                $"OBJ exceeds the {MaximumTopologyTriangles:N0}-triangle mesh repair topology limit.");
-
         (int boundaryEdges, int nonManifoldEdges, int duplicateFaces) = CountEdgeClasses(triangles);
         int windingConflicts = 0;
         int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, out windingConflicts) : 0;
