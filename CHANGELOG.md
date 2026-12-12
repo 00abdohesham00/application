@@ -1,5 +1,10 @@
 # Changelog — Advanced development increment
 
+## Scanner diagnostic and ordering limits
+
+- Capped accumulated directory-scan diagnostics at 10,000 entries, retaining a final summary when further warnings are omitted.
+- Added an ordinal tie-breaker after case-insensitive path sorting so case-distinct asset paths have deterministic ordering.
+
 ## Directory scan safety and cross-platform paths
 
 - Bounded recursive project inventory to 250,000 discovered directories and 1,000,000 collected files, with explicit warnings when a safety ceiling truncates the scan.
