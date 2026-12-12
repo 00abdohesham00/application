@@ -1,3 +1,12 @@
+## Xenos 2D mip export and standard DDS output — 13 December 2026
+
+- **E:** Added `Xbox360TextureExportService.Export2DToDds`, connecting caller-described 2D Xenos mip slices to the existing untile and endian-transform path. Pixel dimensions, per-mip block dimensions and bytes-per-block are checked against the selected format before export.
+- **F:** Added `Xbox360DdsWriter` for standard linear DDS output: legacy DXT1/DXT3/DXT5 headers for BC1/BC2/BC3 and DX10 BC4/BC5 headers. Each mip's exact compressed payload size and full mip-count bounds are validated.
+- **F:** DDS writes are capped at 256 MiB of payload, cancellation-aware, staged through a same-directory temporary file, no-overwrite and blocked when the output directory traverses a reparse point.
+- **G:** Added regression coverage for DDS header fields, DX10 metadata, odd-size block rounding, malformed mip payloads, invalid mip counts, cancellation, overwrite refusal and an end-to-end Xenos untile → DDS → raster read-back.
+- Windows .NET 10 CI run [#1302](https://github.com/00abdohesham00/application/actions/runs/49034863780) verified commit `bdb40698`: both Release builds succeeded with **0 warnings / 0 errors** and **412 passed / 0 failed**.
+- Scope boundary: this emits a conventional linear DDS interchange file from independently described 2D mip data. It does not parse proprietary texture containers, infer packed mip tails, generate XPR/XEX output or certify target hardware compatibility.
+
 ## Bounded OBJ topology analysis and repair — 13 December 2026
 
 - **A:** `MeshQualityAnalyzer` now caps topology edge processing at 4,000,000 edges, preventing unusually large face sets from expanding the edge dictionary without bound. Cancellation is also checked while reducing the edge map.
