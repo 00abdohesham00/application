@@ -276,3 +276,10 @@ The following implementation work has been added after the last recorded Windows
 - **A:** The OBJ preparation pipeline now keeps one read-shared stream open while enforcing its existing 256 MB, 5,000,000-line and 1,000,000-character-per-line bounds. This removes the separate FileInfo/read race and prevents a concurrent writer or replacement from changing the source during parsing.
 - Mesh repair uses the same bounded, cancellation-aware read pattern and rejects oversized lines before geometry processing.
 - Regression source inventory remains **268 Check(...) call sites**; the added mesh-repair guard has source coverage but the newest branch head still awaits CI.
+
+
+## Topology-analysis input safety — 12 December 2026
+
+- **A/G:** Mesh topology analysis now checks a 256 MiB OBJ input limit on the same read-shared stream used for parsing, rather than reopening the path after validation. It also accepts a CancellationToken and checks it while reading lines.
+- Added regression coverage for pre-cancelled analysis and rejection of a sparse OBJ file above the input limit.
+- Regression source inventory: **270 Check(...) call sites**; this is a source count, not an executed pass count. The new topology changes are awaiting Windows .NET 10 CI.
