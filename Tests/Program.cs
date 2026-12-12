@@ -1073,7 +1073,7 @@ try
 
     string concavePreviewObj = Path.Combine(project, "Models", "concave-preview.obj");
     File.WriteAllText(concavePreviewObj,
-        "v 0 0 0\\nv 2 0 0\\nv 2 1 0\\nv 1 1 0\\nv 1 2 0\\nv 0 2 0\\nf 1 2 3 4 5 6\\n");
+        "v 0 0 0\nv 2 0 0\nv 2 1 0\nv 1 1 0\nv 1 2 0\nv 0 2 0\nf 1 2 3 4 5 6\n");
     ObjMeshData concavePreview = new ObjMeshLoader().Load(concavePreviewObj);
     bool concavePreviewAvoidsNotch = concavePreview.Parts
         .SelectMany(part => Enumerable.Range(0, part.Mesh.TriangleIndices.Count / 3)
