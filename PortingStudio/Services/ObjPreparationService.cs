@@ -1243,10 +1243,13 @@ public sealed class ObjPreparationService
 
     private static bool SamePath(string first, string second)
     {
+        StringComparison comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
         return string.Equals(
             Path.GetFullPath(first),
             Path.GetFullPath(second),
-            StringComparison.OrdinalIgnoreCase);
+            comparison);
     }
 
     private sealed class WarningCollector : ICollection<string>, IReadOnlyList<string>
