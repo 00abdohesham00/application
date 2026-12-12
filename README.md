@@ -232,3 +232,11 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - ELF inspection validates nonzero section-name offsets against the declared section-name string table.
 - MTL conversion and OBJ preparation's MTL dependency scan now honor cancellation more consistently.
 - Regression fixtures were added for the new cases. These latest changes are pending Windows .NET 10 CI; the previously reported 289 passed / 0 failed result applies to the preceding revision.
+
+
+## OBJ preview triangulation hardening — 12 December 2026
+
+- **A:** The interactive OBJ preview now uses the same conservative ear-clipping triangulator as asset preparation for polygons with more than three corners. Concave polygons no longer get blindly split into a triangle fan that can fill areas outside the source face.
+- Unsafe non-triangular polygons are skipped with a line-specific warning instead of producing misleading preview geometry.
+- Added an L-shaped concave polygon regression that checks the expected four triangles and confirms no triangle centroid falls inside the polygon's concave notch.
+- The change is committed on the development branch and awaits its own Windows CI run.
