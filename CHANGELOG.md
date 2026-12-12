@@ -1,5 +1,10 @@
 # Changelog — Advanced development increment
 
+## MTL source and output hardening
+
+- MTL conversion now parses through one size-checked, read-shared stream, preventing concurrent writers/deleters from changing the source during parsing.
+- Material manifest temporary files are created exclusively, written as UTF-8 without a BOM, flushed to disk, and published with a non-overwriting move.
+
 ## Mesh repair, material conversion and package preparation
 
 - Added `MeshRepairOptimizationService` with non-destructive OBJ output, Euclidean position welding, unused-position removal, degenerate triangle removal, polygon fan triangulation, local manifold face-winding propagation, positive/negative OBJ index resolution at face declaration, and before/after counts.
