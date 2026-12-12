@@ -201,11 +201,16 @@ public partial class MainWindow : Window
             StatusText.Text = $"Preparing {selectedModels.Length:N0} OBJ model(s)...";
             InspectionText.Text =
                 "Preparing selected OBJ models, resolving material/texture dependencies, and validating the output package. Source files remain unchanged.";
+            var packageProgress = new Progress<(int Completed, int Total, string Current)>(value =>
+            {
+                StatusText.Text = $"Package {value.Completed:N0}/{value.Total:N0} models · {value.Current}";
+            });
             PreparedAssetPackageResult result = await new PreparedAssetPackageBuilder().BuildAsync(
                 selectedModels.Select(file => Path.Combine(_selectedPath, file.RelativePath)),
                 _selectedPath,
                 outputRoot,
-                buildCancellation.Token);
+                buildCancellation.Token,
+                packageProgress);
 
             string warningSummary = result.Warnings.Count == 0
                 ? "No preparation warnings."
