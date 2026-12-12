@@ -447,6 +447,28 @@ public static class Xbox360ResourcePlanner
     }
 
     /// <summary>
+    /// Combines the typed outputs of the texture, volume-texture and geometry planners.
+    /// Texture payloads remain logical byte counts; geometry uses its aligned allocation.
+    /// </summary>
+    public static UnifiedMemoryEstimate EstimateUnifiedMemory(
+        TextureSetEstimate? textures,
+        VolumeTextureSetEstimate? volumeTextures,
+        GeometryBufferEstimate? geometry,
+        long otherReservedBytes = 0,
+        long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes)
+    {
+        long textureBytes = checked(
+            (textures?.TotalLogicalBytes ?? 0) +
+            (volumeTextures?.TotalLogicalBytes ?? 0));
+        long geometryBytes = geometry?.AlignedAllocationBytes ?? 0;
+        return EstimateUnifiedMemory(
+            textureBytes, geometryBytes, otherReservedBytes, unifiedMemoryBudgetBytes) with
+        {
+            Qualification = "Combined typed planner output. 2D and 3D texture values are logical payload estimates; geometry uses its configured aligned allocation estimate. Other title memory must be supplied explicitly. No Xenos tiling, residency or hardware allocation measurement is implied."
+        };
+    }
+
+    /// <summary>
     /// Chooses a conventional index element width from the highest referenced vertex.
     /// This is a planning helper; it does not encode or validate a platform-specific
     /// Xbox 360 vertex declaration or runtime index buffer.

@@ -3646,6 +3646,38 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner validates supplied maximum referenced vertex indices",
         outOfRangeGeometryIndexRejected);
 
+    Xbox360ResourcePlanner.TextureSetEstimate typedTextures =
+        Xbox360ResourcePlanner.EstimateTextureSet(
+            [new Xbox360ResourcePlanner.TextureRequest(
+                4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, MipLevels: 1)],
+            allocationAlignmentBytes: 16);
+    Xbox360ResourcePlanner.VolumeTextureSetEstimate typedVolumes =
+        Xbox360ResourcePlanner.EstimateVolumeTextureSet(
+            [new Xbox360ResourcePlanner.VolumeTextureRequest(
+                4, 4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, MipLevels: 1)],
+            allocationAlignmentBytes: 16);
+    Xbox360ResourcePlanner.GeometryBufferEstimate typedGeometry =
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            vertexCount: 100, vertexStrideBytes: 32, indexCount: 300,
+            indexElementBits: 16, allocationAlignmentBytes: 16);
+    Xbox360ResourcePlanner.UnifiedMemoryEstimate typedCombined =
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures, typedVolumes, typedGeometry,
+            otherReservedBytes: 100, unifiedMemoryBudgetBytes: 10_000);
+    Check("Xbox 360 resource planner combines typed 2D, 3D and geometry estimates",
+        typedCombined.TexturePayloadBytes == 40 &&
+        typedCombined.GeometryAllocationBytes == 4160 &&
+        typedCombined.OtherReservedBytes == 100 &&
+        typedCombined.TotalPlannedBytes == 4300 &&
+        !typedCombined.ExceedsBudget);
+
+    Xbox360ResourcePlanner.UnifiedMemoryEstimate typedOverBudget =
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures, typedVolumes, typedGeometry,
+            unifiedMemoryBudgetBytes: 100);
+    Check("Xbox 360 resource planner detects over-budget typed combined resources",
+        typedOverBudget.ExceedsBudget && typedOverBudget.TotalPlannedBytes == 4200);
+
     Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedMemory =
         Xbox360ResourcePlanner.EstimateUnifiedMemory(
             texturePayloadBytes: 120_000_000,
