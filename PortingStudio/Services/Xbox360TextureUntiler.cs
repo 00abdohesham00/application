@@ -129,6 +129,7 @@ public static class Xbox360TextureUntiler
             cancellationToken.ThrowIfCancellationRequested();
             for (int y = 0; y < heightBlocks; y++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 for (int x = 0; x < widthBlocks; x++)
                 {
                     long offset = CalculateTiledBlockOffset3DUnchecked(
@@ -181,14 +182,12 @@ public static class Xbox360TextureUntiler
         int storageHeightBlocks,
         int bytesPerBlock)
     {
-        ValidateVolumeDimensions(
-            Math.Max(1, x + 1), Math.Max(1, y + 1), Math.Max(1, z + 1),
-            pitchBlocks, storageHeightBlocks, bytesPerBlock);
+        ValidateVolumeStorage(pitchBlocks, storageHeightBlocks, bytesPerBlock);
         if (x < 0 || x >= pitchBlocks)
             throw new ArgumentOutOfRangeException(nameof(x));
         if (y < 0 || y >= storageHeightBlocks)
             throw new ArgumentOutOfRangeException(nameof(y));
-        if (z < 0 || z >= MaximumVolumeDimensionBlocks)
+        if (z < 0 || z >= 1024)
             throw new ArgumentOutOfRangeException(nameof(z));
         return CalculateTiledBlockOffset3DUnchecked(
             x, y, z, pitchBlocks, storageHeightBlocks, bytesPerBlock);
@@ -231,15 +230,28 @@ public static class Xbox360TextureUntiler
             throw new ArgumentOutOfRangeException(nameof(heightBlocks));
         if (depthBlocks is < 1 or > 1024)
             throw new ArgumentOutOfRangeException(nameof(depthBlocks));
-        if (pitchBlocks < widthBlocks || pitchBlocks > MaximumVolumeDimensionBlocks ||
+        ValidateVolumeStorage(pitchBlocks, storageHeightBlocks, bytesPerBlock);
+        if (pitchBlocks < widthBlocks)
+            throw new ArgumentOutOfRangeException(nameof(pitchBlocks),
+                "Xenos 3D pitch must cover the visible width.");
+        if (storageHeightBlocks < heightBlocks)
+            throw new ArgumentOutOfRangeException(nameof(storageHeightBlocks),
+                "Xenos 3D storage height must cover the visible height.");
+    }
+
+    private static void ValidateVolumeStorage(
+        int pitchBlocks,
+        int storageHeightBlocks,
+        int bytesPerBlock)
+    {
+        if (pitchBlocks is < StorageAlignmentBlocks or > MaximumVolumeDimensionBlocks ||
             pitchBlocks % StorageAlignmentBlocks != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchBlocks),
-                "Xenos 3D pitch must cover the visible width and be aligned to 32 blocks.");
-        if (storageHeightBlocks < heightBlocks ||
-            storageHeightBlocks > MaximumVolumeDimensionBlocks ||
+                "Xenos 3D pitch must be aligned to 32 blocks.");
+        if (storageHeightBlocks is < StorageAlignmentBlocks or > MaximumVolumeDimensionBlocks ||
             storageHeightBlocks % StorageAlignmentBlocks != 0)
             throw new ArgumentOutOfRangeException(nameof(storageHeightBlocks),
-                "Xenos 3D storage height must cover the visible height and be aligned to 32 blocks.");
+                "Xenos 3D storage height must be aligned to 32 blocks.");
         ValidateBytesPerBlock(bytesPerBlock);
     }
 

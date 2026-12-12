@@ -2767,6 +2767,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             syntheticXenos3D, 32, 16, 4, 32, 32, 8)
             .SequenceEqual(expectedXenos3D));
 
+    bool truncatedXenos3DRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile3D(
+            syntheticXenos3D.AsSpan(0, 8), 32, 16, 4, 32, 32, 8);
+    }
+    catch (InvalidDataException) { truncatedXenos3DRejected = true; }
+    Check("Xenos 3D untile rejects truncated volume payloads", truncatedXenos3DRejected);
+
+    using (var cancelledXenos3DUntile = new CancellationTokenSource())
+    {
+        cancelledXenos3DUntile.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360TextureUntiler.Untile3D(
+                syntheticXenos3D, 32, 16, 4, 32, 32, 8,
+                cancellationToken: cancelledXenos3DUntile.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos 3D untile observes cancellation", cancellationObserved);
+    }
+
     byte[] endianInput = { 0x01, 0x02, 0x03, 0x04 };
     Check("Xenos 8-in-16 endian transform swaps each halfword",
         Xbox360TextureUntiler.ApplyEndianTransform(
