@@ -1,57 +1,92 @@
-# Developer handoff — current Advanced increment
+# Developer handoff — verified project snapshot, 12 December 2026
 
-## Architecture retained
+## Current repository state
 
-- WPF app: `PortingStudio/` targeting `net10.0-windows`.
-- Existing main window partial classes, 3D viewer, asset browser, compatibility analyzer/dashboard, OBJ/MTL/PPM inspection and exporters remain present.
-- New independent services live under `PortingStudio/Services/`; UI is in `MeshRepairWindow.xaml` and existing compatibility engine workspace.
-- Regression runner remains a custom console project in `Tests/Program.cs` referencing the WPF project.
+- Repository: `00abdohesham00/application`
+- Development branch: `codex/a-d-mesh-winding-validation`
+- Latest CI-verified code and workflow revision: `3fa8c28e551722be74ffd4266fdb178409c5f919`
+- Latest successful Windows .NET 10 CI: [run #1196](https://github.com/00abdohesham00/application/actions/runs/49021857400)
+- Verified result: WPF application and regression runner both built with **0 warnings / 0 errors**; **328 passed / 0 failed**.
+- Draft PR #1 remains open and unmerged. `main` is untouched.
+- CI branch-trigger cleanup means PR commits are tested through the PR event, avoiding the previous duplicate push/PR runs. Main pushes and manual dispatch remain supported.
 
-## New implementation
+## Architecture
 
-1. `MeshRepairOptimizationService`
-   - Resolves positive and negative OBJ vertex indices using declaration counts at each face line.
-   - Welds positions within a configurable Euclidean tolerance.
-   - Optionally performs deterministic spatial vertex clustering for quality levels below 100%.
-   - Removes unused positions and degenerate triangles.
-   - Fan-triangulates polygons.
-   - Propagates local winding constraints across manifold edges shared by exactly two triangles.
-   - Preserves UV/normal declarations, face-corner references and object/group/material directives.
-   - Writes only to a new output file and rejects an existing output or source overwrite.
-   - Limit: output MTL/texture references are not copied/rebased by the repair operation. Use the separate OBJ preparation pipeline and inspect the resulting dependency layout.
-2. `MeshRepairWindow`
-   - Selects output path, repair toggles, quality slider and presets; displays before/after statistics and warnings.
-3. `MtlMaterialConversionService`
-   - Exports common MTL fields and texture dependency status to engine-neutral JSON. No platform shader conversion.
-4. `TextureConversionService`
-   - Performs a read-back decode/dimension check after conversion and reports explicit RGBA base/mip estimates.
-5. `PreparedPackageManifestService`
-   - Generates a SHA-256 inventory manifest for a prepared folder, clearly disclaimed as non-executable.
+- WPF application: `PortingStudio/`, targeting `net10.0-windows`.
+- Existing main-window partial classes, 3D viewer, asset browser, compatibility analyzer/dashboard, OBJ/MTL/PPM inspection and exporters are retained.
+- Independent services live under `PortingStudio/Services/`.
+- Custom console regression runner: `Tests/Program.cs`, referencing the WPF project.
 
-## Validation added
+## Latest verified implementation
 
-Regression assertions now cover repair output isolation, duplicate welding, degenerate removal, unused vertex removal, UV/normal/section retention, valid reparsing, local winding repair, overwrite prevention, negative index resolution, approximate clustering, material manifest export and package manifest hashing/safety.
+### A — Geometry
+- OBJ preview uses the shared conservative ear-clipping path for supported concave polygons.
+- Unsafe concave, non-planar, self-intersecting and degenerate polygons are skipped with line-specific diagnostics rather than rendered as misleading fans.
+- Face-corner UV/normal references and section directives remain preserved by preparation.
 
-The test source currently has 84 `Check(...)` assertions after the package-builder additions. The user reported a local baseline of 82 passed / 0 failed, but that exact local source tree was not available here. No current test result is claimed because this environment has no `dotnet` executable.
+### B — Textures
+- Raster, TGA, legacy DXT1–DXT5 and BC5/ATI2 paths have bounded parsing/decoding and output read-back validation.
+- DDS export currently emits the base mip; source mip payload bounds are validated.
+- DX10 DDS, cubemaps, volume textures and Xbox-specific tiled formats remain unsupported by the general converter.
 
-## Known limitations / next work
+### C — Materials
+- MTL conversion exports an engine-neutral manifest with classic and selected PBR values, texture references and unknown directive preservation.
+- This does not generate Xbox shader bytecode or proprietary material state.
 
-- Build and run on Windows with .NET 10; resolve any compile/runtime issues before release.
-- Integrate the mesh repair output directly into the dependency-closed package workflow; the current package builder accepts original OBJ paths and uses the existing OBJ preparation service. A repaired OBJ can still be prepared separately through the existing workflow.
-- Replace spatial clustering with optional feature-aware edge-collapse/quadric-error simplification if quality-preserving reduction is required.
-- Add seam-aware welding options and explicit UV/hard-normal boundary protection.
-- Add texture conversion support for additional source formats only when decoders are actually implemented; console-specific formats require a legitimate SDK/toolchain.
-- Extend material translation only with a documented target material/shader representation.
-- Expand package validation to verify semantic references after copying and optionally emit normalized dependency graph reports. The current manifest remains an inventory/checksum manifest; it does not certify semantic correctness or console compatibility.
-- Xbox 360 executable generation and hardware validation remain outside the current implementation.
+### D — PS4 inspection
+- PKG, PSARC, PFS, SELF/SPRX, ELF and PARAM.SFO receive bounded structural checks.
+- ELF validation checks file-backed segment and section bounds, alignments, section-name string-table structure and entry-point containment.
+- Entry-point containment now applies to standard ET_EXEC/ET_DYN and PS4 ET_SCE_EXEC/ET_SCE_DYNEXEC executable types.
+- This is not decryption, signature verification, filesystem extraction or executable conversion.
 
+### E — Xbox 360 foundations
+- `Xbox360TextureUntiler` implements separate Xenos 2D and 3D tiled block address mappings, bounded untile operations, explicit endian modes and cancellation.
+- 3D address periods are covered end-to-end: 1-byte elements use 64x32x8; 2-byte and larger elements use 32x32x8.
+- Full-period bijection and 1-byte/BC1 volume round-trip regressions pass.
+- The Microsoft `XBOX` DDS extension is a separate platform-specific container. Its tile mode is not assumed to be Xbox 360 Xenos tiling; a matching graphics platform and XDK/GDK generation are required before decoding.
+- These primitives are not yet connected to automatic XPR/texture-container extraction, packed mip tails, arrays/cubemaps or a full DDS/game asset pipeline.
 
-## Latest continuation: dependency-closed package builder
+### F — Build and output
+- Dependency-closed OBJ package preparation, SHA-256 inventory manifests, read-only verification, cancellation, transactional output commit and rollback are implemented.
+- Output is a prepared asset folder and integrity manifest, not an Xbox 360 executable, XEX or certified console package.
+- Runtime build generation and target-console SDK packaging remain outstanding.
 
-The latest source adds `PreparedAssetPackageBuilder`, integrated into the Xbox 360 Compatibility Engine window. Select an OBJ and choose **Build dependency-closed package**. The builder runs existing OBJ triangulation/dependency-copy logic in isolated temporary folders, merges the outputs while deduplicating identical shared dependencies by SHA-256, rejects path escape/reparse points/non-empty output directories, and rolls back newly copied files if a commit fails. It then creates the existing package manifest and invokes the existing output revalidation workflow.
+### G — Testing and automation
+- The verified regression runner reports **328 passed, 0 failed**.
+- Windows CI builds both projects in Release and executes the custom regression runner.
+- CI no longer starts duplicate codex-branch push and pull-request runs.
 
-The UI supports multi-selection (Ctrl/Shift) and the service accepts an enumerable of OBJ paths. The regression fixture exercises two models sharing one MTL and texture. No Xbox 360 SDK packaging or XEX generation is present.
+### H — UI and integration
+- The WPF workspace exposes inspection, compatibility reporting, repair, material export, texture conversion, package preparation and package verification workflows.
+- Manual interactive WPF testing remains necessary.
 
+## Progress estimates
+
+| Section | Area | Progress |
+|---|---|---:|
+| A | Models and geometry | **94%** |
+| B | Textures | **94%** |
+| C | Materials and shaders | **92%** |
+| D | PS4 analysis | **95%** |
+| E | Xbox 360 adaptation | **75%** |
+| F | Build and output | **43%** |
+| G | Testing and automation | **98%** |
+| H | UI and integration | **91%** |
+| **Overall** | | **91%** |
+
+These are implementation estimates, not test coverage or hardware compatibility claims.
+
+## Recommended next steps
+
+1. Research and implement a clearly scoped Xbox 360 texture-container reader only after its header, subresource layout, mip offsets, endian metadata and payload bounds are established from reliable references and fixtures.
+2. Extend Xenos mip/subresource layout planning without conflating Xbox 360 Xenos layouts with the later Microsoft XBOX DDS extension.
+3. Expand PSARC/PFS/PKG and SELF/ELF validation using lawful synthetic fixtures; keep decryption and protected content outside the tool.
+4. Advance output generation and semantic dependency verification while preserving the distinction between prepared assets and an executable console build.
+5. Add real-world reference fixtures and perform manual Windows UI testing.
+
+The dated notes below are historical development records. Any older test counts, progress statements or pending-verification notes in those records are superseded by the current verified snapshot above.
+
+---
 
 ## 11 December 2026 follow-up
 
