@@ -420,6 +420,16 @@ try
     "Game\0Test\0"u8.CopyTo(duplicateKeySfo.AsSpan(58));
     File.WriteAllBytes(duplicateKeySfoPath, duplicateKeySfo);
 
+    using (var cancelledPpmToken = new CancellationTokenSource())
+    {
+        cancelledPpmToken.Cancel();
+        bool ppmCancellationHonored = false;
+        try { new PpmTextureInspector().Inspect(ppm, cancelledPpmToken.Token); }
+        catch (OperationCanceledException) { ppmCancellationHonored = true; }
+        Check("PPM inspection honors cancellation before reading the source",
+            ppmCancellationHonored);
+    }
+
     var converter = new TextureConversionService();
     string cancelledTextureOutput = Path.Combine(temp, "CancelledTextureBatch");
     bool cancelledTextureBatch = false;

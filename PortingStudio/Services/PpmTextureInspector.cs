@@ -16,8 +16,11 @@ public sealed class PpmTextureInspector
     // RGB has 2^24 possible colors. One bit per color requires 2 MiB.
     private const int ColorBitsetSize = 1 << 21;
 
-    public PpmInspectionReport Inspect(string filePath)
+    public PpmInspectionReport Inspect(
+        string filePath,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
         string fullPath = Path.GetFullPath(filePath);
@@ -44,7 +47,7 @@ public sealed class PpmTextureInspector
                 "Symbolic links and reparse-point paths cannot be inspected.");
         }
 
-        byte[] fileBytes = ReadFileSafely(fullPath);
+        byte[] fileBytes = ReadFileSafely(fullPath, cancellationToken);
 
         if (fileBytes.Length < 3)
         {
@@ -57,14 +60,14 @@ public sealed class PpmTextureInspector
 
         return magic switch
         {
-            "P3" => InspectAscii(fullPath, fileBytes),
-            "P6" => InspectBinary(fullPath, fileBytes),
+            "P3" => InspectAscii(fullPath, fileBytes, cancellationToken),
+            "P6" => InspectBinary(fullPath, fileBytes, cancellationToken),
             _ => throw new InvalidDataException(
                 $"Unsupported PPM encoding '{magic}'. Supported formats are P3 and P6.")
         };
     }
 
-    private static byte[] ReadFileSafely(string filePath)
+    private static byte[] ReadFileSafely(string filePath, CancellationToken cancellationToken)
     {
         using var stream = new FileStream(
             filePath,
@@ -97,6 +100,7 @@ public sealed class PpmTextureInspector
 
         while (totalRead < data.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             int read = stream.Read(
                 data,
                 totalRead,
@@ -111,12 +115,14 @@ public sealed class PpmTextureInspector
             totalRead += read;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return data;
     }
 
     private static PpmInspectionReport InspectAscii(
         string filePath,
-        byte[] fileBytes)
+        byte[] fileBytes,
+        CancellationToken cancellationToken)
     {
         int position = 0;
 
@@ -144,6 +150,7 @@ public sealed class PpmTextureInspector
 
         for (int i = 0; i < sampleCount; i++)
         {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
             if (!TryReadAsciiInteger(
                     fileBytes,
                     ref position,
@@ -167,17 +174,15 @@ public sealed class PpmTextureInspector
                 "The P3 PPM file contains unexpected data after its pixel values.");
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return CreateReport(
-            filePath,
-            width,
-            height,
-            maxValue,
-            pixels);
+            filePath, width, height, maxValue, pixels, cancellationToken);
     }
 
     private static PpmInspectionReport InspectBinary(
         string filePath,
-        byte[] fileBytes)
+        byte[] fileBytes,
+        CancellationToken cancellationToken)
     {
         int position = 0;
 
@@ -219,6 +224,7 @@ public sealed class PpmTextureInspector
 
         for (int i = 0; i < sampleCount; i++)
         {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
             int value;
 
             if (bytesPerSample == 1)
@@ -244,12 +250,9 @@ public sealed class PpmTextureInspector
             pixels[i] = ScaleToByte(value, maxValue);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return CreateReport(
-            filePath,
-            width,
-            height,
-            maxValue,
-            pixels);
+            filePath, width, height, maxValue, pixels, cancellationToken);
     }
 
     private static string ReadHeaderToken(
@@ -442,13 +445,15 @@ public sealed class PpmTextureInspector
         int width,
         int height,
         int maxValue,
-        byte[] pixels)
+        byte[] pixels,
+        CancellationToken cancellationToken)
     {
         byte[] seenColors = new byte[ColorBitsetSize];
         int uniqueColors = 0;
 
         for (int i = 0; i < pixels.Length; i += 3)
         {
+            if ((i & 12_287) == 0) cancellationToken.ThrowIfCancellationRequested();
             int color =
                 (pixels[i] << 16) |
                 (pixels[i + 1] << 8) |
@@ -464,6 +469,7 @@ public sealed class PpmTextureInspector
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new PpmInspectionReport
         {
             FilePath = filePath,

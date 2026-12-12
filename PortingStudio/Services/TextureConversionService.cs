@@ -152,7 +152,7 @@ public sealed class TextureConversionService
                 }
 
                 BitmapSource bitmap = await Task.Run(
-                    () => DecodeSourceTexture(fullSource),
+                    () => DecodeSourceTexture(fullSource, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
 
                 cancellationToken.ThrowIfCancellationRequested();
@@ -307,12 +307,15 @@ public sealed class TextureConversionService
         return results;
     }
 
-    private BitmapSource DecodeSourceTexture(string sourcePath)
+    private BitmapSource DecodeSourceTexture(
+        string sourcePath,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         string extension = Path.GetExtension(sourcePath).ToLowerInvariant();
         if (extension == ".ppm")
         {
-            PpmInspectionReport ppm = _inspector.Inspect(sourcePath);
+            PpmInspectionReport ppm = _inspector.Inspect(sourcePath, cancellationToken);
             BitmapSource ppmBitmap = BitmapSource.Create(
                 ppm.Width, ppm.Height, 96, 96, PixelFormats.Rgb24,
                 null, ppm.RgbPixels, checked(ppm.Width * 3));
@@ -321,10 +324,10 @@ public sealed class TextureConversionService
         }
 
         if (extension == ".tga")
-            return DecodeTga(sourcePath);
+            return DecodeTga(sourcePath, cancellationToken);
 
         if (extension == ".dds")
-            return DecodeDds(sourcePath);
+            return DecodeDds(sourcePath, cancellationToken);
 
         if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff"))
             throw new NotSupportedException(
@@ -367,7 +370,7 @@ public sealed class TextureConversionService
         }
     }
 
-    private static BitmapSource DecodeDds(string sourcePath)
+    private static BitmapSource DecodeDds(string sourcePath, CancellationToken cancellationToken)
     {
         const int ddsHeaderBytes = 128;
         const uint ddsdDepth = 0x00800000;
@@ -384,7 +387,7 @@ public sealed class TextureConversionService
                 throw new InvalidDataException("DDS file must be between 128 bytes and 256 MB.");
 
             data = new byte[checked((int)sourceStream.Length)];
-            sourceStream.ReadExactly(data);
+            ReadExactlyWithCancellation(sourceStream, data, cancellationToken);
         }
         if (!data.AsSpan(0, 4).SequenceEqual("DDS "u8))
             throw new InvalidDataException("DDS magic is invalid.");
@@ -469,8 +472,10 @@ public sealed class TextureConversionService
 
         for (int blockY = 0; blockY < blocksHighBase; blockY++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int blockX = 0; blockX < blocksWideBase; blockX++)
             {
+                if ((blockX & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
                 if (format is "ATI2" or "BC5U" or "BC5S")
                 {
                     bool signedBc5 = format == "BC5S";
@@ -599,6 +604,7 @@ public sealed class TextureConversionService
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         BitmapSource bitmap = BitmapSource.Create(
             width, height, 96, 96, PixelFormats.Bgra32, null, bgra, checked(width * 4));
         bitmap.Freeze();
@@ -670,7 +676,7 @@ public sealed class TextureConversionService
                 255);
     }
 
-    private static BitmapSource DecodeTga(string sourcePath)
+    private static BitmapSource DecodeTga(string sourcePath, CancellationToken cancellationToken)
     {
         byte[] data;
         using (var sourceStream = new FileStream(
@@ -770,6 +776,7 @@ public sealed class TextureConversionService
 
             for (int pixelIndex = 0; pixelIndex < totalPixels; pixelIndex++)
             {
+                if ((pixelIndex & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                 WritePixel(pixelIndex, sourceOffset);
                 sourceOffset += bytesPerPixel;
             }
@@ -779,6 +786,7 @@ public sealed class TextureConversionService
             int decodedPixels = 0;
             while (decodedPixels < totalPixels)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (sourceOffset >= data.Length)
                     throw new InvalidDataException("TGA RLE packet header is truncated.");
 
@@ -815,6 +823,24 @@ public sealed class TextureConversionService
             width, height, 96, 96, PixelFormats.Bgra32, null, bgra, checked(width * 4));
         bitmap.Freeze();
         return bitmap;
+    }
+
+    private static void ReadExactlyWithCancellation(
+        Stream source,
+        byte[] destination,
+        CancellationToken cancellationToken)
+    {
+        int offset = 0;
+        while (offset < destination.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = source.Read(destination, offset,
+                Math.Min(128 * 1024, destination.Length - offset));
+            if (read == 0)
+                throw new EndOfStreamException("Texture file ended unexpectedly while being read.");
+            offset += read;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private static long EstimateRgbaMipChain(int width, int height)
