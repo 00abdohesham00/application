@@ -27,6 +27,16 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Reject tracked build artifacts
+        shell: pwsh
+        run: |
+          $generated = git ls-files | Where-Object { $_ -match '(^|/)(bin|obj)/' }
+          if ($generated) {
+            Write-Error ('Generated build output must not be committed:' + [Environment]::NewLine + ($generated -join [Environment]::NewLine))
+            exit 1
+          }
+          Write-Host 'No tracked bin/obj build output found.'
+
       - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
