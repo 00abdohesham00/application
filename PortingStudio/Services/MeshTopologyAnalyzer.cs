@@ -263,9 +263,13 @@ public sealed class MeshTopologyAnalyzer
             AddEdge(triangle.B, triangle.C);
             AddEdge(triangle.C, triangle.A);
 
-            int[] sorted = { triangle.A, triangle.B, triangle.C };
-            Array.Sort(sorted);
-            var faceKey = (sorted[0], sorted[1], sorted[2]);
+            // Sort three indices in registers instead of allocating a temporary
+            // array for every triangle during duplicate-face detection.
+            int first = triangle.A, second = triangle.B, third = triangle.C;
+            if (first > second) (first, second) = (second, first);
+            if (second > third) (second, third) = (third, second);
+            if (first > second) (first, second) = (second, first);
+            var faceKey = (first, second, third);
 
             if (!duplicateFaces.Add(faceKey))
                 duplicateFaceCount++;
