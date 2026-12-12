@@ -1,14 +1,21 @@
-# Developer handoff — verified project snapshot, 12 December 2026
+# Developer handoff — verified project snapshot, 13 December 2026
 
 ## Current repository state
 
 - Repository: `00abdohesham00/application`
 - Development branch: `codex/a-d-mesh-winding-validation`
-- Latest CI-verified code and workflow revision: `608c5e389c096414f8b2d20a60698c25a4bd5b1d`
-- Latest successful Windows .NET 10 CI: [run #1280](https://github.com/00abdohesham00/application/actions/runs/49032797347)
-- Verified result: WPF application and regression runner both built successfully; **401 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
+- Latest CI-verified code and workflow revision: `bdb40698d8ae994a6c5ff3c0ee1b3931f0d2027c`
+- Latest successful Windows .NET 10 CI: [run #1302](https://github.com/00abdohesham00/application/actions/runs/49034863780)
+- Verified result: WPF application and regression runner both built successfully; **412 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
 - Draft PR #1 remains open and unmerged. `main` is untouched.
 - CI branch-trigger cleanup means PR commits are tested through the PR event, avoiding the previous duplicate push/PR runs. Main pushes and manual dispatch remain supported.
+
+## Latest verified E/F increment — 13 December 2026
+
+- Added `Xbox360DdsWriter` for standard linear DDS output across BC1–BC5. BC1/2/3 use DXT1/DXT3/DXT5 FourCCs; BC4/5 use DX10 headers.
+- Added `Xbox360TextureExportService.Export2DToDds` to validate explicit Xenos mip descriptors, untile each level, and emit the DDS file. Output is bounded to 256 MiB of payload, cancellation-aware, reparse-point guarded and no-overwrite.
+- Regression run [#1302](https://github.com/00abdohesham00/application/actions/runs/49034863780) passed **412/412**, with both Release builds at **0 warnings / 0 errors**.
+- No proprietary XPR/XG output, packed mip-tail inference, XEX generation or target-console validation is claimed.
 
 ## Architecture
 
@@ -26,9 +33,9 @@
 - Face-corner UV/normal references and section directives remain preserved by preparation.
 
 ### B — Textures
-- Raster, TGA, legacy DXT1–DXT5 and BC5/ATI2 paths have bounded parsing/decoding and output read-back validation.
-- DDS export currently emits the base mip; source mip payload bounds are validated.
-- DX10 DDS, cubemaps, volume textures and Xbox-specific tiled formats remain unsupported by the general converter.
+- Raster, TGA, legacy DXT1–DXT5 / BC5-ATI2 and DX10 BC1–BC5 paths have bounded parsing/decoding and output read-back validation.
+- DDS-to-raster conversion emits the base mip; source mip payload bounds are validated.
+- DX10 BC6H/BC7, cubemaps, volume textures and Xbox-specific tiled formats remain unsupported by the general raster converter.
 
 ### C — Materials
 - MTL conversion exports an engine-neutral manifest with classic and selected PBR values, texture references and unknown directive preservation.
@@ -46,9 +53,11 @@
 - 3D address periods are covered end-to-end: 1-byte elements use 64x32x8; 2-byte and larger elements use 32x32x8.
 - Full-period bijection and 1-byte/BC1 volume round-trip regressions pass.
 - The Microsoft `XBOX` DDS extension is a separate platform-specific container. Its tile mode is not assumed to be Xbox 360 Xenos tiling; a matching graphics platform and XDK/GDK generation are required before decoding.
-- These primitives are not yet connected to automatic XPR/texture-container extraction, packed mip tails, arrays/cubemaps or a full DDS/game asset pipeline.
+- `Xbox360TextureExportService.Export2DToDds` now connects independently described 2D Xenos mip slices to the untile/endian path and `Xbox360DdsWriter`. It validates pixel/block dimensions and format block sizes before writing a standard linear DDS. Caller-supplied layout metadata remains required; automatic XPR/container extraction, packed mip tails and array/cubemap reconstruction are not implemented.
 
 ### F — Build and output
+- `Xbox360DdsWriter` emits standard BC1–BC5 DDS output, using legacy DXT1/DXT3/DXT5 headers or DX10 BC4/BC5 headers. It validates every mip payload and writes atomically without overwrite.
+- `Xbox360TextureExportService` connects the Xenos 2D untile path to this standard DDS writer when the caller supplies verified per-mip metadata. This is not an XPR/XEX package writer.
 - Dependency-closed OBJ package preparation, SHA-256 inventory manifests, read-only verification, cancellation, transactional output commit and rollback are implemented.
 - `PreparedPackageSemanticValidationReportExporter` writes a versioned `portingstudio-semantic-validation.json` report in both package workflows before manifest generation; the report is covered by the package SHA-256 inventory and contains no absolute filesystem paths.
 - Output is a prepared asset folder and integrity manifest, not an Xbox 360 executable, XEX or certified console package.
