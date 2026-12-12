@@ -16,6 +16,7 @@ public sealed class MeshQualityAnalyzer
     private const int MaximumLines = 5_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 256;
+    private const long MaximumTopologyEdges = 4_000_000;
     private const double DuplicatePositionTolerance = 0.000001;
     private const long MaximumDuplicatePositionComparisons = 25_000_000;
     private const double DegenerateAreaSquaredThreshold = 1e-20;
@@ -306,6 +307,7 @@ public sealed class MeshQualityAnalyzer
     private static int CountInconsistentWindingEdges(List<int[]> faces, CancellationToken cancellationToken)
     {
         var edges = new Dictionary<(int A, int B), (int Count, int DirectionSum)>();
+        long processedEdges = 0;
 
         foreach (int[] face in faces)
         {
@@ -314,6 +316,10 @@ public sealed class MeshQualityAnalyzer
             {
                 if ((i & 1023) == 0)
                     cancellationToken.ThrowIfCancellationRequested();
+                if (++processedEdges > MaximumTopologyEdges)
+                    throw new InvalidDataException(
+                        $"OBJ exceeds the {MaximumTopologyEdges:N0}-edge mesh topology-analysis safety limit.");
+
                 int start = face[i];
                 int end = face[(i + 1) % face.Length];
 
@@ -336,8 +342,12 @@ public sealed class MeshQualityAnalyzer
 
         int inconsistent = 0;
 
+        int inspectedEdges = 0;
         foreach (var edge in edges.Values)
         {
+            if ((inspectedEdges++ & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             // Only compare edges shared by exactly two faces.
             // More than two incident faces are a separate non-manifold issue.
             if (edge.Count == 2 && Math.Abs(edge.DirectionSum) == 2)
