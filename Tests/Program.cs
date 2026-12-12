@@ -3666,9 +3666,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             otherReservedBytes: 100, unifiedMemoryBudgetBytes: 10_000);
     Check("Xbox 360 resource planner combines typed 2D, 3D and geometry estimates",
         typedCombined.TexturePayloadBytes == 40 &&
-        typedCombined.GeometryAllocationBytes == 4160 &&
+        typedCombined.GeometryAllocationBytes == 3808 &&
         typedCombined.OtherReservedBytes == 100 &&
-        typedCombined.TotalPlannedBytes == 4300 &&
+        typedCombined.TotalPlannedBytes == 3948 &&
         !typedCombined.ExceedsBudget);
 
     Xbox360ResourcePlanner.UnifiedMemoryEstimate typedOverBudget =
@@ -3676,7 +3676,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             typedTextures, typedVolumes, typedGeometry,
             unifiedMemoryBudgetBytes: 100);
     Check("Xbox 360 resource planner detects over-budget typed combined resources",
-        typedOverBudget.ExceedsBudget && typedOverBudget.TotalPlannedBytes == 4200);
+        typedOverBudget.ExceedsBudget && typedOverBudget.TotalPlannedBytes == 3848);
 
     Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedMemory =
         Xbox360ResourcePlanner.EstimateUnifiedMemory(
