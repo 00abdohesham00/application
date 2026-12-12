@@ -225,3 +225,10 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - PPM parsing and color counting, DDS block decoding, and TGA pixel/RLE decoding now honor cancellation during their CPU-intensive loops.
 - DDS/TGA payload reads use bounded chunks with cancellation checks.
 - Windows .NET 10 CI run #1014 passed: **289 regression checks, 0 failures**; WPF application and regression runner both built successfully.
+
+## Additional structural and cancellation hardening — 12 December 2026
+
+- PSARC inspection rejects overlapping stored payload ranges between TOC entries while accepting adjacent payloads.
+- ELF inspection validates nonzero section-name offsets against the declared section-name string table.
+- MTL conversion and OBJ preparation's MTL dependency scan now honor cancellation more consistently.
+- Regression fixtures were added for the new cases. These latest changes are pending Windows .NET 10 CI; the previously reported 289 passed / 0 failed result applies to the preceding revision.
