@@ -1167,6 +1167,26 @@ catch (InvalidDataException ex)
 Check("Mesh quality rejects OBJ files above its 256 MB input limit",
     oversizedQualityFileRejected);
 
+var issueFloodScan = new ScanReport
+{
+    RootPath = project,
+    Files = Enumerable.Range(0, 10_050)
+        .Select(index => new FileRecord(
+            $"MissingDiagnostics/asset-{index:D5}.unknown",
+            ".unknown", 0, "Unknown"))
+        .ToList()
+};
+CompatibilityReport issueFloodReport = new CompatibilityAnalyzer().Analyze(
+    issueFloodScan, CompatibilityProfile.BuiltIns[0]);
+Check("Compatibility analyzer bounds retained diagnostics and reports suppressed findings",
+    issueFloodReport.Issues.Count == 10_000 &&
+    issueFloodReport.Issues[^1].Category == "Diagnostic output limit" &&
+    issueFloodReport.Issues[^1].Message.Contains("51 additional diagnostic entries") &&
+    issueFloodReport.WarningCount == 10_051 &&
+    issueFloodReport.TotalIssueCount == 10_051);
+Check("Compatibility analyzer includes suppressed warning severity in readiness scoring",
+    issueFloodReport.ReadinessScore == 0);
+
 ScanReport windingScan = await new DirectoryAnalyzer().AnalyzeAsync(project);
 CompatibilityReport windingReport = new CompatibilityAnalyzer().Analyze(windingScan, CompatibilityProfile.BuiltIns[0]);
 Check("Compatibility report exposes per-asset winding findings",

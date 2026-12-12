@@ -15,6 +15,7 @@ namespace PortingStudio.Services;
 /// </summary>
 public sealed class CompatibilityAnalyzer
 {
+    private const int MaximumReportedIssues = 10_000;
     private const long MaximumObjInspectionBytes = 256L * 1024 * 1024;
     private const long MaximumMtlInspectionBytes = 32L * 1024 * 1024;
     private const int MaximumInspectionLines = 5_000_000;
@@ -324,16 +325,32 @@ public sealed class CompatibilityAnalyzer
             unknownAssets.Add(asset.Asset);
         }
 
+        if (report.SuppressedIssueCount > 0)
+        {
+            report.Issues.Add(new CompatibilityIssue
+            {
+                Severity = "Warning",
+                Category = "Diagnostic output limit",
+                Asset = string.Empty,
+                Message = $"{report.SuppressedIssueCount:N0} additional diagnostic entries were suppressed after the 9,999-detail limit. Severity totals and readiness scoring include the suppressed entries.",
+                Recommendation = "Review the affected project assets and use focused inspection or smaller project subsets to see individual findings.",
+                CheckStatus = "Checked"
+            });
+        }
+
         report.UnknownCheckCount = unknownAssets.Count;
 
-        int deductions = report.Issues.Sum(i =>
+        int deductions = checked(report.Issues.Sum(i =>
             NormalizeSeverity(i.Severity) switch
             {
                 "Critical" => 20,
                 "Warning" => 7,
                 "Info" => 1,
                 _ => 0
-            });
+            }) +
+            report.SuppressedCriticalIssueCount * 20 +
+            report.SuppressedWarningIssueCount * 7 +
+            report.SuppressedInfoIssueCount);
 
         report.ReadinessScore = Math.Clamp(100 - deductions, 0, 100);
 
@@ -3294,30 +3311,24 @@ public sealed class CompatibilityAnalyzer
         string recommendation)
     {
         string normalizedSeverity = NormalizeSeverity(severity);
+        string issueKey =
+            $"{normalizedSeverity.Length}:{normalizedSeverity}" +
+            $"{category.Length}:{category}{asset.Length}:{asset}" +
+            $"{message.Length}:{message}{recommendation.Length}:{recommendation}";
+        if (report.Issues.Count >= MaximumReportedIssues - 1)
+        {
+            report.SuppressedIssueCount++;
+            switch (normalizedSeverity)
+            {
+                case "Critical": report.SuppressedCriticalIssueCount++; break;
+                case "Warning": report.SuppressedWarningIssueCount++; break;
+                case "Info": report.SuppressedInfoIssueCount++; break;
+                default: report.SuppressedUnknownIssueCount++; break;
+            }
+            return;
+        }
 
-        bool alreadyExists = report.Issues.Any(issue =>
-            string.Equals(
-                issue.Severity,
-                normalizedSeverity,
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(
-                issue.Category,
-                category,
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(
-                issue.Asset,
-                asset,
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(
-                issue.Message,
-                message,
-                StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(
-                issue.Recommendation,
-                recommendation,
-                StringComparison.OrdinalIgnoreCase));
-
-        if (alreadyExists)
+        if (!report.IssueKeys.Add(issueKey))
             return;
 
         report.Issues.Add(new CompatibilityIssue

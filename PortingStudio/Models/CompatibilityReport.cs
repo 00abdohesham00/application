@@ -80,10 +80,17 @@ public sealed class CompatibilityReport
     public int MissingMaterialLibraries { get; set; }
     public int MissingMaterialTextures { get; set; }
     public int MissingMaterialDefinitions { get; set; }
-    public int WarningCount => Issues.Count(i => i.Severity == "Warning");
-    public int CriticalCount => Issues.Count(i => i.Severity == "Critical");
-    public int InfoCount => Issues.Count(i => i.Severity == "Info");
-    public int UnknownCount => Issues.Count(i => i.Severity == "Unknown");
+    public int WarningCount => Issues.Count(i => i.Severity == "Warning") + SuppressedWarningIssueCount;
+    public int CriticalCount => Issues.Count(i => i.Severity == "Critical") + SuppressedCriticalIssueCount;
+    public int InfoCount => Issues.Count(i => i.Severity == "Info") + SuppressedInfoIssueCount;
+    public int UnknownCount => Issues.Count(i => i.Severity == "Unknown") + SuppressedUnknownIssueCount;
+    public int TotalIssueCount => Issues.Count + SuppressedIssueCount;
+    internal HashSet<string> IssueKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal int SuppressedIssueCount { get; set; }
+    internal int SuppressedCriticalIssueCount { get; set; }
+    internal int SuppressedWarningIssueCount { get; set; }
+    internal int SuppressedInfoIssueCount { get; set; }
+    internal int SuppressedUnknownIssueCount { get; set; }
     public List<CompatibilityIssue> Issues { get; init; } = [];
     public List<AssetValidationResult> Assets { get; init; } = [];
     public List<string> ConversionRecommendations { get; init; } = [];
