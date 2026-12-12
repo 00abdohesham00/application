@@ -2557,6 +2557,31 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         unterminatedQuoteRejected);
     bool materialOverwriteBlocked = false;
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
+
+    string existingManifestDirectory = Path.Combine(project, "Materials", "existing-manifest.json");
+    Directory.CreateDirectory(existingManifestDirectory);
+    bool materialDirectoryDestinationBlocked = false;
+    try
+    {
+        new MtlMaterialConversionService().Convert(mtl, existingManifestDirectory, project);
+    }
+    catch (IOException) { materialDirectoryDestinationBlocked = true; }
+    Check("MTL conversion preflights an existing output directory",
+        materialDirectoryDestinationBlocked && Directory.Exists(existingManifestDirectory));
+
+    if (!OperatingSystem.IsWindows())
+    {
+        string caseDistinctMaterialOutput = Path.Combine(
+            Path.GetDirectoryName(mtl)!, Path.GetFileName(mtl).ToUpperInvariant());
+        if (!string.Equals(mtl, caseDistinctMaterialOutput, StringComparison.Ordinal))
+        {
+            MaterialConversionResult caseDistinctMaterial = new MtlMaterialConversionService().Convert(
+                mtl, caseDistinctMaterialOutput, project);
+            Check("MTL conversion respects case-sensitive source/output path identity",
+                caseDistinctMaterial.OutputPath == Path.GetFullPath(caseDistinctMaterialOutput) &&
+                File.Exists(caseDistinctMaterialOutput));
+        }
+    }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
 
     string malformedMtl = Path.Combine(project, "Models", "malformed.mtl");
