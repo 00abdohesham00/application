@@ -4,9 +4,9 @@
 
 - Repository: `00abdohesham00/application`
 - Development branch: `codex/a-d-mesh-winding-validation`
-- Latest CI-verified code and workflow revision: `3921da71c14688f45543040681eadaf53f5e59c2`
-- Latest successful Windows .NET 10 CI: [run #1217](https://github.com/00abdohesham00/application/actions/runs/49023626799)
-- Verified result: WPF application and regression runner both built successfully; **334 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
+- Latest CI-verified code and workflow revision: `cd1510e8f2f254ecce0f80f2bb331d8b95763e87`
+- Latest successful Windows .NET 10 CI: [run #1268](https://github.com/00abdohesham00/application/actions/runs/49031634781)
+- Verified result: WPF application and regression runner both built successfully; **389 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
 - Draft PR #1 remains open and unmerged. `main` is untouched.
 - CI branch-trigger cleanup means PR commits are tested through the PR event, avoiding the previous duplicate push/PR runs. Main pushes and manual dispatch remain supported.
 
@@ -48,11 +48,12 @@
 
 ### F — Build and output
 - Dependency-closed OBJ package preparation, SHA-256 inventory manifests, read-only verification, cancellation, transactional output commit and rollback are implemented.
+- `PreparedPackageSemanticValidationReportExporter` writes a versioned `portingstudio-semantic-validation.json` report in both package workflows before manifest generation; the report is covered by the package SHA-256 inventory and contains no absolute filesystem paths.
 - Output is a prepared asset folder and integrity manifest, not an Xbox 360 executable, XEX or certified console package.
 - Runtime build generation and target-console SDK packaging remain outstanding.
 
 ### G — Testing and automation
-- The verified regression runner reports **334 passed, 0 failed** across the latest CI run.
+- The verified regression runner reports **389 passed, 0 failed** in Windows .NET 10 CI run #1268, including semantic-report schema, path privacy, overwrite and cancellation checks.
 - Windows CI builds both projects in Release and executes the custom regression runner.
 - CI no longer starts duplicate codex-branch push and pull-request runs.
 
@@ -69,9 +70,9 @@
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **95%** |
 | E | Xbox 360 adaptation | **75%** |
-| F | Build and output | **48%** |
+| F | Build and output | **50%** |
 | G | Testing and automation | **99%** |
-| H | UI and integration | **92%** |
+| H | UI and integration | **93%** |
 | **Overall** | | **92%** |
 
 These are implementation estimates, not test coverage or hardware compatibility claims.
