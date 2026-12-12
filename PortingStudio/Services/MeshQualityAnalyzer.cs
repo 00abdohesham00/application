@@ -195,12 +195,14 @@ public sealed class MeshQualityAnalyzer
 
         foreach (int[] face in faces)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Use the same conservative ear-clipping routine as OBJ preparation.
             // A fan can report the right triangle count while introducing degenerate
             // or geometrically incorrect triangles for concave polygons.
             var facePositions = new List<(double X, double Y, double Z)>(face.Length);
             foreach (int index in face)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 Vector3 position = vertices[index]!.Value;
                 facePositions.Add((position.X, position.Y, position.Z));
             }
@@ -244,6 +246,7 @@ public sealed class MeshQualityAnalyzer
             triangulatableFaces++;
             foreach (var triangle in faceTriangles)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 triangles++;
 
                 Vector3 a = vertices[face[triangle.A]]!.Value;
@@ -260,7 +263,8 @@ public sealed class MeshQualityAnalyzer
             }
         }
 
-        int inconsistentWindingEdges = CountInconsistentWindingEdges(faces);
+        cancellationToken.ThrowIfCancellationRequested();
+        int inconsistentWindingEdges = CountInconsistentWindingEdges(faces, cancellationToken);
 
         return new MeshQualityResult(
             vertices.Count(vertex => vertex.HasValue),
@@ -299,14 +303,17 @@ public sealed class MeshQualityAnalyzer
             Math.Floor(vertex.Z / DuplicatePositionTolerance));
     }
 
-    private static int CountInconsistentWindingEdges(List<int[]> faces)
+    private static int CountInconsistentWindingEdges(List<int[]> faces, CancellationToken cancellationToken)
     {
         var edges = new Dictionary<(int A, int B), (int Count, int DirectionSum)>();
 
         foreach (int[] face in faces)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int i = 0; i < face.Length; i++)
             {
+                if ((i & 1023) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
                 int start = face[i];
                 int end = face[(i + 1) % face.Length];
 
