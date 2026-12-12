@@ -73,7 +73,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 $"\nModels: {_report.ObjModelCount:N0} | valid: {_report.ValidObjModelCount:N0} | triangles: {_report.TotalTriangles:N0}" +
                 $"\nMesh quality: {_report.TotalDuplicatePositions:N0} duplicate positions | {_report.TotalDegenerateTriangles:N0} degenerate triangles | {_report.TotalInconsistentWindingEdges:N0} inconsistent winding edges" +
                 $"\nPPM textures: {_report.PpmTextureCount:N0} | all decoded textures RGBA base: {FormatBytes(_report.EstimatedTextureRgbaBytes)} | mip chains: {FormatBytes(_report.EstimatedTextureMipChainBytes)}" +
-                $"\nAlternative compressed mip-chain planning totals — BC1: {FormatBytes(_report.EstimatedTextureBc1MipChainBytes)} | BC2/DXT3: {FormatBytes(_report.EstimatedTextureBc2MipChainBytes)} | BC3: {FormatBytes(_report.EstimatedTextureBc3MipChainBytes)} | BC5: {FormatBytes(_report.EstimatedTextureBc5MipChainBytes)} (logical estimates only; not Xenos layouts)" +
+                $"\nAlternative compressed mip-chain planning totals — BC1: {FormatBytes(_report.EstimatedTextureBc1MipChainBytes)} | BC2/DXT3: {FormatBytes(_report.EstimatedTextureBc2MipChainBytes)} | BC3: {FormatBytes(_report.EstimatedTextureBc3MipChainBytes)} | BC4: {FormatBytes(_report.EstimatedTextureBc4MipChainBytes)} | BC5: {FormatBytes(_report.EstimatedTextureBc5MipChainBytes)} (logical estimates only; not Xenos layouts)" +
                 $"\nMTL libraries: {_report.MaterialLibraryCount:N0} | missing libraries: {_report.MissingMaterialLibraries:N0} | missing definitions: {_report.MissingMaterialDefinitions:N0} | missing textures: {_report.MissingMaterialTextures:N0}" +
                 $"\nGeometry buffer planning: {BuildGeometryBufferSummary(_report)}";
 
@@ -238,9 +238,9 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 $"{vertices:N0} vertices / {indices:N0} indices at an assumed 32-byte vertex stride, {indexBits}-bit indices: {FormatBytes(geometryBytes)} aligned logical buffer allocation";
         }
 
-        // DDS assets also carry format-aware BC1/BC3 alternatives from structural
-        // inspection. Keep these as separate scenarios instead of adding them to the
-        // RGBA estimate (which would double-count the same DDS textures).
+        // DDS assets carry format-aware BC1/BC2/BC3/BC4/BC5 alternatives from
+        // structural inspection. Keep each as a separate scenario instead of adding
+        // compressed estimates to RGBA (which would double-count the same DDS assets).
         long ddsRgbaMipBytes = report.Assets
             .Where(asset => asset.AssetType.Equals(
                 "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
@@ -257,6 +257,10 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             .Where(asset => asset.AssetType.Equals(
                 "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
             .Sum(asset => asset.EstimatedBc3MipChainBytes ?? 0);
+        long ddsBc4MipBytes = report.Assets
+            .Where(asset => asset.AssetType.Equals(
+                "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
+            .Sum(asset => asset.EstimatedBc4MipChainBytes ?? 0);
         long ddsBc5MipBytes = report.Assets
             .Where(asset => asset.AssetType.Equals(
                 "DDS block-compressed texture", StringComparison.OrdinalIgnoreCase))
@@ -276,13 +280,16 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         Xbox360ResourcePlanner.UnifiedMemoryEstimate bc3Scenario =
             Xbox360ResourcePlanner.EstimateUnifiedMemory(
                 checked(nonDdsTextureMipBytes + ddsBc3MipBytes), geometryBytes);
+        Xbox360ResourcePlanner.UnifiedMemoryEstimate bc4Scenario =
+            Xbox360ResourcePlanner.EstimateUnifiedMemory(
+                checked(nonDdsTextureMipBytes + ddsBc4MipBytes), geometryBytes);
         Xbox360ResourcePlanner.UnifiedMemoryEstimate bc5Scenario =
             Xbox360ResourcePlanner.EstimateUnifiedMemory(
                 checked(nonDdsTextureMipBytes + ddsBc5MipBytes), geometryBytes);
 
         return $"{geometrySummary}. Combined RGBA texture mip payload + geometry allocation: {FormatBytes(combined.TotalPlannedBytes)} / {FormatBytes(combined.BudgetBytes)} nominal planning budget ({combined.BudgetUtilizationPercent:0.##}%). " +
             (combined.ExceedsBudget ? "The RGBA estimate exceeds the nominal budget. " : "") +
-            $"DDS-only alternative scenarios (not combined with the RGBA DDS payload): BC1 {FormatBytes(bc1Scenario.TotalPlannedBytes)} ({bc1Scenario.BudgetUtilizationPercent:0.##}%), BC2/DXT3 {FormatBytes(bc2Scenario.TotalPlannedBytes)} ({bc2Scenario.BudgetUtilizationPercent:0.##}%), BC3 {FormatBytes(bc3Scenario.TotalPlannedBytes)} ({bc3Scenario.BudgetUtilizationPercent:0.##}%), BC5 {FormatBytes(bc5Scenario.TotalPlannedBytes)} ({bc5Scenario.BudgetUtilizationPercent:0.##}%). " +
+            $"DDS-only alternative scenarios (not combined with the RGBA DDS payload): BC1 {FormatBytes(bc1Scenario.TotalPlannedBytes)} ({bc1Scenario.BudgetUtilizationPercent:0.##}%), BC2/DXT3 {FormatBytes(bc2Scenario.TotalPlannedBytes)} ({bc2Scenario.BudgetUtilizationPercent:0.##}%), BC3 {FormatBytes(bc3Scenario.TotalPlannedBytes)} ({bc3Scenario.BudgetUtilizationPercent:0.##}%), BC4 {FormatBytes(bc4Scenario.TotalPlannedBytes)} ({bc4Scenario.BudgetUtilizationPercent:0.##}%), BC5 {FormatBytes(bc5Scenario.TotalPlannedBytes)} ({bc5Scenario.BudgetUtilizationPercent:0.##}%). " +
             "Planning only: compressed DDS figures are logical block-payload alternatives, vertex stride is assumed, and code/audio/animation/render-target/runtime reservations are not inferred. Not a Xenos layout, untile result or residency measurement.";
     }
 
