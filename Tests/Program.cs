@@ -2645,6 +2645,34 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Xbox360TextureUntiler.CalculateTiledBlockOffset(31, 31, 32, 8) == 8056);
     Check("Xenos BC1 2D tiled address is a bijection across a full macro tile",
         bc1AddressMapIsBijective && visitedBc1Offsets.All(value => value));
+
+    bool smallElementTileMappingsValid = true;
+    foreach ((int bytesPerBlock, int tileBlocks) in new[] { (1, 128), (2, 64) })
+    {
+        bool[] seenOffsets = new bool[tileBlocks * tileBlocks];
+        for (int y = 0; y < tileBlocks; y++)
+        {
+            for (int x = 0; x < tileBlocks; x++)
+            {
+                int offset = Xbox360TextureUntiler.CalculateTiledBlockOffset(
+                    x, y, tileBlocks, bytesPerBlock);
+                int blockIndex = offset / bytesPerBlock;
+                if (offset % bytesPerBlock != 0 ||
+                    blockIndex < 0 || blockIndex >= seenOffsets.Length ||
+                    seenOffsets[blockIndex])
+                {
+                    smallElementTileMappingsValid = false;
+                    continue;
+                }
+                seenOffsets[blockIndex] = true;
+            }
+        }
+        smallElementTileMappingsValid &= seenOffsets.All(value => value);
+    }
+    Check("Xenos 1-byte and 2-byte element maps use 128x128 and 64x64 tile alignment",
+        Xbox360TextureUntiler.GetTileAlignmentBlocks(1) == 128 &&
+        Xbox360TextureUntiler.GetTileAlignmentBlocks(2) == 64 &&
+        smallElementTileMappingsValid);
     Check("Xenos BC1 2D untile restores row-major block order",
         Xbox360TextureUntiler.Untile2D(
             syntheticBc1Tiled, 32, 32, 32, 8).SequenceEqual(expectedBc1Linear));
