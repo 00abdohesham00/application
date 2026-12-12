@@ -4,11 +4,11 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `3921da71c14688f45543040681eadaf53f5e59c2`
+- **Latest CI-verified code and workflow revision:** `35d40ebfa3ab10e0e3b4ca5f3f4f28e2ad640851`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1217](https://github.com/00abdohesham00/application/actions/runs/49023626799) built both Release projects successfully and reported **334 passed, 0 failed with 0 warnings and 0 errors in both Release builds**.
-- CI now tests pull-request branch commits through the pull-request event rather than launching duplicate branch-push and pull-request runs. Main-branch pushes and manual dispatch remain supported.
+- **Latest completed Windows .NET 10 CI:** [run #1261](https://github.com/00abdohesham00/application/actions/runs/49031042040) built both Release projects successfully and reported **385 passed, 0 failed, 0 warnings and 0 errors**.
+- The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
 
@@ -26,13 +26,20 @@
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
-## Xbox 360 independent mip-set preparation — implementation added, CI pending
+## Xbox 360 independent mip-set preparation — verified in CI
 
 - Added `Xbox360TextureMip2D` descriptors and `Untile2DMips` to process a caller-supplied sequence of independently stored 2D mip payloads.
 - Each level carries its own visible block dimensions, aligned pitch, block size and explicit endian mode. The caller must provide exact source slices from verified metadata.
 - Enforces a 32-level descriptor cap, the existing per-level output cap, a configurable aggregate output budget (512 MiB default), checked size arithmetic, endian compatibility and cancellation. The aggregate budget is checked before output allocation.
 - Added four regression checks for multi-level output, per-level dimensions, aggregate budget rejection, empty input and pre-cancelled operation.
 - Boundary: this deliberately does not infer packed mip-tail offsets, array/cubemap strides, or proprietary container metadata. It is a safe orchestration layer for independently extracted mip payloads, not a complete Xbox 360 texture-container importer.
+
+## Latest repository verification — 12 December 2026
+
+- The live PR head is `35d40ebfa3ab10e0e3b4ca5f3f4f28e2ad640851`.
+- Windows .NET 10 workflow run [#1261](https://github.com/00abdohesham00/application/actions/runs/49031042040) completed successfully on that exact commit.
+- Both Release builds completed with **0 warnings / 0 errors**; the regression runner reported **385 passed / 0 failed**.
+- The regression run used the synthetic fixture because no demo-folder argument was supplied. This is automated regression verification, not manual WPF interaction or target-console validation.
 
 ## Latest verified work — prepared-package semantic validation
 
