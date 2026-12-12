@@ -1025,7 +1025,7 @@ string qualityObj = Path.Combine(project, "Models", "quality.obj");
     string excessivePolygonQualityObj = Path.Combine(project, "Models", "quality-excessive-polygon.obj");
     string[] excessivePolygonLines = Enumerable.Range(1, 257)
         .Select(index => $"v {index} 0 0")
-        .Append("f " + string.Join(" ", Enumerable.Range(1, 257)));
+        .Append("f " + string.Join(" ", Enumerable.Range(1, 257)))
         .ToArray();
     File.WriteAllLines(excessivePolygonQualityObj, excessivePolygonLines);
     MeshQualityResult excessivePolygonQuality =
