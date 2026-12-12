@@ -334,3 +334,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **B/G:** PPM reading, parsing and unique-color counting now accept cancellation tokens. DDS decoding checks cancellation between blocks; TGA decoding checks between pixel batches and RLE packets. DDS/TGA file reads are chunked with cancellation checks.
 - Added pre-cancelled PPM inspection regression coverage.
 - Windows .NET 10 CI run #1014: **289 passed, 0 failed**; both builds succeeded.
+
+## Additional structural and cancellation hardening — 12 December 2026
+
+- **D:** PSARC structural inspection now rejects overlapping stored payload ranges across TOC entries while accepting exactly adjacent ranges. Added overlapping/adjacent archive fixtures.
+- **D:** ELF inspection now validates every nonzero section-name offset against the declared `SHT_STRTAB` size. Added valid and out-of-range section-name fixtures.
+- **C/G:** MTL material conversion accepts an optional cancellation token, checks cancellation during parsing and before publishing the JSON manifest, and has a pre-cancelled regression.
+- **A/C/G:** OBJ preparation now scans MTL map declarations line-by-line with cancellation checks rather than allocating a full `Split` array.
+- These changes and their new regression fixtures are committed after Windows CI run #1014. They have **not yet been built or executed**; the earlier 289 passed / 0 failed result applies to the preceding revision.
