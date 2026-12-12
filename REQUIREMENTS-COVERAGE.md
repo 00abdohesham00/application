@@ -66,5 +66,5 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Requirement | Status | Evidence / limitation |
 |---|---|---|
 | OBJ → MTL → texture reference validation | Extended / verified | New `PreparedPackageSemanticValidator` checks quoted library and texture paths, `usemtl` declarations, missing dependencies, unsafe paths and reparse points with bounded reads and cancellation. |
-| Package workflow integration | Implemented / verified | Dependency-closed package creation runs semantic validation and displays the result alongside SHA-256 integrity verification. |
-| Windows .NET 10 CI | Verified | Run #1209: both Release builds succeeded; **334 passed / 0 failed**. |
+| Package workflow integration | Implemented / verified | Dependency-closed package creation and standalone package-manifest creation run semantic validation and display the result alongside SHA-256 integrity verification. |
+| Windows .NET 10 CI | Verified | Run #1217: both Release builds succeeded with **0 warnings / 0 errors**; **334 passed / 0 failed**. |
