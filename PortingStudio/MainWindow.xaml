@@ -59,6 +59,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -104,6 +105,13 @@
                         VerticalAlignment="Center"
                         Background="#28634F"
                         ToolTip="Prepare all selected OBJ models and collect their MTL/texture dependencies into a new output folder."/>
+                <Button Grid.Column="8"
+                        x:Name="CancelPackageButton"
+                        Content="Cancel Package"
+                        Click="CancelPackage_Click"
+                        VerticalAlignment="Center"
+                        IsEnabled="False"
+                        Background="#713C43"/>
             </Grid>
         </Border>
 
