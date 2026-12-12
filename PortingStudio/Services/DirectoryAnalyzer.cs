@@ -164,7 +164,7 @@ public sealed class DirectoryAnalyzer
 
                         if ((attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped symbolic link or reparse-point directory: {directory}");
                             continue;
                         }
@@ -180,7 +180,7 @@ public sealed class DirectoryAnalyzer
                         {
                             if (!directoryLimitReported)
                             {
-                                report.Warnings.Add(
+                                AddWarning(
                                     $"Directory scan stopped discovering folders after the {MaximumDirectories:N0}-directory safety limit.");
                                 directoryLimitReported = true;
                             }
@@ -189,7 +189,7 @@ public sealed class DirectoryAnalyzer
 
                         if (!visitedDirectories.Add(normalizedDirectory))
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped duplicate directory entry: {directory}");
                             continue;
                         }
@@ -201,7 +201,7 @@ public sealed class DirectoryAnalyzer
                         UnauthorizedAccessException or
                         SecurityException)
                     {
-                        report.Warnings.Add(
+                        AddWarning(
                             $"Could not inspect directory '{directory}': {ex.Message}");
                     }
                 }
@@ -210,17 +210,17 @@ public sealed class DirectoryAnalyzer
             }
             catch (UnauthorizedAccessException)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Access denied while listing directories: {current}");
             }
             catch (IOException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Could not read directory '{current}': {ex.Message}");
             }
             catch (SecurityException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Security restriction while reading directory '{current}': {ex.Message}");
             }
 
@@ -238,7 +238,7 @@ public sealed class DirectoryAnalyzer
 
                         if ((attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped symbolic link or reparse-point file: {path}");
                             continue;
                         }
@@ -253,21 +253,21 @@ public sealed class DirectoryAnalyzer
 
                         if (!info.Exists)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"File disappeared before it could be inspected: {path}");
                             continue;
                         }
 
                         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped symbolic link or reparse-point file: {path}");
                             continue;
                         }
 
                         if (report.Files.Count >= MaximumFiles)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Directory scan stopped collecting files after the {MaximumFiles:N0}-file safety limit.");
                             fileLimitReached = true;
                             break;
@@ -291,24 +291,24 @@ public sealed class DirectoryAnalyzer
                         UnauthorizedAccessException or
                         SecurityException)
                     {
-                        report.Warnings.Add(
+                        AddWarning(
                             $"Could not inspect file '{path}': {ex.Message}");
                     }
                 }
             }
             catch (UnauthorizedAccessException)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Access denied while listing files: {current}");
             }
             catch (IOException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Could not list files in '{current}': {ex.Message}");
             }
             catch (SecurityException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Security restriction while listing files in '{current}': {ex.Message}");
             }
 
