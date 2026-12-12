@@ -2199,10 +2199,10 @@ public sealed class CompatibilityAnalyzer
                         BitsPerPixel = dds.BitsPerPixel,
                         EstimatedRgbaBytes = baseBytes,
                         EstimatedMipChainBytes = mipBytes,
-                        EstimatedBc1MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc1).MipChainBytes,
-                        EstimatedBc2MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc2).MipChainBytes,
-                        EstimatedBc3MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc3).MipChainBytes,
-                        EstimatedBc5MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc5).MipChainBytes,
+                        EstimatedBc1MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc1, dds.MipCount).MipChainBytes,
+                        EstimatedBc2MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc2, dds.MipCount).MipChainBytes,
+                        EstimatedBc3MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc3, dds.MipCount).MipChainBytes,
+                        EstimatedBc5MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(dds.Width, dds.Height, Xbox360ResourcePlanner.TextureFormat.Bc5, dds.MipCount).MipChainBytes,
                         Notes =
                         [
                             $"DDS format: {dds.Format}; mip levels: {dds.MipCount}; compressed payload bytes: {dds.PayloadBytes}.",
@@ -2331,6 +2331,7 @@ public sealed class CompatibilityAnalyzer
                                 EstimatedBc1MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(width, height, Xbox360ResourcePlanner.TextureFormat.Bc1).MipChainBytes,
                                 EstimatedBc2MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(width, height, Xbox360ResourcePlanner.TextureFormat.Bc2).MipChainBytes,
                                 EstimatedBc3MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(width, height, Xbox360ResourcePlanner.TextureFormat.Bc3).MipChainBytes,
+                                EstimatedBc5MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(width, height, Xbox360ResourcePlanner.TextureFormat.Bc5).MipChainBytes,
                                 Notes =
                                 [
                                     "Decoded with the built-in Windows Imaging Component codec.",
@@ -2479,6 +2480,7 @@ public sealed class CompatibilityAnalyzer
                     EstimatedBc1MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(p.Width, p.Height, Xbox360ResourcePlanner.TextureFormat.Bc1).MipChainBytes,
                     EstimatedBc2MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(p.Width, p.Height, Xbox360ResourcePlanner.TextureFormat.Bc2).MipChainBytes,
                     EstimatedBc3MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(p.Width, p.Height, Xbox360ResourcePlanner.TextureFormat.Bc3).MipChainBytes,
+                    EstimatedBc5MipChainBytes = Xbox360ResourcePlanner.EstimateTexture(p.Width, p.Height, Xbox360ResourcePlanner.TextureFormat.Bc5).MipChainBytes,
                     Notes =
                     [
                         $"Max channel value: {p.MaxColorValue}",
