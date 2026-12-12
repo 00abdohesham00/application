@@ -3410,14 +3410,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             new Xbox360ResourcePlanner.VolumeTextureRequest(
                 2, 2, 2, Xbox360ResourcePlanner.TextureFormat.Rgba32, MipLevels: 1)
         ],
-        unifiedMemoryBudgetBytes: 100,
+        unifiedMemoryBudgetBytes: 50,
         allocationAlignmentBytes: 16);
     Check("Xbox 360 resource planner aggregates mixed 3D texture sets",
         volumeTextureSet.Textures.Count == 2 &&
-        volumeTextureSet.TotalLogicalBytes == 104 &&
-        volumeTextureSet.TotalAlignedBytes == 112 &&
+        volumeTextureSet.TotalLogicalBytes == 64 &&
+        volumeTextureSet.TotalAlignedBytes == 64 &&
         volumeTextureSet.ExceedsUnifiedMemoryBudget &&
-        Math.Abs(volumeTextureSet.BudgetUtilizationPercent - 112d) < 0.0001 &&
+        Math.Abs(volumeTextureSet.BudgetUtilizationPercent - 128d) < 0.0001 &&
         volumeTextureSet.TotalAlignedBytes ==
             volumeTextureSet.Textures.Sum(texture => texture.AlignedAllocationBytes));
 
