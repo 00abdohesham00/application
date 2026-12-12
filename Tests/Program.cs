@@ -774,10 +774,6 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("DXT4"))));
-    Console.WriteLine("DIAG BC5 raster/PPM: " + string.Join(" | ", consoleReport.Assets
-        .Where(a => a.Asset.Contains("tiny.ppm", StringComparison.OrdinalIgnoreCase) ||
-                    a.Asset.Contains("alpha.png", StringComparison.OrdinalIgnoreCase))
-        .Select(a => $"{a.Asset}: {a.Width}x{a.Height}, BC5={a.EstimatedBc5MipChainBytes?.ToString() ?? "<null>"}")));
     Check("Raster and PPM assets expose BC5 planning estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/tiny.ppm" &&
             a.EstimatedBc5MipChainBytes == 32) &&
