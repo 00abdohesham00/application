@@ -3402,6 +3402,76 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rejects invalid 3D texture allocation alignment",
         invalidVolumeAlignmentRejected);
 
+    Xbox360ResourcePlanner.VolumeTextureSetEstimate volumeTextureSet =
+        Xbox360ResourcePlanner.EstimateVolumeTextureSet(
+        [
+            new Xbox360ResourcePlanner.VolumeTextureRequest(
+                4, 4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, MipLevels: 1),
+            new Xbox360ResourcePlanner.VolumeTextureRequest(
+                2, 2, 2, Xbox360ResourcePlanner.TextureFormat.Rgba32, MipLevels: 1)
+        ],
+        unifiedMemoryBudgetBytes: 100,
+        allocationAlignmentBytes: 16);
+    Check("Xbox 360 resource planner aggregates mixed 3D texture sets",
+        volumeTextureSet.Textures.Count == 2 &&
+        volumeTextureSet.TotalLogicalBytes == 104 &&
+        volumeTextureSet.TotalAlignedBytes == 112 &&
+        volumeTextureSet.ExceedsUnifiedMemoryBudget &&
+        Math.Abs(volumeTextureSet.BudgetUtilizationPercent - 112d) < 0.0001 &&
+        volumeTextureSet.TotalAlignedBytes ==
+            volumeTextureSet.Textures.Sum(texture => texture.AlignedAllocationBytes));
+
+    bool invalidVolumeSetBudgetRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateVolumeTextureSet(
+            Array.Empty<Xbox360ResourcePlanner.VolumeTextureRequest>(),
+            unifiedMemoryBudgetBytes: 0);
+    }
+    catch (ArgumentOutOfRangeException) { invalidVolumeSetBudgetRejected = true; }
+    Check("Xbox 360 volume texture-set planner validates budget for empty sets",
+        invalidVolumeSetBudgetRejected);
+
+    using (var cancelledVolumePlan = new CancellationTokenSource())
+    {
+        cancelledVolumePlan.Cancel();
+        bool volumePlanningCancelled = false;
+        try
+        {
+            Xbox360ResourcePlanner.EstimateVolumeTextureSet(
+                [new Xbox360ResourcePlanner.VolumeTextureRequest(
+                    4, 4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1)],
+                cancellationToken: cancelledVolumePlan.Token);
+        }
+        catch (OperationCanceledException) { volumePlanningCancelled = true; }
+        Check("Xbox 360 volume texture-set planning honors cancellation",
+            volumePlanningCancelled);
+    }
+
+    bool excessiveVolumeSetRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateVolumeTextureSet(
+            Enumerable.Repeat(
+                new Xbox360ResourcePlanner.VolumeTextureRequest(
+                    1, 1, 1, Xbox360ResourcePlanner.TextureFormat.Rgba32),
+                Xbox360ResourcePlanner.MaximumTextureRequests + 1));
+    }
+    catch (InvalidDataException) { excessiveVolumeSetRejected = true; }
+    Check("Xbox 360 volume texture-set planning enforces a bounded request count",
+        excessiveVolumeSetRejected);
+
+    bool invalidVolumeSetAlignmentRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateVolumeTextureSet(
+            Array.Empty<Xbox360ResourcePlanner.VolumeTextureRequest>(),
+            allocationAlignmentBytes: 0);
+    }
+    catch (ArgumentOutOfRangeException) { invalidVolumeSetAlignmentRejected = true; }
+    Check("Xbox 360 volume texture-set planner validates alignment for empty sets",
+        invalidVolumeSetAlignmentRejected);
+
     Xbox360ResourcePlanner.TextureEstimate bc3OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
         5, 7, Xbox360ResourcePlanner.TextureFormat.Bc3, mipLevels: 1);
     Check("Xbox 360 resource planner rounds BC3 partial blocks upward",

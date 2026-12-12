@@ -101,6 +101,62 @@ public static class Xbox360ResourcePlanner
             "Aggregate texture payload planning only. The nominal unified-memory figure is not memory available exclusively to textures or to one title; code, geometry, audio, render targets, runtime overhead and platform allocation are not deducted. Xenos tiling/swizzling and runtime residency are not modeled.");
     }
 
+    public sealed record VolumeTextureRequest(
+        int Width, int Height, int Depth, TextureFormat Format, int? MipLevels = null);
+
+    public sealed record VolumeTextureSetEstimate(
+        IReadOnlyList<VolumeTextureEstimate> Textures,
+        long TotalLogicalBytes,
+        long TotalAlignedBytes,
+        long UnifiedMemoryBudgetBytes,
+        bool ExceedsUnifiedMemoryBudget,
+        double BudgetUtilizationPercent,
+        string Qualification);
+
+    /// <summary>
+    /// Aggregates conventional 3D texture estimates with bounded iteration,
+    /// cancellation and a caller-supplied planning budget.
+    /// </summary>
+    public static VolumeTextureSetEstimate EstimateVolumeTextureSet(
+        IEnumerable<VolumeTextureRequest> textures,
+        long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes,
+        int allocationAlignmentBytes = 4096,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(textures);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (unifiedMemoryBudgetBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(unifiedMemoryBudgetBytes));
+        if (allocationAlignmentBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(allocationAlignmentBytes));
+
+        var estimates = new List<VolumeTextureEstimate>();
+        long logicalTotal = 0;
+        long alignedTotal = 0;
+        int requestCount = 0;
+        foreach (VolumeTextureRequest texture in textures)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++requestCount > MaximumTextureRequests)
+                throw new InvalidDataException(
+                    $"Volume texture set exceeds the {MaximumTextureRequests:N0}-request planning limit.");
+            ArgumentNullException.ThrowIfNull(texture);
+            VolumeTextureEstimate estimate = EstimateVolumeTexture(
+                texture.Width, texture.Height, texture.Depth, texture.Format,
+                texture.MipLevels, allocationAlignmentBytes);
+            estimates.Add(estimate);
+            logicalTotal = checked(logicalTotal + estimate.MipChainBytes);
+            alignedTotal = checked(alignedTotal + estimate.AlignedAllocationBytes);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new VolumeTextureSetEstimate(
+            estimates, logicalTotal, alignedTotal, unifiedMemoryBudgetBytes,
+            alignedTotal > unifiedMemoryBudgetBytes,
+            alignedTotal * 100d / unifiedMemoryBudgetBytes,
+            "Aggregate logical 3D texture planning only. Nominal unified memory is not exclusively available to textures. Xenos volume tiling/swizzling, slice layout, packed mip tails, runtime residency, metadata and other title memory are not modeled.");
+    }
+
     public sealed record RenderTargetEstimate(
         int Width,
         int Height,

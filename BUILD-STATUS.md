@@ -528,3 +528,10 @@ The following implementation work has been added after the last recorded Windows
 - BC6H/BC7 and non-block DXGI formats remain unsupported for pixel conversion; arrays/cubemaps/volumes and Xbox-specific tiled/swizzled payloads remain unsupported.
 - Windows .NET 10 CI run #1239 on commit `832e74e` verified DX10 BC1/BC5 decoding: **368 passed / 0 failed**; both builds had **0 warnings and 0 errors**.
 - Windows .NET 10 CI run #1241 on commit `5bb3f83` verified DX10 BC4 unsigned/signed decoding: **370 passed / 0 failed**; both builds had **0 warnings and 0 errors**. Additional BC2/BC3 decode and BC4 grayscale-pixel assertions are being added.
+
+## Aggregate 3D texture-set planning — 12 December 2026
+
+- **E:** Added bounded aggregate planning for multiple 3D textures, including per-resource mip-chain and aligned-allocation totals, aggregate budget-overrun reporting, cancellation, and a 100,000-request safety cap.
+- **G:** Added regression coverage for mixed compressed/uncompressed volume sets, aggregate totals, budget overrun, cancellation, invalid budget/alignment and excessive request count.
+- Estimates remain logical payload planning only; no Xenos volume tiling, packed mip-tail, slice layout, runtime allocation or residency claim is made.
+- CI verification pending.
