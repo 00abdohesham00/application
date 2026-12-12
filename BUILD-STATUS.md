@@ -19,10 +19,10 @@
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **95%** |
 | E | Xbox 360 adaptation | **75%** |
-| F | Build and output | **43%** |
-| G | Testing and automation | **98%** |
-| H | UI and integration | **91%** |
-|  | **Overall application development** | **91%** |
+| F | Build and output | **48%** |
+| G | Testing and automation | **99%** |
+| H | UI and integration | **92%** |
+|  | **Overall application development** | **92%** |
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
