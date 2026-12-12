@@ -283,3 +283,10 @@ The following implementation work has been added after the last recorded Windows
 - **A/G:** Mesh topology analysis now checks a 256 MiB OBJ input limit on the same read-shared stream used for parsing, rather than reopening the path after validation. It also accepts a CancellationToken and checks it while reading lines.
 - Added regression coverage for pre-cancelled analysis and rejection of a sparse OBJ file above the input limit.
 - Regression source inventory: **270 Check(...) call sites**; this is a source count, not an executed pass count. The new topology changes are awaiting Windows .NET 10 CI.
+
+
+## Compatibility-inspection input bounds — 12 December 2026
+
+- **D/G:** Compatibility inspection now reads OBJ material references and MTL libraries through a shared bounded-stream helper. OBJ inspection is capped at 256 MiB and 5,000,000 lines; MTL inspection is capped at 32 MiB and 500,000 lines; both enforce a 1,000,000-character line cap and honor cancellation while reading.
+- The stream used for size validation is the same stream used for parsing, preventing a separate-check/reopen race.
+- Regression source inventory: **270 Check(...) call sites** (not an executed pass count). Latest compatibility-inspection and topology changes await CI verification.
