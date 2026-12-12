@@ -745,6 +745,7 @@ public sealed class CompatibilityAnalyzer
         ulong totalStoredBytes = 0;
         ulong totalUncompressedBytes = 0;
         var referencedBlockRanges = new List<(ulong Start, ulong End)>();
+        var storedDataRanges = new List<(ulong Start, ulong End, uint EntryIndex)>();
 
         ulong ReadUInt40(ReadOnlySpan<byte> value)
         {
@@ -794,10 +795,14 @@ public sealed class CompatibilityAnalyzer
                 storedBytes = checked(storedBytes + storedBlockSize);
             }
 
-            if (storedBytes > 0 &&
-                (dataOffset < tocLength || dataOffset > (ulong)stream.Length ||
-                 storedBytes > (ulong)stream.Length - dataOffset))
-                throw new InvalidDataException($"PSARC TOC entry {index} has a stored data range outside the archive.");
+            if (storedBytes > 0)
+            {
+                if (dataOffset < tocLength || dataOffset > (ulong)stream.Length ||
+                    storedBytes > (ulong)stream.Length - dataOffset)
+                    throw new InvalidDataException($"PSARC TOC entry {index} has a stored data range outside the archive.");
+
+                storedDataRanges.Add((dataOffset, checked(dataOffset + storedBytes), index));
+            }
 
             totalStoredBytes = checked(totalStoredBytes + storedBytes);
             totalUncompressedBytes = checked(totalUncompressedBytes + uncompressedSize);
@@ -813,6 +818,19 @@ public sealed class CompatibilityAnalyzer
         }
         if (expectedBlockIndex != blockEntryCount)
             throw new InvalidDataException("PSARC block-size table contains unreferenced block entries.");
+
+        // Every TOC entry owns a distinct contiguous payload range. Overlapping
+        // ranges can make two logical files alias the same bytes or cause one
+        // entry to read another entry's payload.
+        storedDataRanges.Sort((left, right) => left.Start.CompareTo(right.Start));
+        for (int index = 1; index < storedDataRanges.Count; index++)
+        {
+            var previous = storedDataRanges[index - 1];
+            var current = storedDataRanges[index];
+            if (current.Start < previous.End)
+                throw new InvalidDataException(
+                    $"PSARC TOC entries {previous.EntryIndex} and {current.EntryIndex} have overlapping stored data ranges.");
+        }
 
         return
         [
