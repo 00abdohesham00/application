@@ -589,6 +589,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         string? output = ChooseOutputFolder("Choose a new or empty folder for the prepared asset package");
         if (output == null) return;
 
+        var cancellation = new CancellationTokenSource();
+        _packageManifestCancellation = cancellation;
         SetBusy(true, $"Preparing {selectedModels.Count} selected model(s) and resolving all referenced dependencies...");
         try
         {
@@ -596,13 +598,15 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 .Select(model => Path.GetFullPath(Path.Combine(_scan.RootPath, model.RelativePath)))
                 .ToArray();
             PreparedAssetPackageResult result = await _packageBuilder.BuildAsync(
-                sources, _scan.RootPath, output);
+                sources, _scan.RootPath, output, cancellation.Token);
 
+            cancellation.Token.ThrowIfCancellationRequested();
             string manifestPath = Path.Combine(output, "portingstudio-package-manifest.json");
             var manifestService = new PreparedPackageManifestService();
             PreparedPackageManifest manifest = manifestService.Create(
-                output, manifestPath, _scan.RootPath, profile.Name);
-            PreparedPackageVerificationResult verification = manifestService.Verify(output, manifestPath);
+                output, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
+            PreparedPackageVerificationResult verification = manifestService.Verify(
+                output, manifestPath, cancellation.Token);
 
             string summary =
                 $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files; integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s))." +
@@ -612,12 +616,19 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
             await RevalidateOutputFolderAsync(output, "Prepared asset package", summary);
         }
+        catch (OperationCanceledException)
+        {
+            OperationStatusText.Text =
+                "Prepared-package build was cancelled. Any files committed by an interrupted package-copy phase were rolled back; if preparation had already completed, the prepared folder may remain without its manifest.";
+        }
         catch (Exception ex)
         {
             ShowError("Prepared package creation failed", ex);
         }
         finally
         {
+            _packageManifestCancellation = null;
+            cancellation.Dispose();
             SetBusy(false);
         }
     }
