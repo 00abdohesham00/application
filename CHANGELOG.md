@@ -1,3 +1,9 @@
+## Bounded OBJ topology analysis and repair — 13 December 2026
+
+- **A:** `MeshQualityAnalyzer` now caps topology edge processing at 4,000,000 edges, preventing unusually large face sets from expanding the edge dictionary without bound. Cancellation is also checked while reducing the edge map.
+- **A:** `MeshRepairOptimizationService` now rejects repair topology graphs above 500,000 triangles before allocating the edge-classification and adjacency graphs.
+- These are defensive workload limits, not geometry-format limits; ordinary meshes remain unaffected. The existing regression suite and Windows .NET 10 CI are being rerun against the updated branch head.
+
 ## Bounded Xenos mip source planning and mesh-analysis optimization — 13 December 2026
 
 - **A:** Duplicate-face detection in `MeshTopologyAnalyzer` now uses value-tuple keys instead of allocating a formatted string for every triangle. Orientation-independent duplicate detection is preserved.
