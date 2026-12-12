@@ -113,7 +113,7 @@ public sealed class CompatibilityAnalyzer
             "PS4 PKG, PSARC and PFS headers/tables plus SELF/SPRX and ELF headers are structurally inspected only; archive extraction, PFS decryption, SELF signature verification/decryption and executable conversion are not implemented.");
 
         report.Limitations.Add(
-            "Texture memory is an uncompressed RGBA estimate; actual allocation depends on format, tiling, alignment, mip policy and runtime use.");
+            "Texture memory includes an uncompressed RGBA estimate and alternative logical BC1/BC2/BC3/BC5 block-compressed mip-chain estimates. These alternatives are planning comparisons only; actual allocation depends on supported GPU formats, Xenos tiling/swizzling, pitch, alignment, mip policy and runtime use.");
 
         report.Limitations.Add(
             "OBJ planar concave polygons use ear clipping; self-intersecting, non-planar and degenerate polygons are skipped rather than emitted through an unsafe fan-triangulation fallback.");
