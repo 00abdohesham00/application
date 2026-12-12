@@ -238,7 +238,9 @@ public sealed class MeshTopologyAnalyzer
         var usedVertices = new HashSet<int>();
         var edgeUse = new Dictionary<(int A, int B), int>();
         var edgeDirectionBalance = new Dictionary<(int A, int B), int>();
-        var duplicateFaces = new HashSet<string>(StringComparer.Ordinal);
+        // A value-tuple key avoids allocating one formatted string per triangle
+        // while preserving orientation-independent duplicate-face detection.
+        var duplicateFaces = new HashSet<(int A, int B, int C)>();
         int duplicateFaceCount = 0;
         var zeroLengthEdges = new HashSet<(int A, int B)>();
 
@@ -254,7 +256,7 @@ public sealed class MeshTopologyAnalyzer
 
             int[] sorted = { triangle.A, triangle.B, triangle.C };
             Array.Sort(sorted);
-            string faceKey = $"{sorted[0]}:{sorted[1]}:{sorted[2]}";
+            var faceKey = (sorted[0], sorted[1], sorted[2]);
 
             if (!duplicateFaces.Add(faceKey))
                 duplicateFaceCount++;
