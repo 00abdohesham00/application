@@ -1,6 +1,19 @@
 namespace PortingStudio.Services;
 
 /// <summary>
+/// Xenos texture element byte-order modes. Select the mode from the texture
+/// fetch metadata or a verified file-format definition; do not infer it from
+/// the pixel format alone.
+/// </summary>
+public enum Xbox360TextureEndianMode
+{
+    None,
+    Swap8In16,
+    Swap8In32,
+    Swap16In32
+}
+
+/// <summary>
 /// Untiles one 2D Xenos texture mip from macro-tiled block storage into row-major
 /// blocks. This does not decode BC formats or apply Xenos endian conversion.
 /// </summary>
@@ -61,6 +74,60 @@ public static class Xbox360TextureUntiler
         }
 
         return linear;
+    }
+
+    /// <summary>
+    /// Applies the Xenos element byte-order transform to linear block data.
+    /// This returns a new buffer and leaves the input unchanged.
+    /// </summary>
+    public static byte[] ApplyEndianTransform(
+        ReadOnlySpan<byte> linearData,
+        Xbox360TextureEndianMode endianMode,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        int unitSize = endianMode switch
+        {
+            Xbox360TextureEndianMode.None => 1,
+            Xbox360TextureEndianMode.Swap8In16 => 2,
+            Xbox360TextureEndianMode.Swap8In32 or
+                Xbox360TextureEndianMode.Swap16In32 => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(endianMode))
+        };
+
+        if (linearData.Length % unitSize != 0)
+            throw new InvalidDataException(
+                $"The data length must be a multiple of {unitSize} bytes for {endianMode}.");
+
+        byte[] transformed = linearData.ToArray();
+        if (unitSize == 1)
+            return transformed;
+
+        for (int offset = 0; offset < transformed.Length; offset += unitSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (endianMode == Xbox360TextureEndianMode.Swap8In16)
+            {
+                (transformed[offset], transformed[offset + 1]) =
+                    (transformed[offset + 1], transformed[offset]);
+            }
+            else if (endianMode == Xbox360TextureEndianMode.Swap8In32)
+            {
+                (transformed[offset], transformed[offset + 3]) =
+                    (transformed[offset + 3], transformed[offset]);
+                (transformed[offset + 1], transformed[offset + 2]) =
+                    (transformed[offset + 2], transformed[offset + 1]);
+            }
+            else
+            {
+                (transformed[offset], transformed[offset + 2]) =
+                    (transformed[offset + 2], transformed[offset]);
+                (transformed[offset + 1], transformed[offset + 3]) =
+                    (transformed[offset + 3], transformed[offset + 1]);
+            }
+        }
+
+        return transformed;
     }
 
     /// <summary>
@@ -153,6 +220,4 @@ public static class Xbox360TextureUntiler
                 "Block size must be 1, 2, 4, 8 or 16 bytes.");
     }
 
-    private static int AlignUp(int value, int alignment) =>
-        checked(((value + alignment - 1) / alignment) * alignment);
 }
