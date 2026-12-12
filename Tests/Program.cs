@@ -924,6 +924,29 @@ try
     string topologyInvalidFaceObj = Path.Combine(project, "Models", "topology-invalid-faces.obj");
     File.WriteAllText(topologyInvalidFaceObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\nf 1 2\nf 1 2 3\n");
+    bool topologyCancellationObserved = false;
+    using (var topologyCancellation = new CancellationTokenSource())
+    {
+        topologyCancellation.Cancel();
+        try
+        {
+            new MeshTopologyAnalyzer().Analyze(topologyInvalidFaceObj, topologyCancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            topologyCancellationObserved = true;
+        }
+    }
+    Check("Topology analysis honors cancellation before processing OBJ input", topologyCancellationObserved);
+
+    string oversizedTopologyObj = Path.Combine(temp, "topology-oversized.obj");
+    using (var oversizedStream = new FileStream(oversizedTopologyObj, FileMode.Create, FileAccess.Write, FileShare.None))
+        oversizedStream.SetLength(256L * 1024 * 1024 + 1);
+    bool oversizedTopologyRejected = false;
+    try { new MeshTopologyAnalyzer().Analyze(oversizedTopologyObj); }
+    catch (InvalidDataException) { oversizedTopologyRejected = true; }
+    Check("Topology analysis rejects OBJ files above its 256 MB input limit", oversizedTopologyRejected);
+
     MeshTopologyResult topologyInvalidFaces = new MeshTopologyAnalyzer().Analyze(topologyInvalidFaceObj);
     Check("Topology analysis counts malformed and out-of-range face references",
         topologyInvalidFaces.InvalidFaceCount == 2 &&
