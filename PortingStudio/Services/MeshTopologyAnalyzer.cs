@@ -9,6 +9,7 @@ public sealed class MeshTopologyAnalyzer
     private const int MaximumLineLength = 1_000_000;
     private const int MaximumLines = 5_000_000;
     private const int MaximumFaceCorners = 256;
+    private const long MaximumTopologyEdges = 4_000_000;
 
     public MeshTopologyResult Analyze(string filePath, CancellationToken cancellationToken = default)
     {
@@ -226,6 +227,9 @@ public sealed class MeshTopologyAnalyzer
 
                 if (triangles.Count + faceTriangles.Count > MaximumFaces)
                     throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
+                if (((long)triangles.Count + faceTriangles.Count) * 3 > MaximumTopologyEdges)
+                    throw new InvalidDataException(
+                        $"OBJ exceeds the {MaximumTopologyEdges:N0}-edge topology-analysis safety limit.");
 
                 foreach (int index in indices)
                     referencedVertices.Add(index);
@@ -244,8 +248,12 @@ public sealed class MeshTopologyAnalyzer
         int duplicateFaceCount = 0;
         var zeroLengthEdges = new HashSet<(int A, int B)>();
 
+        int processedTriangles = 0;
         foreach (var triangle in triangles)
         {
+            if ((processedTriangles++ & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
             usedVertices.Add(triangle.A);
             usedVertices.Add(triangle.B);
             usedVertices.Add(triangle.C);
@@ -266,10 +274,23 @@ public sealed class MeshTopologyAnalyzer
             AddZeroLengthEdge(triangle.C, triangle.A);
         }
 
-        int boundaryEdges = edgeUse.Count(e => e.Value == 1);
-        int nonManifoldEdges = edgeUse.Count(e => e.Value > 2);
-        int inconsistentWindingEdges = edgeUse.Count(e =>
-            e.Value == 2 && Math.Abs(edgeDirectionBalance.GetValueOrDefault(e.Key)) == 2);
+        int boundaryEdges = 0;
+        int nonManifoldEdges = 0;
+        int inconsistentWindingEdges = 0;
+        int inspectedEdges = 0;
+        foreach (var edge in edgeUse)
+        {
+            if ((inspectedEdges++ & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
+            if (edge.Value == 1)
+                boundaryEdges++;
+            else if (edge.Value > 2)
+                nonManifoldEdges++;
+            else if (edge.Value == 2 &&
+                     Math.Abs(edgeDirectionBalance.GetValueOrDefault(edge.Key)) == 2)
+                inconsistentWindingEdges++;
+        }
         int isolatedVertices = validVertexIndices.Count - referencedVertices.Count;
         int degenerateTriangleCount = triangles.Count(t =>
             IsDegenerateTriangle(t.A, t.B, t.C));
