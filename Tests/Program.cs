@@ -3480,7 +3480,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Xbox360ResourcePlanner.TextureEstimate bc4OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
         5, 7, Xbox360ResourcePlanner.TextureFormat.Bc4, mipLevels: 1);
     Check("Xbox 360 resource planner estimates BC4 single-channel partial blocks",
-        bc4OddDimensions.BaseLevelBytes == 16 &&
+        bc4OddDimensions.BaseLevelBytes == 32 &&
         bc4OddDimensions.BytesPerBlock == 8 &&
         bc4OddDimensions.BlockWidth == 4 &&
         bc4OddDimensions.BlockHeight == 4);
@@ -3489,7 +3489,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Xbox360ResourcePlanner.EstimateVolumeTexture(
             5, 7, 3, Xbox360ResourcePlanner.TextureFormat.Bc4, mipLevels: 1);
     Check("Xbox 360 resource planner estimates BC4 3D block payload",
-        bc4Volume.BaseLevelBytes == 48 && bc4Volume.MipChainBytes == 48);
+        bc4Volume.BaseLevelBytes == 96 && bc4Volume.MipChainBytes == 96);
 
     Xbox360ResourcePlanner.TextureEstimate bc5OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
         5, 7, Xbox360ResourcePlanner.TextureFormat.Bc5, mipLevels: 1);
