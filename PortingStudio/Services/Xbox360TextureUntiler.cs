@@ -73,6 +73,11 @@ public static class Xbox360TextureUntiler
         return CalculateTiledBlockOffsetUnchecked(x, y, pitchBlocks, bytesPerBlock);
     }
 
+    // Address decomposition follows the documented Xenia Tiled2D algorithm:
+    // https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_address.h
+    // Xenia is BSD-licensed; the corresponding copyright and license notice is
+    // retained in THIRD-PARTY-NOTICES.md. This C# implementation is an independent
+    // adaptation of the address formula, not a copied translation of its source.
     private static int CalculateTiledBlockOffsetUnchecked(
         int x,
         int y,
