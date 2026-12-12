@@ -1,3 +1,17 @@
+## Xenos 2D mip export and standard DDS output — 13 December 2026
+
+### New
+- `PortingStudio/Services/Xbox360DdsWriter.cs` — bounded standard DDS builder/writer for BC1–BC5; legacy DXT1/DXT3/DXT5 and DX10 BC4/BC5 headers; exact mip validation, cancellation, atomic no-overwrite output and reparse-point path checks.
+- `PortingStudio/Services/Xbox360TextureExportService.cs` — validates explicit 2D Xenos mip descriptors, untile/endian transforms and exports a standard linear DDS.
+
+### Modified
+- `Tests/Program.cs` — DDS header, mip validation, cancellation, overwrite and end-to-end untile-to-DDS-to-raster read-back regression coverage.
+- `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `DEVELOPER-HANDOFF.md` — updated scope, progress and verified CI snapshot.
+
+### Latest verification
+- Windows .NET 10 CI run [#1302](https://github.com/00abdohesham00/application/actions/runs/49034863780): both Release builds succeeded with **0 warnings / 0 errors**; **412 passed / 0 failed**.
+- Draft PR #1 remains open; `main` remains unchanged.
+
 ## Bounded Xenos mip planning and mesh-analysis optimization — 13 December 2026
 
 ### Modified
