@@ -214,7 +214,8 @@ public static class Xbox360ResourcePlanner
         int indexCount,
         int indexElementBits = 16,
         long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes,
-        int allocationAlignmentBytes = 4096)
+        int allocationAlignmentBytes = 4096,
+        int? maximumReferencedVertexIndex = null)
     {
         if (vertexCount < 1 || vertexCount > 20_000_000)
             throw new ArgumentOutOfRangeException(nameof(vertexCount),
@@ -228,10 +229,22 @@ public static class Xbox360ResourcePlanner
         if (indexElementBits is not (16 or 32))
             throw new ArgumentOutOfRangeException(nameof(indexElementBits),
                 "Index elements must be 16-bit or 32-bit.");
-        if (indexElementBits == 16 && vertexCount > ushort.MaxValue + 1)
+        if (maximumReferencedVertexIndex is int maximumIndex)
+        {
+            if (maximumIndex < 0 || maximumIndex >= vertexCount)
+                throw new ArgumentOutOfRangeException(nameof(maximumReferencedVertexIndex),
+                    "The maximum referenced vertex index must be within the vertex array.");
+            if (indexElementBits == 16 && maximumIndex > ushort.MaxValue)
+                throw new ArgumentException(
+                    "A 16-bit index buffer cannot address a referenced vertex index above 65,535.",
+                    nameof(maximumReferencedVertexIndex));
+        }
+        else if (indexElementBits == 16 && vertexCount > ushort.MaxValue + 1)
+        {
             throw new ArgumentException(
-                "A 16-bit index buffer cannot address more than 65,536 vertices.",
+                "A 16-bit index buffer cannot be proven safe for more than 65,536 vertices without the maximum referenced vertex index.",
                 nameof(vertexCount));
+        }
         if (unifiedMemoryBudgetBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(unifiedMemoryBudgetBytes));
         if (allocationAlignmentBytes <= 0)

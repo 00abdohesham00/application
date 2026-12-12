@@ -2539,8 +2539,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             65_537, 32, 100, 16);
     }
     catch (ArgumentException) { invalidGeometryIndexWidthRejected = true; }
-    Check("Xbox 360 resource planner rejects 16-bit indices for more than 65,536 vertices",
+    Check("Xbox 360 resource planner rejects 16-bit indices for more than 65,536 vertices when no maximum index is supplied",
         invalidGeometryIndexWidthRejected);
+    Xbox360ResourcePlanner.GeometryBufferEstimate sparseAddressableGeometry =
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            vertexCount: 65_537, vertexStrideBytes: 32, indexCount: 100,
+            indexElementBits: 16, maximumReferencedVertexIndex: 65_535);
+    Check("Xbox 360 resource planner permits a 65,537-vertex buffer when 16-bit indices reference only the first 65,536 vertices",
+        sparseAddressableGeometry.VertexCount == 65_537 &&
+        sparseAddressableGeometry.IndexElementBits == 16);
+    bool excessiveReferencedIndexRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            vertexCount: 65_537, vertexStrideBytes: 32, indexCount: 100,
+            indexElementBits: 16, maximumReferencedVertexIndex: 65_536);
+    }
+    catch (ArgumentException) { excessiveReferencedIndexRejected = true; }
+    Check("Xbox 360 resource planner rejects 16-bit buffers when the highest referenced index exceeds 65,535",
+        excessiveReferencedIndexRejected);
+    bool outOfRangeGeometryIndexRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            vertexCount: 100, vertexStrideBytes: 32, indexCount: 100,
+            indexElementBits: 32, maximumReferencedVertexIndex: 100);
+    }
+    catch (ArgumentOutOfRangeException) { outOfRangeGeometryIndexRejected = true; }
+    Check("Xbox 360 resource planner validates supplied maximum referenced vertex indices",
+        outOfRangeGeometryIndexRejected);
 
     Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedMemory =
         Xbox360ResourcePlanner.EstimateUnifiedMemory(
