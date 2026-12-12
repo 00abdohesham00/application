@@ -41,6 +41,14 @@ These are engineering estimates, not test-pass percentages, completed feature co
 - Both Release builds completed with **0 warnings / 0 errors**; the regression runner reported **385 passed / 0 failed**.
 - The regression run used the synthetic fixture because no demo-folder argument was supplied. This is automated regression verification, not manual WPF interaction or target-console validation.
 
+## New implementation increment — machine-readable semantic report (CI pending)
+
+- **F:** Added `PreparedPackageSemanticValidationReportExporter`. It writes `portingstudio-semantic-validation.json` with schema version, UTC generation time, package directory name, validity, OBJ/MTL/reference counts and issue details.
+- **F/H:** Both standalone manifest creation and dependency-closed package creation now save the report before generating the SHA-256 inventory, so the report is itself covered by package integrity verification.
+- The report contains no absolute filesystem paths. Export uses a temporary file and atomic no-overwrite move, honors cancellation and rejects package paths traversing reparse points.
+- **G:** Added three regression checks covering schema/counts, absolute-path omission, overwrite refusal and cancellation.
+- The preceding verified head `35d40eb` passed **385 / 0** in Windows .NET 10 CI run #1261. The exporter and its three new checks are on the branch but await the next CI result; no passing result is claimed yet.
+
 ## Latest verified work — prepared-package semantic validation
 
 - **F:** Added `PreparedPackageSemanticValidator` to check OBJ `mtllib` and `usemtl` declarations, referenced MTL material names and MTL texture-map files.
