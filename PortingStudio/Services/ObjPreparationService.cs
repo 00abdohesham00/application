@@ -462,7 +462,7 @@ public sealed class ObjPreparationService
                     }
                 }
 
-                foreach (string textureRef in ExtractMapPaths(mtlText, warnings, mtlRef))
+                foreach (string textureRef in ExtractMapPaths(mtlText, warnings, mtlRef, ct))
                 {
                     ct.ThrowIfCancellationRequested();
 
@@ -912,10 +912,17 @@ public sealed class ObjPreparationService
                double.IsFinite(number);
     }
 
-    private static IEnumerable<string> ExtractMapPaths(string text, ICollection<string> warnings, string mtlReference)
+    private static IEnumerable<string> ExtractMapPaths(
+        string text,
+        ICollection<string> warnings,
+        string mtlReference,
+        CancellationToken cancellationToken)
     {
-        foreach (string raw in text.Split('\n'))
+        using var reader = new StringReader(text);
+        string? raw;
+        while ((raw = reader.ReadLine()) is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string line = StripComment(raw).Trim();
 
             if (line.Length == 0)
