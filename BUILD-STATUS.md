@@ -33,7 +33,7 @@ These are engineering estimates, not test-pass percentages, completed feature co
 - **F:** Applies bounded package traversal, file sizes, line counts and cancellation.
 - **H:** Dependency-closed package creation and standalone package-manifest creation now run semantic validation and show its result alongside SHA-256 inventory verification.
 - **G:** Added six regression checks covering valid quoted paths, missing textures, undefined materials, unsafe OBJ/MTL paths and cancellation.
-- **Verification:** Windows .NET 10 CI run #1209 on `d30d46e9` built both Release projects successfully and reported **334 passed / 0 failed**.
+- **Verification:** Windows .NET 10 CI run #1217 on `3921da71` built both Release projects with **0 warnings / 0 errors** and reported **334 passed / 0 failed**.
 - **Boundary:** Semantic validation checks reference consistency only; it does not decode every image, generate XEX output or prove Xbox 360 compatibility.
 
 ## Latest verified work — Xbox texture addressing and PS4 ELF validation
