@@ -217,3 +217,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - OBJ preparation now validates file size and parses through one read-shared stream instead of checking FileInfo and reopening the path for File.ReadLines.
 - Kept existing byte, line-count and line-length limits and cancellation checks.
 - Applied the same bounded read approach to mesh repair and added an oversized-line regression.
+
+
+## Topology-analysis bounds and cancellation — 12 December 2026
+
+- Added a 256 MiB OBJ size cap checked against the same read-shared stream used for topology parsing.
+- Added optional CancellationToken support and cancellation checks during input reading.
+- Added regression cases for pre-cancelled analysis and oversized sparse OBJ input.
