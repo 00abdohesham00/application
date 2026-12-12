@@ -616,10 +616,14 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 output, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
             PreparedPackageVerificationResult verification = manifestService.Verify(
                 output, manifestPath, cancellation.Token);
+            PreparedPackageSemanticValidationResult semantic = await Task.Run(
+                () => new PreparedPackageSemanticValidator().Validate(output, cancellation.Token),
+                cancellation.Token);
 
             string summary =
-                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files; integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s))." +
+                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files; integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)); semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s))." +
                 (verification.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues) : string.Empty) +
+                (semantic.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, semantic.Issues) : string.Empty) +
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
                 Environment.NewLine + "This is a dependency-prepared asset folder, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
