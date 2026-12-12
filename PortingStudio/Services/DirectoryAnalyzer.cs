@@ -20,6 +20,7 @@ public sealed class DirectoryAnalyzer
 {
     private const int MaximumDirectories = 250_000;
     private const int MaximumFiles = 1_000_000;
+    private const int MaximumWarnings = 10_000;
     private static readonly HashSet<string> TextureExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -120,6 +121,19 @@ public sealed class DirectoryAnalyzer
         {
             RootPath = normalizedRoot
         };
+
+        void AddWarning(string message)
+        {
+            if (report.Warnings.Count < MaximumWarnings - 1)
+            {
+                AddWarning(message);
+            }
+            else if (report.Warnings.Count == MaximumWarnings - 1)
+            {
+                report.Warnings.Add(
+                    $"Additional scan warnings were omitted after the {MaximumWarnings:N0}-warning safety limit.");
+            }
+        }
 
         var pending = new Stack<string>();
         var visitedDirectories = new HashSet<string>(
@@ -304,10 +318,14 @@ public sealed class DirectoryAnalyzer
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        report.Files.Sort(
-            (first, second) => StringComparer.OrdinalIgnoreCase.Compare(
-                first.RelativePath,
-                second.RelativePath));
+        report.Files.Sort((first, second) =>
+        {
+            int insensitive = StringComparer.OrdinalIgnoreCase.Compare(
+                first.RelativePath, second.RelativePath);
+            return insensitive != 0
+                ? insensitive
+                : StringComparer.Ordinal.Compare(first.RelativePath, second.RelativePath);
+        });
 
         return report;
     }
