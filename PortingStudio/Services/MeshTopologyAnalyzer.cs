@@ -3,13 +3,14 @@ namespace PortingStudio.Services;
 
 public sealed class MeshTopologyAnalyzer
 {
+    private const long MaximumSourceBytes = 256L * 1024 * 1024;
     private const int MaximumVertices = 2_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumLineLength = 1_000_000;
     private const int MaximumLines = 5_000_000;
     private const int MaximumFaceCorners = 256;
 
-    public MeshTopologyResult Analyze(string filePath)
+    public MeshTopologyResult Analyze(string filePath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
@@ -34,8 +35,20 @@ public sealed class MeshTopologyAnalyzer
         var referencedVertices = new HashSet<int>();
         int lineCount = 0;
 
-        foreach (string rawLine in File.ReadLines(fullPath))
+        // Keep one read-shared handle for both the byte-limit check and parsing.
+        // This prevents a second open from observing a different or growing file.
+        using (var sourceStream = new FileStream(
+            fullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true))
         {
+            if (sourceStream.Length > MaximumSourceBytes)
+                throw new InvalidDataException("OBJ exceeds the 256 MB topology-analysis input limit.");
+
+            string? rawLine;
+            while ((rawLine = reader.ReadLine()) is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
             if (++lineCount > MaximumLines)
                 throw new InvalidDataException("OBJ exceeds the 5,000,000 line topology-analysis limit.");
             if (rawLine.Length > MaximumLineLength)
@@ -216,6 +229,7 @@ public sealed class MeshTopologyAnalyzer
                     referencedVertices.Add(index);
 
                 triangles.AddRange(faceTriangles);
+            }
             }
         }
 
