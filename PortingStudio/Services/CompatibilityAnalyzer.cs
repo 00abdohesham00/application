@@ -162,7 +162,7 @@ public sealed class CompatibilityAnalyzer
                 }
             }
             catch (Exception ex) when (
-                ex is IOException or UnauthorizedAccessException)
+                ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 Add(
                     report,
@@ -206,7 +206,7 @@ public sealed class CompatibilityAnalyzer
                 }
             }
             catch (Exception ex) when (
-                ex is IOException or UnauthorizedAccessException)
+                ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 Add(
                     report,
@@ -2948,7 +2948,7 @@ public sealed class CompatibilityAnalyzer
                 }
             }
             catch (Exception ex) when (
-                ex is IOException or UnauthorizedAccessException)
+                ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 Add(
                     report,
@@ -3011,7 +3011,7 @@ public sealed class CompatibilityAnalyzer
                         ct);
                 }
                 catch (Exception ex) when (
-                    ex is IOException or UnauthorizedAccessException)
+                    ex is IOException or UnauthorizedAccessException or InvalidDataException)
                 {
                     Add(
                         report,
