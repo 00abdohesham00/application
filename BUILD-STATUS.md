@@ -488,3 +488,8 @@ The following implementation work has been added after the last recorded Windows
 - **E/G:** 2D and 3D mip-set preflight now rejects dimensions that grow between successive levels and rejects block-size or endian-mode changes within one chain. Equal block dimensions remain permitted because small compressed texel mips can occupy the same number of blocks.
 - Added regression checks for growing 2D/3D levels and inconsistent block formats. These checks run before output allocation.
 - Latest verified Windows .NET 10 CI before this addition: run #1229 on commit bb3fb7d, 342 passed / 0 failed; both builds succeeded with 0 warnings and 0 errors. The new chain-consistency checks await CI.
+
+## Mip-chain consistency verification — 12 December 2026
+
+- **E/G:** The 2D and 3D mip-set chain checks reject increasing dimensions and changes in block size or endian mode. Regression cases cover both dimensions and block-format consistency.
+- Windows .NET 10 CI run #1230 on commit e2d329f: **346 passed / 0 failed**. The WPF application and regression runner both built successfully with **0 warnings and 0 errors**.
