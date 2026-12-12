@@ -169,17 +169,9 @@ public static class Xbox360DdsWriter
         IReadOnlyList<ReadOnlyMemory<byte>> mipPayloads,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         cancellationToken.ThrowIfCancellationRequested();
-        string fullPath = Path.GetFullPath(outputPath);
-        string? directory = Path.GetDirectoryName(fullPath);
-        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
-            throw new DirectoryNotFoundException("The DDS output directory must already exist.");
-        if (HasReparsePointInPath(directory))
-            throw new InvalidOperationException("DDS output paths cannot pass through symbolic links or reparse points.");
-        if (File.Exists(fullPath))
-            throw new IOException("DDS output already exists; existing files are never overwritten.");
-
+        string fullPath = ValidateNewOutputPath(outputPath);
+        string directory = Path.GetDirectoryName(fullPath)!;
         var plan = CreatePlan(width, height, format, mipPayloads, cancellationToken);
         string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
         try
@@ -210,6 +202,20 @@ public static class Xbox360DdsWriter
                 // Preserve the original write or cancellation exception.
             }
         }
+    }
+
+    internal static string ValidateNewOutputPath(string outputPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        string fullPath = Path.GetFullPath(outputPath);
+        string? directory = Path.GetDirectoryName(fullPath);
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+            throw new DirectoryNotFoundException("The DDS output directory must already exist.");
+        if (HasReparsePointInPath(directory))
+            throw new InvalidOperationException("DDS output paths cannot pass through symbolic links or reparse points.");
+        if (File.Exists(fullPath))
+            throw new IOException("DDS output already exists; existing files are never overwritten.");
+        return fullPath;
     }
 
     private static bool HasReparsePointInPath(string path)
