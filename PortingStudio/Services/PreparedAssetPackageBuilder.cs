@@ -23,6 +23,9 @@ public sealed class PreparedAssetPackageBuilder
     private const int MaximumPackageEntries = 2_000_000;
     private const long MaximumPackageBytes = 8L * 1024 * 1024 * 1024;
     private const int MaximumWarnings = 10_000;
+    private static StringComparer FileSystemPathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
 
     private readonly ObjPreparationService _objPreparation;
 
@@ -44,7 +47,7 @@ public sealed class PreparedAssetPackageBuilder
         if (PathsOverlap(root, output)) throw new InvalidOperationException("Prepared output must be completely separate from the source project.");
 
         var modelList = new List<string>();
-        var uniqueModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var uniqueModels = new HashSet<string>(FileSystemPathComparer);
         int selectedPathCount = 0;
         foreach (string? selectedPath in selectedObjPaths)
         {
@@ -86,7 +89,7 @@ public sealed class PreparedAssetPackageBuilder
         int omittedWarnings = 0;
         long stagedBytes = 0;
         int triangles = 0, invalidFaces = 0, deduplicated = 0;
-        var stagedByRelativePath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var stagedByRelativePath = new Dictionary<string, string>(FileSystemPathComparer);
         var stagedHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var committed = new List<string>();
         var createdOutputDirectories = new List<string>();
@@ -318,8 +321,11 @@ public sealed class PreparedAssetPackageBuilder
     {
         string fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string fullPath = Path.GetFullPath(path);
-        return fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(fullRoot, fullPath, StringComparison.OrdinalIgnoreCase);
+        StringComparison comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, comparison)
+            || string.Equals(fullRoot, fullPath, comparison);
     }
 
     private static bool PathsOverlap(string a, string b)
@@ -385,7 +391,7 @@ public sealed class PreparedAssetPackageBuilder
             if (!IsWithin(fullRoot, current))
                 throw new InvalidOperationException("Output directory escapes the package root.");
             missing.Push(current);
-            if (string.Equals(current, fullRoot, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(current, fullRoot, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
                 throw new DirectoryNotFoundException($"Package output root is missing: {fullRoot}");
             current = Path.GetDirectoryName(current)
                 ?? throw new DirectoryNotFoundException($"Package output parent is missing: {fullDirectory}");
@@ -409,7 +415,7 @@ public sealed class PreparedAssetPackageBuilder
         {
             if (Directory.Exists(current) && IsReparsePoint(current))
                 throw new InvalidOperationException($"Output path contains a symbolic link or reparse point: {current}");
-            if (string.Equals(Path.GetFullPath(current), Path.GetFullPath(root), StringComparison.OrdinalIgnoreCase)) break;
+            if (string.Equals(Path.GetFullPath(current), Path.GetFullPath(root), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) break;
             string? parent = Path.GetDirectoryName(current);
             if (parent == null) break;
             current = parent;
