@@ -2767,6 +2767,56 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             syntheticXenos3D, 32, 16, 4, 32, 32, 8)
             .SequenceEqual(expectedXenos3D));
 
+    var xenos3DOneBytePeriod = Xbox360TextureUntiler.GetAddressPeriod3DBlocks(1);
+    var xenos3DBc1Period = Xbox360TextureUntiler.GetAddressPeriod3DBlocks(8);
+    Check("Xenos 3D address periods distinguish 1-byte from larger elements",
+        xenos3DOneBytePeriod == (64, 32, 8) &&
+        xenos3DBc1Period == (32, 32, 8));
+
+    bool xenos3DOneBytePeriodBijective = true;
+    bool[] visitedXenos3DOneByte = new bool[64 * 32 * 8];
+    for (int z = 0; z < 8; z++)
+    {
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 64; x++)
+            {
+                long offset = Xbox360TextureUntiler.CalculateTiledBlockOffset3D(
+                    x, y, z, 64, 32, 1);
+                if (offset < 0 || offset >= visitedXenos3DOneByte.Length ||
+                    visitedXenos3DOneByte[(int)offset])
+                    xenos3DOneBytePeriodBijective = false;
+                else
+                    visitedXenos3DOneByte[(int)offset] = true;
+            }
+        }
+    }
+    Check("Xenos 3D 1-byte address map is bijective across its 64x32x8 period",
+        xenos3DOneBytePeriodBijective && visitedXenos3DOneByte.All(value => value));
+
+    bool xenos3DBc1PeriodBijective = true;
+    bool[] visitedXenos3DBc1 = new bool[32 * 32 * 8];
+    for (int z = 0; z < 8; z++)
+    {
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                long offset = Xbox360TextureUntiler.CalculateTiledBlockOffset3D(
+                    x, y, z, 32, 32, 8);
+                int blockIndex = checked((int)(offset / 8));
+                if (offset % 8 != 0 || blockIndex < 0 ||
+                    blockIndex >= visitedXenos3DBc1.Length ||
+                    visitedXenos3DBc1[blockIndex])
+                    xenos3DBc1PeriodBijective = false;
+                else
+                    visitedXenos3DBc1[blockIndex] = true;
+            }
+        }
+    }
+    Check("Xenos 3D BC1 address map is bijective across its 32x32x8 period",
+        xenos3DBc1PeriodBijective && visitedXenos3DBc1.All(value => value));
+
     bool truncatedXenos3DRejected = false;
     try
     {

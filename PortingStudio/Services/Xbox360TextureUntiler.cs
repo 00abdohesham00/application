@@ -101,8 +101,9 @@ public static class Xbox360TextureUntiler
 
     /// <summary>
     /// Converts one independently stored 3D Xenos mip from tiled block storage
-    /// into row-major Z/Y/X block order. Volume storage dimensions are rounded
-    /// to 32x32x4 blocks for address calculation. This is not a stack of 2D mips.
+    /// into row-major Z/Y/X block order. Volume row pitch and height are rounded to 32 blocks, and depth storage
+    /// is rounded to four slices. The address mapping itself repeats at
+    /// 64x32x8 for one-byte elements or 32x32x8 for larger elements.
     /// </summary>
     public static byte[] Untile3D(
         ReadOnlySpan<byte> tiledData,
@@ -356,6 +357,20 @@ public static class Xbox360TextureUntiler
 
         cancellationToken.ThrowIfCancellationRequested();
         return transformed;
+    }
+
+    /// <summary>
+    /// Returns the Xenos 3D tiled address-mapping period in blocks.
+    /// One-byte elements use 64x32x8; two-byte and larger elements use
+    /// 32x32x8. This period is distinct from storage alignment.
+    /// </summary>
+    public static (int WidthBlocks, int HeightBlocks, int DepthBlocks)
+        GetAddressPeriod3DBlocks(int bytesPerBlock)
+    {
+        ValidateBytesPerBlock(bytesPerBlock);
+        return bytesPerBlock == 1
+            ? (64, 32, 8)
+            : (32, 32, 8);
     }
 
     /// <summary>
