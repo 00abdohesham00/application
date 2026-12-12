@@ -3963,7 +3963,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             new ReadOnlyMemory<byte>[] { bc1BasePayload });
     }
     catch (IOException) { ddsOverwriteRejected = true; }
-    Check("Xbox 360 DDS writer atomically creates output and refuses overwrite",
+    Check("Xbox 360 DDS streaming writer matches in-memory output and refuses overwrite",
         ddsOverwriteRejected && File.ReadAllBytes(ddsOutputPath).AsSpan().SequenceEqual(
             Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
                 new ReadOnlyMemory<byte>[] { bc1BasePayload })));
@@ -4022,6 +4022,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { xenosExportRejectsWrongBlockSize = true; }
     Check("Xenos 2D export rejects block sizes inconsistent with the selected DDS format",
         xenosExportRejectsWrongBlockSize);
+
+    string occupiedDdsPath = Path.Combine(xenosExportDirectory, "already-exists.dds");
+    byte[] occupiedDdsBytes = "keep-existing-dds"u8.ToArray();
+    File.WriteAllBytes(occupiedDdsPath, occupiedDdsBytes);
+    bool xenosExportPreflightsExistingDestination = false;
+    try
+    {
+        Xbox360TextureExportService.Export2DToDds(
+            occupiedDdsPath, 4, 4, Xbox360DdsFormat.Bc1,
+            new Xbox360TextureMip2D[] { new(new byte[8], 2, 1, 32, 8) });
+    }
+    catch (IOException) { xenosExportPreflightsExistingDestination = true; }
+    Check("Xenos export rejects occupied output before validating or allocating mip payloads",
+        xenosExportPreflightsExistingDestination &&
+        File.ReadAllBytes(occupiedDdsPath).AsSpan().SequenceEqual(occupiedDdsBytes));
 
     string semanticReportRoot = Path.Combine(temp, "SemanticReportFixture");
     Directory.CreateDirectory(semanticReportRoot);
