@@ -2669,10 +2669,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         }
         smallElementTileMappingsValid &= seenOffsets.All(value => value);
     }
-    Check("Xenos 1-byte and 2-byte element maps use 128x128 and 64x64 tile alignment",
-        Xbox360TextureUntiler.GetTileAlignmentBlocks(1) == 128 &&
-        Xbox360TextureUntiler.GetTileAlignmentBlocks(2) == 64 &&
+    Check("Xenos 1-byte and 2-byte element maps use 128x128 and 64x64 address periods",
+        Xbox360TextureUntiler.GetAddressPeriodBlocks(1) == 128 &&
+        Xbox360TextureUntiler.GetAddressPeriodBlocks(2) == 64 &&
         smallElementTileMappingsValid);
+
+    byte[] smallR8Tiled = new byte[2560];
+    byte[] smallR8Linear = new byte[32 * 32];
+    for (int y = 0; y < 32; y++)
+    {
+        for (int x = 0; x < 32; x++)
+        {
+            int tiledOffset = Xbox360TextureUntiler.CalculateTiledBlockOffset(x, y, 32, 1);
+            byte value = (byte)((x * 5 + y * 9) & 0xff);
+            smallR8Tiled[tiledOffset] = value;
+            smallR8Linear[y * 32 + x] = value;
+        }
+    }
+    Check("Xenos 1-byte texture supports 32-block storage pitch despite 128-block address period",
+        Xbox360TextureUntiler.Untile2D(smallR8Tiled, 32, 32, 32, 1)
+            .SequenceEqual(smallR8Linear));
     Check("Xenos BC1 2D untile restores row-major block order",
         Xbox360TextureUntiler.Untile2D(
             syntheticBc1Tiled, 32, 32, 32, 8).SequenceEqual(expectedBc1Linear));
