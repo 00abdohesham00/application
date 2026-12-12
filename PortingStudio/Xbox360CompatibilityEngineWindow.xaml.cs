@@ -471,15 +471,21 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                     folder, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
                 PreparedPackageVerificationResult verification =
                     manifestService.Verify(folder, manifestPath, cancellation.Token);
-                return (Manifest: manifest, Verification: verification);
+                PreparedPackageSemanticValidationResult semantic =
+                    new PreparedPackageSemanticValidator().Validate(folder, cancellation.Token);
+                return (Manifest: manifest, Verification: verification, Semantic: semantic);
             }, cancellation.Token);
 
             PreparedPackageManifest manifest = result.Manifest;
             PreparedPackageVerificationResult verification = result.Verification;
+            PreparedPackageSemanticValidationResult semantic = result.Semantic;
             OperationStatusText.Text =
-                $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). This is an inventory/checksum manifest, not an Xbox 360 executable." +
+                $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). Semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s)). This is an inventory/checksum manifest, not an Xbox 360 executable." +
                 (verification.Issues.Count > 0
                     ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues)
+                    : string.Empty) +
+                (semantic.Issues.Count > 0
+                    ? Environment.NewLine + string.Join(Environment.NewLine, semantic.Issues)
                     : string.Empty);
             MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + manifestPath,
                 "Package manifest created", MessageBoxButton.OK, MessageBoxImage.Information);
