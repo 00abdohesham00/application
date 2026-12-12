@@ -1,3 +1,21 @@
+## Latest verified development additions — 12 December 2026
+
+### New
+- `PortingStudio/Services/Xbox360TextureUntiler.cs` — bounded Xenos 2D and 3D block untile primitives, explicit endian transforms, address-period helpers and cancellation.
+- `THIRD-PARTY-NOTICES.md` — BSD attribution for the independently written Xenia-derived Xenos address-formula adaptations.
+
+### Modified
+- `PortingStudio/Services/CompatibilityAnalyzer.cs` — PS4 `ET_SCE_EXEC` / `ET_SCE_DYNEXEC` entry-point containment validation.
+- `PortingStudio/Services/TextureConversionService.cs` — generation-aware diagnostics for the separate Microsoft `XBOX` DDS extension; no assumption that it is Xbox 360 Xenos tiling.
+- `Tests/Program.cs` — full Xenos 3D address-period bijection and untile round-trip tests, endian and cancellation cases, plus PS4 SCE entry-point fixtures.
+- `.github/workflows/windows-ci.yml` — avoids duplicate CI execution for branch pushes already covered by pull-request synchronization; main pushes and manual dispatch remain supported.
+- `README.md`, `BUILD-STATUS.md`, `CHANGELOG.md` — updated platform boundaries, verified test result and remaining integration gaps.
+
+### Latest verification
+- Windows .NET 10 CI run #1196: both projects built with **0 warnings / 0 errors**; **328 passed / 0 failed**.
+- The low-level Xenos untile primitives are not yet wired into automatic Xbox 360 asset/DDS extraction or mip-tail/cubemap reconstruction.
+- Draft PR #1 remains open and unmerged; `main` is untouched.
+
 # File change inventory
 
 ## New files
