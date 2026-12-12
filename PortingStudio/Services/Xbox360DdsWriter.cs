@@ -173,6 +173,7 @@ public static class Xbox360DdsWriter
         string fullPath = ValidateNewOutputPath(outputPath);
         string directory = Path.GetDirectoryName(fullPath)!;
         var plan = CreatePlan(width, height, format, mipPayloads, cancellationToken);
+        _ = ValidateNewOutputPath(fullPath);
         string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
         try
         {
@@ -188,6 +189,7 @@ public static class Xbox360DdsWriter
                 stream.Flush(flushToDisk: true);
             }
             cancellationToken.ThrowIfCancellationRequested();
+            _ = ValidateNewOutputPath(fullPath);
             File.Move(temporaryPath, fullPath, overwrite: false);
         }
         finally
@@ -211,7 +213,7 @@ public static class Xbox360DdsWriter
         string? directory = Path.GetDirectoryName(fullPath);
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
             throw new DirectoryNotFoundException("The DDS output directory must already exist.");
-        if (HasReparsePointInPath(directory))
+        if (HasReparsePointInPath(fullPath))
             throw new InvalidOperationException("DDS output paths cannot pass through symbolic links or reparse points.");
         if (File.Exists(fullPath))
             throw new IOException("DDS output already exists; existing files are never overwritten.");
