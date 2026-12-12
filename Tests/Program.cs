@@ -74,6 +74,29 @@ try
         scan.Files.Any(f => f.RelativePath == "other/copy.txt") &&
         scan.Files.Any(f => f.RelativePath == "opaque.fbx"));
 
+    using (var cancelledScan = new CancellationTokenSource())
+    {
+        cancelledScan.Cancel();
+        bool cancellationObserved = false;
+        try { await scanner.AnalyzeAsync(project, cancelledScan.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Directory scan honors cancellation before traversal", cancellationObserved);
+    }
+
+    if (!OperatingSystem.IsWindows())
+    {
+        string caseSensitiveRoot = Path.Combine(temp, "case-sensitive-scan");
+        Directory.CreateDirectory(Path.Combine(caseSensitiveRoot, "Folder"));
+        Directory.CreateDirectory(Path.Combine(caseSensitiveRoot, "folder"));
+        File.WriteAllText(Path.Combine(caseSensitiveRoot, "Folder", "upper.txt"), "upper");
+        File.WriteAllText(Path.Combine(caseSensitiveRoot, "folder", "lower.txt"), "lower");
+        ScanReport caseSensitiveScan = await scanner.AnalyzeAsync(caseSensitiveRoot);
+        Check("Directory scan preserves distinct case-sensitive paths on Unix",
+            caseSensitiveScan.DirectoryCount == 3 &&
+            caseSensitiveScan.Files.Any(f => f.RelativePath == "Folder/upper.txt") &&
+            caseSensitiveScan.Files.Any(f => f.RelativePath == "folder/lower.txt"));
+    }
+
     string sfoPath = Path.Combine(project, "PARAM.SFO");
     byte[] sfoFixture = new byte[47];
     sfoFixture[1] = (byte)'P'; sfoFixture[2] = (byte)'S'; sfoFixture[3] = (byte)'F';
