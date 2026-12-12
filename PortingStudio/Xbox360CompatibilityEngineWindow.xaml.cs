@@ -73,6 +73,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 $"\nModels: {_report.ObjModelCount:N0} | valid: {_report.ValidObjModelCount:N0} | triangles: {_report.TotalTriangles:N0}" +
                 $"\nMesh quality: {_report.TotalDuplicatePositions:N0} duplicate positions | {_report.TotalDegenerateTriangles:N0} degenerate triangles | {_report.TotalInconsistentWindingEdges:N0} inconsistent winding edges" +
                 $"\nPPM textures: {_report.PpmTextureCount:N0} | all decoded textures RGBA base: {FormatBytes(_report.EstimatedTextureRgbaBytes)} | mip chains: {FormatBytes(_report.EstimatedTextureMipChainBytes)}" +
+                + $"\nAlternative compressed mip-chain planning totals — BC1: {FormatBytes(_report.EstimatedTextureBc1MipChainBytes)} | BC2/DXT3: {FormatBytes(_report.EstimatedTextureBc2MipChainBytes)} | BC3: {FormatBytes(_report.EstimatedTextureBc3MipChainBytes)} | BC5: {FormatBytes(_report.EstimatedTextureBc5MipChainBytes)} (logical estimates only; not Xenos layouts)" +
                 $"\nMTL libraries: {_report.MaterialLibraryCount:N0} | missing libraries: {_report.MissingMaterialLibraries:N0} | missing definitions: {_report.MissingMaterialDefinitions:N0} | missing textures: {_report.MissingMaterialTextures:N0}" +
                 $"\nGeometry buffer planning: {BuildGeometryBufferSummary(_report)}";
 
