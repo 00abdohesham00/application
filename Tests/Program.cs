@@ -2975,6 +2975,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { oneByteShort2DRejected = true; }
     Check("Xenos 2D source-size planner detects a one-byte-truncated payload",
         oneByteShort2DRejected);
+    bool excessiveXenos2DAddressWorkRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.GetRequiredSourceBytes2D(8192, 4096, 8192, 1);
+    }
+    catch (InvalidDataException) { excessiveXenos2DAddressWorkRejected = true; }
+    Check("Xenos 2D source-size planner bounds adversarial address-validation work",
+        excessiveXenos2DAddressWorkRejected);
+
 
 
     const int bc3BytesPerBlock = 16;
@@ -3151,6 +3160,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { oneByteShort3DRejected = true; }
     Check("Xenos 3D source-size planner detects a one-byte-truncated payload",
         oneByteShort3DRejected);
+    bool excessiveXenos3DAddressWorkRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.GetRequiredSourceBytes3D(512, 512, 128, 512, 512, 1);
+    }
+    catch (InvalidDataException) { excessiveXenos3DAddressWorkRejected = true; }
+    Check("Xenos 3D source-size planner bounds adversarial address-validation work",
+        excessiveXenos3DAddressWorkRejected);
+
 
 
     byte[] secondSyntheticXenos3D = syntheticXenos3D
