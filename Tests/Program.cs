@@ -1322,7 +1322,23 @@ Check("Mesh quality uses ear clipping for concave polygons with collinear corner
     collinearConcaveQuality.DegenerateTriangleCount == 0 &&
     collinearConcaveQuality.InvalidFaceCount == 0);
 
-string qualityObj = Path.Combine(project, "Models", "quality.obj");
+string qualityTopologyLimitObj = Path.Combine(project, "Models", "quality-topology-limit.obj");
+    string topologyFace = "f " + string.Join(" ", Enumerable.Range(1, 256));
+    string[] topologyLimitLines = Enumerable.Range(1, 256)
+        .Select(index => $"v {index} 0 0")
+        .Concat(Enumerable.Repeat(topologyFace, 15_626))
+        .ToArray();
+    File.WriteAllLines(qualityTopologyLimitObj, topologyLimitLines);
+    bool qualityTopologyLimitRejected = false;
+    try { new MeshQualityAnalyzer().Analyze(qualityTopologyLimitObj); }
+    catch (InvalidDataException ex)
+    {
+        qualityTopologyLimitRejected =
+            ex.Message.Contains("edge mesh topology-analysis safety limit", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("Mesh quality rejects excessive face-edge workloads while parsing", qualityTopologyLimitRejected);
+
+    string qualityObj = Path.Combine(project, "Models", "quality.obj");
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
     MeshQualityResult quality = new MeshQualityAnalyzer().Analyze(qualityObj);
