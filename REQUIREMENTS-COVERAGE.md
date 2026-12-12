@@ -41,7 +41,8 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Existing custom regression runner | Present | 77 `Check(...)` calls in source. |
 | New mesh repair regression coverage | Added, not executed | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
 | MTL manifest regression coverage | Added, not executed | Material export, texture path and overwrite guard. |
-| Package manifest regression coverage | Verified | SHA-256 inventory, explicit non-executable status, overwrite guard, tampering, missing/unexpected files and unsafe paths. |\n| Package semantic dependency regression coverage | Verified | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation.
+| Package manifest regression coverage | Verified | SHA-256 inventory, explicit non-executable status, overwrite guard, tampering, missing/unexpected files and unsafe paths. |
+| Package semantic dependency regression coverage | Verified | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation.
 | Build | Verified in Windows CI | Both WPF and regression projects built in Release on .NET 10.
 | Runtime/WPF UI tests | Not executed | CI compiles the WPF application; manual interactive testing still requires a Windows desktop session. |
 | Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied.
@@ -58,4 +59,12 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Package output structural revalidation | Integrated in WPF workflow | Runs existing directory scan and compatibility analysis after manifest creation. It does not prove console compatibility. |
 | Multi-model package UI selection | Implemented in source | Extended-selection ListBox supports Ctrl/Shift selection and passes all selected OBJ paths to the package builder. |
 | Xbox 360 executable/package generation | Not implemented | Requires legitimate SDK/toolchain and target build inputs. |
-\n\n## Semantic package validation — 12 December 2026\n\n| Requirement | Status | Evidence / limitation |\n|---|---|---|\n| OBJ → MTL → texture reference validation | Extended / verified | New `PreparedPackageSemanticValidator` checks quoted library and texture paths, `usemtl` declarations, missing dependencies, unsafe paths and reparse points with bounded reads and cancellation. |\n| Package workflow integration | Implemented / verified | Dependency-closed package creation runs semantic validation and displays the result alongside SHA-256 integrity verification. |\n| Windows .NET 10 CI | Verified | Run #1209: both Release builds succeeded; **334 passed / 0 failed**. |\n
+
+
+## Semantic package validation — 12 December 2026
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| OBJ → MTL → texture reference validation | Extended / verified | New `PreparedPackageSemanticValidator` checks quoted library and texture paths, `usemtl` declarations, missing dependencies, unsafe paths and reparse points with bounded reads and cancellation. |
+| Package workflow integration | Implemented / verified | Dependency-closed package creation runs semantic validation and displays the result alongside SHA-256 integrity verification. |
+| Windows .NET 10 CI | Verified | Run #1209: both Release builds succeeded; **334 passed / 0 failed**. |
