@@ -53,7 +53,7 @@ public static class CompatibilityReportExporter
     private static string CsvCell(string? value)
     {
         string safe = value ?? string.Empty;
-        if (safe.Length > 0 && safe[0] is '=' or '+' or '-' or '@' or '\\t' or '\\r')
+        if (safe.Length > 0 && safe[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
             safe = "'" + safe;
         return "\"" + safe.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
     }

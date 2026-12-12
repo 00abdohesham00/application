@@ -580,5 +580,5 @@ The following implementation work has been added after the last recorded Windows
 
 - **H:** Added a dashboard button to export compatibility findings as UTF-8 CSV for spreadsheet review.
 - **G:** Added regression coverage for quoted commas, multiline fields, and spreadsheet-formula-leading values.
-- CSV cells are quoted and formula-like leading characters are prefixed to reduce spreadsheet formula-injection risk.
+- CSV cells are quoted and formula-like leading characters are prefixed to reduce spreadsheet formula-injection risk. All text fields are RFC 4180-style quoted and embedded line breaks are retained.
 - CI verification pending.

@@ -1801,7 +1801,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 Category = "CSV, quoting",
                 Asset = "Models/hero.obj",
                 Message = "=HYPERLINK(\"https://example.invalid\",\"open\")",
-                Recommendation = "First line, with comma\\nsecond line",
+                Recommendation = "First line, with comma\nsecond line",
                 CheckStatus = "Checked"
             },
             new CompatibilityIssue
@@ -1818,10 +1818,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     CompatibilityReportExporter.ExportIssuesCsv(csvSecurityReport, csv);
     string csvText = File.ReadAllText(csv);
     Check("Issue CSV export quotes fields, preserves multiline text and neutralizes formulas",
-        csvText.StartsWith("Severity,Category,Asset,Finding,Recommendation,CheckStatus\\r\\n", StringComparison.Ordinal) &&
+        csvText.StartsWith("Severity,Category,Asset,Finding,Recommendation,CheckStatus\r\n", StringComparison.Ordinal) &&
         csvText.Contains("\"CSV, quoting\"", StringComparison.Ordinal) &&
         csvText.Contains("\"'=HYPERLINK(", StringComparison.Ordinal) &&
-        csvText.Contains("\"First line, with comma\\nsecond line\"", StringComparison.Ordinal) &&
+        csvText.Contains("\"First line, with comma\nsecond line\"", StringComparison.Ordinal) &&
         csvText.Contains("\"'-1 is text, not a formula\"", StringComparison.Ordinal));
 
     string converted = Path.Combine(temp, "Converted");
