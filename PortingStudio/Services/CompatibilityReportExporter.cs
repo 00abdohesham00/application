@@ -160,7 +160,12 @@ public static class CompatibilityReportExporter
         h.AppendLine("<h2>Memory estimates</h2>");
         h.AppendLine($"<p>Decoded texture RGBA base: {report.EstimatedTextureRgbaBytes:N0} bytes</p>");
         h.AppendLine($"<p>Decoded texture full mip chains: {report.EstimatedTextureMipChainBytes:N0} bytes</p>");
-        h.AppendLine("<p class=\"muted\">Memory estimates assume uncompressed RGBA8 and exact floor-halved mip dimensions through 1×1. Actual platform allocation is unverified.</p>");
+        h.AppendLine("<h3>Alternative block-compressed planning totals</h3>");
+        h.AppendLine($"<p>BC1: {report.EstimatedTextureBc1MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC2/DXT3: {report.EstimatedTextureBc2MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC3: {report.EstimatedTextureBc3MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC5: {report.EstimatedTextureBc5MipChainBytes:N0} bytes</p>");
+        h.AppendLine("<p class=\"muted\">RGBA estimates assume uncompressed RGBA8. BC1/BC2/BC3/BC5 values are logical block-compressed mip-chain comparisons; they do not model Xbox 360 Xenos tiling/swizzling, pitch, alignment, metadata or runtime allocation. Actual platform allocation is unverified.</p>");
         h.AppendLine("</section>");
 
         h.AppendLine("<section>");
