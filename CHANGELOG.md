@@ -210,3 +210,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Keep a read-shared source stream open during the bounded read and honor cancellation between lines.
 - Added regression coverage for rejecting an oversized source line.
 - Windows .NET 10 CI verification is pending for this newest change.
+
+
+## OBJ read consistency — 12 December 2026
+
+- OBJ preparation now validates file size and parses through one read-shared stream instead of checking FileInfo and reopening the path for File.ReadLines.
+- Kept existing byte, line-count and line-length limits and cancellation checks.
+- Applied the same bounded read approach to mesh repair and added an oversized-line regression.
