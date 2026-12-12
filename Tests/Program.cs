@@ -1904,6 +1904,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     ObjPreparationResult invalidPrep = await new ObjPreparationService().PrepareAsync(invalidObj, project, invalidPrepared);
     Check("Invalid OBJ face reported without aborting preparation", invalidPrep.Success && invalidPrep.InvalidFaces == 1 && File.ReadAllText(invalidPrep.Output).Contains("skipped invalid face"));
 
+    string warningFloodObj = Path.Combine(project, "Models", "warning-flood.obj");
+    File.WriteAllLines(warningFloodObj, Enumerable.Repeat("v invalid", 10_050));
+    ObjPreparationResult warningFloodPrep = await new ObjPreparationService().PrepareAsync(
+        warningFloodObj, project, Path.Combine(temp, "PreparedWarningFlood"));
+    Check("OBJ preparation caps warning storage and reports suppressed warning totals",
+        warningFloodPrep.Success &&
+        warningFloodPrep.Warnings.Count == 10_000 &&
+        warningFloodPrep.Warnings[^1].StartsWith("Additional warnings omitted:", StringComparison.Ordinal));
+
     string broken = Path.Combine(project, "Textures", "broken.ppm"); File.WriteAllText(broken, "P3\n2 2\n255\n1 2");
     bool invalidHandled = false; try { new PpmTextureInspector().Inspect(broken); } catch (InvalidDataException) { invalidHandled = true; }
     Check("Invalid PPM handling", invalidHandled);
