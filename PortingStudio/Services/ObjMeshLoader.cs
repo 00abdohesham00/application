@@ -73,15 +73,20 @@ public sealed class ObjMeshLoader
                 fullObjPath);
         }
 
-        long objLength = new FileInfo(fullObjPath).Length;
-        if (objLength > MaxObjBytes)
-            throw new InvalidDataException("OBJ file exceeds the 256 MB preview limit.");
-
         if (IsReparsePoint(fullObjPath))
         {
             throw new InvalidDataException(
                 "The OBJ file cannot be a symbolic link or reparse point.");
         }
+
+        // Validate and parse the same read-shared file handle so the source cannot
+        // grow or be replaced between a separate size check and the preview read.
+        using var sourceStream = new FileStream(
+            fullObjPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaxObjBytes)
+            throw new InvalidDataException("OBJ file exceeds the 256 MB preview limit.");
+        using var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true);
 
         string objDirectory =
             Path.GetDirectoryName(fullObjPath)
@@ -111,7 +116,8 @@ public sealed class ObjMeshLoader
         int invalidFaces = 0;
         int lineNumber = 0;
 
-        foreach (string rawLine in File.ReadLines(fullObjPath))
+        string? rawLine;
+        while ((rawLine = reader.ReadLine()) is not null)
         {
             lineNumber++;
             if (lineNumber > MaxLines)

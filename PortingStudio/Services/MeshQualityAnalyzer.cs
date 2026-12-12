@@ -9,6 +9,7 @@ namespace PortingStudio.Services;
 /// </summary>
 public sealed class MeshQualityAnalyzer
 {
+    private const long MaximumSourceBytes = 256L * 1024 * 1024;
     private const int MaximumVertices = 2_000_000;
     private const int MaximumLineLength = 1_000_000;
     private const int MaximumLines = 5_000_000;
@@ -28,6 +29,13 @@ public sealed class MeshQualityAnalyzer
         if (!Path.GetExtension(fullPath).Equals(".obj", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Mesh quality analysis currently supports OBJ files only.");
 
+        using var sourceStream = new FileStream(
+            fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaximumSourceBytes)
+            throw new InvalidDataException("OBJ exceeds the 256 MB mesh quality-analysis input limit.");
+        using var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true);
+
         // Keep one slot for every OBJ `v` declaration, including malformed ones.
         // OBJ face indices address declaration order, not only successfully parsed values.
         var vertices = new List<Vector3?>();
@@ -38,7 +46,8 @@ public sealed class MeshQualityAnalyzer
         int invalidFaces = 0;
         int lineCount = 0;
 
-        foreach (string rawLine in File.ReadLines(fullPath))
+        string? rawLine;
+        while ((rawLine = reader.ReadLine()) is not null)
         {
             if (++lineCount > MaximumLines)
                 throw new InvalidDataException($"OBJ exceeds the {MaximumLines:N0} line quality-analysis limit.");

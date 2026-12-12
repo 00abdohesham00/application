@@ -51,13 +51,15 @@ public sealed class ObjModelInspector
                 "Symbolic links and reparse-point paths cannot be inspected.");
         }
 
-        var fileInfo = new FileInfo(fullPath);
-
-        if (fileInfo.Length > MaxFileSizeBytes)
+        using var sourceStream = new FileStream(
+            fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaxFileSizeBytes)
         {
             throw new IOException(
                 $"OBJ file exceeds the maximum supported size of {MaxFileSizeBytes / (1024 * 1024)} MB.");
         }
+        using var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true);
 
         var report = new ObjInspectionReport
         {
@@ -81,7 +83,8 @@ public sealed class ObjModelInspector
         double maxY = double.NegativeInfinity;
         double maxZ = double.NegativeInfinity;
 
-        foreach (string raw in File.ReadLines(fullPath))
+        string? raw;
+        while ((raw = reader.ReadLine()) is not null)
         {
             lineNumber++;
             if (lineNumber > MaxLines)

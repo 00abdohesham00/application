@@ -1092,6 +1092,20 @@ catch (InvalidDataException ex)
 Check("Mesh quality rejects oversized OBJ lines with a clear diagnostic",
     oversizedQualityLineRejected);
 
+string oversizedQualityFile = Path.Combine(project, "Models", "quality-oversized-file.obj");
+using (var oversizedQualityStream = new FileStream(
+    oversizedQualityFile, FileMode.Create, FileAccess.Write, FileShare.None))
+    oversizedQualityStream.SetLength(256L * 1024 * 1024 + 1);
+bool oversizedQualityFileRejected = false;
+try { new MeshQualityAnalyzer().Analyze(oversizedQualityFile); }
+catch (InvalidDataException ex)
+{
+    oversizedQualityFileRejected =
+        ex.Message.Contains("256 MB", StringComparison.OrdinalIgnoreCase);
+}
+Check("Mesh quality rejects OBJ files above its 256 MB input limit",
+    oversizedQualityFileRejected);
+
 ScanReport windingScan = await new DirectoryAnalyzer().AnalyzeAsync(project);
 CompatibilityReport windingReport = new CompatibilityAnalyzer().Analyze(windingScan, CompatibilityProfile.BuiltIns[0]);
 Check("Compatibility report exposes per-asset winding findings",
