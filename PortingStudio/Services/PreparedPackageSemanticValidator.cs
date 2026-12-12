@@ -36,8 +36,7 @@ public sealed class PreparedPackageSemanticValidator
         var files = EnumerateFiles(root, cancellationToken).ToArray();
         var objFiles = files.Where(path => Path.GetExtension(path).Equals(".obj", StringComparison.OrdinalIgnoreCase)).ToArray();
         var materialFiles = files.Where(path => Path.GetExtension(path).Equals(".mtl", StringComparison.OrdinalIgnoreCase)).ToArray();
-        var materialSet = new HashSet<string>(materialFiles, PathComparer());
-        var referencedMaterials = new HashSet<string>(PathComparer());
+        var librariesByObj = new Dictionary<string, HashSet<string>>(PathComparer());
         var usedMaterials = new Dictionary<string, HashSet<string>>(PathComparer());
         var issues = new List<string>();
         int omittedIssues = 0;
@@ -98,7 +97,7 @@ public sealed class PreparedPackageSemanticValidator
                 }
             }
 
-            foreach (string library in libraries) referencedMaterials.Add(library);
+            librariesByObj[objPath] = libraries;
             if (used.Count > 0 && libraries.Count == 0)
                 AddIssue($"{Relative(root, objPath)}: uses materials but references no material library.");
         }
@@ -148,12 +147,11 @@ public sealed class PreparedPackageSemanticValidator
         {
             cancellationToken.ThrowIfCancellationRequested();
             var available = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string library in referencedMaterials.Where(path =>
-                         PathComparer().Equals(Path.GetDirectoryName(path), Path.GetDirectoryName(pair.Key)) ||
-                         IsReferencedByObj(pair.Key, path, root, cancellationToken)))
+            if (librariesByObj.TryGetValue(pair.Key, out HashSet<string>? libraries))
             {
-                if (materialNamesByLibrary.TryGetValue(library, out HashSet<string>? names))
-                    available.UnionWith(names);
+                foreach (string library in libraries)
+                    if (materialNamesByLibrary.TryGetValue(library, out HashSet<string>? names))
+                        available.UnionWith(names);
             }
             foreach (string name in pair.Value)
                 if (!available.Contains(name))
@@ -164,23 +162,6 @@ public sealed class PreparedPackageSemanticValidator
             issues.Add($"Additional semantic issues omitted: {omittedIssues:N0}.");
         return new PreparedPackageSemanticValidationResult(
             objFiles.Length, materialFiles.Length, references, issues);
-    }
-
-    private static bool IsReferencedByObj(
-        string objPath, string mtlPath, string root, CancellationToken cancellationToken)
-    {
-        foreach (string line in ReadBoundedLines(objPath, cancellationToken, _ => { }))
-        {
-            if (!TryTokenize(line, out List<string> tokens, out _) ||
-                tokens.Count < 2 ||
-                !tokens[0].Equals("mtllib", StringComparison.OrdinalIgnoreCase))
-                continue;
-            foreach (string name in tokens.Skip(1))
-                if (TryResolve(root, Path.GetDirectoryName(objPath)!, name, out string resolved, out _) &&
-                    PathComparer().Equals(resolved, mtlPath))
-                    return true;
-        }
-        return false;
     }
 
     private static IEnumerable<string> EnumerateFiles(string root, CancellationToken cancellationToken)
