@@ -231,3 +231,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Replaced unbounded OBJ material-reference and MTL inspection reads with a shared bounded reader.
 - OBJ material-reference scan: 256 MiB / 5,000,000 lines maximum. MTL inspection: 32 MiB / 500,000 lines maximum. Both cap line length at 1,000,000 characters and check cancellation.
 - Validation and parsing now use the same read-shared stream.
+
+
+## Geometry-reader stream and size hardening — 12 December 2026
+
+- **A:** OBJ preview loading and structural inspection now validate and parse through one read-shared stream, retaining their existing 256 MiB limits and line bounds.
+- **A/G:** Mesh quality analysis now enforces a 256 MiB source limit and uses the same stream for size validation and parsing.
+- Added a sparse-file regression proving that mesh quality rejects an OBJ above its input cap without allocating or reading the file contents.
+- The preceding compatibility-diagnostic fix passed Windows .NET 10 CI: **266 passed, 0 failed** on commit 0ebcbc2. This new geometry-reader batch is awaiting its own CI result.

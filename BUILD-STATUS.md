@@ -290,3 +290,12 @@ The following implementation work has been added after the last recorded Windows
 - **D/G:** Compatibility inspection now reads OBJ material references and MTL libraries through a shared bounded-stream helper. OBJ inspection is capped at 256 MiB and 5,000,000 lines; MTL inspection is capped at 32 MiB and 500,000 lines; both enforce a 1,000,000-character line cap and honor cancellation while reading.
 - The stream used for size validation is the same stream used for parsing, preventing a separate-check/reopen race.
 - Regression source inventory: **270 Check(...) call sites** (not an executed pass count). Latest compatibility-inspection and topology changes await CI verification.
+
+
+## Geometry-reader stream and size hardening — 12 December 2026
+
+- **A:** OBJ preview and model-inspection readers now validate file length and parse using the same read-shared stream. This closes the separate metadata-check/reopen gap while preserving their existing 256 MiB and line limits.
+- **A/G:** Mesh quality analysis now has a 256 MiB input cap and reads from the same handle used for the size check.
+- Added sparse-file regression coverage for mesh quality's byte limit.
+- Latest completed Windows .NET 10 CI before this batch: commit 0ebcbc2, **266 passed / 0 failed**. The geometry-reader batch is committed but not yet verified by CI.
+- Regression assertion inventory has increased by one check; source call-site counts are not executed pass totals.
