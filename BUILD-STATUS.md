@@ -333,3 +333,11 @@ The following implementation work has been added after the last recorded Windows
 - Package inventory files are sorted before manifest serialization so the output remains deterministic without relying on an unbounded recursive OrderBy scan.
 - Windows .NET 10 CI run #960 on commit 9862a34: **275 passed / 0 failed**; both application and regression-runner builds succeeded.
 - Estimated progress: A 93%, B 89%, C 92%, D 93%, E 60%, F 32%, G 87%, H 86%; overall application development 81%.
+
+
+## Bounded package-verification diagnostics — 12 December 2026
+
+- **F/G:** Verification now retains at most 10,000 diagnostic messages while continuing to count every missing, modified and unexpected file. A final summary reports how many additional messages were suppressed, preventing a damaged package from creating an unbounded issue list.
+- Added a 10,050-entry missing-file regression fixture to prove diagnostic capping does not truncate the actual missing-file count.
+- Windows .NET 10 CI run #967 on commit e46c28c: **276 passed / 0 failed**; both builds succeeded.
+- Estimated progress: A 93%, B 89%, C 92%, D 93%, E 60%, F 33%, G 88%, H 86%; overall application development 82%.
