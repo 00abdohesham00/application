@@ -50,6 +50,28 @@ public static class Xbox360DdsWriter
         IReadOnlyList<ReadOnlyMemory<byte>> mipPayloads,
         CancellationToken cancellationToken = default)
     {
+        var plan = CreatePlan(width, height, format, mipPayloads, cancellationToken);
+        int totalBytes = checked(plan.Header.Length + (int)plan.TotalPayloadBytes);
+        byte[] output = new byte[totalBytes];
+        plan.Header.CopyTo(output, 0);
+        int destinationOffset = plan.Header.Length;
+        foreach (ReadOnlyMemory<byte> mip in plan.Payloads)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            mip.Span.CopyTo(output.AsSpan(destinationOffset, mip.Length));
+            destinationOffset = checked(destinationOffset + mip.Length);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return output;
+    }
+
+    private static (byte[] Header, ReadOnlyMemory<byte>[] Payloads, long TotalPayloadBytes) CreatePlan(
+        int width,
+        int height,
+        Xbox360DdsFormat format,
+        IReadOnlyList<ReadOnlyMemory<byte>> mipPayloads,
+        CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(mipPayloads);
         cancellationToken.ThrowIfCancellationRequested();
         if (width is < 1 or > 16384)
@@ -99,8 +121,7 @@ public static class Xbox360DdsWriter
 
         int extensionBytes = dxgiFormat == 0 ? 0 : Dx10HeaderBytes;
         int headerBytes = checked(LegacyHeaderBytes + extensionBytes);
-        int totalBytes = checked(headerBytes + (int)totalPayloadBytes);
-        byte[] output = new byte[totalBytes];
+        byte[] output = new byte[headerBytes];
         "DDS "u8.CopyTo(output);
         Span<byte> header = output.AsSpan(4, 124);
         BinaryPrimitives.WriteUInt32LittleEndian(header[0..4], 124);
@@ -133,15 +154,7 @@ public static class Xbox360DdsWriter
             BinaryPrimitives.WriteUInt32LittleEndian(dx10[16..20], 0);
         }
 
-        int destinationOffset = headerBytes;
-        foreach (ReadOnlyMemory<byte> mip in snapshots)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            mip.Span.CopyTo(output.AsSpan(destinationOffset, mip.Length));
-            destinationOffset = checked(destinationOffset + mip.Length);
-        }
-        cancellationToken.ThrowIfCancellationRequested();
-        return output;
+        return (output, snapshots, totalPayloadBytes);
     }
 
     /// <summary>
@@ -167,14 +180,19 @@ public static class Xbox360DdsWriter
         if (File.Exists(fullPath))
             throw new IOException("DDS output already exists; existing files are never overwritten.");
 
-        byte[] data = Build(width, height, format, mipPayloads, cancellationToken);
+        var plan = CreatePlan(width, height, format, mipPayloads, cancellationToken);
         string temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                stream.Write(data);
+                stream.Write(plan.Header);
+                foreach (ReadOnlyMemory<byte> mip in plan.Payloads)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    stream.Write(mip.Span);
+                }
                 stream.Flush(flushToDisk: true);
             }
             cancellationToken.ThrowIfCancellationRequested();
