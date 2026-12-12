@@ -2691,6 +2691,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xenos 2D untile rejects pitches that violate 32-block alignment",
         unalignedXenosPitchRejected);
 
+    using (var cancelledXenosUntile = new CancellationTokenSource())
+    {
+        cancelledXenosUntile.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360TextureUntiler.Untile2D(
+                syntheticBc1Tiled, 32, 32, 32, 8, cancelledXenosUntile.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos 2D untile observes cancellation before processing",
+            cancellationObserved);
+    }
+
+    byte[] croppedBc1 = Xbox360TextureUntiler.Untile2D(
+        syntheticBc1Tiled, 19, 21, 32, 8);
+    Check("Xenos 2D untile crops visible blocks from a padded macro-tile allocation",
+        croppedBc1.Length == 19 * 21 * 8 &&
+        croppedBc1.AsSpan(0, 8).SequenceEqual(expectedBc1Linear.AsSpan(0, 8)));
+
     Check("Xbox 360 resource planner calculates BC1 4x4 block payload",
         bc1Base.BaseLevelBytes == 8 && bc1Base.MipChainBytes == 8);
 
