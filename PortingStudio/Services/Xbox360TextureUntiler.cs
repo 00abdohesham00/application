@@ -27,6 +27,57 @@ public sealed record Xbox360TextureMip2D(
 
 public static class Xbox360TextureUntiler
 {
+    /// <summary>
+    /// Untiles a sequence of independently stored 2D mip payloads. The caller
+    /// supplies each mip's exact source slice and layout; this method does not
+    /// infer packed mip-tail offsets, array-layer strides, or container metadata.
+    /// The aggregate output budget is checked before any output buffers are allocated.
+    /// </summary>
+    public static IReadOnlyList<byte[]> Untile2DMips(
+        IReadOnlyList<Xbox360TextureMip2D> mips,
+        long maximumTotalOutputBytes = 512L * 1024 * 1024,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mips);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (mips.Count is < 1 or > 32)
+            throw new ArgumentOutOfRangeException(nameof(mips),
+                "A mip set must contain between 1 and 32 independently described levels.");
+        if (maximumTotalOutputBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
+
+        long totalOutputBytes = 0;
+        foreach (Xbox360TextureMip2D mip in mips)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ArgumentNullException.ThrowIfNull(mip);
+            ValidateDimensions(mip.WidthBlocks, mip.HeightBlocks, mip.PitchBlocks, mip.BytesPerBlock);
+            int endianUnitSize = GetEndianUnitSize(mip.EndianMode);
+            if (mip.BytesPerBlock % endianUnitSize != 0)
+                throw new InvalidDataException(
+                    $"The {mip.BytesPerBlock}-byte block size is incompatible with {mip.EndianMode}.");
+            long outputBytes = checked((long)mip.WidthBlocks * mip.HeightBlocks * mip.BytesPerBlock);
+            if (outputBytes > MaximumOutputBytes)
+                throw new InvalidDataException(
+                    $"A mip exceeds the per-level output limit of {MaximumOutputBytes:N0} bytes.");
+            totalOutputBytes = checked(totalOutputBytes + outputBytes);
+            if (totalOutputBytes > maximumTotalOutputBytes)
+                throw new InvalidDataException(
+                    $"Mip set output exceeds the configured aggregate limit of {maximumTotalOutputBytes:N0} bytes.");
+        }
+
+        var results = new List<byte[]>(mips.Count);
+        foreach (Xbox360TextureMip2D mip in mips)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            results.Add(Untile2D(mip.TiledData.Span, mip.WidthBlocks,
+                mip.HeightBlocks, mip.PitchBlocks, mip.BytesPerBlock,
+                mip.EndianMode, cancellationToken));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return results;
+    }
+
     public const int StorageAlignmentBlocks = 32;
     public const int MaximumDimensionBlocks = 16384;
     public const int MaximumVolumeDimensionBlocks = 2048;
