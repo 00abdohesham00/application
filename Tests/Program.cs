@@ -553,6 +553,12 @@ try
     dx10Bc4Fixture[149] = 0;
     File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc4.dds"), dx10Bc4Fixture);
 
+    byte[] dx10Bc4TwoMipFixture = new byte[164];
+    dx10Bc4Fixture.AsSpan(0, 156).CopyTo(dx10Bc4TwoMipFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4TwoMipFixture.AsSpan(8, 4), 0x21007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4TwoMipFixture.AsSpan(28, 4), 2);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc4-two-mips.dds"), dx10Bc4TwoMipFixture);
+
     byte[] dx10Bc4SignedFixture = (byte[])dx10Bc4Fixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4SignedFixture.AsSpan(128, 4), 81);
     dx10Bc4SignedFixture[148] = 127;
@@ -888,6 +894,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc4.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.EstimatedBc4MipChainBytes == 8));
+    Check("Compatibility analyzer uses the DDS-declared BC4 mip count",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc4-two-mips.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.EstimatedBc4MipChainBytes == 16));
     Check("Compatibility analyzer structurally inspects DX10 BC5 DDS payloads",
         consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc5.dds" &&
             a.StructuralStatus == "Header inspected" && a.BitsPerPixel == 8 &&

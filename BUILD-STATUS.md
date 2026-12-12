@@ -563,3 +563,9 @@ The following implementation work has been added after the last recorded Windows
 - **G:** Compatibility-report tests now verify DX10 BC4 asset estimates, aggregate BC4 totals, and BC4 values in HTML/JSON exports.
 - **D/H:** The full compatibility report exporter now includes BC4 in aggregate and per-asset compressed-memory comparisons, and its qualification text names BC4 explicitly.
 - CI verification pending.
+
+## BC4 DDS mip-count consistency fix — 12 December 2026
+
+- **D/E:** Corrected the BC4 per-asset estimate to use the mip count declared by each DDS, matching BC1/BC2/BC3/BC5 instead of silently estimating a full chain when the source declares fewer levels.
+- **G:** Added a two-level BC4 DX10 fixture and regression coverage to verify the source mip count is honored; the existing one-level BC4 expectation remains 8 logical bytes.
+- CI run #1254 exposed the mismatch (382 passed / 1 failed); fix and regression verification pending.
