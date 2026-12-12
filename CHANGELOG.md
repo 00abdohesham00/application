@@ -202,3 +202,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Validate that extension metadata agrees with each inventory path and that required descriptive metadata is present.
 - Use opened file streams for size/hash consistency checks.
 - Added regression cases for non-portable paths, mismatched extensions and missing metadata. Current static assertion-call inventory: 265; execution pending.
+
+
+## Mesh-repair input safety — 12 December 2026
+
+- Bound OBJ mesh-repair input to 256 MB, 5,000,000 lines and 1,000,000 characters per line.
+- Keep a read-shared source stream open during the bounded read and honor cancellation between lines.
+- Added regression coverage for rejecting an oversized source line.
+- Windows .NET 10 CI verification is pending for this newest change.
