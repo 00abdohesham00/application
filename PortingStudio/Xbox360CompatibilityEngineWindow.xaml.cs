@@ -473,21 +473,25 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             string manifestPath = Path.Combine(folder, "portingstudio-package-manifest.json");
             var result = await Task.Run(() =>
             {
+                PreparedPackageSemanticValidationResult semantic =
+                    new PreparedPackageSemanticValidator().Validate(folder, cancellation.Token);
+                string semanticReportPath =
+                    new PreparedPackageSemanticValidationReportExporter().Write(
+                        folder, semantic, cancellation.Token);
                 var manifestService = new PreparedPackageManifestService();
                 PreparedPackageManifest manifest = manifestService.Create(
                     folder, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
                 PreparedPackageVerificationResult verification =
                     manifestService.Verify(folder, manifestPath, cancellation.Token);
-                PreparedPackageSemanticValidationResult semantic =
-                    new PreparedPackageSemanticValidator().Validate(folder, cancellation.Token);
-                return (Manifest: manifest, Verification: verification, Semantic: semantic);
+                return (Manifest: manifest, Verification: verification, Semantic: semantic,
+                    SemanticReportPath: semanticReportPath);
             }, cancellation.Token);
 
             PreparedPackageManifest manifest = result.Manifest;
             PreparedPackageVerificationResult verification = result.Verification;
             PreparedPackageSemanticValidationResult semantic = result.Semantic;
             OperationStatusText.Text =
-                $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). Semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s)). This is an inventory/checksum manifest, not an Xbox 360 executable." +
+                $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). Semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s)). Machine-readable validation report: {Path.GetFileName(result.SemanticReportPath)}. This is an inventory/checksum manifest, not an Xbox 360 executable." +
                 (verification.Issues.Count > 0
                     ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues)
                     : string.Empty) +
@@ -625,16 +629,19 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             cancellation.Token.ThrowIfCancellationRequested();
             string manifestPath = Path.Combine(output, "portingstudio-package-manifest.json");
             var manifestService = new PreparedPackageManifestService();
+            PreparedPackageSemanticValidationResult semantic = await Task.Run(
+                () => new PreparedPackageSemanticValidator().Validate(output, cancellation.Token),
+                cancellation.Token);
+            string semanticReportPath =
+                new PreparedPackageSemanticValidationReportExporter().Write(
+                    output, semantic, cancellation.Token);
             PreparedPackageManifest manifest = manifestService.Create(
                 output, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
             PreparedPackageVerificationResult verification = manifestService.Verify(
                 output, manifestPath, cancellation.Token);
-            PreparedPackageSemanticValidationResult semantic = await Task.Run(
-                () => new PreparedPackageSemanticValidator().Validate(output, cancellation.Token),
-                cancellation.Token);
 
             string summary =
-                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files; integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)); semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s))." +
+                $"Prepared package created. Models: {result.ModelsPrepared}; files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}; manifest inventory: {manifest.FileCount} files; integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)); semantic dependency validation: {(semantic.IsValid ? "PASS" : "REVIEW")} ({semantic.ObjFilesChecked} OBJ, {semantic.MaterialLibrariesChecked} MTL, {semantic.ReferencesChecked} references, {semantic.Issues.Count} issue(s)); saved report: {Path.GetFileName(semanticReportPath)}." +
                 (verification.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues) : string.Empty) +
                 (semantic.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, semantic.Issues) : string.Empty) +
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
