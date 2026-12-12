@@ -46,7 +46,15 @@ public sealed class MtlMaterialConversionService
         var materialNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int lineNumber = 0;
         int textureReferenceCount = 0;
-        foreach (string raw in File.ReadLines(source))
+        // Keep one read handle open for the entire parse. FileShare.Read prevents
+        // concurrent writers/deleters from changing the source after its size check.
+        using var sourceStream = new FileStream(
+            source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaximumMtlBytes)
+            throw new InvalidDataException("MTL file exceeds the 32 MB conversion limit.");
+        using var sourceReader = new StreamReader(sourceStream, detectEncodingFromByteOrderMarks: true);
+        string? raw;
+        while ((raw = sourceReader.ReadLine()) is not null)
         {
             if (++lineNumber > MaximumLines)
                 throw new InvalidDataException("MTL file exceeds the 1,000,000-line conversion limit.");
@@ -217,7 +225,17 @@ public sealed class MtlMaterialConversionService
             $".{Path.GetFileName(output)}.{Guid.NewGuid():N}.tmp");
         try
         {
-            File.WriteAllText(temporaryOutput, serialized);
+            // Create the temporary file exclusively so an existing path cannot be
+            // followed or truncated, then publish it with a non-overwriting move.
+            using (var outputStream = new FileStream(
+                temporaryOutput, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(outputStream, new System.Text.UTF8Encoding(false)))
+            {
+                writer.Write(serialized);
+                writer.Flush();
+                outputStream.Flush(flushToDisk: true);
+            }
+
             if (HasReparsePointInPath(temporaryOutput) || File.Exists(output))
                 throw new IOException("Material manifest output path changed or already exists.");
             File.Move(temporaryOutput, output);
