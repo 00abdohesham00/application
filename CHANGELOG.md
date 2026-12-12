@@ -1,3 +1,12 @@
+## Bounded Xenos mip source planning and mesh-analysis optimization — 13 December 2026
+
+- **A:** Duplicate-face detection in `MeshTopologyAnalyzer` now uses value-tuple keys instead of allocating a formatted string for every triangle. Orientation-independent duplicate detection is preserved.
+- **E:** `Xbox360TextureUntiler` now exposes `GetRequiredSourceBytes2D` and `GetRequiredSourceBytes3D` for minimum addressed payload extents using caller-supplied layout metadata. The untile paths reuse these calculations.
+- **E/G:** Added a 32-million-block per-mip address-validation ceiling and a 64-million-block aggregate mip-set ceiling, checked before expensive address walks or output allocation. The 256 MiB per-mip output cap is also checked before scanning.
+- **E:** Typed 2D texture, 3D texture and geometry estimates are validated before unified-memory aggregation, preventing negative or internally inconsistent caller-created records from cancelling each other out.
+- Regression coverage now includes exact-size and one-byte-short payloads, per-mip and aggregate work limits, and invalid typed estimate records.
+- Windows .NET 10 CI run [#1280](https://github.com/00abdohesham00/application/actions/runs/49032797347) verified commit `608c5e3`: both Release builds succeeded with **0 warnings / 0 errors** and **401 passed / 0 failed**.
+
 ## Machine-readable prepared-package validation report — 12 December 2026
 
 - **F:** Added `PreparedPackageSemanticValidationReportExporter`, which writes a versioned `portingstudio-semantic-validation.json` report containing validation status, checked-object counts and findings without embedding absolute filesystem paths.
