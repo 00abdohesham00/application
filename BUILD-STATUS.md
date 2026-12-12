@@ -371,3 +371,12 @@ The following implementation work has been added after the last recorded Windows
 - Added a 10,050-missing-asset regression fixture to verify bounded output, severity totals and scoring.
 - Windows .NET 10 CI run #1010: **288 passed / 0 failed**; WPF application and regression runner both built successfully.
 - Estimated progress: A 94%, B 90%, C 92%, D 94%, E 61%, F 38%, G 93%, H 88%; overall application development 85%.
+
+
+## Cancellation-aware texture decoding — 12 December 2026
+
+- **B/G:** PPM inspection now accepts cancellation and checks it while reading the source, parsing pixel samples and counting unique colors.
+- **B/G:** DDS decoding checks cancellation between block rows and blocks; TGA decoding checks between pixel batches and RLE packets. DDS/TGA payload reads use bounded 128 KiB chunks with cancellation checks rather than one uninterruptible exact-read call.
+- Added a pre-cancelled PPM inspection regression; existing callers remain compatible through an optional token.
+- Windows .NET 10 CI run #1014: **289 passed / 0 failed**; WPF application and regression runner both built successfully.
+- Estimated progress: A 94%, B 91%, C 92%, D 94%, E 61%, F 38%, G 94%, H 88%; overall application development 85%.

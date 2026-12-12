@@ -218,3 +218,10 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - Compatibility reports cap retained diagnostics at 10,000 entries and use hash-based de-duplication for the retained details.
 - Suppressed findings remain represented in severity totals and readiness scoring, with an explicit report warning that details were capped.
 - Windows .NET 10 CI run #1010 passed: **288 regression checks, 0 failures**; WPF application and regression runner both built successfully.
+
+
+## Latest verified texture-decoder cancellation — 12 December 2026
+
+- PPM parsing and color counting, DDS block decoding, and TGA pixel/RLE decoding now honor cancellation during their CPU-intensive loops.
+- DDS/TGA payload reads use bounded chunks with cancellation checks.
+- Windows .NET 10 CI run #1014 passed: **289 regression checks, 0 failures**; WPF application and regression runner both built successfully.

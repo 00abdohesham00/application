@@ -327,3 +327,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Suppressed issue counts remain reflected in severity totals and readiness scoring; a visible report entry explains that individual details were capped.
 - Added a 10,050-missing-asset regression fixture.
 - Windows .NET 10 CI run #1010: **288 passed, 0 failed**; both builds succeeded.
+
+
+## Cancellation-aware PPM, DDS and TGA decoding — 12 December 2026
+
+- **B/G:** PPM reading, parsing and unique-color counting now accept cancellation tokens. DDS decoding checks cancellation between blocks; TGA decoding checks between pixel batches and RLE packets. DDS/TGA file reads are chunked with cancellation checks.
+- Added pre-cancelled PPM inspection regression coverage.
+- Windows .NET 10 CI run #1014: **289 passed, 0 failed**; both builds succeeded.
