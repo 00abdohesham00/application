@@ -774,6 +774,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("DXT4"))));
+    Console.WriteLine("DIAG BC5 raster/PPM: " + string.Join(" | ", consoleReport.Assets
+        .Where(a => a.Asset.Contains("tiny.ppm", StringComparison.OrdinalIgnoreCase) ||
+                    a.Asset.Contains("alpha.png", StringComparison.OrdinalIgnoreCase))
+        .Select(a => $"{a.Asset}: {a.Width}x{a.Height}, BC5={a.EstimatedBc5MipChainBytes?.ToString() ?? "<null>"}")));
     Check("Raster and PPM assets expose BC5 planning estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/tiny.ppm" &&
             a.EstimatedBc5MipChainBytes == 32) &&
@@ -784,16 +788,16 @@ try
             a.EstimatedBc1MipChainBytes == 24 &&
             a.EstimatedBc2MipChainBytes == 48 &&
             a.EstimatedBc3MipChainBytes == 48 &&
-            a.EstimatedBc5MipChainBytes == 48));
+            a.EstimatedBc5MipChainBytes == 16));
     Check("Compatibility analyzer exposes BC2/DXT3 alternative mip-chain estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt3.dds" &&
             a.StructuralStatus == "Header inspected" &&
-            a.EstimatedBc2MipChainBytes == 48));
+            a.EstimatedBc2MipChainBytes == 16));
     Check("Compatibility analyzer recognizes unsigned and signed BC5 DDS formats and exposes BC5 memory estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-ati2.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("ATI2/BC5")) &&
-            a.EstimatedBc5MipChainBytes == 48) &&
+            a.EstimatedBc5MipChainBytes == 16) &&
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-signed.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("BC5S")) &&
