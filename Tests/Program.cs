@@ -2631,6 +2631,39 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner validates alignment even for an empty texture set",
         emptyTextureSetRejectsInvalidAlignment);
 
+    Xbox360ResourcePlanner.TextureSetEstimate textureSet =
+        Xbox360ResourcePlanner.EstimateTextureSet(
+        [
+            new Xbox360ResourcePlanner.TextureRequest(
+                4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, MipLevels: 1),
+            new Xbox360ResourcePlanner.TextureRequest(
+                8, 4, Xbox360ResourcePlanner.TextureFormat.Bc3, MipLevels: 1)
+        ],
+        unifiedMemoryBudgetBytes: 40,
+        allocationAlignmentBytes: 16);
+    Check("Xbox 360 resource planner aggregates mixed texture sets with per-texture alignment",
+        textureSet.Textures.Count == 2 &&
+        textureSet.TotalLogicalBytes == 40 &&
+        textureSet.TotalAlignedBytes == 48 &&
+        textureSet.ExceedsUnifiedMemoryBudget &&
+        Math.Abs(textureSet.BudgetUtilizationPercent - 120d) < 0.0001);
+
+    using (var cancelledTexturePlan = new CancellationTokenSource())
+    {
+        cancelledTexturePlan.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360ResourcePlanner.EstimateTextureSet(
+                [new Xbox360ResourcePlanner.TextureRequest(
+                    4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1)],
+                cancellationToken: cancelledTexturePlan.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xbox 360 texture-set planning observes cancellation before processing",
+            cancellationObserved);
+    }
+
     Xbox360ResourcePlanner.TextureEstimate bc1Mips = Xbox360ResourcePlanner.EstimateTexture(
         4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1);
     Check("Xbox 360 resource planner counts minimum one block per compressed mip",
