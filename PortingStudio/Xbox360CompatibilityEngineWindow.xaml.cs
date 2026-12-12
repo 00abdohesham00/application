@@ -614,6 +614,9 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
                 Environment.NewLine + "This is a dependency-prepared asset folder, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
+            // The revalidation helper currently has no cancellation-token contract;
+            // disable the cancel control before entering that final read-only phase.
+            _packageManifestCancellation = null;
             await RevalidateOutputFolderAsync(output, "Prepared asset package", summary);
         }
         catch (OperationCanceledException)
