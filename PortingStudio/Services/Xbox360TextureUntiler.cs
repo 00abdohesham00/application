@@ -218,22 +218,12 @@ public static class Xbox360TextureUntiler
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ValidateDimensions(widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock);
+        long requiredSourceBytes = GetRequiredSourceBytes2D(
+            widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock, cancellationToken);
         int endianUnitSize = GetEndianUnitSize(endianMode);
         if (bytesPerBlock % endianUnitSize != 0)
             throw new InvalidDataException(
                 $"The {bytesPerBlock}-byte block size is incompatible with {endianMode}.");
-
-        long requiredSourceBytes = 0;
-        for (int y = 0; y < heightBlocks; y++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            for (int x = 0; x < widthBlocks; x++)
-            {
-                int offset = CalculateTiledBlockOffsetUnchecked(x, y, pitchBlocks, bytesPerBlock);
-                requiredSourceBytes = Math.Max(requiredSourceBytes, (long)offset + bytesPerBlock);
-            }
-        }
         long outputBytes = checked((long)widthBlocks * heightBlocks * bytesPerBlock);
         if (requiredSourceBytes > int.MaxValue || outputBytes > MaximumOutputBytes)
             throw new InvalidDataException(
@@ -281,28 +271,13 @@ public static class Xbox360TextureUntiler
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ValidateVolumeDimensions(widthBlocks, heightBlocks, depthBlocks,
-            pitchBlocks, storageHeightBlocks, bytesPerBlock);
+        long requiredSourceBytes = GetRequiredSourceBytes3D(
+            widthBlocks, heightBlocks, depthBlocks, pitchBlocks,
+            storageHeightBlocks, bytesPerBlock, cancellationToken);
         int endianUnitSize = GetEndianUnitSize(endianMode);
         if (bytesPerBlock % endianUnitSize != 0)
             throw new InvalidDataException(
                 $"The {bytesPerBlock}-byte block size is incompatible with {endianMode}.");
-
-        long requiredSourceBytes = 0;
-        for (int z = 0; z < depthBlocks; z++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            for (int y = 0; y < heightBlocks; y++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                for (int x = 0; x < widthBlocks; x++)
-                {
-                    long offset = CalculateTiledBlockOffset3DUnchecked(
-                        x, y, z, pitchBlocks, storageHeightBlocks, bytesPerBlock);
-                    requiredSourceBytes = Math.Max(requiredSourceBytes, offset + bytesPerBlock);
-                }
-            }
-        }
 
         long outputBytes = checked((long)widthBlocks * heightBlocks * depthBlocks * bytesPerBlock);
         if (requiredSourceBytes > int.MaxValue || outputBytes > MaximumOutputBytes)
@@ -335,6 +310,70 @@ public static class Xbox360TextureUntiler
 
         cancellationToken.ThrowIfCancellationRequested();
         return linear;
+    }
+
+    /// <summary>
+    /// Computes the minimum source-buffer length needed to address every visible
+    /// block in a 2D Xenos mip. The result is metadata validation only; it does not
+    /// include optional allocation/page padding beyond the highest addressed byte.
+    /// </summary>
+    public static long GetRequiredSourceBytes2D(
+        int widthBlocks,
+        int heightBlocks,
+        int pitchBlocks,
+        int bytesPerBlock,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateDimensions(widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock);
+        long required = 0;
+        for (int y = 0; y < heightBlocks; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int x = 0; x < widthBlocks; x++)
+            {
+                int offset = CalculateTiledBlockOffsetUnchecked(x, y, pitchBlocks, bytesPerBlock);
+                required = Math.Max(required, (long)offset + bytesPerBlock);
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return required;
+    }
+
+    /// <summary>
+    /// Computes the minimum source-buffer length needed to address every visible
+    /// block in a 3D Xenos mip. The result does not infer packed mip-tail offsets
+    /// or additional allocation/page padding.
+    /// </summary>
+    public static long GetRequiredSourceBytes3D(
+        int widthBlocks,
+        int heightBlocks,
+        int depthBlocks,
+        int pitchBlocks,
+        int storageHeightBlocks,
+        int bytesPerBlock,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateVolumeDimensions(widthBlocks, heightBlocks, depthBlocks,
+            pitchBlocks, storageHeightBlocks, bytesPerBlock);
+        long required = 0;
+        for (int z = 0; z < depthBlocks; z++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int y = 0; y < heightBlocks; y++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (int x = 0; x < widthBlocks; x++)
+                {
+                    long offset = CalculateTiledBlockOffset3DUnchecked(
+                        x, y, z, pitchBlocks, storageHeightBlocks, bytesPerBlock);
+                    required = Math.Max(required, checked(offset + bytesPerBlock));
+                }
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return required;
     }
 
     /// <summary>
