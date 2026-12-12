@@ -296,3 +296,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - **F/G:** Package creation and verification now use iterative, cancellation-aware directory traversal, reject reparse points while walking, and enforce a 2,000,000-entry ceiling. Manifest file entries are sorted deterministically before serialization.
 - Windows .NET 10 CI run #960 on commit 9862a34: **275 passed, 0 failed**; both builds succeeded.
+
+
+## Bounded package verification diagnostics — 12 December 2026
+
+- **F/G:** Package verification now caps stored diagnostic messages at 10,000, reports the number suppressed, and continues counting all affected files. Added a 10,050-missing-entry regression fixture.
+- Windows .NET 10 CI run #967 on commit e46c28c: **276 passed, 0 failed**; both builds succeeded.
