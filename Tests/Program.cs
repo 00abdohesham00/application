@@ -2722,6 +2722,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             endianInput, Xbox360TextureEndianMode.Swap8In16)
             .SequenceEqual(new byte[] { 0x02, 0x01, 0x04, 0x03 }) &&
         endianInput.SequenceEqual(new byte[] { 0x01, 0x02, 0x03, 0x04 }));
+
+    byte[] oneTiledBc1Block = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    Check("Xenos BC1 untile can normalize 8-in-16 endian order in the same pass",
+        Xbox360TextureUntiler.Untile2D(
+            oneTiledBc1Block, 1, 1, 32, 8,
+            Xbox360TextureEndianMode.Swap8In16)
+            .SequenceEqual(new byte[] { 2, 1, 4, 3, 6, 5, 8, 7 }));
     Check("Xenos 8-in-32 endian transform reverses each word",
         Xbox360TextureUntiler.ApplyEndianTransform(
             endianInput, Xbox360TextureEndianMode.Swap8In32)
