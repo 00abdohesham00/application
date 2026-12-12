@@ -2880,10 +2880,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             syntheticXenos3D, 32, 16, 4, 32, 32, 8)
             .SequenceEqual(expectedXenos3D));
 
+    byte[] secondSyntheticXenos3D = syntheticXenos3D
+        .Select(value => (byte)(value ^ 0x5A)).ToArray();
     var independentVolumeMips = new[]
     {
         new Xbox360TextureMip3D(syntheticXenos3D, 32, 16, 4, 32, 32, 8),
-        new Xbox360TextureMip3D(syntheticXenos3D, 16, 8, 2, 32, 32, 8)
+        new Xbox360TextureMip3D(secondSyntheticXenos3D, 16, 8, 2, 32, 32, 8)
     };
     IReadOnlyList<byte[]> untiledVolumeMipSet =
         Xbox360TextureUntiler.Untile3DMips(independentVolumeMips);
@@ -2892,7 +2894,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         untiledVolumeMipSet[0].SequenceEqual(
             Xbox360TextureUntiler.Untile3D(syntheticXenos3D, 32, 16, 4, 32, 32, 8)) &&
         untiledVolumeMipSet[1].SequenceEqual(
-            Xbox360TextureUntiler.Untile3D(syntheticXenos3D, 16, 8, 2, 32, 32, 8)));
+            Xbox360TextureUntiler.Untile3D(secondSyntheticXenos3D, 16, 8, 2, 32, 32, 8)) &&
+        !untiledVolumeMipSet[0].SequenceEqual(untiledVolumeMipSet[1]));
     bool volumeMipBudgetRejected = false;
     try { Xbox360TextureUntiler.Untile3DMips(independentVolumeMips, maximumTotalOutputBytes: 100); }
     catch (InvalidDataException) { volumeMipBudgetRejected = true; }

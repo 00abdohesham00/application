@@ -57,11 +57,17 @@ public static class Xbox360TextureUntiler
         if (mips.Count is < 1 or > 32)
             throw new ArgumentOutOfRangeException(nameof(mips),
                 "A 3D mip set must contain between 1 and 32 independently described levels.");
+        var mipSnapshot = new Xbox360TextureMip3D[mips.Count];
+        for (int i = 0; i < mipSnapshot.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            mipSnapshot[i] = mips[i];
+        }
         if (maximumTotalOutputBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
 
         long totalOutputBytes = 0;
-        foreach (Xbox360TextureMip3D mip in mips)
+        foreach (Xbox360TextureMip3D mip in mipSnapshot)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(mip);
@@ -82,8 +88,8 @@ public static class Xbox360TextureUntiler
                     $"3D mip set output exceeds the configured aggregate limit of {maximumTotalOutputBytes:N0} bytes.");
         }
 
-        var results = new List<byte[]>(mips.Count);
-        foreach (Xbox360TextureMip3D mip in mips)
+        var results = new List<byte[]>(mipSnapshot.Length);
+        foreach (Xbox360TextureMip3D mip in mipSnapshot)
         {
             cancellationToken.ThrowIfCancellationRequested();
             results.Add(Untile3D(mip.TiledData.Span, mip.WidthBlocks,
@@ -112,11 +118,17 @@ public static class Xbox360TextureUntiler
         if (mips.Count is < 1 or > 32)
             throw new ArgumentOutOfRangeException(nameof(mips),
                 "A mip set must contain between 1 and 32 independently described levels.");
+        var mipSnapshot = new Xbox360TextureMip2D[mips.Count];
+        for (int i = 0; i < mipSnapshot.Length; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            mipSnapshot[i] = mips[i];
+        }
         if (maximumTotalOutputBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
 
         long totalOutputBytes = 0;
-        foreach (Xbox360TextureMip2D mip in mips)
+        foreach (Xbox360TextureMip2D mip in mipSnapshot)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(mip);
@@ -135,8 +147,8 @@ public static class Xbox360TextureUntiler
                     $"Mip set output exceeds the configured aggregate limit of {maximumTotalOutputBytes:N0} bytes.");
         }
 
-        var results = new List<byte[]>(mips.Count);
-        foreach (Xbox360TextureMip2D mip in mips)
+        var results = new List<byte[]>(mipSnapshot.Length);
+        foreach (Xbox360TextureMip2D mip in mipSnapshot)
         {
             cancellationToken.ThrowIfCancellationRequested();
             results.Add(Untile2D(mip.TiledData.Span, mip.WidthBlocks,
