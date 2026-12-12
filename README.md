@@ -243,3 +243,11 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - Unsafe non-triangular polygons are skipped with a line-specific warning instead of producing misleading preview geometry.
 - Added an L-shaped concave polygon regression that checks the expected four triangles and confirms no triangle centroid falls inside the polygon's concave notch.
 - The change is committed on the development branch and awaits its own Windows CI run.
+
+## Latest verified texture planning and report-export update — 12 December 2026
+
+- DX10 BC4 resource estimates now honor the DDS-declared mip count, with one- and two-mip regression fixtures.
+- The Xbox 360 compatibility engine window includes BC4 in its alternate compressed-memory scenarios.
+- The compatibility dashboard now exports issue findings to CSV with quoted fields, preserved embedded line breaks and spreadsheet-formula-leading value neutralization.
+- Windows .NET 10 CI run #1259 passed: **385 regression checks, 0 failures**; WPF and regression runner both built with **0 warnings / 0 errors**.
+- These changes improve asset analysis, planning and reporting only. They do not implement Xenos texture tiling, Xbox shader compilation, XEX generation or hardware compatibility.

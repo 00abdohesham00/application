@@ -582,3 +582,12 @@ The following implementation work has been added after the last recorded Windows
 - **G:** Added regression coverage for quoted commas, multiline fields, and spreadsheet-formula-leading values.
 - CSV cells are quoted and formula-like leading characters are prefixed to reduce spreadsheet formula-injection risk. All text fields are RFC 4180-style quoted and embedded line breaks are retained.
 - CI verification pending.
+
+## DX10 BC4 consistency and compatibility-report CSV — 12 December 2026
+
+- **B/D/E:** Corrected BC4 DDS memory estimates to honor the mip count declared in the source header; BC1–BC5 source-format estimates now use consistent mip-count handling.
+- **G:** Added a two-mip DX10 BC4 fixture with required DDS capability flags, and verified the declared mip count is reflected in logical memory totals.
+- **H:** Added a dashboard CSV export for issue findings, including RFC-style quoting, multiline fields and neutralization of spreadsheet-formula-leading values.
+- **H/E:** Added BC4 to the engine window's compressed-memory comparison and separate DDS-only planning scenario.
+- Windows .NET 10 CI run #1259: **385 passed / 0 failed**; WPF application and regression runner both built successfully with **0 warnings / 0 errors**.
+- These estimates remain logical payload comparisons; they do not validate Xenos tiling, memory residency or actual console compatibility.

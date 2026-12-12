@@ -387,3 +387,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **C/G:** MTL material conversion accepts an optional cancellation token, checks cancellation during parsing and before publishing the JSON manifest, and has a pre-cancelled regression.
 - **A/C/G:** OBJ preparation now scans MTL map declarations line-by-line with cancellation checks rather than allocating a full `Split` array.
 - These changes and their new regression fixtures are committed after Windows CI run #1014. They have **not yet been built or executed**; the earlier 289 passed / 0 failed result applies to the preceding revision.
+
+## DX10 BC4 mip accounting and issue CSV export — 12 December 2026
+
+- **B/D:** BC4 DDS report estimates now use the mip count declared in the source header, matching BC1/BC2/BC3/BC5. Added one- and two-mip regression fixtures with valid DDS capability metadata.
+- **H/E:** Added BC4 to the engine-window compressed-memory comparison scenarios.
+- **H:** Added compatibility-issue CSV export to the dashboard. All fields are quoted, embedded line breaks are retained, and formula-leading text is prefixed to reduce spreadsheet injection risk.
+- **G:** Added regression coverage for BC4 mip-count accuracy and CSV quoting/formula neutralization.
+- Windows .NET 10 CI run #1259: **385 passed, 0 failed**; both builds succeeded with **0 warnings / 0 errors**.

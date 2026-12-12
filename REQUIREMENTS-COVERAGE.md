@@ -12,7 +12,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | PPM P3/P6 inspection and pixel analysis | Implemented in source | Existing PpmTextureInspector and texture workspace. |
 | Compatibility profiles, structural readiness, warnings/unknowns, memory estimates | Implemented in source | Configurable profile values are planning heuristics, not official hardware limits. |
 | Issue filtering and selected-asset detail | Implemented in source | Existing Xbox 360 Compatibility Engine workspace. |
-| JSON and HTML detailed reports | Implemented in source | Existing CompatibilityReportExporter; winding data included. |
+| JSON, HTML and issue-CSV detailed reports | Implemented / extended | CompatibilityReportExporter supports JSON/HTML and spreadsheet-safe issue CSV; dashboard exposes HTML and CSV actions. |
 | PPM to PNG/BMP/JPEG/TIFF, resizing, batch logs and failure reporting | Implemented / extended | Existing WPF encoder pipeline; this increment adds read-back decode/dimension validation and memory reporting. Windows runtime verification pending. |
 | OBJ triangulation and dependency copying | Implemented in source | Existing ObjPreparationService copies MTL/texture dependencies. |
 | OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
@@ -38,7 +38,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 
 | Requirement | Status | Notes |
 |---|---|---|
-| Existing custom regression runner | Present | 77 `Check(...)` calls in source. |
+| Existing custom regression runner | Present / verified | Latest Windows .NET 10 run #1259: **385 passed / 0 failed**. |
 | New mesh repair regression coverage | Added, not executed | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
 | MTL manifest regression coverage | Added, not executed | Material export, texture path and overwrite guard. |
 | Package manifest regression coverage | Verified | SHA-256 inventory, explicit non-executable status, overwrite guard, tampering, missing/unexpected files and unsafe paths. |
@@ -68,3 +68,12 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | OBJ → MTL → texture reference validation | Extended / verified | New `PreparedPackageSemanticValidator` checks quoted library and texture paths, `usemtl` declarations, missing dependencies, unsafe paths and reparse points with bounded reads and cancellation. |
 | Package workflow integration | Implemented / verified | Dependency-closed package creation and standalone package-manifest creation run semantic validation and display the result alongside SHA-256 integrity verification. |
 | Windows .NET 10 CI | Verified | Run #1217: both Release builds succeeded with **0 warnings / 0 errors**; **334 passed / 0 failed**. |
+
+## DX10 BC4 and spreadsheet export — 12 December 2026
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| DX10 BC4 mip-aware report estimates | Verified | DDS-declared mip counts are used consistently for BC4 alongside BC1/BC2/BC3/BC5; one- and two-mip fixtures cover the distinction. |
+| Compatibility issue CSV export | Implemented / verified | Dashboard exports quoted issue rows; tests cover commas, multiline text and formula-leading cell neutralization. |
+| Engine-window compressed-memory alternatives | Extended / verified | BC4 appears beside BC1/BC2/BC3/BC5 in the engine's alternative DDS scenarios; values remain logical estimates only. |
+| Windows .NET 10 CI | Verified | Run #1259: **385 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. |
