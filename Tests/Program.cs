@@ -1021,6 +1021,17 @@ string qualityObj = Path.Combine(project, "Models", "quality.obj");
     Check("Mesh quality handles large repeated-position clusters without quadratic rescanning",
         repeatedPositionsQuality.DuplicatePositionCount == 14_999 &&
         repeatedPositionsQuality.UniquePositionCount == 1);
+
+    string excessivePolygonQualityObj = Path.Combine(project, "Models", "quality-excessive-polygon.obj");
+    string[] excessivePolygonLines = Enumerable.Range(1, 257)
+        .Select(index => $"v {index} 0 0")
+        .Append("f " + string.Join(" ", Enumerable.Range(1, 257)));
+    File.WriteAllLines(excessivePolygonQualityObj, excessivePolygonLines);
+    MeshQualityResult excessivePolygonQuality =
+        new MeshQualityAnalyzer().Analyze(excessivePolygonQualityObj);
+    Check("Mesh quality rejects polygons above the shared 256-corner triangulation limit",
+        excessivePolygonQuality.InvalidFaceCount == 1 &&
+        excessivePolygonQuality.TriangleCount == 0);
     Check("Mesh quality detects degenerate triangles", quality.DegenerateTriangleCount == 1 && quality.TriangleCount == 2);
 
     string largeCoordinateQualityObj = Path.Combine(project, "Models", "quality-large-coordinates.obj");
