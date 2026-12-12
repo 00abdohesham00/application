@@ -18,6 +18,8 @@ namespace PortingStudio.Services;
 /// </summary>
 public sealed class DirectoryAnalyzer
 {
+    private const int MaximumDirectories = 250_000;
+    private const int MaximumFiles = 1_000_000;
     private static readonly HashSet<string> TextureExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -121,7 +123,11 @@ public sealed class DirectoryAnalyzer
 
         var pending = new Stack<string>();
         var visitedDirectories = new HashSet<string>(
-            StringComparer.OrdinalIgnoreCase);
+            OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal);
+        bool directoryLimitReported = false;
+        bool fileLimitReached = false;
 
         pending.Push(normalizedRoot);
         visitedDirectories.Add(normalizedRoot);
@@ -155,6 +161,17 @@ public sealed class DirectoryAnalyzer
                         }
 
                         string normalizedDirectory = Path.GetFullPath(directory);
+
+                        if (visitedDirectories.Count >= MaximumDirectories)
+                        {
+                            if (!directoryLimitReported)
+                            {
+                                report.Warnings.Add(
+                                    $"Directory scan stopped discovering folders after the {MaximumDirectories:N0}-directory safety limit.");
+                                directoryLimitReported = true;
+                            }
+                            break;
+                        }
 
                         if (!visitedDirectories.Add(normalizedDirectory))
                         {
@@ -234,6 +251,14 @@ public sealed class DirectoryAnalyzer
                             continue;
                         }
 
+                        if (report.Files.Count >= MaximumFiles)
+                        {
+                            report.Warnings.Add(
+                                $"Directory scan stopped collecting files after the {MaximumFiles:N0}-file safety limit.");
+                            fileLimitReached = true;
+                            break;
+                        }
+
                         string extension = info.Extension.ToLowerInvariant();
                         string relativePath = Path.GetRelativePath(
                                 normalizedRoot,
@@ -272,6 +297,9 @@ public sealed class DirectoryAnalyzer
                 report.Warnings.Add(
                     $"Security restriction while listing files in '{current}': {ex.Message}");
             }
+
+            if (fileLimitReached)
+                break;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
