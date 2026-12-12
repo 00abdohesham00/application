@@ -173,3 +173,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Rejected incomplete manifest descriptive metadata.
 - Rejected colon and NUL characters in relative inventory paths to prevent alternate-data-stream and invalid-path interpretations across supported platforms.
 - Added regression coverage for NTFS alternate-data-stream path syntax. Latest source inventory: 262 assertion call sites; execution is pending.
+
+
+## Portable package paths and manifest consistency — 12 December 2026
+
+- Apply shared portable-path validation during both manifest creation and verification, including Windows reserved names and invalid filename characters.
+- Validate that extension metadata agrees with each inventory path and that required descriptive metadata is present.
+- Use opened file streams for size/hash consistency checks.
+- Added regression cases for non-portable paths, mismatched extensions and missing metadata. Current static assertion-call inventory: 265; execution pending.
