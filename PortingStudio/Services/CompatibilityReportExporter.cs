@@ -306,6 +306,12 @@ public static class CompatibilityReportExporter
                 "The export path must include a file name.",
                 nameof(path));
         }
+
+        if (HasReparsePointInPath(fullPath))
+        {
+            throw new IOException(
+                "The report export path cannot pass through a symbolic link or reparse point.");
+        }
     }
 
     private static void WriteAtomically(string path, string content)
@@ -318,22 +324,77 @@ public static class CompatibilityReportExporter
             throw new ArgumentException("The export directory is invalid.", nameof(path));
         }
 
+        if (HasReparsePointInPath(directory))
+            throw new IOException("The report export directory cannot pass through a symbolic link or reparse point.");
+
         Directory.CreateDirectory(directory);
+        if (HasReparsePointInPath(directory) || HasReparsePointInPath(fullPath))
+            throw new IOException("The report export path changed to a symbolic link or reparse point.");
 
         string temporaryPath =
-            fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
 
         try
         {
-            File.WriteAllText(temporaryPath, content, Utf8WithBom);
+            using (var stream = new FileStream(
+                temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream, Utf8WithBom))
+            {
+                writer.Write(content);
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+
+            if (HasReparsePointInPath(temporaryPath) || HasReparsePointInPath(directory))
+                throw new IOException("The report export path changed during writing.");
+
             File.Move(temporaryPath, fullPath, overwrite: true);
         }
         finally
         {
             if (File.Exists(temporaryPath))
-            {
                 File.Delete(temporaryPath);
-            }
         }
+    }
+
+    private static bool HasReparsePointInPath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+            return true;
+
+        string current = root;
+        if (PathExists(current) && IsReparsePoint(current))
+            return true;
+
+        foreach (string segment in fullPath[root.Length..].Split(
+                     new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (PathExists(current) && IsReparsePoint(current))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool PathExists(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        catch { return true; }
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; }
     }
 }
