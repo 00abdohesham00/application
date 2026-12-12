@@ -1,3 +1,11 @@
+## Machine-readable prepared-package validation report — 12 December 2026
+
+- **F:** Added `PreparedPackageSemanticValidationReportExporter`, which writes a versioned `portingstudio-semantic-validation.json` report containing validation status, checked-object counts and findings without embedding absolute filesystem paths.
+- **F/H:** Both standalone manifest creation and dependency-closed package creation now write the semantic report before creating the SHA-256 inventory, so the report itself is included in package integrity verification.
+- The exporter writes through a temporary file, checks cancellation, refuses to overwrite an existing report and checks the package path for reparse points.
+- **G:** Added three regression checks for report schema/counts, path privacy, overwrite refusal and pre-write cancellation.
+- The preceding verified revision passed 385 regression checks in Windows .NET 10 CI run #1261. The new three checks are pending CI verification.
+
 ## Prepared-package semantic dependency validation — 12 December 2026
 
 - **F:** Added `PreparedPackageSemanticValidator` to inspect every packaged OBJ/MTL dependency chain: `mtllib`, `usemtl`, material declarations and MTL texture-map references.
