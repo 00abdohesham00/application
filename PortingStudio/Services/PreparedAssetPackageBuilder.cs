@@ -36,7 +36,8 @@ public sealed class PreparedAssetPackageBuilder
         IEnumerable<string> selectedObjPaths,
         string projectRoot,
         string outputRoot,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<(int Completed, int Total, string Current)>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(selectedObjPaths);
         cancellationToken.ThrowIfCancellationRequested();
@@ -99,10 +100,12 @@ public sealed class PreparedAssetPackageBuilder
             for (int i = 0; i < models.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report((i, models.Length, $"Preparing {Path.GetFileName(models[i])}"));
                 string modelStage = Path.Combine(temporaryRoot, "model-" + i.ToString("D4"));
                 ObjPreparationResult result = await _objPreparation.PrepareAsync(
                     models[i], root, modelStage, cancellationToken).ConfigureAwait(false);
                 if (!result.Success) throw new InvalidOperationException($"OBJ preparation failed for '{models[i]}': {result.Message}");
+                progress?.Report((i + 1, models.Length, $"Prepared {Path.GetFileName(models[i])}; collecting dependencies"));
                 triangles = checked(triangles + result.TrianglesWritten);
                 invalidFaces = checked(invalidFaces + result.InvalidFaces);
                 foreach (string warning in result.Warnings)
@@ -117,6 +120,7 @@ public sealed class PreparedAssetPackageBuilder
                 foreach (string stagedFile in EnumerateSafeFiles(modelStage, cancellationToken))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    progress?.Report((i + 1, models.Length, $"Collecting {Path.GetFileName(stagedFile)}"));
                     string relative = Path.GetRelativePath(modelStage, stagedFile).Replace('\\', '/');
                     string normalizedKey = relative.Replace('/', Path.DirectorySeparatorChar);
                     if (stagedHashes.TryGetValue(normalizedKey, out string? existingHash))
@@ -150,8 +154,10 @@ public sealed class PreparedAssetPackageBuilder
                 EnsureNoReparsePointAncestors(output, destination);
             }
 
+            progress?.Report((models.Length, models.Length, $"Writing {stagedByRelativePath.Count:N0} package files"));
             try
             {
+                int committedCount = 0;
                 foreach (var entry in stagedByRelativePath)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -161,6 +167,8 @@ public sealed class PreparedAssetPackageBuilder
                     EnsureNoReparsePointAncestors(output, destination);
                     CopyFile(entry.Value, destination, cancellationToken);
                     committed.Add(destination);
+                    committedCount++;
+                    progress?.Report((models.Length, models.Length, $"Writing package file {committedCount:N0}/{stagedByRelativePath.Count:N0}: {Path.GetFileName(destination)}"));
                 }
             }
             catch
@@ -182,6 +190,7 @@ public sealed class PreparedAssetPackageBuilder
                 throw;
             }
 
+            progress?.Report((models.Length, models.Length, "Package complete"));
             if (omittedWarnings > 0)
                 warnings.Add($"Additional warnings omitted: {omittedWarnings:N0} more warning(s) were generated.");
             return new PreparedAssetPackageResult(output, models.Length, committed.Count, deduplicated,
