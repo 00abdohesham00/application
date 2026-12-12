@@ -64,7 +64,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 236 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 262 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
 
 ## Platform and security limitations
 
@@ -181,3 +181,12 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - **A:** Mesh repair now uses the existing conservative ear-clipping triangulator for concave polygons instead of an unconditional triangle fan. Faces that cannot be safely triangulated are preserved as review comments rather than silently emitted as potentially incorrect triangles.
 - **G:** Added a concave six-corner polygon regression checking the expected four triangles and zero degenerate triangles. The regression source currently contains **243 `Check(...)` call sites**; this is not an executed pass count.
 - The latest completed CI attempt built the WPF application, then exposed four regression-runner compile errors: one nullable-boolean assertion and a duplicated multi-frame TIFF fixture. Both source issues have been corrected. Newer CI attempts were cancelled while later commits superseded them; a clean run for the current branch head is still needed.
+
+
+## Latest package-verification hardening
+
+- Package verification now applies the same 1,000,000-file ceiling as manifest creation, including a bounded count while enumerating actual package contents.
+- Manifest verification rejects missing descriptive metadata and unsafe path syntax containing a colon (including Windows NTFS alternate-data-stream forms) or NUL characters.
+- Added a regression assertion for alternate-data-stream path rejection.
+- Static regression inventory: **262 `Check(...)` call sites**. This is a source count only, not an executed test result.
+- The new changes have not yet been verified by a fresh Windows .NET 10 CI run.
