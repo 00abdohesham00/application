@@ -50,6 +50,7 @@ public sealed class MeshQualityAnalyzer
         long duplicatePositionComparisons = 0;
         int invalidFaces = 0;
         int lineCount = 0;
+        long parsedFaceEdges = 0;
 
         string? rawLine;
         while ((rawLine = reader.ReadLine()) is not null)
@@ -184,7 +185,13 @@ public sealed class MeshQualityAnalyzer
                 }
 
                 if (valid)
+                {
+                    parsedFaceEdges += indices.Length;
+                    if (parsedFaceEdges > MaximumTopologyEdges)
+                        throw new InvalidDataException(
+                            $"OBJ exceeds the {MaximumTopologyEdges:N0}-edge mesh topology-analysis safety limit.");
                     faces.Add(indices);
+                }
                 else
                     invalidFaces++;
             }
