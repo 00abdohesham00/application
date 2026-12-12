@@ -3899,10 +3899,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rejects combined-memory arithmetic overflow",
         combinedMemoryOverflowRejected);
 
-    byte[] bc1Base = Enumerable.Range(0, 8).Select(value => (byte)value).ToArray();
-    byte[] bc1Mip = Enumerable.Range(8, 8).Select(value => (byte)value).ToArray();
+    byte[] bc1BasePayload = Enumerable.Range(0, 8).Select(value => (byte)value).ToArray();
+    byte[] bc1MipPayload = Enumerable.Range(8, 8).Select(value => (byte)value).ToArray();
     byte[] bc1Dds = Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
-        new ReadOnlyMemory<byte>[] { bc1Base, bc1Mip });
+        new ReadOnlyMemory<byte>[] { bc1BasePayload, bc1MipPayload });
     Check("Xbox 360 output writer emits a valid legacy BC1 DDS mip header and payload",
         bc1Dds.Length == 144 &&
         bc1Dds.AsSpan(0, 4).SequenceEqual("DDS "u8) &&
@@ -3913,8 +3913,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(20, 4)) == 8 &&
         System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(28, 4)) == 2 &&
         bc1Dds.AsSpan(84, 4).SequenceEqual("DXT1"u8) &&
-        bc1Dds.AsSpan(128, 8).SequenceEqual(bc1Base) &&
-        bc1Dds.AsSpan(136, 8).SequenceEqual(bc1Mip));
+        bc1Dds.AsSpan(128, 8).SequenceEqual(bc1BasePayload) &&
+        bc1Dds.AsSpan(136, 8).SequenceEqual(bc1MipPayload));
 
     byte[] bc4Dds = Xbox360DdsWriter.Build(5, 3, Xbox360DdsFormat.Bc4,
         new ReadOnlyMemory<byte>[] { new byte[16], new byte[8] });
@@ -3955,18 +3955,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Directory.CreateDirectory(ddsOutputDirectory);
     string ddsOutputPath = Path.Combine(ddsOutputDirectory, "linearized-texture.dds");
     Xbox360DdsWriter.WriteNew(ddsOutputPath, 4, 4, Xbox360DdsFormat.Bc1,
-        new ReadOnlyMemory<byte>[] { bc1Base });
+        new ReadOnlyMemory<byte>[] { bc1BasePayload });
     bool ddsOverwriteRejected = false;
     try
     {
         Xbox360DdsWriter.WriteNew(ddsOutputPath, 4, 4, Xbox360DdsFormat.Bc1,
-            new ReadOnlyMemory<byte>[] { bc1Base });
+            new ReadOnlyMemory<byte>[] { bc1BasePayload });
     }
     catch (IOException) { ddsOverwriteRejected = true; }
     Check("Xbox 360 DDS writer atomically creates output and refuses overwrite",
         ddsOverwriteRejected && File.ReadAllBytes(ddsOutputPath).AsSpan().SequenceEqual(
             Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
-                new ReadOnlyMemory<byte>[] { bc1Base })));
+                new ReadOnlyMemory<byte>[] { bc1BasePayload })));
 
     using (var cancelledDdsWrite = new CancellationTokenSource())
     {
@@ -3975,7 +3975,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         try
         {
             Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
-                new ReadOnlyMemory<byte>[] { bc1Base }, cancelledDdsWrite.Token);
+                new ReadOnlyMemory<byte>[] { bc1BasePayload }, cancelledDdsWrite.Token);
         }
         catch (OperationCanceledException) { ddsCancellationObserved = true; }
         Check("Xbox 360 DDS writer honors cancellation before processing",
