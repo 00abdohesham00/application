@@ -36,10 +36,13 @@ public sealed class MtlMaterialConversionService
         string normalizedAssetRoot = Path.GetFullPath(assetRoot);
         if (!Directory.Exists(normalizedAssetRoot))
             throw new DirectoryNotFoundException($"Asset root does not exist: {normalizedAssetRoot}");
-        if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase))
+        StringComparison pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        if (string.Equals(source, output, pathComparison))
             throw new IOException("Material manifest cannot overwrite its MTL source.");
-        if (File.Exists(output))
-            throw new IOException("Choose a new output file; existing files are not overwritten.");
+        if (File.Exists(output) || Directory.Exists(output))
+            throw new IOException("Choose a new output file; existing files and directories are not overwritten.");
         if (HasReparsePointInPath(source) || HasReparsePointInPath(normalizedAssetRoot))
             throw new IOException("MTL source and asset root cannot pass through symbolic links or reparse points.");
         if (HasReparsePointInPath(output))
@@ -242,7 +245,7 @@ public sealed class MtlMaterialConversionService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (HasReparsePointInPath(temporaryOutput) || File.Exists(output))
+            if (HasReparsePointInPath(temporaryOutput) || File.Exists(output) || Directory.Exists(output))
                 throw new IOException("Material manifest output path changed or already exists.");
             File.Move(temporaryOutput, output);
         }
