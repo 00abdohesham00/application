@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `35d40ebfa3ab10e0e3b4ca5f3f4f28e2ad640851`
+- **Latest CI-verified code and workflow revision:** `cd1510e8f2f254ecce0f80f2bb331d8b95763e87`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1261](https://github.com/00abdohesham00/application/actions/runs/49031042040) built both Release projects successfully and reported **385 passed, 0 failed, 0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1268](https://github.com/00abdohesham00/application/actions/runs/49031634781) built both Release projects successfully and reported **389 passed, 0 failed, 0 warnings and 0 errors**.
 - The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
@@ -19,12 +19,14 @@
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **95%** |
 | E | Xbox 360 adaptation | **75%** |
-| F | Build and output | **48%** |
+| F | Build and output | **50%** |
 | G | Testing and automation | **99%** |
-| H | UI and integration | **92%** |
+| H | UI and integration | **93%** |
 |  | **Overall application development** | **92%** |
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
+
+The latest CI verification includes the machine-readable semantic validation report export; see the verified implementation entry below.
 
 ## Xbox 360 independent mip-set preparation — verified in CI
 
@@ -41,13 +43,13 @@ These are engineering estimates, not test-pass percentages, completed feature co
 - Both Release builds completed with **0 warnings / 0 errors**; the regression runner reported **385 passed / 0 failed**.
 - The regression run used the synthetic fixture because no demo-folder argument was supplied. This is automated regression verification, not manual WPF interaction or target-console validation.
 
-## New implementation increment — machine-readable semantic report (CI pending)
+## Verified implementation — machine-readable semantic report
 
 - **F:** Added `PreparedPackageSemanticValidationReportExporter`. It writes `portingstudio-semantic-validation.json` with schema version, UTC generation time, package directory name, validity, OBJ/MTL/reference counts and issue details.
 - **F/H:** Both standalone manifest creation and dependency-closed package creation now save the report before generating the SHA-256 inventory, so the report is itself covered by package integrity verification.
 - The report contains no absolute filesystem paths. Export uses a temporary file and atomic no-overwrite move, honors cancellation and rejects package paths traversing reparse points.
 - **G:** Added three regression checks covering schema/counts, absolute-path omission, overwrite refusal and cancellation.
-- The preceding verified head `35d40eb` passed **385 / 0** in Windows .NET 10 CI run #1261. The exporter and its three new checks are on the branch but await the next CI result; no passing result is claimed yet.
+- Windows .NET 10 CI run [#1268](https://github.com/00abdohesham00/application/actions/runs/49031634781) verified commit `cd1510e8`: both Release builds completed with **0 warnings / 0 errors** and the regression runner reported **389 passed / 0 failed**, including all four new exporter assertions.
 
 ## Latest verified work — prepared-package semantic validation
 
