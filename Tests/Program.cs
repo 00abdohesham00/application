@@ -1080,10 +1080,10 @@ try
             .Select(index =>
             {
                 int offset = index * 3;
-                Point3D a = part.Mesh.Positions[part.Mesh.TriangleIndices[offset]];
-                Point3D b = part.Mesh.Positions[part.Mesh.TriangleIndices[offset + 1]];
-                Point3D d = part.Mesh.Positions[part.Mesh.TriangleIndices[offset + 2]];
-                return new Point((a.X + b.X + d.X) / 3, (a.Y + b.Y + d.Y) / 3);
+                var a = part.Mesh.Positions[part.Mesh.TriangleIndices[offset]];
+                var b = part.Mesh.Positions[part.Mesh.TriangleIndices[offset + 1]];
+                var d = part.Mesh.Positions[part.Mesh.TriangleIndices[offset + 2]];
+                return (X: (a.X + b.X + d.X) / 3, Y: (a.Y + b.Y + d.Y) / 3);
             }))
         .All(center => !(center.X > 1.000001 && center.Y > 1.000001));
     Check("OBJ preview ear-clips concave polygons without filling the concave notch",
