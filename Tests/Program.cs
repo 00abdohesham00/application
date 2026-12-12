@@ -421,6 +421,32 @@ try
     File.WriteAllBytes(duplicateKeySfoPath, duplicateKeySfo);
 
     var converter = new TextureConversionService();
+    string cancelledTextureOutput = Path.Combine(temp, "CancelledTextureBatch");
+    bool cancelledTextureBatch = false;
+    using (var cancelledTextureToken = new CancellationTokenSource())
+    {
+        cancelledTextureToken.Cancel();
+        try
+        {
+            await converter.ConvertBatchAsync(
+                [obj], cancelledTextureOutput, project, "PNG",
+                cancellationToken: cancelledTextureToken.Token);
+        }
+        catch (OperationCanceledException) { cancelledTextureBatch = true; }
+    }
+    Check("Texture conversion honors cancellation before creating its output folder",
+        cancelledTextureBatch && !Directory.Exists(cancelledTextureOutput));
+    string excessiveTextureOutput = Path.Combine(temp, "ExcessiveTextureBatch");
+    bool excessiveTextureBatchRejected = false;
+    try
+    {
+        await converter.ConvertBatchAsync(
+            Enumerable.Repeat(string.Empty, 10_001),
+            excessiveTextureOutput, project, "PNG");
+    }
+    catch (InvalidDataException) { excessiveTextureBatchRejected = true; }
+    Check("Texture conversion bounds the number of batch source paths",
+        excessiveTextureBatchRejected && !Directory.Exists(excessiveTextureOutput));
     string ddsPath = Path.Combine(project, "Textures", "valid-dxt1.dds");
     byte[] ddsFixture = new byte[136];
     "DDS "u8.CopyTo(ddsFixture);

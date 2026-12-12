@@ -31,6 +31,7 @@ public sealed record TextureConversionResult(
 /// </summary>
 public sealed class TextureConversionService
 {
+    private const int MaximumBatchSources = 10_000;
     private readonly PpmTextureInspector _inspector = new();
 
     public async Task<IReadOnlyList<TextureConversionResult>> ConvertBatchAsync(
@@ -44,6 +45,17 @@ public sealed class TextureConversionService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(sourceFiles);
+        cancellationToken.ThrowIfCancellationRequested();
+        var sources = new List<string?>();
+        foreach (string? source in sourceFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (sources.Count >= MaximumBatchSources)
+                throw new InvalidDataException(
+                    $"Texture batch exceeds the {MaximumBatchSources:N0}-source limit.");
+            sources.Add(source);
+        }
+
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(format);
@@ -97,8 +109,7 @@ public sealed class TextureConversionService
                 "The output path cannot contain symbolic links or reparse points.");
         }
 
-        List<string> sources = sourceFiles.ToList();
-        var results = new List<TextureConversionResult>();
+        var results = new List<TextureConversionResult>(sources.Count);
 
         int completed = 0;
 
