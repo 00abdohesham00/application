@@ -26,6 +26,38 @@ public static class CompatibilityReportExporter
         WriteAtomically(path, json);
     }
 
+    /// <summary>
+    /// Exports issue rows as spreadsheet-friendly CSV. Text cells are quoted and
+    /// formula-leading characters are neutralized to reduce CSV injection risk.
+    /// </summary>
+    public static void ExportIssuesCsv(CompatibilityReport report, string path)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ValidatePath(path);
+
+        var csv = new StringBuilder();
+        csv.AppendLine("Severity,Category,Asset,Finding,Recommendation,CheckStatus");
+        foreach (CompatibilityIssue issue in report.Issues ?? [])
+        {
+            csv.Append(CsvCell(issue.Severity)).Append(',')
+                .Append(CsvCell(issue.Category)).Append(',')
+                .Append(CsvCell(issue.Asset)).Append(',')
+                .Append(CsvCell(issue.Message)).Append(',')
+                .Append(CsvCell(issue.Recommendation)).Append(',')
+                .Append(CsvCell(issue.CheckStatus)).AppendLine();
+        }
+
+        WriteAtomically(path, csv.ToString());
+    }
+
+    private static string CsvCell(string? value)
+    {
+        string safe = value ?? string.Empty;
+        if (safe.Length > 0 && safe[0] is '=' or '+' or '-' or '@' or '\\t' or '\\r')
+            safe = "'" + safe;
+        return "\"" + safe.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
+    }
+
     public static void ExportHtml(CompatibilityReport report, string path)
     {
         ArgumentNullException.ThrowIfNull(report);

@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows;
 using Microsoft.Win32;
 using PortingStudio.Models;
+using PortingStudio.Services;
 
 namespace PortingStudio;
 
@@ -129,6 +130,39 @@ public partial class CompatibilityDashboardWindow : Window
             MessageBox.Show(
                 ex.Message,
                 "HTML export failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportCsv_Click(object sender, RoutedEventArgs e)
+    {
+        SaveFileDialog dialog = new()
+        {
+            Title = "Export Compatibility Issues",
+            Filter = "CSV spreadsheet (*.csv)|*.csv",
+            FileName = $"PortingStudio-Issues-{DateTime.Now:yyyyMMdd-HHmmss}.csv",
+            DefaultExt = ".csv",
+            AddExtension = true
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            CompatibilityReportExporter.ExportIssuesCsv(_report, dialog.FileName);
+            MessageBox.Show(
+                $"CSV issues exported successfully:\\n{dialog.FileName}",
+                "CSV exported",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                ex.Message,
+                "CSV export failed",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }

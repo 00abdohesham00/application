@@ -575,3 +575,10 @@ The following implementation work has been added after the last recorded Windows
 - **H/E:** Added BC4 to the Xbox 360 compatibility engine's visible texture-memory breakdown and DDS-only alternative memory scenarios, matching the dashboard and HTML/JSON report.
 - Alternative BC4 totals remain logical payload estimates and are not presented as measured Xenos memory use.
 - CI verification pending.
+
+## Spreadsheet issue export — 12 December 2026
+
+- **H:** Added a dashboard button to export compatibility findings as UTF-8 CSV for spreadsheet review.
+- **G:** Added regression coverage for quoted commas, multiline fields, and spreadsheet-formula-leading values.
+- CSV cells are quoted and formula-like leading characters are prefixed to reduce spreadsheet formula-injection risk.
+- CI verification pending.

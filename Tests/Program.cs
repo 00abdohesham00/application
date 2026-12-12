@@ -1790,6 +1790,40 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("JSON report generation", File.Exists(json) && File.ReadAllText(json).Contains("ProfileName"));
     Check("HTML report generation", File.Exists(html) && File.ReadAllText(html).Contains("Checks not performed"));
 
+    string csv = Path.Combine(temp, "report-issues.csv");
+    CompatibilityReport csvSecurityReport = new()
+    {
+        Issues =
+        [
+            new CompatibilityIssue
+            {
+                Severity = "Warning",
+                Category = "CSV, quoting",
+                Asset = "Models/hero.obj",
+                Message = "=HYPERLINK(\"https://example.invalid\",\"open\")",
+                Recommendation = "First line, with comma\\nsecond line",
+                CheckStatus = "Checked"
+            },
+            new CompatibilityIssue
+            {
+                Severity = "Info",
+                Category = "Negative-looking text",
+                Asset = "Textures/-diffuse.dds",
+                Message = "-1 is text, not a formula",
+                Recommendation = "Keep quoted",
+                CheckStatus = "Unknown"
+            }
+        ]
+    };
+    CompatibilityReportExporter.ExportIssuesCsv(csvSecurityReport, csv);
+    string csvText = File.ReadAllText(csv);
+    Check("Issue CSV export quotes fields, preserves multiline text and neutralizes formulas",
+        csvText.StartsWith("Severity,Category,Asset,Finding,Recommendation,CheckStatus\\r\\n", StringComparison.Ordinal) &&
+        csvText.Contains("\"CSV, quoting\"", StringComparison.Ordinal) &&
+        csvText.Contains("\"'=HYPERLINK(", StringComparison.Ordinal) &&
+        csvText.Contains("\"First line, with comma\\nsecond line\"", StringComparison.Ordinal) &&
+        csvText.Contains("\"'-1 is text, not a formula\"", StringComparison.Ordinal));
+
     string converted = Path.Combine(temp, "Converted");
     var invalidMipConversion = await converter.ConvertBatchAsync([invalidMipCountPath],
         Path.Combine(temp, "InvalidMipCount"), project, "PNG");
