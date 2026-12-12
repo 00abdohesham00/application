@@ -77,7 +77,7 @@ public static class Xbox360TextureUntiler
                 $"The requested tiled texture exceeds the supported in-memory output limit of {MaximumOutputBytes:N0} bytes.");
         if (tiledData.Length < requiredSourceBytes)
             throw new InvalidDataException(
-                $"Tiled mip is truncated: expected at least {requiredSourceBytes:N0} bytes for its aligned storage, got {tiledData.Length:N0}.");
+                $"Tiled mip is truncated: expected at least {requiredSourceBytes:N0} bytes addressed bytes, got {tiledData.Length:N0}.");
 
         byte[] linear = new byte[(int)outputBytes];
         for (int y = 0; y < heightBlocks; y++)
@@ -96,6 +96,7 @@ public static class Xbox360TextureUntiler
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return linear;
     }
 
@@ -169,6 +170,7 @@ public static class Xbox360TextureUntiler
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return linear;
     }
 
