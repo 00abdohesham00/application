@@ -83,8 +83,16 @@ public sealed class PreparedPackageManifestService
 
         if (data.Schema != "PortingStudio.PreparedAssetPackage.v1")
             throw new InvalidDataException("Package manifest schema is unsupported.");
+        const int maximumPackageFiles = 1_000_000;
         if (data.Files is null || data.FileCount != data.Files.Count || data.TotalBytes < 0)
             throw new InvalidDataException("Package manifest inventory totals are inconsistent.");
+        if (data.Files.Count > maximumPackageFiles)
+            throw new InvalidDataException("Package manifest exceeds the 1,000,000-file verification limit.");
+        if (string.IsNullOrWhiteSpace(data.PackageName) ||
+            string.IsNullOrWhiteSpace(data.SourceProject) ||
+            string.IsNullOrWhiteSpace(data.ValidationProfile) ||
+            string.IsNullOrWhiteSpace(data.PackageStatus))
+            throw new InvalidDataException("Package manifest is missing required descriptive metadata.");
 
         var issues = new List<string>();
         var expected = new Dictionary<string, PreparedPackageFile>(StringComparer.OrdinalIgnoreCase);
@@ -94,7 +102,9 @@ public sealed class PreparedPackageManifestService
                 throw new InvalidDataException("Manifest contains a null file entry or required field.");
             string relative = item.RelativePath.Replace('/', Path.DirectorySeparatorChar);
             if (string.IsNullOrWhiteSpace(item.RelativePath) || Path.IsPathRooted(item.RelativePath) ||
-                item.RelativePath.Contains('\\') || item.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
+                item.RelativePath.Contains('\\') || item.RelativePath.Contains(':') ||
+                item.RelativePath.Contains('\0') ||
+                item.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
                 throw new InvalidDataException($"Manifest contains an unsafe relative path: '{item.RelativePath}'.");
             string full = Path.GetFullPath(Path.Combine(root, relative));
             if (!IsWithin(root, full)) throw new InvalidDataException($"Manifest path escapes package root: '{item.RelativePath}'.");
@@ -122,10 +132,17 @@ public sealed class PreparedPackageManifestService
             else verified++;
         }
 
-        var actual = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
-            .Where(path => !string.Equals(path, Path.GetRelativePath(root, manifest).Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string manifestRelativePath = Path.GetRelativePath(root, manifest).Replace('\\', '/');
+        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        {
+            string relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (string.Equals(relativePath, manifestRelativePath, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (actual.Count >= maximumPackageFiles)
+                throw new InvalidDataException("Prepared package exceeds the 1,000,000-file verification limit.");
+            actual.Add(relativePath);
+        }
         foreach (string path in actual)
             if (!expected.ContainsKey(path)) { unexpected++; issues.Add($"Unexpected file: {path}"); }
 
