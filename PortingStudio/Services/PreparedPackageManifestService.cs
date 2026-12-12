@@ -27,6 +27,9 @@ public sealed class PreparedPackageManifestService
             if (string.Equals(Path.GetFullPath(file), output, StringComparison.OrdinalIgnoreCase)) continue;
             if (files.Count >= maximumPackageFiles)
                 throw new InvalidDataException("Prepared package exceeds the 1,000,000-file manifest limit.");
+            string relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (!IsSafePackageRelativePath(relativePath))
+                throw new InvalidDataException($"Prepared package contains a non-portable file path: '{relativePath}'.");
             var info = new FileInfo(file);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"Reparse-point file is not accepted: {file}");
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -35,9 +38,6 @@ public sealed class PreparedPackageManifestService
             if (stream.Length != sizeBytes)
                 throw new IOException($"Package file changed while its manifest hash was being calculated: {file}");
             totalBytes = checked(totalBytes + sizeBytes);
-            string relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (!IsSafePackageRelativePath(relativePath))
-                throw new InvalidDataException($"Prepared package contains a non-portable file path: '{relativePath}'.");
             files.Add(new PreparedPackageFile(relativePath, sizeBytes, hash, info.Extension.ToLowerInvariant()));
         }
         var manifest = new PreparedPackageManifest(
@@ -76,13 +76,13 @@ public sealed class PreparedPackageManifestService
         if (HasReparsePoint(root)) throw new InvalidOperationException("Package verification does not follow symbolic links or reparse points.");
         if ((File.GetAttributes(manifest) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("Package manifest cannot be a symbolic link or reparse point.");
-        if (new FileInfo(manifest).Length > 16L * 1024 * 1024)
-            throw new InvalidDataException("Package manifest exceeds the 16 MB verification limit.");
-
         PreparedPackageManifest data;
         try
         {
-            data = JsonSerializer.Deserialize<PreparedPackageManifest>(File.ReadAllText(manifest))
+            using var manifestStream = new FileStream(manifest, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (manifestStream.Length > 16L * 1024 * 1024)
+                throw new InvalidDataException("Package manifest exceeds the 16 MB verification limit.");
+            data = JsonSerializer.Deserialize<PreparedPackageManifest>(manifestStream)
                 ?? throw new InvalidDataException("Package manifest is empty.");
         }
         catch (JsonException ex) { throw new InvalidDataException("Package manifest JSON is invalid.", ex); }
