@@ -162,7 +162,7 @@ public sealed class PreparedPackageManifestService
     {
         if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) ||
             path.StartsWith("/", StringComparison.Ordinal) ||
-            path.Contains('\\') || path.Contains(':') || path.Contains('\\0'))
+            path.Contains('\\') || path.Contains(':') || path.Contains('\0'))
             return false;
 
         foreach (string segment in path.Split('/'))
