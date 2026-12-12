@@ -42,7 +42,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | New mesh repair regression coverage | Added, not executed | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
 | MTL manifest regression coverage | Added, not executed | Material export, texture path and overwrite guard. |
 | Package manifest regression coverage | Verified | SHA-256 inventory, explicit non-executable status, overwrite guard, tampering, missing/unexpected files and unsafe paths. |
-| Package semantic dependency regression coverage | Verified / extended | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation; three new semantic-report exporter checks await CI.
+| Package semantic dependency regression coverage | Verified / extended | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation; four semantic-report exporter checks are verified in CI.
 | Build | Verified in Windows CI | Both WPF and regression projects built in Release on .NET 10.
 | Runtime/WPF UI tests | Not executed | CI compiles the WPF application; manual interactive testing still requires a Windows desktop session. |
 | Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied.
@@ -76,4 +76,4 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | DX10 BC4 mip-aware report estimates | Verified | DDS-declared mip counts are used consistently for BC4 alongside BC1/BC2/BC3/BC5; one- and two-mip fixtures cover the distinction. |
 | Compatibility issue CSV export | Implemented / verified | Dashboard exports quoted issue rows; tests cover commas, multiline text and formula-leading cell neutralization. |
 | Engine-window compressed-memory alternatives | Extended / verified | BC4 appears beside BC1/BC2/BC3/BC5 in the engine's alternative DDS scenarios; values remain logical estimates only. |
-| Windows .NET 10 CI | Verified for prior revision; latest increment pending | Run #1261: **385 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Three semantic-report exporter checks were added afterward and await CI. |
+| Windows .NET 10 CI | Verified for prior revision; latest increment pending | Run #1268: **389 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**, including four semantic-report exporter checks. |
