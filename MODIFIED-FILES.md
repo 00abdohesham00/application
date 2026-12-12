@@ -1,3 +1,17 @@
+## Machine-readable package semantic validation report — 12 December 2026
+
+### New
+- `PortingStudio/Services/PreparedPackageSemanticValidationReportExporter.cs` — versioned JSON report with semantic status, checked counts and findings; omits absolute paths, honors cancellation, refuses overwrite and writes atomically.
+
+### Modified
+- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs` — both standalone manifest and dependency-closed package workflows save the semantic report before creating the SHA-256 inventory.
+- `Tests/Program.cs` — four regression assertions for report schema/counts, path privacy, overwrite refusal and cancellation.
+- `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `REQUIREMENTS-COVERAGE.md`, `DEVELOPER-HANDOFF.md` — current feature and verification status.
+
+### Latest verification
+- Windows .NET 10 CI run [#1268](https://github.com/00abdohesham00/application/actions/runs/49031634781): both Release builds succeeded with **0 warnings / 0 errors**; **389 passed / 0 failed**.
+- Draft PR #1 remains open; `main` remains unchanged.
+
 ## Prepared-package semantic validation — 12 December 2026
 
 ### New
@@ -36,6 +50,7 @@
 
 - `PortingStudio/Services/MeshRepairOptimizationService.cs`
 - `PortingStudio/Services/MtlMaterialConversionService.cs`
+- `PortingStudio/Services/PreparedPackageSemanticValidationReportExporter.cs`
 - `PortingStudio/Services/PreparedPackageManifestService.cs`
 - `PortingStudio/MeshRepairWindow.xaml`
 - `PortingStudio/MeshRepairWindow.xaml.cs`
