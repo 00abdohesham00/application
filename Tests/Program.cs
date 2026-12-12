@@ -2587,6 +2587,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion preflights an existing output directory",
         materialDirectoryDestinationBlocked && Directory.Exists(existingManifestDirectory));
 
+    string warningHeavyMtl = Path.Combine(project, "Materials", "warning-heavy.mtl");
+    string warningHeavyJson = Path.Combine(temp, "WarningHeavyMaterialManifest.json");
+    File.WriteAllLines(warningHeavyMtl, Enumerable.Repeat("newmtl", 10_005));
+    MaterialConversionResult warningHeavyResult = new MtlMaterialConversionService().Convert(
+        warningHeavyMtl, warningHeavyJson, project);
+    Check("MTL conversion bounds retained warnings and reports omitted count",
+        warningHeavyResult.Warnings.Count == 10_001 &&
+        warningHeavyResult.Warnings[^1].Contains("5", StringComparison.Ordinal) &&
+        warningHeavyResult.Warnings[^1].Contains("omitted", StringComparison.OrdinalIgnoreCase));
+
     if (!OperatingSystem.IsWindows())
     {
         string caseDistinctMaterialOutput = Path.Combine(
