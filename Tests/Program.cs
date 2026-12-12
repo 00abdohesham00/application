@@ -2192,7 +2192,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
     File.WriteAllText(Path.Combine(packageFolder, "readme.txt"), "prepared fixture");
     string packageManifestPath = Path.Combine(packageFolder, "portingstudio-package-manifest.json");
-    PreparedPackageManifest packageManifest = new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name);
+    PreparedPackageManifestService packageManifestService = new();
+    PreparedPackageManifest packageManifest = packageManifestService.Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name);
+    using (var cancelledManifest = new CancellationTokenSource())
+    {
+        cancelledManifest.Cancel();
+        bool createCancelled = false, verifyCancelled = false;
+        try { packageManifestService.Create(packageFolder, Path.Combine(packageFolder, "cancelled-manifest.json"), project, CompatibilityProfile.BuiltIns[0].Name, cancelledManifest.Token); }
+        catch (OperationCanceledException) { createCancelled = true; }
+        try { packageManifestService.Verify(packageFolder, packageManifestPath, cancelledManifest.Token); }
+        catch (OperationCanceledException) { verifyCancelled = true; }
+        Check("Prepared package manifest creation honors pre-cancelled tokens", createCancelled);
+        Check("Prepared package verification honors pre-cancelled tokens", verifyCancelled);
+    }
     string packageManifestText = File.ReadAllText(packageManifestPath);
     Check("Prepared package manifest inventories files and SHA-256 hashes", packageManifest.FileCount == 2 && packageManifest.Files.All(f => f.Sha256.Length == 64) && packageManifestText.Contains("SHA-256") == false && packageManifestText.Contains("Sha256"));
     Check("Prepared package manifest explicitly disclaims executable compatibility", packageManifest.PackageStatus.Contains("NOT an Xbox 360 executable", StringComparison.Ordinal));

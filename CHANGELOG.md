@@ -278,3 +278,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **H/A:** Added a `Cancel Topology` toolbar control. It cancels the in-flight topology analyzer, reports cancellation as a normal outcome and restores the controls after completion.
 - Windows .NET 10 CI run #950 on commit `133283e`: **271 passed, 0 failed**; both builds succeeded with 0 warnings and 0 errors. The toolbar's interactive behavior still requires a manual WPF runtime check.
 - Updated estimated progress: A 93%, B 89%, C 92%, D 93%, E 60%, F 31%, G 86%, H 86%; overall application development 81%.
+
+
+## Prepared-package integrity cancellation — 12 December 2026
+
+- **F/G:** Manifest creation and package verification now support cancellation between files and during SHA-256 hashing, using bounded 128 KiB streaming buffers instead of an uninterruptible full-stream hash call.
+- Added pre-cancelled operation regressions; existing call sites remain compatible through optional tokens.

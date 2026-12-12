@@ -313,3 +313,9 @@ The following implementation work has been added after the last recorded Windows
 - **A/G:** OBJ preview loading, structural inspection and mesh-quality analysis now accept optional CancellationToken values and honor cancellation before opening the source and during line-by-line parsing.
 - Added three pre-cancelled regression assertions; existing call sites remain compatible.
 - Latest completed Windows .NET 10 CI before this batch: run #946, **268 passed / 0 failed**. The cancellation-aware geometry-reader change awaits its own verification.
+
+
+## Cancellable prepared-package integrity operations — 12 December 2026
+
+- **F/G:** Prepared-package manifest creation and verification now accept optional cancellation tokens, check between file/inventory operations, and hash large payloads incrementally in 128 KiB chunks so cancellation remains responsive during hashing. Existing callers remain source-compatible.
+- Added pre-cancelled creation and verification regression checks. The cancellation-aware package-manifest batch awaits Windows .NET 10 CI.
