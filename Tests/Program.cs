@@ -685,6 +685,30 @@ try
         bc5SignedConversion[0].Success && bc5SignedPixel[2] == 255 &&
         bc5SignedPixel[1] is >= 127 and <= 128 && bc5SignedPixel[3] == 255);
 
+    var dx10Bc1Conversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-bc1.dds")],
+        Path.Combine(temp, "DdsDx10Bc1Decoded"), project, "PNG");
+    Check("Texture conversion decodes DX10 BC1 using the extended-header payload offset",
+        dx10Bc1Conversion.Count == 1 && dx10Bc1Conversion[0].Success &&
+        File.Exists(dx10Bc1Conversion[0].Output));
+
+    var dx10Bc5Conversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-bc5.dds")],
+        Path.Combine(temp, "DdsDx10Bc5Decoded"), project, "PNG");
+    Check("Texture conversion decodes DX10 BC5 unsigned blocks",
+        dx10Bc5Conversion.Count == 1 && dx10Bc5Conversion[0].Success &&
+        File.Exists(dx10Bc5Conversion[0].Output));
+
+    byte[] dx10Bc5SignedFixture = (byte[])dx10Bc5Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc5SignedFixture.AsSpan(128, 4), 84);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc5-signed.dds"), dx10Bc5SignedFixture);
+    var dx10Bc5SignedConversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-bc5-signed.dds")],
+        Path.Combine(temp, "DdsDx10Bc5SignedDecoded"), project, "PNG");
+    Check("Texture conversion decodes DX10 BC5 signed blocks",
+        dx10Bc5SignedConversion.Count == 1 && dx10Bc5SignedConversion[0].Success &&
+        File.Exists(dx10Bc5SignedConversion[0].Output));
+
     byte[] xboxTiledFixture = new byte[164];
     ddsFixture.AsSpan(0, 128).CopyTo(xboxTiledFixture);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(

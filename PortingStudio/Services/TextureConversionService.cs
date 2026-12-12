@@ -331,7 +331,7 @@ public sealed class TextureConversionService
 
         if (extension is not (".png" or ".jpg" or ".jpeg" or ".bmp" or ".tif" or ".tiff"))
             throw new NotSupportedException(
-                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF, uncompressed/RLE TGA, legacy DXT1-DXT5 DDS and signed/unsigned BC5/ATI2. DX10, cubemaps, volume textures and Xbox-specific swizzling are not supported.");
+                "Supported source textures are PPM, PNG, JPEG, BMP, TIFF, uncompressed/RLE TGA, legacy DXT1-DXT5 and signed/unsigned BC5/ATI2 DDS, plus DX10 BC1/BC2/BC3/BC5. DDS arrays, cubemaps, volume textures, other DXGI formats and Xbox-specific swizzling are not supported.");
 
         try
         {
@@ -412,8 +412,6 @@ public sealed class TextureConversionService
         if (width <= 0 || height <= 0 || width > 32768 || height > 32768 ||
             (long)width * height > 25_000_000)
             throw new InvalidDataException("DDS dimensions exceed the supported safety limits.");
-        if (fourCc == 0x30315844) // DX10
-            throw new NotSupportedException("DDS DX10 headers require a dedicated DXGI decoder.");
         if (fourCc == 0x584F4258) // XBOX
         {
             if (data.Length < ddsHeaderBytes + 36)
@@ -426,13 +424,50 @@ public sealed class TextureConversionService
             (flags & ddsdDepth) != 0 || depth > 1)
             throw new NotSupportedException("DDS cubemaps and volume textures are not supported by the current 2D decoder.");
 
-        string format = Encoding.ASCII.GetString(data, 84, 4);
-        int blockBytes = format switch
+        int headerBytes = ddsHeaderBytes;
+        string format;
+        int blockBytes;
+        if (fourCc == 0x30315844) // DX10
         {
-            "DXT1" => 8,
-            "DXT2" or "DXT3" or "DXT4" or "DXT5" or "ATI2" or "BC5U" or "BC5S" => 16,
-            _ => throw new NotSupportedException($"DDS FourCC '{format}' is not supported; supported formats are DXT1-DXT5 and BC5/ATI2.")
-        };
+            if (data.Length < ddsHeaderBytes + 20)
+                throw new InvalidDataException("DDS DX10 extended header is truncated.");
+            ReadOnlySpan<byte> dx10 = data.AsSpan(ddsHeaderBytes, 20);
+            uint dxgiFormat = BinaryPrimitives.ReadUInt32LittleEndian(dx10[..4]);
+            uint resourceDimension = BinaryPrimitives.ReadUInt32LittleEndian(dx10[4..8]);
+            uint miscFlag = BinaryPrimitives.ReadUInt32LittleEndian(dx10[8..12]);
+            uint arraySize = BinaryPrimitives.ReadUInt32LittleEndian(dx10[12..16]);
+            uint miscFlags2 = BinaryPrimitives.ReadUInt32LittleEndian(dx10[16..20]);
+            if (resourceDimension != 3)
+                throw new NotSupportedException("DDS DX10 resource dimension must be TEXTURE2D for the current decoder.");
+            if (arraySize != 1)
+                throw new NotSupportedException("DDS DX10 texture arrays are not supported by the current 2D decoder.");
+            if ((miscFlag & 0x4) != 0)
+                throw new NotSupportedException("DDS DX10 cubemaps are not supported by the current 2D decoder.");
+            if ((miscFlags2 & ~0x7u) != 0 || (miscFlags2 & 0x7u) > 4)
+                throw new InvalidDataException("DDS DX10 alpha-mode metadata contains invalid or reserved bits.");
+
+            (format, blockBytes) = dxgiFormat switch
+            {
+                71 or 72 => ("DXT1", 8),
+                74 or 75 => ("DXT3", 16),
+                77 or 78 => ("DXT5", 16),
+                83 => ("ATI2", 16),
+                84 => ("BC5S", 16),
+                _ => throw new NotSupportedException(
+                    $"DDS DX10 DXGI format {dxgiFormat} is not decoded; supported DX10 formats are BC1, BC2, BC3 and BC5.")
+            };
+            headerBytes += 20;
+        }
+        else
+        {
+            format = Encoding.ASCII.GetString(data, 84, 4);
+            blockBytes = format switch
+            {
+                "DXT1" => 8,
+                "DXT2" or "DXT3" or "DXT4" or "DXT5" or "ATI2" or "BC5U" or "BC5S" => 16,
+                _ => throw new NotSupportedException($"DDS FourCC '{format}' is not supported; supported formats are DXT1-DXT5 and BC5/ATI2.")
+            };
+        }
 
         bool declaresMipCount = (flags & 0x00020000) != 0;
         if ((declaresMipCount && mipCountValue == 0) || (!declaresMipCount && mipCountValue > 1))
@@ -446,7 +481,7 @@ public sealed class TextureConversionService
         if (mipCount > 1 && ((caps & (ddsCapsComplex | ddsCapsMipMap)) != (ddsCapsComplex | ddsCapsMipMap)))
             throw new InvalidDataException("DDS mip chain is declared without the required complex/mipmap capability flags.");
 
-        long requiredLength = ddsHeaderBytes;
+        long requiredLength = headerBytes;
         int mipWidth = width;
         int mipHeight = height;
         for (uint level = 0; level < mipCount; level++)
@@ -464,7 +499,7 @@ public sealed class TextureConversionService
         byte[] bgra = new byte[checked(width * height * 4)];
         int blocksWideBase = (width + 3) / 4;
         int blocksHighBase = (height + 3) / 4;
-        int sourceOffset = ddsHeaderBytes;
+        int sourceOffset = headerBytes;
         Span<byte> bc5RedChannel = stackalloc byte[16];
         Span<byte> bc5GreenChannel = stackalloc byte[16];
         Span<byte> alphaPalette = stackalloc byte[8];
