@@ -15,6 +15,11 @@ namespace PortingStudio.Services;
 /// </summary>
 public sealed class CompatibilityAnalyzer
 {
+    private const long MaximumObjInspectionBytes = 256L * 1024 * 1024;
+    private const long MaximumMtlInspectionBytes = 32L * 1024 * 1024;
+    private const int MaximumInspectionLines = 5_000_000;
+    private const int MaximumMtlInspectionLines = 500_000;
+    private const int MaximumInspectionLineLength = 1_000_000;
     private static readonly HashSet<string> TextureExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".png", ".jpg", ".jpeg", ".tga", ".dds", ".ktx", ".ktx2",
@@ -2929,7 +2934,7 @@ public sealed class CompatibilityAnalyzer
 
             try
             {
-                foreach (string raw in File.ReadLines(obj.FullPath))
+                foreach (string raw in ReadBoundedLines(obj.FullPath, MaximumObjInspectionBytes, MaximumInspectionLines, ct))
                 {
                     string[] tokens = Tokenize(raw);
 
@@ -3002,7 +3007,8 @@ public sealed class CompatibilityAnalyzer
                         defined,
                         report,
                         root,
-                        profile);
+                        profile,
+                        ct);
                 }
                 catch (Exception ex) when (
                     ex is IOException or UnauthorizedAccessException)
@@ -3040,11 +3046,13 @@ public sealed class CompatibilityAnalyzer
         HashSet<string> definitions,
         CompatibilityReport report,
         string root,
-        CompatibilityProfile profile)
+        CompatibilityProfile profile,
+        CancellationToken ct)
     {
         string? material = null;
 
-        foreach (string raw in File.ReadLines(path))
+        foreach (string raw in ReadBoundedLines(
+                     path, MaximumMtlInspectionBytes, MaximumMtlInspectionLines, ct))
         {
             string[] tokens = Tokenize(raw);
 
@@ -3206,6 +3214,35 @@ public sealed class CompatibilityAnalyzer
         catch
         {
             return false;
+        }
+    }
+
+    private static IEnumerable<string> ReadBoundedLines(
+        string path,
+        long maximumBytes,
+        int maximumLines,
+        CancellationToken cancellationToken)
+    {
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length > maximumBytes)
+            throw new InvalidDataException(
+                $"File exceeds the {maximumBytes / (1024 * 1024)} MB inspection limit.");
+
+        using var reader = new StreamReader(
+            stream, detectEncodingFromByteOrderMarks: true);
+        int lineCount = 0;
+        string? line;
+        while ((line = reader.ReadLine()) is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++lineCount > maximumLines)
+                throw new InvalidDataException(
+                    $"File exceeds the {maximumLines:N0}-line inspection limit.");
+            if (line.Length > MaximumInspectionLineLength)
+                throw new InvalidDataException(
+                    $"File contains a line longer than the {MaximumInspectionLineLength:N0}-character inspection limit.");
+            yield return line;
         }
     }
 
