@@ -186,6 +186,9 @@ try
     byte[] invalidElfSectionNameOffset = (byte[])elfWithSectionNames.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionNameOffset.AsSpan(128, 4), 3);
     File.WriteAllBytes(Path.Combine(project, "bad-section-name-offset.elf"), invalidElfSectionNameOffset);
+    byte[] unterminatedElfSectionName = (byte[])elfWithSectionNames.Clone();
+    unterminatedElfSectionName[194] = (byte)'y';
+    File.WriteAllBytes(Path.Combine(project, "unterminated-section-name.elf"), unterminatedElfSectionName);
     string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
     byte[] invalidElfFixture = (byte[])elfFixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
@@ -944,6 +947,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "bad-section-name-offset.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("name offset is outside the section-name string table", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF section names without an in-table NUL terminator",
+        consoleReport.Assets.Any(a => a.Asset == "unterminated-section-name.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("NUL-terminated", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects ELF section-name indices outside the section table",
         consoleReport.Assets.Any(a => a.Asset == "bad-section-index.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
