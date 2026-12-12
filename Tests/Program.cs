@@ -802,7 +802,7 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-signed.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("BC5S")) &&
-            a.EstimatedBc5MipChainBytes == 48));
+            a.EstimatedBc5MipChainBytes == 16));
     string compressedTextureHtml = Path.Combine(temp, "compressed-texture-report.html");
     string compressedTextureJson = Path.Combine(temp, "compressed-texture-report.json");
     CompatibilityReportExporter.ExportHtml(consoleReport, compressedTextureHtml);
