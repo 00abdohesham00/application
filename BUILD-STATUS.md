@@ -237,3 +237,11 @@ The following implementation work has been added after the last recorded Windows
 - **Path safety:** Manifest metadata must include the required descriptive fields. Relative package paths containing a colon or NUL are rejected, preventing Windows NTFS alternate-data-stream syntax from being accepted as a normal inventory path.
 - **Regression source:** Added a dedicated alternate-data-stream path rejection assertion. Static source inventory is now **262 `Check(...)` call sites**; this is not a test pass count.
 - **Verification:** No fresh Windows .NET 10 CI result is available for this change yet. The prior recorded successful CI result (255 passed, 0 failed) belongs to an earlier revision.
+
+
+## Portable package paths and manifest consistency — 12 December 2026
+
+- **Package creation and verification:** Both now share portable relative-path validation. Rejects traversal/rooted paths, alternate separators, colon/NUL, Windows-invalid characters, trailing dots/spaces and reserved DOS device names.
+- **Manifest consistency:** The declared extension must match the inventory path. Required descriptive metadata is checked. File lengths are read from the opened stream during hashing and verification to reduce metadata/hash race inconsistencies.
+- **Regression source:** Added checks for invalid Windows filenames, mismatched extension metadata and missing descriptive metadata. Static source inventory: **265 `Check(...)` call sites**; this is not an executed pass count.
+- **Verification:** No fresh Windows .NET 10 CI result is available for the latest commits. The earlier 255 passed / 0 failed result remains tied to its earlier revision.
