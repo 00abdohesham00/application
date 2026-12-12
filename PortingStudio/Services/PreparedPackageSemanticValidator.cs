@@ -270,7 +270,14 @@ public sealed class PreparedPackageSemanticValidator
                 if (index + count > tokens.Count) return false;
                 for (int i = 0; i < count; i++)
                 {
-                    if (tokens[index].StartsWith("-", StringComparison.Ordinal)) return false;
+                    string argument = tokens[index];
+                    bool numeric = double.TryParse(argument,
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out double numericValue) && double.IsFinite(numericValue);
+                    if (argument.StartsWith("-", StringComparison.Ordinal) &&
+                        !(option is "-mm" or "-bm" && numeric))
+                        return false;
                     index++;
                 }
             }
