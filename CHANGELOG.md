@@ -2,7 +2,7 @@
 
 - **F:** Added `PreparedPackageSemanticValidator` to inspect every packaged OBJ/MTL dependency chain: `mtllib`, `usemtl`, material declarations and MTL texture-map references.
 - **F:** Added missing-library/texture and undefined-material findings, package-root traversal protection, reparse-point rejection, quoted path and map-option handling, bounded file/line/entry processing and cancellation.
-- **H:** Integrated semantic validation into the dependency-closed package UI and display its counts/findings alongside SHA-256 integrity verification.
+- **H:** Integrated semantic validation into both the dependency-closed package workflow and standalone package-manifest workflow; the UI displays its counts/findings alongside SHA-256 integrity verification.
 - **G:** Added six regression checks for valid quoted dependencies, missing textures, undefined materials, MTL/OBJ path traversal and cancellation.
 - **Verification:** Windows .NET 10 CI run #1217 on `3921da71`: both Release builds succeeded with **0 warnings / 0 errors**; **334 passed / 0 failed**.
 - This verifies dependency references only; it does not decode every texture, compile shaders, create XEX files or prove console compatibility.
