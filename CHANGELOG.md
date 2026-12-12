@@ -248,3 +248,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **A/C:** OBJ preparation now validates an MTL's 32 MiB limit before staging it, copies and parses the same opened source handle, and caps the material-inspection pass at 500,000 lines.
 - **D:** Compatibility manifest and shader inspection now parse bounded content from the same stream used for size validation; DDS/TGA structural inspection also uses stream length rather than a separate FileInfo snapshot.
 - The preceding reader-hardening batch passed Windows .NET 10 CI on `8a649219390e818cda22ba57b3bd2b6d2c2013b1`: **267 passed, 0 failed**. The new metadata/texture batch is awaiting CI.
+
+
+## Material-library and manifest edge cases — 12 December 2026
+
+- **C:** OBJ material-library enumeration now has a 256-library ceiling and uses the operating system's path-comparison rules, avoiding unbounded empty-library scans and incorrect case folding on case-sensitive filesystems.
+- **D/G:** Game-manifest parsing retains UTF-8 BOM compatibility while still validating and reading from the same 2 MiB-bounded stream. Added a BOM-specific regression fixture.
+- The preceding texture/metadata stream batch passed Windows .NET 10 CI on `f0776a8b60c275333a229bbd0c8d62255a2345d9`: **267 passed, 0 failed**. This edge-case batch is awaiting CI.

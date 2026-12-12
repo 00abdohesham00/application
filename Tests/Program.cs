@@ -1361,6 +1361,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Manifest valid filename-only references",
         !validManifest.Issues.Any(i => string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase)));
 
+    CompatibilityReport bomManifest = await AnalyzeManifestFixture(
+        temp, "ManifestBom",
+        "\uFEFF{\"gameName\":\"Manifest Test\",\"platform\":\"Test\",\"assets\":[\"hero.obj\"]}",
+        "Models/hero.obj");
+    Check("Manifest parser accepts a UTF-8 BOM",
+        !bomManifest.Issues.Any(i => string.Equals(i.Asset, "game.json", StringComparison.OrdinalIgnoreCase)));
+
     CompatibilityReport missingManifestAsset = await AnalyzeManifestFixture(
         temp, "ManifestMissing",
         "{\"gameName\":\"Manifest Test\",\"platform\":\"Test\",\"assets\":[\"Models/missing.obj\"]}",

@@ -308,3 +308,10 @@ The following implementation work has been added after the last recorded Windows
 - **A/C:** OBJ preparation checks MTL size before staging, copies and parses through the same source handle, and caps the material-inspection pass at 500,000 lines.
 - **D:** Game manifest JSON and shader source are parsed from the same bounded streams used for their size checks; DDS/TGA structural inspection no longer relies on a separate FileInfo length snapshot.
 - Latest completed Windows .NET 10 CI before this batch: **267 passed / 0 failed** on commit 8a64921. This batch awaits its own CI result.
+
+
+## Material-library and manifest edge cases — 12 December 2026
+
+- **C:** Material-library loading is capped at 256 unique paths and compares paths using OS-specific case sensitivity.
+- **D/G:** Manifest parsing uses a BOM-aware UTF-8 reader over the already size-validated stream; regression coverage checks a UTF-8 BOM manifest.
+- Latest completed Windows .NET 10 CI: **267 passed / 0 failed** on commit f0776a8. The new library/manifest changes await CI.

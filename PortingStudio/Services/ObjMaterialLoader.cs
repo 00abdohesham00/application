@@ -24,6 +24,7 @@ public sealed record ObjMaterialDefinition(
 public sealed class ObjMaterialLoader
 {
     private const long MaxMaterialFileSize = 16 * 1024 * 1024;
+    private const int MaxMaterialLibraries = 256;
     private const int MaxLineLength = 65_536;
     private const int MaxLinesPerLibrary = 500_000;
     private const int MaxMaterials = 100_000;
@@ -37,9 +38,14 @@ public sealed class ObjMaterialLoader
         if (materialLibraryPaths == null)
             return materials;
 
+        StringComparer pathComparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal;
+
         foreach (string libraryPath in materialLibraryPaths
                      .Where(path => !string.IsNullOrWhiteSpace(path))
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
+                     .Distinct(pathComparer)
+                     .Take(MaxMaterialLibraries))
         {
             if (materials.Count >= MaxMaterials)
                 break;

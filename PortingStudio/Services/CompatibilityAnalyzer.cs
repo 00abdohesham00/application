@@ -1553,7 +1553,9 @@ public sealed class CompatibilityAnalyzer
                 return;
             }
 
-            using JsonDocument document = JsonDocument.Parse(manifestStream);
+            using var manifestReader = new StreamReader(
+                manifestStream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            using JsonDocument document = JsonDocument.Parse(manifestReader.ReadToEnd());
             JsonElement data = document.RootElement;
 
             if (data.ValueKind != JsonValueKind.Object)
