@@ -1071,6 +1071,25 @@ try
         vertexColorPreview.Warnings.Any(warning => warning.Contains("vertex/vertices", StringComparison.OrdinalIgnoreCase) &&
             warning.Contains("not yet preserved", StringComparison.OrdinalIgnoreCase)));
 
+    string concavePreviewObj = Path.Combine(project, "Models", "concave-preview.obj");
+    File.WriteAllText(concavePreviewObj,
+        "v 0 0 0\\nv 2 0 0\\nv 2 1 0\\nv 1 1 0\\nv 1 2 0\\nv 0 2 0\\nf 1 2 3 4 5 6\\n");
+    ObjMeshData concavePreview = new ObjMeshLoader().Load(concavePreviewObj);
+    bool concavePreviewAvoidsNotch = concavePreview.Parts
+        .SelectMany(part => Enumerable.Range(0, part.Mesh.TriangleIndices.Count / 3)
+            .Select(index =>
+            {
+                int offset = index * 3;
+                Point3D a = part.Mesh.Positions[part.Mesh.TriangleIndices[offset]];
+                Point3D b = part.Mesh.Positions[part.Mesh.TriangleIndices[offset + 1]];
+                Point3D d = part.Mesh.Positions[part.Mesh.TriangleIndices[offset + 2]];
+                return new Point((a.X + b.X + d.X) / 3, (a.Y + b.Y + d.Y) / 3);
+            }))
+        .All(center => !(center.X > 1.000001 && center.Y > 1.000001));
+    Check("OBJ preview ear-clips concave polygons without filling the concave notch",
+        concavePreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 4 &&
+        concavePreviewAvoidsNotch);
+
     string oversizedPreviewObj = Path.Combine(project, "Models", "oversized-preview.obj");
     File.WriteAllText(oversizedPreviewObj,
         "v 0 0 0\n" + new string('x', 1_000_001) + "\nf 1 1 1\n");
