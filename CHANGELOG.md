@@ -1,5 +1,11 @@
 # Changelog — Advanced development increment
 
+## Directory scan safety and cross-platform paths
+
+- Bounded recursive project inventory to 250,000 discovered directories and 1,000,000 collected files, with explicit warnings when a safety ceiling truncates the scan.
+- Directory de-duplication now follows the host filesystem's case semantics: case-insensitive on Windows and case-sensitive on Unix-like systems.
+- Added regression coverage for pre-cancelled scans and distinct `Folder` / `folder` paths on case-sensitive systems.
+
 ## MTL source and output hardening
 
 - MTL conversion now parses through one size-checked, read-shared stream, preventing concurrent writers/deleters from changing the source during parsing.
