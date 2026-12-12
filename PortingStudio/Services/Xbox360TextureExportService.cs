@@ -18,6 +18,7 @@ public static class Xbox360TextureExportService
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         ArgumentNullException.ThrowIfNull(tiledMips);
         cancellationToken.ThrowIfCancellationRequested();
+        _ = Xbox360DdsWriter.ValidateNewOutputPath(outputPath);
         if (width is < 1 or > 16384)
             throw new ArgumentOutOfRangeException(nameof(width));
         if (height is < 1 or > 16384)
