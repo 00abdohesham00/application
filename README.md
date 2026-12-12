@@ -12,6 +12,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `PortingStudio/Services/PreparedPackageSemanticValidator.cs` — bounded OBJ → MTL → texture dependency validation inside prepared packages.
 - `PortingStudio/Services/PreparedPackageSemanticValidationReportExporter.cs` — versioned, portable JSON export of semantic validation findings.
 - `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — integrated multi-model preparation with dependency closure, shared-dependency deduplication, transactional staging and no-overwrite output.
+- `PortingStudio/Services/Xbox360TextureExportService.cs` and `Xbox360DdsWriter.cs` — caller-described Xenos 2D mip untile/endian conversion to standard BC1–BC5 DDS output.
 - `Tests/` — custom console regression runner; execute it directly with `dotnet run`, not `dotnet test` alone.
 - `DemoAssets/PortingStudioDemoGame/` — supplied small OBJ/MTL/PPM test project.
 - `REQUIREMENTS-COVERAGE.md` — comparison against the original development assignment/SRS.
