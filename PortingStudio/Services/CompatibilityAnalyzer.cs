@@ -1440,6 +1440,36 @@ public sealed class CompatibilityAnalyzer
                         throw new InvalidDataException(
                             $"ELF section header {index} name offset is outside the section-name string table.");
                 }
+
+                if (stringTableSize == 0)
+                    throw new InvalidDataException("ELF section-name string table is empty.");
+
+                stream.Position = checked((long)stringTableOffset);
+                if (stream.ReadByte() != 0)
+                    throw new InvalidDataException("ELF section-name string table does not begin with the required empty string.");
+
+                uint maximumNameOffset = sectionNameOffsets.Count == 0
+                    ? 0
+                    : sectionNameOffsets.Max();
+                if (maximumNameOffset > 0)
+                {
+                    stream.Position = checked((long)(stringTableOffset + maximumNameOffset));
+                    ulong remaining = stringTableSize - maximumNameOffset;
+                    byte[] stringScanBuffer = new byte[8192];
+                    bool foundTerminator = false;
+                    while (remaining > 0 && !foundTerminator)
+                    {
+                        int bytesToRead = (int)Math.Min((ulong)stringScanBuffer.Length, remaining);
+                        int bytesRead = stream.Read(stringScanBuffer, 0, bytesToRead);
+                        if (bytesRead == 0)
+                            throw new EndOfStreamException("ELF section-name string table ended unexpectedly.");
+                        foundTerminator = Array.IndexOf(stringScanBuffer, (byte)0, 0, bytesRead) >= 0;
+                        remaining -= (uint)bytesRead;
+                    }
+
+                    if (!foundTerminator)
+                        throw new InvalidDataException("ELF section name is not NUL-terminated within the section-name string table.");
+                }
             }
         }
 
