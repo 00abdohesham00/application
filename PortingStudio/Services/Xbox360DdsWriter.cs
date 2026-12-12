@@ -162,6 +162,8 @@ public static class Xbox360DdsWriter
         string? directory = Path.GetDirectoryName(fullPath);
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
             throw new DirectoryNotFoundException("The DDS output directory must already exist.");
+        if (HasReparsePointInPath(directory))
+            throw new InvalidOperationException("DDS output paths cannot pass through symbolic links or reparse points.");
         if (File.Exists(fullPath))
             throw new IOException("DDS output already exists; existing files are never overwritten.");
 
@@ -190,5 +192,29 @@ public static class Xbox360DdsWriter
                 // Preserve the original write or cancellation exception.
             }
         }
+    }
+
+    private static bool HasReparsePointInPath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+            return true;
+
+        string current = root;
+        foreach (string component in fullPath[root.Length..].Split(
+                     [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, component);
+            try
+            {
+                if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                    return true;
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+        return false;
     }
 }
