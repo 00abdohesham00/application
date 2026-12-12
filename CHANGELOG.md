@@ -4,7 +4,7 @@
 
 - OBJ preview loading now ear-clips supported concave faces through the shared conservative triangulator; unsafe polygons are skipped with a line-specific warning rather than rendered as a misleading fan.
 - ELF section-name string tables are checked for the required leading NUL and in-table NUL termination of referenced names. A malformed unterminated-name fixture was added.
-- The integrated dependency-closed package workflow now supports cancellation during model preparation, staging/commit, manifest creation and manifest verification. A cancellation request during the commit phase rolls back files written by that phase. The later read-only output revalidation remains non-cancellable.
+- The integrated dependency-closed package workflow now supports cancellation during model preparation, staging/commit, manifest creation, manifest verification and final read-only output revalidation. A failed or cancelled output commit rolls back files written by that phase and removes newly created empty output directories where safe. Cancellation during final revalidation preserves the completed package and manifest while reporting incomplete revalidation.
 - Windows .NET 10 CI for the code revision before this documentation update: both WPF and regression projects built with 0 warnings/errors; 294 regression checks passed, 0 failed.
 
 
