@@ -1,32 +1,41 @@
-# Build and test status — 12 December 2026
+# Build and test status — 13 December 2026
 
 ## Current project snapshot
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `608c5e389c096414f8b2d20a60698c25a4bd5b1d`
+- **Latest CI-verified code and workflow revision:** `bdb40698d8ae994a6c5ff3c0ee1b3931f0d2027c`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1280](https://github.com/00abdohesham00/application/actions/runs/49032797347) built both Release projects successfully and reported **401 passed, 0 failed, 0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1302](https://github.com/00abdohesham00/application/actions/runs/49034863780) built both Release projects successfully and reported **412 passed, 0 failed, 0 warnings and 0 errors**.
 - The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
 
 | Section | Area | Progress |
 |---|---|---:|
-| A | Models and geometry | **95%** |
+| A | Models and geometry | **97%** |
 | B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
-| D | PS4 analysis | **95%** |
-| E | Xbox 360 adaptation | **77%** |
-| F | Build and output | **51%** |
+| D | PS4 analysis | **96%** |
+| E | Xbox 360 adaptation | **81%** |
+| F | Build and output | **59%** |
 | G | Testing and automation | **99%** |
 | H | UI and integration | **93%** |
-|  | **Overall application development** | **92%** |
+|  | **Overall application development** | **93%** |
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
-The latest CI verification includes the machine-readable semantic validation report export; see the verified implementation entry below.
+Latest verified E/F increment: independently described Xenos 2D mip data can now be untiled and written as standard BC1–BC5 DDS output. See the entry below; this is not XPR/XEX output.
+
+## Latest verified E/F output increment — 13 December 2026
+
+- **E:** `Xbox360TextureExportService.Export2DToDds` validates supplied pixel dimensions, per-mip compressed-block dimensions and block byte sizes, then invokes the existing bounded Xenos 2D untile/endian path.
+- **F:** `Xbox360DdsWriter` builds standard DDS files for BC1/BC2/BC3 using legacy DXT1/DXT3/DXT5 FourCCs and BC4/BC5 using DX10 metadata.
+- The writer validates exact payload lengths for each mip, legal mip counts, 256 MiB aggregate payload bounds, cancellation, output-directory reparse-point safety and no-overwrite atomic file placement.
+- **G:** Regression coverage includes header fields, DX10 BC4/BC5, odd block dimensions, malformed payloads, mip-count bounds, cancellation, no-overwrite behavior and end-to-end untile → DDS → raster read-back.
+- Windows .NET 10 CI run [#1302](https://github.com/00abdohesham00/application/actions/runs/49034863780) verified commit `bdb40698`: both Release builds succeeded with **0 warnings / 0 errors**; **412 passed / 0 failed**.
+- Boundary: caller-supplied metadata is required. This is standard linear DDS output, not proprietary XPR/XG packaging, XEX generation, packed mip-tail reconstruction or console certification.
 
 ## Latest verified increment — bounded Xenos mip planning and mesh analysis
 
