@@ -798,6 +798,14 @@ try
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("BC5S")) &&
             a.EstimatedBc5MipChainBytes == 48));
+    string compressedTextureHtml = Path.Combine(temp, "compressed-texture-report.html");
+    string compressedTextureJson = Path.Combine(temp, "compressed-texture-report.json");
+    CompatibilityReportExporter.ExportHtml(consoleReport, compressedTextureHtml);
+    CompatibilityReportExporter.ExportJson(consoleReport, compressedTextureJson);
+    Check("HTML and JSON reports expose aggregate compressed texture estimates",
+        File.ReadAllText(compressedTextureHtml).Contains("Alternative block-compressed planning totals") &&
+        File.ReadAllText(compressedTextureHtml).Contains("BC2/DXT3") &&
+        File.ReadAllText(compressedTextureJson).Contains("EstimatedTextureBc2MipChainBytes"));
     Check("Compatibility report aggregates BC1/BC2/BC3/BC5 texture planning totals",
         consoleReport.EstimatedTextureBc1MipChainBytes ==
             consoleReport.Assets.Sum(a => a.EstimatedBc1MipChainBytes ?? 0) &&
