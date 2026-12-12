@@ -441,6 +441,8 @@ public sealed class TextureConversionService
                 throw new NotSupportedException("DDS DX10 resource dimension must be TEXTURE2D for the current decoder.");
             if (arraySize != 1)
                 throw new NotSupportedException("DDS DX10 texture arrays are not supported by the current 2D decoder.");
+            if ((miscFlag & ~0x4u) != 0)
+                throw new InvalidDataException("DDS DX10 miscFlag contains reserved or unsupported bits.");
             if ((miscFlag & 0x4) != 0)
                 throw new NotSupportedException("DDS DX10 cubemaps are not supported by the current 2D decoder.");
             if ((miscFlags2 & ~0x7u) != 0 || (miscFlags2 & 0x7u) > 4)
