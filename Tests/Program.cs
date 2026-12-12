@@ -2195,6 +2195,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         crossedPrep.Warnings.Any(w => w.Contains("polygon was skipped", StringComparison.OrdinalIgnoreCase)) &&
         File.ReadAllText(crossedPrep.Output).Contains("skipped unsafe polygon"));
 
+    if (!OperatingSystem.IsWindows())
+    {
+        string caseDistinctRepairOutput = Path.Combine(
+            Path.GetDirectoryName(obj)!, Path.GetFileName(obj).ToUpperInvariant());
+        bool caseDistinctRepairSucceeded = false;
+        try
+        {
+            MeshRepairResult caseDistinctRepair = new MeshRepairOptimizationService().Repair(
+                obj, caseDistinctRepairOutput, new MeshRepairOptions());
+            caseDistinctRepairSucceeded = File.Exists(caseDistinctRepairOutput) &&
+                caseDistinctRepair.OutputPath == Path.GetFullPath(caseDistinctRepairOutput) &&
+                File.Exists(obj);
+        }
+        catch (IOException) { }
+        Check("OBJ repair respects case-sensitive source/output path identity",
+            caseDistinctRepairSucceeded);
+    }
+
     string degeneratePolygonObj = Path.Combine(project, "Models", "degenerate-polygon.obj");
     File.WriteAllText(degeneratePolygonObj,
         "o Degenerate\nv 0 0 0\nv 1 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 4\n");
