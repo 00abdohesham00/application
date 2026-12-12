@@ -3234,13 +3234,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner halves 3D width, height and depth through mip levels",
         bc1VolumeMips.MipLevels == 3 &&
         bc1VolumeMips.BaseLevelBytes == 96 &&
-        bc1VolumeMips.MipChainBytes == 120);
+        bc1VolumeMips.MipChainBytes == 112);
     Xbox360ResourcePlanner.VolumeTextureEstimate rgbaVolume =
         Xbox360ResourcePlanner.EstimateVolumeTexture(
             2, 2, 2, Xbox360ResourcePlanner.TextureFormat.Rgba32);
     Check("Xbox 360 resource planner estimates uncompressed 3D mip chains",
         rgbaVolume.BaseLevelBytes == 32 &&
-        rgbaVolume.MipChainBytes == 40 &&
+        rgbaVolume.MipChainBytes == 36 &&
         rgbaVolume.MipLevels == 2);
     bool invalidVolumeDepthRejected = false;
     try
