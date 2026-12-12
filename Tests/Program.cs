@@ -2119,6 +2119,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     Check("Prepared package verifier rejects manifest paths that escape the package root",
         unsafeManifestPathRejected);
+
+    string alternateStreamManifestText = packageManifestText.Replace(
+        "\"RelativePath\": \"readme.txt\"",
+        "\"RelativePath\": \"readme.txt:payload\"",
+        StringComparison.Ordinal);
+    bool alternateStreamPathRejected = false;
+    if (alternateStreamManifestText != packageManifestText)
+    {
+        File.WriteAllText(packageManifestPath, alternateStreamManifestText);
+        try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+        catch (InvalidDataException) { alternateStreamPathRejected = true; }
+        File.WriteAllText(packageManifestPath, packageManifestText);
+    }
+    Check("Prepared package verifier rejects NTFS alternate-stream path syntax",
+        alternateStreamPathRejected);
     PreparedPackageManifest parsedPackageManifest =
         JsonSerializer.Deserialize<PreparedPackageManifest>(packageManifestText)!;
     PreparedPackageFile readmeEntry = parsedPackageManifest.Files.Single(
