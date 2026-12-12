@@ -67,6 +67,7 @@ public static class Xbox360TextureUntiler
             throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
 
         long totalOutputBytes = 0;
+        long totalAddressedBlocks = 0;
         Xbox360TextureMip3D? previousMip = null;
         foreach (Xbox360TextureMip3D mip in mipSnapshot)
         {
@@ -89,8 +90,13 @@ public static class Xbox360TextureUntiler
             if (mip.BytesPerBlock % endianUnitSize != 0)
                 throw new InvalidDataException(
                     $"The {mip.BytesPerBlock}-byte block size is incompatible with {mip.EndianMode}.");
-            long outputBytes = checked((long)mip.WidthBlocks * mip.HeightBlocks *
-                mip.DepthBlocks * mip.BytesPerBlock);
+            long levelAddressedBlocks = checked(
+                (long)mip.WidthBlocks * mip.HeightBlocks * mip.DepthBlocks);
+            totalAddressedBlocks = checked(totalAddressedBlocks + levelAddressedBlocks);
+            if (totalAddressedBlocks > MaximumMipSetAddressedBlocks)
+                throw new InvalidDataException(
+                    $"3D mip set exceeds the {MaximumMipSetAddressedBlocks:N0}-block aggregate address-validation work limit.");
+            long outputBytes = checked(levelAddressedBlocks * mip.BytesPerBlock);
             if (outputBytes > MaximumOutputBytes)
                 throw new InvalidDataException(
                     $"A 3D mip exceeds the per-level output limit of {MaximumOutputBytes:N0} bytes.");
@@ -140,6 +146,7 @@ public static class Xbox360TextureUntiler
             throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
 
         long totalOutputBytes = 0;
+        long totalAddressedBlocks = 0;
         Xbox360TextureMip2D? previousMip = null;
         foreach (Xbox360TextureMip2D mip in mipSnapshot)
         {
@@ -160,7 +167,12 @@ public static class Xbox360TextureUntiler
             if (mip.BytesPerBlock % endianUnitSize != 0)
                 throw new InvalidDataException(
                     $"The {mip.BytesPerBlock}-byte block size is incompatible with {mip.EndianMode}.");
-            long outputBytes = checked((long)mip.WidthBlocks * mip.HeightBlocks * mip.BytesPerBlock);
+            long levelAddressedBlocks = checked((long)mip.WidthBlocks * mip.HeightBlocks);
+            totalAddressedBlocks = checked(totalAddressedBlocks + levelAddressedBlocks);
+            if (totalAddressedBlocks > MaximumMipSetAddressedBlocks)
+                throw new InvalidDataException(
+                    $"2D mip set exceeds the {MaximumMipSetAddressedBlocks:N0}-block aggregate address-validation work limit.");
+            long outputBytes = checked(levelAddressedBlocks * mip.BytesPerBlock);
             if (outputBytes > MaximumOutputBytes)
                 throw new InvalidDataException(
                     $"A mip exceeds the per-level output limit of {MaximumOutputBytes:N0} bytes.");
@@ -187,6 +199,7 @@ public static class Xbox360TextureUntiler
     public const int MaximumVolumeDimensionBlocks = 2048;
     public const long MaximumOutputBytes = 256L * 1024 * 1024;
     public const long MaximumAddressedBlocks = 32L * 1024 * 1024;
+    public const long MaximumMipSetAddressedBlocks = 64L * 1024 * 1024;
 
     /// <summary>
     /// Converts one independently stored 2D mip. widthBlocks and heightBlocks are
