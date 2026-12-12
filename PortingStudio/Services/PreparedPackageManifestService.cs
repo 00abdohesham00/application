@@ -35,7 +35,10 @@ public sealed class PreparedPackageManifestService
             if (stream.Length != sizeBytes)
                 throw new IOException($"Package file changed while its manifest hash was being calculated: {file}");
             totalBytes = checked(totalBytes + sizeBytes);
-            files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),sizeBytes,hash,info.Extension.ToLowerInvariant()));
+            string relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (!IsSafePackageRelativePath(relativePath))
+                throw new InvalidDataException($"Prepared package contains a non-portable file path: '{relativePath}'.");
+            files.Add(new PreparedPackageFile(relativePath, sizeBytes, hash, info.Extension.ToLowerInvariant()));
         }
         var manifest = new PreparedPackageManifest(
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
@@ -173,7 +176,7 @@ public sealed class PreparedPackageManifestService
                     character < 32 || character is '<' or '>' or '"' or '|' or '?' or '*'))
                 return false;
 
-            string deviceName = segment.Split('.')[0];
+            string deviceName = segment.Split('.')[0].TrimEnd(' ', '.');
             if (deviceName.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
                 deviceName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
                 deviceName.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
