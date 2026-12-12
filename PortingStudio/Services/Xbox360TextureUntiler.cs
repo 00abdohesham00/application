@@ -6,7 +6,7 @@ namespace PortingStudio.Services;
 /// </summary>
 public static class Xbox360TextureUntiler
 {
-    public const int TileAlignmentBlocks = 32;
+    public const int MinimumTileAlignmentBlocks = 32;
     public const int MaximumDimensionBlocks = 16384;
     public const long MaximumOutputBytes = 256L * 1024 * 1024;
 
@@ -27,7 +27,8 @@ public static class Xbox360TextureUntiler
         cancellationToken.ThrowIfCancellationRequested();
         ValidateDimensions(widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock);
 
-        int storageHeightBlocks = AlignUp(heightBlocks, TileAlignmentBlocks);
+        int tileAlignmentBlocks = GetTileAlignmentBlocks(bytesPerBlock);
+        int storageHeightBlocks = AlignUp(heightBlocks, tileAlignmentBlocks);
         long requiredSourceBytes = checked((long)pitchBlocks * storageHeightBlocks * bytesPerBlock);
         long outputBytes = checked((long)widthBlocks * heightBlocks * bytesPerBlock);
         if (requiredSourceBytes > int.MaxValue || outputBytes > MaximumOutputBytes)
@@ -60,6 +61,22 @@ public static class Xbox360TextureUntiler
     /// Xenia's documented Tiled2D address decomposition. Coordinates are in
     /// compression blocks for BC formats, not texels.
     /// </summary>
+    /// <summary>
+    /// Returns the Xenos 2D storage alignment in compression blocks: 128 for
+    /// one-byte elements, 64 for two-byte elements, and 32 for four-byte or
+    /// larger elements.
+    /// </summary>
+    public static int GetTileAlignmentBlocks(int bytesPerBlock)
+    {
+        ValidateBytesPerBlock(bytesPerBlock);
+        return bytesPerBlock switch
+        {
+            1 => 128,
+            2 => 64,
+            _ => 32
+        };
+    }
+
     public static int CalculateTiledBlockOffset(
         int x,
         int y,
@@ -70,11 +87,11 @@ public static class Xbox360TextureUntiler
             throw new ArgumentOutOfRangeException(nameof(x));
         if (y < 0 || y >= MaximumDimensionBlocks)
             throw new ArgumentOutOfRangeException(nameof(y));
-        if (pitchBlocks is < TileAlignmentBlocks or > MaximumDimensionBlocks ||
-            pitchBlocks % TileAlignmentBlocks != 0)
+        int tileAlignmentBlocks = GetTileAlignmentBlocks(bytesPerBlock);
+        if (pitchBlocks < tileAlignmentBlocks || pitchBlocks > MaximumDimensionBlocks ||
+            pitchBlocks % tileAlignmentBlocks != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchBlocks),
-                "Xenos 2D storage pitch must be a multiple of 32 blocks.");
-        ValidateBytesPerBlock(bytesPerBlock);
+                $"Xenos 2D storage pitch must be a multiple of {tileAlignmentBlocks} blocks for this element size.");
         return CalculateTiledBlockOffsetUnchecked(x, y, pitchBlocks, bytesPerBlock);
     }
 
@@ -115,11 +132,11 @@ public static class Xbox360TextureUntiler
             throw new ArgumentOutOfRangeException(nameof(widthBlocks));
         if (heightBlocks is < 1 or > MaximumDimensionBlocks)
             throw new ArgumentOutOfRangeException(nameof(heightBlocks));
+        int tileAlignmentBlocks = GetTileAlignmentBlocks(bytesPerBlock);
         if (pitchBlocks < widthBlocks || pitchBlocks > MaximumDimensionBlocks ||
-            pitchBlocks % TileAlignmentBlocks != 0)
+            pitchBlocks % tileAlignmentBlocks != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchBlocks),
-                "Storage pitch must cover the visible width and be a multiple of 32 blocks.");
-        ValidateBytesPerBlock(bytesPerBlock);
+                $"Storage pitch must cover the visible width and be a multiple of {tileAlignmentBlocks} blocks for this element size.");
     }
 
     private static void ValidateBytesPerBlock(int bytesPerBlock)
