@@ -23,8 +23,13 @@ public sealed class MtlMaterialConversionService
     public MaterialConversionResult Convert(string mtlPath, string outputJsonPath) =>
         Convert(mtlPath, outputJsonPath, Path.GetDirectoryName(Path.GetFullPath(mtlPath))!);
 
-    public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string assetRoot)
+    public MaterialConversionResult Convert(
+        string mtlPath,
+        string outputJsonPath,
+        string assetRoot,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(mtlPath)) throw new FileNotFoundException("MTL file not found.", mtlPath);
         if (string.IsNullOrWhiteSpace(assetRoot)) throw new ArgumentException("Asset root is required.", nameof(assetRoot));
         string source = Path.GetFullPath(mtlPath), output = Path.GetFullPath(outputJsonPath);
@@ -54,6 +59,7 @@ public sealed class MtlMaterialConversionService
         string? raw;
         while ((raw = sourceReader.ReadLine()) is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (++lineNumber > MaximumLines)
                 throw new InvalidDataException("MTL file exceeds the 1,000,000-line conversion limit.");
             if (raw.Length > MaximumLineLength)
@@ -211,6 +217,7 @@ public sealed class MtlMaterialConversionService
                     break;
             }
         }
+        cancellationToken.ThrowIfCancellationRequested();
         var descriptions = materials.Select(m => new ConvertedMaterialDescription(m.Name,m.Ambient,m.Diffuse,m.Specular,m.Emissive,m.Opacity,m.Shininess,m.OpticalDensity,m.Illumination,m.Textures,m.Unsupported,m.Roughness,m.Metallic,m.TransmissionFilter,m.Sharpness,m.HaloOpacity,m.UnsupportedLines)).ToList();
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         if (HasReparsePointInPath(output))
@@ -234,6 +241,7 @@ public sealed class MtlMaterialConversionService
                 outputStream.Flush(flushToDisk: true);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (HasReparsePointInPath(temporaryOutput) || File.Exists(output))
                 throw new IOException("Material manifest output path changed or already exists.");
             File.Move(temporaryOutput, output);
