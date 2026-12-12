@@ -758,8 +758,8 @@ public sealed class CompatibilityAnalyzer
         }
 
         for (uint index = 0; index < entryCount; index++)
-            cancellationToken.ThrowIfCancellationRequested();
         {
+            cancellationToken.ThrowIfCancellationRequested();
             stream.Position = checked(headerSize + (long)index * entrySize);
             stream.ReadExactly(entry);
 
@@ -779,8 +779,8 @@ public sealed class CompatibilityAnalyzer
 
             ulong storedBytes = 0;
             for (ulong block = 0; block < blocksRequired; block++)
-            cancellationToken.ThrowIfCancellationRequested();
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 ulong blockTablePosition = entryTableEnd + ((ulong)blockIndex + block) * (uint)blockSizeEntryWidth;
                 stream.Position = checked((long)blockTablePosition);
                 stream.ReadExactly(blockSizeBytes);
@@ -828,8 +828,8 @@ public sealed class CompatibilityAnalyzer
         // entry to read another entry's payload.
         storedDataRanges.Sort((left, right) => left.Start.CompareTo(right.Start));
         for (int index = 1; index < storedDataRanges.Count; index++)
-            cancellationToken.ThrowIfCancellationRequested();
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var previous = storedDataRanges[index - 1];
             var current = storedDataRanges[index];
             if (current.Start < previous.End)
@@ -1147,8 +1147,8 @@ public sealed class CompatibilityAnalyzer
         var segmentRanges = new List<(ulong Start, ulong End, int Index)>();
 
         for (int index = 0; index < segmentCount; index++)
-            cancellationToken.ThrowIfCancellationRequested();
         {
+            cancellationToken.ThrowIfCancellationRequested();
             stream.Position = minimumHeaderSize + (long)index * segmentEntrySize;
             stream.ReadExactly(segment);
 
@@ -1172,8 +1172,8 @@ public sealed class CompatibilityAnalyzer
 
         segmentRanges.Sort((left, right) => left.Start.CompareTo(right.Start));
         for (int index = 1; index < segmentRanges.Count; index++)
-            cancellationToken.ThrowIfCancellationRequested();
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (segmentRanges[index].Start < segmentRanges[index - 1].End)
                 throw new InvalidDataException($"SELF segments {segmentRanges[index - 1].Index} and {segmentRanges[index].Index} have overlapping stored payload ranges.");
         }
@@ -1317,8 +1317,8 @@ public sealed class CompatibilityAnalyzer
 
             byte[] programHeader = new byte[minimumEntrySize];
             for (int index = 0; index < programCount; index++)
-            cancellationToken.ThrowIfCancellationRequested();
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 stream.Position = checked((long)programOffset + (long)index * programEntrySize);
                 stream.ReadExactly(programHeader);
 
@@ -1392,8 +1392,8 @@ public sealed class CompatibilityAnalyzer
             byte[] sectionHeader = new byte[minimumSectionSize];
             var sectionNameOffsets = new List<uint>(sectionCount);
             for (int index = 0; index < sectionCount; index++)
-            cancellationToken.ThrowIfCancellationRequested();
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 long sectionHeaderOffset = checked((long)sectionOffset + (long)index * sectionEntrySize);
                 stream.Position = sectionHeaderOffset;
                 stream.ReadExactly(sectionHeader);
@@ -1446,8 +1446,8 @@ public sealed class CompatibilityAnalyzer
                     : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(20, 4)) : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(20, 4)));
 
                 for (int index = 0; index < sectionNameOffsets.Count; index++)
-            cancellationToken.ThrowIfCancellationRequested();
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     uint nameOffset = sectionNameOffsets[index];
                     if ((ulong)nameOffset >= stringTableSize && nameOffset != 0)
                         throw new InvalidDataException(
