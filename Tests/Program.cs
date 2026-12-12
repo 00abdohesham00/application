@@ -1899,7 +1899,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllBytes(xboxDdsPath, xboxDdsFixture);
     var xboxDdsResult = await converter.ConvertBatchAsync([xboxDdsPath],
         Path.Combine(temp, "XboxDds"), project, "PNG");
-    Check("Texture conversion explicitly rejects Xbox Xenos tiled DDS pending untile support",
+    Check("Texture conversion rejects Xbox-specific DDS until its tile metadata is validated",
         xboxDdsResult.Count == 1 && !xboxDdsResult[0].Success &&
         xboxDdsResult[0].Message.Contains("Xenos tile mode", StringComparison.OrdinalIgnoreCase) &&
         xboxDdsResult[0].Message.Contains("tile mode=0x00000003", StringComparison.OrdinalIgnoreCase) &&
