@@ -2134,6 +2134,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     Check("Prepared package verifier rejects NTFS alternate-stream path syntax",
         alternateStreamPathRejected);
+
+    foreach (string nonPortablePath in new[] { "readme?.txt", "folder./file.txt", "CON.txt" })
+    {
+        string nonPortableManifestText = packageManifestText.Replace(
+            "\"RelativePath\": \"readme.txt\"",
+            "\"RelativePath\": \"" + nonPortablePath + "\"",
+            StringComparison.Ordinal);
+        bool nonPortablePathRejected = false;
+        if (nonPortableManifestText != packageManifestText)
+        {
+            File.WriteAllText(packageManifestPath, nonPortableManifestText);
+            try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+            catch (InvalidDataException) { nonPortablePathRejected = true; }
+            finally { File.WriteAllText(packageManifestPath, packageManifestText); }
+        }
+        Check($"Prepared package verifier rejects non-portable path '{nonPortablePath}'",
+            nonPortablePathRejected);
+    }
     PreparedPackageManifest parsedPackageManifest =
         JsonSerializer.Deserialize<PreparedPackageManifest>(packageManifestText)!;
     PreparedPackageFile readmeEntry = parsedPackageManifest.Files.Single(
