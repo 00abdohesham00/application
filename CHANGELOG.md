@@ -1,5 +1,10 @@
 # Changelog — Advanced development increment
 
+## F — report export hardening
+
+- JSON/HTML report exports now reject existing reparse-point paths and recheck the destination directory before publication.
+- Export content is written through an exclusively created same-directory temporary file, flushed to disk, then atomically moved into place while preserving the exporter's intentional overwrite behavior for existing regular report files.
+
 ## Scanner diagnostic and ordering limits
 
 - Capped accumulated directory-scan diagnostics at 10,000 entries, retaining a final summary when further warnings are omitted.
