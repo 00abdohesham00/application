@@ -16,6 +16,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
     private readonly ObjPreparationService _objPreparer = new();
     private readonly PreparedAssetPackageBuilder _packageBuilder = new();
     private CompatibilityReport? _report;
+    private CancellationTokenSource? _packageManifestCancellation;
 
     public Xbox360CompatibilityEngineWindow(ScanReport scan)
     {
@@ -449,6 +450,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         if (folder == null) return;
         if (ProfileCombo.SelectedItem is not CompatibilityProfile profile) return;
 
+        var cancellation = new CancellationTokenSource();
+        _packageManifestCancellation = cancellation;
         SetBusy(true, "Creating and verifying the prepared-package manifest...");
         try
         {
@@ -457,11 +460,11 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             {
                 var manifestService = new PreparedPackageManifestService();
                 PreparedPackageManifest manifest = manifestService.Create(
-                    folder, manifestPath, _scan.RootPath, profile.Name);
+                    folder, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
                 PreparedPackageVerificationResult verification =
-                    manifestService.Verify(folder, manifestPath);
+                    manifestService.Verify(folder, manifestPath, cancellation.Token);
                 return (Manifest: manifest, Verification: verification);
-            });
+            }, cancellation.Token);
 
             PreparedPackageManifest manifest = result.Manifest;
             PreparedPackageVerificationResult verification = result.Verification;
@@ -473,14 +476,26 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + manifestPath,
                 "Package manifest created", MessageBoxButton.OK, MessageBoxImage.Information);
         }
+        catch (OperationCanceledException)
+        {
+            OperationStatusText.Text = "Prepared-package manifest creation/verification was cancelled. Existing package files were not modified.";
+        }
         catch (Exception ex)
         {
             ShowError("Package manifest creation failed", ex);
         }
         finally
         {
+            _packageManifestCancellation = null;
+            cancellation.Dispose();
             SetBusy(false);
         }
+    }
+
+    private void CancelPackageManifest_Click(object sender, RoutedEventArgs e)
+    {
+        _packageManifestCancellation?.Cancel();
+        OperationStatusText.Text = "Cancelling package manifest creation/verification...";
     }
 
     private void ConvertMaterial_Click(object sender, RoutedEventArgs e)
@@ -697,6 +712,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         PrepareObjButton.IsEnabled = !busy;
         BuildPackageButton.IsEnabled = !busy;
         CreateManifestButton.IsEnabled = !busy;
+        CancelManifestButton.IsEnabled = busy && _packageManifestCancellation != null;
 
         ProfileCombo.IsEnabled = !busy;
         IssueFilterCombo.IsEnabled = !busy;
