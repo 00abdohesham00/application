@@ -8,6 +8,7 @@ public static class Xbox360TextureUntiler
 {
     public const int TileAlignmentBlocks = 32;
     public const int MaximumDimensionBlocks = 16384;
+    public const long MaximumOutputBytes = 256L * 1024 * 1024;
 
     /// <summary>
     /// Converts one independently stored 2D mip. widthBlocks and heightBlocks are
@@ -20,15 +21,18 @@ public static class Xbox360TextureUntiler
         int widthBlocks,
         int heightBlocks,
         int pitchBlocks,
-        int bytesPerBlock)
+        int bytesPerBlock,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ValidateDimensions(widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock);
 
         int storageHeightBlocks = AlignUp(heightBlocks, TileAlignmentBlocks);
         long requiredSourceBytes = checked((long)pitchBlocks * storageHeightBlocks * bytesPerBlock);
         long outputBytes = checked((long)widthBlocks * heightBlocks * bytesPerBlock);
-        if (requiredSourceBytes > int.MaxValue || outputBytes > int.MaxValue)
-            throw new InvalidDataException("The requested tiled texture exceeds the supported in-memory buffer size.");
+        if (requiredSourceBytes > int.MaxValue || outputBytes > MaximumOutputBytes)
+            throw new InvalidDataException(
+                $"The requested tiled texture exceeds the supported in-memory output limit of {MaximumOutputBytes:N0} bytes.");
         if (tiledData.Length < requiredSourceBytes)
             throw new InvalidDataException(
                 $"Tiled mip is truncated: expected at least {requiredSourceBytes:N0} bytes for its aligned storage, got {tiledData.Length:N0}.");
@@ -36,6 +40,7 @@ public static class Xbox360TextureUntiler
         byte[] linear = new byte[(int)outputBytes];
         for (int y = 0; y < heightBlocks; y++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int x = 0; x < widthBlocks; x++)
             {
                 int sourceOffset = CalculateTiledBlockOffsetUnchecked(x, y, pitchBlocks, bytesPerBlock);
