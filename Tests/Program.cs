@@ -2716,6 +2716,34 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Xbox360TextureUntiler.Untile2D(
             syntheticBc3Tiled, 32, 32, 32, 16).SequenceEqual(expectedBc3Linear));
 
+    byte[] endianInput = { 0x01, 0x02, 0x03, 0x04 };
+    Check("Xenos 8-in-16 endian transform swaps each halfword",
+        Xbox360TextureUntiler.ApplyEndianTransform(
+            endianInput, Xbox360TextureEndianMode.Swap8In16)
+            .SequenceEqual(new byte[] { 0x02, 0x01, 0x04, 0x03 }) &&
+        endianInput.SequenceEqual(new byte[] { 0x01, 0x02, 0x03, 0x04 }));
+    Check("Xenos 8-in-32 endian transform reverses each word",
+        Xbox360TextureUntiler.ApplyEndianTransform(
+            endianInput, Xbox360TextureEndianMode.Swap8In32)
+            .SequenceEqual(new byte[] { 0x04, 0x03, 0x02, 0x01 }));
+    Check("Xenos 16-in-32 endian transform swaps word halves",
+        Xbox360TextureUntiler.ApplyEndianTransform(
+            endianInput, Xbox360TextureEndianMode.Swap16In32)
+            .SequenceEqual(new byte[] { 0x03, 0x04, 0x01, 0x02 }));
+    Check("Xenos no-swap endian mode preserves element bytes",
+        Xbox360TextureUntiler.ApplyEndianTransform(
+            endianInput, Xbox360TextureEndianMode.None).SequenceEqual(endianInput));
+
+    bool invalidEndianUnitRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.ApplyEndianTransform(
+            new byte[] { 0x01, 0x02, 0x03 },
+            Xbox360TextureEndianMode.Swap8In32);
+    }
+    catch (InvalidDataException) { invalidEndianUnitRejected = true; }
+    Check("Xenos endian transform rejects partial 32-bit elements", invalidEndianUnitRejected);
+
     bool truncatedXenosMipRejected = false;
     try
     {
