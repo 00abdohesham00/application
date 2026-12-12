@@ -1,3 +1,17 @@
+## Streamed DDS output, package path safety and Asset Browser package action — 13 December 2026
+
+### Modified
+- `PortingStudio/Services/Xbox360DdsWriter.cs` — split validated DDS layout/header planning from output materialization; `WriteNew` streams header and mip payloads directly to its temporary file, avoiding a second full-size buffer.
+- `PortingStudio/Services/Xbox360TextureExportService.cs` — preflights destination path safety/existence before untile work.
+- `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — uses host filesystem-aware path comparers for source-root containment, model identity and staged package paths.
+- `PortingStudio/MainWindow.xaml` / `MainWindow.xaml.cs` — multi-select OBJ rows in Asset Browser; added **Prepare OBJ Package** action, separate output folder selection, progress/status feedback and cancellation.
+- `Tests/Program.cs` — streaming/in-memory DDS equivalence, occupied destination preflight, case-sensitive source-root and package-path regression checks.
+- `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `DEVELOPER-HANDOFF.md`, `REQUIREMENTS-COVERAGE.md` — updated implementation and verification record.
+
+### Latest verification
+- Windows .NET 10 CI [#1316](https://github.com/00abdohesham00/application/actions/runs/49036206667): both Release builds succeeded with **0 warnings / 0 errors**; **413 passed / 0 failed**.
+- Draft PR #1 remains open; `main` remains unchanged.
+
 ## Xenos 2D mip export and standard DDS output — 13 December 2026
 
 ### New

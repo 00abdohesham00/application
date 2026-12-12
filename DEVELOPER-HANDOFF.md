@@ -4,18 +4,27 @@
 
 - Repository: `00abdohesham00/application`
 - Development branch: `codex/a-d-mesh-winding-validation`
-- Latest CI-verified code and workflow revision: `bdb40698d8ae994a6c5ff3c0ee1b3931f0d2027c`
-- Latest successful Windows .NET 10 CI: [run #1302](https://github.com/00abdohesham00/application/actions/runs/49034863780)
-- Verified result: WPF application and regression runner both built successfully; **412 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
+- Latest CI-verified code and workflow revision: `827a922d70130bf2fcae0e2443b3f76786cf9bed`
+- Latest successful Windows .NET 10 CI: [run #1316](https://github.com/00abdohesham00/application/actions/runs/49036206667)
+- Verified result: WPF application and regression runner both built successfully; **413 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
 - Draft PR #1 remains open and unmerged. `main` is untouched.
 - CI branch-trigger cleanup means PR commits are tested through the PR event, avoiding the previous duplicate push/PR runs. Main pushes and manual dispatch remain supported.
 
 ## Latest verified E/F increment — 13 December 2026
 
 - Added `Xbox360DdsWriter` for standard linear DDS output across BC1–BC5. BC1/2/3 use DXT1/DXT3/DXT5 FourCCs; BC4/5 use DX10 headers.
-- Added `Xbox360TextureExportService.Export2DToDds` to validate explicit Xenos mip descriptors, untile each level, and emit the DDS file. Output is bounded to 256 MiB of payload, cancellation-aware, reparse-point guarded and no-overwrite.
+- Added `Xbox360TextureExportService.Export2DToDds` to validate explicit Xenos mip descriptors, untile each level, and emit the DDS file. Output is bounded to 256 MiB of payload, cancellation-aware, reparse-point guarded and no-overwrite. File output streams header and mip payloads directly to the temporary file, avoiding a second aggregate buffer; destination safety is preflighted before untile work.
 - Regression run [#1302](https://github.com/00abdohesham00/application/actions/runs/49034863780) passed **412/412**, with both Release builds at **0 warnings / 0 errors**.
 - No proprietary XPR/XG output, packed mip-tail inference, XEX generation or target-console validation is claimed.
+
+## Latest verified E/F/H work — 13 December 2026
+
+- DDS file output streams the validated header and mip payloads to a same-directory temporary file. In-memory `Build` remains available; `WriteNew` no longer duplicates the complete DDS payload in another byte array.
+- Xenos export checks output path safety/existence before untile work and the writer rechecks before commit.
+- Package-builder path comparisons follow host filesystem case sensitivity.
+- Main Asset Browser: extended selection of OBJ rows, **Prepare OBJ Package**, separate output directory, and a cancel action wired to the transactional package builder.
+- CI [#1316](https://github.com/00abdohesham00/application/actions/runs/49036206667): **413/413** regression checks; WPF and regression Release builds at **0 warnings / 0 errors**.
+- The new Asset Browser action is a dependency-prepared asset folder. For semantic report and SHA-256 manifest generation, use the Xbox 360 Compatibility Engine package workflow.
 
 ## Architecture
 
@@ -64,12 +73,12 @@
 - Runtime build generation and target-console SDK packaging remain outstanding.
 
 ### G — Testing and automation
-- The verified regression runner reports **401 passed, 0 failed** in Windows .NET 10 CI run #1280, including semantic-report, Xenos exact-size/truncation/work-limit and typed memory-planner checks.
+- The verified regression runner reports **413 passed, 0 failed** in Windows .NET 10 CI run #1316, including semantic-report, Xenos exact-size/truncation/work-limit and typed memory-planner checks.
 - Windows CI builds both projects in Release and executes the custom regression runner.
 - CI no longer starts duplicate codex-branch push and pull-request runs.
 
 ### H — UI and integration
-- The WPF workspace exposes inspection, compatibility reporting, repair, material export, texture conversion, package preparation and package verification workflows.
+- The WPF workspace exposes inspection, compatibility reporting, repair, material export, texture conversion and package verification. The main Asset Browser now supports multi-select OBJ preparation into a separate dependency-closed folder with cancellation; the Xbox 360 Compatibility Engine retains the manifest/semantic-validation package workflow.
 - Manual interactive WPF testing remains necessary.
 
 ## Progress estimates
@@ -80,11 +89,11 @@
 | B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **95%** |
-| E | Xbox 360 adaptation | **77%** |
-| F | Build and output | **51%** |
+| E | Xbox 360 adaptation | **82%** |
+| F | Build and output | **65%** |
 | G | Testing and automation | **99%** |
-| H | UI and integration | **93%** |
-| **Overall** | | **92%** |
+| H | UI and integration | **96%** |
+| **Overall** | | **94%** |
 
 These are implementation estimates, not test coverage or hardware compatibility claims.
 

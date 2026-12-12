@@ -18,7 +18,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
 | OBJ simplification | Partial | Deterministic spatial vertex clustering with quality slider/presets; not feature-aware QEM and can alter seams/silhouettes. |
 | Material conversion | Partial | MTL to engine-neutral JSON; common fields and texture refs, not Xbox shader/material binary. |
-| Prepared package/build preparation | Extended / partial | Multi-model dependency-closed OBJ preparation, shared-dependency deduplication, transactional output, SHA-256 inventory verification, semantic OBJ → MTL → texture validation, versioned report, and standard BC1–BC5 DDS output from caller-described untiled Xenos 2D mips. Still not an Xbox 360 platform package or executable build. |
+| Prepared package/build preparation | Extended / partial | Main Asset Browser now offers multi-select OBJ preparation with cancellation and dependency closure. The Xbox 360 Compatibility Engine retains the richer transactional package/manifest/semantic-validation workflow. Standard BC1–BC5 DDS output is available from caller-described untiled Xenos 2D mips. Still not an Xbox 360 platform package or executable build. |
 | Xbox 360 format/SDK/runtime compatibility | Partial / unverified | Bounded Xenos 2D/3D untile primitives and a caller-described 2D Xenos-mip-to-standard-DDS output path exist. No proprietary XPR/XG writer, packed mip-tail reconstruction, shader compiler, XEX or target-hardware certification. |
 | Preserve existing UI and architecture | Implemented in source / statically checked | Changes are additive to existing WPF project; runtime regression still pending. |
 
@@ -30,7 +30,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Asynchronous long operations | Partial | Mesh repair runs on background task; texture batch already asynchronous. Directory scan and some analysis are asynchronous. |
 | Progress for batch operations | Implemented in existing pipeline | Texture batch progress is exposed. Mesh repair currently shows indeterminate progress rather than per-face percentage. |
 | Safe output/no source overwrite | Implemented in new services | Mesh output refuses same/existing file; package manifest refuses overwrite; texture/OBJ prep have path protections. |
-| Path traversal/reparse protection | Extended | Package builder, manifest verifier and semantic validator reject unsafe relative paths and reparse-point traversal; semantic validation checks OBJ/MTL dependencies remain inside the package root. |
+| Path traversal/reparse protection | Extended | Package builder, manifest verifier and semantic validator reject unsafe relative paths and reparse-point traversal; package path identity now follows host filesystem case sensitivity. Semantic validation checks OBJ/MTL dependencies remain inside the package root. |
 | No unnecessary NuGet dependencies | Implemented | No new package references added. |
 | Backups | Partial | Work performed on a separate extracted copy; no in-place original files changed. No per-file backup snapshots created inside the package. |
 
@@ -61,7 +61,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Shared dependency deduplication | Extended in this increment | SHA-256 equality is required for same relative path; conflicting content at same path stops packaging. |
 | No-overwrite package output | Extended in this increment | Destination must be new or empty; all files are preflighted; committed files are rolled back if commit fails. |
 | Package output structural revalidation | Integrated in WPF workflow | Runs existing directory scan and compatibility analysis after manifest creation. It does not prove console compatibility. |
-| Multi-model package UI selection | Implemented in source | Extended-selection ListBox supports Ctrl/Shift selection and passes all selected OBJ paths to the package builder. |
+| Multi-model package UI selection | Extended / verified build | Main Asset Browser DataGrid supports Ctrl/Shift multi-selection and a **Prepare OBJ Package** action with cancellation. The Xbox 360 Compatibility Engine retains its own selected-OBJ package workflow. |
 | Xbox 360 executable/package generation | Not implemented | Requires legitimate SDK/toolchain and target build inputs. |
 
 
@@ -80,4 +80,4 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | DX10 BC4 mip-aware report estimates | Verified | DDS-declared mip counts are used consistently for BC4 alongside BC1/BC2/BC3/BC5; one- and two-mip fixtures cover the distinction. |
 | Compatibility issue CSV export | Implemented / verified | Dashboard exports quoted issue rows; tests cover commas, multiline text and formula-leading cell neutralization. |
 | Engine-window compressed-memory alternatives | Extended / verified | BC4 appears beside BC1/BC2/BC3/BC5 in the engine's alternative DDS scenarios; values remain logical estimates only. |
-| Windows .NET 10 CI | Verified | Run #1302: **412 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Includes Xenos 2D untile-to-DDS output, DDS header/mip validation, typed resource-planner validation and mesh duplicate-face analysis. |
+| Windows .NET 10 CI | Verified | Run #1316: **413 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Includes streamed DDS output, Xenos 2D untile-to-DDS output, package path-boundary checks, typed resource-planner validation and mesh duplicate-face analysis. |

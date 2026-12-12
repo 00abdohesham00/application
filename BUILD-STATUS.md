@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `bdb40698d8ae994a6c5ff3c0ee1b3931f0d2027c`
+- **Latest CI-verified code and workflow revision:** `827a922d70130bf2fcae0e2443b3f76786cf9bed`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1302](https://github.com/00abdohesham00/application/actions/runs/49034863780) built both Release projects successfully and reported **412 passed, 0 failed, 0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1316](https://github.com/00abdohesham00/application/actions/runs/49036206667) built both Release projects successfully and reported **413 passed, 0 failed, 0 warnings and 0 errors**.
 - The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
@@ -18,15 +18,24 @@
 | B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **96%** |
-| E | Xbox 360 adaptation | **81%** |
-| F | Build and output | **59%** |
+| E | Xbox 360 adaptation | **82%** |
+| F | Build and output | **65%** |
 | G | Testing and automation | **99%** |
-| H | UI and integration | **93%** |
-|  | **Overall application development** | **93%** |
+| H | UI and integration | **96%** |
+|  | **Overall application development** | **94%** |
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
-Latest verified E/F increment: independently described Xenos 2D mip data can now be untiled and written as standard BC1–BC5 DDS output. See the entry below; this is not XPR/XEX output.
+Latest verified increment: Xenos 2D mip data can be streamed to standard BC1–BC5 DDS output, package path handling respects filesystem case rules, and the main Asset Browser exposes multi-OBJ package preparation with cancellation. These remain asset-preparation capabilities, not XPR/XEX output.
+
+## Latest verified E/F/H increment — 13 December 2026
+
+- **E/F:** Xenos 2D export rejects an existing or unsafe output destination before performing expensive untile work, then revalidates it before writing.
+- **F:** `Xbox360DdsWriter.WriteNew` writes its small DDS header and each mip payload directly to a temporary file. It no longer constructs an additional full-size DDS byte array for file output; `Build` remains available when an in-memory byte array is explicitly needed.
+- **F:** `PreparedAssetPackageBuilder` now uses filesystem-aware path comparers and boundary checks so case-distinct paths remain distinct on case-sensitive filesystems.
+- **H:** The main Asset Browser supports Ctrl/Shift multi-selection of OBJ rows and a **Prepare OBJ Package** action. It builds to a separate output folder and has a cancellation control wired to the builder's cancellation token.
+- **G:** Windows .NET 10 CI [run #1316](https://github.com/00abdohesham00/application/actions/runs/49036206667) verified commit `827a922d`: both Release builds succeeded with **0 warnings / 0 errors** and the runner reported **413 passed, 0 failed**.
+- Scope: the Asset Browser action creates a dependency-prepared asset folder. The Xbox 360 Compatibility Engine retains the more complete manifest/semantic-validation package workflow. Neither is an XPR/XEX or executable build.
 
 ## Latest verified E/F output increment — 13 December 2026
 

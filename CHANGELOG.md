@@ -1,3 +1,12 @@
+## Streamed DDS output, safer package paths and Asset Browser package action — 13 December 2026
+
+- **F:** `Xbox360DdsWriter.WriteNew` now validates the full mip plan once, writes the DDS header and compressed mip payloads directly to a same-directory temporary file, flushes, then moves into place without overwrite. This avoids allocating a second aggregate output buffer in addition to untiled mip payloads.
+- **E/F:** Xenos-to-DDS export preflights output directory, reparse-point ancestors and existing destination before running untile work, then rechecks at the final writer boundary.
+- **F:** Prepared package path identity now follows the host filesystem's case rules. On case-sensitive filesystems, case-distinct source roots and package paths are no longer collapsed by case-insensitive comparisons.
+- **H:** The main Asset Browser now supports extended row selection and a **Prepare OBJ Package** action. It packages selected OBJ models with referenced dependencies into a separate output folder and exposes cancellation through the UI.
+- **G:** Regression run [#1316](https://github.com/00abdohesham00/application/actions/runs/49036206667) verified commit `827a922d`: both Windows .NET 10 Release builds succeeded with **0 warnings / 0 errors**; **413 passed / 0 failed**.
+- Scope boundary: package preparation still creates an asset folder, not an Xbox 360 XPR/XEX or executable. Xenos 2D export still requires caller-supplied verified mip metadata.
+
 ## Xenos 2D mip export and standard DDS output — 13 December 2026
 
 - **E:** Added `Xbox360TextureExportService.Export2DToDds`, connecting caller-described 2D Xenos mip slices to the existing untile and endian-transform path. Pixel dimensions, per-mip block dimensions and bytes-per-block are checked against the selected format before export.
