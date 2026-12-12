@@ -1832,6 +1832,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
 
     // Mesh repair/optimization regression coverage.
+    string oversizedRepairSource = Path.Combine(temp, "oversized-repair-line.obj");
+    File.WriteAllText(oversizedRepairSource, "v " + new string('1', 1_000_001) + Environment.NewLine);
+    bool oversizedRepairLineRejected = false;
+    try
+    {
+        await new MeshRepairOptimizationService().RepairAsync(
+            oversizedRepairSource, Path.Combine(temp, "oversized-repair-output.obj"));
+    }
+    catch (InvalidDataException)
+    {
+        oversizedRepairLineRejected = true;
+    }
+    Check("Mesh repair rejects oversized OBJ lines before processing geometry", oversizedRepairLineRejected);
+
     string repairObj = Path.Combine(project, "Models", "repair-input.obj");
     File.WriteAllText(repairObj,
         "mtllib tiny.mtl\no RepairFixture\ng Body\nusemtl Demo\n" +
