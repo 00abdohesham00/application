@@ -4071,6 +4071,52 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         xenosExportPreflightsExistingDestination &&
         File.ReadAllBytes(occupiedDdsPath).AsSpan().SequenceEqual(occupiedDdsBytes));
 
+    string occupiedDdsDirectory = Path.Combine(xenosExportDirectory, "existing-directory.dds");
+    Directory.CreateDirectory(occupiedDdsDirectory);
+    bool ddsDirectoryDestinationPreflighted = false;
+    try
+    {
+        Xbox360DdsWriter.WriteNew(
+            occupiedDdsDirectory, 4, 4, Xbox360DdsFormat.Bc1,
+            new ReadOnlyMemory<byte>[] { new byte[7] });
+    }
+    catch (IOException) { ddsDirectoryDestinationPreflighted = true; }
+    Check("Xbox 360 DDS writer preflights an existing directory before validating mip payloads",
+        ddsDirectoryDestinationPreflighted && Directory.Exists(occupiedDdsDirectory));
+
+    string cancelledDdsOutputPath = Path.Combine(xenosExportDirectory, "cancelled-write.dds");
+    using (var cancelledDdsFileWrite = new CancellationTokenSource())
+    {
+        cancelledDdsFileWrite.Cancel();
+        bool cancelledDdsFileWriteObserved = false;
+        try
+        {
+            Xbox360DdsWriter.WriteNew(
+                cancelledDdsOutputPath, 4, 4, Xbox360DdsFormat.Bc1,
+                new ReadOnlyMemory<byte>[] { bc1BasePayload }, cancelledDdsFileWrite.Token);
+        }
+        catch (OperationCanceledException) { cancelledDdsFileWriteObserved = true; }
+        Check("Xbox 360 DDS file writer honors cancellation without leaving output",
+            cancelledDdsFileWriteObserved && !File.Exists(cancelledDdsOutputPath));
+    }
+
+    string cancelledXenosExportPath = Path.Combine(xenosExportDirectory, "cancelled-export.dds");
+    using (var cancelledXenosExport = new CancellationTokenSource())
+    {
+        cancelledXenosExport.Cancel();
+        bool cancelledXenosExportObserved = false;
+        try
+        {
+            Xbox360TextureExportService.Export2DToDds(
+                cancelledXenosExportPath, 4, 4, Xbox360DdsFormat.Bc1,
+                new Xbox360TextureMip2D[] { new(new byte[8], 1, 1, 32, 8) },
+                cancelledXenosExport.Token);
+        }
+        catch (OperationCanceledException) { cancelledXenosExportObserved = true; }
+        Check("Xenos 2D export honors cancellation before creating output",
+            cancelledXenosExportObserved && !File.Exists(cancelledXenosExportPath));
+    }
+
     string semanticReportRoot = Path.Combine(temp, "SemanticReportFixture");
     Directory.CreateDirectory(semanticReportRoot);
     var semanticReportResult = new PreparedPackageSemanticValidationResult(
