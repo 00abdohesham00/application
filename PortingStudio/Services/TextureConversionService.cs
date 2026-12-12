@@ -451,10 +451,12 @@ public sealed class TextureConversionService
                 71 or 72 => ("DXT1", 8),
                 74 or 75 => ("DXT3", 16),
                 77 or 78 => ("DXT5", 16),
+                80 => ("BC4U", 8),
+                81 => ("BC4S", 8),
                 83 => ("ATI2", 16),
                 84 => ("BC5S", 16),
                 _ => throw new NotSupportedException(
-                    $"DDS DX10 DXGI format {dxgiFormat} is not decoded; supported DX10 formats are BC1, BC2, BC3 and BC5.")
+                    $"DDS DX10 DXGI format {dxgiFormat} is not decoded; supported DX10 formats are BC1, BC2, BC3, BC4 and BC5.")
             };
             headerBytes += 20;
         }
@@ -500,6 +502,7 @@ public sealed class TextureConversionService
         int blocksWideBase = (width + 3) / 4;
         int blocksHighBase = (height + 3) / 4;
         int sourceOffset = headerBytes;
+        Span<byte> bc4Channel = stackalloc byte[16];
         Span<byte> bc5RedChannel = stackalloc byte[16];
         Span<byte> bc5GreenChannel = stackalloc byte[16];
         Span<byte> alphaPalette = stackalloc byte[8];
@@ -511,6 +514,31 @@ public sealed class TextureConversionService
             for (int blockX = 0; blockX < blocksWideBase; blockX++)
             {
                 if ((blockX & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
+                if (format is "BC4U" or "BC4S")
+                {
+                    DecodeBc4Channel(data.AsSpan(sourceOffset, 8), format == "BC4S", bc4Channel);
+                    for (int pixelY = 0; pixelY < 4; pixelY++)
+                    {
+                        for (int pixelX = 0; pixelX < 4; pixelX++)
+                        {
+                            int x = blockX * 4 + pixelX;
+                            int y = blockY * 4 + pixelY;
+                            if (x >= width || y >= height)
+                                continue;
+
+                            byte value = bc4Channel[pixelY * 4 + pixelX];
+                            int target = checked((y * width + x) * 4);
+                            bgra[target] = value;
+                            bgra[target + 1] = value;
+                            bgra[target + 2] = value;
+                            bgra[target + 3] = 255;
+                        }
+                    }
+
+                    sourceOffset += blockBytes;
+                    continue;
+                }
+
                 if (format is "ATI2" or "BC5U" or "BC5S")
                 {
                     bool signedBc5 = format == "BC5S";

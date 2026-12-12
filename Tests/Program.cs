@@ -537,6 +537,19 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc5Fixture.AsSpan(128, 4), 83);
     File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc5.dds"), dx10Bc5Fixture);
 
+    byte[] dx10Bc4Fixture = new byte[156];
+    dx10Bc1Fixture.AsSpan(0, 148).CopyTo(dx10Bc4Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4Fixture.AsSpan(128, 4), 80);
+    dx10Bc4Fixture[148] = 255;
+    dx10Bc4Fixture[149] = 0;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc4.dds"), dx10Bc4Fixture);
+
+    byte[] dx10Bc4SignedFixture = (byte[])dx10Bc4Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4SignedFixture.AsSpan(128, 4), 81);
+    dx10Bc4SignedFixture[148] = 127;
+    dx10Bc4SignedFixture[149] = 0x81;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc4-signed.dds"), dx10Bc4SignedFixture);
+
     byte[] dx10ArrayFixture = (byte[])dx10Bc1Fixture.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10ArrayFixture.AsSpan(140, 4), 2);
     File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-array.dds"), dx10ArrayFixture);
@@ -708,6 +721,20 @@ try
     Check("Texture conversion decodes DX10 BC5 signed blocks",
         dx10Bc5SignedConversion.Count == 1 && dx10Bc5SignedConversion[0].Success &&
         File.Exists(dx10Bc5SignedConversion[0].Output));
+
+    var dx10Bc4Conversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-bc4.dds")],
+        Path.Combine(temp, "DdsDx10Bc4Decoded"), project, "PNG");
+    Check("Texture conversion decodes DX10 BC4 unsigned single-channel blocks",
+        dx10Bc4Conversion.Count == 1 && dx10Bc4Conversion[0].Success &&
+        File.Exists(dx10Bc4Conversion[0].Output));
+
+    var dx10Bc4SignedConversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "dx10-bc4-signed.dds")],
+        Path.Combine(temp, "DdsDx10Bc4SignedDecoded"), project, "PNG");
+    Check("Texture conversion decodes DX10 BC4 signed single-channel blocks",
+        dx10Bc4SignedConversion.Count == 1 && dx10Bc4SignedConversion[0].Success &&
+        File.Exists(dx10Bc4SignedConversion[0].Output));
 
     byte[] xboxTiledFixture = new byte[164];
     ddsFixture.AsSpan(0, 128).CopyTo(xboxTiledFixture);

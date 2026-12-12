@@ -511,7 +511,8 @@ The following implementation work has been added after the last recorded Windows
 - **B/D:** Compatibility analysis now parses the 20-byte DDS DX10 extension and recognizes BC1, BC2, BC3, BC4, BC5, BC6H and BC7 DXGI block-compressed formats, including their sRGB/signed variants where defined.
 - Payload sizing uses the correct 8-byte or 16-byte block size and starts after the full 148-byte DX10 header. DX10 resource dimension, array count, cube flag and alpha-mode reserved bits are validated.
 - **G:** Added fixtures for valid DX10 BC1 and BC5 files, truncated extension headers, texture arrays and cubemaps.
-- This is structural inspection only. It does not add DX10 pixel decoding, array/cubemap conversion, or Xbox-specific tiled/swizzled decoding. CI verification pending.
+- This is structural inspection only; array/cubemap conversion and Xbox-specific tiled/swizzled decoding remain unsupported.
+- Structural inspection was verified by Windows .NET 10 CI run #1238: **365 passed / 0 failed**; both builds had **0 warnings and 0 errors**.
 
 ## DX10 DDS conversion support — 12 December 2026
 
@@ -519,3 +520,10 @@ The following implementation work has been added after the last recorded Windows
 - DX10 resource dimension, array size, cube flag, alpha-mode reserved bits and truncated extension headers are validated before decoding.
 - **G:** Added DX10 BC1, BC5 unsigned and BC5 signed conversion regressions. DX10 BC4, BC6H, BC7 and non-block formats remain inspection-only or unsupported for conversion; arrays/cubemaps/volumes and Xbox-specific tiled data remain unsupported.
 - CI verification pending.
+
+## DX10 BC4 texture decoding — 12 December 2026
+
+- **B:** Extended the DX10 decoder to BC4 UNORM and SNORM. The single decoded channel is emitted as opaque grayscale for preview/export; signed endpoint normalization uses the existing BC4 channel decoder.
+- **G:** Added unsigned and signed DX10 BC4 conversion fixtures and regression checks.
+- BC6H/BC7 and non-block DXGI formats remain unsupported for pixel conversion; arrays/cubemaps/volumes and Xbox-specific tiled/swizzled payloads remain unsupported.
+- Windows .NET 10 CI run #1239 on commit `832e74e` verified DX10 BC1/BC5 decoding: **368 passed / 0 failed**; both builds had **0 warnings and 0 errors**. BC4 additions await CI.
