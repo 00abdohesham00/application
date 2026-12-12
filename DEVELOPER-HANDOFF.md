@@ -4,9 +4,9 @@
 
 - Repository: `00abdohesham00/application`
 - Development branch: `codex/a-d-mesh-winding-validation`
-- Latest CI-verified code and workflow revision: `cd1510e8f2f254ecce0f80f2bb331d8b95763e87`
-- Latest successful Windows .NET 10 CI: [run #1268](https://github.com/00abdohesham00/application/actions/runs/49031634781)
-- Verified result: WPF application and regression runner both built successfully; **389 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
+- Latest CI-verified code and workflow revision: `608c5e389c096414f8b2d20a60698c25a4bd5b1d`
+- Latest successful Windows .NET 10 CI: [run #1280](https://github.com/00abdohesham00/application/actions/runs/49032797347)
+- Verified result: WPF application and regression runner both built successfully; **401 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
 - Draft PR #1 remains open and unmerged. `main` is untouched.
 - CI branch-trigger cleanup means PR commits are tested through the PR event, avoiding the previous duplicate push/PR runs. Main pushes and manual dispatch remain supported.
 
@@ -21,6 +21,7 @@
 
 ### A — Geometry
 - OBJ preview uses the shared conservative ear-clipping path for supported concave polygons.
+- Duplicate-face detection uses value-tuple keys instead of per-triangle formatted strings, preserving orientation-independent matching while reducing allocation pressure.
 - Unsafe concave, non-planar, self-intersecting and degenerate polygons are skipped with line-specific diagnostics rather than rendered as misleading fans.
 - Face-corner UV/normal references and section directives remain preserved by preparation.
 
@@ -41,6 +42,7 @@
 
 ### E — Xbox 360 foundations
 - `Xbox360TextureUntiler` implements separate Xenos 2D and 3D tiled block address mappings, bounded untile operations, explicit endian modes and cancellation.
+- `GetRequiredSourceBytes2D` / `GetRequiredSourceBytes3D` calculate minimum addressed source extents from explicit per-mip layouts. Address validation is capped at 32 million blocks per mip and 64 million across a mip set; output is capped at 256 MiB per mip.
 - 3D address periods are covered end-to-end: 1-byte elements use 64x32x8; 2-byte and larger elements use 32x32x8.
 - Full-period bijection and 1-byte/BC1 volume round-trip regressions pass.
 - The Microsoft `XBOX` DDS extension is a separate platform-specific container. Its tile mode is not assumed to be Xbox 360 Xenos tiling; a matching graphics platform and XDK/GDK generation are required before decoding.
@@ -53,7 +55,7 @@
 - Runtime build generation and target-console SDK packaging remain outstanding.
 
 ### G — Testing and automation
-- The verified regression runner reports **389 passed, 0 failed** in Windows .NET 10 CI run #1268, including semantic-report schema, path privacy, overwrite and cancellation checks.
+- The verified regression runner reports **401 passed, 0 failed** in Windows .NET 10 CI run #1280, including semantic-report, Xenos exact-size/truncation/work-limit and typed memory-planner checks.
 - Windows CI builds both projects in Release and executes the custom regression runner.
 - CI no longer starts duplicate codex-branch push and pull-request runs.
 
@@ -65,12 +67,12 @@
 
 | Section | Area | Progress |
 |---|---|---:|
-| A | Models and geometry | **94%** |
+| A | Models and geometry | **95%** |
 | B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **95%** |
-| E | Xbox 360 adaptation | **75%** |
-| F | Build and output | **50%** |
+| E | Xbox 360 adaptation | **77%** |
+| F | Build and output | **51%** |
 | G | Testing and automation | **99%** |
 | H | UI and integration | **93%** |
 | **Overall** | | **92%** |
