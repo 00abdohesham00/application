@@ -120,8 +120,8 @@ public sealed class PreparedPackageSemanticValidator
                 if (command.Equals("newmtl", StringComparison.OrdinalIgnoreCase))
                 {
                     if (tokens.Count < 2) AddIssue($"{Relative(root, materialPath)}: empty newmtl declaration.");
-                    else if (!names.Add(string.Join(" ", tokens.Skip(1))))
-                        AddIssue($"{Relative(root, materialPath)}: duplicate material declaration '{string.Join(" ", tokens.Skip(1))}'.");
+                    else
+                        names.Add(string.Join(" ", tokens.Skip(1)));
                     continue;
                 }
 
