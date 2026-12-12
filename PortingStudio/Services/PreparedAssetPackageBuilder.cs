@@ -18,6 +18,12 @@ public sealed record PreparedAssetPackageResult(
 /// </summary>
 public sealed class PreparedAssetPackageBuilder
 {
+    private const int MaximumSelectedModels = 10_000;
+    private const int MaximumPackageFiles = 1_000_000;
+    private const int MaximumPackageEntries = 2_000_000;
+    private const long MaximumPackageBytes = 8L * 1024 * 1024 * 1024;
+    private const int MaximumWarnings = 10_000;
+
     private readonly ObjPreparationService _objPreparation;
 
     public PreparedAssetPackageBuilder(ObjPreparationService? objPreparation = null)
@@ -30,14 +36,29 @@ public sealed class PreparedAssetPackageBuilder
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(selectedObjPaths);
+        cancellationToken.ThrowIfCancellationRequested();
         string root = Path.GetFullPath(projectRoot);
         string output = Path.GetFullPath(outputRoot);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Project root not found: {root}");
         if (HasReparsePointInPath(root)) throw new InvalidOperationException("Project root cannot pass through a symbolic link or reparse point.");
         if (PathsOverlap(root, output)) throw new InvalidOperationException("Prepared output must be completely separate from the source project.");
 
-        string[] models = selectedObjPaths.Select(Path.GetFullPath)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var modelList = new List<string>();
+        var uniqueModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int selectedPathCount = 0;
+        foreach (string? selectedPath in selectedObjPaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++selectedPathCount > MaximumSelectedModels)
+                throw new InvalidDataException(
+                    $"Package selection exceeds the {MaximumSelectedModels:N0}-path limit.");
+            if (string.IsNullOrWhiteSpace(selectedPath))
+                throw new ArgumentException("Selected model paths cannot be empty.", nameof(selectedObjPaths));
+            string fullPath = Path.GetFullPath(selectedPath);
+            if (uniqueModels.Add(fullPath))
+                modelList.Add(fullPath);
+        }
+        string[] models = modelList.ToArray();
         if (models.Length == 0) throw new ArgumentException("Select at least one OBJ model.", nameof(selectedObjPaths));
         foreach (string model in models)
         {
@@ -62,6 +83,8 @@ public sealed class PreparedAssetPackageBuilder
         string mergedRoot = Path.Combine(temporaryRoot, "merged");
         Directory.CreateDirectory(mergedRoot);
         var warnings = new List<string>();
+        int omittedWarnings = 0;
+        long stagedBytes = 0;
         int triangles = 0, invalidFaces = 0, deduplicated = 0;
         var stagedByRelativePath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var stagedHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -76,27 +99,38 @@ public sealed class PreparedAssetPackageBuilder
                 ObjPreparationResult result = await _objPreparation.PrepareAsync(
                     models[i], root, modelStage, cancellationToken).ConfigureAwait(false);
                 if (!result.Success) throw new InvalidOperationException($"OBJ preparation failed for '{models[i]}': {result.Message}");
-                triangles += result.TrianglesWritten;
-                invalidFaces += result.InvalidFaces;
-                warnings.AddRange(result.Warnings.Select(w => $"{Path.GetRelativePath(root, models[i])}: {w}"));
+                triangles = checked(triangles + result.TrianglesWritten);
+                invalidFaces = checked(invalidFaces + result.InvalidFaces);
+                foreach (string warning in result.Warnings)
+                {
+                    string qualifiedWarning = $"{Path.GetRelativePath(root, models[i])}: {warning}";
+                    if (warnings.Count < MaximumWarnings - 1)
+                        warnings.Add(qualifiedWarning);
+                    else
+                        omittedWarnings++;
+                }
 
-                foreach (string stagedFile in Directory.EnumerateFiles(modelStage, "*", SearchOption.AllDirectories))
+                foreach (string stagedFile in EnumerateSafeFiles(modelStage, cancellationToken))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (HasReparsePointInPath(stagedFile)) throw new InvalidOperationException($"Staged file path cannot pass through a symbolic link or reparse point: {stagedFile}");
                     string relative = Path.GetRelativePath(modelStage, stagedFile).Replace('\\', '/');
                     string normalizedKey = relative.Replace('/', Path.DirectorySeparatorChar);
-                    string hash = HashFile(stagedFile);
+                    string stagedDestination = SafePath(mergedRoot, normalizedKey);
+                    Directory.CreateDirectory(Path.GetDirectoryName(stagedDestination)!);
+                    (string hash, long fileBytes) = CopyAndHashFile(
+                        stagedFile, stagedDestination, MaximumPackageBytes - stagedBytes, cancellationToken);
                     if (stagedHashes.TryGetValue(normalizedKey, out string? existingHash))
                     {
+                        try { File.Delete(stagedDestination); } catch { }
                         if (!string.Equals(existingHash, hash, StringComparison.OrdinalIgnoreCase))
                             throw new IOException($"Two selected models require different files at the same package path '{relative}'. Resolve the source layout conflict before packaging.");
                         deduplicated++;
                         continue;
                     }
-                    string stagedDestination = SafePath(mergedRoot, normalizedKey);
-                    Directory.CreateDirectory(Path.GetDirectoryName(stagedDestination)!);
-                    File.Copy(stagedFile, stagedDestination, false);
+                    if (stagedByRelativePath.Count >= MaximumPackageFiles)
+                        throw new InvalidDataException(
+                            $"Prepared package exceeds the {MaximumPackageFiles:N0}-file limit.");
+                    stagedBytes = checked(stagedBytes + fileBytes);
                     stagedByRelativePath.Add(normalizedKey, stagedDestination);
                     stagedHashes.Add(normalizedKey, hash);
                 }
@@ -120,7 +154,7 @@ public sealed class PreparedAssetPackageBuilder
                     string destination = SafePath(output, entry.Key);
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     EnsureNoReparsePointAncestors(output, destination);
-                    File.Copy(entry.Value, destination, false);
+                    CopyFile(entry.Value, destination, cancellationToken);
                     committed.Add(destination);
                 }
             }
@@ -133,6 +167,8 @@ public sealed class PreparedAssetPackageBuilder
                 throw;
             }
 
+            if (omittedWarnings > 0)
+                warnings.Add($"Additional warnings omitted: {omittedWarnings:N0} more warning(s) were generated.");
             return new PreparedAssetPackageResult(output, models.Length, committed.Count, deduplicated,
                 triangles, invalidFaces, warnings);
         }
@@ -143,10 +179,104 @@ public sealed class PreparedAssetPackageBuilder
         }
     }
 
-    private static string HashFile(string path)
+    private static (string Sha256, long BytesCopied) CopyAndHashFile(
+        string sourcePath,
+        string destinationPath,
+        long remainingPackageBytes,
+        CancellationToken cancellationToken)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        long originalLength = source.Length;
+        if (originalLength > remainingPackageBytes)
+            throw new InvalidDataException(
+                $"Prepared package exceeds the {MaximumPackageBytes / (1024 * 1024 * 1024)} GiB size limit.");
+        using var destination = new FileStream(
+            destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        long copied = 0;
+        try
+        {
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                copied = checked(copied + read);
+                if (copied > remainingPackageBytes)
+                    throw new InvalidDataException(
+                        $"Prepared package exceeds the {MaximumPackageBytes / (1024 * 1024 * 1024)} GiB size limit.");
+                destination.Write(buffer, 0, read);
+                hash.AppendData(buffer, 0, read);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (source.Length != originalLength || copied != originalLength)
+                throw new IOException($"Staged package file changed while being copied: {sourcePath}");
+            destination.Flush(flushToDisk: true);
+            return (Convert.ToHexString(hash.GetHashAndReset()), copied);
+        }
+        catch
+        {
+            destination.Dispose();
+            try { if (File.Exists(destinationPath)) File.Delete(destinationPath); } catch { }
+            throw;
+        }
+    }
+
+    private static void CopyFile(
+        string sourcePath,
+        string destinationPath,
+        CancellationToken cancellationToken)
+    {
+        using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var destination = new FileStream(
+            destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        byte[] buffer = new byte[128 * 1024];
+        try
+        {
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                destination.Write(buffer, 0, read);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            destination.Flush(flushToDisk: true);
+        }
+        catch
+        {
+            destination.Dispose();
+            try { if (File.Exists(destinationPath)) File.Delete(destinationPath); } catch { }
+            throw;
+        }
+    }
+
+    private static IEnumerable<string> EnumerateSafeFiles(
+        string root,
+        CancellationToken cancellationToken)
+    {
+        var pending = new Stack<string>();
+        pending.Push(root);
+        int visited = 0;
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++visited > MaximumPackageEntries)
+                    throw new InvalidDataException(
+                        $"Prepared model output exceeds the {MaximumPackageEntries:N0}-entry traversal limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidOperationException(
+                        $"Prepared model output contains a symbolic link or reparse point: {entry}");
+                if ((attributes & FileAttributes.Directory) != 0)
+                    pending.Push(entry);
+                else
+                    yield return entry;
+            }
+        }
     }
 
     private static string SafePath(string root, string relative)

@@ -1825,6 +1825,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         degeneratePolygonPrep.TrianglesWritten == 0 &&
         File.ReadAllText(degeneratePolygonPrep.Output).Contains("skipped unsafe polygon"));
 
+    bool cancelledPackageBuild = false;
+    using (var cancelledPackageToken = new CancellationTokenSource())
+    {
+        cancelledPackageToken.Cancel();
+        try
+        {
+            await new PreparedAssetPackageBuilder().BuildAsync(
+                [obj], project, Path.Combine(temp, "CancelledPackageBuild"),
+                cancelledPackageToken.Token);
+        }
+        catch (OperationCanceledException) { cancelledPackageBuild = true; }
+    }
+    Check("Prepared package builder honors cancellation before creating output",
+        cancelledPackageBuild && !Directory.Exists(Path.Combine(temp, "CancelledPackageBuild")));
+    bool excessivePackageSelectionRejected = false;
+    try
+    {
+        await new PreparedAssetPackageBuilder().BuildAsync(
+            Enumerable.Repeat(obj, 10_001), project, Path.Combine(temp, "ExcessivePackageSelection"));
+    }
+    catch (InvalidDataException) { excessivePackageSelectionRejected = true; }
+    Check("Prepared package builder bounds the number of selected model paths",
+        excessivePackageSelectionRejected && !Directory.Exists(Path.Combine(temp, "ExcessivePackageSelection")));
+
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
     PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
     Check("Prepared package builder triangulates selected OBJ", builtPackage.ModelsPrepared == 1 && builtPackage.TrianglesWritten == 2 && File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.obj")));
