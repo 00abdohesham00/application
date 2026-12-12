@@ -1864,7 +1864,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Compatibility analyzer inspects supported TGA dimensions and payload bounds",
         tgaReport.Assets.Any(a => a.Asset == "Textures/alpha-origin.tga" &&
             a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1 &&
-            a.EstimatedBc5MipChainBytes == 16));
+            a.EstimatedBc5MipChainBytes == 32));
     Check("Compatibility analyzer recognizes 16-bit true-color TGA metadata",
         tgaReport.Assets.Any(a => a.Asset == "Textures/sixteen-bit-1555.tga" &&
             a.StructuralStatus == "Dimensions inspected" && a.BitsPerPixel == 16));
