@@ -269,3 +269,10 @@ The following implementation work has been added after the last recorded Windows
 - Added a regression case confirming that an overlong OBJ line is rejected before geometry processing.
 - Regression source inventory: **268 Check(...) call sites** (source count only; not an executed pass count).
 - Windows .NET 10 CI for the preceding commit 294cc9c passed. The new mesh-repair bound and its regression are committed after that run and await their own CI verification.
+
+
+## OBJ source-read consistency — 12 December 2026
+
+- **A:** The OBJ preparation pipeline now keeps one read-shared stream open while enforcing its existing 256 MB, 5,000,000-line and 1,000,000-character-per-line bounds. This removes the separate FileInfo/read race and prevents a concurrent writer or replacement from changing the source during parsing.
+- Mesh repair uses the same bounded, cancellation-aware read pattern and rejects oversized lines before geometry processing.
+- Regression source inventory remains **268 Check(...) call sites**; the added mesh-repair guard has source coverage but the newest branch head still awaits CI.
