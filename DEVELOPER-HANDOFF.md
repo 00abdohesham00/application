@@ -4,9 +4,9 @@
 
 - Repository: `00abdohesham00/application`
 - Development branch: `codex/a-d-mesh-winding-validation`
-- Latest CI-verified code and workflow revision: `d30d46e9f39f0e9c932c7ad1aa55afd13bc5dc6f`
-- Latest successful Windows .NET 10 CI: [run #1209](https://github.com/00abdohesham00/application/actions/runs/49023213862)
-- Verified result: WPF application and regression runner both built successfully; **334 passed / 0 failed**.
+- Latest CI-verified code and workflow revision: `3921da71c14688f45543040681eadaf53f5e59c2`
+- Latest successful Windows .NET 10 CI: [run #1217](https://github.com/00abdohesham00/application/actions/runs/49023626799)
+- Verified result: WPF application and regression runner both built successfully; **334 passed / 0 failed; both Release builds had 0 warnings and 0 errors**.
 - Draft PR #1 remains open and unmerged. `main` is untouched.
 - CI branch-trigger cleanup means PR commits are tested through the PR event, avoiding the previous duplicate push/PR runs. Main pushes and manual dispatch remain supported.
 
