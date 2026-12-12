@@ -46,6 +46,7 @@ public sealed class MeshRepairOptimizationService
     private const long MaximumSourceBytes = 256L * 1024 * 1024;
     private const int MaximumSourceLines = 5_000_000;
     private const int MaximumSourceLineLength = 1_000_000;
+    private const int MaximumTopologyTriangles = 500_000;
 
     private sealed record FaceCorner(int V, string? Vt, string? Vn);
     private sealed class Triangle
@@ -225,6 +226,10 @@ public sealed class MeshRepairOptimizationService
         {
             triangles.RemoveAll(t => { var c=t.Corners; bool bad=c[0].V==c[1].V||c[1].V==c[2].V||c[2].V==c[0].V || Area2(positions[Canonical(c[0].V,remap)],positions[Canonical(c[1].V,remap)],positions[Canonical(c[2].V,remap)]) < 1e-20; if(bad)degenerateRemoved++; return bad; });
         }
+        if (triangles.Count > MaximumTopologyTriangles)
+            throw new InvalidDataException(
+                $"OBJ exceeds the {MaximumTopologyTriangles:N0}-triangle mesh repair topology limit.");
+
         (int boundaryEdges, int nonManifoldEdges, int duplicateFaces) = CountEdgeClasses(triangles);
         int windingConflicts = 0;
         int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, out windingConflicts) : 0;
