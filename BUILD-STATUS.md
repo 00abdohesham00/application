@@ -390,3 +390,13 @@ The following implementation work has been added after the last recorded Windows
 - **A/C/G:** OBJ preparation's MTL texture-map scan now uses a line-by-line reader with cancellation checks rather than `string.Split` allocation.
 - Regression source has new checks/fixtures, but **the latest changes have not been built or tested yet**. The last verified Windows .NET 10 run remains #1014 on the preceding revision: 289 passed / 0 failed; both builds succeeded.
 - Current documented estimates remain A 94%, B 91%, C 92%, D 94%, E 61%, F 38%, G 94%, H 88%; overall 85%. Reassess after the next verification and implementation pass.
+
+
+## OBJ preview concave-polygon fix — 12 December 2026
+
+- **A:** OBJ preview previously triangulated every face as a fan, unlike the safer preparation pipeline. Concave faces could therefore create triangles outside the source polygon and visibly fill the notch.
+- The preview now routes non-triangular faces through the shared conservative ear clipper; unsafe polygons are skipped with a source-line warning. Triangle faces retain the existing degenerate-triangle diagnostic path.
+- Added a concave L-shaped preview regression: expects four triangles and checks their centroids do not land in the concave notch.
+- Latest verified CI before this change: commit `c5069b0`, Windows .NET 10 WPF build and regression runner both succeeded. The preview change and its new regression are not yet verified.
+- Current implementation estimates remain A 94%, B 91%, C 92%, D 94%, E 61%, F 38%, G 94%, H 88%; overall 85%. These are feature-completion estimates, not test-pass percentages.
+- Current branch code/test commit: `b0f0b939ccab9f3a2bd5b372b857229e6da76862`. Documentation update follows separately.
