@@ -12,8 +12,8 @@ public static class Xbox360TextureUntiler
 
     /// <summary>
     /// Converts one independently stored 2D mip. widthBlocks and heightBlocks are
-    /// visible block dimensions; pitchBlocks is the storage pitch and must be a
-    /// multiple of 32. The source must include the complete 32-row-aligned tile
+    /// visible block dimensions; pitchBlocks follows the Xenos element-size-dependent
+    /// storage alignment. The source must include the complete aligned tile
     /// allocation. bytesPerBlock must be a power of two from 1 through 16.
     /// </summary>
     public static byte[] Untile2D(
