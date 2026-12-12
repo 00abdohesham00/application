@@ -51,8 +51,17 @@ public partial class CompatibilityDashboardWindow : Window
             $"Missing material textures: {_report.MissingMaterialTextures:N0}";
 
         MemorySummaryText.Text =
-            $"PPM estimated RGBA memory: {FormatBytes(_report.EstimatedPpmRgbaBytes)}   |   " +
-            $"Estimated with mipmaps: {FormatBytes(_report.EstimatedPpmRgbaWithMipmapsBytes)}";
+            $"PPM RGBA base: {FormatBytes(_report.EstimatedPpmRgbaBytes)}   |   " +
+            $"PPM RGBA mip chain: {FormatBytes(_report.EstimatedPpmRgbaWithMipmapsBytes)}" +
+            Environment.NewLine +
+            $"All inspected textures — alternative logical mip-chain estimates: " +
+            $"RGBA {FormatBytes(_report.EstimatedTextureMipChainBytes)}   |   " +
+            $"BC1 {FormatBytes(_report.EstimatedTextureBc1MipChainBytes)}   |   " +
+            $"BC2 {FormatBytes(_report.EstimatedTextureBc2MipChainBytes)}   |   " +
+            $"BC3 {FormatBytes(_report.EstimatedTextureBc3MipChainBytes)}   |   " +
+            $"BC5 {FormatBytes(_report.EstimatedTextureBc5MipChainBytes)}" +
+            Environment.NewLine +
+            "Compressed-format figures are alternatives, not simultaneous allocations or confirmed console-compatible layouts.";
 
         IssueCountText.Text = $"{_report.Issues.Count:N0} finding(s)";
         IssueGrid.ItemsSource = _report.Issues
@@ -182,8 +191,14 @@ th{background:#29364a}
 
         html.AppendLine("<section class=\"card\"><h2>Estimated Texture Memory</h2>");
         html.AppendLine($"<p>RGBA base-level estimate: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedPpmRgbaBytes))}</p>");
-        html.AppendLine($"<p>RGBA estimate with mipmaps: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedPpmRgbaWithMipmapsBytes))}</p>");
-        html.AppendLine("<p class=\"muted\">Estimates only; actual memory depends on destination formats, alignment, compression and runtime allocation.</p>");
+        html.AppendLine($"<p>PPM RGBA estimate with mipmaps: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedPpmRgbaWithMipmapsBytes))}</p>");
+        html.AppendLine($"<p>All inspected textures — alternative logical mip-chain estimates:</p>");
+        html.AppendLine($"<ul><li>RGBA: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureMipChainBytes))}</li>");
+        html.AppendLine($"<li>BC1: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc1MipChainBytes))}</li>");
+        html.AppendLine($"<li>BC2: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc2MipChainBytes))}</li>");
+        html.AppendLine($"<li>BC3: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc3MipChainBytes))}</li>");
+        html.AppendLine($"<li>BC5: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc5MipChainBytes))}</li></ul>");
+        html.AppendLine("<p class=\"muted\">Compressed-format figures are alternatives, not simultaneous allocations or confirmed console-compatible layouts. Actual memory depends on destination formats, Xenos layout, alignment, mip policy and runtime allocation.</p>");
         html.AppendLine("</section>");
 
         html.AppendLine("<section class=\"card\"><h2>Issues and Recommendations</h2>");

@@ -543,3 +543,9 @@ The following implementation work has been added after the last recorded Windows
 - **D/H:** Updated compatibility-analysis findings to accurately describe the current DX10 BC1-BC5 pixel decoder, including BC4 grayscale previews, instead of the older legacy-only description.
 - The typed planner still reports estimates, not actual Xbox 360 memory availability, Xenos surface layout or runtime residency.
 - Latest typed-combination CI verification pending.
+
+## Compatibility dashboard texture-memory breakdown — 12 December 2026
+
+- **H:** Dashboard and HTML export now show aggregate logical mip-chain alternatives for RGBA, BC1, BC2, BC3 and BC5 across inspected textures, alongside the existing PPM-specific figures.
+- The display explicitly labels compressed estimates as alternatives, not simultaneous allocations or verified Xbox 360 layouts.
+- CI verification pending.
