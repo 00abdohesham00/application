@@ -1,5 +1,11 @@
 # Build and test status — 12 December 2026
 
+## Latest scanner hardening
+
+- Directory inventory now stops at explicit limits of 250,000 discovered directories and 1,000,000 collected files; truncation is surfaced as a scan warning instead of risking unbounded inventory growth.
+- Visited-directory identity now follows Windows versus Unix filesystem case behavior. Regression source covers case-distinct paths on Unix and cancellation before traversal.
+- These newest scanner changes are committed but await their own Windows CI run. Static regression source contains 267 `Check(...)` call sites; this is not an executed pass count.
+
 ## Latest repository CI
 
 - Windows .NET 10 build and regression workflow run `48977469549` passed for commit `dede4740ae0b8dbdff857f3e1ac332489cd7ed73` (before the newest MTL hardening change).
