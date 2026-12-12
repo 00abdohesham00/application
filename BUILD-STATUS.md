@@ -1,5 +1,10 @@
 # Build and test status — 12 December 2026
 
+## Latest output/export hardening
+
+- JSON and HTML report exports now refuse symbolic-link/reparse-point paths, use exclusive temporary-file creation and flush content to disk before atomic publication. Existing regular report files may still be replaced as intended.
+- This exporter hardening is included in the latest branch but awaits Windows CI verification.
+
 ## Latest scanner hardening
 
 - Directory inventory now stops at explicit limits of 250,000 discovered directories and 1,000,000 collected files; truncation is surfaced as a scan warning instead of risking unbounded inventory growth.
