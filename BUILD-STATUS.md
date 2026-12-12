@@ -549,3 +549,11 @@ The following implementation work has been added after the last recorded Windows
 - **H:** Dashboard and HTML export now show aggregate logical mip-chain alternatives for RGBA, BC1, BC2, BC3 and BC5 across inspected textures, alongside the existing PPM-specific figures.
 - The display explicitly labels compressed estimates as alternatives, not simultaneous allocations or verified Xbox 360 layouts.
 - CI verification pending.
+
+## BC4 resource-memory planning — 12 December 2026
+
+- **B/E:** Added BC4 (single-channel 8-byte 4×4 blocks) to 2D and 3D resource estimates.
+- **D/H:** Compatibility reports and dashboard/HTML export now include aggregate BC4 mip-chain estimates alongside RGBA and BC1/2/3/5.
+- **G:** Added odd-dimension 2D and 3D BC4 block-rounding regressions.
+- BC4 memory figures are logical payload comparisons; they do not imply a particular Xbox 360 GPU format or hardware allocation.
+- CI verification pending.

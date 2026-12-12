@@ -19,6 +19,7 @@ public static class Xbox360ResourcePlanner
         Bc1,
         Bc2,
         Bc3,
+        Bc4,
         Bc5
     }
 
@@ -187,6 +188,7 @@ public static class Xbox360ResourcePlanner
             TextureFormat.Bc1 => (4, 4, 8, 0),
             TextureFormat.Bc2 => (4, 4, 16, 0),
             TextureFormat.Bc3 => (4, 4, 16, 0),
+            TextureFormat.Bc4 => (4, 4, 8, 0),
             TextureFormat.Bc5 => (4, 4, 16, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(format))
         };
@@ -259,6 +261,7 @@ public static class Xbox360ResourcePlanner
             TextureFormat.Bc1 => (4, 4, 8, 0),
             TextureFormat.Bc2 => (4, 4, 16, 0),
             TextureFormat.Bc3 => (4, 4, 16, 0),
+            TextureFormat.Bc4 => (4, 4, 8, 0),
             TextureFormat.Bc5 => (4, 4, 16, 0),
             _ => throw new ArgumentOutOfRangeException(nameof(format))
         };

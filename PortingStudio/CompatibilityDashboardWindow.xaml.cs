@@ -59,6 +59,7 @@ public partial class CompatibilityDashboardWindow : Window
             $"BC1 {FormatBytes(_report.EstimatedTextureBc1MipChainBytes)}   |   " +
             $"BC2 {FormatBytes(_report.EstimatedTextureBc2MipChainBytes)}   |   " +
             $"BC3 {FormatBytes(_report.EstimatedTextureBc3MipChainBytes)}   |   " +
+            $"BC4 {FormatBytes(_report.EstimatedTextureBc4MipChainBytes)}   |   " +
             $"BC5 {FormatBytes(_report.EstimatedTextureBc5MipChainBytes)}" +
             Environment.NewLine +
             "Compressed-format figures are alternatives, not simultaneous allocations or confirmed console-compatible layouts.";
@@ -197,6 +198,7 @@ th{background:#29364a}
         html.AppendLine($"<li>BC1: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc1MipChainBytes))}</li>");
         html.AppendLine($"<li>BC2: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc2MipChainBytes))}</li>");
         html.AppendLine($"<li>BC3: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc3MipChainBytes))}</li>");
+        html.AppendLine($"<li>BC4: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc4MipChainBytes))}</li>");
         html.AppendLine($"<li>BC5: {WebUtility.HtmlEncode(FormatBytes(_report.EstimatedTextureBc5MipChainBytes))}</li></ul>");
         html.AppendLine("<p class=\"muted\">Compressed-format figures are alternatives, not simultaneous allocations or confirmed console-compatible layouts. Actual memory depends on destination formats, Xenos layout, alignment, mip policy and runtime allocation.</p>");
         html.AppendLine("</section>");

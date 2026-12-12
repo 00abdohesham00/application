@@ -40,6 +40,8 @@ public sealed class AssetValidationResult
     public long? EstimatedBc2MipChainBytes { get; init; }
     /// <summary>Alternative logical payload estimate using BC3 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
     public long? EstimatedBc3MipChainBytes { get; init; }
+    /// <summary>Alternative logical payload estimate using BC4 single-channel blocks; not a claim of Xbox 360 GPU compatibility.</summary>
+    public long? EstimatedBc4MipChainBytes { get; init; }
     /// <summary>Alternative logical payload estimate using BC5 blocks; not a claim of Xbox 360 GPU compatibility.</summary>
     public long? EstimatedBc5MipChainBytes { get; init; }
     public List<string> Notes { get; init; } = [];
@@ -84,6 +86,8 @@ public sealed class CompatibilityReport
     public long EstimatedTextureBc2MipChainBytes { get; set; }
     /// <summary>Aggregate logical BC3 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
     public long EstimatedTextureBc3MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC4 single-channel mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc4MipChainBytes { get; set; }
     /// <summary>Aggregate logical BC5 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
     public long EstimatedTextureBc5MipChainBytes { get; set; }
     public int MaterialLibraryCount { get; set; }
