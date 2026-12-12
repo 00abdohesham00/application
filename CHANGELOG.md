@@ -5,6 +5,7 @@
 - OBJ preview loading now ear-clips supported concave faces through the shared conservative triangulator; unsafe polygons are skipped with a line-specific warning rather than rendered as a misleading fan.
 - ELF section-name string tables are checked for the required leading NUL and in-table NUL termination of referenced names. A malformed unterminated-name fixture was added.
 - Compatibility analysis now forwards cancellation into OBJ inspection, mesh-quality analysis and topology analysis, allowing large per-model passes to stop promptly.
+- Compatibility asset details and project summaries now include BC2/DXT3 estimates alongside BC1, BC3 and BC5, with aggregate logical mip-chain totals exposed in the report model and workspace.
 - The integrated dependency-closed package workflow now supports cancellation during model preparation, staging/commit, manifest creation, manifest verification and final read-only output revalidation. A failed or cancelled output commit rolls back files written by that phase and removes newly created empty output directories where safe. Cancellation during final revalidation preserves the completed package and manifest while reporting incomplete revalidation.
 - Windows .NET 10 CI for the code revision before this documentation update: both WPF and regression projects built with 0 warnings/errors; 294 regression checks passed, 0 failed.
 
