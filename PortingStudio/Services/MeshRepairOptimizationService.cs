@@ -327,8 +327,13 @@ public sealed class MeshRepairOptimizationService
 
         foreach (Triangle triangle in triangles)
         {
-            int[] vertices = triangle.Corners.Select(corner => corner.V).Order().ToArray();
-            if (!faceUse.Add((vertices[0], vertices[1], vertices[2])))
+            int first = triangle.Corners[0].V;
+            int second = triangle.Corners[1].V;
+            int third = triangle.Corners[2].V;
+            if (first > second) (first, second) = (second, first);
+            if (second > third) (second, third) = (third, second);
+            if (first > second) (first, second) = (second, first);
+            if (!faceUse.Add((first, second, third)))
                 duplicateFaces++;
 
             for (int i = 0; i < 3; i++)
