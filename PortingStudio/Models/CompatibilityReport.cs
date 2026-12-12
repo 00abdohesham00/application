@@ -78,6 +78,14 @@ public sealed class CompatibilityReport
     public long EstimatedPpmRgbaWithMipmapsBytes { get; set; }
     public long EstimatedTextureRgbaBytes { get; set; }
     public long EstimatedTextureMipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC1 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc1MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC2/DXT3 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc2MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC3 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc3MipChainBytes { get; set; }
+    /// <summary>Aggregate logical BC5 mip-chain estimate across inspected textures; not a target-runtime allocation.</summary>
+    public long EstimatedTextureBc5MipChainBytes { get; set; }
     public int MaterialLibraryCount { get; set; }
     public int MissingMaterialLibraries { get; set; }
     public int MissingMaterialTextures { get; set; }
