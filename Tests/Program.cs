@@ -2261,6 +2261,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         catch (InvalidOperationException) { caseSensitiveBoundaryEnforced = true; }
         Check("Prepared package builder respects case-sensitive source-root boundaries",
             caseSensitiveBoundaryEnforced && !Directory.Exists(caseVariantOutput));
+
+        string upperCaseModel = Path.Combine(project, "Models", "case-distinct.obj");
+        string lowerCaseModel = Path.Combine(project, "models", "case-distinct.obj");
+        Directory.CreateDirectory(Path.GetDirectoryName(lowerCaseModel)!);
+        File.WriteAllText(upperCaseModel, "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3\\n");
+        File.WriteAllText(lowerCaseModel, "v 0 0 0\\nv 2 0 0\\nv 0 2 0\\nf 1 2 3\\n");
+        string caseDistinctOutput = Path.Combine(temp, "CaseDistinctPackagePaths");
+        PreparedAssetPackageResult caseDistinctPackage =
+            await new PreparedAssetPackageBuilder().BuildAsync(
+                [upperCaseModel, lowerCaseModel], project, caseDistinctOutput);
+        Check("Prepared package preserves case-distinct source paths on case-sensitive filesystems",
+            caseDistinctPackage.ModelsPrepared == 2 &&
+            File.Exists(Path.Combine(caseDistinctOutput, "Models", "case-distinct.obj")) &&
+            File.Exists(Path.Combine(caseDistinctOutput, "models", "case-distinct.obj")));
     }
     string secondObj = Path.Combine(project, "Models", "second.obj");
     File.WriteAllText(secondObj, "mtllib tiny.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
