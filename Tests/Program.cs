@@ -557,6 +557,7 @@ try
     dx10Bc4Fixture.AsSpan(0, 156).CopyTo(dx10Bc4TwoMipFixture);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4TwoMipFixture.AsSpan(8, 4), 0x21007);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4TwoMipFixture.AsSpan(28, 4), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc4TwoMipFixture.AsSpan(108, 4), 0x401008);
     File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc4-two-mips.dds"), dx10Bc4TwoMipFixture);
 
     byte[] dx10Bc4SignedFixture = (byte[])dx10Bc4Fixture.Clone();

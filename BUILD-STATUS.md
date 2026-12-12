@@ -568,7 +568,7 @@ The following implementation work has been added after the last recorded Windows
 
 - **D/E:** Corrected the BC4 per-asset estimate to use the mip count declared by each DDS, matching BC1/BC2/BC3/BC5 instead of silently estimating a full chain when the source declares fewer levels.
 - **G:** Added a two-level BC4 DX10 fixture and regression coverage to verify the source mip count is honored; the existing one-level BC4 expectation remains 8 logical bytes.
-- CI run #1254 exposed the mismatch (382 passed / 1 failed); fix and regression verification pending.
+- CI run #1254 exposed the initial mip-count mismatch (382 passed / 1 failed). Run #1255 showed the two-mip fixture also needed the DDS COMPLEX/MIPMAP capability bits (383 passed / 1 failed); fixture metadata corrected, verification pending.
 
 ## Engine-window BC4 scenario completion — 12 December 2026
 
