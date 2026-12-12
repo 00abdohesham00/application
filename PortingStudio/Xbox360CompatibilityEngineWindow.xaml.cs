@@ -443,21 +443,44 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         }
     }
 
-    private void CreatePackageManifest_Click(object sender, RoutedEventArgs e)
+    private async void CreatePackageManifest_Click(object sender, RoutedEventArgs e)
     {
         string? folder = ChooseOutputFolder("Select the prepared asset package folder");
         if (folder == null) return;
         if (ProfileCombo.SelectedItem is not CompatibilityProfile profile) return;
+
+        SetBusy(true, "Creating and verifying the prepared-package manifest...");
         try
         {
             string manifestPath = Path.Combine(folder, "portingstudio-package-manifest.json");
-            var manifestService = new PreparedPackageManifestService();
-            PreparedPackageManifest manifest = manifestService.Create(folder, manifestPath, _scan.RootPath, profile.Name);
-            PreparedPackageVerificationResult verification = manifestService.Verify(folder, manifestPath);
-            OperationStatusText.Text = $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). This is an inventory/checksum manifest, not an Xbox 360 executable." + (verification.Issues.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues) : string.Empty);
-            MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + manifestPath, "Package manifest created", MessageBoxButton.OK, MessageBoxImage.Information);
+            var result = await Task.Run(() =>
+            {
+                var manifestService = new PreparedPackageManifestService();
+                PreparedPackageManifest manifest = manifestService.Create(
+                    folder, manifestPath, _scan.RootPath, profile.Name);
+                PreparedPackageVerificationResult verification =
+                    manifestService.Verify(folder, manifestPath);
+                return (Manifest: manifest, Verification: verification);
+            });
+
+            PreparedPackageManifest manifest = result.Manifest;
+            PreparedPackageVerificationResult verification = result.Verification;
+            OperationStatusText.Text =
+                $"Prepared package manifest created: {manifest.FileCount} files, {FormatBytes(manifest.TotalBytes)}. Integrity verification: {(verification.IsValid ? "PASS" : "FAIL")} ({verification.VerifiedFiles} verified, {verification.Issues.Count} issue(s)). This is an inventory/checksum manifest, not an Xbox 360 executable." +
+                (verification.Issues.Count > 0
+                    ? Environment.NewLine + string.Join(Environment.NewLine, verification.Issues)
+                    : string.Empty);
+            MessageBox.Show(this, OperationStatusText.Text + Environment.NewLine + manifestPath,
+                "Package manifest created", MessageBoxButton.OK, MessageBoxImage.Information);
         }
-        catch (Exception ex) { ShowError("Package manifest creation failed", ex); }
+        catch (Exception ex)
+        {
+            ShowError("Package manifest creation failed", ex);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
     }
 
     private void ConvertMaterial_Click(object sender, RoutedEventArgs e)
@@ -673,6 +696,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         ConvertTexturesButton.IsEnabled = !busy;
         PrepareObjButton.IsEnabled = !busy;
         BuildPackageButton.IsEnabled = !busy;
+        CreateManifestButton.IsEnabled = !busy;
 
         ProfileCombo.IsEnabled = !busy;
         IssueFilterCombo.IsEnabled = !busy;
