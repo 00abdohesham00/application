@@ -3982,6 +3982,47 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             ddsCancellationObserved);
     }
 
+    string xenosExportDirectory = Path.Combine(temp, "XenosTextureExport");
+    Directory.CreateDirectory(xenosExportDirectory);
+    string xenosExportPath = Path.Combine(xenosExportDirectory, "untiled-bc1.dds");
+    Xbox360TextureExportService.Export2DToDds(
+        xenosExportPath, 4, 4, Xbox360DdsFormat.Bc1,
+        new Xbox360TextureMip2D[]
+        {
+            new(new byte[8], 1, 1, 32, 8),
+            new(new byte[8], 1, 1, 32, 8)
+        });
+    var xenosExportPreview = await converter.ConvertBatchAsync(
+        [xenosExportPath], Path.Combine(temp, "XenosExportPreview"), temp, "PNG");
+    Check("Xenos 2D untile-to-DDS export produces a DDS that the raster decoder can read",
+        xenosExportPreview.Count == 1 && xenosExportPreview[0].Success &&
+        xenosExportPreview[0].Width == 4 && xenosExportPreview[0].Height == 4 &&
+        File.Exists(xenosExportPath));
+
+    bool xenosExportRejectsWrongBlockDimensions = false;
+    string rejectedXenosExportPath = Path.Combine(xenosExportDirectory, "wrong-dimensions.dds");
+    try
+    {
+        Xbox360TextureExportService.Export2DToDds(
+            rejectedXenosExportPath, 8, 4, Xbox360DdsFormat.Bc1,
+            new Xbox360TextureMip2D[] { new(new byte[8], 1, 1, 32, 8) });
+    }
+    catch (InvalidDataException) { xenosExportRejectsWrongBlockDimensions = true; }
+    Check("Xenos 2D export rejects mip metadata that disagrees with pixel dimensions",
+        xenosExportRejectsWrongBlockDimensions && !File.Exists(rejectedXenosExportPath));
+
+    bool xenosExportRejectsWrongBlockSize = false;
+    try
+    {
+        Xbox360TextureExportService.Export2DToDds(
+            Path.Combine(xenosExportDirectory, "wrong-block-size.dds"),
+            4, 4, Xbox360DdsFormat.Bc1,
+            new Xbox360TextureMip2D[] { new(new byte[16], 1, 1, 32, 16) });
+    }
+    catch (InvalidDataException) { xenosExportRejectsWrongBlockSize = true; }
+    Check("Xenos 2D export rejects block sizes inconsistent with the selected DDS format",
+        xenosExportRejectsWrongBlockSize);
+
     string semanticReportRoot = Path.Combine(temp, "SemanticReportFixture");
     Directory.CreateDirectory(semanticReportRoot);
     var semanticReportResult = new PreparedPackageSemanticValidationResult(
