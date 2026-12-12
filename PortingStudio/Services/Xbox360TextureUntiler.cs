@@ -186,6 +186,7 @@ public static class Xbox360TextureUntiler
     public const int MaximumDimensionBlocks = 16384;
     public const int MaximumVolumeDimensionBlocks = 2048;
     public const long MaximumOutputBytes = 256L * 1024 * 1024;
+    public const long MaximumAddressedBlocks = 32L * 1024 * 1024;
 
     /// <summary>
     /// Converts one independently stored 2D mip. widthBlocks and heightBlocks are
@@ -326,6 +327,14 @@ public static class Xbox360TextureUntiler
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidateDimensions(widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock);
+        long outputBytes = checked((long)widthBlocks * heightBlocks * bytesPerBlock);
+        if (outputBytes > MaximumOutputBytes)
+            throw new InvalidDataException(
+                $"The requested 2D mip exceeds the supported output limit of {MaximumOutputBytes:N0} bytes.");
+        long addressedBlocks = checked((long)widthBlocks * heightBlocks);
+        if (addressedBlocks > MaximumAddressedBlocks)
+            throw new InvalidDataException(
+                $"The requested 2D mip exceeds the {MaximumAddressedBlocks:N0}-block address-validation work limit.");
         long required = 0;
         for (int y = 0; y < heightBlocks; y++)
         {
@@ -357,6 +366,14 @@ public static class Xbox360TextureUntiler
         cancellationToken.ThrowIfCancellationRequested();
         ValidateVolumeDimensions(widthBlocks, heightBlocks, depthBlocks,
             pitchBlocks, storageHeightBlocks, bytesPerBlock);
+        long outputBytes = checked((long)widthBlocks * heightBlocks * depthBlocks * bytesPerBlock);
+        if (outputBytes > MaximumOutputBytes)
+            throw new InvalidDataException(
+                $"The requested 3D mip exceeds the supported output limit of {MaximumOutputBytes:N0} bytes.");
+        long addressedBlocks = checked((long)widthBlocks * heightBlocks * depthBlocks);
+        if (addressedBlocks > MaximumAddressedBlocks)
+            throw new InvalidDataException(
+                $"The requested 3D mip exceeds the {MaximumAddressedBlocks:N0}-block address-validation work limit.");
         long required = 0;
         for (int z = 0; z < depthBlocks; z++)
         {
