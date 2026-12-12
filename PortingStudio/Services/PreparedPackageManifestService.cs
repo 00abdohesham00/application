@@ -30,9 +30,12 @@ public sealed class PreparedPackageManifestService
             var info = new FileInfo(file);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"Reparse-point file is not accepted: {file}");
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+            long sizeBytes = stream.Length;
             string hash = Convert.ToHexString(SHA256.HashData(stream));
-            totalBytes = checked(totalBytes + info.Length);
-            files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),info.Length,hash,info.Extension.ToLowerInvariant()));
+            if (stream.Length != sizeBytes)
+                throw new IOException($"Package file changed while its manifest hash was being calculated: {file}");
+            totalBytes = checked(totalBytes + sizeBytes);
+            files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),sizeBytes,hash,info.Extension.ToLowerInvariant()));
         }
         var manifest = new PreparedPackageManifest(
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
@@ -101,19 +104,19 @@ public sealed class PreparedPackageManifestService
             if (item is null || item.RelativePath is null || item.Sha256 is null)
                 throw new InvalidDataException("Manifest contains a null file entry or required field.");
             string relative = item.RelativePath.Replace('/', Path.DirectorySeparatorChar);
-            if (string.IsNullOrWhiteSpace(item.RelativePath) || Path.IsPathRooted(item.RelativePath) ||
-                item.RelativePath.Contains('\\') || item.RelativePath.Contains(':') ||
-                item.RelativePath.Contains('\0') ||
-                item.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
-                throw new InvalidDataException($"Manifest contains an unsafe relative path: '{item.RelativePath}'.");
+            if (!IsSafePackageRelativePath(item.RelativePath))
+                throw new InvalidDataException($"Manifest contains an unsafe or non-portable relative path: '{item.RelativePath}'.");
             string full = Path.GetFullPath(Path.Combine(root, relative));
             if (!IsWithin(root, full)) throw new InvalidDataException($"Manifest path escapes package root: '{item.RelativePath}'.");
             if (string.Equals(item.RelativePath, Path.GetRelativePath(root, manifest).Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Manifest cannot list itself as a package payload file.");
             if (!expected.TryAdd(item.RelativePath, item))
                 throw new InvalidDataException($"Manifest contains duplicate paths: '{item.RelativePath}'.");
-            if (item.SizeBytes < 0 || item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit))
-                throw new InvalidDataException($"Manifest metadata is invalid for '{item.RelativePath}'.");
+            string expectedExtension = Path.GetExtension(item.RelativePath).ToLowerInvariant();
+            if (item.SizeBytes < 0 || item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit) ||
+                item.Extension is null ||
+                !string.Equals(item.Extension, expectedExtension, StringComparison.Ordinal))
+                throw new InvalidDataException($"Manifest metadata is invalid or inconsistent for '{item.RelativePath}'.");
         }
 
         int verified = 0, missing = 0, modified = 0, unexpected = 0;
@@ -123,10 +126,12 @@ public sealed class PreparedPackageManifestService
             if (!File.Exists(full)) { missing++; issues.Add($"Missing file: {pair.Key}"); continue; }
             if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidOperationException($"Package contains a reparse-point file: {pair.Key}");
-            var info = new FileInfo(full);
-            if (info.Length != pair.Value.SizeBytes) { modified++; issues.Add($"Size mismatch: {pair.Key}"); continue; }
             using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read);
+            long actualSize = stream.Length;
+            if (actualSize != pair.Value.SizeBytes) { modified++; issues.Add($"Size mismatch: {pair.Key}"); continue; }
             string hash = Convert.ToHexString(SHA256.HashData(stream));
+            if (stream.Length != actualSize)
+                throw new IOException($"Package file changed while it was being verified: {pair.Key}");
             if (!string.Equals(hash, pair.Value.Sha256, StringComparison.OrdinalIgnoreCase))
             { modified++; issues.Add($"SHA-256 mismatch: {pair.Key}"); }
             else verified++;
@@ -151,6 +156,36 @@ public sealed class PreparedPackageManifestService
         if (manifestTotal != data.TotalBytes) issues.Add("Manifest total byte count does not match its file entries.");
         bool valid = issues.Count == 0 && verified == data.FileCount;
         return new PreparedPackageVerificationResult(valid, verified, missing, unexpected, modified, issues);
+    }
+
+    private static bool IsSafePackageRelativePath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || Path.IsPathRooted(path) ||
+            path.StartsWith("/", StringComparison.Ordinal) ||
+            path.Contains('\\') || path.Contains(':') || path.Contains('\\0'))
+            return false;
+
+        foreach (string segment in path.Split('/'))
+        {
+            if (segment.Length == 0 || segment is "." or ".." ||
+                segment.EndsWith(' ') || segment.EndsWith('.') ||
+                segment.Any(character =>
+                    character < 32 || character is '<' or '>' or '"' or '|' or '?' or '*'))
+                return false;
+
+            string deviceName = segment.Split('.')[0];
+            if (deviceName.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+                deviceName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+                deviceName.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+                deviceName.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+                (deviceName.Length == 4 &&
+                 (deviceName.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+                  deviceName.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+                 deviceName[3] is >= '1' and <= '9'))
+                return false;
+        }
+
+        return true;
     }
 
     private static bool PathsOverlap(string a, string b)
