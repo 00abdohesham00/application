@@ -89,6 +89,7 @@ public sealed class PreparedAssetPackageBuilder
         var stagedByRelativePath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var stagedHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var committed = new List<string>();
+        var createdOutputDirectories = new List<string>();
 
         try
         {
@@ -152,7 +153,8 @@ public sealed class PreparedAssetPackageBuilder
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     string destination = SafePath(output, entry.Key);
-                    Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    CreateDirectoriesTracked(
+                        output, Path.GetDirectoryName(destination)!, createdOutputDirectories);
                     EnsureNoReparsePointAncestors(output, destination);
                     CopyFile(entry.Value, destination, cancellationToken);
                     committed.Add(destination);
@@ -163,6 +165,16 @@ public sealed class PreparedAssetPackageBuilder
                 foreach (string file in committed.AsEnumerable().Reverse())
                 {
                     try { if (File.Exists(file)) File.Delete(file); } catch { /* preserve original failure */ }
+                }
+                foreach (string directory in createdOutputDirectories.AsEnumerable().Reverse())
+                {
+                    try
+                    {
+                        if (Directory.Exists(directory) &&
+                            !Directory.EnumerateFileSystemEntries(directory).Any())
+                            Directory.Delete(directory);
+                    }
+                    catch { /* preserve original failure; never delete non-empty directories */ }
                 }
                 throw;
             }
@@ -352,6 +364,42 @@ public sealed class PreparedAssetPackageBuilder
     {
         try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
         catch { return true; }
+    }
+
+    private static void CreateDirectoriesTracked(
+        string root,
+        string directory,
+        List<string> createdDirectories)
+    {
+        string fullRoot = Path.GetFullPath(root);
+        string fullDirectory = Path.GetFullPath(directory);
+        if (!IsWithin(fullRoot, fullDirectory))
+            throw new InvalidOperationException("Output directory escapes the package root.");
+
+        var missing = new Stack<string>();
+        string current = fullDirectory;
+        while (!Directory.Exists(current))
+        {
+            if (File.Exists(current))
+                throw new IOException($"A file blocks package directory creation: {current}");
+            if (!IsWithin(fullRoot, current))
+                throw new InvalidOperationException("Output directory escapes the package root.");
+            missing.Push(current);
+            if (string.Equals(current, fullRoot, StringComparison.OrdinalIgnoreCase))
+                throw new DirectoryNotFoundException($"Package output root is missing: {fullRoot}");
+            current = Path.GetDirectoryName(current)
+                ?? throw new DirectoryNotFoundException($"Package output parent is missing: {fullDirectory}");
+        }
+
+        while (missing.Count > 0)
+        {
+            string next = missing.Pop();
+            Directory.CreateDirectory(next);
+            createdDirectories.Add(next);
+            if (IsReparsePoint(next))
+                throw new InvalidOperationException(
+                    $"Output path changed to a symbolic link or reparse point during creation: {next}");
+        }
     }
 
     private static void EnsureNoReparsePointAncestors(string root, string destination)
