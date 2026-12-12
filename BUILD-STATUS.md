@@ -26,6 +26,14 @@
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
+## Xbox 360 independent mip-set preparation — implementation added, CI pending
+
+- Added `Xbox360TextureMip2D` descriptors and `Untile2DMips` to process a caller-supplied sequence of independently stored 2D mip payloads.
+- Each level carries its own visible block dimensions, aligned pitch, block size and explicit endian mode. The caller must provide exact source slices from verified metadata.
+- Enforces a 32-level descriptor cap, the existing per-level output cap, a configurable aggregate output budget (512 MiB default), checked size arithmetic, endian compatibility and cancellation. The aggregate budget is checked before output allocation.
+- Added four regression checks for multi-level output, per-level dimensions, aggregate budget rejection, empty input and pre-cancelled operation.
+- Boundary: this deliberately does not infer packed mip-tail offsets, array/cubemap strides, or proprietary container metadata. It is a safe orchestration layer for independently extracted mip payloads, not a complete Xbox 360 texture-container importer.
+
 ## Latest verified work — prepared-package semantic validation
 
 - **F:** Added `PreparedPackageSemanticValidator` to check OBJ `mtllib` and `usemtl` declarations, referenced MTL material names and MTL texture-map files.

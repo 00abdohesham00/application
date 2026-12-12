@@ -2798,6 +2798,37 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Xbox360TextureUntiler.Untile2D(
             syntheticBc3Tiled, 32, 32, 32, 16).SequenceEqual(expectedBc3Linear));
 
+    byte[] mipLevel0 = (byte[])syntheticBc1Tiled.Clone();
+    byte[] mipLevel1 = (byte[])syntheticBc1Tiled.Clone();
+    var independentMipSet = new[]
+    {
+        new Xbox360TextureMip2D(mipLevel0, 32, 32, 32, 8),
+        new Xbox360TextureMip2D(mipLevel1, 16, 16, 32, 8)
+    };
+    IReadOnlyList<byte[]> untiledMipSet = Xbox360TextureUntiler.Untile2DMips(independentMipSet);
+    Check("Xenos independently stored mip set untile preserves each level's visible dimensions",
+        untiledMipSet.Count == 2 &&
+        untiledMipSet[0].Length == 32 * 32 * 8 &&
+        untiledMipSet[1].Length == 16 * 16 * 8 &&
+        untiledMipSet[0].SequenceEqual(Xbox360TextureUntiler.Untile2D(mipLevel0, 32, 32, 32, 8)) &&
+        untiledMipSet[1].SequenceEqual(Xbox360TextureUntiler.Untile2D(mipLevel1, 16, 16, 32, 8)));
+    bool mipSetBudgetRejected = false;
+    try { Xbox360TextureUntiler.Untile2DMips(independentMipSet, maximumTotalOutputBytes: 100); }
+    catch (InvalidDataException) { mipSetBudgetRejected = true; }
+    Check("Xenos mip set enforces aggregate output budget before allocation", mipSetBudgetRejected);
+    bool emptyMipSetRejected = false;
+    try { Xbox360TextureUntiler.Untile2DMips(Array.Empty<Xbox360TextureMip2D>()); }
+    catch (ArgumentOutOfRangeException) { emptyMipSetRejected = true; }
+    Check("Xenos mip set rejects an empty descriptor list", emptyMipSetRejected);
+    using (var cancelledMipSet = new CancellationTokenSource())
+    {
+        cancelledMipSet.Cancel();
+        bool cancellationObserved = false;
+        try { Xbox360TextureUntiler.Untile2DMips(independentMipSet, cancellationToken: cancelledMipSet.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos mip set honors cancellation before processing", cancellationObserved);
+    }
+
     const int xenos3DWidthBlocks = 32;
     const int xenos3DHeightBlocks = 16;
     const int xenos3DDepthBlocks = 4;
