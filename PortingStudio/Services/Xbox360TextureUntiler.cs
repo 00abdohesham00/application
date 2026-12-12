@@ -12,9 +12,9 @@ public static class Xbox360TextureUntiler
 
     /// <summary>
     /// Converts one independently stored 2D mip. widthBlocks and heightBlocks are
-    /// visible block dimensions; pitchBlocks follows the Xenos element-size-dependent
-    /// storage alignment. The source must include the complete aligned tile
-    /// allocation. bytesPerBlock must be a power of two from 1 through 16.
+    /// visible block dimensions; pitchBlocks is aligned to 32 blocks. The source
+    /// must include every byte addressed by the visible block rectangle; the
+    /// hardware allocation may include additional page padding. bytesPerBlock must be a power of two from 1 through 16.
     /// </summary>
     public static byte[] Untile2D(
         ReadOnlySpan<byte> tiledData,
@@ -27,8 +27,16 @@ public static class Xbox360TextureUntiler
         cancellationToken.ThrowIfCancellationRequested();
         ValidateDimensions(widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock);
 
-        int storageHeightBlocks = AlignUp(heightBlocks, StorageAlignmentBlocks);
-        long requiredSourceBytes = checked((long)pitchBlocks * storageHeightBlocks * bytesPerBlock);
+        long requiredSourceBytes = 0;
+        for (int y = 0; y < heightBlocks; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int x = 0; x < widthBlocks; x++)
+            {
+                int offset = CalculateTiledBlockOffsetUnchecked(x, y, pitchBlocks, bytesPerBlock);
+                requiredSourceBytes = Math.Max(requiredSourceBytes, (long)offset + bytesPerBlock);
+            }
+        }
         long outputBytes = checked((long)widthBlocks * heightBlocks * bytesPerBlock);
         if (requiredSourceBytes > int.MaxValue || outputBytes > MaximumOutputBytes)
             throw new InvalidDataException(
@@ -56,11 +64,6 @@ public static class Xbox360TextureUntiler
     }
 
     /// <summary>
-    /// Returns the Xenos 2D tiled byte offset for a block coordinate. This uses
-    /// Xenia's documented Tiled2D address decomposition. Coordinates are in
-    /// compression blocks for BC formats, not texels.
-    /// </summary>
-    /// <summary>
     /// Returns the Xenos 2D address-mapping period in blocks: 128 for
     /// one-byte elements, 64 for two-byte elements, and 32 for four-byte or
     /// larger elements. This is distinct from the 32-block storage alignment.
@@ -76,6 +79,11 @@ public static class Xbox360TextureUntiler
         };
     }
 
+    /// <summary>
+    /// Returns the Xenos 2D tiled byte offset for a block coordinate. This uses
+    /// Xenia's documented Tiled2D address decomposition. Coordinates are in
+    /// compression blocks for BC formats, not texels.
+    /// </summary>
     public static int CalculateTiledBlockOffset(
         int x,
         int y,
@@ -90,6 +98,7 @@ public static class Xbox360TextureUntiler
             pitchBlocks % StorageAlignmentBlocks != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchBlocks),
                 $"Xenos 2D storage pitch must be a multiple of {StorageAlignmentBlocks} blocks.");
+        ValidateBytesPerBlock(bytesPerBlock);
         return CalculateTiledBlockOffsetUnchecked(x, y, pitchBlocks, bytesPerBlock);
     }
 
@@ -134,6 +143,7 @@ public static class Xbox360TextureUntiler
             pitchBlocks % StorageAlignmentBlocks != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchBlocks),
                 $"Storage pitch must cover the visible width and be a multiple of {StorageAlignmentBlocks} blocks.");
+        ValidateBytesPerBlock(bytesPerBlock);
     }
 
     private static void ValidateBytesPerBlock(int bytesPerBlock)
