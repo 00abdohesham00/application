@@ -1,4 +1,5 @@
 
+using System.Collections;
 using System.Globalization;
 using System.Text;
 
@@ -111,7 +112,7 @@ public sealed class ObjPreparationService
         var validUvs = new HashSet<int>();
         var validNormals = new HashSet<int>();
 
-        var warnings = new List<string>();
+        var warnings = new WarningCollector();
 
         var mtlRefs = new HashSet<string>(
             StringComparer.OrdinalIgnoreCase);
@@ -608,6 +609,8 @@ public sealed class ObjPreparationService
         string message = invalid == 0
             ? "OBJ triangulation and dependency copying completed."
             : "OBJ preparation completed with skipped invalid faces.";
+
+        warnings.Complete();
 
         return new ObjPreparationResult(
             source,
@@ -1237,5 +1240,37 @@ public sealed class ObjPreparationService
             Path.GetFullPath(first),
             Path.GetFullPath(second),
             StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class WarningCollector : ICollection<string>, IReadOnlyList<string>
+    {
+        private const int MaximumStoredWarnings = 10_000;
+        private readonly List<string> _items = new();
+        private int _omitted;
+
+        public int Count => _items.Count;
+        public bool IsReadOnly => false;
+        public string this[int index] => _items[index];
+
+        public void Add(string item)
+        {
+            if (_items.Count < MaximumStoredWarnings - 1)
+                _items.Add(item);
+            else
+                _omitted++;
+        }
+
+        public void Complete()
+        {
+            if (_omitted > 0)
+                _items.Add($"Additional warnings omitted: {_omitted:N0} more warning(s) were generated.");
+        }
+
+        public void Clear() => _items.Clear();
+        public bool Contains(string item) => _items.Contains(item);
+        public void CopyTo(string[] array, int arrayIndex) => _items.CopyTo(array, arrayIndex);
+        public bool Remove(string item) => _items.Remove(item);
+        public IEnumerator<string> GetEnumerator() => _items.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
