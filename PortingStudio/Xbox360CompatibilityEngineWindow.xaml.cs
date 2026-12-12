@@ -592,6 +592,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         var cancellation = new CancellationTokenSource();
         _packageManifestCancellation = cancellation;
         SetBusy(true, $"Preparing {selectedModels.Count} selected model(s) and resolving all referenced dependencies...");
+        bool packagePrepared = false;
         try
         {
             string[] sources = selectedModels
@@ -614,15 +615,15 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
                 Environment.NewLine + "This is a dependency-prepared asset folder, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
-            // The revalidation helper currently has no cancellation-token contract;
-            // disable the cancel control before entering that final read-only phase.
-            _packageManifestCancellation = null;
-            await RevalidateOutputFolderAsync(output, "Prepared asset package", summary);
+            packagePrepared = true;
+            await RevalidateOutputFolderAsync(
+                output, "Prepared asset package", summary, cancellation.Token);
         }
         catch (OperationCanceledException)
         {
-            OperationStatusText.Text =
-                "Prepared-package build was cancelled. Any files committed by an interrupted package-copy phase were rolled back; if preparation had already completed, the prepared folder may remain without its manifest.";
+            OperationStatusText.Text = packagePrepared
+                ? "Prepared package and manifest were created, but final output revalidation was cancelled. The prepared folder remains available; its structural revalidation is incomplete."
+                : "Prepared-package build was cancelled. Any files committed by an interrupted package-copy phase were rolled back; if preparation had already completed, the prepared folder may remain without its manifest.";
         }
         catch (Exception ex)
         {
@@ -639,7 +640,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
     private async Task RevalidateOutputFolderAsync(
         string outputFolder,
         string operationName,
-        string? operationDetails = null)
+        string? operationDetails = null,
+        CancellationToken cancellationToken = default)
     {
         if (ProfileCombo.SelectedItem is not CompatibilityProfile profile)
         {
@@ -656,11 +658,13 @@ public partial class Xbox360CompatibilityEngineWindow : Window
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ScanReport outputScan =
-                await new DirectoryAnalyzer().AnalyzeAsync(outputFolder);
+                await new DirectoryAnalyzer().AnalyzeAsync(outputFolder, cancellationToken);
 
             CompatibilityReport outputReport = await Task.Run(
-                () => _analyzer.Analyze(outputScan, profile));
+                () => _analyzer.Analyze(outputScan, profile, cancellationToken),
+                cancellationToken);
 
             string summary =
                 $"{operationName} revalidation complete." +
@@ -686,6 +690,10 @@ public partial class Xbox360CompatibilityEngineWindow : Window
                 outputReport.CriticalCount > 0 || outputReport.WarningCount > 0
                     ? MessageBoxImage.Warning
                     : MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
