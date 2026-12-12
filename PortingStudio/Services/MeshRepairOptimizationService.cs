@@ -43,6 +43,10 @@ public sealed record MeshRepairResult(
 /// </summary>
 public sealed class MeshRepairOptimizationService
 {
+    private const long MaximumSourceBytes = 256L * 1024 * 1024;
+    private const int MaximumSourceLines = 5_000_000;
+    private const int MaximumSourceLineLength = 1_000_000;
+
     private sealed record FaceCorner(int V, string? Vt, string? Vn);
     private sealed class Triangle
     {
@@ -70,7 +74,30 @@ public sealed class MeshRepairOptimizationService
         string outputDirectory = Path.GetDirectoryName(output)!;
         if (HasReparsePointInPath(outputDirectory)) throw new InvalidOperationException("Output path cannot contain symbolic links or reparse points.");
 
-        var lines = File.ReadAllLines(source).ToList();
+        var lines = new List<string>();
+        // Keep the input handle open for the complete read so the size check cannot
+        // be bypassed by replacing or growing the source between validation and read.
+        using (var sourceStream = new FileStream(
+            source, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var reader = new StreamReader(sourceStream, detectEncodingFromByteOrderMarks: true))
+        {
+            if (sourceStream.Length > MaximumSourceBytes)
+                throw new InvalidDataException(
+                    $"OBJ exceeds the {MaximumSourceBytes / (1024 * 1024)} MB mesh-repair input limit.");
+
+            string? sourceLine;
+            while ((sourceLine = reader.ReadLine()) is not null)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (sourceLine.Length > MaximumSourceLineLength)
+                    throw new InvalidDataException(
+                        $"OBJ contains a line longer than the {MaximumSourceLineLength:N0}-character mesh-repair limit.");
+                if (lines.Count >= MaximumSourceLines)
+                    throw new InvalidDataException(
+                        $"OBJ exceeds the {MaximumSourceLines:N0}-line mesh-repair limit.");
+                lines.Add(sourceLine);
+            }
+        }
         var positions = new List<Vector3>();
         var positionSourceLines = new List<string>();
         var valid = new List<bool>();
