@@ -2336,6 +2336,31 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     PreparedPackageVerificationResult missingPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
     Check("Prepared package verifier detects missing inventory files",
         !missingPackage.IsValid && missingPackage.MissingFiles == 1);
+
+    const int excessiveMissingEntries = 10_050;
+    PreparedPackageManifest excessiveIssuesManifest = parsedPackageManifest with
+    {
+        FileCount = excessiveMissingEntries,
+        TotalBytes = 0,
+        Files = Enumerable.Range(0, excessiveMissingEntries)
+            .Select(index => new PreparedPackageFile(
+                $"missing/asset{index:D5}.bin", 0, new string('0', 64), ".bin"))
+            .ToArray()
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(excessiveIssuesManifest));
+    PreparedPackageVerificationResult cappedDiagnostics;
+    try
+    {
+        cappedDiagnostics = packageVerifier.Verify(packageFolder, packageManifestPath);
+    }
+    finally
+    {
+        File.WriteAllText(packageManifestPath, packageManifestText);
+    }
+    Check("Prepared package verifier caps diagnostic output while preserving full missing-file counts",
+        cappedDiagnostics.MissingFiles == excessiveMissingEntries &&
+        cappedDiagnostics.Issues.Count == 10_000 &&
+        cappedDiagnostics.Issues[^1].StartsWith("Additional issues omitted:", StringComparison.Ordinal));
     bool packageOverwriteBlocked = false;
     try { new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name); } catch (IOException) { packageOverwriteBlocked = true; }
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
