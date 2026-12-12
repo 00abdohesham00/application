@@ -68,7 +68,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The latest fully verified revision before the semantic-report increment completed Windows .NET 10 CI run [#1261](https://github.com/00abdohesham00/application/actions/runs/49031042040): both Release builds succeeded with **0 warnings / 0 errors** and the runner reported **385 passed, 0 failed**. The current branch adds three regression checks for the new semantic-report exporter; those checks await the next CI run. Pull-request commits are tested through the pull-request workflow; main pushes and manual dispatch are also supported.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. Windows .NET 10 CI run [#1268](https://github.com/00abdohesham00/application/actions/runs/49031634781) verified the semantic-report exporter: both Release builds succeeded with **0 warnings / 0 errors** and the runner reported **389 passed, 0 failed**, including four new exporter assertions. Pull-request commits are tested through the pull-request workflow; main pushes and manual dispatch are also supported.
 
 ## Platform and security limitations
 
@@ -101,7 +101,7 @@ Directory scan results now normalize relative asset paths to forward slashes on 
 TGA conversion supports uncompressed and RLE 8-bit grayscale, 16-bit grayscale-alpha, and 16/24/32-bit true-color images, including origin reordering and descriptor-declared alpha. DDS conversion decodes legacy DXT1-DXT5 blocks (including premultiplied-alpha DXT2/DXT4) and signed/unsigned BC5/ATI2 two-channel blocks, and validates mip-chain dimensions. Raster exports emit the base mip only; DX10 formats, cubemaps, volume textures and Xbox 360 swizzling remain unsupported.
 
 
-Windows .NET 10 CI run #1261 verified the then-current WPF and regression projects. The latest semantic-report exporter increment adds three further regression checks and remains pending CI verification.
+Windows .NET 10 CI run #1268 verified the semantic-report exporter and its four additional regression assertions.
 
 OBJ triangulation regression coverage now also verifies that reversed concave input faces retain clockwise triangle winding. Polygon triangulation and topology inspection retain double-precision coordinates and use translated projection coordinates to reduce precision loss for meshes positioned far from the world origin.
 
