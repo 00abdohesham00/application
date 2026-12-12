@@ -99,34 +99,38 @@ public static class Xbox360TextureUntiler
             throw new InvalidDataException(
                 $"The data length must be a multiple of {unitSize} bytes for {endianMode}.");
 
-        byte[] transformed = linearData.ToArray();
-        if (unitSize == 1)
-            return transformed;
-
-        for (int offset = 0; offset < transformed.Length; offset += unitSize)
+        byte[] transformed = new byte[linearData.Length];
+        for (int offset = 0; offset < linearData.Length; offset += unitSize)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (endianMode == Xbox360TextureEndianMode.Swap8In16)
+            if ((offset & 0x3fff) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
+            if (unitSize == 1)
             {
-                (transformed[offset], transformed[offset + 1]) =
-                    (transformed[offset + 1], transformed[offset]);
+                transformed[offset] = linearData[offset];
+            }
+            else if (endianMode == Xbox360TextureEndianMode.Swap8In16)
+            {
+                transformed[offset] = linearData[offset + 1];
+                transformed[offset + 1] = linearData[offset];
             }
             else if (endianMode == Xbox360TextureEndianMode.Swap8In32)
             {
-                (transformed[offset], transformed[offset + 3]) =
-                    (transformed[offset + 3], transformed[offset]);
-                (transformed[offset + 1], transformed[offset + 2]) =
-                    (transformed[offset + 2], transformed[offset + 1]);
+                transformed[offset] = linearData[offset + 3];
+                transformed[offset + 1] = linearData[offset + 2];
+                transformed[offset + 2] = linearData[offset + 1];
+                transformed[offset + 3] = linearData[offset];
             }
             else
             {
-                (transformed[offset], transformed[offset + 2]) =
-                    (transformed[offset + 2], transformed[offset]);
-                (transformed[offset + 1], transformed[offset + 3]) =
-                    (transformed[offset + 3], transformed[offset + 1]);
+                transformed[offset] = linearData[offset + 2];
+                transformed[offset + 1] = linearData[offset + 3];
+                transformed[offset + 2] = linearData[offset];
+                transformed[offset + 3] = linearData[offset + 1];
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return transformed;
     }
 
