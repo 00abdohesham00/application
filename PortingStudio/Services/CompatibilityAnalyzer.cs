@@ -2206,7 +2206,7 @@ public sealed class CompatibilityAnalyzer
                         Notes =
                         [
                             $"DDS format: {dds.Format}; mip levels: {dds.MipCount}; compressed payload bytes: {dds.PayloadBytes}.",
-                            "DDS header and declared block-compressed mip payload were structurally checked; the conversion service decodes legacy DXT1-DXT5 and BC5/ATI2 two-channel blocks, while Xbox 360 texture tiling/swizzling remains unsupported."
+                            "DDS header and declared block-compressed mip payload were structurally checked; the conversion service decodes legacy DXT1-DXT5/BC5 and DX10 BC1-BC5 blocks (BC4 previews as grayscale), while Xbox 360 texture tiling/swizzling remains unsupported."
                         ]
                     });
                     continue;
@@ -2224,7 +2224,7 @@ public sealed class CompatibilityAnalyzer
                         Notes = [ex.Message]
                     });
                     Add(report, "Warning", "DDS inspection failed", item.Record.RelativePath,
-                        ex.Message, "Use a structurally valid legacy DDS with supported DXT1-DXT5 or BC5/ATI2 compression.");
+                        ex.Message, "Use a structurally valid DDS with a supported legacy DXT1-DXT5/BC5 or DX10 BC1-BC5 block-compression format; DX10 arrays, cubemaps, volumes and Xbox-specific swizzled payloads are not converted.");
                     continue;
                 }
             }

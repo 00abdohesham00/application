@@ -535,3 +535,11 @@ The following implementation work has been added after the last recorded Windows
 - **G:** Added regression coverage for mixed compressed/uncompressed volume sets, aggregate totals, budget overrun, cancellation, invalid budget/alignment and excessive request count.
 - Estimates remain logical payload planning only; no Xenos volume tiling, packed mip-tail, slice layout, runtime allocation or residency claim is made.
 - CI verification pending.
+
+## Typed combined resource planning and compatibility-report accuracy — 12 December 2026
+
+- **E:** Connected 2D texture-set, 3D texture-set and geometry estimates through a typed unified-memory planning overload. It sums logical 2D/3D texture payloads, aligned geometry allocation and explicitly supplied reserved bytes.
+- **G:** Added regression coverage for normal and over-budget combined typed plans.
+- **D/H:** Updated compatibility-analysis findings to accurately describe the current DX10 BC1-BC5 pixel decoder, including BC4 grayscale previews, instead of the older legacy-only description.
+- The typed planner still reports estimates, not actual Xbox 360 memory availability, Xenos surface layout or runtime residency.
+- Latest typed-combination CI verification pending.
