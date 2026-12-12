@@ -774,6 +774,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("DXT4"))));
+    Check("Compatibility analyzer exposes BC2/DXT3 alternative mip-chain estimates",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dxt3.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.EstimatedBc2MipChainBytes == 48));
     Check("Compatibility analyzer recognizes unsigned and signed BC5 DDS formats and exposes BC5 memory estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-ati2.dds" &&
             a.StructuralStatus == "Header inspected" &&
