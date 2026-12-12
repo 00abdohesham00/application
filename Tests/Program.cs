@@ -3952,6 +3952,68 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rejects typed geometry allocations smaller than logical payloads",
         inconsistentTypedGeometryRejected);
 
+    bool tamperedTypedTextureEntryRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures with
+            {
+                Textures = [typedTextures.Textures[0] with { MipChainBytes = 1 }]
+            },
+            typedVolumes, typedGeometry);
+    }
+    catch (ArgumentException) { tamperedTypedTextureEntryRejected = true; }
+    Check("Xbox 360 resource planner validates individual typed texture entries, not only aggregate totals",
+        tamperedTypedTextureEntryRejected);
+
+    bool mismatchedTypedTextureAggregateRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures with { TotalAlignedBytes = typedTextures.TotalAlignedBytes + 16 },
+            typedVolumes, typedGeometry);
+    }
+    catch (ArgumentException) { mismatchedTypedTextureAggregateRejected = true; }
+    Check("Xbox 360 resource planner rejects typed texture aggregates that do not equal their entries",
+        mismatchedTypedTextureAggregateRejected);
+
+    bool tamperedTypedVolumeEntryRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures,
+            typedVolumes with
+            {
+                Textures = [typedVolumes.Textures[0] with { BaseLevelBytes = 1 }]
+            },
+            typedGeometry);
+    }
+    catch (ArgumentException) { tamperedTypedVolumeEntryRejected = true; }
+    Check("Xbox 360 resource planner validates individual typed volume-texture entries",
+        tamperedTypedVolumeEntryRejected);
+
+    bool tamperedTypedGeometryBytesRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures, typedVolumes,
+            typedGeometry with { VertexBufferBytes = typedGeometry.VertexBufferBytes + 1 });
+    }
+    catch (ArgumentException) { tamperedTypedGeometryBytesRejected = true; }
+    Check("Xbox 360 resource planner recomputes typed geometry byte totals before aggregation",
+        tamperedTypedGeometryBytesRejected);
+
+    bool typedBudgetStatusMismatchRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures with { ExceedsUnifiedMemoryBudget = true },
+            typedVolumes, typedGeometry);
+    }
+    catch (ArgumentException) { typedBudgetStatusMismatchRejected = true; }
+    Check("Xbox 360 resource planner rejects typed texture budget flags inconsistent with the estimate",
+        typedBudgetStatusMismatchRejected);
+
 
     Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedMemory =
         Xbox360ResourcePlanner.EstimateUnifiedMemory(
