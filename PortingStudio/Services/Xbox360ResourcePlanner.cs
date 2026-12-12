@@ -9,6 +9,7 @@ public static class Xbox360ResourcePlanner
 {
     public const long NominalUnifiedMemoryBytes = 512L * 1024 * 1024;
     public const long NominalEdramBytes = 10L * 1024 * 1024;
+    public const int MaximumTextureRequests = 100_000;
 
     public enum TextureFormat
     {
@@ -48,9 +49,11 @@ public static class Xbox360ResourcePlanner
     public static TextureSetEstimate EstimateTextureSet(
         IEnumerable<TextureRequest> textures,
         long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes,
-        int allocationAlignmentBytes = 4096)
+        int allocationAlignmentBytes = 4096,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(textures);
+        cancellationToken.ThrowIfCancellationRequested();
         if (unifiedMemoryBudgetBytes <= 0)
             throw new ArgumentOutOfRangeException(nameof(unifiedMemoryBudgetBytes));
         if (allocationAlignmentBytes <= 0)
@@ -60,8 +63,13 @@ public static class Xbox360ResourcePlanner
         long logicalTotal = 0;
         long alignedTotal = 0;
 
+        int requestCount = 0;
         foreach (TextureRequest texture in textures)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++requestCount > MaximumTextureRequests)
+                throw new InvalidDataException(
+                    $"Texture set exceeds the {MaximumTextureRequests:N0}-request planning limit.");
             ArgumentNullException.ThrowIfNull(texture);
             TextureEstimate estimate = EstimateTexture(
                 texture.Width, texture.Height, texture.Format,
@@ -71,6 +79,7 @@ public static class Xbox360ResourcePlanner
             alignedTotal = checked(alignedTotal + estimate.AlignedAllocationBytes);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new TextureSetEstimate(
             estimates, logicalTotal, alignedTotal, unifiedMemoryBudgetBytes,
             alignedTotal > unifiedMemoryBudgetBytes,

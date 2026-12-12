@@ -319,3 +319,9 @@ The following implementation work has been added after the last recorded Windows
 
 - **F/G:** Prepared-package manifest creation and verification now accept optional cancellation tokens, check between file/inventory operations, and hash large payloads incrementally in 128 KiB chunks so cancellation remains responsive during hashing. Existing callers remain source-compatible.
 - Added pre-cancelled creation and verification regression checks. The cancellation-aware package-manifest batch awaits Windows .NET 10 CI.
+
+
+## Bounded Xbox 360 texture planning — 12 December 2026
+
+- **E/G:** Aggregate texture planning now accepts an optional cancellation token and enforces a 100,000-texture request ceiling, preventing an unbounded enumerable from consuming memory indefinitely. Existing callers remain compatible.
+- Added cancellation and over-limit regression checks. This Xbox resource-planning update awaits Windows .NET 10 CI.

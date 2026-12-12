@@ -284,3 +284,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - **F/G:** Manifest creation and package verification now support cancellation between files and during SHA-256 hashing, using bounded 128 KiB streaming buffers instead of an uninterruptible full-stream hash call.
 - Added pre-cancelled operation regressions; existing call sites remain compatible through optional tokens.
+
+
+## Bounded Xbox 360 texture-set planning — 12 December 2026
+
+- **E/G:** Texture-set estimates now stop after 100,000 requests and accept cancellation before/during enumeration. The estimate remains explicitly logical-payload planning; it does not claim Xenos tiled layout or hardware residency.
+- Added regression checks for pre-cancelled and over-limit texture-set requests.

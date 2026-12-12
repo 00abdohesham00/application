@@ -2425,6 +2425,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         textureSet.TotalLogicalBytes ==
             textureSet.Textures.Sum(texture => texture.MipChainBytes));
 
+    using (var cancelledTexturePlan = new CancellationTokenSource())
+    {
+        cancelledTexturePlan.Cancel();
+        bool texturePlanningCancelled = false;
+        try
+        {
+            Xbox360ResourcePlanner.EstimateTextureSet(
+                [new Xbox360ResourcePlanner.TextureRequest(4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1)],
+                cancellationToken: cancelledTexturePlan.Token);
+        }
+        catch (OperationCanceledException) { texturePlanningCancelled = true; }
+        Check("Xbox 360 texture-set planning honors cancellation", texturePlanningCancelled);
+    }
+
+    bool excessiveTextureSetRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateTextureSet(
+            Enumerable.Repeat(
+                new Xbox360ResourcePlanner.TextureRequest(1, 1, Xbox360ResourcePlanner.TextureFormat.Rgba32),
+                Xbox360ResourcePlanner.MaximumTextureRequests + 1));
+    }
+    catch (InvalidDataException) { excessiveTextureSetRejected = true; }
+    Check("Xbox 360 texture-set planning enforces a bounded request count",
+        excessiveTextureSetRejected);
+
     Xbox360ResourcePlanner.TextureSetEstimate tinyBudget =
         Xbox360ResourcePlanner.EstimateTextureSet(
         [new Xbox360ResourcePlanner.TextureRequest(256, 256, Xbox360ResourcePlanner.TextureFormat.Rgba32)],
