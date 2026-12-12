@@ -276,7 +276,7 @@ public sealed class PreparedPackageSemanticValidator
                         System.Globalization.CultureInfo.InvariantCulture,
                         out double numericValue) && double.IsFinite(numericValue);
                     if (argument.StartsWith("-", StringComparison.Ordinal) &&
-                        !(option is "-mm" or "-bm" && numeric))
+                        !((option is "-mm" or "-bm") && numeric))
                         return false;
                     index++;
                 }
