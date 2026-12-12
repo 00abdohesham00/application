@@ -471,6 +471,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         try
         {
             string manifestPath = Path.Combine(folder, "portingstudio-package-manifest.json");
+            if (File.Exists(manifestPath) || Directory.Exists(manifestPath))
+                throw new IOException("The package manifest already exists. Existing package files will not be overwritten.");
             var result = await Task.Run(() =>
             {
                 PreparedPackageSemanticValidationResult semantic =
