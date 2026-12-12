@@ -2604,6 +2604,93 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     Xbox360ResourcePlanner.TextureEstimate bc1Base = Xbox360ResourcePlanner.EstimateTexture(
         4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, mipLevels: 1);
+    const int xenosTilePitchBlocks = 32;
+    const int xenosTileHeightBlocks = 32;
+    const int bc1BytesPerBlock = 8;
+    byte[] syntheticBc1Tiled = new byte[
+        xenosTilePitchBlocks * xenosTileHeightBlocks * bc1BytesPerBlock];
+    byte[] expectedBc1Linear = new byte[syntheticBc1Tiled.Length];
+    bool[] visitedBc1Offsets = new bool[
+        xenosTilePitchBlocks * xenosTileHeightBlocks];
+    bool bc1AddressMapIsBijective = true;
+    for (int y = 0; y < xenosTileHeightBlocks; y++)
+    {
+        for (int x = 0; x < xenosTilePitchBlocks; x++)
+        {
+            int sourceOffset = Xbox360TextureUntiler.CalculateTiledBlockOffset(
+                x, y, xenosTilePitchBlocks, bc1BytesPerBlock);
+            int blockIndex = sourceOffset / bc1BytesPerBlock;
+            if (sourceOffset % bc1BytesPerBlock != 0 ||
+                blockIndex < 0 || blockIndex >= visitedBc1Offsets.Length ||
+                visitedBc1Offsets[blockIndex])
+            {
+                bc1AddressMapIsBijective = false;
+                continue;
+            }
+
+            visitedBc1Offsets[blockIndex] = true;
+            int linearOffset = (y * xenosTilePitchBlocks + x) * bc1BytesPerBlock;
+            for (int b = 0; b < bc1BytesPerBlock; b++)
+            {
+                byte value = (byte)((x * 13 + y * 7 + b * 19) & 0xff);
+                syntheticBc1Tiled[sourceOffset + b] = value;
+                expectedBc1Linear[linearOffset + b] = value;
+            }
+        }
+    }
+
+    Check("Xenos BC1 2D tiled address matches documented golden offsets",
+        Xbox360TextureUntiler.CalculateTiledBlockOffset(0, 8, 32, 8) == 4224 &&
+        Xbox360TextureUntiler.CalculateTiledBlockOffset(0, 16, 32, 8) == 2048 &&
+        Xbox360TextureUntiler.CalculateTiledBlockOffset(31, 31, 32, 8) == 8056);
+    Check("Xenos BC1 2D tiled address is a bijection across a full macro tile",
+        bc1AddressMapIsBijective && visitedBc1Offsets.All(value => value));
+    Check("Xenos BC1 2D untile restores row-major block order",
+        Xbox360TextureUntiler.Untile2D(
+            syntheticBc1Tiled, 32, 32, 32, 8).SequenceEqual(expectedBc1Linear));
+
+    const int bc3BytesPerBlock = 16;
+    byte[] syntheticBc3Tiled = new byte[
+        xenosTilePitchBlocks * xenosTileHeightBlocks * bc3BytesPerBlock];
+    byte[] expectedBc3Linear = new byte[syntheticBc3Tiled.Length];
+    for (int y = 0; y < xenosTileHeightBlocks; y++)
+    {
+        for (int x = 0; x < xenosTilePitchBlocks; x++)
+        {
+            int sourceOffset = Xbox360TextureUntiler.CalculateTiledBlockOffset(
+                x, y, xenosTilePitchBlocks, bc3BytesPerBlock);
+            int linearOffset = (y * xenosTilePitchBlocks + x) * bc3BytesPerBlock;
+            for (int b = 0; b < bc3BytesPerBlock; b++)
+            {
+                byte value = (byte)((x * 11 + y * 17 + b * 23) & 0xff);
+                syntheticBc3Tiled[sourceOffset + b] = value;
+                expectedBc3Linear[linearOffset + b] = value;
+            }
+        }
+    }
+    Check("Xenos BC3 2D untile restores 16-byte compression blocks",
+        Xbox360TextureUntiler.Untile2D(
+            syntheticBc3Tiled, 32, 32, 32, 16).SequenceEqual(expectedBc3Linear));
+
+    bool truncatedXenosMipRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2D(
+            new byte[8], 32, 32, 32, 8);
+    }
+    catch (InvalidDataException) { truncatedXenosMipRejected = true; }
+    Check("Xenos 2D untile rejects truncated tile allocations", truncatedXenosMipRejected);
+
+    bool unalignedXenosPitchRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2D(
+            new byte[32 * 32 * 8], 16, 16, 16, 8);
+    }
+    catch (ArgumentOutOfRangeException) { unalignedXenosPitchRejected = true; }
+    Check("Xenos 2D untile rejects pitches that violate 32-block alignment",
+        unalignedXenosPitchRejected);
+
     Check("Xbox 360 resource planner calculates BC1 4x4 block payload",
         bc1Base.BaseLevelBytes == 8 && bc1Base.MipChainBytes == 8);
 
