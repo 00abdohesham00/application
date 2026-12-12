@@ -96,6 +96,7 @@ public sealed class ObjMeshLoader
                 "The OBJ file directory could not be determined.");
 
         var vertices = new List<Point3D>();
+        var triangulationVertices = new List<(double X, double Y, double Z)>();
         var textureCoordinates = new List<Point>();
         var sourceNormals = new List<Vector3D>();
         var materialLibraries = new List<string>();
@@ -168,6 +169,7 @@ public sealed class ObjMeshLoader
                     }
 
                     vertices.Add(new Point3D(x, y, z));
+                    triangulationVertices.Add((x, y, z));
                     // Common OBJ vertex-color extensions append RGB (or RGBA) values
                     // after XYZ. The preview currently consumes position only.
                     if (parts.Length >= 7)
@@ -382,11 +384,36 @@ public sealed class ObjMeshLoader
 
                     int flatFaceId = faceCount;
 
-                    for (int i = 1; i < corners.Count - 1; i++)
+                    List<(int A, int B, int C)> faceTriangles;
+                    if (corners.Count == 3)
                     {
-                        FaceCorner c0 = corners[0];
-                        FaceCorner c1 = corners[i];
-                        FaceCorner c2 = corners[i + 1];
+                        faceTriangles = [(0, 1, 2)];
+                    }
+                    else
+                    {
+                        string[] triangulationCorners = corners
+                            .Select(corner => (corner.VertexIndex + 1).ToString(CultureInfo.InvariantCulture))
+                            .ToArray();
+
+                        if (!ObjPreparationService.TryTriangulateFace(
+                                triangulationCorners,
+                                triangulationVertices,
+                                out faceTriangles,
+                                out _))
+                        {
+                            invalidFaces++;
+                            AddWarning(
+                                warnings,
+                                $"Line {lineNumber}: Concave, non-planar, self-intersecting, or degenerate polygon could not be safely triangulated and was skipped.");
+                            break;
+                        }
+                    }
+
+                    foreach ((int A, int B, int C) triangle in faceTriangles)
+                    {
+                        FaceCorner c0 = corners[triangle.A];
+                        FaceCorner c1 = corners[triangle.B];
+                        FaceCorner c2 = corners[triangle.C];
 
                         Point3D p0 = vertices[c0.VertexIndex];
                         Point3D p1 = vertices[c1.VertexIndex];
