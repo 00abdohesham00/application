@@ -2773,6 +2773,56 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         xenos3DOneBytePeriod == (64, 32, 8) &&
         xenos3DBc1Period == (32, 32, 8));
 
+    var xenos3DTwoBytePeriod = Xbox360TextureUntiler.GetAddressPeriod3DBlocks(2);
+    Check("Xenos 3D 2-byte elements use the 32x32x8 address period",
+        xenos3DTwoBytePeriod == (32, 32, 8));
+
+    byte[] oneByteTiledVolume = new byte[64 * 32 * 8];
+    byte[] oneByteLinearVolume = new byte[oneByteTiledVolume.Length];
+    for (int z = 0; z < 8; z++)
+    {
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 64; x++)
+            {
+                int offset = checked((int)Xbox360TextureUntiler.CalculateTiledBlockOffset3D(
+                    x, y, z, 64, 32, 1));
+                byte value = (byte)((x * 3 + y * 5 + z * 11) & 0xff);
+                oneByteTiledVolume[offset] = value;
+                oneByteLinearVolume[(z * 32 + y) * 64 + x] = value;
+            }
+        }
+    }
+    Check("Xenos 3D 1-byte Untile3D round-trips a complete 64x32x8 address period",
+        Xbox360TextureUntiler.Untile3D(
+            oneByteTiledVolume, 64, 32, 8, 64, 32, 1)
+            .SequenceEqual(oneByteLinearVolume));
+
+    byte[] bc1TiledVolume = new byte[32 * 32 * 8 * 8];
+    byte[] bc1LinearVolume = new byte[bc1TiledVolume.Length];
+    for (int z = 0; z < 8; z++)
+    {
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                int offset = checked((int)Xbox360TextureUntiler.CalculateTiledBlockOffset3D(
+                    x, y, z, 32, 32, 8));
+                int linearOffset = ((z * 32 + y) * 32 + x) * 8;
+                for (int b = 0; b < 8; b++)
+                {
+                    byte value = (byte)((x * 3 + y * 5 + z * 11 + b * 17) & 0xff);
+                    bc1TiledVolume[offset + b] = value;
+                    bc1LinearVolume[linearOffset + b] = value;
+                }
+            }
+        }
+    }
+    Check("Xenos 3D BC1 Untile3D round-trips a complete 32x32x8 address period",
+        Xbox360TextureUntiler.Untile3D(
+            bc1TiledVolume, 32, 32, 8, 32, 32, 8)
+            .SequenceEqual(bc1LinearVolume));
+
     bool xenos3DOneBytePeriodBijective = true;
     bool[] visitedXenos3DOneByte = new bool[64 * 32 * 8];
     for (int z = 0; z < 8; z++)
