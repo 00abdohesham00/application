@@ -35,10 +35,29 @@ public static class Xbox360TextureUntiler
         int heightBlocks,
         int pitchBlocks,
         int bytesPerBlock,
+        CancellationToken cancellationToken = default) =>
+        Untile2D(tiledData, widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock,
+            Xbox360TextureEndianMode.None, cancellationToken);
+
+    /// <summary>
+    /// Untiles one mip and applies the explicitly supplied Xenos byte-order mode
+    /// to each element while copying, avoiding a second full-size output buffer.
+    /// </summary>
+    public static byte[] Untile2D(
+        ReadOnlySpan<byte> tiledData,
+        int widthBlocks,
+        int heightBlocks,
+        int pitchBlocks,
+        int bytesPerBlock,
+        Xbox360TextureEndianMode endianMode,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ValidateDimensions(widthBlocks, heightBlocks, pitchBlocks, bytesPerBlock);
+        int endianUnitSize = GetEndianUnitSize(endianMode);
+        if (bytesPerBlock % endianUnitSize != 0)
+            throw new InvalidDataException(
+                $"The {bytesPerBlock}-byte block size is incompatible with {endianMode}.");
 
         long requiredSourceBytes = 0;
         for (int y = 0; y < heightBlocks; y++)
@@ -68,12 +87,58 @@ public static class Xbox360TextureUntiler
                 int destinationOffset = checked((y * widthBlocks + x) * bytesPerBlock);
                 if ((long)sourceOffset + bytesPerBlock > tiledData.Length)
                     throw new InvalidDataException("Xenos tiled address points outside the supplied mip data.");
-                tiledData.Slice(sourceOffset, bytesPerBlock)
-                    .CopyTo(linear.AsSpan(destinationOffset, bytesPerBlock));
+                CopyEndianTransformedElement(
+                    tiledData.Slice(sourceOffset, bytesPerBlock),
+                    linear.AsSpan(destinationOffset, bytesPerBlock),
+                    endianMode);
             }
         }
 
         return linear;
+    }
+
+    private static int GetEndianUnitSize(Xbox360TextureEndianMode endianMode) =>
+        endianMode switch
+        {
+            Xbox360TextureEndianMode.None => 1,
+            Xbox360TextureEndianMode.Swap8In16 => 2,
+            Xbox360TextureEndianMode.Swap8In32 or
+                Xbox360TextureEndianMode.Swap16In32 => 4,
+            _ => throw new ArgumentOutOfRangeException(nameof(endianMode))
+        };
+
+    private static void CopyEndianTransformedElement(
+        ReadOnlySpan<byte> source,
+        Span<byte> destination,
+        Xbox360TextureEndianMode endianMode)
+    {
+        int unitSize = GetEndianUnitSize(endianMode);
+        for (int offset = 0; offset < source.Length; offset += unitSize)
+        {
+            if (unitSize == 1)
+            {
+                destination[offset] = source[offset];
+            }
+            else if (endianMode == Xbox360TextureEndianMode.Swap8In16)
+            {
+                destination[offset] = source[offset + 1];
+                destination[offset + 1] = source[offset];
+            }
+            else if (endianMode == Xbox360TextureEndianMode.Swap8In32)
+            {
+                destination[offset] = source[offset + 3];
+                destination[offset + 1] = source[offset + 2];
+                destination[offset + 2] = source[offset + 1];
+                destination[offset + 3] = source[offset];
+            }
+            else
+            {
+                destination[offset] = source[offset + 2];
+                destination[offset + 1] = source[offset + 3];
+                destination[offset + 2] = source[offset];
+                destination[offset + 3] = source[offset + 1];
+            }
+        }
     }
 
     /// <summary>
