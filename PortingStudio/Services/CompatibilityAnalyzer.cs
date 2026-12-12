@@ -386,7 +386,7 @@ public sealed class CompatibilityAnalyzer
             {
                 try
                 {
-                    IReadOnlyList<string> details = ValidatePfsHeader(item.FullPath);
+                    IReadOnlyList<string> details = ValidatePfsHeader(item.FullPath, cancellationToken);
                     report.Assets.Add(new AssetValidationResult
                     {
                         Asset = item.Record.RelativePath,
@@ -419,7 +419,7 @@ public sealed class CompatibilityAnalyzer
             {
                 try
                 {
-                    IReadOnlyList<string> details = ValidatePsarcHeader(item.FullPath);
+                    IReadOnlyList<string> details = ValidatePsarcHeader(item.FullPath, cancellationToken);
                     report.Assets.Add(new AssetValidationResult
                     {
                         Asset = item.Record.RelativePath,
@@ -452,7 +452,7 @@ public sealed class CompatibilityAnalyzer
             {
                 try
                 {
-                    IReadOnlyList<string> details = ValidatePkgHeader(item.FullPath);
+                    IReadOnlyList<string> details = ValidatePkgHeader(item.FullPath, cancellationToken);
                     report.Assets.Add(new AssetValidationResult
                     {
                         Asset = item.Record.RelativePath,
@@ -525,7 +525,7 @@ public sealed class CompatibilityAnalyzer
             {
                 try
                 {
-                    IReadOnlyList<string> details = ValidateSelfHeader(item.FullPath);
+                    IReadOnlyList<string> details = ValidateSelfHeader(item.FullPath, cancellationToken);
                     report.Assets.Add(new AssetValidationResult
                     {
                         Asset = item.Record.RelativePath,
@@ -564,7 +564,7 @@ public sealed class CompatibilityAnalyzer
             {
                 try
                 {
-                    IReadOnlyList<string> details = ValidateElfHeader(item.FullPath);
+                    IReadOnlyList<string> details = ValidateElfHeader(item.FullPath, cancellationToken);
                     report.Assets.Add(new AssetValidationResult
                     {
                         Asset = item.Record.RelativePath,
@@ -634,8 +634,9 @@ public sealed class CompatibilityAnalyzer
         }
     }
 
-    private static IReadOnlyList<string> ValidatePfsHeader(string path)
+    private static IReadOnlyList<string> ValidatePfsHeader(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         const int headerSize = 0x50;
         const ulong pfsFormatMagic = 20130315;
         const uint minimumBlockSize = 4096;
@@ -693,8 +694,9 @@ public sealed class CompatibilityAnalyzer
         ];
     }
 
-    private static IReadOnlyList<string> ValidatePsarcHeader(string path)
+    private static IReadOnlyList<string> ValidatePsarcHeader(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         const int headerSize = 0x20;
         const int minimumEntrySize = 30;
         const uint maximumEntries = 1_000_000;
@@ -756,6 +758,7 @@ public sealed class CompatibilityAnalyzer
         }
 
         for (uint index = 0; index < entryCount; index++)
+            cancellationToken.ThrowIfCancellationRequested();
         {
             stream.Position = checked(headerSize + (long)index * entrySize);
             stream.ReadExactly(entry);
@@ -776,6 +779,7 @@ public sealed class CompatibilityAnalyzer
 
             ulong storedBytes = 0;
             for (ulong block = 0; block < blocksRequired; block++)
+            cancellationToken.ThrowIfCancellationRequested();
             {
                 ulong blockTablePosition = entryTableEnd + ((ulong)blockIndex + block) * (uint)blockSizeEntryWidth;
                 stream.Position = checked((long)blockTablePosition);
@@ -824,6 +828,7 @@ public sealed class CompatibilityAnalyzer
         // entry to read another entry's payload.
         storedDataRanges.Sort((left, right) => left.Start.CompareTo(right.Start));
         for (int index = 1; index < storedDataRanges.Count; index++)
+            cancellationToken.ThrowIfCancellationRequested();
         {
             var previous = storedDataRanges[index - 1];
             var current = storedDataRanges[index];
@@ -841,8 +846,9 @@ public sealed class CompatibilityAnalyzer
         ];
     }
 
-    private static IReadOnlyList<string> ValidatePkgHeader(string path)
+    private static IReadOnlyList<string> ValidatePkgHeader(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         const int minimumHeaderSize = 0x1000;
         const int entrySize = 0x20;
         const uint maximumEntries = 1_000_000;
@@ -1094,8 +1100,9 @@ public sealed class CompatibilityAnalyzer
         return $"Embedded ELF{(is64Bit ? "64" : "32")} {(littleEndian ? "little-endian" : "big-endian")} header inspected; program headers: {programCount}; section headers: {sectionCount}.";
     }
 
-    private static IReadOnlyList<string> ValidateSelfHeader(string path)
+    private static IReadOnlyList<string> ValidateSelfHeader(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         const int minimumHeaderSize = 0x20;
         const int segmentEntrySize = 0x20;
         const int maximumSegments = 4096;
@@ -1140,6 +1147,7 @@ public sealed class CompatibilityAnalyzer
         var segmentRanges = new List<(ulong Start, ulong End, int Index)>();
 
         for (int index = 0; index < segmentCount; index++)
+            cancellationToken.ThrowIfCancellationRequested();
         {
             stream.Position = minimumHeaderSize + (long)index * segmentEntrySize;
             stream.ReadExactly(segment);
@@ -1164,6 +1172,7 @@ public sealed class CompatibilityAnalyzer
 
         segmentRanges.Sort((left, right) => left.Start.CompareTo(right.Start));
         for (int index = 1; index < segmentRanges.Count; index++)
+            cancellationToken.ThrowIfCancellationRequested();
         {
             if (segmentRanges[index].Start < segmentRanges[index - 1].End)
                 throw new InvalidDataException($"SELF segments {segmentRanges[index - 1].Index} and {segmentRanges[index].Index} have overlapping stored payload ranges.");
@@ -1178,8 +1187,9 @@ public sealed class CompatibilityAnalyzer
         ];
     }
 
-    private static IReadOnlyList<string> ValidateElfHeader(string path)
+    private static IReadOnlyList<string> ValidateElfHeader(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length < 16)
             throw new InvalidDataException("ELF file is shorter than its 16-byte identification header.");
@@ -1307,6 +1317,7 @@ public sealed class CompatibilityAnalyzer
 
             byte[] programHeader = new byte[minimumEntrySize];
             for (int index = 0; index < programCount; index++)
+            cancellationToken.ThrowIfCancellationRequested();
             {
                 stream.Position = checked((long)programOffset + (long)index * programEntrySize);
                 stream.ReadExactly(programHeader);
@@ -1381,6 +1392,7 @@ public sealed class CompatibilityAnalyzer
             byte[] sectionHeader = new byte[minimumSectionSize];
             var sectionNameOffsets = new List<uint>(sectionCount);
             for (int index = 0; index < sectionCount; index++)
+            cancellationToken.ThrowIfCancellationRequested();
             {
                 long sectionHeaderOffset = checked((long)sectionOffset + (long)index * sectionEntrySize);
                 stream.Position = sectionHeaderOffset;
@@ -1434,6 +1446,7 @@ public sealed class CompatibilityAnalyzer
                     : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(20, 4)) : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(20, 4)));
 
                 for (int index = 0; index < sectionNameOffsets.Count; index++)
+            cancellationToken.ThrowIfCancellationRequested();
                 {
                     uint nameOffset = sectionNameOffsets[index];
                     if ((ulong)nameOffset >= stringTableSize && nameOffset != 0)
@@ -1459,6 +1472,7 @@ public sealed class CompatibilityAnalyzer
                     bool foundTerminator = false;
                     while (remaining > 0 && !foundTerminator)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         int bytesToRead = (int)Math.Min((ulong)stringScanBuffer.Length, remaining);
                         int bytesRead = stream.Read(stringScanBuffer, 0, bytesToRead);
                         if (bytesRead == 0)
