@@ -21,6 +21,8 @@ public sealed class MeshTopologyAnalyzer
         if (!Path.GetExtension(fullPath).Equals(".obj", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Topology analysis currently supports OBJ files only.");
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         var vertexPositions = new List<(double X, double Y, double Z)>();
         var validVertexIndices = new HashSet<int>();
         int textureCoordinateCount = 0;
