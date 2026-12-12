@@ -224,3 +224,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a 256 MiB OBJ size cap checked against the same read-shared stream used for topology parsing.
 - Added optional CancellationToken support and cancellation checks during input reading.
 - Added regression cases for pre-cancelled analysis and oversized sparse OBJ input.
+
+
+## Compatibility-inspection input bounds — 12 December 2026
+
+- Replaced unbounded OBJ material-reference and MTL inspection reads with a shared bounded reader.
+- OBJ material-reference scan: 256 MiB / 5,000,000 lines maximum. MTL inspection: 32 MiB / 500,000 lines maximum. Both cap line length at 1,000,000 characters and check cancellation.
+- Validation and parsing now use the same read-shared stream.
