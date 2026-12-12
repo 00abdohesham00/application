@@ -2958,6 +2958,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xenos BC1 2D untile restores row-major block order",
         Xbox360TextureUntiler.Untile2D(
             syntheticBc1Tiled, 32, 32, 32, 8).SequenceEqual(expectedBc1Linear));
+    long requiredBc1MipBytes = Xbox360TextureUntiler.GetRequiredSourceBytes2D(32, 32, 32, 8);
+    Check("Xenos 2D source-size planner matches a complete BC1 macro tile",
+        requiredBc1MipBytes == syntheticBc1Tiled.Length);
+    Check("Xenos 2D source-size planner accepts an exact-length source buffer",
+        Xbox360TextureUntiler.Untile2D(
+            syntheticBc1Tiled.AsSpan(0, checked((int)requiredBc1MipBytes)),
+            32, 32, 32, 8).SequenceEqual(expectedBc1Linear));
+    bool oneByteShort2DRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2D(
+            syntheticBc1Tiled.AsSpan(0, checked((int)requiredBc1MipBytes - 1)),
+            32, 32, 32, 8);
+    }
+    catch (InvalidDataException) { oneByteShort2DRejected = true; }
+    Check("Xenos 2D source-size planner detects a one-byte-truncated payload",
+        oneByteShort2DRejected);
+
 
     const int bc3BytesPerBlock = 16;
     byte[] syntheticBc3Tiled = new byte[
@@ -3115,6 +3133,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Xbox360TextureUntiler.Untile3D(
             syntheticXenos3D, 32, 16, 4, 32, 32, 8)
             .SequenceEqual(expectedXenos3D));
+    long requiredBc1VolumeBytes = Xbox360TextureUntiler.GetRequiredSourceBytes3D(
+        32, 16, 4, 32, 32, 8);
+    Check("Xenos 3D source-size planner stays within supplied storage",
+        requiredBc1VolumeBytes > 0 && requiredBc1VolumeBytes <= syntheticXenos3D.Length);
+    Check("Xenos 3D source-size planner accepts an exact-length source buffer",
+        Xbox360TextureUntiler.Untile3D(
+            syntheticXenos3D.AsSpan(0, checked((int)requiredBc1VolumeBytes)),
+            32, 16, 4, 32, 32, 8).SequenceEqual(expectedXenos3D));
+    bool oneByteShort3DRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile3D(
+            syntheticXenos3D.AsSpan(0, checked((int)requiredBc1VolumeBytes - 1)),
+            32, 16, 4, 32, 32, 8);
+    }
+    catch (InvalidDataException) { oneByteShort3DRejected = true; }
+    Check("Xenos 3D source-size planner detects a one-byte-truncated payload",
+        oneByteShort3DRejected);
+
 
     byte[] secondSyntheticXenos3D = syntheticXenos3D
         .Select(value => (byte)(value ^ 0x5A)).ToArray();
