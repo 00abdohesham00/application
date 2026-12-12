@@ -3993,7 +3993,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             new(new byte[8], 1, 1, 32, 8)
         });
     var xenosExportPreview = await converter.ConvertBatchAsync(
-        [xenosExportPath], Path.Combine(temp, "XenosExportPreview"), temp, "PNG");
+        [xenosExportPath], Path.Combine(temp, "XenosExportPreview"), xenosExportDirectory, "PNG");
     Check("Xenos 2D untile-to-DDS export produces a DDS that the raster decoder can read",
         xenosExportPreview.Count == 1 && xenosExportPreview[0].Success &&
         xenosExportPreview[0].Width == 4 && xenosExportPreview[0].Height == 4 &&
