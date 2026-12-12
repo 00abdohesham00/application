@@ -255,3 +255,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **C:** OBJ material-library enumeration now has a 256-library ceiling and uses the operating system's path-comparison rules, avoiding unbounded empty-library scans and incorrect case folding on case-sensitive filesystems.
 - **D/G:** Game-manifest parsing retains UTF-8 BOM compatibility while still validating and reading from the same 2 MiB-bounded stream. Added a BOM-specific regression fixture.
 - The preceding texture/metadata stream batch passed Windows .NET 10 CI on `f0776a8b60c275333a229bbd0c8d62255a2345d9`: **267 passed, 0 failed**. This edge-case batch is awaiting CI.
+
+
+## Verified bounded-reader expansion — 12 December 2026
+
+- **A–D:** Hardened OBJ preview/inspection/quality/topology readers, OBJ/MTL material loading and preparation, raster/DDS/TGA decoding, PS4 compatibility manifest/shader inspection, and DDS/TGA structural inspection with explicit bounds and same-handle reads.
+- Added BOM compatibility and sparse-file input-limit regressions; compatibility analyzer now reports oversized asset inputs as diagnostics rather than terminating a report.
+- Windows .NET 10 CI run #944 on commit `b978c76`: **268 passed, 0 failed**; WPF and regression builds both succeeded with 0 warnings and 0 errors.
+- Progress estimates: A 93%, B 89%, C 92%, D 93%, E 60%, F 31%, G 86%, H 85%; overall application development 81%. Full PS4 decryption, Xenos texture untile, Xbox 360 shader compilation, XEX generation and hardware validation remain unimplemented.
