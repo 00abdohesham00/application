@@ -519,7 +519,7 @@ The following implementation work has been added after the last recorded Windows
 - **B:** Extended the DDS decoder to decode DX10 BC1, BC2, BC3 and BC5 (unsigned and signed) by mapping DXGI formats to the existing tested block decoders and using the 148-byte payload offset.
 - DX10 resource dimension, array size, cube flag, alpha-mode reserved bits and truncated extension headers are validated before decoding.
 - **G:** Added DX10 BC1, BC5 unsigned and BC5 signed conversion regressions. DX10 BC4, BC6H, BC7 and non-block formats remain inspection-only or unsupported for conversion; arrays/cubemaps/volumes and Xbox-specific tiled data remain unsupported.
-- CI verification pending.
+- Windows .NET 10 CI run #1244: **378 passed / 0 failed**; WPF and regression builds both completed with **0 warnings and 0 errors**.
 
 ## DX10 BC4 texture decoding — 12 December 2026
 
