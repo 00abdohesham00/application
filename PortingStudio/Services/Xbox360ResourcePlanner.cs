@@ -35,6 +35,20 @@ public static class Xbox360ResourcePlanner
         int BytesPerBlock,
         string Qualification);
 
+    public sealed record VolumeTextureEstimate(
+        int Width,
+        int Height,
+        int Depth,
+        TextureFormat Format,
+        int MipLevels,
+        long BaseLevelBytes,
+        long MipChainBytes,
+        long AlignedAllocationBytes,
+        int BlockWidth,
+        int BlockHeight,
+        int BytesPerBlock,
+        string Qualification);
+
     public sealed record TextureRequest(int Width, int Height, TextureFormat Format, int? MipLevels = null);
 
     public sealed record TextureSetEstimate(
@@ -159,6 +173,80 @@ public static class Xbox360ResourcePlanner
             width, height, format, levels, baseLevel, total, aligned,
             blockWidth, blockHeight, bytesPerBlock,
             "Logical payload estimate only. Does not model Xbox 360 Xenos tiled/swizzled layout, pitch, cache lines, metadata, residency, or runtime allocation. Alignment is a configurable planning assumption, not a hardware guarantee.");
+    }
+
+    /// <summary>
+    /// Estimates a conventional 3D texture payload and its mip chain. This is a
+    /// logical size estimate only; it does not model Xenos tiling, slice swizzles,
+    /// packed mip tails, hardware pitch or runtime allocation.
+    /// </summary>
+    public static VolumeTextureEstimate EstimateVolumeTexture(
+        int width,
+        int height,
+        int depth,
+        TextureFormat format,
+        int? mipLevels = null,
+        int allocationAlignmentBytes = 4096)
+    {
+        ValidateDimensions(width, height);
+        if (depth is < 1 or > 16384)
+            throw new ArgumentOutOfRangeException(nameof(depth),
+                "Depth must be between 1 and 16384.");
+        if (allocationAlignmentBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(allocationAlignmentBytes));
+
+        (int blockWidth, int blockHeight, int bytesPerBlock, int bitsPerPixel) = format switch
+        {
+            TextureFormat.Rgba32 => (1, 1, 0, 32),
+            TextureFormat.Rgb565 => (1, 1, 0, 16),
+            TextureFormat.Alpha8 => (1, 1, 0, 8),
+            TextureFormat.Bc1 => (4, 4, 8, 0),
+            TextureFormat.Bc2 => (4, 4, 16, 0),
+            TextureFormat.Bc3 => (4, 4, 16, 0),
+            TextureFormat.Bc5 => (4, 4, 16, 0),
+            _ => throw new ArgumentOutOfRangeException(nameof(format))
+        };
+
+        int maximumMipLevels = 1 + (int)Math.Floor(
+            Math.Log2(Math.Max(Math.Max(width, height), depth)));
+        int levels = mipLevels ?? maximumMipLevels;
+        if (levels < 1 || levels > maximumMipLevels)
+            throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                $"Mip level count must be between 1 and {maximumMipLevels} for these dimensions.");
+
+        long total = 0;
+        long baseLevel = 0;
+        int mipWidth = width;
+        int mipHeight = height;
+        int mipDepth = depth;
+        for (int level = 0; level < levels; level++)
+        {
+            long levelBytes;
+            if (bitsPerPixel != 0)
+            {
+                long voxels = checked(checked((long)mipWidth * mipHeight) * mipDepth);
+                levelBytes = checked((voxels * bitsPerPixel + 7) / 8);
+            }
+            else
+            {
+                long blocksWide = Math.Max(1L, ((long)mipWidth + blockWidth - 1) / blockWidth);
+                long blocksHigh = Math.Max(1L, ((long)mipHeight + blockHeight - 1) / blockHeight);
+                levelBytes = checked(checked(blocksWide * blocksHigh) * mipDepth * bytesPerBlock);
+            }
+
+            if (level == 0)
+                baseLevel = levelBytes;
+            total = checked(total + levelBytes);
+            mipWidth = Math.Max(1, mipWidth / 2);
+            mipHeight = Math.Max(1, mipHeight / 2);
+            mipDepth = Math.Max(1, mipDepth / 2);
+        }
+
+        long aligned = AlignUp(total, allocationAlignmentBytes);
+        return new VolumeTextureEstimate(
+            width, height, depth, format, levels, baseLevel, total, aligned,
+            blockWidth, blockHeight, bytesPerBlock,
+            "Logical 3D texture payload estimate only. Does not model Xbox 360 Xenos tiled/swizzled volume addressing, slice layout, packed mip tails, pitch, metadata, residency or runtime allocation. Alignment is a configurable planning assumption, not a hardware guarantee.");
     }
 
     public static RenderTargetEstimate EstimateRenderTarget(

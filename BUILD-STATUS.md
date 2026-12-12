@@ -498,3 +498,9 @@ The following implementation work has been added after the last recorded Windows
 
 - **G/E:** Expanded 2D and 3D mip-set regression coverage for null descriptors, non-positive aggregate budgets, truncated source payloads, and endian-mode changes between levels. These cases complement the existing dimension-growth, block-size, aggregate-cap, cancellation and successful-output checks.
 - The additional cases are awaiting the next Windows .NET 10 CI run; no pass is claimed until that run completes.
+
+## 3D texture resource planning — 12 December 2026
+
+- **E/F:** Added a 3D texture payload estimator for RGBA32, RGB565, Alpha8, BC1, BC2, BC3 and BC5. It computes base-level bytes, a width/height/depth-halved mip chain, compressed partial-block rounding, and configurable allocation alignment.
+- **G:** Added regression checks for BC1 block-volume sizing, complete 3D mip-chain sizing, uncompressed RGBA volume sizing, invalid depth, invalid mip count and invalid alignment.
+- This remains a planning estimate, not a claim about Xenos tiled volume layout, packed mip tails, runtime residency or an Xbox 360 SDK allocation. CI verification is pending.

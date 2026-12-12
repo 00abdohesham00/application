@@ -3218,6 +3218,59 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner calculates BC1 4x4 block payload",
         bc1Base.BaseLevelBytes == 8 && bc1Base.MipChainBytes == 8);
 
+    Xbox360ResourcePlanner.VolumeTextureEstimate bc1Volume =
+        Xbox360ResourcePlanner.EstimateVolumeTexture(
+            5, 7, 3, Xbox360ResourcePlanner.TextureFormat.Bc1,
+            mipLevels: 1, allocationAlignmentBytes: 64);
+    Check("Xbox 360 resource planner estimates compressed 3D texture block volume",
+        bc1Volume.BaseLevelBytes == 96 &&
+        bc1Volume.MipChainBytes == 96 &&
+        bc1Volume.AlignedAllocationBytes == 128 &&
+        bc1Volume.BlockWidth == 4 && bc1Volume.BlockHeight == 4 &&
+        bc1Volume.BytesPerBlock == 8);
+    Xbox360ResourcePlanner.VolumeTextureEstimate bc1VolumeMips =
+        Xbox360ResourcePlanner.EstimateVolumeTexture(
+            5, 7, 3, Xbox360ResourcePlanner.TextureFormat.Bc1);
+    Check("Xbox 360 resource planner halves 3D width, height and depth through mip levels",
+        bc1VolumeMips.MipLevels == 3 &&
+        bc1VolumeMips.BaseLevelBytes == 96 &&
+        bc1VolumeMips.MipChainBytes == 120);
+    Xbox360ResourcePlanner.VolumeTextureEstimate rgbaVolume =
+        Xbox360ResourcePlanner.EstimateVolumeTexture(
+            2, 2, 2, Xbox360ResourcePlanner.TextureFormat.Rgba32);
+    Check("Xbox 360 resource planner estimates uncompressed 3D mip chains",
+        rgbaVolume.BaseLevelBytes == 32 &&
+        rgbaVolume.MipChainBytes == 40 &&
+        rgbaVolume.MipLevels == 2);
+    bool invalidVolumeDepthRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateVolumeTexture(
+            4, 4, 0, Xbox360ResourcePlanner.TextureFormat.Bc1);
+    }
+    catch (ArgumentOutOfRangeException) { invalidVolumeDepthRejected = true; }
+    Check("Xbox 360 resource planner rejects invalid 3D texture depth",
+        invalidVolumeDepthRejected);
+    bool invalidVolumeMipCountRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateVolumeTexture(
+            4, 4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, mipLevels: 4);
+    }
+    catch (ArgumentOutOfRangeException) { invalidVolumeMipCountRejected = true; }
+    Check("Xbox 360 resource planner rejects impossible 3D mip counts",
+        invalidVolumeMipCountRejected);
+    bool invalidVolumeAlignmentRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateVolumeTexture(
+            4, 4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1,
+            allocationAlignmentBytes: 0);
+    }
+    catch (ArgumentOutOfRangeException) { invalidVolumeAlignmentRejected = true; }
+    Check("Xbox 360 resource planner rejects invalid 3D texture allocation alignment",
+        invalidVolumeAlignmentRejected);
+
     Xbox360ResourcePlanner.TextureEstimate bc3OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
         5, 7, Xbox360ResourcePlanner.TextureFormat.Bc3, mipLevels: 1);
     Check("Xbox 360 resource planner rounds BC3 partial blocks upward",
