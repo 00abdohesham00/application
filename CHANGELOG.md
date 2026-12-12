@@ -1,4 +1,13 @@
-## Prepared-package semantic dependency validation — 12 December 2026\n\n- **F:** Added `PreparedPackageSemanticValidator` to inspect every packaged OBJ/MTL dependency chain: `mtllib`, `usemtl`, material declarations and MTL texture-map references.\n- **F:** Added missing-library/texture and undefined-material findings, package-root traversal protection, reparse-point rejection, quoted path and map-option handling, bounded file/line/entry processing and cancellation.\n- **H:** Integrated semantic validation into the dependency-closed package UI and display its counts/findings alongside SHA-256 integrity verification.\n- **G:** Added six regression checks for valid quoted dependencies, missing textures, undefined materials, MTL/OBJ path traversal and cancellation.\n- **Verification:** Windows .NET 10 CI run #1209 on `d30d46e9`: both Release builds succeeded; **334 passed / 0 failed**.\n- This verifies dependency references only; it does not decode every texture, compile shaders, create XEX files or prove console compatibility.\n\n## Xenos 3D addressing, PS4 SCE validation and CI cleanup — 12 December 2026
+## Prepared-package semantic dependency validation — 12 December 2026
+
+- **F:** Added `PreparedPackageSemanticValidator` to inspect every packaged OBJ/MTL dependency chain: `mtllib`, `usemtl`, material declarations and MTL texture-map references.
+- **F:** Added missing-library/texture and undefined-material findings, package-root traversal protection, reparse-point rejection, quoted path and map-option handling, bounded file/line/entry processing and cancellation.
+- **H:** Integrated semantic validation into the dependency-closed package UI and display its counts/findings alongside SHA-256 integrity verification.
+- **G:** Added six regression checks for valid quoted dependencies, missing textures, undefined materials, MTL/OBJ path traversal and cancellation.
+- **Verification:** Windows .NET 10 CI run #1209 on `d30d46e9`: both Release builds succeeded; **334 passed / 0 failed**.
+- This verifies dependency references only; it does not decode every texture, compile shaders, create XEX files or prove console compatibility.
+
+## Xenos 3D addressing, PS4 SCE validation and CI cleanup — 12 December 2026
 
 - **E:** Added explicit Xenos 3D address-period reporting: 1-byte elements use 64x32x8 blocks; 2-byte and larger elements use 32x32x8 blocks. Added full-period bijection checks and complete 1-byte and BC1 volume untile round trips.
 - **E:** Added final cancellation checks to 2D/3D untile operations and improved truncated-input diagnostics.
