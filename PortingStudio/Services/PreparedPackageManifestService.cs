@@ -24,11 +24,11 @@ public sealed class PreparedPackageManifestService
         if (PathsOverlap(root, source)) throw new InvalidOperationException("Prepared package folder must be separate from the original source project.");
         if (File.Exists(output)) throw new IOException("Manifest output already exists; choose a new filename.");
         if (!IsWithin(root, output)) throw new InvalidOperationException("Package manifest must be written inside the prepared package folder.");
-        if (HasReparsePoint(root)) throw new InvalidOperationException("Prepared package cannot contain symbolic links or reparse points.");
+        ValidatePackageTree(root, cancellationToken);
         const int maximumPackageFiles = 1_000_000;
         var files = new List<PreparedPackageFile>();
         long totalBytes = 0;
-        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
+        foreach (string file in EnumeratePackageFiles(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (string.Equals(Path.GetFullPath(file), output, StringComparison.OrdinalIgnoreCase)) continue;
@@ -52,7 +52,7 @@ public sealed class PreparedPackageManifestService
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
             source, profileName,
             "Prepared asset inventory only — NOT an Xbox 360 executable or certified console package.",
-            totalBytes,files.Count,files,
+            totalBytes,files.Count,files.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
             ["Hashes establish package file identity, not semantic correctness.","Xbox 360 resource encoding, shader conversion, SDK packaging, executable generation and hardware/runtime validation are not performed.","Use only assets and development tools you are authorized to use."]);
         string outputDirectory = Path.GetDirectoryName(output)!;
         Directory.CreateDirectory(outputDirectory);
@@ -86,7 +86,7 @@ public sealed class PreparedPackageManifestService
         string manifest = Path.GetFullPath(manifestPath);
         if (!IsWithin(root, manifest)) throw new InvalidOperationException("Package manifest must be inside the prepared package folder.");
         if (!File.Exists(manifest)) throw new FileNotFoundException("Package manifest was not found.", manifest);
-        if (HasReparsePoint(root)) throw new InvalidOperationException("Package verification does not follow symbolic links or reparse points.");
+        ValidatePackageTree(root, cancellationToken);
         if ((File.GetAttributes(manifest) & FileAttributes.ReparsePoint) != 0)
             throw new InvalidOperationException("Package manifest cannot be a symbolic link or reparse point.");
         PreparedPackageManifest data;
@@ -157,7 +157,7 @@ public sealed class PreparedPackageManifestService
 
         var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string manifestRelativePath = Path.GetRelativePath(root, manifest).Replace('\\', '/');
-        foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+        foreach (string file in EnumeratePackageFiles(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             string relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
@@ -231,5 +231,49 @@ public sealed class PreparedPackageManifestService
         return string.Equals(x,y,StringComparison.OrdinalIgnoreCase) || x.StartsWith(y+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || y.StartsWith(x+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
     }
     private static bool IsWithin(string root,string path){string rel=Path.GetRelativePath(root,path);return !Path.IsPathRooted(rel)&&rel!=".."&&!rel.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal);}
-    private static bool HasReparsePoint(string root){var di=new DirectoryInfo(root);if((di.Attributes&FileAttributes.ReparsePoint)!=0)return true;return Directory.EnumerateFileSystemEntries(root,"*",SearchOption.AllDirectories).Any(p=>(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0);}
+    private const int MaximumPackageTreeEntries = 2_000_000;
+
+    private static void ValidatePackageTree(string root, CancellationToken cancellationToken)
+    {
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidOperationException("Prepared package root cannot be a symbolic link or reparse point.");
+
+        foreach (string _ in EnumeratePackageFiles(root, cancellationToken))
+        {
+        }
+    }
+
+    private static IEnumerable<string> EnumeratePackageFiles(
+        string root,
+        CancellationToken cancellationToken)
+    {
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(root);
+        int visitedEntries = 0;
+
+        while (pendingDirectories.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pendingDirectories.Pop();
+
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                visitedEntries++;
+                if (visitedEntries > MaximumPackageTreeEntries)
+                    throw new InvalidDataException(
+                        "Prepared package exceeds the 2,000,000-entry traversal limit.");
+
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidOperationException(
+                        $"Prepared package cannot contain symbolic links or reparse points: {entry}");
+
+                if ((attributes & FileAttributes.Directory) != 0)
+                    pendingDirectories.Push(entry);
+                else
+                    yield return entry;
+            }
+        }
+    }
 }
