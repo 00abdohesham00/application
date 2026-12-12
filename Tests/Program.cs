@@ -91,10 +91,11 @@ try
         File.WriteAllText(Path.Combine(caseSensitiveRoot, "Folder", "upper.txt"), "upper");
         File.WriteAllText(Path.Combine(caseSensitiveRoot, "folder", "lower.txt"), "lower");
         ScanReport caseSensitiveScan = await scanner.AnalyzeAsync(caseSensitiveRoot);
-        Check("Directory scan preserves distinct case-sensitive paths on Unix",
-            caseSensitiveScan.DirectoryCount == 3 &&
-            caseSensitiveScan.Files.Any(f => f.RelativePath == "Folder/upper.txt") &&
-            caseSensitiveScan.Files.Any(f => f.RelativePath == "folder/lower.txt"));
+        int upperCasePathIndex = caseSensitiveScan.Files.FindIndex(f => f.RelativePath == "Folder/upper.txt");
+        int lowerCasePathIndex = caseSensitiveScan.Files.FindIndex(f => f.RelativePath == "folder/lower.txt");
+        Check("Directory scan preserves and deterministically orders case-sensitive paths on Unix",
+            caseSensitiveScan.DirectoryCount == 3 && upperCasePathIndex >= 0 &&
+            lowerCasePathIndex >= 0 && upperCasePathIndex < lowerCasePathIndex);
     }
 
     string sfoPath = Path.Combine(project, "PARAM.SFO");
