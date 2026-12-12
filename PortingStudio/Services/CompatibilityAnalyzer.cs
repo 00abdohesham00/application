@@ -1889,9 +1889,9 @@ public sealed class CompatibilityAnalyzer
                 if (!File.Exists(item.FullPath))
                     continue;
 
-                ObjInspectionReport r = _objInspector.Inspect(item.FullPath);
-                MeshQualityResult quality = _meshQualityAnalyzer.Analyze(item.FullPath);
-                MeshTopologyResult topology = _topologyAnalyzer.Analyze(item.FullPath);
+                ObjInspectionReport r = _objInspector.Inspect(item.FullPath, ct);
+                MeshQualityResult quality = _meshQualityAnalyzer.Analyze(item.FullPath, ct);
+                MeshTopologyResult topology = _topologyAnalyzer.Analyze(item.FullPath, ct);
                 report.TotalDuplicatePositions += quality.DuplicatePositionCount;
                 report.TotalDegenerateTriangles += quality.DegenerateTriangleCount;
                 report.TotalInconsistentWindingEdges += quality.InconsistentWindingEdgeCount;
