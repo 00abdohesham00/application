@@ -13,13 +13,13 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Compatibility profiles, structural readiness, warnings/unknowns, memory estimates | Implemented in source | Configurable profile values are planning heuristics, not official hardware limits. |
 | Issue filtering and selected-asset detail | Implemented in source | Existing Xbox 360 Compatibility Engine workspace. |
 | JSON, HTML and issue-CSV detailed reports | Implemented / extended | CompatibilityReportExporter supports JSON/HTML and spreadsheet-safe issue CSV; dashboard exposes HTML and CSV actions. |
-| PPM to PNG/BMP/JPEG/TIFF, resizing, batch logs and failure reporting | Implemented / extended | Existing WPF encoder pipeline; this increment adds read-back decode/dimension validation and memory reporting. Windows runtime verification pending. |
+| PPM/raster/TGA/DDS to PNG/BMP/JPEG/TIFF, resizing, batch logs and failure reporting | Implemented / extended | Read-back decode/dimension validation; legacy and DX10 BC1–BC5 DDS base-mip decoding. DDS-to-raster emits only the base mip. |
 | OBJ triangulation and dependency copying | Implemented in source | Existing ObjPreparationService copies MTL/texture dependencies. |
 | OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
 | OBJ simplification | Partial | Deterministic spatial vertex clustering with quality slider/presets; not feature-aware QEM and can alter seams/silhouettes. |
 | Material conversion | Partial | MTL to engine-neutral JSON; common fields and texture refs, not Xbox shader/material binary. |
-| Prepared package/build preparation | Extended / partial | Multi-model dependency-closed OBJ preparation, shared-dependency deduplication, transactional output, SHA-256 inventory verification, semantic OBJ → MTL → texture reference validation and a versioned JSON validation report included in the inventory. Still not an Xbox 360 platform package or executable build. |
-| Xbox 360 format/SDK/runtime compatibility | Not implemented / unverified | Requires legitimate platform SDK/toolchain and target hardware; structural checks are not proof. |
+| Prepared package/build preparation | Extended / partial | Multi-model dependency-closed OBJ preparation, shared-dependency deduplication, transactional output, SHA-256 inventory verification, semantic OBJ → MTL → texture validation, versioned report, and standard BC1–BC5 DDS output from caller-described untiled Xenos 2D mips. Still not an Xbox 360 platform package or executable build. |
+| Xbox 360 format/SDK/runtime compatibility | Partial / unverified | Bounded Xenos 2D/3D untile primitives and a caller-described 2D Xenos-mip-to-standard-DDS output path exist. No proprietary XPR/XG writer, packed mip-tail reconstruction, shader compiler, XEX or target-hardware certification. |
 | Preserve existing UI and architecture | Implemented in source / statically checked | Changes are additive to existing WPF project; runtime regression still pending. |
 
 ## Engineering requirements
