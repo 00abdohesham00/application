@@ -2437,6 +2437,74 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             (issue.Category == "Unverified MTL property" ||
              issue.Category == "Unverified MTL texture property")));
 
+    string semanticPackage = Path.Combine(temp, "SemanticPackage");
+    string semanticModels = Path.Combine(semanticPackage, "Models");
+    string semanticMaterials = Path.Combine(semanticPackage, "Materials");
+    string semanticTextures = Path.Combine(semanticMaterials, "textures");
+    Directory.CreateDirectory(semanticModels);
+    Directory.CreateDirectory(semanticTextures);
+    string semanticObj = Path.Combine(semanticModels, "hero.obj");
+    string semanticMtl = Path.Combine(semanticMaterials, "shared lib.mtl");
+    string semanticTexture = Path.Combine(semanticTextures, "brick color.png");
+    File.WriteAllText(semanticObj,
+        "mtllib \"../Materials/shared lib.mtl\"\nusemtl \"Brick Wall\"\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    File.WriteAllText(semanticMtl,
+        "newmtl Brick Wall\nmap_Kd -o -1.0 0 0 \"textures/brick color.png\"\n");
+    File.WriteAllBytes(semanticTexture, [137, 80, 78, 71]);
+    PreparedPackageSemanticValidator semanticValidator = new();
+    PreparedPackageSemanticValidationResult validSemantics =
+        semanticValidator.Validate(semanticPackage);
+    Check("Prepared-package semantic validation resolves quoted OBJ, MTL and texture paths with map options",
+        validSemantics.IsValid && validSemantics.ObjFilesChecked == 1 &&
+        validSemantics.MaterialLibrariesChecked == 1 && validSemantics.ReferencesChecked == 2);
+
+    File.WriteAllText(semanticMtl,
+        "newmtl Brick Wall\nmap_Kd \"textures/missing texture.png\"\n");
+    PreparedPackageSemanticValidationResult missingTextureSemantics =
+        semanticValidator.Validate(semanticPackage);
+    Check("Prepared-package semantic validation reports missing MTL texture dependencies",
+        !missingTextureSemantics.IsValid &&
+        missingTextureSemantics.Issues.Any(issue =>
+            issue.Contains("missing texture", StringComparison.OrdinalIgnoreCase)));
+
+    File.WriteAllText(semanticMtl,
+        "newmtl Different Material\nmap_Kd \"textures/brick color.png\"\n");
+    PreparedPackageSemanticValidationResult undefinedMaterialSemantics =
+        semanticValidator.Validate(semanticPackage);
+    Check("Prepared-package semantic validation reports OBJ usemtl names absent from referenced libraries",
+        !undefinedMaterialSemantics.IsValid &&
+        undefinedMaterialSemantics.Issues.Any(issue =>
+            issue.Contains("Brick Wall", StringComparison.OrdinalIgnoreCase) &&
+            issue.Contains("not defined", StringComparison.OrdinalIgnoreCase)));
+
+    File.WriteAllText(semanticMtl,
+        "newmtl Brick Wall\nmap_Kd \"../../outside.png\"\n");
+    PreparedPackageSemanticValidationResult traversalSemantics =
+        semanticValidator.Validate(semanticPackage);
+    Check("Prepared-package semantic validation rejects MTL texture paths escaping the package root",
+        !traversalSemantics.IsValid &&
+        traversalSemantics.Issues.Any(issue =>
+            issue.Contains("escapes the package root", StringComparison.OrdinalIgnoreCase)));
+
+    File.WriteAllText(semanticObj,
+        "mtllib \"../../outside.mtl\"\nusemtl Brick Wall\n");
+    PreparedPackageSemanticValidationResult unsafeLibrarySemantics =
+        semanticValidator.Validate(semanticPackage);
+    Check("Prepared-package semantic validation rejects OBJ material-library paths escaping the package root",
+        !unsafeLibrarySemantics.IsValid &&
+        unsafeLibrarySemantics.Issues.Any(issue =>
+            issue.Contains("unsafe material-library", StringComparison.OrdinalIgnoreCase)));
+
+    using (var cancelledSemanticValidation = new CancellationTokenSource())
+    {
+        cancelledSemanticValidation.Cancel();
+        bool semanticValidationCancelled = false;
+        try { semanticValidator.Validate(semanticPackage, cancelledSemanticValidation.Token); }
+        catch (OperationCanceledException) { semanticValidationCancelled = true; }
+        Check("Prepared-package semantic validation honors pre-cancelled tokens",
+            semanticValidationCancelled);
+    }
+
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
     File.WriteAllText(Path.Combine(packageFolder, "model.obj"), "v 0 0 0\n");
