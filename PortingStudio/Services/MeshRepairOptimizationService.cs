@@ -69,8 +69,11 @@ public sealed class MeshRepairOptimizationService
         if (options.QualityPercent is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(options.QualityPercent));
 
         string source = Path.GetFullPath(sourcePath), output = Path.GetFullPath(outputPath);
-        if (string.Equals(source, output, StringComparison.OrdinalIgnoreCase)) throw new IOException("Output must not overwrite the source OBJ.");
-        if (File.Exists(output)) throw new IOException($"Output already exists: {output}");
+        StringComparison pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        if (string.Equals(source, output, pathComparison)) throw new IOException("Output must not overwrite the source OBJ.");
+        if (File.Exists(output) || Directory.Exists(output)) throw new IOException($"Output path already exists: {output}");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         string outputDirectory = Path.GetDirectoryName(output)!;
         if (HasReparsePointInPath(outputDirectory)) throw new InvalidOperationException("Output path cannot contain symbolic links or reparse points.");
@@ -295,7 +298,7 @@ public sealed class MeshRepairOptimizationService
 
         var warnings=new List<string>();
         if(options.QualityPercent<100) warnings.Add("Vertex-cluster simplification is approximate; inspect silhouettes, UV seams and thin features before use.");
-        if (!string.Equals(Path.GetDirectoryName(source), Path.GetDirectoryName(output), StringComparison.OrdinalIgnoreCase) && lines.Any(line => Tokens(line).FirstOrDefault() == "mtllib"))
+        if (!string.Equals(Path.GetDirectoryName(source), Path.GetDirectoryName(output), pathComparison) && lines.Any(line => Tokens(line).FirstOrDefault() == "mtllib"))
             warnings.Add("MTL and texture dependencies were not copied or rebased. Keep the original relative dependency layout or run the OBJ preparation pipeline and validate the prepared folder.");
         if(invalidFaceLines.Count>0) warnings.Add($"{invalidFaceLines.Count} invalid face declarations were preserved as comments for manual review.");
         if(reoriented>0) warnings.Add("Face winding was made locally consistent across manifold triangle adjacency; outward orientation is not guaranteed for open/non-manifold meshes.");
