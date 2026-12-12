@@ -380,3 +380,13 @@ The following implementation work has been added after the last recorded Windows
 - Added a pre-cancelled PPM inspection regression; existing callers remain compatible through an optional token.
 - Windows .NET 10 CI run #1014: **289 passed / 0 failed**; WPF application and regression runner both built successfully.
 - Estimated progress: A 94%, B 91%, C 92%, D 94%, E 61%, F 38%, G 94%, H 88%; overall application development 85%.
+
+## Additional implementation after CI run #1014 — 12 December 2026
+
+- Current development branch head: `3dc0d49fae5282bd711bb830df8115a7d3253721`.
+- **D:** PSARC TOC entries now undergo cross-entry stored-payload overlap validation; adjacent ranges remain valid. Added malformed-overlap and valid-adjacency fixtures.
+- **D:** ELF section-name offsets are checked against the selected section-name string-table size. Added valid and malformed fixtures.
+- **C/G:** MTL material conversion now supports optional cancellation, checks it during parsing and before atomic output publication, and includes a pre-cancelled regression.
+- **A/C/G:** OBJ preparation's MTL texture-map scan now uses a line-by-line reader with cancellation checks rather than `string.Split` allocation.
+- Regression source has new checks/fixtures, but **the latest changes have not been built or tested yet**. The last verified Windows .NET 10 run remains #1014 on the preceding revision: 289 passed / 0 failed; both builds succeeded.
+- Current documented estimates remain A 94%, B 91%, C 92%, D 94%, E 61%, F 38%, G 94%, H 88%; overall 85%. Reassess after the next verification and implementation pass.
