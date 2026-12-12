@@ -2449,7 +2449,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllText(semanticObj,
         "mtllib \"../Materials/shared lib.mtl\"\nusemtl \"Brick Wall\"\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     File.WriteAllText(semanticMtl,
-        "newmtl Brick Wall\nmap_Kd -o -1.0 0 0 \"textures/brick color.png\"\n");
+        "newmtl Brick Wall\nmap_Kd -o -1.0 0 0 -mm -1 1 -bm -0.5 \"textures/brick color.png\"\n");
     File.WriteAllBytes(semanticTexture, [137, 80, 78, 71]);
     PreparedPackageSemanticValidator semanticValidator = new();
     PreparedPackageSemanticValidationResult validSemantics =
