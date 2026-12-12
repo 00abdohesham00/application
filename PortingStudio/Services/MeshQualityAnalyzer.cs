@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Numerics;
+using System.Threading;
 
 namespace PortingStudio.Services;
 
@@ -18,9 +19,10 @@ public sealed class MeshQualityAnalyzer
     private const double DuplicatePositionTolerance = 0.000001;
     private const double DegenerateAreaSquaredThreshold = 1e-20;
 
-    public MeshQualityResult Analyze(string filePath)
+    public MeshQualityResult Analyze(string filePath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        cancellationToken.ThrowIfCancellationRequested();
         string fullPath = Path.GetFullPath(filePath);
 
         if (!File.Exists(fullPath))
@@ -49,6 +51,7 @@ public sealed class MeshQualityAnalyzer
         string? rawLine;
         while ((rawLine = reader.ReadLine()) is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (++lineCount > MaximumLines)
                 throw new InvalidDataException($"OBJ exceeds the {MaximumLines:N0} line quality-analysis limit.");
             if (rawLine.Length > MaximumLineLength)

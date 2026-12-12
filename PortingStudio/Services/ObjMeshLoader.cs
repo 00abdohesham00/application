@@ -1,6 +1,7 @@
 
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media.Media3D;
@@ -55,7 +56,7 @@ public sealed class ObjMeshLoader
         public List<bool> HasExplicitNormal { get; } = new();
     }
 
-    public ObjMeshData Load(string filePath)
+    public ObjMeshData Load(string filePath, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -64,6 +65,7 @@ public sealed class ObjMeshLoader
                 nameof(filePath));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         string fullObjPath = Path.GetFullPath(filePath);
 
         if (!File.Exists(fullObjPath))
@@ -119,6 +121,7 @@ public sealed class ObjMeshLoader
         string? rawLine;
         while ((rawLine = reader.ReadLine()) is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
             if (lineNumber > MaxLines)
                 throw new InvalidDataException("OBJ file exceeds the 5,000,000-line preview limit.");

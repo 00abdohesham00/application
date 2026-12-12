@@ -263,3 +263,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added BOM compatibility and sparse-file input-limit regressions; compatibility analyzer now reports oversized asset inputs as diagnostics rather than terminating a report.
 - Windows .NET 10 CI run #944 on commit `b978c76`: **268 passed, 0 failed**; WPF and regression builds both succeeded with 0 warnings and 0 errors.
 - Progress estimates: A 93%, B 89%, C 92%, D 93%, E 60%, F 31%, G 86%, H 85%; overall application development 81%. Full PS4 decryption, Xenos texture untile, Xbox 360 shader compilation, XEX generation and hardware validation remain unimplemented.
+
+
+## Cancellation-aware geometry readers — 12 December 2026
+
+- **A/G:** OBJ preview loading, structural inspection and mesh-quality analysis now accept optional CancellationToken values, check cancellation before opening input, and check again while reading lines. Existing callers remain source-compatible because the token is optional.
+- Added three pre-cancelled regression checks covering all three geometry readers.
+- Latest completed Windows .NET 10 CI before this change: **268 passed, 0 failed** on documentation snapshot 9b1aa6b. This cancellation-aware batch awaits CI.

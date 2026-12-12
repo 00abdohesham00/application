@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using PortingStudio.Models;
 
 namespace PortingStudio.Services;
@@ -23,10 +24,11 @@ public sealed class ObjModelInspector
     private const int MaxWarnings = 10_000;
     private const int MaxLines = 5_000_000;
 
-    public ObjInspectionReport Inspect(string filePath)
+    public ObjInspectionReport Inspect(string filePath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
 
+        cancellationToken.ThrowIfCancellationRequested();
         string fullPath = Path.GetFullPath(filePath);
 
         if (!File.Exists(fullPath))
@@ -86,6 +88,7 @@ public sealed class ObjModelInspector
         string? raw;
         while ((raw = reader.ReadLine()) is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
             if (lineNumber > MaxLines)
                 throw new InvalidDataException("OBJ exceeds the 5,000,000-line inspection limit.");

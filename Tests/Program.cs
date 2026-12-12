@@ -1079,6 +1079,21 @@ MeshQualityResult largerQuality = new MeshQualityAnalyzer().Analyze(largerQualit
 Check("Mesh quality processes a larger 10,000-vertex OBJ fixture",
     largerQuality.VertexCount == 10000 && largerQuality.TriangleCount == 1 && largerQuality.InvalidFaceCount == 0);
 
+using (var cancelledObjRead = new CancellationTokenSource())
+{
+    cancelledObjRead.Cancel();
+    bool qualityReadCancelled = false, inspectionReadCancelled = false, previewReadCancelled = false;
+    try { new MeshQualityAnalyzer().Analyze(largerQualityObj, cancelledObjRead.Token); }
+    catch (OperationCanceledException) { qualityReadCancelled = true; }
+    try { new ObjModelInspector().Inspect(largerQualityObj, cancelledObjRead.Token); }
+    catch (OperationCanceledException) { inspectionReadCancelled = true; }
+    try { new ObjMeshLoader().Load(largerQualityObj, cancelledObjRead.Token); }
+    catch (OperationCanceledException) { previewReadCancelled = true; }
+    Check("Mesh quality analysis honors cancellation before file processing", qualityReadCancelled);
+    Check("OBJ structural inspection honors cancellation before file processing", inspectionReadCancelled);
+    Check("OBJ preview loading honors cancellation before file processing", previewReadCancelled);
+}
+
 string oversizedQualityLineObj = Path.Combine(project, "Models", "quality-oversized-line.obj");
 File.WriteAllText(oversizedQualityLineObj,
     "v 0 0 0\n" + new string('x', 1_000_001) + "\nv 1 0 0\n");

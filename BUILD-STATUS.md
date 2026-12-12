@@ -304,3 +304,10 @@ The following implementation work has been added after the last recorded Windows
 - **C:** Material-library loading is capped at 256 unique paths and compares paths using OS-specific case sensitivity.
 - **D/G:** Manifest parsing uses a BOM-aware UTF-8 reader over the already size-validated stream; regression coverage checks a UTF-8 BOM manifest.
 - Latest completed Windows .NET 10 CI: **267 passed / 0 failed** on commit f0776a8. The new library/manifest changes await CI.
+
+
+## Cancellation-aware geometry readers — 12 December 2026
+
+- **A/G:** OBJ preview loading, structural inspection and mesh-quality analysis now accept optional CancellationToken values and honor cancellation before opening the source and during line-by-line parsing.
+- Added three pre-cancelled regression assertions; existing call sites remain compatible.
+- Latest completed Windows .NET 10 CI before this batch: run #946, **268 passed / 0 failed**. The cancellation-aware geometry-reader change awaits its own verification.
