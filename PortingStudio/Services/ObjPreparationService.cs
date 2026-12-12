@@ -399,26 +399,35 @@ public sealed class ObjPreparationService
                     throw new InvalidOperationException(
                         $"MTL dependency conflicts with the prepared OBJ: {mtlRef}");
 
-                if (!stagedFiles.ContainsKey(targetMtl))
+                string mtlText;
+                using (var mtlStream = new FileStream(
+                    mtlSource, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
-                    Directory.CreateDirectory(
-                        Path.GetDirectoryName(stagedMtl)!);
+                    if (mtlStream.Length > 32L * 1024 * 1024)
+                    {
+                        warnings.Add($"MTL dependency exceeds the 32 MB material-inspection limit: {mtlRef}");
+                        continue;
+                    }
 
-                    File.Copy(
-                        mtlSource,
-                        stagedMtl,
-                        false);
+                    if (!stagedFiles.ContainsKey(targetMtl))
+                    {
+                        Directory.CreateDirectory(
+                            Path.GetDirectoryName(stagedMtl)!);
 
-                    stagedFiles.Add(targetMtl, stagedMtl);
+                        using (var stagedMtlStream = new FileStream(
+                            stagedMtl, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        {
+                            mtlStream.CopyTo(stagedMtlStream);
+                        }
+
+                        stagedFiles.Add(targetMtl, stagedMtl);
+                    }
+
+                    mtlStream.Position = 0;
+                    using var mtlTextReader = new StreamReader(
+                        mtlStream, detectEncodingFromByteOrderMarks: true);
+                    mtlText = mtlTextReader.ReadToEnd();
                 }
-
-                if (new FileInfo(mtlSource).Length > 32L * 1024 * 1024)
-                {
-                    warnings.Add($"MTL dependency exceeds the 32 MB material-inspection limit: {mtlRef}");
-                    continue;
-                }
-
-                string mtlText = File.ReadAllText(mtlSource);
                 using (var mtlReader = new StringReader(mtlText))
                 {
                     string? mtlLine;

@@ -81,10 +81,12 @@ public sealed class ObjMaterialLoader
         if (IsReparsePoint(fullLibraryPath))
             return;
 
-        var fileInfo = new FileInfo(fullLibraryPath);
-
-        if (fileInfo.Length > MaxMaterialFileSize)
+        using var sourceStream = new FileStream(
+            fullLibraryPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaxMaterialFileSize)
             return;
+        using var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true);
 
         string libraryDirectory =
             Path.GetDirectoryName(fullLibraryPath)!;
@@ -92,7 +94,8 @@ public sealed class ObjMaterialLoader
         ObjMaterialDefinition? current = null;
         int lineCount = 0;
 
-        foreach (string rawLine in File.ReadLines(fullLibraryPath))
+        string? rawLine;
+        while ((rawLine = reader.ReadLine()) is not null)
         {
             lineCount++;
 

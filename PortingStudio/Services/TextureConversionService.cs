@@ -319,15 +319,14 @@ public sealed class TextureConversionService
             throw new NotSupportedException(
                 "Supported source textures are PPM, PNG, JPEG, BMP, TIFF, uncompressed/RLE TGA, legacy DXT1-DXT5 DDS and signed/unsigned BC5/ATI2. DX10, cubemaps, volume textures and Xbox-specific swizzling are not supported.");
 
-        var info = new FileInfo(sourcePath);
-        if (info.Length <= 0 || info.Length > 256L * 1024 * 1024)
-            throw new InvalidDataException("Raster texture must be between 1 byte and 256 MB.");
-
         try
         {
             BitmapSource decoded;
             using (var stream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
+                if (stream.Length <= 0 || stream.Length > 256L * 1024 * 1024)
+                    throw new InvalidDataException("Raster texture must be between 1 byte and 256 MB.");
+
                 BitmapDecoder decoder = BitmapDecoder.Create(
                     stream,
                     BitmapCreateOptions.PreservePixelFormat,
@@ -366,11 +365,16 @@ public sealed class TextureConversionService
         const uint ddsCaps2CubeMapAndFaces = 0x0000FE00;
         const uint ddsCaps2Volume = 0x00200000;
 
-        var info = new FileInfo(sourcePath);
-        if (info.Length < ddsHeaderBytes || info.Length > 256L * 1024 * 1024)
-            throw new InvalidDataException("DDS file must be between 128 bytes and 256 MB.");
+        byte[] data;
+        using (var sourceStream = new FileStream(
+            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (sourceStream.Length < ddsHeaderBytes || sourceStream.Length > 256L * 1024 * 1024)
+                throw new InvalidDataException("DDS file must be between 128 bytes and 256 MB.");
 
-        byte[] data = File.ReadAllBytes(sourcePath);
+            data = new byte[checked((int)sourceStream.Length)];
+            sourceStream.ReadExactly(data);
+        }
         if (!data.AsSpan(0, 4).SequenceEqual("DDS "u8))
             throw new InvalidDataException("DDS magic is invalid.");
         if (BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(4, 4)) != 124 ||
@@ -657,11 +661,16 @@ public sealed class TextureConversionService
 
     private static BitmapSource DecodeTga(string sourcePath)
     {
-        var info = new FileInfo(sourcePath);
-        if (info.Length < 18 || info.Length > 256L * 1024 * 1024)
-            throw new InvalidDataException("TGA texture must be between 18 bytes and 256 MB.");
+        byte[] data;
+        using (var sourceStream = new FileStream(
+            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (sourceStream.Length < 18 || sourceStream.Length > 256L * 1024 * 1024)
+                throw new InvalidDataException("TGA texture must be between 18 bytes and 256 MB.");
 
-        byte[] data = File.ReadAllBytes(sourcePath);
+            data = new byte[checked((int)sourceStream.Length)];
+            sourceStream.ReadExactly(data);
+        }
         int idLength = data[0];
         int colorMapType = data[1];
         int imageType = data[2];

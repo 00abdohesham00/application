@@ -26,8 +26,6 @@ public sealed class MtlMaterialConversionService
     public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string assetRoot)
     {
         if (!File.Exists(mtlPath)) throw new FileNotFoundException("MTL file not found.", mtlPath);
-        if (new FileInfo(mtlPath).Length > MaximumMtlBytes)
-            throw new InvalidDataException("MTL file exceeds the 32 MB conversion limit.");
         if (string.IsNullOrWhiteSpace(assetRoot)) throw new ArgumentException("Asset root is required.", nameof(assetRoot));
         string source = Path.GetFullPath(mtlPath), output = Path.GetFullPath(outputJsonPath);
         string normalizedAssetRoot = Path.GetFullPath(assetRoot);

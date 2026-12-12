@@ -1538,9 +1538,9 @@ public sealed class CompatibilityAnalyzer
                 return;
             }
 
-            var info = new FileInfo(manifestPath);
-
-            if (info.Length > 2 * 1024 * 1024)
+            using var manifestStream = new FileStream(
+                manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (manifestStream.Length > 2 * 1024 * 1024)
             {
                 Add(
                     report,
@@ -1553,7 +1553,7 @@ public sealed class CompatibilityAnalyzer
                 return;
             }
 
-            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            using JsonDocument document = JsonDocument.Parse(manifestStream);
             JsonElement data = document.RootElement;
 
             if (data.ValueKind != JsonValueKind.Object)
@@ -2679,11 +2679,15 @@ public sealed class CompatibilityAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                var info = new FileInfo(item.FullPath);
-                if (info.Length <= 0 || info.Length > 16L * 1024 * 1024)
+                using var shaderStream = new FileStream(
+                    item.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (shaderStream.Length <= 0 || shaderStream.Length > 16L * 1024 * 1024)
                     throw new InvalidDataException("Shader source must be between 1 byte and 16 MB.");
 
-                string source = new UTF8Encoding(false, true).GetString(File.ReadAllBytes(item.FullPath));
+                using var shaderReader = new StreamReader(
+                    shaderStream, new UTF8Encoding(false, true),
+                    detectEncodingFromByteOrderMarks: false);
+                string source = shaderReader.ReadToEnd();
                 string sanitized = StripShaderCommentsAndStrings(source, out bool terminated);
                 if (!terminated)
                     throw new InvalidDataException("Shader source contains an unterminated block comment or string literal.");
