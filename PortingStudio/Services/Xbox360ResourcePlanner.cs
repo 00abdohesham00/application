@@ -460,30 +460,14 @@ public static class Xbox360ResourcePlanner
         long otherReservedBytes = 0,
         long unifiedMemoryBudgetBytes = NominalUnifiedMemoryBytes)
     {
-        if (textures is not null &&
-            (textures.TotalLogicalBytes < 0 ||
-             textures.TotalAlignedBytes < textures.TotalLogicalBytes ||
-             textures.UnifiedMemoryBudgetBytes <= 0 ||
-             !double.IsFinite(textures.BudgetUtilizationPercent) ||
-             textures.BudgetUtilizationPercent < 0))
-            throw new ArgumentException("The supplied 2D texture-set estimate contains inconsistent or negative totals.", nameof(textures));
+        if (textures is not null)
+            ValidateTextureSetEstimate(textures);
 
-        if (volumeTextures is not null &&
-            (volumeTextures.TotalLogicalBytes < 0 ||
-             volumeTextures.TotalAlignedBytes < volumeTextures.TotalLogicalBytes ||
-             volumeTextures.UnifiedMemoryBudgetBytes <= 0 ||
-             !double.IsFinite(volumeTextures.BudgetUtilizationPercent) ||
-             volumeTextures.BudgetUtilizationPercent < 0))
-            throw new ArgumentException("The supplied 3D texture-set estimate contains inconsistent or negative totals.", nameof(volumeTextures));
+        if (volumeTextures is not null)
+            ValidateVolumeTextureSetEstimate(volumeTextures);
 
-        if (geometry is not null &&
-            (geometry.VertexCount < 1 || geometry.VertexStrideBytes < 1 ||
-             geometry.IndexCount < 1 || geometry.IndexElementBits is not (16 or 32) ||
-             geometry.VertexBufferBytes < 0 || geometry.IndexBufferBytes < 0 ||
-             geometry.LogicalBytes < 0 ||
-             geometry.AlignedAllocationBytes < geometry.LogicalBytes ||
-             geometry.UnifiedMemoryBudgetBytes <= 0))
-            throw new ArgumentException("The supplied geometry estimate contains inconsistent or negative values.", nameof(geometry));
+        if (geometry is not null)
+            ValidateGeometryEstimate(geometry);
 
         long textureBytes = checked(
             (textures?.TotalLogicalBytes ?? 0) +
@@ -511,6 +495,121 @@ public static class Xbox360ResourcePlanner
                 "The maximum referenced vertex index must be within the vertex array.");
 
         return maximumReferencedVertexIndex <= ushort.MaxValue ? 16 : 32;
+    }
+
+    private static void ValidateTextureSetEstimate(TextureSetEstimate estimate)
+    {
+        if (estimate.Textures is null ||
+            estimate.Textures.Count > MaximumTextureRequests ||
+            estimate.UnifiedMemoryBudgetBytes <= 0 ||
+            estimate.TotalLogicalBytes < 0 ||
+            estimate.TotalAlignedBytes < estimate.TotalLogicalBytes ||
+            !double.IsFinite(estimate.BudgetUtilizationPercent) ||
+            estimate.BudgetUtilizationPercent < 0)
+            throw new ArgumentException("The supplied 2D texture-set estimate contains invalid metadata or totals.", nameof(estimate));
+
+        long logicalTotal = 0;
+        long alignedTotal = 0;
+        foreach (TextureEstimate? item in estimate.Textures)
+        {
+            if (item is null)
+                throw new ArgumentException("The supplied 2D texture-set estimate contains a null entry.", nameof(estimate));
+            TextureEstimate expected = EstimateTexture(
+                item.Width, item.Height, item.Format, item.MipLevels);
+            if (item.BaseLevelBytes != expected.BaseLevelBytes ||
+                item.MipChainBytes != expected.MipChainBytes ||
+                item.BlockWidth != expected.BlockWidth ||
+                item.BlockHeight != expected.BlockHeight ||
+                item.BytesPerBlock != expected.BytesPerBlock ||
+                item.AlignedAllocationBytes < item.MipChainBytes)
+                throw new ArgumentException("The supplied 2D texture-set estimate contains an inconsistent texture entry.", nameof(estimate));
+            logicalTotal = checked(logicalTotal + item.MipChainBytes);
+            alignedTotal = checked(alignedTotal + item.AlignedAllocationBytes);
+        }
+
+        ValidateSetTotals(
+            logicalTotal, alignedTotal, estimate.TotalLogicalBytes,
+            estimate.TotalAlignedBytes, estimate.UnifiedMemoryBudgetBytes,
+            estimate.ExceedsUnifiedMemoryBudget, estimate.BudgetUtilizationPercent,
+            "2D texture");
+    }
+
+    private static void ValidateVolumeTextureSetEstimate(VolumeTextureSetEstimate estimate)
+    {
+        if (estimate.Textures is null ||
+            estimate.Textures.Count > MaximumTextureRequests ||
+            estimate.UnifiedMemoryBudgetBytes <= 0 ||
+            estimate.TotalLogicalBytes < 0 ||
+            estimate.TotalAlignedBytes < estimate.TotalLogicalBytes ||
+            !double.IsFinite(estimate.BudgetUtilizationPercent) ||
+            estimate.BudgetUtilizationPercent < 0)
+            throw new ArgumentException("The supplied 3D texture-set estimate contains invalid metadata or totals.", nameof(estimate));
+
+        long logicalTotal = 0;
+        long alignedTotal = 0;
+        foreach (VolumeTextureEstimate? item in estimate.Textures)
+        {
+            if (item is null)
+                throw new ArgumentException("The supplied 3D texture-set estimate contains a null entry.", nameof(estimate));
+            VolumeTextureEstimate expected = EstimateVolumeTexture(
+                item.Width, item.Height, item.Depth, item.Format, item.MipLevels);
+            if (item.BaseLevelBytes != expected.BaseLevelBytes ||
+                item.MipChainBytes != expected.MipChainBytes ||
+                item.BlockWidth != expected.BlockWidth ||
+                item.BlockHeight != expected.BlockHeight ||
+                item.BytesPerBlock != expected.BytesPerBlock ||
+                item.AlignedAllocationBytes < item.MipChainBytes)
+                throw new ArgumentException("The supplied 3D texture-set estimate contains an inconsistent texture entry.", nameof(estimate));
+            logicalTotal = checked(logicalTotal + item.MipChainBytes);
+            alignedTotal = checked(alignedTotal + item.AlignedAllocationBytes);
+        }
+
+        ValidateSetTotals(
+            logicalTotal, alignedTotal, estimate.TotalLogicalBytes,
+            estimate.TotalAlignedBytes, estimate.UnifiedMemoryBudgetBytes,
+            estimate.ExceedsUnifiedMemoryBudget, estimate.BudgetUtilizationPercent,
+            "3D texture");
+    }
+
+    private static void ValidateSetTotals(
+        long calculatedLogical,
+        long calculatedAligned,
+        long declaredLogical,
+        long declaredAligned,
+        long budget,
+        bool declaredOverBudget,
+        double declaredUtilization,
+        string description)
+    {
+        double expectedUtilization = calculatedAligned * 100d / budget;
+        double tolerance = Math.Max(1e-9, Math.Abs(expectedUtilization) * 1e-9);
+        if (calculatedLogical != declaredLogical ||
+            calculatedAligned != declaredAligned ||
+            declaredOverBudget != (calculatedAligned > budget) ||
+            Math.Abs(declaredUtilization - expectedUtilization) > tolerance)
+            throw new ArgumentException(
+                $"The supplied {description} set totals, budget status or utilization do not match its entries.");
+    }
+
+    private static void ValidateGeometryEstimate(GeometryBufferEstimate estimate)
+    {
+        if (estimate.VertexCount is < 1 or > 20_000_000 ||
+            estimate.VertexStrideBytes is < 1 or > 4096 ||
+            estimate.IndexCount is < 1 or > 120_000_000 ||
+            estimate.IndexElementBits is not (16 or 32) ||
+            estimate.UnifiedMemoryBudgetBytes <= 0)
+            throw new ArgumentException("The supplied geometry estimate contains invalid dimensions or metadata.", nameof(estimate));
+
+        long expectedVertexBytes = checked((long)estimate.VertexCount * estimate.VertexStrideBytes);
+        long expectedIndexBytes = checked((long)estimate.IndexCount * (estimate.IndexElementBits / 8));
+        long expectedLogicalBytes = checked(expectedVertexBytes + expectedIndexBytes);
+        if (estimate.VertexBufferBytes != expectedVertexBytes ||
+            estimate.IndexBufferBytes != expectedIndexBytes ||
+            estimate.LogicalBytes != expectedLogicalBytes ||
+            estimate.AlignedAllocationBytes < expectedLogicalBytes ||
+            estimate.ExceedsUnifiedMemoryBudget !=
+                (estimate.AlignedAllocationBytes > estimate.UnifiedMemoryBudgetBytes))
+            throw new ArgumentException("The supplied geometry estimate contains inconsistent byte totals or budget status.", nameof(estimate));
     }
 
     private static void ValidateDimensions(int width, int height)
