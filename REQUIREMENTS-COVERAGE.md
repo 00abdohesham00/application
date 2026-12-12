@@ -35,6 +35,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Backups | Partial | Work performed on a separate extracted copy; no in-place original files changed. No per-file backup snapshots created inside the package. |
 
 | Xenos mip source-size planning | Extended / verified | Public 2D/3D minimum addressed-source-size helpers; per-level and aggregate address-work limits; exact-length and truncated-payload regressions. Does not infer packed mip tails or container metadata. |
+| Xenos 2D mip to standard DDS export | Extended / verified | Validates explicit mip dimensions/block sizes, untile/endian processing and standard BC1–BC5 DDS writing; no proprietary XPR/XG output or packed mip-tail inference. |
 | Typed Xbox 360 memory estimate validation | Extended / verified | Rejects negative or inconsistent texture/volume totals and geometry allocations smaller than logical payloads before aggregation. |
 
 ## Tests and verification
@@ -79,4 +80,4 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | DX10 BC4 mip-aware report estimates | Verified | DDS-declared mip counts are used consistently for BC4 alongside BC1/BC2/BC3/BC5; one- and two-mip fixtures cover the distinction. |
 | Compatibility issue CSV export | Implemented / verified | Dashboard exports quoted issue rows; tests cover commas, multiline text and formula-leading cell neutralization. |
 | Engine-window compressed-memory alternatives | Extended / verified | BC4 appears beside BC1/BC2/BC3/BC5 in the engine's alternative DDS scenarios; values remain logical estimates only. |
-| Windows .NET 10 CI | Verified | Run #1280: **401 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Includes Xenos mip payload/work-limit tests, typed resource-planner validation and mesh duplicate-face analysis. |
+| Windows .NET 10 CI | Verified | Run #1302: **412 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Includes Xenos 2D untile-to-DDS output, DDS header/mip validation, typed resource-planner validation and mesh duplicate-face analysis. |
