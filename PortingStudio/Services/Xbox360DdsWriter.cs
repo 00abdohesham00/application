@@ -215,8 +215,8 @@ public static class Xbox360DdsWriter
             throw new DirectoryNotFoundException("The DDS output directory must already exist.");
         if (HasReparsePointInPath(fullPath))
             throw new InvalidOperationException("DDS output paths cannot pass through symbolic links or reparse points.");
-        if (File.Exists(fullPath))
-            throw new IOException("DDS output already exists; existing files are never overwritten.");
+        if (File.Exists(fullPath) || Directory.Exists(fullPath))
+            throw new IOException("DDS output path already exists; existing files and directories are never overwritten.");
         return fullPath;
     }
 
