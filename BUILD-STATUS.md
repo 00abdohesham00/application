@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `3fa8c28e551722be74ffd4266fdb178409c5f919`
+- **Latest CI-verified code and workflow revision:** `d30d46e9f39f0e9c932c7ad1aa55afd13bc5dc6f`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1196](https://github.com/00abdohesham00/application/actions/runs/49021857400) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **328 passed, 0 failed**.
+- **Latest completed Windows .NET 10 CI:** [run #1209](https://github.com/00abdohesham00/application/actions/runs/49023213862) built both Release projects successfully and reported **334 passed, 0 failed**.
 - CI now tests pull-request branch commits through the pull-request event rather than launching duplicate branch-push and pull-request runs. Main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
@@ -26,7 +26,7 @@
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
-## Latest verified work — Xbox texture addressing and PS4 ELF validation
+## Latest verified work — prepared-package semantic validation\n\n- **F:** Added `PreparedPackageSemanticValidator` to check OBJ `mtllib` and `usemtl` declarations, referenced MTL material names and MTL texture-map files.\n- **F:** Reports missing libraries/textures and undefined materials; rejects absolute or out-of-root paths and reparse points. Handles quoted filenames and map options, including signed numeric option values.\n- **F:** Applies bounded package traversal, file sizes, line counts and cancellation.\n- **H:** Dependency-closed package creation now runs semantic validation and shows its result alongside the SHA-256 inventory verification.\n- **G:** Added six regression checks covering valid quoted paths, missing textures, undefined materials, unsafe OBJ/MTL paths and cancellation.\n- **Verification:** Windows .NET 10 CI run #1209 on `d30d46e9` built both Release projects successfully and reported **334 passed / 0 failed**.\n- **Boundary:** Semantic validation checks reference consistency only; it does not decode every image, generate XEX output or prove Xbox 360 compatibility.\n\n## Latest verified work — Xbox texture addressing and PS4 ELF validation
 
 - **E — Xenos 2D:** added bounded 2D untile support using the documented Xenos `Tiled2D` address decomposition. Handles 1/2/4/8/16-byte elements, 32-block storage pitch alignment, visible-region cropping, checked source extents, output-size limits and cancellation.
 - **E — Xenos 3D:** added volume untile support using the distinct `Tiled3D` address decomposition. The implementation handles the 32x16x4 macro-tile layout and separate 3D address periods; it does not treat a volume as a stack of 2D slices.
