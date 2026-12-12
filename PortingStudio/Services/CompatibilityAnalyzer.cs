@@ -1362,7 +1362,7 @@ public sealed class CompatibilityAnalyzer
                 if (fileSize == 0) zeroFileSizeSegmentCount++;
             }
 
-            if (objectType is 2 or 3 && entryPoint != 0 && !entryPointInExecutableLoadSegment)
+            if (objectType is 2 or 3 or 0xFE00 or 0xFE10 && entryPoint != 0 && !entryPointInExecutableLoadSegment)
                 throw new InvalidDataException("ELF entry point is not contained in an executable PT_LOAD segment.");
         }
 

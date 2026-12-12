@@ -219,6 +219,13 @@ try
     byte[] invalidElfEntryPoint = (byte[])validElfEntryPoint.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfEntryPoint.AsSpan(24, 8), 0x2000);
     File.WriteAllBytes(Path.Combine(project, "invalid-entrypoint.elf"), invalidElfEntryPoint);
+    byte[] validSceExecEntryPoint = (byte[])validElfEntryPoint.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(validSceExecEntryPoint.AsSpan(16, 2), 0xFE00);
+    File.WriteAllBytes(Path.Combine(project, "valid-sce-exec-entrypoint.elf"), validSceExecEntryPoint);
+    byte[] invalidSceDynExecEntryPoint = (byte[])validElfEntryPoint.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidSceDynExecEntryPoint.AsSpan(16, 2), 0xFE10);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidSceDynExecEntryPoint.AsSpan(24, 8), 0x2000);
+    File.WriteAllBytes(Path.Combine(project, "invalid-sce-dynexec-entrypoint.elf"), invalidSceDynExecEntryPoint);
     byte[] invalidElfSegment = (byte[])elfWithSegment.Clone();
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(96, 8), 4);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(104, 8), 4);
@@ -977,6 +984,13 @@ try
             a.StructuralStatus == "Header inspected"));
     Check("Compatibility analyzer rejects an ELF entry point outside executable PT_LOAD memory",
         consoleReport.Assets.Any(a => a.Asset == "invalid-entrypoint.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("entry point is not contained in an executable PT_LOAD", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer validates entry points in PS4 ET_SCE_EXEC files",
+        consoleReport.Assets.Any(a => a.Asset == "valid-sce-exec-entrypoint.elf" &&
+            a.StructuralStatus == "Header inspected"));
+    Check("Compatibility analyzer rejects invalid entry points in PS4 ET_SCE_DYNEXEC files",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-sce-dynexec-entrypoint.elf" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("entry point is not contained in an executable PT_LOAD", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer validates ELF section-name offsets against the string table",
