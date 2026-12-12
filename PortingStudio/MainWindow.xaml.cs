@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -29,6 +30,7 @@ public partial class MainWindow : Window
     private readonly ObjMeshLoader _objMeshLoader = new();
     private readonly PpmTextureInspector _ppmInspector = new();
 
+    private CancellationTokenSource? _packageBuildCancellation;
     private string? _selectedPath;
     private ScanReport? _lastReport;
     private ICollectionView? _filesView;
@@ -191,6 +193,9 @@ public partial class MainWindow : Window
             $"PreparedPackage-{DateTime.Now:yyyyMMdd-HHmmss-fff}");
 
         PreparePackageButton.IsEnabled = false;
+        using var buildCancellation = new CancellationTokenSource();
+        _packageBuildCancellation = buildCancellation;
+        CancelPackageButton.IsEnabled = true;
         try
         {
             StatusText.Text = $"Preparing {selectedModels.Length:N0} OBJ model(s)...";
@@ -199,7 +204,8 @@ public partial class MainWindow : Window
             PreparedAssetPackageResult result = await new PreparedAssetPackageBuilder().BuildAsync(
                 selectedModels.Select(file => Path.Combine(_selectedPath, file.RelativePath)),
                 _selectedPath,
-                outputRoot);
+                outputRoot,
+                buildCancellation.Token);
 
             string warningSummary = result.Warnings.Count == 0
                 ? "No preparation warnings."
@@ -219,6 +225,12 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Package preparation cancelled";
+            InspectionText.Text =
+                "Package preparation was cancelled. Temporary files and any partially committed output were cleaned up.";
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                                    InvalidOperationException or ArgumentException or InvalidDataException)
         {
@@ -232,8 +244,17 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _packageBuildCancellation = null;
+            CancelPackageButton.IsEnabled = false;
             PreparePackageButton.IsEnabled = true;
         }
+    }
+
+    private void CancelPackage_Click(object sender, RoutedEventArgs e)
+    {
+        _packageBuildCancellation?.Cancel();
+        CancelPackageButton.IsEnabled = false;
+        StatusText.Text = "Cancelling package preparation...";
     }
 
     // ============================================================
