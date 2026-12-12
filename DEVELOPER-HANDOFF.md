@@ -164,3 +164,12 @@ D follow-up: PARAM.SFO validation now has a regression fixture for a string entr
 D follow-up: PARAM.SFO structural inspection now validates known PSF field-format tags (binary, UTF-8 string, and 32-bit integer), requires four-byte integer payloads, and rejects malformed UTF-8 in inspected strings/keys. Two regression assertions were added; source count is 115 pending CI execution.
 
 C follow-up: MTL conversion now offers `Convert(mtlPath, outputJsonPath, assetRoot)` for safe cross-folder dependency resolution. Relative paths must stay inside the supplied project root; absolute external paths and traversal outside the root are warned and left unresolved. The legacy two-argument overload confines resolution to the MTL's own directory. Two new regression checks await CI.
+
+
+## Package progress reporting and latest verification — 13 December 2026
+
+- H/F: The Asset Browser prepared-package workflow now reports live progress while preparing each OBJ, collecting its dependencies, and committing package files. The UI displays the current model/file stage while retaining cancellation.
+- G: Added a synchronous progress recorder and regression coverage proving model, dependency and completion progress are emitted.
+- E/B/D/G: Typed 2D/3D texture and geometry planner estimates are validated entry-by-entry before memory aggregation; reserved DX10 DDS resource miscFlag bits are rejected consistently by conversion and compatibility inspection.
+- Windows .NET 10 CI run #1334 verified head b2fbd0a16e313f24307654927615b66fe2fc6c1a: both Release builds succeeded with 0 warnings / 0 errors; 426 passed / 0 failed.
+- The workflow still creates prepared asset folders and standard DDS outputs only. It does not claim native XPR/XG packaging, Xenos runtime allocation, shader compilation or XEX generation.

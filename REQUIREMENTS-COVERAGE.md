@@ -81,3 +81,14 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Compatibility issue CSV export | Implemented / verified | Dashboard exports quoted issue rows; tests cover commas, multiline text and formula-leading cell neutralization. |
 | Engine-window compressed-memory alternatives | Extended / verified | BC4 appears beside BC1/BC2/BC3/BC5 in the engine's alternative DDS scenarios; values remain logical estimates only. |
 | Windows .NET 10 CI | Verified | Run #1316: **413 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Includes streamed DDS output, Xenos 2D untile-to-DDS output, package path-boundary checks, typed resource-planner validation and mesh duplicate-face analysis. |
+
+
+## Package progress reporting and planner integrity — 13 December 2026
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Prepared-package live progress | Verified | Builder reports OBJ preparation, dependency staging, package-file commit and completion; Asset Browser displays the current stage and keeps cancellation available. |
+| Typed resource estimate integrity | Verified | 2D/3D texture entries, aggregate totals, budget utilization/status and geometry byte counts are revalidated before combined planning. |
+| DX10 resource miscFlag validation | Verified | Reserved/unsupported bits rejected by both texture conversion and compatibility inspection. |
+| Regression and build verification | Verified | Windows .NET 10 CI #1334: 426 passed / 0 failed; both Release builds with 0 warnings / 0 errors. |
+| Native console packaging | Not implemented | No XPR/XG resource packaging, shader compilation or XEX generation is claimed. |

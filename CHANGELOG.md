@@ -436,3 +436,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **H:** Added compatibility-issue CSV export to the dashboard. All fields are quoted, embedded line breaks are retained, and formula-leading text is prefixed to reduce spreadsheet injection risk.
 - **G:** Added regression coverage for BC4 mip-count accuracy and CSV quoting/formula neutralization.
 - Windows .NET 10 CI run #1259: **385 passed, 0 failed**; both builds succeeded with **0 warnings / 0 errors**.
+
+
+## Package progress reporting and latest verification — 13 December 2026
+
+- H/F: The Asset Browser prepared-package workflow now reports live progress while preparing each OBJ, collecting its dependencies, and committing package files. The UI displays the current model/file stage while retaining cancellation.
+- G: Added a synchronous progress recorder and regression coverage proving model, dependency and completion progress are emitted.
+- E/B/D/G: Typed 2D/3D texture and geometry planner estimates are validated entry-by-entry before memory aggregation; reserved DX10 DDS resource miscFlag bits are rejected consistently by conversion and compatibility inspection.
+- Windows .NET 10 CI run #1334 verified head b2fbd0a16e313f24307654927615b66fe2fc6c1a: both Release builds succeeded with 0 warnings / 0 errors; 426 passed / 0 failed.
+- The workflow still creates prepared asset folders and standard DDS outputs only. It does not claim native XPR/XG packaging, Xenos runtime allocation, shader compilation or XEX generation.

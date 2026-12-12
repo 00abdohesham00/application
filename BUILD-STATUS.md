@@ -635,3 +635,12 @@ The following implementation work has been added after the last recorded Windows
 - **H/E:** Added BC4 to the engine window's compressed-memory comparison and separate DDS-only planning scenario.
 - Windows .NET 10 CI run #1259: **385 passed / 0 failed**; WPF application and regression runner both built successfully with **0 warnings / 0 errors**.
 - These estimates remain logical payload comparisons; they do not validate Xenos tiling, memory residency or actual console compatibility.
+
+
+## Package progress reporting and latest verification — 13 December 2026
+
+- H/F: The Asset Browser prepared-package workflow now reports live progress while preparing each OBJ, collecting its dependencies, and committing package files. The UI displays the current model/file stage while retaining cancellation.
+- G: Added a synchronous progress recorder and regression coverage proving model, dependency and completion progress are emitted.
+- E/B/D/G: Typed 2D/3D texture and geometry planner estimates are validated entry-by-entry before memory aggregation; reserved DX10 DDS resource miscFlag bits are rejected consistently by conversion and compatibility inspection.
+- Windows .NET 10 CI run #1334 verified head b2fbd0a16e313f24307654927615b66fe2fc6c1a: both Release builds succeeded with 0 warnings / 0 errors; 426 passed / 0 failed.
+- The workflow still creates prepared asset folders and standard DDS outputs only. It does not claim native XPR/XG packaging, Xenos runtime allocation, shader compilation or XEX generation.
