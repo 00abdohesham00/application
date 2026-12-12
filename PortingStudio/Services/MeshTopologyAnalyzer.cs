@@ -240,8 +240,9 @@ public sealed class MeshTopologyAnalyzer
         }
 
         var usedVertices = new HashSet<int>();
-        var edgeUse = new Dictionary<(int A, int B), int>();
-        var edgeDirectionBalance = new Dictionary<(int A, int B), int>();
+        // Keep incidence and orientation in one value to avoid two large dictionaries
+        // with identical edge keys on high-poly meshes.
+        var edgeUse = new Dictionary<(int A, int B), (int Count, int DirectionBalance)>();
         // A value-tuple key avoids allocating one formatted string per triangle
         // while preserving orientation-independent duplicate-face detection.
         var duplicateFaces = new HashSet<(int A, int B, int C)>();
@@ -283,12 +284,12 @@ public sealed class MeshTopologyAnalyzer
             if ((inspectedEdges++ & 4095) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
 
-            if (edge.Value == 1)
+            if (edge.Value.Count == 1)
                 boundaryEdges++;
-            else if (edge.Value > 2)
+            else if (edge.Value.Count > 2)
                 nonManifoldEdges++;
-            else if (edge.Value == 2 &&
-                     Math.Abs(edgeDirectionBalance.GetValueOrDefault(edge.Key)) == 2)
+            else if (edge.Value.Count == 2 &&
+                     Math.Abs(edge.Value.DirectionBalance) == 2)
                 inconsistentWindingEdges++;
         }
         int isolatedVertices = validVertexIndices.Count - referencedVertices.Count;
@@ -345,13 +346,11 @@ public sealed class MeshTopologyAnalyzer
         void AddEdge(int first, int second)
         {
             var key = first < second ? (first, second) : (second, first);
-            edgeUse[key] = edgeUse.GetValueOrDefault(key) + 1;
-
             // Consistently oriented adjacent triangles traverse a shared edge
             // in opposite directions. A balance of +/-2 means both agree.
             int direction = first < second ? 1 : -1;
-            edgeDirectionBalance[key] =
-                edgeDirectionBalance.GetValueOrDefault(key) + direction;
+            var current = edgeUse.GetValueOrDefault(key);
+            edgeUse[key] = (current.Count + 1, current.DirectionBalance + direction);
         }
 
         bool IsDegenerateTriangle(int first, int second, int third)
