@@ -164,8 +164,9 @@ public static class CompatibilityReportExporter
         h.AppendLine($"<p>BC1: {report.EstimatedTextureBc1MipChainBytes:N0} bytes</p>");
         h.AppendLine($"<p>BC2/DXT3: {report.EstimatedTextureBc2MipChainBytes:N0} bytes</p>");
         h.AppendLine($"<p>BC3: {report.EstimatedTextureBc3MipChainBytes:N0} bytes</p>");
+        h.AppendLine($"<p>BC4: {report.EstimatedTextureBc4MipChainBytes:N0} bytes</p>");
         h.AppendLine($"<p>BC5: {report.EstimatedTextureBc5MipChainBytes:N0} bytes</p>");
-        h.AppendLine("<p class=\"muted\">RGBA estimates assume uncompressed RGBA8. BC1/BC2/BC3/BC5 values are logical block-compressed mip-chain comparisons; they do not model Xbox 360 Xenos tiling/swizzling, pitch, alignment, metadata or runtime allocation. Actual platform allocation is unverified.</p>");
+        h.AppendLine("<p class=\"muted\">RGBA estimates assume uncompressed RGBA8. BC1/BC2/BC3/BC4/BC5 values are logical block-compressed mip-chain comparisons; they do not model Xbox 360 Xenos tiling/swizzling, pitch, alignment, metadata or runtime allocation. Actual platform allocation is unverified.</p>");
         h.AppendLine("</section>");
 
         h.AppendLine("<section>");
@@ -272,6 +273,11 @@ public static class CompatibilityReportExporter
         if (asset.EstimatedBc3MipChainBytes.HasValue)
         {
             details.Add($"BC3 alternative mip-chain estimate: {asset.EstimatedBc3MipChainBytes:N0} bytes");
+        }
+
+        if (asset.EstimatedBc4MipChainBytes.HasValue)
+        {
+            details.Add($"BC4 alternative mip-chain estimate: {asset.EstimatedBc4MipChainBytes:N0} bytes");
         }
 
         if (asset.EstimatedBc5MipChainBytes.HasValue)

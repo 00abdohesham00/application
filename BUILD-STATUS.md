@@ -557,3 +557,9 @@ The following implementation work has been added after the last recorded Windows
 - **G:** Added odd-dimension 2D and 3D BC4 block-rounding regressions.
 - BC4 memory figures are logical payload comparisons; they do not imply a particular Xbox 360 GPU format or hardware allocation.
 - CI verification pending.
+
+## BC4 report/export regression coverage — 12 December 2026
+
+- **G:** Compatibility-report tests now verify DX10 BC4 asset estimates, aggregate BC4 totals, and BC4 values in HTML/JSON exports.
+- **D/H:** The full compatibility report exporter now includes BC4 in aggregate and per-asset compressed-memory comparisons, and its qualification text names BC4 explicitly.
+- CI verification pending.

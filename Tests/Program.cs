@@ -884,6 +884,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc1.dds" &&
             a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
             a.BitsPerPixel == 4 && a.Notes.Any(n => n.Contains("DXGI BC1_UNORM") && n.Contains("payload bytes: 8"))));
+    Check("Compatibility analyzer exposes DX10 BC4 single-channel mip estimates",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc4.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.EstimatedBc4MipChainBytes == 8));
     Check("Compatibility analyzer structurally inspects DX10 BC5 DDS payloads",
         consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc5.dds" &&
             a.StructuralStatus == "Header inspected" && a.BitsPerPixel == 8 &&
@@ -948,14 +952,18 @@ try
     Check("HTML and JSON reports expose aggregate compressed texture estimates",
         File.ReadAllText(compressedTextureHtml).Contains("Alternative block-compressed planning totals") &&
         File.ReadAllText(compressedTextureHtml).Contains("BC2/DXT3") &&
-        File.ReadAllText(compressedTextureJson).Contains("EstimatedTextureBc2MipChainBytes"));
-    Check("Compatibility report aggregates BC1/BC2/BC3/BC5 texture planning totals",
+        File.ReadAllText(compressedTextureHtml).Contains("BC4:") &&
+        File.ReadAllText(compressedTextureJson).Contains("EstimatedTextureBc2MipChainBytes") &&
+        File.ReadAllText(compressedTextureJson).Contains("EstimatedTextureBc4MipChainBytes"));
+    Check("Compatibility report aggregates BC1/BC2/BC3/BC4/BC5 texture planning totals",
         consoleReport.EstimatedTextureBc1MipChainBytes ==
             consoleReport.Assets.Sum(a => a.EstimatedBc1MipChainBytes ?? 0) &&
         consoleReport.EstimatedTextureBc2MipChainBytes ==
             consoleReport.Assets.Sum(a => a.EstimatedBc2MipChainBytes ?? 0) &&
         consoleReport.EstimatedTextureBc3MipChainBytes ==
             consoleReport.Assets.Sum(a => a.EstimatedBc3MipChainBytes ?? 0) &&
+        consoleReport.EstimatedTextureBc4MipChainBytes ==
+            consoleReport.Assets.Sum(a => a.EstimatedBc4MipChainBytes ?? 0) &&
         consoleReport.EstimatedTextureBc5MipChainBytes ==
             consoleReport.Assets.Sum(a => a.EstimatedBc5MipChainBytes ?? 0) &&
         consoleReport.EstimatedTextureBc2MipChainBytes >= 48);
