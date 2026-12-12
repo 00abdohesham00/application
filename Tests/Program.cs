@@ -787,6 +787,16 @@ try
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("BC5S")) &&
             a.EstimatedBc5MipChainBytes == 48));
+    Check("Compatibility report aggregates BC1/BC2/BC3/BC5 texture planning totals",
+        consoleReport.EstimatedTextureBc1MipChainBytes ==
+            consoleReport.Assets.Sum(a => a.EstimatedBc1MipChainBytes ?? 0) &&
+        consoleReport.EstimatedTextureBc2MipChainBytes ==
+            consoleReport.Assets.Sum(a => a.EstimatedBc2MipChainBytes ?? 0) &&
+        consoleReport.EstimatedTextureBc3MipChainBytes ==
+            consoleReport.Assets.Sum(a => a.EstimatedBc3MipChainBytes ?? 0) &&
+        consoleReport.EstimatedTextureBc5MipChainBytes ==
+            consoleReport.Assets.Sum(a => a.EstimatedBc5MipChainBytes ?? 0) &&
+        consoleReport.EstimatedTextureBc2MipChainBytes >= 48);
     Check("Compatibility analyzer rejects truncated DDS compressed payload",
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
