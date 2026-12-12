@@ -2171,6 +2171,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion resolves sibling texture paths inside the selected project root",
         resolvedTexture.GetProperty("Exists").GetBoolean() &&
         Path.GetFullPath(resolvedTexture.GetProperty("ResolvedPath").GetString()!) == Path.GetFullPath(ppm));
+    string cancelledMaterialOutput = Path.Combine(temp, "MaterialExport", "cancelled.material.json");
+    using (var cancelledMaterialConversion = new CancellationTokenSource())
+    {
+        cancelledMaterialConversion.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            new MtlMaterialConversionService().Convert(
+                mtl, cancelledMaterialOutput, project, cancelledMaterialConversion.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            cancellationObserved = true;
+        }
+        Check("MTL conversion honors cancellation without publishing a partial manifest",
+            cancellationObserved && !File.Exists(cancelledMaterialOutput));
+    }
     string hashTexture = Path.Combine(project, "Textures", "albedo #1.ppm");
     File.WriteAllText(hashTexture, "hash texture fixture");
     string unquotedMapTexture = Path.Combine(project, "Textures", "unquoted map texture.ppm");
