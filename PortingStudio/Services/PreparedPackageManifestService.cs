@@ -114,6 +114,7 @@ public sealed class PreparedPackageManifestService
             throw new InvalidDataException("Package manifest is missing required descriptive metadata.");
 
         var issues = new List<string>();
+        int omittedIssues = 0;
         var expected = new Dictionary<string, PreparedPackageFile>(StringComparer.OrdinalIgnoreCase);
         foreach (PreparedPackageFile item in data.Files)
         {
@@ -141,17 +142,17 @@ public sealed class PreparedPackageManifestService
         {
             cancellationToken.ThrowIfCancellationRequested();
             string full = Path.GetFullPath(Path.Combine(root, pair.Key.Replace('/', Path.DirectorySeparatorChar)));
-            if (!File.Exists(full)) { missing++; issues.Add($"Missing file: {pair.Key}"); continue; }
+            if (!File.Exists(full)) { missing++; RecordIssue(issues, ref omittedIssues, $"Missing file: {pair.Key}"); continue; }
             if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidOperationException($"Package contains a reparse-point file: {pair.Key}");
             using var stream = new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.Read);
             long actualSize = stream.Length;
-            if (actualSize != pair.Value.SizeBytes) { modified++; issues.Add($"Size mismatch: {pair.Key}"); continue; }
+            if (actualSize != pair.Value.SizeBytes) { modified++; RecordIssue(issues, ref omittedIssues, $"Size mismatch: {pair.Key}"); continue; }
             string hash = HashStream(stream, cancellationToken);
             if (stream.Length != actualSize)
                 throw new IOException($"Package file changed while it was being verified: {pair.Key}");
             if (!string.Equals(hash, pair.Value.Sha256, StringComparison.OrdinalIgnoreCase))
-            { modified++; issues.Add($"SHA-256 mismatch: {pair.Key}"); }
+            { modified++; RecordIssue(issues, ref omittedIssues, $"SHA-256 mismatch: {pair.Key}"); }
             else verified++;
         }
 
@@ -170,14 +171,30 @@ public sealed class PreparedPackageManifestService
         foreach (string path in actual)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!expected.ContainsKey(path)) { unexpected++; issues.Add($"Unexpected file: {path}"); }
+            if (!expected.ContainsKey(path)) { unexpected++; RecordIssue(issues, ref omittedIssues, $"Unexpected file: {path}"); }
         }
 
         long manifestTotal = 0;
         foreach (PreparedPackageFile item in data.Files) manifestTotal = checked(manifestTotal + item.SizeBytes);
-        if (manifestTotal != data.TotalBytes) issues.Add("Manifest total byte count does not match its file entries.");
+        if (manifestTotal != data.TotalBytes)
+            RecordIssue(issues, ref omittedIssues, "Manifest total byte count does not match its file entries.");
+        if (omittedIssues > 0)
+            issues.Add("Additional issues omitted: " + omittedIssues.ToString("N0") + " more issue(s) were detected.");
         bool valid = issues.Count == 0 && verified == data.FileCount;
         return new PreparedPackageVerificationResult(valid, verified, missing, unexpected, modified, issues);
+    }
+
+    private const int MaximumReportedIssues = 10_000;
+
+    private static void RecordIssue(
+        List<string> issues,
+        ref int omittedIssues,
+        string issue)
+    {
+        if (issues.Count < MaximumReportedIssues - 1)
+            issues.Add(issue);
+        else
+            omittedIssues++;
     }
 
     private static string HashStream(Stream stream, CancellationToken cancellationToken)
