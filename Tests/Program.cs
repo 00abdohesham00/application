@@ -774,6 +774,17 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
             a.StructuralStatus == "Header inspected" &&
             a.Notes.Any(n => n.Contains("DXT4"))));
+    Check("Raster and PPM assets expose BC5 planning estimates",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/tiny.ppm" &&
+            a.EstimatedBc5MipChainBytes == 48) &&
+        consoleReport.Assets.Any(a => a.Asset == "Textures/alpha.png" &&
+            a.EstimatedBc5MipChainBytes == 16));
+    Check("DDS alternative compressed estimates respect the declared mip count",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/valid-mip-chain.dds" &&
+            a.EstimatedBc1MipChainBytes == 24 &&
+            a.EstimatedBc2MipChainBytes == 48 &&
+            a.EstimatedBc3MipChainBytes == 48 &&
+            a.EstimatedBc5MipChainBytes == 48));
     Check("Compatibility analyzer exposes BC2/DXT3 alternative mip-chain estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt3.dds" &&
             a.StructuralStatus == "Header inspected" &&
