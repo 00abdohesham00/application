@@ -194,3 +194,11 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - The latest follow-up also rejects Windows-invalid filename characters, trailing dots/spaces, and reserved DOS device names in package paths. Creation and verification now share the same portability rules.
 - File size is taken from the opened stream during hashing, and verification hashes the opened stream after checking its length, reducing metadata/hash race inconsistencies.
 - Added regression coverage for non-portable names, extension metadata mismatch and missing descriptive metadata. Static source inventory: **265 `Check(...)` call sites**; execution remains pending.
+
+
+## Latest verified development update — 12 December 2026
+
+- Mesh-quality analysis now bounds duplicate-position comparison work, prioritizes recent spatial candidates, checks cancellation during post-processing, and rejects polygons above the shared 256-corner safe-triangulation limit.
+- OBJ preparation retains at most 10,000 warnings and reports how many were suppressed.
+- Windows .NET 10 CI run #988 passed: **279 regression checks, 0 failures**; both the WPF application and regression runner built successfully.
+- These are analysis, preparation and planning improvements. They do not constitute Xenos texture untile/swizzle conversion, shader bytecode translation, Xbox 360 executable generation, or hardware compatibility certification.

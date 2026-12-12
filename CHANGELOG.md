@@ -302,3 +302,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - **F/G:** Package verification now caps stored diagnostic messages at 10,000, reports the number suppressed, and continues counting all affected files. Added a 10,050-missing-entry regression fixture.
 - Windows .NET 10 CI run #967 on commit e46c28c: **276 passed, 0 failed**; both builds succeeded.
+
+
+## Mesh-analysis scalability and preparation warning bounds — 12 December 2026
+
+- **A/G:** Mesh-quality duplicate-position checks now search newest nearby candidates first, check cancellation during comparisons and stop after 25,000,000 comparisons. Added a 15,000-identical-vertex regression.
+- **A/G:** Mesh-quality polygon processing now rejects faces above 256 corners, matching the safe triangulation path and bounding quadratic self-intersection work. Added a 257-corner regression.
+- **F/G:** OBJ preparation caps retained warnings at 10,000 and reports suppressed warning totals. Added a 10,050-invalid-vertex regression.
+- Windows .NET 10 CI run #988: **279 passed, 0 failed**; both builds succeeded.

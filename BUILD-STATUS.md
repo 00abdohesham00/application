@@ -341,3 +341,12 @@ The following implementation work has been added after the last recorded Windows
 - Added a 10,050-entry missing-file regression fixture to prove diagnostic capping does not truncate the actual missing-file count.
 - Windows .NET 10 CI run #967 on commit e46c28c: **276 passed / 0 failed**; both builds succeeded.
 - Estimated progress: A 93%, B 89%, C 92%, D 93%, E 60%, F 33%, G 88%, H 86%; overall application development 82%.
+
+
+## Mesh-analysis scalability and preparation warning bounds — 12 December 2026
+
+- **A/G:** Mesh-quality duplicate-position detection searches recent spatial-bucket candidates first, adds cancellation checks inside candidate scans and enforces a 25,000,000-comparison ceiling. A 15,000-identical-vertex fixture checks that repeated-position analysis does not regress into quadratic rescanning.
+- **A/G:** Mesh-quality polygon input now shares the 256-corner limit used by the safe ear-clipping path, preventing oversized polygons from causing unbounded quadratic self-intersection checks. Added a 257-corner rejection regression.
+- **F/G:** OBJ preparation now stores at most 10,000 warnings and appends a suppression summary while still completing the preparation operation. Added a 10,050-invalid-vertex fixture.
+- Windows .NET 10 CI run #988 on commit 4a676d9: **279 passed / 0 failed**; WPF and regression-runner builds succeeded.
+- Estimated progress: A 94%, B 89%, C 92%, D 93%, E 60%, F 34%, G 90%, H 86%; overall application development 83%.
