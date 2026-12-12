@@ -2171,6 +2171,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verifier rejects case-insensitive duplicate inventory paths",
         duplicateManifestPathRejected);
 
+    PreparedPackageManifest mismatchedExtensionManifest = parsedPackageManifest with
+    {
+        Files = parsedPackageManifest.Files.Select(item =>
+            item.RelativePath.Equals("readme.txt", StringComparison.OrdinalIgnoreCase)
+                ? item with { Extension = ".png" }
+                : item).ToArray()
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(mismatchedExtensionManifest));
+    bool mismatchedExtensionRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { mismatchedExtensionRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects file-extension metadata that disagrees with its path",
+        mismatchedExtensionRejected);
+
+    PreparedPackageManifest missingMetadataManifest = parsedPackageManifest with
+    {
+        PackageName = " "
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(missingMetadataManifest));
+    bool missingMetadataRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { missingMetadataRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects missing descriptive metadata",
+        missingMetadataRejected);
+
     PreparedPackageManifest incorrectTotalsManifest = parsedPackageManifest with
     {
         TotalBytes = parsedPackageManifest.TotalBytes + 1
