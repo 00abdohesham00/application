@@ -4,22 +4,22 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `cd1510e8f2f254ecce0f80f2bb331d8b95763e87`
+- **Latest CI-verified code and workflow revision:** `608c5e389c096414f8b2d20a60698c25a4bd5b1d`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1268](https://github.com/00abdohesham00/application/actions/runs/49031634781) built both Release projects successfully and reported **389 passed, 0 failed, 0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1280](https://github.com/00abdohesham00/application/actions/runs/49032797347) built both Release projects successfully and reported **401 passed, 0 failed, 0 warnings and 0 errors**.
 - The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
 
 | Section | Area | Progress |
 |---|---|---:|
-| A | Models and geometry | **94%** |
+| A | Models and geometry | **95%** |
 | B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **95%** |
-| E | Xbox 360 adaptation | **75%** |
-| F | Build and output | **50%** |
+| E | Xbox 360 adaptation | **77%** |
+| F | Build and output | **51%** |
 | G | Testing and automation | **99%** |
 | H | UI and integration | **93%** |
 |  | **Overall application development** | **92%** |
@@ -27,6 +27,15 @@
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
 The latest CI verification includes the machine-readable semantic validation report export; see the verified implementation entry below.
+
+## Latest verified increment — bounded Xenos mip planning and mesh analysis
+
+- **A:** Duplicate-face detection now uses value-tuple keys rather than allocating one formatted string per triangle. The existing opposite-winding duplicate-face fixture continues to cover orientation-independent detection.
+- **E:** Added public `GetRequiredSourceBytes2D` / `GetRequiredSourceBytes3D` helpers. They return the minimum source length covering every visible addressed block for the caller-supplied pitch/storage layout; they do not infer packed mip tails or extra allocation/page padding.
+- **E/G:** Each mip is limited to 32 million addressed blocks and 256 MiB output. Mip sets are limited to 64 million aggregate addressed blocks and the existing 512 MiB output budget. These checks occur before the address walk and output allocation.
+- **E:** Typed texture/volume/geometry estimates are validated before combined memory planning, rejecting negative totals, aligned totals below logical payloads, invalid budgets and inconsistent geometry allocation sizes.
+- **G:** Regression coverage includes exact-length and one-byte-truncated 2D/3D payloads, per-mip and aggregate workload limits, and malformed typed planner inputs.
+- Windows .NET 10 CI run [#1280](https://github.com/00abdohesham00/application/actions/runs/49032797347) verified commit `608c5e3`: both Release builds succeeded with **0 warnings / 0 errors**; **401 passed / 0 failed**.
 
 ## Xbox 360 independent mip-set preparation — verified in CI
 
@@ -36,7 +45,7 @@ The latest CI verification includes the machine-readable semantic validation rep
 - Added four regression checks for multi-level output, per-level dimensions, aggregate budget rejection, empty input and pre-cancelled operation.
 - Boundary: this deliberately does not infer packed mip-tail offsets, array/cubemap strides, or proprietary container metadata. It is a safe orchestration layer for independently extracted mip payloads, not a complete Xbox 360 texture-container importer.
 
-## Latest repository verification — 12 December 2026
+## Earlier repository verification — 12 December 2026
 
 - The live PR head is `35d40ebfa3ab10e0e3b4ca5f3f4f28e2ad640851`.
 - Windows .NET 10 workflow run [#1261](https://github.com/00abdohesham00/application/actions/runs/49031042040) completed successfully on that exact commit.
