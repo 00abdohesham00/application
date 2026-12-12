@@ -12,7 +12,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: windows-ci-${{ github.ref }}
+  # A branch push and its pull-request synchronize event should share one CI slot.
+  # Use the PR head repository/branch when available, otherwise the pushed branch.
+  group: windows-ci-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
