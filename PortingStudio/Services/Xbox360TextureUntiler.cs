@@ -15,7 +15,7 @@ public enum Xbox360TextureEndianMode
 
 /// <summary>
 /// Untiles one 2D Xenos texture mip from macro-tiled block storage into row-major
-/// blocks. This does not decode BC formats or apply Xenos endian conversion.
+/// blocks. It does not decode BC formats; an explicit endian transform can be applied while copying.
 /// </summary>
 public static class Xbox360TextureUntiler
 {
@@ -27,7 +27,8 @@ public static class Xbox360TextureUntiler
     /// Converts one independently stored 2D mip. widthBlocks and heightBlocks are
     /// visible block dimensions; pitchBlocks is aligned to 32 blocks. The source
     /// must include every byte addressed by the visible block rectangle; the
-    /// hardware allocation may include additional page padding. bytesPerBlock must be a power of two from 1 through 16.
+    /// hardware allocation may include additional page padding.
+    /// bytesPerBlock must be a power of two from 1 through 16.
     /// </summary>
     public static byte[] Untile2D(
         ReadOnlySpan<byte> tiledData,
