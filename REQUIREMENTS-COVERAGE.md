@@ -18,7 +18,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
 | OBJ simplification | Partial | Deterministic spatial vertex clustering with quality slider/presets; not feature-aware QEM and can alter seams/silhouettes. |
 | Material conversion | Partial | MTL to engine-neutral JSON; common fields and texture refs, not Xbox shader/material binary. |
-| Prepared package/build preparation | Extended / partial | Multi-model dependency-closed OBJ preparation, shared-dependency deduplication, transactional output, SHA-256 inventory verification and semantic OBJ → MTL → texture reference validation. Still not an Xbox 360 platform package or executable build. |
+| Prepared package/build preparation | Extended / partial | Multi-model dependency-closed OBJ preparation, shared-dependency deduplication, transactional output, SHA-256 inventory verification, semantic OBJ → MTL → texture reference validation and a versioned JSON validation report included in the inventory. Still not an Xbox 360 platform package or executable build. |
 | Xbox 360 format/SDK/runtime compatibility | Not implemented / unverified | Requires legitimate platform SDK/toolchain and target hardware; structural checks are not proof. |
 | Preserve existing UI and architecture | Implemented in source / statically checked | Changes are additive to existing WPF project; runtime regression still pending. |
 
@@ -42,7 +42,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | New mesh repair regression coverage | Added, not executed | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
 | MTL manifest regression coverage | Added, not executed | Material export, texture path and overwrite guard. |
 | Package manifest regression coverage | Verified | SHA-256 inventory, explicit non-executable status, overwrite guard, tampering, missing/unexpected files and unsafe paths. |
-| Package semantic dependency regression coverage | Verified | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation.
+| Package semantic dependency regression coverage | Verified / extended | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation; three new semantic-report exporter checks await CI.
 | Build | Verified in Windows CI | Both WPF and regression projects built in Release on .NET 10.
 | Runtime/WPF UI tests | Not executed | CI compiles the WPF application; manual interactive testing still requires a Windows desktop session. |
 | Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied.
@@ -76,4 +76,4 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | DX10 BC4 mip-aware report estimates | Verified | DDS-declared mip counts are used consistently for BC4 alongside BC1/BC2/BC3/BC5; one- and two-mip fixtures cover the distinction. |
 | Compatibility issue CSV export | Implemented / verified | Dashboard exports quoted issue rows; tests cover commas, multiline text and formula-leading cell neutralization. |
 | Engine-window compressed-memory alternatives | Extended / verified | BC4 appears beside BC1/BC2/BC3/BC5 in the engine's alternative DDS scenarios; values remain logical estimates only. |
-| Windows .NET 10 CI | Verified | Run #1259: **385 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. |
+| Windows .NET 10 CI | Verified for prior revision; latest increment pending | Run #1261: **385 passed / 0 failed**, both Release builds with **0 warnings / 0 errors**. Three semantic-report exporter checks were added afterward and await CI. |
