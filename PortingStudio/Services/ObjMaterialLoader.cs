@@ -220,8 +220,17 @@ public sealed class ObjMaterialLoader
                     if (current == null)
                         break;
 
-                    string? textureName =
-                        ExtractTextureFilename(value);
+                    string? textureName;
+                    try
+                    {
+                        textureName = ExtractTextureFilename(value);
+                    }
+                    catch (FormatException)
+                    {
+                        // A malformed quoted map declaration should not discard
+                        // other valid materials in the same library.
+                        break;
+                    }
 
                     if (string.IsNullOrWhiteSpace(textureName))
                         break;
@@ -347,7 +356,9 @@ public sealed class ObjMaterialLoader
 
             index++;
 
-            int argumentsToSkip = token.ToLowerInvariant() switch
+            string normalizedOption = token.ToLowerInvariant();
+            bool vectorOption = normalizedOption is "-o" or "-s" or "-t";
+            int argumentsToSkip = normalizedOption switch
             {
                 "-o" or "-s" or "-t" => 3,
                 "-mm" => 2,
@@ -368,16 +379,14 @@ public sealed class ObjMaterialLoader
             while (index < tokens.Count &&
                    skipped < argumentsToSkip)
             {
-                if (tokens[index].StartsWith(
-                        "-", StringComparison.Ordinal))
+                // Vector map options accept negative numeric components.
+                // Do not mistake values such as -1.0 for another option.
+                if (vectorOption)
                 {
-                    break;
+                    if (!TryFloat(tokens[index], out _))
+                        break;
                 }
-
-                if ((token.Equals("-o", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-s", StringComparison.OrdinalIgnoreCase) ||
-                     token.Equals("-t", StringComparison.OrdinalIgnoreCase)) &&
-                    !TryFloat(tokens[index], out _))
+                else if (tokens[index].StartsWith("-", StringComparison.Ordinal))
                 {
                     break;
                 }
@@ -425,6 +434,9 @@ public sealed class ObjMaterialLoader
 
             current.Append(character);
         }
+
+        if (insideQuotes)
+            throw new FormatException("Material texture map contains an unterminated quoted filename.");
 
         if (current.Length > 0)
             tokens.Add(current.ToString());

@@ -254,6 +254,20 @@ public static class CompatibilityReportExporter
         {
             details.Add($"Mip-chain estimate: {asset.EstimatedMipChainBytes:N0} bytes");
         }
+        if (asset.EstimatedBc1MipChainBytes.HasValue)
+        {
+            details.Add($"BC1 alternative mip-chain estimate: {asset.EstimatedBc1MipChainBytes:N0} bytes");
+        }
+
+        if (asset.EstimatedBc3MipChainBytes.HasValue)
+        {
+            details.Add($"BC3 alternative mip-chain estimate: {asset.EstimatedBc3MipChainBytes:N0} bytes");
+        }
+
+        if (asset.EstimatedBc5MipChainBytes.HasValue)
+        {
+            details.Add($"BC5 alternative mip-chain estimate: {asset.EstimatedBc5MipChainBytes:N0} bytes");
+        }
 
         if (asset.Notes is not null)
         {

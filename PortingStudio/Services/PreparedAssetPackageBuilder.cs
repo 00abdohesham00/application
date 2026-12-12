@@ -33,7 +33,7 @@ public sealed class PreparedAssetPackageBuilder
         string root = Path.GetFullPath(projectRoot);
         string output = Path.GetFullPath(outputRoot);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Project root not found: {root}");
-        if (IsReparsePoint(root)) throw new InvalidOperationException("Project root cannot be a symbolic link or reparse point.");
+        if (HasReparsePointInPath(root)) throw new InvalidOperationException("Project root cannot pass through a symbolic link or reparse point.");
         if (PathsOverlap(root, output)) throw new InvalidOperationException("Prepared output must be completely separate from the source project.");
 
         string[] models = selectedObjPaths.Select(Path.GetFullPath)
@@ -45,11 +45,16 @@ public sealed class PreparedAssetPackageBuilder
             if (!File.Exists(model)) throw new FileNotFoundException("Selected OBJ model was not found.", model);
             if (!Path.GetExtension(model).Equals(".obj", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Only OBJ files can be processed by this package builder: {model}");
-            if (IsReparsePoint(model)) throw new InvalidOperationException($"Symbolic-link model is not accepted: {model}");
+            if (HasReparsePointInPath(model)) throw new InvalidOperationException($"Model path cannot pass through a symbolic link or reparse point: {model}");
         }
 
+        // Check every existing path component before creating anything. Checking only
+        // the final directory misses a symlink/junction in one of its parent folders.
+        if (HasReparsePointInPath(output))
+            throw new InvalidOperationException("Output path cannot pass through a symbolic link or reparse point.");
         Directory.CreateDirectory(output);
-        if (IsReparsePoint(output)) throw new InvalidOperationException("Output root cannot be a symbolic link or reparse point.");
+        if (HasReparsePointInPath(output))
+            throw new InvalidOperationException("Output path changed to a symbolic link or reparse point during creation.");
         if (Directory.EnumerateFileSystemEntries(output).Any())
             throw new IOException("Choose a new or empty output folder. Existing package files will never be overwritten.");
 
@@ -78,7 +83,7 @@ public sealed class PreparedAssetPackageBuilder
                 foreach (string stagedFile in Directory.EnumerateFiles(modelStage, "*", SearchOption.AllDirectories))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (IsReparsePoint(stagedFile)) throw new InvalidOperationException($"Staged reparse-point file is not accepted: {stagedFile}");
+                    if (HasReparsePointInPath(stagedFile)) throw new InvalidOperationException($"Staged file path cannot pass through a symbolic link or reparse point: {stagedFile}");
                     string relative = Path.GetRelativePath(modelStage, stagedFile).Replace('\\', '/');
                     string normalizedKey = relative.Replace('/', Path.DirectorySeparatorChar);
                     string hash = HashFile(stagedFile);
@@ -163,8 +168,46 @@ public sealed class PreparedAssetPackageBuilder
     private static bool PathsOverlap(string a, string b)
         => IsWithin(a, b) || IsWithin(b, a);
 
+    private static bool HasReparsePointInPath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+            return true;
+
+        string current = root;
+        if (PathExists(current) && IsReparsePoint(current))
+            return true;
+
+        foreach (string segment in fullPath[root.Length..].Split(
+                     new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (PathExists(current) && IsReparsePoint(current))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool PathExists(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return true;
+        }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        catch { return true; } // inaccessible paths are treated as unsafe
+    }
+
     private static bool IsReparsePoint(string path)
-        => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; }
+    }
 
     private static void EnsureNoReparsePointAncestors(string root, string destination)
     {

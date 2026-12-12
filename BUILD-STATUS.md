@@ -36,3 +36,212 @@ dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAsset
 ```
 
 Capture the exact final `RESULT: ... passed, ... failed` line. Fix any compiler or test failures before treating this package as release-ready.
+
+
+## Follow-up — 11 December 2026
+
+- Added contradictory manifold winding-constraint detection to `MeshRepairOptimizationService`.
+- The repair result now warns when a connected manifold region contains mutually inconsistent winding requirements; it does not silently imply that every region was made globally consistent.
+- Added one regression assertion covering a repairable two-triangle manifold region.
+- The custom regression source now contains **85 `Check(...)` assertions**. This is a source count only; no build or test execution is claimed.
+- Windows verification remains required: `dotnet build .\PortingStudio\PortingStudio.csproj` and `dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame`.
+
+
+## Texture conversion follow-up — 11 December 2026
+
+- `TextureConversionService` now accepts PPM, PNG, JPEG, BMP and TIFF source textures and normalizes decoded raster frames to RGB24 before output encoding.
+- Added 256 MB file, 32768-pixel dimension and 25-million-pixel count limits for raster input.
+- DDS and TGA remain explicitly unsupported; this change does not implement PS4 texture extraction, Xbox 360 swizzling or Xenos-native encoding.
+- Added two regression assertions: PNG source decoding/conversion and explicit DDS decoder boundary.
+- Regression source now contains **87 `Check(...)` assertions** (source count only; not executed).
+- Build and regression execution remain pending on Windows/.NET 10.
+
+
+## Material conversion follow-up — 11 December 2026
+
+- MTL `Ni` optical density is now retained as `OpticalDensity` in the intermediate JSON material description; invalid values are reported as warnings.
+- Added a regression assertion for `Ni 1.45` preservation.
+- The regression runner contains **88 `Check(...)` assertion calls**. These are source-level assertions and have not been executed in this environment.
+- Windows/.NET 10 build and regression execution remain pending.
+
+
+## A–C follow-up — 11 December 2026
+
+- A: Ear clipping uses scale-aware tolerances, rejects zero-length edges and projected self-intersections, and reports fan fallback when safe clipping is not possible. Concave and crossed-polygon regression fixtures are included.
+- B: Added uncompressed TGA decoding for 8-bit grayscale and 24/32-bit true-color with image-origin and alpha metadata handling. RLE and color-mapped TGA remain unsupported.
+- C: `Ni` must be positive, `illum` must be in the supported 0–10 range, and out-of-range `d`/`Tr` values are clamped with warnings. Added regression assertions for range behavior.
+- B: TGA regression coverage now includes 32-bit alpha, 8-bit grayscale and explicit RLE rejection.
+- Regression source now contains **97 `Check(...)` calls**. This is a source count only; it has not been executed. Windows/.NET 10 build and test verification remain pending.
+
+- B: Raster texture decoding now preserves alpha by normalizing to BGRA32; transparent PNG round-trip coverage was added.
+- C: Invalid MTL color vectors and invalid/negative shininess or malformed opacity values now produce warnings instead of silently defaulting.
+- Added two regression assertions; source now contains **90 `Check(...)` calls** (not executed).
+- Build and regression execution remain pending on Windows/.NET 10.
+
+
+## A–C follow-up — 11 December 2026
+
+- A: Planar concave OBJ faces now use ear-clipping triangulation after projection onto the dominant plane. Original face corner strings are retained in generated triangles. If safe clipping cannot be completed (e.g. degenerate/non-planar/self-intersecting polygon), the service uses its conservative fan fallback and emits a face-specific warning.
+- C: MTL vector parsing now rejects malformed/non-finite components instead of silently substituting zero; malformed property diagnostics are covered by the regression fixture.
+- Added a concave polygon regression assertion. Regression source contains **91 `Check(...)` calls** (not executed).
+- No Windows/.NET 10 build or test execution has been performed in this environment.
+
+
+## A–D continuation — 11 December 2026
+
+- A: Self-intersecting OBJ polygons are now skipped and preserved as comments instead of being emitted as misleading fan triangles. Concave ear-clipping regression coverage also verifies each generated corner retains its UV and normal references.
+- B: TGA descriptor validation now rejects unsupported interleaving and alpha-bit metadata that conflicts with pixel depth. Compatibility analysis now inspects uncompressed TGA header/payload bounds and reports dimensions for supported grayscale/true-color variants.
+- D: Directory scanning now classifies PKG, PSARC, PFS and SDAT as console container candidates and PARAM.SFO as console metadata. The compatibility analyzer validates bounded SFO header/index/key/data table structure and extracts selected string metadata such as TITLE. Container extensions are inventory labels only; proprietary extraction/decryption is not implemented.
+- Regression source now contains 105 Check(...) calls (source count only; not executed). Windows/.NET 10 build and test verification remain pending.
+
+- C: MTL conversion now preserves common PBR extension values `Pr` (roughness), `Pm` (metallic), and `map_Pr`/`map_Pm` references. Out-of-range scalar values are clamped with warnings. Regression coverage checks both values and map dependencies.
+- Regression source now contains **107 Check(...) calls**; source count only, not executed.
+
+- A: Ear clipping now also rejects degenerate polygons with zero-length edges or a degenerate final triangle; regression coverage verifies these faces are skipped instead of being written as active geometry.
+- Regression source now contains **108 Check(...) calls** (source count only; not executed).
+
+- C: Compatibility analysis now recognizes the same common PBR material values and map commands as the MTL exporter, avoiding false 'unverified MTL property' warnings for supported Pr/Pm/map_Pr/map_Pm entries. Regression coverage checks this alignment.
+- Regression source now contains **109 Check(...) calls** (source count only; not executed).
+
+- D: Added an additional malformed PARAM.SFO fixture to verify that invalid key/data table offsets are rejected, not merely flagged by extension.
+- Regression source now contains **110 Check(...) calls** (source count only; not executed).
+
+
+## CI verification note — 11 December 2026
+
+The first Windows .NET 10 workflow run successfully checked out the branch, installed the SDK and restored both projects, then failed during the application build on a type mismatch assigning SFO notes (`IReadOnlyList<string>` to the report's `List<string>` property). The source was corrected to materialize the notes with `ToList()` and the fix was pushed. GitHub did not start a new run for the later API-authored commits, so the corrected latest revision still requires a fresh Windows CI run. No tests passed/failed count is claimed for the corrected revision.
+
+- D / reporting reliability: normalized scanner relative asset paths to `/` separators across platforms. This addresses Windows-only regression lookups that expected canonical project-relative paths such as `Textures/alpha-origin.tga`.
+- Latest CI run before this fix: both .NET builds passed; regression suite reported 104 passed / 2 failed. The two failures were TGA analyzer lookups using canonical slash-separated paths; a cross-platform path normalization fix has now been pushed. Fresh CI result is pending.
+
+- B: Added a 24-bit TGA regression fixture with bottom-right origin to verify both horizontal and vertical pixel reordering in the decoded raster.
+- Regression source now contains **111 Check(...) calls** (source count only; latest CI run pending).
+
+
+## Latest Windows CI — 11 December 2026
+
+- Restore: passed.
+- WPF application Release build: passed, 0 warnings, 0 errors.
+- Regression runner Release build: passed, 0 warnings, 0 errors.
+- Regression execution: **107 passed, 0 failed**.
+- The portable relative-path normalization resolved the two TGA compatibility assertions that failed in the previous run.
+- Source contains 111 `Check(...)` call sites; 107 were exercised in this run's configured execution path.
+
+- A: Added a reversed concave OBJ fixture and checks every emitted triangle retains clockwise winding, complementing the existing counter-clockwise concave fixture.
+- Regression source now contains **112 Check(...) calls**; Windows CI re-run pending.
+
+- D: Added a malformed PARAM.SFO fixture whose declared string data length exceeds its allocation; validation must reject the entry.
+- Regression source now contains **113 Check(...) calls**; fresh Windows CI is pending.
+
+- D: PARAM.SFO validation now accepts only known binary/string/32-bit integer format tags, checks integer field lengths, and strictly decodes UTF-8 key/value strings. Added regressions for unknown format tags and malformed integer lengths.
+- Regression source now contains **115 Check(...) calls**; the newest Windows CI run is pending.
+
+- C: MTL conversion now accepts an explicit asset root and refuses absolute or parent-traversal texture dependencies that escape it, while preserving valid cross-folder references inside the project. Added regressions for traversal and absolute external paths.
+- Regression source now contains **117 Check(...) calls**. The latest completed run verified 111 checks before these newest MTL path tests; a fresh CI run is required.
+
+
+## A-D implementation expansion — 11 December 2026
+
+The following implementation work has been added after the last recorded Windows CI result. The expanded regression source currently contains **188 `Check(...)` call sites**; this is a source count, not a passing-test count.
+
+- **A — OBJ / topology:** polygon triangulation now uses translated projection coordinates for better numerical stability at large world-coordinate offsets. Topology analysis retains double-precision vertex positions and uses coordinate-magnitude-aware zero-length edge detection. Regression fixtures cover large translated and very small meshes.
+- **B — textures:** DDS conversion now decodes DXT1-DXT5, including premultiplied-alpha DXT2/DXT4, plus unsigned ATI2/BC5U and signed BC5S two-channel blocks. DDS mip-count/header consistency and maximum mip-chain length are validated. Multi-frame raster inputs are explicitly rejected rather than silently dropping frames. DDS raster exports clearly report that only the base mip is emitted.
+- **C — materials:** MTL conversion now preserves `Tf` transmission-filter vectors and `sharpness`, supports `d -halo`, and validates common texture-map option arguments before retaining the options in the material manifest.
+- **D — PS4 inspection:** PKG entry payloads are checked against the declared body, and plaintext PARAM.SFO metadata can be inspected directly from a PKG entry. PSARC inspection uses the documented 16-bit block-size table and verifies complete, non-overlapping block references. PFS superblock reporting includes mode/backup metadata. SELF/SPRX inspection validates metadata and segment ranges plus embedded ELF headers; ELF inspection checks program-header file ranges, alignment and architecture.
+
+**Verification status:** the full final Windows .NET 10 build and regression run has deliberately not been started for this implementation batch. It remains pending until the A-D implementation pass is closer to the requested 90% threshold. Do not interpret the 188 source call sites as executed tests or as a pass count.
+
+- **D follow-up:** PKG analysis now inventories plaintext versus encrypted table entries and key slots, validates the duplicated entry-count field, and inspects plaintext PARAM.SFO directly from its bounded package entry. Selected embedded metadata (including TITLE and CONTENT_ID) is surfaced without extracting the package.
+- **B follow-up:** BC5 support includes both unsigned ATI2/BC5U and signed BC5S channels; DXT2/DXT4 premultiplied alpha is unpremultiplied for raster export.
+- Current regression source count remains **195 Check(...) call sites**. The requested final build/test pass is still deferred; no new pass/fail result is claimed.
+
+- **D follow-up:** SELF/SPRX inspection now rejects overlapping stored segment ranges and checks the embedded ELF header's program/section table bounds before reporting the container as structurally inspected.
+- **A follow-up:** topology analysis now uses double precision from OBJ parsing through triangulation and scale-aware edge checks, including tests for tiny meshes and large translated coordinates.
+- Regression source currently contains **195 Check(...) call sites**; this remains a source count only, not a test result.
+
+- **A follow-up:** topology analysis now validates face-corner UV and normal indices as well as vertex indices, including negative OBJ indices. New regression fixtures cover invalid UV/normal references and valid negative attribute indices.
+- **D follow-up:** generic BIN/PRX/object files are now classified by ELF magic as well as extension, while SELF magic continues to take precedence for SELF containers.
+- Current regression source contains **195 Check(...) call sites**. This is still source-only; the final execution is deferred.
+
+- **D follow-up:** PKG analysis now avoids parsing encrypted PARAM.SFO payloads; it reports their encryption state and key-slot metadata instead. A regression fixture covers this path.
+- Current regression source contains **195 Check(...) call sites**; source count only, final execution remains deferred.
+
+- **D follow-up:** standalone ELF inspection now validates section-name string-table indices and rejects inconsistent empty program/section table metadata; a malformed section-index fixture was added.
+- Current regression source contains **195 Check(...) call sites**. No final test execution or pass count is claimed yet.
+
+- **D follow-up:** ELF section-name table validation now verifies that the selected section actually has type SHT_STRTAB, not merely that its index is in range. Regression source count: **195 Check(...) call sites**; still not executed in the deferred final pass.
+
+
+## ELF entry-point follow-up — 11 December 2026
+
+- D: Standard ELF ET_EXEC/ET_DYN inspection now verifies that a non-zero `e_entry` address falls inside an executable PT_LOAD segment. The check uses the class- and endian-correct program-header flags field and the already validated virtual-memory range.
+- Added one positive fixture and one malformed entry-point fixture. The regression source now contains 240 `Check(...)` call sites.
+- This is a source-level assertion count only. No build or test result is claimed for this revision; final Windows .NET 10 verification remains deferred until the implementation pass is complete.
+
+
+## Latest CI correction and implementation update — 11 December 2026
+
+- The Windows CI run for commit `091230b` built the WPF application successfully but failed while compiling `Tests/Program.cs`: the malformed MTL fixture had over-escaped quotes/newlines. Corrected the C# string literal in commit `079e912`.
+- Added the Xbox 360 planner's conventional index-width recommendation and boundary/range regression source in commits `7eef538` and `5f37ad0`.
+- ELF inspection output now reports the entry-point address and executable PT_LOAD mapping.
+- Current static regression inventory: **243 `Check(...)` call sites**. This is source count only; the tests have not yet been confirmed passing.
+- Latest CI run for `5f37ad0` is queued/in progress. The earlier WPF build passed, but the regression build must complete before any test success is claimed.
+
+
+## Regression runner and mesh repair follow-up — 11 December 2026
+
+- Windows CI reached the WPF build successfully, then the regression runner exposed compile errors in `Tests/Program.cs`: nullable boolean negation and a duplicate multi-frame TIFF fixture/local name.
+- Corrected the nullable check to compare explicitly with `false` and removed the duplicate fixture block (the shared TIFF fixture and its dedicated conversion check remain).
+- **A:** Mesh repair now reuses the shared conservative ear-clipping implementation for concave polygons; unsafe polygons are retained as comments rather than fan-triangulated into potentially invalid geometry.
+- Added a concave polygon regression (four triangles expected; zero degenerate triangles).
+- Static regression inventory: 243 `Check(...)` calls. This is not an executed pass count. A clean Windows CI run for the current branch head is still pending.
+
+
+## Mesh-quality and material workflow follow-up — 11 December 2026
+
+- **A:** Mesh quality reports now share the conservative OBJ ear-clipping path for concave polygon metrics. Degenerate triangles remain counted without incorrectly increasing malformed-face totals; a concave polygon with collinear corners is covered by a regression fixture.
+- **C/H:** Material manifest export now passes the scanned project root into MTL dependency resolution, fixing cross-folder texture references from the UI without relaxing path containment.
+- Regression source inventory: **248 `Check(...)` call sites**. This is not the number of passing tests.
+- Previous completed CI revision reported **242 passed, 1 failed**; the failure was the large-OBJ fixture's degenerate triangle classification. The correction and subsequent UI path fix are committed, and the latest Windows CI run is pending.
+
+## Geometry precision and verified regression follow-up — 11 December 2026
+
+- **A:** Mesh triangle area calculations now promote coordinate differences to double before cross-product arithmetic, avoiding intermediate float overflow for large finite OBJ coordinates.
+- **A/G:** Added a large-coordinate triangle regression fixture. Its first CI execution revealed the fixture string itself was over-escaped; corrected the fixture to write actual OBJ lines.
+- **B/C/G:** Added a regression that checks an MTL texture reference such as ../Textures/tiny.ppm resolves to the actual sibling-folder texture under the selected project root.
+- Latest Windows .NET 10 CI for commit 6da2cc9: **245 passed, 0 failed**. WPF build, regression runner build, and regression execution all succeeded.
+- Regression source inventory: **249 Check(...) call sites**; the executed CI result is 245 passed. These counts differ because some check sites are conditionally executed or not reached in a given environment.
+
+## BC5 planning and package-integrity verification — 11 December 2026
+
+- **B/E:** Xbox 360 logical texture planning now includes BC5 two-channel block-compressed payload estimates (4×4 blocks, 16 bytes per block). This is payload planning only; it does not implement Xenos tiling or untile.
+- **E/G:** Texture-set planning now validates allocation alignment before iterating requests, including empty input collections.
+- **D/G:** Added regression fixtures confirming Xbox-specific DDS extension metadata is detected and refused by the linear texture decoder when Xenos tile handling is unavailable, including truncated extension metadata.
+- **G:** Package verification regression coverage now includes path traversal rejection, case-insensitive duplicate manifest paths, inconsistent aggregate byte totals, changed payloads, unexpected files, and missing files.
+- Latest Windows .NET 10 CI for commit 25bddce: **254 passed, 0 failed**. WPF application build, regression runner build, and regression execution all succeeded.
+- These checks do not establish real PS4 decryption, Xenos untile correctness, Xbox 360 shader compilation, or XEX generation.
+
+
+## Mesh output safety and compressed DDS planning — 11 December 2026
+
+- **A/G:** Mesh repair now stages the generated OBJ beside the destination and commits it using a no-overwrite rename. This avoids writing a partial final OBJ and protects an existing destination from a concurrent creation race. Regression coverage confirms an existing destination remains unchanged.
+- **B/E:** Compatibility analysis now exposes BC5 alternative mip-chain payload estimates for inspected DDS textures, alongside existing BC1 and BC3 alternatives.
+- **H/E:** The compatibility window displays BC1, BC3 and BC5 DDS-only memory scenarios separately from the RGBA scenario to avoid double-counting the same DDS assets.
+- Windows .NET 10 CI for commit 0643ac0: **255 passed, 0 failed**. WPF application build, regression runner build and regression execution all succeeded.
+- These are logical payload planning estimates only; they do not implement Xenos tiling/untile or prove Xbox 360 GPU compatibility.
+
+
+## Package verification hardening — 12 December 2026
+
+- **Package integrity:** Verification now enforces the same 1,000,000-file maximum as manifest creation and stops while enumerating actual files once the ceiling is reached.
+- **Path safety:** Manifest metadata must include the required descriptive fields. Relative package paths containing a colon or NUL are rejected, preventing Windows NTFS alternate-data-stream syntax from being accepted as a normal inventory path.
+- **Regression source:** Added a dedicated alternate-data-stream path rejection assertion. Static source inventory is now **262 `Check(...)` call sites**; this is not a test pass count.
+- **Verification:** No fresh Windows .NET 10 CI result is available for this change yet. The prior recorded successful CI result (255 passed, 0 failed) belongs to an earlier revision.
+
+
+## Portable package paths and manifest consistency — 12 December 2026
+
+- **Package creation and verification:** Both now share portable relative-path validation. Rejects traversal/rooted paths, alternate separators, colon/NUL, Windows-invalid characters, trailing dots/spaces and reserved DOS device names.
+- **Manifest consistency:** The declared extension must match the inventory path. Required descriptive metadata is checked. File lengths are read from the opened stream during hashing and verification to reduce metadata/hash race inconsistencies.
+- **Regression source:** Added checks for invalid Windows filenames, mismatched extension metadata and missing descriptive metadata. Static source inventory: **265 `Check(...)` call sites**; this is not an executed pass count.
+- **Verification:** No fresh Windows .NET 10 CI result is available for the latest commits. The earlier 255 passed / 0 failed result remains tied to its earlier revision.

@@ -1,12 +1,13 @@
 ﻿using System.Globalization;
-using System.Numerics;
-
 namespace PortingStudio.Services;
 
 public sealed class MeshTopologyAnalyzer
 {
     private const int MaximumVertices = 2_000_000;
     private const int MaximumFaces = 2_000_000;
+    private const int MaximumLineLength = 1_000_000;
+    private const int MaximumLines = 5_000_000;
+    private const int MaximumFaceCorners = 256;
 
     public MeshTopologyResult Analyze(string filePath)
     {
@@ -19,11 +20,27 @@ public sealed class MeshTopologyAnalyzer
         if (!Path.GetExtension(fullPath).Equals(".obj", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Topology analysis currently supports OBJ files only.");
 
-        var vertices = new List<Vector3>();
+        var vertexPositions = new List<(double X, double Y, double Z)>();
+        var validVertexIndices = new HashSet<int>();
+        int textureCoordinateCount = 0;
+        int normalCount = 0;
+        var validTextureCoordinateIndices = new HashSet<int>();
+        var validNormalIndices = new HashSet<int>();
+        int invalidVertexCount = 0;
+        int invalidFaceCount = 0;
+        int facesSeen = 0;
+        int invalidPolygonCount = 0;
         var triangles = new List<(int A, int B, int C)>();
+        var referencedVertices = new HashSet<int>();
+        int lineCount = 0;
 
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            if (++lineCount > MaximumLines)
+                throw new InvalidDataException("OBJ exceeds the 5,000,000 line topology-analysis limit.");
+            if (rawLine.Length > MaximumLineLength)
+                throw new InvalidDataException("OBJ contains a line longer than the topology analysis safety limit.");
+
             string line = rawLine;
             int comment = line.IndexOf('#');
             if (comment >= 0) line = line[..comment];
@@ -33,63 +50,178 @@ public sealed class MeshTopologyAnalyzer
 
             if (parts[0] == "v")
             {
-                if (parts.Length < 4 ||
-                    !TryFinite(parts[1], out float x) ||
-                    !TryFinite(parts[2], out float y) ||
-                    !TryFinite(parts[3], out float z))
-                    continue;
-
-                if (vertices.Count >= MaximumVertices)
+                if (vertexPositions.Count >= MaximumVertices)
                     throw new InvalidDataException("OBJ exceeds the topology vertex-analysis limit.");
 
-                vertices.Add(new Vector3(x, y, z));
+                int vertexIndex = vertexPositions.Count;
+                if (parts.Length is 4 or 5 &&
+                    parts.Skip(1).All(value => TryFinite(value, out _)) &&
+                    TryFinite(parts[1], out double x) &&
+                    TryFinite(parts[2], out double y) &&
+                    TryFinite(parts[3], out double z))
+                {
+                    vertexPositions.Add((x, y, z));
+                    validVertexIndices.Add(vertexIndex);
+                }
+                else
+                {
+                    // OBJ indices count every vertex declaration, including malformed ones.
+                    // Keep the slot so later positive and negative face indices stay aligned.
+                    vertexPositions.Add((double.NaN, double.NaN, double.NaN));
+                    invalidVertexCount++;
+                }
+            }
+            else if (parts[0] == "vt")
+            {
+                if (textureCoordinateCount >= MaximumVertices)
+                    throw new InvalidDataException("OBJ exceeds the topology texture-coordinate analysis limit.");
+
+                int textureIndex = textureCoordinateCount++;
+                if (parts.Length is >= 2 and <= 4 &&
+                    parts.Skip(1).All(value => TryFinite(value, out _)))
+                    validTextureCoordinateIndices.Add(textureIndex);
+            }
+            else if (parts[0] == "vn")
+            {
+                if (normalCount >= MaximumVertices)
+                    throw new InvalidDataException("OBJ exceeds the topology normal-analysis limit.");
+
+                int normalIndex = normalCount++;
+                if (parts.Length == 4 &&
+                    parts.Skip(1).All(value => TryFinite(value, out _)))
+                    validNormalIndices.Add(normalIndex);
             }
             else if (parts[0] == "f")
             {
-                if (triangles.Count >= MaximumFaces)
+                if (++facesSeen > MaximumFaces)
                     throw new InvalidDataException("OBJ exceeds the topology face-analysis limit.");
 
                 int count = parts.Length - 1;
-                if (count < 3) continue;
+                if (count < 3)
+                {
+                    invalidFaceCount++;
+                    continue;
+                }
+                if (count > MaximumFaceCorners)
+                {
+                    invalidPolygonCount++;
+                    continue;
+                }
 
                 var indices = new int[count];
                 bool valid = true;
 
                 for (int i = 0; i < count; i++)
                 {
-                    string token = parts[i + 1].Split('/')[0];
-
-                    if (!int.TryParse(token, NumberStyles.Integer,
-                        CultureInfo.InvariantCulture, out int rawIndex) || rawIndex == 0)
+                    string[] corner = parts[i + 1].Split('/');
+                    if (corner.Length is < 1 or > 3 ||
+                        !int.TryParse(corner[0], NumberStyles.Integer,
+                            CultureInfo.InvariantCulture, out int rawVertexIndex) ||
+                        rawVertexIndex == 0 ||
+                        (corner.Length == 2 && string.IsNullOrEmpty(corner[1])) ||
+                        (corner.Length == 3 && string.IsNullOrEmpty(corner[2])))
                     {
                         valid = false;
                         break;
                     }
 
-                    int index = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
-                    if (index < 0 || index >= vertices.Count)
+                    int vertexIndex = rawVertexIndex > 0
+                        ? rawVertexIndex - 1
+                        : vertexPositions.Count + rawVertexIndex;
+                    if (vertexIndex < 0 || vertexIndex >= vertexPositions.Count ||
+                        !validVertexIndices.Contains(vertexIndex))
                     {
                         valid = false;
                         break;
                     }
 
-                    indices[i] = index;
+                    if (corner.Length >= 2 && !string.IsNullOrEmpty(corner[1]))
+                    {
+                        if (!int.TryParse(corner[1], NumberStyles.Integer,
+                                CultureInfo.InvariantCulture, out int rawTextureIndex) ||
+                            rawTextureIndex == 0)
+                        {
+                            valid = false;
+                            break;
+                        }
+
+                        int textureIndex = rawTextureIndex > 0
+                            ? rawTextureIndex - 1
+                            : textureCoordinateCount + rawTextureIndex;
+                        if (textureIndex < 0 || textureIndex >= textureCoordinateCount ||
+                            !validTextureCoordinateIndices.Contains(textureIndex))
+                        {
+                            valid = false;
+                            break;
+                        }
+                    }
+
+                    if (corner.Length == 3)
+                    {
+                        if (!int.TryParse(corner[2], NumberStyles.Integer,
+                                CultureInfo.InvariantCulture, out int rawNormalIndex) ||
+                            rawNormalIndex == 0)
+                        {
+                            valid = false;
+                            break;
+                        }
+
+                        int normalIndex = rawNormalIndex > 0
+                            ? rawNormalIndex - 1
+                            : normalCount + rawNormalIndex;
+                        if (normalIndex < 0 || normalIndex >= normalCount ||
+                            !validNormalIndices.Contains(normalIndex))
+                        {
+                            valid = false;
+                            break;
+                        }
+                    }
+
+                    indices[i] = vertexIndex;
                 }
 
-                if (!valid) continue;
-
-                for (int i = 1; i < indices.Length - 1; i++)
+                if (!valid)
                 {
-                    if (triangles.Count >= MaximumFaces)
-                        throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
-
-                    triangles.Add((indices[0], indices[i], indices[i + 1]));
+                    invalidFaceCount++;
+                    continue;
                 }
+
+                List<(int A, int B, int C)> faceTriangles;
+                if (indices.Length == 3)
+                {
+                    faceTriangles = [(indices[0], indices[1], indices[2])];
+                }
+                else
+                {
+                    string[] corners = parts.Skip(1).ToArray();
+                    if (!ObjPreparationService.TryTriangulateFace(
+                            corners, vertexPositions, out List<(int A, int B, int C)> localTriangles, out _))
+                    {
+                        invalidPolygonCount++;
+                        continue;
+                    }
+
+                    // The shared triangulator returns indices into this face's corner
+                    // list. Convert those corner ordinals to the OBJ's resolved vertex
+                    // indices before topology metrics use the triangles.
+                    faceTriangles = localTriangles
+                        .Select(t => (indices[t.A], indices[t.B], indices[t.C]))
+                        .ToList();
+                }
+
+                if (triangles.Count + faceTriangles.Count > MaximumFaces)
+                    throw new InvalidDataException("OBJ exceeds the topology triangle-analysis limit.");
+
+                foreach (int index in indices)
+                    referencedVertices.Add(index);
+
+                triangles.AddRange(faceTriangles);
             }
         }
 
         var usedVertices = new HashSet<int>();
         var edgeUse = new Dictionary<(int A, int B), int>();
+        var edgeDirectionBalance = new Dictionary<(int A, int B), int>();
         var duplicateFaces = new HashSet<string>(StringComparer.Ordinal);
         int duplicateFaceCount = 0;
         var zeroLengthEdges = new HashSet<(int A, int B)>();
@@ -118,15 +250,34 @@ public sealed class MeshTopologyAnalyzer
 
         int boundaryEdges = edgeUse.Count(e => e.Value == 1);
         int nonManifoldEdges = edgeUse.Count(e => e.Value > 2);
-        int isolatedVertices = vertices.Count - usedVertices.Count;
+        int inconsistentWindingEdges = edgeUse.Count(e =>
+            e.Value == 2 && Math.Abs(edgeDirectionBalance.GetValueOrDefault(e.Key)) == 2);
+        int isolatedVertices = validVertexIndices.Count - referencedVertices.Count;
+        int degenerateTriangleCount = triangles.Count(t =>
+            IsDegenerateTriangle(t.A, t.B, t.C));
 
         var issues = new List<MeshTopologyIssue>();
+
+        AddIssue(invalidVertexCount, "Invalid vertex declarations", "Error",
+            "Malformed or non-finite vertex declarations. Their OBJ index slots are preserved, but faces referencing them are excluded.");
+
+        AddIssue(invalidFaceCount, "Invalid face references", "Error",
+            "Faces with too few corners, malformed indices, zero indices or references to missing/invalid vertex declarations.");
+
+        AddIssue(invalidPolygonCount, "Untriangulable polygons", "Error",
+            "Polygon faces that could not be safely ear-clipped because they are non-planar, self-intersecting or degenerate.");
+
+        AddIssue(degenerateTriangleCount, "Degenerate triangles", "Error",
+            "Triangles whose three positions have zero or near-zero area.");
 
         AddIssue(boundaryEdges, "Boundary edges", "Warning",
             "Edges belonging to only one triangle. These may indicate open borders or holes.");
 
         AddIssue(nonManifoldEdges, "Non-manifold edges", "Error",
             "Edges shared by more than two triangles.");
+
+        AddIssue(inconsistentWindingEdges, "Inconsistent face winding", "Warning",
+            "Manifold edges whose two adjacent triangles traverse the shared edge in the same direction.");
 
         AddIssue(duplicateFaceCount, "Duplicate faces", "Warning",
             "Repeated triangles using the same vertex indices.");
@@ -140,25 +291,71 @@ public sealed class MeshTopologyAnalyzer
             "Unique triangle edges whose endpoints occupy the same position.");
 
         return new MeshTopologyResult(
-            vertices.Count,
+            vertexPositions.Count,
             triangles.Count,
             boundaryEdges,
             nonManifoldEdges,
             duplicateFaceCount,
             isolatedVertices,
             zeroLengthEdgeCount,
-            issues);
+            issues,
+            degenerateTriangleCount,
+            invalidPolygonCount,
+            invalidFaceCount);
 
         void AddEdge(int first, int second)
         {
             var key = first < second ? (first, second) : (second, first);
             edgeUse[key] = edgeUse.GetValueOrDefault(key) + 1;
+
+            // Consistently oriented adjacent triangles traverse a shared edge
+            // in opposite directions. A balance of +/-2 means both agree.
+            int direction = first < second ? 1 : -1;
+            edgeDirectionBalance[key] =
+                edgeDirectionBalance.GetValueOrDefault(key) + direction;
+        }
+
+        bool IsDegenerateTriangle(int first, int second, int third)
+        {
+            var a = vertexPositions[first];
+            var b = vertexPositions[second];
+            var c = vertexPositions[third];
+
+            double abX = b.X - a.X, abY = b.Y - a.Y, abZ = b.Z - a.Z;
+            double acX = c.X - a.X, acY = c.Y - a.Y, acZ = c.Z - a.Z;
+            double bcX = c.X - b.X, bcY = c.Y - b.Y, bcZ = c.Z - b.Z;
+
+            double abSquared = abX * abX + abY * abY + abZ * abZ;
+            double acSquared = acX * acX + acY * acY + acZ * acZ;
+            double bcSquared = bcX * bcX + bcY * bcY + bcZ * bcZ;
+            double maxEdgeSquared = Math.Max(abSquared, Math.Max(acSquared, bcSquared));
+
+            if (!double.IsFinite(maxEdgeSquared) || maxEdgeSquared == 0)
+                return true;
+
+            double crossX = abY * acZ - abZ * acY;
+            double crossY = abZ * acX - abX * acZ;
+            double crossZ = abX * acY - abY * acX;
+            double areaSquaredFour = crossX * crossX + crossY * crossY + crossZ * crossZ;
+
+            // Compare area relative to the square of the largest edge length,
+            // avoiding a fixed world-unit threshold that changes with model scale.
+            return !double.IsFinite(areaSquaredFour) ||
+                   areaSquaredFour <= maxEdgeSquared * maxEdgeSquared * 1e-24;
         }
 
         bool SamePosition(int first, int second)
         {
-            Vector3 difference = vertices[first] - vertices[second];
-            return difference.LengthSquared() <= 1e-20f;
+            var a = vertexPositions[first];
+            var b = vertexPositions[second];
+            double dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+            double coordinateMagnitude = Math.Max(
+                Math.Max(Math.Abs(a.X), Math.Abs(b.X)),
+                Math.Max(Math.Max(Math.Abs(a.Y), Math.Abs(b.Y)),
+                    Math.Max(Math.Abs(a.Z), Math.Abs(b.Z))));
+            double tolerance = coordinateMagnitude * 1.7763568394002505e-15; // 8 * double epsilon
+            double toleranceSquared = tolerance * tolerance;
+            return dx * dx + dy * dy + dz * dz <= toleranceSquared;
         }
 
         void AddZeroLengthEdge(int first, int second)
@@ -177,9 +374,9 @@ public sealed class MeshTopologyAnalyzer
         }
     }
 
-    private static bool TryFinite(string value, out float result) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
-        float.IsFinite(result);
+    private static bool TryFinite(string value, out double result) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
+        double.IsFinite(result);
 }
 
 public sealed record MeshTopologyIssue(
@@ -196,5 +393,8 @@ public sealed record MeshTopologyResult(
     int DuplicateFaceCount,
     int IsolatedVertexCount,
     int ZeroLengthEdgeCount,
-    IReadOnlyList<MeshTopologyIssue> Issues);
+    IReadOnlyList<MeshTopologyIssue> Issues,
+    int DegenerateTriangleCount = 0,
+    int InvalidPolygonCount = 0,
+    int InvalidFaceCount = 0);
 

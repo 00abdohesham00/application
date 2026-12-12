@@ -50,14 +50,14 @@ public sealed class DirectoryAnalyzer
         new(StringComparer.OrdinalIgnoreCase)
         {
             ".zip", ".7z", ".rar", ".pak",
-            ".bundle", ".arc"
+            ".bundle", ".arc", ".pkg", ".psarc", ".pfs", ".sdat"
         };
 
     private static readonly HashSet<string> ExecutableExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
             ".exe", ".dll", ".elf", ".self",
-            ".sprx", ".xex", ".bin"
+            ".sprx", ".prx", ".xex", ".bin"
         };
 
     public Task<ScanReport> AnalyzeAsync(
@@ -236,8 +236,10 @@ public sealed class DirectoryAnalyzer
 
                         string extension = info.Extension.ToLowerInvariant();
                         string relativePath = Path.GetRelativePath(
-                            normalizedRoot,
-                            info.FullName);
+                                normalizedRoot,
+                                info.FullName)
+                            .Replace(Path.DirectorySeparatorChar, '/')
+                            .Replace(Path.AltDirectorySeparatorChar, '/');
 
                         report.Files.Add(new FileRecord(
                             RelativePath: relativePath,
@@ -301,6 +303,9 @@ public sealed class DirectoryAnalyzer
 
         if (ExecutableExtensions.Contains(extension))
             return "Executable / Binary";
+
+        if (extension == ".sfo")
+            return "Console Metadata";
 
         if (extension is
             ".json" or ".xml" or ".yaml" or ".yml" or

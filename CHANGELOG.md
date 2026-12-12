@@ -24,3 +24,160 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a WPF **Build dependency-closed package** action and extended-selection OBJ list to the Xbox 360 Compatibility Engine workspace. It packages all selected OBJ models, its referenced MTL files and referenced texture maps, then writes a package manifest and runs structural revalidation.
 - Added regression assertions for OBJ preparation, dependency closure, source preservation, output-folder safety, out-of-root model rejection, and shared dependency deduplication.
 - This remains an asset preparation package, not an Xbox 360 executable or certified console package.
+
+
+## Mesh winding diagnostics follow-up
+
+- Extended OBJ mesh repair winding propagation to detect contradictory orientation constraints in already-visited manifold adjacency.
+- Added a user-facing warning when a connected region cannot satisfy all local winding constraints; each conflicting adjacency is counted once.
+- Added a regression assertion for a repairable two-triangle manifold region to guard against false contradiction warnings.
+- Regression execution remains pending on Windows/.NET 10.
+
+
+## Texture conversion expansion — 11 December 2026
+
+- Extended the batch texture converter from PPM-only input to PPM, PNG, JPEG, BMP and TIFF input using WPF raster decoders.
+- Added file-size, dimension and pixel-count limits before raster conversion, with explicit decode errors and RGB24 normalization.
+- Kept DDS and TGA explicitly unsupported until dedicated decoders are implemented; no console-native texture encoding is claimed.
+- Added regression assertions for PNG-as-input conversion and the DDS unsupported boundary. Windows build and regression execution are still pending.
+
+
+## Material conversion follow-up — 11 December 2026
+
+- Preserve Wavefront MTL `Ni` optical density in the engine-neutral material JSON manifest as `OpticalDensity`.
+- Invalid or missing `Ni` values now produce an explicit conversion warning instead of being silently discarded.
+- Added a regression assertion for a fixture using `Ni 1.45`. This remains an intermediate material description, not Xbox 360 shader bytecode.
+
+
+## A–C follow-up — 11 December 2026
+
+- A: Ear clipping now uses scale-aware geometric tolerances and rejects projected self-intersections/zero-length polygon edges before clipping. Regression coverage includes concave and crossed polygons; test fixture line endings were corrected.
+- B: Added bounded uncompressed TGA decoding for 8-bit grayscale and 24/32-bit true-color images, including top/bottom and left/right origin handling and descriptor-aware alpha. RLE and color-mapped TGA remain unsupported.
+- C: Added range validation for `Ni` and `illum`, plus explicit clamp warnings for out-of-range `d` and `Tr` values. Regression coverage verifies the resulting JSON values and omitted invalid properties.
+- B: Added grayscale TGA decoding coverage and a test confirming compressed/RLE TGA is rejected with a clear diagnostic. Regression source now contains 97 assertions; execution remains pending.
+
+- Texture conversion now normalizes raster inputs to BGRA32 so transparent PNG/TIFF content is not discarded during decode; added a transparent-PNG round-trip regression assertion.
+- MTL conversion now reports malformed Ka/Kd/Ks/Ke vectors, negative/invalid Ns shininess, and invalid d/Tr opacity values rather than silently replacing malformed values with defaults.
+- Added regression coverage for malformed MTL properties.
+- The regression runner contains 90 `Check(...)` assertion calls. This is a source count only; the suite has not been executed here.
+
+
+## A–C follow-up — 11 December 2026
+
+- A: Added projected 2D ear-clipping triangulation for planar concave OBJ polygons, preserving the original face-corner tokens (including UV/normal indices). Degenerate, self-intersecting or non-planar cases fall back to the previous fan strategy with a targeted warning.
+- Added a concave five-corner OBJ regression fixture.
+- C: Tightened MTL color-vector parsing so malformed numeric components are rejected and warned about rather than silently converted to zero. Also corrected the scalar parser implementation.
+- Regression source now contains **91 `Check(...)` assertion calls**; execution remains pending.
+
+
+## A–D continuation — 11 December 2026
+
+- A: Self-intersecting OBJ polygons are skipped and preserved as comments rather than emitted as fan-triangulated geometry. Added regression coverage for preserving UV/normal face-corner references through concave ear clipping.
+- B: Added strict TGA descriptor checks for interleaving and alpha-bit metadata; compatibility reports now inspect supported uncompressed TGA header and payload bounds.
+- D: Added PS4-oriented inventory classification for PKG, PSARC, PFS and SDAT containers and bounded PARAM.SFO structural validation with selected metadata extraction (TITLE, TITLE_ID, CATEGORY and version fields). No proprietary container extraction or decryption is claimed.
+- Regression source contains 105 assertion calls; this is not an execution result.
+
+- C: Added engine-neutral MTL preservation for common PBR `Pr` roughness, `Pm` metallic and `map_Pr`/`map_Pm` texture references, including range validation and clamping diagnostics.
+- Regression source now contains 107 assertion calls; this is not an execution result.
+
+- A: Added conservative rejection of degenerate OBJ polygons (zero-length edges and degenerate final ear) alongside self-intersection rejection; invalid faces are preserved as comments rather than active triangles.
+- Regression source now contains 108 assertion calls; this is not an execution result.
+
+- C: Aligned compatibility-report MTL property recognition with the PBR exporter for `Pr`, `Pm`, `map_Pr`, `map_Pm` and related supported map commands; added a regression check against false unverified-property warnings.
+- Regression source now contains 109 assertion calls; this is not an execution result.
+
+- D: Added a malformed PARAM.SFO offset regression to cover out-of-file key/data table boundaries.
+- Regression source now contains 110 assertion calls; this is not an execution result.
+
+- D: Standardized scanned asset relative paths to forward slashes for consistent cross-platform report output and deterministic path-based validation.
+
+- B: Added regression coverage for 24-bit TGA bottom-right-origin orientation and pixel ordering.
+- Regression source now contains 111 assertion calls; this is not an execution result.
+
+- Verification: Windows .NET 10 CI passed both Release builds with 0 warnings/errors and ran 107 regression checks successfully (0 failures).
+
+- A: Added a reversed concave OBJ winding regression to ensure ear clipping preserves input orientation in both directions.
+- Regression source now contains 112 assertion calls.
+
+- D: Added PARAM.SFO regression coverage for data-length values larger than the allocated data block.
+- Regression source now contains 113 assertion calls.
+
+- D: Added PARAM.SFO format-tag validation, exact 32-bit integer-length checks, strict UTF-8 decoding, and regressions for unsupported formats and malformed integer fields.
+- Regression source now contains 115 assertion calls.
+
+- C: Added project-root containment for MTL texture dependency resolution and regression coverage for parent-directory traversal and absolute external paths.
+
+
+## ELF entry-point validation
+
+- Standard ELF ET_EXEC and ET_DYN files with a non-zero entry point are now checked to ensure the address lies inside an executable PT_LOAD segment.
+- Added positive and negative synthetic regression fixtures for a valid executable mapping and an entry point outside all executable load ranges.
+- The regression source contains 240 `Check(...)` call sites; this is a source inventory, not an executed pass count. Windows/.NET 10 build and regression execution remain deferred until the implementation pass is complete.
+
+
+## MTL fixture and Xbox 360 index planning follow-up
+
+- Corrected the malformed MTL regression fixture escaping after Windows CI identified compile errors in the test source.
+- Added a resource-planner helper that recommends 16-bit indices through vertex index 65,535 and 32-bit indices above that boundary, with range validation.
+- Added three regression assertions for the index-width boundary and invalid references.
+- ELF compatibility output now includes the parsed entry-point address and executable PT_LOAD mapping status.
+- Static regression source inventory: 243 `Check(...)` call sites. This is not an executed test count.
+
+
+## Mesh repair concave polygon safety
+
+- Replaced unconditional fan triangulation in `MeshRepairOptimizationService` with the shared conservative ear-clipping routine used by OBJ preparation.
+- Unsafe/non-planar or degenerate polygons are not silently fan-triangulated; their source declarations are retained as comments for review.
+- Added a concave polygon regression that checks four output triangles and no degenerate triangles.
+- Fixed two regression runner compilation issues exposed by CI: nullable boolean comparison and duplicate multi-frame TIFF fixture declarations.
+- Static regression source inventory: 243 `Check(...)` calls; execution still pending.
+
+
+## Mesh-quality and material workflow follow-up — 11 December 2026
+
+- **A:** Mesh quality analysis now uses the same conservative ear-clipping routine as OBJ preparation, so concave polygons are measured using their actual triangulation rather than a triangle fan.
+- **A:** Structurally valid three-corner faces remain counted as faces even when their area is zero; degenerate-triangle diagnostics are kept separate from malformed/untriangulatable face records.
+- **A/G:** Added a concave polygon fixture with collinear corners. The regression suite currently contains 248 `Check(...)` call sites (source inventory, not a pass count).
+- **H/C:** Fixed the material-export UI to resolve MTL texture references against the scanned project root, allowing legitimate sibling-folder dependencies such as `../Textures/albedo.png` while retaining root-containment checks.
+- Windows CI previously reached 242 passing checks and one failing large-OBJ expectation; the face-classification correction is in the latest branch revision and awaits a fresh CI result.
+
+## Geometry precision and material dependency regression — 11 December 2026
+
+- **A:** Mesh triangle area checks now use double-precision intermediate arithmetic after promoting finite OBJ coordinates, preventing large-coordinate cross-product overflow.
+- **A/G:** Added a large-coordinate triangle fixture and corrected its newline escaping after CI exposed the malformed fixture.
+- **C/G:** Added an integration regression proving that MTL texture references in sibling folders resolve against the selected project root and point to the actual texture file.
+- Windows .NET 10 CI: **245 passed, 0 failed**; both application and regression runner builds succeeded.
+
+## BC5 planning and package-integrity verification — 11 December 2026
+
+- **B/E:** Xbox 360 logical texture planning now includes BC5 two-channel block-compressed payload estimates (4×4 blocks, 16 bytes per block). This is payload planning only; it does not implement Xenos tiling or untile.
+- **E/G:** Texture-set planning now validates allocation alignment before iterating requests, including empty input collections.
+- **D/G:** Added regression fixtures confirming Xbox-specific DDS extension metadata is detected and refused by the linear texture decoder when Xenos tile handling is unavailable, including truncated extension metadata.
+- **G:** Package verification regression coverage now includes path traversal rejection, case-insensitive duplicate manifest paths, inconsistent aggregate byte totals, changed payloads, unexpected files, and missing files.
+- Latest Windows .NET 10 CI for commit 25bddce: **254 passed, 0 failed**. WPF application build, regression runner build, and regression execution all succeeded.
+- These checks do not establish real PS4 decryption, Xenos untile correctness, Xbox 360 shader compilation, or XEX generation.
+
+
+## Mesh output safety and compressed DDS planning — 11 December 2026
+
+- **A/G:** Mesh repair now stages the generated OBJ beside the destination and commits it using a no-overwrite rename. This avoids writing a partial final OBJ and protects an existing destination from a concurrent creation race. Regression coverage confirms an existing destination remains unchanged.
+- **B/E:** Compatibility analysis now exposes BC5 alternative mip-chain payload estimates for inspected DDS textures, alongside existing BC1 and BC3 alternatives.
+- **H/E:** The compatibility window displays BC1, BC3 and BC5 DDS-only memory scenarios separately from the RGBA scenario to avoid double-counting the same DDS assets.
+- Windows .NET 10 CI for commit 0643ac0: **255 passed, 0 failed**. WPF application build, regression runner build and regression execution all succeeded.
+- These are logical payload planning estimates only; they do not implement Xenos tiling/untile or prove Xbox 360 GPU compatibility.
+
+
+## Prepared package verification hardening — 12 December 2026
+
+- Enforced the manifest creator's 1,000,000-file cap during verification, including the actual package-directory scan.
+- Rejected incomplete manifest descriptive metadata.
+- Rejected colon and NUL characters in relative inventory paths to prevent alternate-data-stream and invalid-path interpretations across supported platforms.
+- Added regression coverage for NTFS alternate-data-stream path syntax. Latest source inventory: 262 assertion call sites; execution is pending.
+
+
+## Portable package paths and manifest consistency — 12 December 2026
+
+- Apply shared portable-path validation during both manifest creation and verification, including Windows reserved names and invalid filename characters.
+- Validate that extension metadata agrees with each inventory path and that required descriptive metadata is present.
+- Use opened file streams for size/hash consistency checks.
+- Added regression cases for non-portable paths, mismatched extensions and missing metadata. Current static assertion-call inventory: 265; execution pending.

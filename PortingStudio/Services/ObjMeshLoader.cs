@@ -26,6 +26,9 @@ public sealed class ObjMeshLoader
     private const int MaxFaceVertices = 100_000;
     private const int MaxMaterialLibraries = 256;
     private const int MaxWarnings = 10_000;
+    private const long MaxObjBytes = 256L * 1024 * 1024;
+    private const int MaxLineLength = 1_000_000;
+    private const int MaxLines = 5_000_000;
 
     private readonly ObjMaterialLoader _materialLoader = new();
 
@@ -70,6 +73,10 @@ public sealed class ObjMeshLoader
                 fullObjPath);
         }
 
+        long objLength = new FileInfo(fullObjPath).Length;
+        if (objLength > MaxObjBytes)
+            throw new InvalidDataException("OBJ file exceeds the 256 MB preview limit.");
+
         if (IsReparsePoint(fullObjPath))
         {
             throw new InvalidDataException(
@@ -99,12 +106,18 @@ public sealed class ObjMeshLoader
         int faceCount = 0;
         int missingUvFaces = 0;
         int missingNormalFaces = 0;
+        int degenerateTrianglesSkipped = 0;
+        int vertexColorVertices = 0;
         int invalidFaces = 0;
         int lineNumber = 0;
 
         foreach (string rawLine in File.ReadLines(fullObjPath))
         {
             lineNumber++;
+            if (lineNumber > MaxLines)
+                throw new InvalidDataException("OBJ file exceeds the 5,000,000-line preview limit.");
+            if (rawLine.Length > MaxLineLength)
+                throw new InvalidDataException($"OBJ line {lineNumber} exceeds the 1,000,000-character preview limit.");
 
             string line = rawLine.Trim();
 
@@ -146,6 +159,10 @@ public sealed class ObjMeshLoader
                     }
 
                     vertices.Add(new Point3D(x, y, z));
+                    // Common OBJ vertex-color extensions append RGB (or RGBA) values
+                    // after XYZ. The preview currently consumes position only.
+                    if (parts.Length >= 7)
+                        vertexColorVertices++;
                     break;
                 }
 
@@ -371,7 +388,10 @@ public sealed class ObjMeshLoader
                             p2 - p0);
 
                         if (faceNormal.Length < 0.0000001)
+                        {
+                            degenerateTrianglesSkipped++;
                             continue;
+                        }
 
                         int i0 = GetOrCreateVertex(
                             builder,
@@ -554,6 +574,20 @@ public sealed class ObjMeshLoader
                 warnings,
                 $"Automatic UV mapping generated for {missingUvFaces:N0} face(s) " +
                 "using box projection. Original valid UV coordinates were preserved.");
+        }
+
+        if (degenerateTrianglesSkipped > 0)
+        {
+            AddWarning(
+                warnings,
+                $"Skipped {degenerateTrianglesSkipped:N0} zero-area triangle(s) while building the preview mesh.");
+        }
+
+        if (vertexColorVertices > 0)
+        {
+            AddWarning(
+                warnings,
+                $"Detected color data on {vertexColorVertices:N0} OBJ vertex/vertices. Vertex RGB/RGBA extensions are not yet preserved by the preview or preparation pipeline.");
         }
 
         if (missingNormalFaces > 0)

@@ -10,6 +10,8 @@ namespace PortingStudio.Services;
 public sealed class MeshQualityAnalyzer
 {
     private const int MaximumVertices = 2_000_000;
+    private const int MaximumLineLength = 1_000_000;
+    private const int MaximumLines = 5_000_000;
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 100_000;
     private const double DuplicatePositionTolerance = 0.000001;
@@ -34,9 +36,15 @@ public sealed class MeshQualityAnalyzer
 
         int duplicateVertices = 0;
         int invalidFaces = 0;
+        int lineCount = 0;
 
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            if (++lineCount > MaximumLines)
+                throw new InvalidDataException($"OBJ exceeds the {MaximumLines:N0} line quality-analysis limit.");
+            if (rawLine.Length > MaximumLineLength)
+                throw new InvalidDataException($"OBJ contains a line longer than the {MaximumLineLength:N0}-character quality-analysis limit.");
+
             string line = rawLine;
             int comment = line.IndexOf('#');
 
@@ -160,21 +168,68 @@ public sealed class MeshQualityAnalyzer
 
         int triangles = 0;
         int degenerateTriangles = 0;
+        int triangulatableFaces = 0;
 
         foreach (int[] face in faces)
         {
-            for (int i = 1; i < face.Length - 1; i++)
+            // Use the same conservative ear-clipping routine as OBJ preparation.
+            // A fan can report the right triangle count while introducing degenerate
+            // or geometrically incorrect triangles for concave polygons.
+            var facePositions = new List<(double X, double Y, double Z)>(face.Length);
+            foreach (int index in face)
+            {
+                Vector3 position = vertices[index]!.Value;
+                facePositions.Add((position.X, position.Y, position.Z));
+            }
+
+            string[] cornerTokens = Enumerable.Range(1, face.Length)
+                .Select(index => index.ToString(CultureInfo.InvariantCulture))
+                .ToArray();
+
+            if (!ObjPreparationService.TryTriangulateFace(
+                    cornerTokens,
+                    facePositions,
+                    out List<(int A, int B, int C)> faceTriangles,
+                    out _))
+            {
+                // A three-corner face is structurally a triangle even when its
+                // area is zero. Keep it in the triangle/degeneracy metrics;
+                // InvalidFaceCount is reserved for malformed or untriangulatable
+                // polygon records, not geometric degeneracy of a triangle.
+                if (face.Length == 3)
+                {
+                    triangulatableFaces++;
+                    triangles++;
+                    Vector3 a = vertices[face[0]]!.Value;
+                    Vector3 b = vertices[face[1]]!.Value;
+                    Vector3 c = vertices[face[2]]!.Value;
+                    double areaSquared = CalculateAreaSquared(a, b, c);
+                    if (!double.IsFinite(areaSquared) ||
+                        areaSquared <= DegenerateAreaSquaredThreshold)
+                    {
+                        degenerateTriangles++;
+                    }
+                }
+                else
+                {
+                    invalidFaces++;
+                }
+
+                continue;
+            }
+
+            triangulatableFaces++;
+            foreach (var triangle in faceTriangles)
             {
                 triangles++;
 
-                Vector3 a = vertices[face[0]]!.Value;
-                Vector3 b = vertices[face[i]]!.Value;
-                Vector3 c = vertices[face[i + 1]]!.Value;
+                Vector3 a = vertices[face[triangle.A]]!.Value;
+                Vector3 b = vertices[face[triangle.B]]!.Value;
+                Vector3 c = vertices[face[triangle.C]]!.Value;
 
-                Vector3 cross = Vector3.Cross(b - a, c - a);
-                float areaSquared = cross.LengthSquared();
+                double areaSquared = CalculateAreaSquared(a, b, c);
 
-                if (!float.IsFinite(areaSquared) ||
+                if (!double.IsFinite(areaSquared) ||
                     areaSquared <= DegenerateAreaSquaredThreshold)
                 {
                     degenerateTriangles++;
@@ -188,11 +243,29 @@ public sealed class MeshQualityAnalyzer
             vertices.Count(vertex => vertex.HasValue),
             vertices.Count(vertex => vertex.HasValue) - duplicateVertices,
             duplicateVertices,
-            faces.Count,
+            triangulatableFaces,
             triangles,
             degenerateTriangles,
             invalidFaces,
             inconsistentWindingEdges);
+    }
+
+    private static double CalculateAreaSquared(Vector3 a, Vector3 b, Vector3 c)
+    {
+        // Promote before subtraction and multiplication: float cross products overflow
+        // for large but finite OBJ coordinates, incorrectly marking valid triangles degenerate.
+        double abX = (double)b.X - a.X;
+        double abY = (double)b.Y - a.Y;
+        double abZ = (double)b.Z - a.Z;
+        double acX = (double)c.X - a.X;
+        double acY = (double)c.Y - a.Y;
+        double acZ = (double)c.Z - a.Z;
+
+        double crossX = abY * acZ - abZ * acY;
+        double crossY = abZ * acX - abX * acZ;
+        double crossZ = abX * acY - abY * acX;
+
+        return crossX * crossX + crossY * crossY + crossZ * crossZ;
     }
 
     private static (double X, double Y, double Z) GetPositionBucket(Vector3 vertex)

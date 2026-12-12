@@ -25,7 +25,11 @@ public sealed record MeshRepairResult(
     int InvalidFacesPreservedAsComments,
     int MaterialLibrariesCopied,
     int TextureDependenciesCopied,
-    IReadOnlyList<string> Warnings)
+    IReadOnlyList<string> Warnings,
+    int BoundaryEdgeCount = 0,
+    int NonManifoldEdgeCount = 0,
+    int WindingConflictCount = 0,
+    int DuplicateFaceCount = 0)
 {
     public double VertexReductionPercent => InputVertices == 0 ? 0 : (InputVertices - OutputVertices) * 100d / InputVertices;
     public double TriangleReductionPercent => InputTriangles == 0 ? 0 : (InputTriangles - OutputTriangles) * 100d / InputTriangles;
@@ -120,6 +124,9 @@ public sealed class MeshRepairOptimizationService
             else { remap[i] = i; if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new(); list.Add(i); }
         }
 
+        var triangulationVertices = positions
+            .Select(position => ((double)position.X, (double)position.Y, (double)position.Z))
+            .ToList();
         var triangles = new List<Triangle>();
         var invalidFaceLines = new HashSet<int>();
         int inputTriangles = 0;
@@ -140,12 +147,50 @@ public sealed class MeshRepairOptimizationService
             }
             if (!ok) { invalidFaceLines.Add(li); continue; }
             int n = corners.Count - 2; inputTriangles += n;
-            if (options.TriangulatePolygons)
+            if (options.TriangulatePolygons && corners.Count == 3)
             {
-                for (int j=1;j<corners.Count-1;j++) triangles.Add(new(){Corners=new[]{corners[0],corners[j],corners[j+1]},LineIndex=li});
+                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
             }
-            else if (corners.Count == 3) triangles.Add(new(){Corners=corners.ToArray(),LineIndex=li});
-            else { invalidFaceLines.Add(li); }
+            else if (options.TriangulatePolygons)
+            {
+                // Reuse the preparation pipeline's conservative ear clipper. A
+                // triangle fan is not valid for every concave polygon and can
+                // silently create geometry outside the source face.
+                string[] triangulationCorners = corners
+                    .Select(corner => (corner.V + 1).ToString(CultureInfo.InvariantCulture))
+                    .ToArray();
+
+                if (ObjPreparationService.TryTriangulateFace(
+                        triangulationCorners, triangulationVertices,
+                        out List<(int A, int B, int C)> triangulated, out _))
+                {
+                    foreach (var triangle in triangulated)
+                    {
+                        triangles.Add(new()
+                        {
+                            Corners = new[]
+                            {
+                                corners[triangle.A],
+                                corners[triangle.B],
+                                corners[triangle.C]
+                            },
+                            LineIndex = li
+                        });
+                    }
+                }
+                else
+                {
+                    invalidFaceLines.Add(li);
+                }
+            }
+            else if (corners.Count == 3)
+            {
+                triangles.Add(new() { Corners = corners.ToArray(), LineIndex = li });
+            }
+            else
+            {
+                invalidFaceLines.Add(li);
+            }
         }
 
         int degenerateRemoved = 0;
@@ -153,7 +198,9 @@ public sealed class MeshRepairOptimizationService
         {
             triangles.RemoveAll(t => { var c=t.Corners; bool bad=c[0].V==c[1].V||c[1].V==c[2].V||c[2].V==c[0].V || Area2(positions[Canonical(c[0].V,remap)],positions[Canonical(c[1].V,remap)],positions[Canonical(c[2].V,remap)]) < 1e-20; if(bad)degenerateRemoved++; return bad; });
         }
-        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles) : 0;
+        (int boundaryEdges, int nonManifoldEdges, int duplicateFaces) = CountEdgeClasses(triangles);
+        int windingConflicts = 0;
+        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, out windingConflicts) : 0;
 
         var used = triangles.SelectMany(t=>t.Corners).Select(c=>c.V).ToHashSet();
         if (!options.RemoveUnusedVertices) foreach (int i in Enumerable.Range(0,positions.Count).Where(i=>valid[i])) used.Add(remap[i]);
@@ -185,7 +232,31 @@ public sealed class MeshRepairOptimizationService
             sb.AppendLine(lines[li]);
         }
         if(!wroteVertices) foreach(var v in outputPositions) sb.AppendLine(v.SourceLine);
-        File.WriteAllText(output,sb.ToString(),new UTF8Encoding(false));
+
+        // Stage beside the destination and commit with a no-overwrite rename. This
+        // prevents a concurrent file creation from being silently replaced and keeps
+        // partially written OBJ data out of the final output path.
+        string temporaryOutput = Path.Combine(
+            outputDirectory, $".{Path.GetFileName(output)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            ct.ThrowIfCancellationRequested();
+            using (var stream = new FileStream(
+                temporaryOutput, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(stream, new UTF8Encoding(false)))
+            {
+                writer.Write(sb.ToString());
+                writer.Flush();
+                stream.Flush(flushToDisk: true);
+            }
+            ct.ThrowIfCancellationRequested();
+            File.Move(temporaryOutput, output, overwrite: false);
+        }
+        finally
+        {
+            if (File.Exists(temporaryOutput))
+                File.Delete(temporaryOutput);
+        }
 
         var warnings=new List<string>();
         if(options.QualityPercent<100) warnings.Add("Vertex-cluster simplification is approximate; inspect silhouettes, UV seams and thin features before use.");
@@ -193,8 +264,12 @@ public sealed class MeshRepairOptimizationService
             warnings.Add("MTL and texture dependencies were not copied or rebased. Keep the original relative dependency layout or run the OBJ preparation pipeline and validate the prepared folder.");
         if(invalidFaceLines.Count>0) warnings.Add($"{invalidFaceLines.Count} invalid face declarations were preserved as comments for manual review.");
         if(reoriented>0) warnings.Add("Face winding was made locally consistent across manifold triangle adjacency; outward orientation is not guaranteed for open/non-manifold meshes.");
+        if(windingConflicts>0) warnings.Add($"The mesh contains {windingConflicts} contradictory winding constraints. At least one non-orientable or inconsistently duplicated region could not be made globally consistent; inspect it manually.");
+        if(boundaryEdges>0) warnings.Add($"The prepared mesh contains {boundaryEdges} boundary edges. These may be intentional open surfaces or holes; verify before export.");
+        if(nonManifoldEdges>0) warnings.Add($"The prepared mesh contains {nonManifoldEdges} non-manifold edges shared by more than two triangles. Automatic winding propagation does not repair these edges.");
+        if(duplicateFaces>0) warnings.Add($"The prepared mesh contains {duplicateFaces} duplicate triangles using the same vertex indices. Review and remove unintended overlapping faces.");
         if(triangles.Count==0) warnings.Add("No valid triangles remain after processing.");
-        return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings);
+        return new(output,inputVertices,outputPositions.Count,duplicatesMerged,unusedRemoved,inputTriangles,triangles.Count,degenerateRemoved,reoriented,invalidFaceLines.Count,0,0,warnings,boundaryEdges,nonManifoldEdges,windingConflicts,duplicateFaces);
     }
 
     private static bool HasReparsePointInPath(string path)
@@ -209,14 +284,43 @@ public sealed class MeshRepairOptimizationService
         return false;
     }
 
-    private static int OrientTriangles(List<Triangle> triangles)
+    private static (int BoundaryEdges, int NonManifoldEdges, int DuplicateFaces) CountEdgeClasses(List<Triangle> triangles)
+    {
+        var edgeUse = new Dictionary<(int A, int B), int>();
+        var faceUse = new HashSet<(int A, int B, int C)>();
+        int duplicateFaces = 0;
+
+        foreach (Triangle triangle in triangles)
+        {
+            int[] vertices = triangle.Corners.Select(corner => corner.V).Order().ToArray();
+            if (!faceUse.Add((vertices[0], vertices[1], vertices[2])))
+                duplicateFaces++;
+
+            for (int i = 0; i < 3; i++)
+            {
+                int first = triangle.Corners[i].V;
+                int second = triangle.Corners[(i + 1) % 3].V;
+                if (first == second)
+                    continue;
+
+                var key = first < second ? (first, second) : (second, first);
+                edgeUse[key] = edgeUse.GetValueOrDefault(key) + 1;
+            }
+        }
+
+        int boundary = edgeUse.Count(edge => edge.Value == 1);
+        int nonManifold = edgeUse.Count(edge => edge.Value > 2);
+        return (boundary, nonManifold, duplicateFaces);
+    }
+
+    private static int OrientTriangles(List<Triangle> triangles, out int conflicts)
     {
         var edges=new Dictionary<(int,int),List<(int Face,int Direction)>>();
         for(int fi=0;fi<triangles.Count;fi++) for(int e=0;e<3;e++) { int a=triangles[fi].Corners[e].V,b=triangles[fi].Corners[(e+1)%3].V; if(a==b)continue; var key=a<b?(a,b):(b,a); int dir=a<b?1:-1; if(!edges.TryGetValue(key,out var l))edges[key]=l=new(); l.Add((fi,dir)); }
         var adj=Enumerable.Range(0,triangles.Count).Select(_=>new List<(int Other,bool MustFlip)>()).ToArray();
         foreach(var list in edges.Values) if(list.Count==2) { var a=list[0];var b=list[1]; bool flip=a.Direction==b.Direction;adj[a.Face].Add((b.Face,flip));adj[b.Face].Add((a.Face,flip)); }
-        var seen=new bool[triangles.Count]; int changed=0;
-        for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}}} }
+        var seen=new bool[triangles.Count]; int changed=0; conflicts=0;
+        for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}else if(f<other && triangles[other].Flip!=desired){conflicts++;}}} }
         foreach(var t in triangles)if(t.Flip)changed++; return changed;
     }
     private static double DistanceSquared(Vector3 a, Vector3 b)

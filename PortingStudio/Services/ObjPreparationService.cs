@@ -1,7 +1,6 @@
 
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace PortingStudio.Services;
 
@@ -22,6 +21,13 @@ public sealed record ObjPreparationResult(
 /// </summary>
 public sealed class ObjPreparationService
 {
+    private const long MaximumObjBytes = 256L * 1024 * 1024;
+    private const int MaximumLineLength = 1_000_000;
+    private const int MaximumLines = 5_000_000;
+    private const int MaximumDeclarations = 2_000_000;
+    private const int MaximumFaces = 2_000_000;
+    private const int MaximumFaceCorners = 256;
+    private const int MaximumMaterialLibraries = 4096;
     public Task<ObjPreparationResult> PrepareAsync(
         string objPath,
         string projectRoot,
@@ -51,6 +57,8 @@ public sealed class ObjPreparationService
             throw new FileNotFoundException(
                 "OBJ source file was not found.",
                 source);
+        if (new FileInfo(source).Length > MaximumObjBytes)
+            throw new InvalidDataException("OBJ file exceeds the 256 MB preparation limit.");
 
         if (!IsWithin(root, source))
             throw new InvalidOperationException(
@@ -97,8 +105,11 @@ public sealed class ObjPreparationService
         int invalid = 0;
         int copied = 0;
         int lineNo = 0;
+        int facesSeen = 0;
+        int vertexColorVertices = 0;
 
         var validVertices = new HashSet<int>();
+        var vertexPositions = new List<(double X, double Y, double Z)>();
         var validUvs = new HashSet<int>();
         var validNormals = new HashSet<int>();
 
@@ -106,6 +117,8 @@ public sealed class ObjPreparationService
 
         var mtlRefs = new HashSet<string>(
             StringComparer.OrdinalIgnoreCase);
+        var usedMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var definedMaterials = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var rewritten = new StringBuilder();
 
@@ -114,18 +127,26 @@ public sealed class ObjPreparationService
             ct.ThrowIfCancellationRequested();
 
             lineNo++;
+            if (lineNo > MaximumLines)
+                throw new InvalidDataException("OBJ exceeds the 5,000,000-line preparation limit.");
+
+            if (raw.Length > MaximumLineLength)
+                throw new InvalidDataException($"OBJ line {lineNo} exceeds the 1,000,000-character preparation limit.");
 
             string trimmed = raw.Trim();
-            string noComment = trimmed.Split('#')[0].Trim();
+            string noComment = StripComment(trimmed).Trim();
+            string[] tokens;
 
-            string[] tokens = Regex.Matches(
-                    noComment,
-                    "\"([^\"]*)\"|(\\S+)")
-                .Select(m =>
-                    m.Groups[1].Success
-                        ? m.Groups[1].Value
-                        : m.Groups[2].Value)
-                .ToArray();
+            try
+            {
+                tokens = Tokenize(noComment);
+            }
+            catch (InvalidDataException ex)
+            {
+                warnings.Add($"Line {lineNo}: {ex.Message} The line was preserved as a comment.");
+                rewritten.AppendLine($"# PORTING STUDIO: skipped malformed quoted line {lineNo}: {raw}");
+                continue;
+            }
 
             if (tokens.Length == 0)
             {
@@ -136,17 +157,24 @@ public sealed class ObjPreparationService
             switch (tokens[0])
             {
                 case "v":
+                    if (vertices >= MaximumDeclarations)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 vertex-declaration preparation limit.");
                     vertices++;
+                    if (tokens.Length >= 7)
+                        vertexColorVertices++;
 
                     if (tokens.Length >= 4 &&
-                        Number(tokens[1]) &&
-                        Number(tokens[2]) &&
-                        Number(tokens[3]))
+                        tokens.Skip(1).All(Number))
                     {
                         validVertices.Add(vertices);
+                        vertexPositions.Add((
+                            double.Parse(tokens[1], CultureInfo.InvariantCulture),
+                            double.Parse(tokens[2], CultureInfo.InvariantCulture),
+                            double.Parse(tokens[3], CultureInfo.InvariantCulture)));
                     }
                     else
                     {
+                        vertexPositions.Add((double.NaN, double.NaN, double.NaN));
                         warnings.Add(
                             $"Line {lineNo}: invalid vertex declaration. Faces referencing it will be rejected.");
                     }
@@ -154,11 +182,12 @@ public sealed class ObjPreparationService
                     break;
 
                 case "vt":
+                    if (uvs >= MaximumDeclarations)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 texture-coordinate declaration preparation limit.");
                     uvs++;
 
-                    if (tokens.Length >= 3 &&
-                        Number(tokens[1]) &&
-                        Number(tokens[2]))
+                    if (tokens.Length is >= 2 and <= 4 &&
+                        tokens.Skip(1).All(Number))
                     {
                         validUvs.Add(uvs);
                     }
@@ -171,9 +200,11 @@ public sealed class ObjPreparationService
                     break;
 
                 case "vn":
+                    if (normals >= MaximumDeclarations)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 normal declaration preparation limit.");
                     normals++;
 
-                    if (tokens.Length >= 4 &&
+                    if (tokens.Length == 4 &&
                         Number(tokens[1]) &&
                         Number(tokens[2]) &&
                         Number(tokens[3]))
@@ -188,6 +219,13 @@ public sealed class ObjPreparationService
 
                     break;
 
+                case "usemtl":
+                    if (tokens.Length < 2)
+                        warnings.Add($"Line {lineNo}: usemtl declaration has no material name.");
+                    else
+                        usedMaterials.Add(string.Join(" ", tokens.Skip(1)));
+                    break;
+
                 case "mtllib":
                     if (tokens.Length < 2)
                     {
@@ -197,13 +235,28 @@ public sealed class ObjPreparationService
                     else
                     {
                         foreach (string reference in tokens.Skip(1))
+                        {
                             mtlRefs.Add(reference);
+                            if (mtlRefs.Count > MaximumMaterialLibraries)
+                                throw new InvalidDataException("OBJ references more than 4,096 material libraries.");
+                        }
                     }
 
                     break;
 
                 case "f":
+                    if (++facesSeen > MaximumFaces)
+                        throw new InvalidDataException("OBJ exceeds the 2,000,000 face preparation limit.");
+
                     string[] face = tokens.Skip(1).ToArray();
+
+                    if (face.Length > MaximumFaceCorners)
+                    {
+                        invalid++;
+                        warnings.Add($"Line {lineNo}: face exceeds the 256-corner triangulation safety limit and was skipped.");
+                        rewritten.AppendLine($"# PORTING STUDIO: skipped oversized face at source line {lineNo}: {raw}");
+                        continue;
+                    }
 
                     if (face.Length < 3 ||
                         face.Any(corner =>
@@ -226,17 +279,32 @@ public sealed class ObjPreparationService
                     }
                     else
                     {
-                        for (int i = 1; i < face.Length - 1; i++)
+                        if (TryTriangulateFace(face, vertexPositions, out List<(int A, int B, int C)> triangulated, out bool rejectFace))
                         {
-                            rewritten
-                                .Append("f ")
-                                .Append(face[0])
-                                .Append(' ')
-                                .Append(face[i])
-                                .Append(' ')
-                                .AppendLine(face[i + 1]);
-
-                            triangles++;
+                            foreach (var triangle in triangulated)
+                            {
+                                rewritten.Append("f ")
+                                    .Append(face[triangle.A]).Append(' ')
+                                    .Append(face[triangle.B]).Append(' ')
+                                    .AppendLine(face[triangle.C]);
+                                triangles++;
+                            }
+                        }
+                        else if (rejectFace)
+                        {
+                            invalid++;
+                            warnings.Add($"Line {lineNo}: self-intersecting or degenerate polygon was skipped rather than emitted as invalid triangles.");
+                            rewritten.AppendLine($"# PORTING STUDIO: skipped unsafe polygon at source line {lineNo}: {raw}");
+                        }
+                        else
+                        {
+                            warnings.Add($"Line {lineNo}: polygon could not be safely ear-clipped (possibly non-planar or degenerate); conservative fan triangulation was used.");
+                            for (int i = 1; i < face.Length - 1; i++)
+                            {
+                                rewritten.Append("f ").Append(face[0]).Append(' ')
+                                    .Append(face[i]).Append(' ').AppendLine(face[i + 1]);
+                                triangles++;
+                            }
                         }
                     }
 
@@ -244,6 +312,12 @@ public sealed class ObjPreparationService
             }
 
             rewritten.AppendLine(raw);
+        }
+
+        if (vertexColorVertices > 0)
+        {
+            warnings.Add(
+                $"Detected color data on {vertexColorVertices:N0} OBJ vertex/vertices. Vertex RGB/RGBA extensions are retained as source declarations but are not converted into target vertex-color data.");
         }
 
         // Stage every output before committing anything.
@@ -329,9 +403,41 @@ public sealed class ObjPreparationService
                     stagedFiles.Add(targetMtl, stagedMtl);
                 }
 
-                string mtlText = File.ReadAllText(mtlSource);
+                if (new FileInfo(mtlSource).Length > 32L * 1024 * 1024)
+                {
+                    warnings.Add($"MTL dependency exceeds the 32 MB material-inspection limit: {mtlRef}");
+                    continue;
+                }
 
-                foreach (string textureRef in ExtractMapPaths(mtlText))
+                string mtlText = File.ReadAllText(mtlSource);
+                using (var mtlReader = new StringReader(mtlText))
+                {
+                    string? mtlLine;
+                    int mtlLineNumber = 0;
+                    while ((mtlLine = mtlReader.ReadLine()) != null)
+                    {
+                        mtlLineNumber++;
+                        if (mtlLine.Length > MaximumLineLength)
+                        {
+                            warnings.Add($"MTL dependency '{mtlRef}' line {mtlLineNumber} exceeds the line inspection limit.");
+                            continue;
+                        }
+
+                        try
+                        {
+                            string[] mtlTokens = Tokenize(StripComment(mtlLine).Trim());
+                            if (mtlTokens.Length >= 2 &&
+                                mtlTokens[0].Equals("newmtl", StringComparison.OrdinalIgnoreCase))
+                                definedMaterials.Add(string.Join(" ", mtlTokens.Skip(1)));
+                        }
+                        catch (InvalidDataException ex)
+                        {
+                            warnings.Add($"MTL dependency '{mtlRef}' line {mtlLineNumber} could not be parsed: {ex.Message}");
+                        }
+                    }
+                }
+
+                foreach (string textureRef in ExtractMapPaths(mtlText, warnings, mtlRef))
                 {
                     ct.ThrowIfCancellationRequested();
 
@@ -379,6 +485,12 @@ public sealed class ObjPreparationService
                             stagedTexture);
                     }
                 }
+            }
+
+            foreach (string usedMaterial in usedMaterials)
+            {
+                if (!definedMaterials.Contains(usedMaterial))
+                    warnings.Add($"OBJ references material '{usedMaterial}', but no copied MTL library defines that material.");
             }
 
             // Verify all destinations before committing.
@@ -466,8 +578,8 @@ public sealed class ObjPreparationService
                 "Invalid faces were not converted. They are preserved as comments in the output OBJ, not as active geometry.");
         }
 
-        warnings.Add(
-            "Fan triangulation can produce incorrect results for concave, non-planar or self-intersecting polygons. Visually validate prepared models.");
+        if (warnings.Any(w => w.Contains("conservative fan triangulation", StringComparison.OrdinalIgnoreCase)))
+            warnings.Add("At least one polygon used fallback fan triangulation. Inspect those faces in a 3D viewer before downstream conversion.");
 
         string message = invalid == 0
             ? "OBJ triangulation and dependency copying completed."
@@ -482,6 +594,214 @@ public sealed class ObjPreparationService
             copied,
             warnings,
             message);
+    }
+
+    internal static bool TryTriangulateFace(
+        string[] corners,
+        List<(double X, double Y, double Z)> vertices,
+        out List<(int A, int B, int C)> triangles,
+        out bool rejectFace)
+    {
+        triangles = new List<(int A, int B, int C)>();
+        rejectFace = false;
+        var points3 = new List<(double X, double Y, double Z)>();
+        foreach (string corner in corners)
+        {
+            string indexText = corner.Split('/')[0];
+            if (!int.TryParse(indexText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int rawIndex) || rawIndex == 0)
+                return false;
+            int index = rawIndex > 0 ? rawIndex - 1 : vertices.Count + rawIndex;
+            if (index < 0 || index >= vertices.Count) return false;
+            points3.Add(vertices[index]);
+        }
+
+        if (points3.Any(p => !double.IsFinite(p.X) || !double.IsFinite(p.Y) || !double.IsFinite(p.Z)))
+            return false;
+
+        // Newell normal selects the most stable 2D projection plane. Translate
+        // to the first vertex first to reduce cancellation for large world coordinates.
+        var origin = points3[0];
+        double nx = 0, ny = 0, nz = 0;
+        for (int i = 0; i < points3.Count; i++)
+        {
+            var a = points3[i];
+            var b = points3[(i + 1) % points3.Count];
+            double ax = a.X - origin.X, ay = a.Y - origin.Y, az = a.Z - origin.Z;
+            double bx = b.X - origin.X, by = b.Y - origin.Y, bz = b.Z - origin.Z;
+            nx += ay * bz - az * by;
+            ny += az * bx - ax * bz;
+            nz += ax * by - ay * bx;
+        }
+        double scale = Math.Max(1e-12, points3.Max(p =>
+            Math.Sqrt(Math.Pow(p.X - origin.X, 2) + Math.Pow(p.Y - origin.Y, 2) + Math.Pow(p.Z - origin.Z, 2))));
+        double normalLength = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+        if (!double.IsFinite(normalLength) || normalLength < scale * scale * 1e-12) { rejectFace = true; return false; }
+        nx /= normalLength; ny /= normalLength; nz /= normalLength;
+
+        if (points3.Any(p => Math.Abs((p.X - origin.X) * nx + (p.Y - origin.Y) * ny + (p.Z - origin.Z) * nz) > scale * 1e-5))
+        {
+            rejectFace = true;
+            return false;
+        }
+
+        int dropAxis = Math.Abs(nx) >= Math.Abs(ny) && Math.Abs(nx) >= Math.Abs(nz) ? 0 :
+            Math.Abs(ny) >= Math.Abs(nz) ? 1 : 2;
+        var projected = points3.Select(p => dropAxis switch
+        {
+            0 => (X: p.Y - origin.Y, Y: p.Z - origin.Z),
+            1 => (X: p.X - origin.X, Y: p.Z - origin.Z),
+            _ => (X: p.X - origin.X, Y: p.Y - origin.Y)
+        }).ToList();
+
+        double epsilon = scale * scale * 1e-12;
+        double linearEpsilon = scale * 1e-12;
+        for (int i = 0; i < projected.Count; i++)
+        {
+            var a = projected[i];
+            var b = projected[(i + 1) % projected.Count];
+            if (DistanceSquared(a, b) <= linearEpsilon * linearEpsilon) { rejectFace = true; return false; }
+            for (int j = i + 1; j < projected.Count; j++)
+            {
+                int nextI = (i + 1) % projected.Count;
+                int nextJ = (j + 1) % projected.Count;
+                if (i == j || nextI == j || nextJ == i) continue;
+                if (SegmentsIntersect(a, b, projected[j], projected[nextJ], epsilon, linearEpsilon))
+                {
+                    rejectFace = true;
+                    return false;
+                }
+            }
+        }
+
+        double area2 = 0;
+        for (int i = 0; i < projected.Count; i++)
+        {
+            var a = projected[i]; var b = projected[(i + 1) % projected.Count];
+            area2 += a.X * b.Y - b.X * a.Y;
+        }
+        if (Math.Abs(area2) <= epsilon) { rejectFace = true; return false; }
+        double orientation = Math.Sign(area2);
+
+        // Drop strictly intermediate collinear corners before clipping. They
+        // do not change the polygon boundary and otherwise can block every
+        // valid ear because the point-in-triangle test is intentionally inclusive.
+        var remaining = Enumerable.Range(0, corners.Length).ToList();
+        bool removedCollinear;
+        do
+        {
+            removedCollinear = false;
+            if (remaining.Count <= 3)
+                break;
+
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                int previous = remaining[(i - 1 + remaining.Count) % remaining.Count];
+                int current = remaining[i];
+                int next = remaining[(i + 1) % remaining.Count];
+                var a = projected[previous];
+                var b = projected[current];
+                var c = projected[next];
+
+                double abX = b.X - a.X, abY = b.Y - a.Y;
+                double bcX = c.X - b.X, bcY = c.Y - b.Y;
+                double cross = abX * bcY - abY * bcX;
+                double dot = abX * bcX + abY * bcY;
+
+                if (Math.Abs(cross) <= epsilon && dot >= -linearEpsilon * linearEpsilon)
+                {
+                    remaining.RemoveAt(i);
+                    removedCollinear = true;
+                    break;
+                }
+            }
+        }
+        while (removedCollinear);
+
+        if (remaining.Count < 3)
+        {
+            rejectFace = true;
+            return false;
+        }
+
+        int expectedTriangleCount = remaining.Count - 2;
+        int guard = corners.Length * corners.Length;
+        while (remaining.Count > 3 && guard-- > 0)
+        {
+            bool clipped = false;
+            for (int i = 0; i < remaining.Count; i++)
+            {
+                int previous = remaining[(i - 1 + remaining.Count) % remaining.Count];
+                int current = remaining[i];
+                int next = remaining[(i + 1) % remaining.Count];
+                var a = projected[previous]; var b = projected[current]; var d = projected[next];
+                double cross = (b.X - a.X) * (d.Y - b.Y) - (b.Y - a.Y) * (d.X - b.X);
+                if (cross * orientation <= epsilon) continue;
+
+                bool containsOther = false;
+                foreach (int candidate in remaining)
+                {
+                    if (candidate == previous || candidate == current || candidate == next) continue;
+                    if (PointInTriangle(projected[candidate], a, b, d, orientation, epsilon))
+                    { containsOther = true; break; }
+                }
+                if (containsOther) continue;
+
+                triangles.Add((previous, current, next));
+                remaining.RemoveAt(i);
+                clipped = true;
+                break;
+            }
+            if (!clipped) { triangles.Clear(); rejectFace = true; return false; }
+        }
+
+        if (remaining.Count != 3) { triangles.Clear(); rejectFace = true; return false; }
+        var finalA = projected[remaining[0]];
+        var finalB = projected[remaining[1]];
+        var finalC = projected[remaining[2]];
+        double finalCross = (finalB.X - finalA.X) * (finalC.Y - finalB.Y) -
+            (finalB.Y - finalA.Y) * (finalC.X - finalB.X);
+        if (finalCross * orientation <= epsilon) { triangles.Clear(); rejectFace = true; return false; }
+        triangles.Add((remaining[0], remaining[1], remaining[2]));
+        return triangles.Count == expectedTriangleCount;
+    }
+
+    private static double DistanceSquared((double X, double Y) a, (double X, double Y) b)
+    {
+        double dx = a.X - b.X;
+        double dy = a.Y - b.Y;
+        return dx * dx + dy * dy;
+    }
+
+    private static bool SegmentsIntersect(
+        (double X, double Y) a, (double X, double Y) b,
+        (double X, double Y) c, (double X, double Y) d,
+        double epsilon, double linearEpsilon)
+    {
+        static double Cross((double X, double Y) p, (double X, double Y) q, (double X, double Y) r) =>
+            (q.X - p.X) * (r.Y - p.Y) - (q.Y - p.Y) * (r.X - p.X);
+        static bool OnSegment((double X, double Y) p, (double X, double Y) q, (double X, double Y) r, double e) =>
+            q.X >= Math.Min(p.X, r.X) - e && q.X <= Math.Max(p.X, r.X) + e &&
+            q.Y >= Math.Min(p.Y, r.Y) - e && q.Y <= Math.Max(p.Y, r.Y) + e;
+
+        double abC = Cross(a, b, c), abD = Cross(a, b, d);
+        double cdA = Cross(c, d, a), cdB = Cross(c, d, b);
+        if (((abC > epsilon && abD < -epsilon) || (abC < -epsilon && abD > epsilon)) &&
+            ((cdA > epsilon && cdB < -epsilon) || (cdA < -epsilon && cdB > epsilon)))
+            return true;
+        return Math.Abs(abC) <= epsilon && OnSegment(a, c, b, linearEpsilon) ||
+               Math.Abs(abD) <= epsilon && OnSegment(a, d, b, linearEpsilon) ||
+               Math.Abs(cdA) <= epsilon && OnSegment(c, a, d, linearEpsilon) ||
+               Math.Abs(cdB) <= epsilon && OnSegment(c, b, d, linearEpsilon);
+    }
+
+    private static bool PointInTriangle(
+        (double X, double Y) p, (double X, double Y) a,
+        (double X, double Y) b, (double X, double Y) c, double orientation, double epsilon)
+    {
+        double ab = (b.X - a.X) * (p.Y - a.Y) - (b.Y - a.Y) * (p.X - a.X);
+        double bc = (c.X - b.X) * (p.Y - b.Y) - (c.Y - b.Y) * (p.X - b.X);
+        double ca = (a.X - c.X) * (p.Y - c.Y) - (a.Y - c.Y) * (p.X - c.X);
+        return ab * orientation >= -epsilon && bc * orientation >= -epsilon && ca * orientation >= -epsilon;
     }
 
     private static bool ValidCorner(
@@ -511,8 +831,9 @@ public sealed class ObjPreparationService
                    Resolve(parts[1], vtCount, validVt);
         }
 
-        // v//vn or v/vt/vn
-        if (parts[1].Length == 0 && parts[2].Length == 0)
+        // v//vn or v/vt/vn; the normal component must be present
+        // when the third slash-separated field is supplied.
+        if (parts[2].Length == 0)
             return false;
 
         if (parts[1].Length > 0 &&
@@ -564,23 +885,30 @@ public sealed class ObjPreparationService
                double.IsFinite(number);
     }
 
-    private static IEnumerable<string> ExtractMapPaths(string text)
+    private static IEnumerable<string> ExtractMapPaths(string text, ICollection<string> warnings, string mtlReference)
     {
         foreach (string raw in text.Split('\n'))
         {
-            string line = raw.Split('#')[0].Trim();
+            string line = StripComment(raw).Trim();
 
             if (line.Length == 0)
                 continue;
 
-            MatchCollection matches = Regex.Matches(
-                line,
-                "\"([^\"]*)\"|(\\S+)");
+            string[] parsed;
+            try
+            {
+                parsed = Tokenize(line);
+            }
+            catch (InvalidDataException ex)
+            {
+                warnings.Add($"MTL dependency '{mtlReference}' contains a malformed quoted map line: {ex.Message}");
+                continue;
+            }
 
-            if (matches.Count < 2)
+            if (parsed.Length < 2)
                 continue;
 
-            string command = matches[0].Groups[2].Value;
+            string command = parsed[0];
 
             bool isMapDirective =
                 command.StartsWith(
@@ -605,17 +933,7 @@ public sealed class ObjPreparationService
             if (!isMapDirective)
                 continue;
 
-            var tokens = new List<string>();
-
-            for (int i = 1; i < matches.Count; i++)
-            {
-                Match match = matches[i];
-
-                tokens.Add(
-                    match.Groups[1].Success
-                        ? match.Groups[1].Value
-                        : match.Groups[2].Value);
-            }
+            var tokens = parsed.Skip(1).ToList();
 
             int index = 0;
 
@@ -693,6 +1011,77 @@ public sealed class ObjPreparationService
             if (path.Length > 0)
                 yield return path;
         }
+    }
+
+    private static string StripComment(string line)
+    {
+        bool insideQuotes = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '"' && !IsEscaped(line, i))
+                insideQuotes = !insideQuotes;
+            else if (line[i] == '#' && !insideQuotes)
+                return line[..i];
+        }
+
+        return line;
+    }
+
+    private static bool IsEscaped(string value, int index)
+    {
+        int backslashes = 0;
+        for (int i = index - 1; i >= 0 && value[i] == '\\'; i--)
+            backslashes++;
+        return (backslashes & 1) != 0;
+    }
+
+    private static string[] Tokenize(string line)
+    {
+        var tokens = new List<string>();
+        var token = new StringBuilder();
+        bool inQuotes = false;
+        bool tokenStarted = false;
+
+        for (int i = 0; i < line.Length; i++)
+        {
+            char current = line[i];
+            if (current == '"' && !IsEscaped(line, i))
+            {
+                inQuotes = !inQuotes;
+                tokenStarted = true;
+                continue;
+            }
+
+            if (current == '"' && inQuotes && IsEscaped(line, i))
+            {
+                token.Length--;
+                token.Append('"');
+                tokenStarted = true;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(current) && !inQuotes)
+            {
+                if (tokenStarted)
+                {
+                    tokens.Add(token.ToString());
+                    token.Clear();
+                    tokenStarted = false;
+                }
+                continue;
+            }
+
+            token.Append(current);
+            tokenStarted = true;
+        }
+
+        if (inQuotes)
+            throw new InvalidDataException("An unterminated quoted value was found.");
+
+        if (tokenStarted)
+            tokens.Add(token.ToString());
+
+        return tokens.ToArray();
     }
 
     private static bool TryResolve(

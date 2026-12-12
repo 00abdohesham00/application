@@ -1,5 +1,8 @@
+using System.Text.Json;
 using PortingStudio.Models;
 using PortingStudio.Services;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 int passed = 0, failed = 0;
 string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid.NewGuid().ToString("N"));
@@ -32,16 +35,885 @@ try
     string ppm = Path.Combine(project, "Textures", "tiny.ppm");
     File.WriteAllText(ppm, "P3\n2 2\n255\n255 0 0  0 255 0\n0 0 255  255 255 255\n");
     string mtl = Path.Combine(project, "Models", "tiny.mtl");
-    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nmap_Kd ../Textures/tiny.ppm\n");
+    File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nNi 1.45\nmap_Kd ../Textures/tiny.ppm\n");
     string obj = Path.Combine(project, "Models", "tiny.obj");
     File.WriteAllText(obj, "mtllib tiny.mtl\no Quad\ng Front\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nvn 0 0 1\nusemtl Demo\nf -4/-4/-1 -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
+
+    string spacedModelDirectory = Path.Combine(project, "Models With Spaces");
+    Directory.CreateDirectory(spacedModelDirectory);
+    string spacedTexturePath = Path.Combine(spacedModelDirectory, "albedo map.ppm");
+    File.WriteAllText(spacedTexturePath, "P3\n1 1\n255\n255 255 255\n");
+    string spacedMtlPath = Path.Combine(spacedModelDirectory, "materials library.mtl");
+    File.WriteAllText(spacedMtlPath,
+        "newmtl \"Spaced Material\"\nKd 1 1 1\nmap_Kd -clamp on -o -1 0 0 \"albedo map.ppm\"\n");
+    string spacedObjPath = Path.Combine(spacedModelDirectory, "quoted model.obj");
+    File.WriteAllText(spacedObjPath,
+        "mtllib \"materials library.mtl\"\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl \"Spaced Material\"\nf 1 2 3\n");
+    ObjMeshData spacedMaterialMesh = new ObjMeshLoader().Load(spacedObjPath);
+    Check("OBJ preview resolves quoted material-library and texture paths with spaces and map options",
+        spacedMaterialMesh.Materials.TryGetValue("Spaced Material", out ObjMaterialDefinition? spacedMaterial) &&
+        string.Equals(spacedMaterial?.DiffuseTexturePath, spacedTexturePath, StringComparison.OrdinalIgnoreCase));
+    string malformedMapLibrary = Path.Combine(spacedModelDirectory, "malformed-map.mtl");
+    File.WriteAllText(malformedMapLibrary,
+        "newmtl Broken Map\nmap_Kd \"unterminated texture name\nnewmtl Valid After Error\nKd 0.25 0.5 0.75\n");
+    Dictionary<string, ObjMaterialDefinition> recoveredMaterials =
+        new ObjMaterialLoader().Load(new[] { malformedMapLibrary });
+    Check("OBJ material loader skips malformed quoted texture map and continues later materials",
+        recoveredMaterials.ContainsKey("Broken Map") &&
+        recoveredMaterials.TryGetValue("Valid After Error", out ObjMaterialDefinition? recoveredMaterial) &&
+        recoveredMaterial?.DiffuseColor == Color.FromRgb(64, 128, 191));
     File.WriteAllText(Path.Combine(project, "empty.bin"), "");
     File.WriteAllText(Path.Combine(project, "copy.txt"), "same"); Directory.CreateDirectory(Path.Combine(project, "other")); File.WriteAllText(Path.Combine(project, "other", "copy.txt"), "same");
     File.WriteAllText(Path.Combine(project, "opaque.fbx"), "synthetic unsupported model fixture");
 
     var scanner = new DirectoryAnalyzer();
     ScanReport scan = await scanner.AnalyzeAsync(project);
-    Check("Directory scanning", scan.Files.Count == 7);
+    Check("Directory scanning includes nested and spaced asset paths",
+        scan.Files.Any(f => f.RelativePath == "Models With Spaces/quoted model.obj") &&
+        scan.Files.Any(f => f.RelativePath == "Models With Spaces/albedo map.ppm") &&
+        scan.Files.Any(f => f.RelativePath == "other/copy.txt") &&
+        scan.Files.Any(f => f.RelativePath == "opaque.fbx"));
+
+    string sfoPath = Path.Combine(project, "PARAM.SFO");
+    byte[] sfoFixture = new byte[47];
+    sfoFixture[1] = (byte)'P'; sfoFixture[2] = (byte)'S'; sfoFixture[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(8, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(12, 4), 42);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(sfoFixture.AsSpan(20, 2), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(sfoFixture.AsSpan(22, 2), 0x0204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(24, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(28, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(sfoFixture.AsSpan(32, 4), 0);
+    "TITLE\0"u8.CopyTo(sfoFixture.AsSpan(36));
+    "Game\0"u8.CopyTo(sfoFixture.AsSpan(42));
+    File.WriteAllBytes(sfoPath, sfoFixture);
+    string invalidUtf8SfoPath = Path.Combine(project, "invalid-utf8.sfo");
+    byte[] invalidUtf8Sfo = (byte[])sfoFixture.Clone();
+    invalidUtf8Sfo[42] = 0xFF;
+    File.WriteAllBytes(invalidUtf8SfoPath, invalidUtf8Sfo);
+    string elfPath = Path.Combine(project, "game.elf");
+    byte[] elfFixture = new byte[64];
+    elfFixture[0] = 0x7F; elfFixture[1] = (byte)'E'; elfFixture[2] = (byte)'L'; elfFixture[3] = (byte)'F';
+    elfFixture[4] = 2; elfFixture[5] = 1; elfFixture[6] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(16, 2), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(18, 2), 62);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfFixture.AsSpan(20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(52, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(54, 2), 56);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfFixture.AsSpan(58, 2), 64);
+    File.WriteAllBytes(elfPath, elfFixture);
+    File.WriteAllBytes(Path.Combine(project, "raw-elf.bin"), elfFixture);
+    string elf32BigEndianPath = Path.Combine(project, "game32-big-endian.elf");
+    byte[] elf32BigEndian = new byte[52];
+    elf32BigEndian[0] = 0x7F; elf32BigEndian[1] = (byte)'E'; elf32BigEndian[2] = (byte)'L'; elf32BigEndian[3] = (byte)'F';
+    elf32BigEndian[4] = 1; elf32BigEndian[5] = 2; elf32BigEndian[6] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(16, 2), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(18, 2), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(elf32BigEndian.AsSpan(20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(40, 2), 52);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(42, 2), 32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(elf32BigEndian.AsSpan(46, 2), 40);
+    File.WriteAllBytes(elf32BigEndianPath, elf32BigEndian);
+    byte[] invalidElfSectionIndex = (byte[])elfFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionIndex.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(58, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(60, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionIndex.AsSpan(62, 2), 1);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-index.elf"), invalidElfSectionIndex);
+    byte[] invalidElfSectionType = new byte[192];
+    elfFixture.CopyTo(invalidElfSectionType, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionType.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionType.AsSpan(58, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionType.AsSpan(60, 2), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionType.AsSpan(62, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionType.AsSpan(132, 4), 1);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-type.elf"), invalidElfSectionType);
+    byte[] invalidElfSectionRange = new byte[192];
+    elfFixture.CopyTo(invalidElfSectionRange, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionRange.AsSpan(40, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionRange.AsSpan(58, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionRange.AsSpan(60, 2), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfSectionRange.AsSpan(62, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionRange.AsSpan(68, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionRange.AsSpan(88, 8), 188);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionRange.AsSpan(96, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidElfSectionRange.AsSpan(132, 4), 3);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-payload-range.elf"), invalidElfSectionRange);
+    byte[] invalidElfSectionAlignment = (byte[])invalidElfSectionRange.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(88, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(96, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSectionAlignment.AsSpan(112, 8), 3);
+    File.WriteAllBytes(Path.Combine(project, "bad-section-alignment.elf"), invalidElfSectionAlignment);
+    string invalidElfPath = Path.Combine(project, "bad-program-table.elf");
+    byte[] invalidElfFixture = (byte[])elfFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfFixture.AsSpan(32, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidElfFixture.AsSpan(56, 2), 1);
+    File.WriteAllBytes(invalidElfPath, invalidElfFixture);
+    string elfWithSegmentPath = Path.Combine(project, "elf-with-segment.elf");
+    byte[] elfWithSegment = new byte[120];
+    elfFixture.CopyTo(elfWithSegment, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(32, 8), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(elfWithSegment.AsSpan(56, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfWithSegment.AsSpan(64, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(elfWithSegment.AsSpan(68, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(72, 8), 120);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(80, 8), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(96, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(104, 8), 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(elfWithSegment.AsSpan(112, 8), 1);
+    File.WriteAllBytes(elfWithSegmentPath, elfWithSegment);
+    byte[] validElfEntryPoint = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(validElfEntryPoint.AsSpan(24, 8), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(validElfEntryPoint.AsSpan(104, 8), 0x100);
+    File.WriteAllBytes(Path.Combine(project, "valid-entrypoint.elf"), validElfEntryPoint);
+    byte[] invalidElfEntryPoint = (byte[])validElfEntryPoint.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfEntryPoint.AsSpan(24, 8), 0x2000);
+    File.WriteAllBytes(Path.Combine(project, "invalid-entrypoint.elf"), invalidElfEntryPoint);
+    byte[] invalidElfSegment = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(96, 8), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfSegment.AsSpan(104, 8), 4);
+    File.WriteAllBytes(Path.Combine(project, "bad-segment-range.elf"), invalidElfSegment);
+    byte[] invalidElfVirtualRange = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfVirtualRange.AsSpan(80, 8), ulong.MaxValue - 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfVirtualRange.AsSpan(104, 8), 8);
+    File.WriteAllBytes(Path.Combine(project, "bad-virtual-range.elf"), invalidElfVirtualRange);
+    byte[] invalidElfAlignment = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidElfAlignment.AsSpan(112, 8), 3);
+    File.WriteAllBytes(Path.Combine(project, "bad-segment-alignment.elf"), invalidElfAlignment);
+    byte[] incongruentElfAlignment = (byte[])elfWithSegment.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(incongruentElfAlignment.AsSpan(80, 8), 0x1001);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(incongruentElfAlignment.AsSpan(112, 8), 16);
+    File.WriteAllBytes(Path.Combine(project, "incongruent-segment-alignment.elf"), incongruentElfAlignment);
+
+    string selfPath = Path.Combine(project, "eboot.self");
+    byte[] selfFixture = new byte[160];
+    selfFixture[0] = 0x4F; selfFixture[1] = 0x15; selfFixture[2] = 0x3D; selfFixture[3] = 0x1D;
+    selfFixture[4] = 0x00; selfFixture[5] = 0x01; selfFixture[6] = 0x01; selfFixture[7] = 0x12;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(12, 2), 128);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(14, 2), 32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(16, 8), 160);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(24, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(26, 2), 0x22);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(selfFixture.AsSpan(40, 8), 160);
+    int embeddedElfOffset = 64;
+    selfFixture[embeddedElfOffset] = 0x7F;
+    selfFixture[embeddedElfOffset + 1] = (byte)'E';
+    selfFixture[embeddedElfOffset + 2] = (byte)'L';
+    selfFixture[embeddedElfOffset + 3] = (byte)'F';
+    selfFixture[embeddedElfOffset + 4] = 2;
+    selfFixture[embeddedElfOffset + 5] = 1;
+    selfFixture[embeddedElfOffset + 6] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(selfFixture.AsSpan(embeddedElfOffset + 20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(embeddedElfOffset + 52, 2), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(embeddedElfOffset + 54, 2), 56);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(selfFixture.AsSpan(embeddedElfOffset + 58, 2), 64);
+    File.WriteAllBytes(selfPath, selfFixture);
+    byte[] overlappingSelfFixture = new byte[204];
+    selfFixture.AsSpan(0, 32).CopyTo(overlappingSelfFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(overlappingSelfFixture.AsSpan(12, 2), 160);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(16, 8), 204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(overlappingSelfFixture.AsSpan(24, 2), 2);
+    selfFixture.AsSpan(64, 64).CopyTo(overlappingSelfFixture.AsSpan(96, 64));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(40, 8), 192);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(48, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(56, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(72, 8), 196);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(80, 8), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(overlappingSelfFixture.AsSpan(88, 8), 8);
+    File.WriteAllBytes(Path.Combine(project, "overlapping-segments.self"), overlappingSelfFixture);
+    File.WriteAllBytes(Path.Combine(project, "eboot.bin"), selfFixture);
+    string invalidSelfPath = Path.Combine(project, "invalid-segment.sprx");
+    byte[] invalidSelfFixture = (byte[])selfFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(invalidSelfFixture.AsSpan(48, 8), 8);
+    File.WriteAllBytes(invalidSelfPath, invalidSelfFixture);
+
+    File.WriteAllText(Path.Combine(project, "legacy.hlsl"),
+        "// RWTexture2D is only a comment and must not trigger a feature warning\n" +
+        "float4 PSMain() : COLOR0 { return float4(1, 0, 0, 1); }\n");
+    File.WriteAllText(Path.Combine(project, "compute.hlsl"),
+        "#pragma target 5.0\nTexture2D<float4> Input;\nSamplerState LinearSampler;\n" +
+        "Texture2DArray<float4> ArrayInput;\nRWTexture2D<float4> Output;\n" +
+        "[numthreads(8,8,1)] void CSMain(uint3 id : SV_DispatchThreadID) { }\n");
+    File.WriteAllText(Path.Combine(project, "broken-shader.hlsl"),
+        "float4 main() { return float4(1, 0, 0, 1);\n");
+
+    string pfsPath = Path.Combine(project, "game.pfs");
+    byte[] pfsFixture = new byte[4096];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(8, 8), 20130315);
+    pfsFixture[0x1A] = 1;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(pfsFixture.AsSpan(0x1C, 2), 0x0008);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pfsFixture.AsSpan(0x20, 4), 4096);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x28, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x30, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x38, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x40, 8), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(pfsFixture.AsSpan(0x48, 8), 0);
+    File.WriteAllBytes(pfsPath, pfsFixture);
+    byte[] invalidPfsFixture = (byte[])pfsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidPfsFixture.AsSpan(0x20, 4), 3000);
+    File.WriteAllBytes(Path.Combine(project, "invalid-block-size.pfs"), invalidPfsFixture);
+
+    byte[] excessivePfsDataBlocks = (byte[])pfsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(excessivePfsDataBlocks.AsSpan(0x38, 8), 2);
+    File.WriteAllBytes(Path.Combine(project, "excessive-data-blocks.pfs"), excessivePfsDataBlocks);
+    byte[] excessivePfsInodeBlocks = (byte[])pfsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(excessivePfsInodeBlocks.AsSpan(0x40, 8), 2);
+    File.WriteAllBytes(Path.Combine(project, "excessive-inode-blocks.pfs"), excessivePfsInodeBlocks);
+    File.WriteAllBytes(Path.Combine(project, "truncated-filesystem.pfs"), pfsFixture[..2048]);
+
+    string pkgPath = Path.Combine(project, "game.pkg");
+    byte[] pkgFixture = new byte[0x1060];
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0, 4), 0x7F434E54);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(4, 4), 0x81000001);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(12, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(pkgFixture.AsSpan(22, 2), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(24, 4), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(32, 8), 0x1020);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(40, 8), 0x40);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(48, 8), 0x1020);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(56, 8), 0x40);
+    System.Text.Encoding.ASCII.GetBytes("CUSA00001").CopyTo(pkgFixture.AsSpan(64));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1000, 4), 0x1000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1010, 4), 0x1020);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(pkgFixture.AsSpan(0x1014, 4), 0x2F);
+    int embeddedSfoOffset = 0x1020;
+    pkgFixture[embeddedSfoOffset] = 0;
+    pkgFixture[embeddedSfoOffset + 1] = (byte)'P';
+    pkgFixture[embeddedSfoOffset + 2] = (byte)'S';
+    pkgFixture[embeddedSfoOffset + 3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 8, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 12, 4), 42);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 22, 2), 0x0204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 24, 4), 5);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(pkgFixture.AsSpan(embeddedSfoOffset + 28, 4), 5);
+    "TITLE\0"u8.CopyTo(pkgFixture.AsSpan(embeddedSfoOffset + 36));
+    "Game\0"u8.CopyTo(pkgFixture.AsSpan(embeddedSfoOffset + 42));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(pkgFixture.AsSpan(0x430, 8), (ulong)pkgFixture.Length);
+    File.WriteAllBytes(pkgPath, pkgFixture);
+    byte[] encryptedParamSfoPkg = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(encryptedParamSfoPkg.AsSpan(0x1008, 4), 0x80000000);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(encryptedParamSfoPkg.AsSpan(0x100C, 4), 0x00003000);
+    File.WriteAllBytes(Path.Combine(project, "encrypted-param.pkg"), encryptedParamSfoPkg);
+    byte[] invalidPkgEntryFixture = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgEntryFixture.AsSpan(0x1010, 4), 0xFFFFFFF0);
+    File.WriteAllBytes(Path.Combine(project, "invalid-entry-range.pkg"), invalidPkgEntryFixture);
+    byte[] outsideBodyPkgFixture = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt64BigEndian(outsideBodyPkgFixture.AsSpan(40, 8), 0x10);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1000, 4), 0x1001);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1010, 4), 0x1050);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(outsideBodyPkgFixture.AsSpan(0x1014, 4), 0x10);
+    File.WriteAllBytes(Path.Combine(project, "outside-body.pkg"), outsideBodyPkgFixture);
+    string invalidPkgPath = Path.Combine(project, "invalid-table.pkg");
+    byte[] invalidPkgFixture = (byte[])pkgFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(invalidPkgFixture.AsSpan(24, 4), 0xFFFFFFF0);
+    File.WriteAllBytes(invalidPkgPath, invalidPkgFixture);
+    byte[] psarcFixture = new byte[68];
+    "PSAR"u8.CopyTo(psarcFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(4, 4), 0x00010004);
+    "zlib"u8.CopyTo(psarcFixture.AsSpan(8, 4));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(12, 4), 64);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(16, 4), 30);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(20, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(24, 4), 65536);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(psarcFixture.AsSpan(28, 4), 0);
+    psarcFixture[56] = 4; // 40-bit uncompressed size
+    psarcFixture[61] = 64; // 40-bit data offset
+    psarcFixture[63] = 4; // one 16-bit stored block size
+    psarcFixture[64] = 1; psarcFixture[65] = 2; psarcFixture[66] = 3; psarcFixture[67] = 4;
+    File.WriteAllBytes(Path.Combine(project, "game.psarc"), psarcFixture);
+    byte[] rawBlockPsarcFixture = (byte[])psarcFixture.Clone();
+    rawBlockPsarcFixture[63] = 0; // zero marker means one raw, uncompressed block
+    File.WriteAllBytes(Path.Combine(project, "raw-block.psarc"), rawBlockPsarcFixture);
+    byte[] oneByteBlockPsarc = new byte[67];
+    psarcFixture.AsSpan(0, 62).CopyTo(oneByteBlockPsarc);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oneByteBlockPsarc.AsSpan(12, 4), 63);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(oneByteBlockPsarc.AsSpan(24, 4), 256);
+    oneByteBlockPsarc[61] = 63; oneByteBlockPsarc[62] = 4;
+    oneByteBlockPsarc[63] = 1; oneByteBlockPsarc[64] = 2; oneByteBlockPsarc[65] = 3; oneByteBlockPsarc[66] = 4;
+    File.WriteAllBytes(Path.Combine(project, "one-byte-block-table.psarc"), oneByteBlockPsarc);
+    byte[] fourByteBlockPsarc = new byte[70];
+    psarcFixture.AsSpan(0, 62).CopyTo(fourByteBlockPsarc);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(fourByteBlockPsarc.AsSpan(12, 4), 66);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(fourByteBlockPsarc.AsSpan(24, 4), 131072);
+    fourByteBlockPsarc[61] = 66;
+    fourByteBlockPsarc[65] = 4;
+    fourByteBlockPsarc[66] = 1; fourByteBlockPsarc[67] = 2; fourByteBlockPsarc[68] = 3; fourByteBlockPsarc[69] = 4;
+    File.WriteAllBytes(Path.Combine(project, "four-byte-block-table.psarc"), fourByteBlockPsarc);
+    byte[] invalidPsarcFixture = (byte[])psarcFixture.Clone();
+    invalidPsarcFixture[61] = 0xFF;
+    File.WriteAllBytes(Path.Combine(project, "invalid-block-range.psarc"), invalidPsarcFixture);
+    File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
+        string invalidSfoPath = Path.Combine(project, "broken.sfo");
+    File.WriteAllText(invalidSfoPath, "not SFO");
+    string invalidOffsetsSfoPath = Path.Combine(project, "bad-offsets.sfo");
+    byte[] invalidOffsetsSfo = new byte[20];
+    invalidOffsetsSfo[1] = (byte)'P'; invalidOffsetsSfo[2] = (byte)'S'; invalidOffsetsSfo[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidOffsetsSfo.AsSpan(8, 4), 20);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidOffsetsSfo.AsSpan(12, 4), 20);
+    File.WriteAllBytes(invalidOffsetsSfoPath, invalidOffsetsSfo);
+    string invalidDataSfoPath = Path.Combine(project, "bad-data-length.sfo");
+    byte[] invalidDataSfo = new byte[46];
+    invalidDataSfo[1] = (byte)'P'; invalidDataSfo[2] = (byte)'S'; invalidDataSfo[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(8, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(12, 4), 42);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(16, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidDataSfo.AsSpan(22, 2), 0x0204);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(24, 4), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidDataSfo.AsSpan(28, 4), 4);
+    "TITLE\0"u8.CopyTo(invalidDataSfo.AsSpan(36, 6));
+    File.WriteAllBytes(invalidDataSfoPath, invalidDataSfo);
+    string unsupportedFormatSfoPath = Path.Combine(project, "unsupported-format.sfo");
+    byte[] unsupportedFormatSfo = (byte[])invalidDataSfo.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(unsupportedFormatSfo.AsSpan(24, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(unsupportedFormatSfo.AsSpan(28, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(unsupportedFormatSfo.AsSpan(22, 2), 0x7777);
+    File.WriteAllBytes(unsupportedFormatSfoPath, unsupportedFormatSfo);
+    string invalidIntegerSfoPath = Path.Combine(project, "invalid-integer.sfo");
+    byte[] invalidIntegerSfo = (byte[])unsupportedFormatSfo.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(invalidIntegerSfo.AsSpan(22, 2), 0x0404);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidIntegerSfo.AsSpan(24, 4), 2);
+    File.WriteAllBytes(invalidIntegerSfoPath, invalidIntegerSfo);
+    string duplicateKeySfoPath = Path.Combine(project, "duplicate-key.sfo");
+    byte[] duplicateKeySfo = new byte[68];
+    duplicateKeySfo[1] = (byte)'P'; duplicateKeySfo[2] = (byte)'S'; duplicateKeySfo[3] = (byte)'F';
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(8, 4), 52);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(12, 4), 58);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(16, 4), 2);
+    for (int entryIndex = 0; entryIndex < 2; entryIndex++)
+    {
+        int entryOffset = 20 + entryIndex * 16;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(duplicateKeySfo.AsSpan(entryOffset, 2), 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 2, 2), 0x0204);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 4, 4), 5);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 8, 4), 5);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(duplicateKeySfo.AsSpan(entryOffset + 12, 4), (uint)(entryIndex * 5));
+    }
+    "TITLE\0"u8.CopyTo(duplicateKeySfo.AsSpan(52));
+    "Game\0Test\0"u8.CopyTo(duplicateKeySfo.AsSpan(58));
+    File.WriteAllBytes(duplicateKeySfoPath, duplicateKeySfo);
+
+    var converter = new TextureConversionService();
+    string ddsPath = Path.Combine(project, "Textures", "valid-dxt1.dds");
+    byte[] ddsFixture = new byte[136];
+    "DDS "u8.CopyTo(ddsFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(4, 4), 124);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(8, 4), 0x1007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(12, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(16, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(28, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(76, 4), 32);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(80, 4), 4);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(84, 4), 0x31545844);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(108, 4), 0x1000);
+    File.WriteAllBytes(ddsPath, ddsFixture);
+    var dxt1Conversion = await converter.ConvertBatchAsync([ddsPath],
+        Path.Combine(temp, "DdsDxt1Decoded"), project, "PNG");
+    byte[] dxt1Pixel = new byte[64];
+    if (dxt1Conversion[0].Success)
+    {
+        using var dxt1Stream = File.OpenRead(dxt1Conversion[0].Output);
+        BitmapDecoder dxt1Decoder = BitmapDecoder.Create(dxt1Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt1Frame = new FormatConvertedBitmap(dxt1Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt1Frame.CopyPixels(dxt1Pixel, 16, 0);
+    }
+    Check("Texture conversion decodes DXT1 DDS blocks",
+        dxt1Conversion[0].Success && dxt1Pixel[3] == 255);
+
+    byte[] dxt3Fixture = new byte[144];
+    ddsFixture.AsSpan(0, 128).CopyTo(dxt3Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt3Fixture.AsSpan(84, 4), 0x33545844);
+    Array.Fill(dxt3Fixture, (byte)0xFF, 128, 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt3Fixture.AsSpan(136, 2), 0xF800);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt3Fixture.AsSpan(138, 2), 0x07E0);
+    string dxt3Path = Path.Combine(project, "Textures", "dxt3.dds");
+    File.WriteAllBytes(dxt3Path, dxt3Fixture);
+    var dxt3Conversion = await converter.ConvertBatchAsync([dxt3Path],
+        Path.Combine(temp, "DdsDxt3Decoded"), project, "PNG");
+    byte[] dxt3Pixel = new byte[64];
+    if (dxt3Conversion[0].Success)
+    {
+        using var dxt3Stream = File.OpenRead(dxt3Conversion[0].Output);
+        BitmapDecoder dxt3Decoder = BitmapDecoder.Create(dxt3Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt3Frame = new FormatConvertedBitmap(dxt3Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt3Frame.CopyPixels(dxt3Pixel, 16, 0);
+    }
+    Check("Texture conversion decodes DXT3 color and explicit alpha blocks",
+        dxt3Conversion[0].Success && dxt3Pixel[2] == 255 && dxt3Pixel[3] == 255);
+
+    byte[] dxt5Fixture = new byte[144];
+    ddsFixture.AsSpan(0, 128).CopyTo(dxt5Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt5Fixture.AsSpan(84, 4), 0x35545844);
+    dxt5Fixture[128] = 255; dxt5Fixture[129] = 0;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt5Fixture.AsSpan(136, 2), 0xF800);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt5Fixture.AsSpan(138, 2), 0x07E0);
+    string dxt5Path = Path.Combine(project, "Textures", "dxt5.dds");
+    File.WriteAllBytes(dxt5Path, dxt5Fixture);
+    var dxt5Conversion = await converter.ConvertBatchAsync([dxt5Path],
+        Path.Combine(temp, "DdsDxt5Decoded"), project, "PNG");
+    byte[] dxt5Pixel = new byte[64];
+    if (dxt5Conversion[0].Success)
+    {
+        using var dxt5Stream = File.OpenRead(dxt5Conversion[0].Output);
+        BitmapDecoder dxt5Decoder = BitmapDecoder.Create(dxt5Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt5Frame = new FormatConvertedBitmap(dxt5Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt5Frame.CopyPixels(dxt5Pixel, 16, 0);
+    }
+    Check("Texture conversion decodes DXT5 interpolated alpha blocks",
+        dxt5Conversion[0].Success && dxt5Pixel[2] == 255 && dxt5Pixel[3] == 255);
+    byte[] dxt2Fixture = (byte[])dxt3Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt2Fixture.AsSpan(84, 4), 0x32545844);
+    Array.Fill(dxt2Fixture, (byte)0x88, 128, 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt2Fixture.AsSpan(136, 2), 0x8000);
+    string dxt2Path = Path.Combine(project, "Textures", "dxt2.dds");
+    File.WriteAllBytes(dxt2Path, dxt2Fixture);
+    var dxt2Conversion = await converter.ConvertBatchAsync([dxt2Path],
+        Path.Combine(temp, "DdsDxt2Decoded"), project, "PNG");
+    byte[] dxt2Pixel = new byte[64];
+    if (dxt2Conversion[0].Success)
+    {
+        using var dxt2Stream = File.OpenRead(dxt2Conversion[0].Output);
+        BitmapDecoder dxt2Decoder = BitmapDecoder.Create(dxt2Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt2Frame = new FormatConvertedBitmap(dxt2Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt2Frame.CopyPixels(dxt2Pixel, 16, 0);
+    }
+    Check("Texture conversion decodes premultiplied-alpha DXT2 DDS blocks",
+        dxt2Conversion[0].Success && dxt2Pixel[2] >= 240 && dxt2Pixel[3] == 136);
+
+    byte[] dxt4Fixture = (byte[])dxt5Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dxt4Fixture.AsSpan(84, 4), 0x34545844);
+    dxt4Fixture[128] = 128; dxt4Fixture[129] = 0;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(dxt4Fixture.AsSpan(136, 2), 0x8000);
+    string dxt4Path = Path.Combine(project, "Textures", "dxt4.dds");
+    File.WriteAllBytes(dxt4Path, dxt4Fixture);
+    var dxt4Conversion = await converter.ConvertBatchAsync([dxt4Path],
+        Path.Combine(temp, "DdsDxt4Decoded"), project, "PNG");
+    byte[] dxt4Pixel = new byte[64];
+    if (dxt4Conversion[0].Success)
+    {
+        using var dxt4Stream = File.OpenRead(dxt4Conversion[0].Output);
+        BitmapDecoder dxt4Decoder = BitmapDecoder.Create(dxt4Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var dxt4Frame = new FormatConvertedBitmap(dxt4Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        dxt4Frame.CopyPixels(dxt4Pixel, 16, 0);
+    }
+    Check("Texture conversion decodes premultiplied-alpha DXT4 DDS blocks",
+        dxt4Conversion[0].Success && dxt4Pixel[2] >= 240 && dxt4Pixel[3] == 128);
+    byte[] bc5Fixture = new byte[144];
+    ddsFixture.AsSpan(0, 128).CopyTo(bc5Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5Fixture.AsSpan(84, 4), 0x32495441);
+    bc5Fixture[128] = 255; bc5Fixture[129] = 0;
+    bc5Fixture[136] = 128; bc5Fixture[137] = 0;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-ati2.dds"), bc5Fixture);
+    byte[] bc5SignedFixture = (byte[])bc5Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bc5SignedFixture.AsSpan(84, 4), 0x53354342);
+    bc5SignedFixture[128] = 127; bc5SignedFixture[129] = 0x81;
+    bc5SignedFixture[136] = 0; bc5SignedFixture[137] = 0x81;
+    File.WriteAllBytes(Path.Combine(project, "Textures", "bc5-signed.dds"), bc5SignedFixture);
+
+    var bc5Conversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "bc5-ati2.dds")],
+        Path.Combine(temp, "DdsBc5Decoded"), project, "PNG");
+    byte[] bc5Pixel = new byte[64];
+    if (bc5Conversion[0].Success)
+    {
+        using var bc5Stream = File.OpenRead(bc5Conversion[0].Output);
+        BitmapDecoder bc5Decoder = BitmapDecoder.Create(bc5Stream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var bc5Frame = new FormatConvertedBitmap(bc5Decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        bc5Frame.CopyPixels(bc5Pixel, 16, 0);
+    }
+    Check("Texture conversion decodes unsigned BC5/ATI2 two-channel blocks",
+        bc5Conversion[0].Success && bc5Pixel[2] == 255 && bc5Pixel[1] == 128 && bc5Pixel[3] == 255);
+
+    var bc5SignedConversion = await converter.ConvertBatchAsync(
+        [Path.Combine(project, "Textures", "bc5-signed.dds")],
+        Path.Combine(temp, "DdsBc5SignedDecoded"), project, "PNG");
+    byte[] bc5SignedPixel = new byte[64];
+    if (bc5SignedConversion[0].Success)
+    {
+        using var bc5SignedStream = File.OpenRead(bc5SignedConversion[0].Output);
+        BitmapDecoder bc5SignedDecoder = BitmapDecoder.Create(bc5SignedStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var bc5SignedFrame = new FormatConvertedBitmap(bc5SignedDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        bc5SignedFrame.CopyPixels(bc5SignedPixel, 16, 0);
+    }
+    Check("Texture conversion decodes signed BC5S channel endpoints",
+        bc5SignedConversion[0].Success && bc5SignedPixel[2] == 255 &&
+        bc5SignedPixel[1] is >= 127 and <= 128 && bc5SignedPixel[3] == 255);
+
+    byte[] xboxTiledFixture = new byte[164];
+    ddsFixture.AsSpan(0, 128).CopyTo(xboxTiledFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(84, 4), 0x584F4258);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(128, 4), 71);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(132, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(140, 4), 1);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(148, 4), 0x00000002);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(152, 4), 4096);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(156, 4), 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(
+        xboxTiledFixture.AsSpan(160, 4), 0x12345678);
+    string xboxTiledPath = Path.Combine(project, "Textures", "xbox-tiled.dds");
+    File.WriteAllBytes(xboxTiledPath, xboxTiledFixture);
+    var xboxTiledConversion = await converter.ConvertBatchAsync(
+        [xboxTiledPath], Path.Combine(temp, "XboxDdsShouldNotDecode"), project, "PNG");
+    Check("Texture conversion refuses Xbox-specific tiled DDS instead of treating it as linear DXT",
+        !xboxTiledConversion[0].Success &&
+        xboxTiledConversion[0].Message.Contains("Xbox-specific DDS header", StringComparison.Ordinal) &&
+        xboxTiledConversion[0].Message.Contains("tile mode", StringComparison.Ordinal));
+
+    string truncatedXboxDdsPath = Path.Combine(project, "Textures", "truncated-xbox-header.dds");
+    File.WriteAllBytes(truncatedXboxDdsPath, xboxTiledFixture[..140]);
+    var truncatedXboxDdsConversion = await converter.ConvertBatchAsync(
+        [truncatedXboxDdsPath], Path.Combine(temp, "TruncatedXboxDdsShouldNotDecode"), project, "PNG");
+    Check("Texture conversion rejects truncated Xbox DDS extension metadata",
+        !truncatedXboxDdsConversion[0].Success &&
+        truncatedXboxDdsConversion[0].Message.Contains("Xbox DDS extension header is truncated", StringComparison.Ordinal));
+    byte[] cubemapDdsFixture = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(cubemapDdsFixture.AsSpan(112, 4), 0x00000200);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "cubemap.dds"), cubemapDdsFixture);
+    byte[] volumeDdsFixture = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(8, 4), 0x00801007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(24, 4), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(volumeDdsFixture.AsSpan(112, 4), 0x00200000);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "volume.dds"), volumeDdsFixture);
+    string multiFrameTiffPath = Path.Combine(project, "Textures", "multi-frame.tif");
+    var multiFrameTiff = new TiffBitmapEncoder();
+    byte[] tiffPixelA = [255, 0, 0, 255];
+    byte[] tiffPixelB = [0, 255, 0, 255];
+    multiFrameTiff.Frames.Add(BitmapFrame.Create(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, tiffPixelA, 4)));
+    multiFrameTiff.Frames.Add(BitmapFrame.Create(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, tiffPixelB, 4)));
+    using (var tiffStream = File.Create(multiFrameTiffPath))
+        multiFrameTiff.Save(tiffStream);
+
+    string truncatedDdsPath = Path.Combine(project, "Textures", "truncated.dds");
+    File.WriteAllBytes(truncatedDdsPath, ddsFixture[..130]);
+    byte[] mipDdsFixture = new byte[152];
+    ddsFixture.AsSpan(0, 128).CopyTo(mipDdsFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(mipDdsFixture.AsSpan(8, 4), 0x21007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(mipDdsFixture.AsSpan(28, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(mipDdsFixture.AsSpan(108, 4), 0x401008);
+    string mipDdsPath = Path.Combine(project, "Textures", "valid-mip-chain.dds");
+    File.WriteAllBytes(mipDdsPath, mipDdsFixture);
+    byte[] missingMipCaps = (byte[])mipDdsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(missingMipCaps.AsSpan(108, 4), 0x1000);
+    string missingMipCapsPath = Path.Combine(project, "Textures", "missing-mip-caps.dds");
+    File.WriteAllBytes(missingMipCapsPath, missingMipCaps);
+    byte[] invalidMipCount = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidMipCount.AsSpan(8, 4), 0x21007);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(invalidMipCount.AsSpan(28, 4), 4);
+    string invalidMipCountPath = Path.Combine(project, "Textures", "invalid-mip-count.dds");
+    File.WriteAllBytes(invalidMipCountPath, invalidMipCount);
+    byte[] conflictingMipCount = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(conflictingMipCount.AsSpan(28, 4), 2);
+    string conflictingMipCountPath = Path.Combine(project, "Textures", "conflicting-mip-count.dds");
+    File.WriteAllBytes(conflictingMipCountPath, conflictingMipCount);
+    byte[] missingTextureCap = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(missingTextureCap.AsSpan(108, 4), 0);
+    string missingTextureCapPath = Path.Combine(project, "Textures", "missing-texture-cap.dds");
+    File.WriteAllBytes(missingTextureCapPath, missingTextureCap);
+
+
+    string topologyNonPlanarPolygonObj = Path.Combine(project, "Models", "topology-nonplanar-polygon.obj");
+    File.WriteAllText(topologyNonPlanarPolygonObj,
+        "v 0 0 0\nv 2 0 0\nv 2 2 1\nv 0 2 0\nf 1 2 3 4\n");
+
+    ScanReport consoleScan = await scanner.AnalyzeAsync(project);
+    Check("Directory analyzer classifies PS4 package containers and PARAM.SFO metadata",
+        consoleScan.Files.Any(f => f.Extension == ".pkg" && f.Category == "Archive / Container") &&
+        consoleScan.Files.Any(f => f.Extension == ".sfo" && f.Category == "Console Metadata") &&
+        consoleScan.Files.Any(f => f.Extension == ".psarc" && f.Category == "Archive / Container") &&
+        consoleScan.Files.Any(f => f.Extension == ".pfs" && f.Category == "Archive / Container") &&
+        consoleScan.Files.Any(f => f.Extension == ".sdat" && f.Category == "Archive / Container"));
+    CompatibilityReport consoleReport = new CompatibilityAnalyzer().Analyze(consoleScan, CompatibilityProfile.BuiltIns[0]);
+    AssetValidationResult? nonPlanarAsset = consoleReport.Assets.FirstOrDefault(
+        a => a.Asset == "Models/topology-nonplanar-polygon.obj");
+    CompatibilityIssue? nonPlanarIssue = consoleReport.Issues.FirstOrDefault(
+        issue => issue.Asset == "Models/topology-nonplanar-polygon.obj" &&
+                 issue.Category == "Untriangulable OBJ polygons");
+    Console.WriteLine($"DIAG non-planar compatibility asset: status={nonPlanarAsset?.StructuralStatus ?? "<missing>"}, fanPossible={nonPlanarAsset?.FanTriangulationStructurallyPossible?.ToString() ?? "<null>"}, notes={string.Join(" | ", nonPlanarAsset?.Notes ?? [])}; issue={nonPlanarIssue?.Category ?? "<missing>"}");
+    Check("Compatibility analysis marks non-planar polygons structurally invalid",
+        nonPlanarAsset?.StructuralStatus == "Invalid" &&
+        nonPlanarAsset.FanTriangulationStructurallyPossible == false);
+    Check("Compatibility analysis reports untriangulable OBJ polygons",
+        nonPlanarAsset?.Notes.Any(note => note.Contains("Untriangulable polygons", StringComparison.OrdinalIgnoreCase)) == true &&
+        nonPlanarIssue is not null);
+    Check("Compatibility analyzer inspects DXT1 DDS dimensions and compressed mip payload",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
+            a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
+            a.BitsPerPixel == 4 && a.Notes.Any(n => n.Contains("DXT1") && n.Contains("payload bytes: 8"))));
+
+    Check("Compatibility analyzer identifies Xbox DDS extension metadata without claiming to untile it",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/xbox-tiled.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("Xbox-specific DDS extension detected") &&
+                n.Contains("tile mode") && n.Contains("Xenos"))));
+    Check("Compatibility analyzer reports truncated Xbox DDS extension headers",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/truncated-xbox-header.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("Xbox DDS extension header is truncated"))));
+    Check("Compatibility analyzer recognizes DXT2 and DXT4 premultiplied-alpha formats",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dxt2.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("DXT2"))) &&
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dxt4.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("DXT4"))));
+    Check("Compatibility analyzer recognizes unsigned and signed BC5 DDS formats and exposes BC5 memory estimates",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-ati2.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("ATI2/BC5")) &&
+            a.EstimatedBc5MipChainBytes == 48) &&
+        consoleReport.Assets.Any(a => a.Asset == "Textures/bc5-signed.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("BC5S")) &&
+            a.EstimatedBc5MipChainBytes == 48));
+    Check("Compatibility analyzer rejects truncated DDS compressed payload",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/truncated.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("payload is truncated", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer explicitly rejects unsupported DDS cubemaps and volume textures",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/cubemap.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("cubemaps and volume textures", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Assets.Any(a => a.Asset == "Textures/volume.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("cubemaps and volume textures", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer validates DDS mip-chain payload and capability flags",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/valid-mip-chain.dds" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("mip levels: 3") && n.Contains("payload bytes: 24"))));
+    Check("Compatibility analyzer rejects DDS mip counts exceeding the possible dimension chain",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/invalid-mip-count.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("possible mip chain", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects DDS mip counts that conflict with header flags",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/conflicting-mip-count.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("conflicts with its header flags", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects DDS mip chains without matching capability flags",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/missing-mip-caps.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("COMPLEX and MIPMAP", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects DDS without texture capability flag",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/missing-texture-cap.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("texture capability", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer validates PARAM.SFO header and bounded index tables",
+        consoleReport.Assets.Any(a => a.Asset == "PARAM.SFO" && a.StructuralStatus == "Valid" &&
+            a.AssetType == "PARAM.SFO metadata" && a.Notes.Any(n => n == "TITLE: Game")));
+    Check("Compatibility analyzer marks malformed SFO metadata invalid",
+        consoleReport.Assets.Any(a => a.Asset == "broken.sfo" && a.StructuralStatus == "Invalid"));
+    Check("Compatibility analyzer rejects malformed UTF-8 in PARAM.SFO string fields",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-utf8.sfo" &&
+            a.StructuralStatus == "Invalid"));
+    Check("Compatibility analyzer rejects SFO index-table offsets outside the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-offsets.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("offsets are invalid", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PARAM.SFO data length larger than its allocation",
+        consoleReport.Assets.Any(a => a.Asset == "bad-data-length.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("invalid data length", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects unsupported PARAM.SFO data formats",
+        consoleReport.Assets.Any(a => a.Asset == "unsupported-format.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("unsupported data format", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects non-four-byte PARAM.SFO integer values",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-integer.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("32-bit integer data length", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects duplicate PARAM.SFO keys",
+        consoleReport.Assets.Any(a => a.Asset == "duplicate-key.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("duplicate key name", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer reports encrypted PKG PARAM.SFO without decoding ciphertext",
+        consoleReport.Assets.Any(a => a.Asset == "encrypted-param.pkg" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("0 plaintext, 1 encrypted", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("3:1", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("PARAM.SFO entry is encrypted", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects PS4 PKG header ranges without claiming extraction",
+        consoleReport.Assets.Any(a => a.Asset == "game.pkg" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("PS4 PKG header magic verified", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("Embedded PARAM.SFO: TITLE: Game", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("1 plaintext, 0 encrypted", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("decryption", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects PS4 PFS superblock and block metadata",
+        consoleReport.Assets.Any(a => a.Asset == "game.pfs" &&
+            a.StructuralStatus == "Superblock inspected" &&
+            a.Notes.Any(n => n.Contains("PFS version 1; block size 4096", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects invalid PS4 PFS block sizes",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-block-size.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("power of two between 4 KiB and 32 MiB", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PFS data-block counts beyond the filesystem block count",
+        consoleReport.Assets.Any(a => a.Asset == "excessive-data-blocks.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("data-block or inode-block count exceeds", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PFS inode-block counts beyond the filesystem block count",
+        consoleReport.Assets.Any(a => a.Asset == "excessive-inode-blocks.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("data-block or inode-block count exceeds", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PFS images shorter than their declared block span",
+        consoleReport.Assets.Any(a => a.Asset == "truncated-filesystem.pfs" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("declares 4,096 filesystem bytes", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects PSARC TOC and block-size table bounds",
+        consoleReport.Assets.Any(a => a.Asset == "game.psarc" &&
+            a.StructuralStatus == "Header and table inspected" &&
+            a.Notes.Any(n => n.Contains("PSARC version 0x00010004", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("summed stored block bytes: 4", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer accounts for PSARC zero-sized raw block markers",
+        consoleReport.Assets.Any(a => a.Asset == "raw-block.psarc" &&
+            a.StructuralStatus == "Header and table inspected" &&
+            a.Notes.Any(n => n.Contains("summed stored block bytes: 4", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects non-standard PSARC block-table widths and unused entries",
+        consoleReport.Assets.Any(a => a.Asset == "one-byte-block-table.psarc" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("not aligned to its entry width", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Assets.Any(a => a.Asset == "four-byte-block-table.psarc" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("unreferenced block entries", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PSARC block payload ranges outside the archive",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-block-range.psarc" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("stored data range outside the archive", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PS4 PKG entry tables outside the file",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-table.pkg" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("entry table extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PS4 PKG file-table payload ranges outside the package",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-entry-range.pkg" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("file-table entry 0", StringComparison.OrdinalIgnoreCase) &&
+                n.Contains("payload range outside", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects PS4 PKG payloads outside the declared body but inside the file",
+        consoleReport.Assets.Any(a => a.Asset == "outside-body.pkg" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("outside the declared package body range", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects ELF class, byte order and bounded headers",
+        consoleReport.Assets.Any(a => a.Asset == "game.elf" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("ELF64 little-endian", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF program-header tables extending beyond the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-program-table.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("program-header table extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer supports ELF32 big-endian header layouts",
+        consoleReport.Assets.Any(a => a.Asset == "game32-big-endian.elf" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("ELF32 big-endian", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer detects ELF content in generic BIN files by magic",
+        consoleReport.Assets.Any(a => a.Asset == "raw-elf.bin" &&
+            a.AssetType == "ELF executable/object" &&
+            a.StructuralStatus == "Header inspected"));
+    Check("Compatibility analyzer inspects ELF PT_LOAD program headers",
+        consoleReport.Assets.Any(a => a.Asset == "elf-with-segment.elf" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("1 PT_LOAD", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer accepts an ELF entry point inside an executable PT_LOAD segment",
+        consoleReport.Assets.Any(a => a.Asset == "valid-entrypoint.elf" &&
+            a.StructuralStatus == "Header inspected"));
+    Check("Compatibility analyzer rejects an ELF entry point outside executable PT_LOAD memory",
+        consoleReport.Assets.Any(a => a.Asset == "invalid-entrypoint.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("entry point is not contained in an executable PT_LOAD", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF section-name indices outside the section table",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-index.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("section-name string-table index is outside", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer requires ELF section-name indices to reference SHT_STRTAB",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-type.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("does not reference an SHT_STRTAB section", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF file-backed section payloads extending beyond the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-payload-range.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("section header 0 file-backed range extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects non-power-of-two ELF section alignment",
+        consoleReport.Assets.Any(a => a.Asset == "bad-section-alignment.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("non-power-of-two sh_addralign", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF program segments extending beyond the file",
+        consoleReport.Assets.Any(a => a.Asset == "bad-segment-range.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("file-backed segment extends beyond the file", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects ELF PT_LOAD virtual memory ranges beyond the address space",
+        consoleReport.Assets.Any(a => a.Asset == "bad-virtual-range.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("virtual memory range exceeds the ELF address space", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects non-power-of-two ELF segment alignment",
+        consoleReport.Assets.Any(a => a.Asset == "bad-segment-alignment.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("invalid p_align", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects incongruent ELF segment file and virtual addresses",
+        consoleReport.Assets.Any(a => a.Asset == "incongruent-segment-alignment.elf" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("incongruent file and virtual addresses", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer statically inspects shader source while ignoring comments",
+        consoleReport.Assets.Any(a => a.Asset == "legacy.hlsl" &&
+            a.StructuralStatus == "Source inspected" &&
+            !a.Notes.Any(n => n.Contains("Potentially unsupported", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer flags modern shader profiles and compute features",
+        consoleReport.Assets.Any(a => a.Asset == "compute.hlsl" &&
+            a.StructuralStatus == "Needs preparation" &&
+            a.Notes.Any(n => n.Contains("pragma target 5.0 exceeds shader model 3", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("Texture2D", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("SamplerState", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("RWTexture", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects unbalanced shader source delimiters",
+        consoleReport.Assets.Any(a => a.Asset == "broken-shader.hlsl" &&
+            a.StructuralStatus == "Invalid or unreadable"));
+    Check("Compatibility analyzer structurally inspects PS4 SELF segment tables without claiming decryption",
+        consoleReport.Assets.Any(a => a.Asset == "eboot.self" &&
+            a.StructuralStatus == "Header inspected" &&
+            a.Notes.Any(n => n.Contains("Segments: 1", StringComparison.OrdinalIgnoreCase)) &&
+            a.Notes.Any(n => n.Contains("Embedded ELF64", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Assets.Any(a => a.Asset == "invalid-segment.sprx" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("stored payload range", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects overlapping PS4 SELF segment payloads",
+        consoleReport.Assets.Any(a => a.Asset == "overlapping-segments.self" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("overlapping stored payload ranges", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer detects SELF content in an eboot.bin file by magic",
+        consoleReport.Assets.Any(a => a.Asset == "eboot.bin" &&
+            a.AssetType == "PS4 SELF/SPRX executable container" &&
+            a.StructuralStatus == "Header inspected"));
+
+    string topologyInvalidFaceObj = Path.Combine(project, "Models", "topology-invalid-faces.obj");
+    File.WriteAllText(topologyInvalidFaceObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\nf 1 2\nf 1 2 3\n");
+    MeshTopologyResult topologyInvalidFaces = new MeshTopologyAnalyzer().Analyze(topologyInvalidFaceObj);
+    Check("Topology analysis counts malformed and out-of-range face references",
+        topologyInvalidFaces.InvalidFaceCount == 2 &&
+        topologyInvalidFaces.Issues.Any(issue => issue.Name == "Invalid face references" && issue.Count == 2));
+    string topologyRejectedPolygonObj = Path.Combine(project, "Models", "topology-rejected-polygon-isolated.obj");
+    File.WriteAllText(topologyRejectedPolygonObj,
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 1\nf 1 2 3 4\n");
+    MeshTopologyResult rejectedPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyRejectedPolygonObj);
+    Check("Topology does not count vertices from rejected polygons as referenced geometry",
+        rejectedPolygonTopology.InvalidPolygonCount == 1 &&
+        rejectedPolygonTopology.TriangleCount == 0 &&
+        rejectedPolygonTopology.IsolatedVertexCount == 4);
+
 
     var inspector = new ObjModelInspector();
     ObjInspectionReport geometry = inspector.Inspect(obj);
@@ -49,12 +921,62 @@ try
     Check("UV and normal references", geometry.MissingUvReferenceCount == 0 && geometry.MissingNormalReferenceCount == 0);
     Check("Object/group/material declarations", geometry.ObjectDeclarationCount == 1 && geometry.GroupDeclarationCount == 1 && geometry.MaterialAssignmentCount == 1);
 
-    string qualityObj = Path.Combine(project, "Models", "quality.obj");
+    string degeneratePreviewObj = Path.Combine(project, "Models", "degenerate-preview.obj");
+    File.WriteAllText(degeneratePreviewObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 1 2\n");
+    ObjMeshData degeneratePreview = new ObjMeshLoader().Load(degeneratePreviewObj);
+    Check("OBJ preview reports skipped zero-area triangles without discarding valid geometry",
+        degeneratePreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
+        degeneratePreview.Warnings.Any(warning => warning.Contains("Skipped 1 zero-area triangle", StringComparison.OrdinalIgnoreCase)));
+
+    string vertexColorObj = Path.Combine(project, "Models", "vertex-colors.obj");
+    File.WriteAllText(vertexColorObj,
+        "v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\nf 1 2 3\n");
+    ObjMeshData vertexColorPreview = new ObjMeshLoader().Load(vertexColorObj);
+    Check("OBJ preview warns when vertex RGB extensions would otherwise be silently discarded",
+        vertexColorPreview.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
+        vertexColorPreview.Warnings.Any(warning => warning.Contains("vertex/vertices", StringComparison.OrdinalIgnoreCase) &&
+            warning.Contains("not yet preserved", StringComparison.OrdinalIgnoreCase)));
+
+    string oversizedPreviewObj = Path.Combine(project, "Models", "oversized-preview.obj");
+    File.WriteAllText(oversizedPreviewObj,
+        "v 0 0 0\n" + new string('x', 1_000_001) + "\nf 1 1 1\n");
+    bool oversizedPreviewRejected = false;
+    try { new ObjMeshLoader().Load(oversizedPreviewObj); }
+    catch (InvalidDataException ex)
+    {
+        oversizedPreviewRejected =
+            ex.Message.Contains("preview limit", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("OBJ preview rejects oversized lines before tokenization",
+        oversizedPreviewRejected);
+
+    string collinearConcaveQualityObj = Path.Combine(project, "Models", "quality-concave-collinear.obj");
+File.WriteAllText(collinearConcaveQualityObj,
+    "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 1 2 3 4 5 6\n");
+MeshQualityResult collinearConcaveQuality = new MeshQualityAnalyzer().Analyze(collinearConcaveQualityObj);
+Check("Mesh quality uses ear clipping for concave polygons with collinear corners",
+    collinearConcaveQuality.ValidFaceCount == 1 &&
+    collinearConcaveQuality.TriangleCount == 3 &&
+    collinearConcaveQuality.DegenerateTriangleCount == 0 &&
+    collinearConcaveQuality.InvalidFaceCount == 0);
+
+string qualityObj = Path.Combine(project, "Models", "quality.obj");
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
     MeshQualityResult quality = new MeshQualityAnalyzer().Analyze(qualityObj);
     Check("Mesh quality detects duplicate positions", quality.DuplicatePositionCount == 1 && quality.UniquePositionCount == 3);
     Check("Mesh quality detects degenerate triangles", quality.DegenerateTriangleCount == 1 && quality.TriangleCount == 2);
+
+    string largeCoordinateQualityObj = Path.Combine(project, "Models", "quality-large-coordinates.obj");
+    File.WriteAllText(largeCoordinateQualityObj,
+        "v 0 0 0\nv 100000000000000000000 0 0\nv 0 100000000000000000000 0\nf 1 2 3\n");
+    MeshQualityResult largeCoordinateQuality = new MeshQualityAnalyzer().Analyze(largeCoordinateQualityObj);
+    Check("Mesh quality uses double-precision area math for large finite coordinates",
+        largeCoordinateQuality.ValidFaceCount == 1 &&
+        largeCoordinateQuality.TriangleCount == 1 &&
+        largeCoordinateQuality.DegenerateTriangleCount == 0 &&
+        largeCoordinateQuality.InvalidFaceCount == 0);
 
 // Additional mesh quality tolerance and winding regression tests.
 string toleranceObj = Path.Combine(project, "Models", "quality-tolerance.obj");
@@ -110,6 +1032,19 @@ MeshQualityResult largerQuality = new MeshQualityAnalyzer().Analyze(largerQualit
 Check("Mesh quality processes a larger 10,000-vertex OBJ fixture",
     largerQuality.VertexCount == 10000 && largerQuality.TriangleCount == 1 && largerQuality.InvalidFaceCount == 0);
 
+string oversizedQualityLineObj = Path.Combine(project, "Models", "quality-oversized-line.obj");
+File.WriteAllText(oversizedQualityLineObj,
+    "v 0 0 0\n" + new string('x', 1_000_001) + "\nv 1 0 0\n");
+bool oversizedQualityLineRejected = false;
+try { new MeshQualityAnalyzer().Analyze(oversizedQualityLineObj); }
+catch (InvalidDataException ex)
+{
+    oversizedQualityLineRejected =
+        ex.Message.Contains("line longer than", StringComparison.OrdinalIgnoreCase);
+}
+Check("Mesh quality rejects oversized OBJ lines with a clear diagnostic",
+    oversizedQualityLineRejected);
+
 ScanReport windingScan = await new DirectoryAnalyzer().AnalyzeAsync(project);
 CompatibilityReport windingReport = new CompatibilityAnalyzer().Analyze(windingScan, CompatibilityProfile.BuiltIns[0]);
 Check("Compatibility report exposes per-asset winding findings",
@@ -132,6 +1067,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MeshTopologyResult boundaryTopology = new MeshTopologyAnalyzer().Analyze(topologyBoundaryObj);
     Check("Topology detects boundary edges", boundaryTopology.BoundaryEdgeCount == 4);
     Check("Topology recognizes shared manifold edge", boundaryTopology.NonManifoldEdgeCount == 0);
+    Check("Topology accepts consistently wound adjacent faces",
+        !boundaryTopology.Issues.Any(i => i.Name == "Inconsistent face winding"));
+
+    string topologyWindingObj = Path.Combine(project, "Models", "topology-inconsistent-winding.obj");
+    File.WriteAllText(topologyWindingObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nf 1 2 3\nf 1 4 3\n");
+    MeshTopologyResult windingTopology = new MeshTopologyAnalyzer().Analyze(topologyWindingObj);
+    Check("Topology detects same-direction traversal on a shared manifold edge",
+        windingTopology.Issues.Any(i =>
+            i.Name == "Inconsistent face winding" && i.Count == 1 && i.Severity == "Warning"));
 
     string topologyNonManifoldObj = Path.Combine(project, "Models", "topology-nonmanifold.obj");
     File.WriteAllText(topologyNonManifoldObj,
@@ -188,6 +1133,143 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Topology triangulates a four-sided polygon into two triangles",
         positivePolygonTopology.TriangleCount == 2 &&
         positivePolygonTopology.BoundaryEdgeCount == 4);
+
+    string topologyConcavePolygonObj = Path.Combine(project, "Models", "topology-concave-polygon.obj");
+    File.WriteAllText(topologyConcavePolygonObj,
+        "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 1 2 3 4 5\n");
+    MeshTopologyResult concavePolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyConcavePolygonObj);
+    Check("Topology ear-clips concave polygons without degenerate fan triangles",
+        concavePolygonTopology.TriangleCount == 3 &&
+        concavePolygonTopology.BoundaryEdgeCount == 5 &&
+        concavePolygonTopology.DegenerateTriangleCount == 0 &&
+        concavePolygonTopology.InvalidPolygonCount == 0);
+
+    string topologyOffsetIndicesObj = Path.Combine(project, "Models", "topology-offset-face-indices.obj");
+    File.WriteAllText(topologyOffsetIndicesObj,
+        "v -10 -10 0\nv -9 -10 0\nv -9 -9 0\nv -10 -9 0\nv -11 -9 0\n" +
+        "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\n" +
+        "f 6 7 8 9 10\n");
+    MeshTopologyResult offsetIndicesTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyOffsetIndicesObj);
+    Check("Topology maps ear-clipped face corners to non-sequential OBJ vertex indices",
+        offsetIndicesTopology.VertexCount == 10 &&
+        offsetIndicesTopology.TriangleCount == 3 &&
+        offsetIndicesTopology.BoundaryEdgeCount == 5 &&
+        offsetIndicesTopology.IsolatedVertexCount == 5 &&
+        offsetIndicesTopology.InvalidPolygonCount == 0);
+
+    string topologyClockwiseConcaveObj = Path.Combine(project, "Models", "topology-clockwise-concave-polygon.obj");
+    File.WriteAllText(topologyClockwiseConcaveObj,
+        "v 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nf 5 4 3 2 1\n");
+    MeshTopologyResult clockwiseConcaveTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyClockwiseConcaveObj);
+    Check("Topology ear-clips clockwise concave polygons without changing their winding",
+        clockwiseConcaveTopology.TriangleCount == 3 &&
+        clockwiseConcaveTopology.BoundaryEdgeCount == 5 &&
+        clockwiseConcaveTopology.DegenerateTriangleCount == 0 &&
+        clockwiseConcaveTopology.InvalidPolygonCount == 0);
+
+    string topologyTranslatedPolygonObj = Path.Combine(project, "Models", "topology-translated-polygon.obj");
+    File.WriteAllText(topologyTranslatedPolygonObj,
+        "v 1000000000000 1000000000000 1000000000000\n" +
+        "v 1000000000002 1000000000000 1000000000000\n" +
+        "v 1000000000002 1000000000002 1000000000000\n" +
+        "v 1000000000001 1000000000001 1000000000000\n" +
+        "v 1000000000000 1000000000002 1000000000000\n" +
+        "f 1 2 3 4 5\n");
+    MeshTopologyResult translatedPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyTranslatedPolygonObj);
+    Check("Topology triangulates concave polygons at large translated world coordinates",
+        translatedPolygonTopology.TriangleCount == 3 &&
+        translatedPolygonTopology.InvalidPolygonCount == 0 &&
+        translatedPolygonTopology.DegenerateTriangleCount == 0);
+
+    string topologyTinyPolygonObj = Path.Combine(project, "Models", "topology-tiny-scale.obj");
+    File.WriteAllText(topologyTinyPolygonObj,
+        "v 0 0 0\nv 0.000000000001 0 0\nv 0 0.000000000001 0\nf 1 2 3\n");
+    MeshTopologyResult tinyPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyTinyPolygonObj);
+    Check("Topology preserves valid triangles at very small model scales",
+        tinyPolygonTopology.TriangleCount == 1 &&
+        tinyPolygonTopology.ZeroLengthEdgeCount == 0 &&
+        tinyPolygonTopology.DegenerateTriangleCount == 0);
+
+    string topologyInvalidAttributeObj = Path.Combine(project, "Models", "topology-invalid-attribute-index.obj");
+    File.WriteAllText(topologyInvalidAttributeObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
+        "vt 0 0\n" +
+        "vn 0 0 1\n" +
+        "f 1/1/1 2/2/1 3/1/1\n" +
+        "f 1/1/2 2/2/1 3/1/1\n");
+    MeshTopologyResult invalidAttributeTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyInvalidAttributeObj);
+    Check("Topology rejects face corners with out-of-range OBJ texture-coordinate indices",
+        invalidAttributeTopology.TriangleCount == 0 &&
+        invalidAttributeTopology.InvalidFaceCount == 2);
+
+    string topologyNegativeAttributeObj = Path.Combine(project, "Models", "topology-negative-attribute-index.obj");
+    File.WriteAllText(topologyNegativeAttributeObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\n" +
+        "vt 0 0\nvt 1 0\nvt 0 1\n" +
+        "vn 0 0 1\n" +
+        "f -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
+    MeshTopologyResult negativeAttributeTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyNegativeAttributeObj);
+    Check("Topology resolves negative OBJ vertex, texture-coordinate and normal indices",
+        negativeAttributeTopology.TriangleCount == 1 &&
+        negativeAttributeTopology.InvalidFaceCount == 0);
+
+    string topologyCollinearPolygonObj = Path.Combine(project, "Models", "topology-collinear-polygon.obj");
+    File.WriteAllText(topologyCollinearPolygonObj,
+        "v 0 0 0\nv 1 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1 2 3 4 5\n");
+    MeshTopologyResult collinearPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyCollinearPolygonObj);
+    Check("Topology triangulates polygons with intermediate collinear corners without degenerate triangles",
+        collinearPolygonTopology.TriangleCount == 2 &&
+        collinearPolygonTopology.DegenerateTriangleCount == 0 &&
+        collinearPolygonTopology.InvalidPolygonCount == 0 &&
+        collinearPolygonTopology.IsolatedVertexCount == 0);
+
+    MeshTopologyResult nonPlanarPolygonTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyNonPlanarPolygonObj);
+    ObjPreparationResult nonPlanarPreparation = await new ObjPreparationService().PrepareAsync(
+        topologyNonPlanarPolygonObj, project, Path.Combine(temp, "PreparedNonPlanar"));
+    Check("OBJ preparation skips non-planar polygons instead of emitting unsafe fan triangles",
+        nonPlanarPreparation.TrianglesWritten == 0 &&
+        nonPlanarPreparation.InvalidFaces == 1 &&
+        !nonPlanarPreparation.Warnings.Any(w => w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)));
+    Check("Topology excludes non-planar polygons from misleading fan diagnostics",
+        nonPlanarPolygonTopology.TriangleCount == 0 &&
+        nonPlanarPolygonTopology.InvalidPolygonCount == 1 &&
+        nonPlanarPolygonTopology.Issues.Any(i => i.Name == "Untriangulable polygons" && i.Severity == "Error"));
+
+    string topologyMalformedVertexObj = Path.Combine(project, "Models", "topology-malformed-vertex.obj");
+    File.WriteAllText(topologyMalformedVertexObj,
+        "v 0 0 0\nv invalid 1 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 3 4\n");
+    MeshTopologyResult malformedVertexTopology =
+        new MeshTopologyAnalyzer().Analyze(topologyMalformedVertexObj);
+    Check("Topology preserves OBJ index slots after malformed vertex declarations",
+        malformedVertexTopology.VertexCount == 4 &&
+        malformedVertexTopology.TriangleCount == 1 &&
+        malformedVertexTopology.Issues.Any(i =>
+            i.Name == "Invalid vertex declarations" && i.Count == 1 && i.Severity == "Error"));
+    Check("Topology excludes faces that reference malformed vertex slots",
+        malformedVertexTopology.IsolatedVertexCount == 0 &&
+        malformedVertexTopology.BoundaryEdgeCount == 3);
+    string uv1dObj = Path.Combine(project, "Models", "uv-one-dimensional.obj");
+    File.WriteAllText(uv1dObj,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0.5\nf 1/1 2/1 3/1\nf 1/1/ 2/1/ 3/1/\n");
+    string uv1dOutput = Path.Combine(temp, "UvOneDimensionalPrepared");
+    ObjPreparationResult uv1dResult = await new ObjPreparationService()
+        .PrepareAsync(uv1dObj, project, uv1dOutput);
+    ObjInspectionReport uv1dInspection = new ObjModelInspector().Inspect(uv1dObj);
+    Check("OBJ preparation and inspection accept one-dimensional UVs and reject empty normal indices",
+        uv1dResult.Success && uv1dResult.TrianglesWritten == 1 &&
+        uv1dResult.InvalidFaces == 1 &&
+        uv1dInspection.TriangleCount == 1 &&
+        uv1dInspection.InvalidFaceCount == 1);
+
     string invalidObj = Path.Combine(project, "Models", "invalid.obj");
     File.WriteAllText(invalidObj, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 99\n");
     ObjInspectionReport invalid = inspector.Inspect(invalidObj);
@@ -272,7 +1354,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("HTML report generation", File.Exists(html) && File.ReadAllText(html).Contains("Checks not performed"));
 
     string converted = Path.Combine(temp, "Converted");
-    var converter = new TextureConversionService();
+    var invalidMipConversion = await converter.ConvertBatchAsync([invalidMipCountPath],
+        Path.Combine(temp, "InvalidMipCount"), project, "PNG");
+    var conflictingMipConversion = await converter.ConvertBatchAsync([conflictingMipCountPath],
+        Path.Combine(temp, "ConflictingMipCount"), project, "PNG");
+    Check("Texture conversion rejects impossible DDS mip-chain lengths",
+        invalidMipConversion.Count == 1 && !invalidMipConversion[0].Success &&
+        invalidMipConversion[0].Message.Contains("possible mip chain", StringComparison.OrdinalIgnoreCase));
+    Check("Texture conversion rejects DDS mip-count/header-flag conflicts",
+        conflictingMipConversion.Count == 1 && !conflictingMipConversion[0].Success &&
+        conflictingMipConversion[0].Message.Contains("conflicts with its header flags", StringComparison.OrdinalIgnoreCase));
+
     bool textureSafetyBlocked = false;
     try { await converter.ConvertBatchAsync([ppm], project, project, "PNG"); } catch (InvalidOperationException) { textureSafetyBlocked = true; }
     Check("Texture conversion blocks using source root as output", textureSafetyBlocked && File.Exists(ppm));
@@ -283,11 +1375,352 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Check($"Texture conversion {format}", results.Count == 1 && results[0].Success && File.Exists(results[0].Output) && results[0].Width == 1 && results[0].Height == 1);
     }
 
+    string pngSource = Path.Combine(converted, "PNG", "tiny.png");
+    string pngRoundTripOutput = Path.Combine(temp, "RasterRoundTrip");
+    var pngRoundTrip = await converter.ConvertBatchAsync([pngSource], pngRoundTripOutput, converted, "TIFF");
+    Check("Texture conversion accepts and decodes PNG source textures", pngRoundTrip.Count == 1 && pngRoundTrip[0].Success && pngRoundTrip[0].Width == 1 && pngRoundTrip[0].Height == 1 && File.Exists(pngRoundTrip[0].Output));
+
+
+    string alphaPng = Path.Combine(project, "Textures", "alpha.png");
+    BitmapSource alphaBitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0, 0, 255, 0 }, 4);
+    var alphaEncoder = new PngBitmapEncoder();
+    alphaEncoder.Frames.Add(BitmapFrame.Create(alphaBitmap));
+    using (var alphaStream = File.Create(alphaPng)) alphaEncoder.Save(alphaStream);
+    var alphaResult = await converter.ConvertBatchAsync([alphaPng], Path.Combine(temp, "AlphaPreserved"), project, "PNG");
+    byte[] alphaPixels = new byte[4];
+    using (var alphaStream = File.OpenRead(alphaResult[0].Output))
+    {
+        BitmapDecoder alphaDecoder = BitmapDecoder.Create(alphaStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var alphaFrame = new FormatConvertedBitmap(alphaDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        alphaFrame.CopyPixels(alphaPixels, 4, 0);
+    }
+    Check("Texture conversion preserves transparent PNG alpha", alphaResult.Count == 1 && alphaResult[0].Success && alphaPixels[3] == 0);
+
+    string tgaSource = Path.Combine(project, "Textures", "alpha-origin.tga");
+    byte[] tgaBytes = new byte[26];
+    tgaBytes[2] = 2;
+    tgaBytes[12] = 2;
+    tgaBytes[14] = 1;
+    tgaBytes[16] = 32;
+    tgaBytes[17] = 0x28;
+    tgaBytes[18] = 0; tgaBytes[19] = 0; tgaBytes[20] = 255; tgaBytes[21] = 0;
+    tgaBytes[22] = 0; tgaBytes[23] = 255; tgaBytes[24] = 0; tgaBytes[25] = 255;
+    File.WriteAllBytes(tgaSource, tgaBytes);
+    var tgaResult = await converter.ConvertBatchAsync([tgaSource],
+        Path.Combine(temp, "TgaDecoded"), project, "PNG");
+    byte[] tgaPixels = new byte[8];
+    using (var tgaStream = File.OpenRead(tgaResult[0].Output))
+    {
+        BitmapDecoder tgaDecoder = BitmapDecoder.Create(tgaStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var tgaFrame = new FormatConvertedBitmap(tgaDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        tgaFrame.CopyPixels(tgaPixels, 8, 0);
+    }
+    Check("Texture conversion decodes uncompressed TGA and preserves 32-bit alpha",
+        tgaResult.Count == 1 && tgaResult[0].Success && tgaResult[0].Width == 2 &&
+        tgaPixels[2] == 255 && tgaPixels[3] == 0 && tgaPixels[1 + 4] == 255 && tgaPixels[7] == 255);
+
+    string grayTga = Path.Combine(project, "Textures", "gray.tga");
+    byte[] grayTgaBytes = new byte[19];
+    grayTgaBytes[2] = 3; grayTgaBytes[12] = 1; grayTgaBytes[14] = 1;
+    grayTgaBytes[16] = 8; grayTgaBytes[17] = 0x20; grayTgaBytes[18] = 128;
+    File.WriteAllBytes(grayTga, grayTgaBytes);
+    var grayTgaResult = await converter.ConvertBatchAsync([grayTga],
+        Path.Combine(temp, "GrayTgaDecoded"), project, "PNG");
+    byte[] grayPixels = new byte[4];
+    using (var grayStream = File.OpenRead(grayTgaResult[0].Output))
+    {
+        BitmapDecoder grayDecoder = BitmapDecoder.Create(grayStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var grayFrame = new FormatConvertedBitmap(grayDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        grayFrame.CopyPixels(grayPixels, 4, 0);
+    }
+    Check("Texture conversion decodes 8-bit grayscale TGA",
+        grayTgaResult[0].Success && grayPixels[0] == 128 && grayPixels[1] == 128 &&
+        grayPixels[2] == 128 && grayPixels[3] == 255);
+
+    string sixteenBitTga = Path.Combine(project, "Textures", "sixteen-bit-1555.tga");
+    byte[] sixteenBitTgaBytes = new byte[20];
+    sixteenBitTgaBytes[2] = 2;
+    sixteenBitTgaBytes[12] = 1;
+    sixteenBitTgaBytes[14] = 1;
+    sixteenBitTgaBytes[16] = 16;
+    sixteenBitTgaBytes[17] = 0x21; // top origin and one alpha bit
+    sixteenBitTgaBytes[18] = 0x00;
+    sixteenBitTgaBytes[19] = 0xFC; // opaque full red in 1:5:5:5
+    File.WriteAllBytes(sixteenBitTga, sixteenBitTgaBytes);
+    var sixteenBitResult = await converter.ConvertBatchAsync([sixteenBitTga],
+        Path.Combine(temp, "SixteenBitTga"), project, "PNG");
+    byte[] sixteenBitPixels = new byte[4];
+    if (sixteenBitResult[0].Success)
+    {
+        using var sixteenBitStream = File.OpenRead(sixteenBitResult[0].Output);
+        BitmapDecoder sixteenBitDecoder = BitmapDecoder.Create(sixteenBitStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var sixteenBitFrame = new FormatConvertedBitmap(sixteenBitDecoder.Frames[0],
+            PixelFormats.Bgra32, null, 0);
+        sixteenBitFrame.CopyPixels(sixteenBitPixels, 4, 0);
+    }
+    Check("Texture conversion decodes 16-bit 5:5:5:1 TGA true-color pixels",
+        sixteenBitResult[0].Success && sixteenBitPixels[0] == 0 &&
+        sixteenBitPixels[1] == 0 && sixteenBitPixels[2] == 255 &&
+        sixteenBitPixels[3] == 255);
+
+    string rleTga = Path.Combine(project, "Textures", "rle.tga");
+    byte[] rleTgaBytes = new byte[22];
+    rleTgaBytes[2] = 10; rleTgaBytes[12] = 2; rleTgaBytes[14] = 1;
+    rleTgaBytes[16] = 24; rleTgaBytes[17] = 0x20;
+    rleTgaBytes[18] = 0x81; // one run packet containing two pixels
+    rleTgaBytes[19] = 0; rleTgaBytes[20] = 0; rleTgaBytes[21] = 255;
+    File.WriteAllBytes(rleTga, rleTgaBytes);
+    var rleTgaResult = await converter.ConvertBatchAsync([rleTga],
+        Path.Combine(temp, "RleTgaDecoded"), project, "PNG");
+    byte[] rleTgaPixels = new byte[8];
+    if (rleTgaResult[0].Success)
+    {
+        using var rleTgaStream = File.OpenRead(rleTgaResult[0].Output);
+        BitmapDecoder rleTgaDecoder = BitmapDecoder.Create(rleTgaStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var rleTgaFrame = new FormatConvertedBitmap(rleTgaDecoder.Frames[0],
+            PixelFormats.Bgra32, null, 0);
+        rleTgaFrame.CopyPixels(rleTgaPixels, 8, 0);
+    }
+    Check("Texture conversion decodes TGA RLE run packets across image pixels",
+        rleTgaResult[0].Success &&
+        rleTgaPixels[2] == 255 && rleTgaPixels[3] == 255 &&
+        rleTgaPixels[6] == 255 && rleTgaPixels[7] == 255);
+
+    string rleGrayTga = Path.Combine(project, "Textures", "rle-gray.tga");
+    byte[] rleGrayBytes = new byte[21];
+    rleGrayBytes[2] = 11; rleGrayBytes[12] = 2; rleGrayBytes[14] = 1;
+    rleGrayBytes[16] = 8; rleGrayBytes[17] = 0x20;
+    rleGrayBytes[18] = 1; rleGrayBytes[19] = 32; rleGrayBytes[20] = 192; // raw packet, two grayscale pixels
+    File.WriteAllBytes(rleGrayTga, rleGrayBytes);
+    var rleGrayResult = await converter.ConvertBatchAsync([rleGrayTga],
+        Path.Combine(temp, "RleGrayTgaDecoded"), project, "PNG");
+    byte[] rleGrayPixels = new byte[8];
+    if (rleGrayResult[0].Success)
+    {
+        using var rleGrayStream = File.OpenRead(rleGrayResult[0].Output);
+        BitmapDecoder rleGrayDecoder = BitmapDecoder.Create(rleGrayStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var rleGrayFrame = new FormatConvertedBitmap(rleGrayDecoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        rleGrayFrame.CopyPixels(rleGrayPixels, 8, 0);
+    }
+    Check("Texture conversion decodes TGA grayscale RLE raw packets",
+        rleGrayResult[0].Success &&
+        rleGrayPixels[0] == 32 && rleGrayPixels[1] == 32 && rleGrayPixels[2] == 32 &&
+        rleGrayPixels[4] == 192 && rleGrayPixels[5] == 192 && rleGrayPixels[6] == 192);
+
+    string truncatedRleTga = Path.Combine(project, "Textures", "truncated-rle.tga");
+    byte[] truncatedRleBytes = new byte[21];
+    truncatedRleBytes[2] = 10; truncatedRleBytes[12] = 2; truncatedRleBytes[14] = 1;
+    truncatedRleBytes[16] = 24; truncatedRleBytes[17] = 0x20;
+    truncatedRleBytes[18] = 0x81; truncatedRleBytes[19] = 0; truncatedRleBytes[20] = 0;
+    File.WriteAllBytes(truncatedRleTga, truncatedRleBytes);
+    var truncatedRleResult = await converter.ConvertBatchAsync([truncatedRleTga],
+        Path.Combine(temp, "TruncatedRleTga"), project, "PNG");
+    Check("Texture conversion rejects truncated TGA RLE packet payloads",
+        !truncatedRleResult[0].Success &&
+        truncatedRleResult[0].Message.Contains("RLE run-packet pixel is truncated", StringComparison.OrdinalIgnoreCase));
+
+    string invalidDescriptorTga = Path.Combine(project, "Textures", "invalid-descriptor.tga");
+    byte[] invalidDescriptorBytes = new byte[22];
+    invalidDescriptorBytes[2] = 2; invalidDescriptorBytes[12] = 1; invalidDescriptorBytes[14] = 1;
+    invalidDescriptorBytes[16] = 24; invalidDescriptorBytes[17] = 0x28;
+    File.WriteAllBytes(invalidDescriptorTga, invalidDescriptorBytes);
+    var invalidDescriptorResult = await converter.ConvertBatchAsync([invalidDescriptorTga],
+        Path.Combine(temp, "InvalidTgaDescriptor"), project, "PNG");
+    Check("Texture conversion rejects inconsistent TGA alpha descriptor metadata",
+        !invalidDescriptorResult[0].Success &&
+        invalidDescriptorResult[0].Message.Contains("alpha-bit metadata", StringComparison.OrdinalIgnoreCase));
+
+    string bottomRightTga = Path.Combine(project, "Textures", "bottom-right-24bit.tga");
+    byte[] bottomRightTgaBytes = new byte[30];
+    bottomRightTgaBytes[2] = 2; bottomRightTgaBytes[12] = 2; bottomRightTgaBytes[14] = 2;
+    bottomRightTgaBytes[16] = 24; bottomRightTgaBytes[17] = 0x10;
+    // TGA bottom-right origin: bottom-right white, bottom-left blue, top-right green, top-left red.
+    byte[] bottomRightPixels = [255,255,255, 255,0,0, 0,255,0, 0,0,255];
+    Array.Copy(bottomRightPixels, 0, bottomRightTgaBytes, 18, bottomRightPixels.Length);
+    File.WriteAllBytes(bottomRightTga, bottomRightTgaBytes);
+    var bottomRightResult = await converter.ConvertBatchAsync([bottomRightTga],
+        Path.Combine(temp, "BottomRightTga"), project, "PNG");
+    byte[] bottomRightDecoded = new byte[16];
+    using (var bottomRightStream = File.OpenRead(bottomRightResult[0].Output))
+    {
+        BitmapDecoder bottomRightDecoder = BitmapDecoder.Create(bottomRightStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var bottomRightFrame = new FormatConvertedBitmap(bottomRightDecoder.Frames[0],
+            PixelFormats.Bgra32, null, 0);
+        bottomRightFrame.CopyPixels(bottomRightDecoded, 8, 0);
+    }
+    Check("Texture conversion handles 24-bit TGA bottom-right origin",
+        bottomRightResult[0].Success &&
+        bottomRightDecoded[2] == 255 && bottomRightDecoded[3] == 255 &&
+        bottomRightDecoded[5] == 255 && bottomRightDecoded[7] == 255 &&
+        bottomRightDecoded[8] == 255 && bottomRightDecoded[11] == 255 &&
+        bottomRightDecoded[12] == 255 && bottomRightDecoded[13] == 255 &&
+        bottomRightDecoded[14] == 255 && bottomRightDecoded[15] == 255);
+
+    string grayscaleAlphaTga = Path.Combine(project, "Textures", "grayscale-alpha.tga");
+    byte[] grayscaleAlphaBytes = new byte[22];
+    grayscaleAlphaBytes[2] = 3;
+    grayscaleAlphaBytes[12] = 2;
+    grayscaleAlphaBytes[14] = 1;
+    grayscaleAlphaBytes[16] = 16;
+    grayscaleAlphaBytes[17] = 8;
+    grayscaleAlphaBytes[18] = 80; grayscaleAlphaBytes[19] = 128;
+    grayscaleAlphaBytes[20] = 200; grayscaleAlphaBytes[21] = 0;
+    File.WriteAllBytes(grayscaleAlphaTga, grayscaleAlphaBytes);
+    var grayscaleAlphaResult = await converter.ConvertBatchAsync([grayscaleAlphaTga],
+        Path.Combine(temp, "GrayscaleAlphaTga"), project, "PNG");
+    byte[] grayscaleAlphaPixels = new byte[8];
+    using (var grayscaleAlphaStream = File.OpenRead(grayscaleAlphaResult[0].Output))
+    {
+        BitmapDecoder decoder = BitmapDecoder.Create(grayscaleAlphaStream,
+            BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        var frame = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+        frame.CopyPixels(grayscaleAlphaPixels, 8, 0);
+    }
+    Check("Texture conversion preserves 16-bit grayscale TGA alpha",
+        grayscaleAlphaResult[0].Success &&
+        grayscaleAlphaPixels[0] == 80 && grayscaleAlphaPixels[1] == 80 &&
+        grayscaleAlphaPixels[2] == 80 && grayscaleAlphaPixels[3] == 128 &&
+        grayscaleAlphaPixels[4] == 200 && grayscaleAlphaPixels[5] == 200 &&
+        grayscaleAlphaPixels[6] == 200 && grayscaleAlphaPixels[7] == 0);
+
+    ScanReport tgaScan = await scanner.AnalyzeAsync(project);
+    CompatibilityReport tgaReport = new CompatibilityAnalyzer().Analyze(tgaScan, CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analyzer explicitly flags multi-frame TIFF instead of selecting frame zero",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/multi-frame.tif" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("Multi-frame raster images", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer inspects supported TGA dimensions and payload bounds",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/alpha-origin.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1));
+    Check("Compatibility analyzer recognizes 16-bit true-color TGA metadata",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/sixteen-bit-1555.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.BitsPerPixel == 16));
+    Check("Compatibility analyzer recognizes 16-bit grayscale-alpha TGA metadata",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/grayscale-alpha.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.BitsPerPixel == 16));
+    Check("Compatibility analyzer inspects RLE TGA packet bounds",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/rle.tga" &&
+            a.StructuralStatus == "Dimensions inspected" && a.Width == 2 && a.Height == 1) &&
+        tgaReport.Assets.Any(a => a.Asset == "Textures/truncated-rle.tga" &&
+            a.StructuralStatus == "Invalid or unsupported"));
+    Check("Compatibility analyzer flags unsupported or malformed TGA variants",
+        tgaReport.Assets.Any(a => a.Asset == "Textures/truncated-rle.tga" &&
+            a.StructuralStatus == "Invalid or unsupported") &&
+        tgaReport.Assets.Any(a => a.Asset == "Textures/invalid-descriptor.tga" &&
+            a.StructuralStatus == "Invalid or unsupported"));
+
+    var multiFrameTiffConversion = await converter.ConvertBatchAsync([multiFrameTiffPath],
+        Path.Combine(temp, "MultiFrameTiff"), project, "PNG");
+    Check("Texture conversion rejects multi-frame TIFF rather than silently discarding frames",
+        multiFrameTiffConversion.Count == 1 && !multiFrameTiffConversion[0].Success &&
+        multiFrameTiffConversion[0].Message.Contains("Multi-frame raster", StringComparison.OrdinalIgnoreCase));
+
+    string xboxDdsPath = Path.Combine(project, "Textures", "xbox-xenos.dds");
+    byte[] xboxDdsFixture = new byte[164];
+    ddsFixture.AsSpan(0, 128).CopyTo(xboxDdsFixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(84, 4), 0x584F4258);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(148, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(152, 4), 4096);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(156, 4), 36);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(xboxDdsFixture.AsSpan(160, 4), 0x12345678);
+    File.WriteAllBytes(xboxDdsPath, xboxDdsFixture);
+    var xboxDdsResult = await converter.ConvertBatchAsync([xboxDdsPath],
+        Path.Combine(temp, "XboxDds"), project, "PNG");
+    Check("Texture conversion explicitly rejects Xbox Xenos tiled DDS pending untile support",
+        xboxDdsResult.Count == 1 && !xboxDdsResult[0].Success &&
+        xboxDdsResult[0].Message.Contains("Xenos tile mode", StringComparison.OrdinalIgnoreCase) &&
+        xboxDdsResult[0].Message.Contains("tile mode=0x00000003", StringComparison.OrdinalIgnoreCase) &&
+        xboxDdsResult[0].Message.Contains("base alignment=4096", StringComparison.OrdinalIgnoreCase) &&
+        xboxDdsResult[0].Message.Contains("XDK version=0x12345678", StringComparison.OrdinalIgnoreCase));
+
+    string unsupportedDds = Path.Combine(project, "unsupported.dds");
+    byte[] unsupportedDdsFixture = (byte[])ddsFixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(unsupportedDdsFixture.AsSpan(84, 4), 0x31585858);
+    File.WriteAllBytes(unsupportedDds, unsupportedDdsFixture);
+    var unsupportedDdsResult = await converter.ConvertBatchAsync([unsupportedDds], Path.Combine(temp, "UnsupportedDds"), project, "PNG");
+    Check("Texture conversion rejects unsupported legacy DDS FourCC values", unsupportedDdsResult.Count == 1 && !unsupportedDdsResult[0].Success && unsupportedDdsResult[0].Message.Contains("not supported", StringComparison.OrdinalIgnoreCase));
+
     string prepared = Path.Combine(temp, "Prepared");
     ObjPreparationResult prep = await new ObjPreparationService().PrepareAsync(obj, project, prepared);
     Check("OBJ triangulation and dependency copying", prep.Success && prep.TrianglesWritten == 2 && prep.InvalidFaces == 0 && prep.DependenciesCopied >= 2 && File.Exists(prep.Output));
+
+    string vertexColorPrepObj = Path.Combine(project, "Models", "vertex-colors-prep.obj");
+    File.WriteAllText(vertexColorPrepObj,
+        "v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\nf 1 2 3\n");
+    ObjPreparationResult vertexColorPrep = await new ObjPreparationService().PrepareAsync(
+        vertexColorPrepObj, project, Path.Combine(temp, "PreparedVertexColors"));
+    Check("OBJ preparation warns that vertex RGB extensions are not converted to target vertex colors",
+        vertexColorPrep.Success && vertexColorPrep.TrianglesWritten == 1 &&
+        vertexColorPrep.Warnings.Any(w => w.Contains("not converted into target vertex-color data", StringComparison.OrdinalIgnoreCase)));
     string preparedText = File.ReadAllText(prep.Output);
     Check("OBJ metadata and material assignment preserved", preparedText.Contains("o Quad") && preparedText.Contains("g Front") && preparedText.Contains("usemtl Demo") && preparedText.Contains("f "));
+
+    string concaveObj = Path.Combine(project, "Models", "concave.obj");
+    File.WriteAllText(concaveObj,
+        "o Concave\nv 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0.5 0.5\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1 4/4/1 5/5/1\n");
+    ObjPreparationResult concavePrep = await new ObjPreparationService().PrepareAsync(
+        concaveObj, project, Path.Combine(temp, "PreparedConcave"));
+    string concaveText = File.ReadAllText(concavePrep.Output);
+    Check("OBJ concave polygon uses ear clipping without fan fallback",
+        concavePrep.Success && concavePrep.TrianglesWritten == 3 &&
+        !concavePrep.Warnings.Any(w => w.Contains("fan triangulation", StringComparison.OrdinalIgnoreCase)) &&
+        concaveText.Split('\n').Count(line => line.StartsWith("f ", StringComparison.Ordinal)) == 3);
+    Check("OBJ ear clipping preserves per-corner UV and normal references",
+        concaveText.Split('\n').Where(line => line.StartsWith("f ", StringComparison.Ordinal))
+            .SelectMany(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1))
+            .All(corner => corner.Count(ch => ch == '/') == 2) &&
+        concaveText.Contains("vt 0.5 0.5") && concaveText.Contains("vn 0 0 1"));
+
+    string reversedConcaveObj = Path.Combine(project, "Models", "concave-reversed.obj");
+    File.WriteAllText(reversedConcaveObj,
+        "o ConcaveReversed\nv 0 0 0\nv 2 0 0\nv 2 2 0\nv 1 1 0\nv 0 2 0\n" +
+        "vt 0 0\nvt 1 0\nvt 1 1\nvt 0.5 0.5\nvt 0 1\nvn 0 0 1\n" +
+        "f 5/5/1 4/4/1 3/3/1 2/2/1 1/1/1\n");
+    ObjPreparationResult reversedConcavePrep = await new ObjPreparationService().PrepareAsync(
+        reversedConcaveObj, project, Path.Combine(temp, "PreparedConcaveReversed"));
+    var reversedPositions = new Dictionary<int, (double X, double Y)>
+    {
+        [1] = (0, 0), [2] = (2, 0), [3] = (2, 2), [4] = (1, 1), [5] = (0, 2)
+    };
+    double[] reversedTriangleSigns = File.ReadLines(reversedConcavePrep.Output)
+        .Where(line => line.StartsWith("f ", StringComparison.Ordinal))
+        .Select(line =>
+        {
+            int[] indices = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1)
+                .Select(corner => int.Parse(corner.Split('/')[0])).ToArray();
+            var a = reversedPositions[indices[0]];
+            var b = reversedPositions[indices[1]];
+            var d = reversedPositions[indices[2]];
+            return (b.X - a.X) * (d.Y - a.Y) - (b.Y - a.Y) * (d.X - a.X);
+        }).ToArray();
+    Check("OBJ ear clipping preserves reversed polygon winding",
+        reversedConcavePrep.Success && reversedConcavePrep.TrianglesWritten == 3 &&
+        reversedTriangleSigns.Length == 3 && reversedTriangleSigns.All(sign => sign < 0));
+
+    string crossedObj = Path.Combine(project, "Models", "crossed.obj");
+    File.WriteAllText(crossedObj,
+        "o Crossed\nv 0 0 0\nv 2 2 0\nv 0 2 0\nv 2 0 0\nf 1 2 3 4\n");
+    ObjPreparationResult crossedPrep = await new ObjPreparationService().PrepareAsync(
+        crossedObj, project, Path.Combine(temp, "PreparedCrossed"));
+    Check("OBJ self-intersecting polygon is skipped instead of emitted as triangles",
+        crossedPrep.Success && crossedPrep.InvalidFaces == 1 &&
+        crossedPrep.TrianglesWritten == 0 &&
+        crossedPrep.Warnings.Any(w => w.Contains("polygon was skipped", StringComparison.OrdinalIgnoreCase)) &&
+        File.ReadAllText(crossedPrep.Output).Contains("skipped unsafe polygon"));
+
+    string degeneratePolygonObj = Path.Combine(project, "Models", "degenerate-polygon.obj");
+    File.WriteAllText(degeneratePolygonObj,
+        "o Degenerate\nv 0 0 0\nv 1 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 4\n");
+    ObjPreparationResult degeneratePolygonPrep = await new ObjPreparationService().PrepareAsync(
+        degeneratePolygonObj, project, Path.Combine(temp, "PreparedDegeneratePolygon"));
+    Check("OBJ polygon with a zero-length edge is skipped safely",
+        degeneratePolygonPrep.Success && degeneratePolygonPrep.InvalidFaces == 1 &&
+        degeneratePolygonPrep.TrianglesWritten == 0 &&
+        File.ReadAllText(degeneratePolygonPrep.Output).Contains("skipped unsafe polygon"));
 
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
     PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
@@ -320,43 +1753,49 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Directory.CreateDirectory(mtlParserModels);
     Directory.CreateDirectory(mtlParserTextures);
 
-    string quotedTexture = Path.Combine(mtlParserTextures, "quoted texture.ppm");
+    string quotedTexture = Path.Combine(mtlParserTextures, "quoted # texture.ppm");
     string unquotedTexture = Path.Combine(mtlParserTextures, "unquoted texture.ppm");
-    File.WriteAllText(quotedTexture, "quoted texture fixture");
+    File.WriteAllText(quotedTexture, "quoted hash texture fixture");
     File.WriteAllText(unquotedTexture, "unquoted texture fixture");
 
-    string parserMtl = Path.Combine(mtlParserModels, "parser.mtl");
+    string parserMtl = Path.Combine(mtlParserModels, "parser material #1.mtl");
     File.WriteAllText(parserMtl,
         "newmtl ParserTest\n" +
-        "map_Kd -clamp on -bm 0.2 \"../Textures/quoted texture.ppm\"\n" +
+        "map_Kd -clamp on -bm 0.2 \"../Textures/quoted # texture.ppm\" # trailing comment\n" +
         "map_Ks -clamp on ../Textures/unquoted texture.ppm\n");
 
     string parserObj = Path.Combine(mtlParserModels, "parser.obj");
     File.WriteAllText(parserObj,
-        "mtllib parser.mtl\n" +
+        "mtllib \"parser material #1.mtl\" # quoted material library with hash\n" +
         "v 0 0 0\n" +
         "v 1 0 0\n" +
         "v 0 1 0\n" +
+        "usemtl ParserTest\n" +
+        "f 1 2 3\n" +
+        "usemtl MissingMaterial\n" +
         "f 1 2 3\n");
 
     string parserOutput = Path.Combine(temp, "MtlParserPrepared");
     ObjPreparationResult parserPrep = await new ObjPreparationService()
         .PrepareAsync(parserObj, mtlParserProject, parserOutput);
 
-    string copiedQuotedTexture = Path.Combine(parserOutput, "Textures", "quoted texture.ppm");
+    string copiedQuotedTexture = Path.Combine(parserOutput, "Textures", "quoted # texture.ppm");
     string copiedUnquotedTexture = Path.Combine(parserOutput, "Textures", "unquoted texture.ppm");
-    string copiedParserMtl = Path.Combine(parserOutput, "Models", "parser.mtl");
+    string copiedParserMtl = Path.Combine(parserOutput, "Models", "parser material #1.mtl");
 
-    Check("MTL map options and filenames with spaces",
+    Check("OBJ and MTL quoted dependency paths preserve spaces and hash characters",
         parserPrep.Success &&
         parserPrep.DependenciesCopied == 3 &&
         File.Exists(copiedParserMtl) &&
         File.Exists(copiedQuotedTexture) &&
         File.Exists(copiedUnquotedTexture));
+    Check("OBJ preparation warns when usemtl names are missing from copied MTL libraries",
+        parserPrep.Warnings.Any(w => w.Contains("MissingMaterial", StringComparison.OrdinalIgnoreCase) &&
+            w.Contains("no copied MTL library defines", StringComparison.OrdinalIgnoreCase)));
 
-    Check("MTL spaced texture contents preserved",
+    Check("OBJ dependency parser strips only comments outside quoted paths",
         File.Exists(copiedQuotedTexture) &&
-        File.ReadAllText(copiedQuotedTexture) == "quoted texture fixture" &&
+        File.ReadAllText(copiedQuotedTexture) == "quoted hash texture fixture" &&
         File.Exists(copiedUnquotedTexture) &&
         File.ReadAllText(copiedUnquotedTexture) == "unquoted texture fixture");
     string invalidPrepared = Path.Combine(temp, "PreparedInvalid");
@@ -389,13 +1828,74 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool overwriteBlocked = false;
     try { await new MeshRepairOptimizationService().RepairAsync(repairObj, repairObj); } catch (IOException) { overwriteBlocked = true; }
     Check("Mesh repair refuses to overwrite source", overwriteBlocked);
+
+    string existingRepairOutput = Path.Combine(temp, "MeshRepair", "existing-output.obj");
+    File.WriteAllText(existingRepairOutput, "keep this file");
+    bool existingOutputBlocked = false;
+    try
+    {
+        await new MeshRepairOptimizationService().RepairAsync(
+            repairObj, existingRepairOutput);
+    }
+    catch (IOException) { existingOutputBlocked = true; }
+    Check("Mesh repair refuses to replace an existing destination file",
+        existingOutputBlocked &&
+        File.ReadAllText(existingRepairOutput) == "keep this file");
     string negativeRepairSource = Path.Combine(project, "Models", "repair-negative.obj");
     File.WriteAllText(negativeRepairSource, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1\nv 50 50 50\n");
     string negativeRepairOutput = Path.Combine(temp, "MeshRepair", "repair-negative-output.obj");
     MeshRepairResult negativeRepair = await new MeshRepairOptimizationService().RepairAsync(negativeRepairSource, negativeRepairOutput);
     ObjInspectionReport negativeRepairInspection = new ObjModelInspector().Inspect(negativeRepairOutput);
     Check("Mesh repair resolves negative OBJ indices at the face declaration", negativeRepair.OutputTriangles == 1 && negativeRepairInspection.TriangleCount == 1 && negativeRepairInspection.InvalidFaceCount == 0);
+    string concaveRepairObj = Path.Combine(project, "Models", "concave-repair.obj");
+    File.WriteAllText(concaveRepairObj,
+        "o ConcaveRepair\nv 0 0 0\nv 2 0 0\nv 2 1 0\nv 1 1 0\nv 1 2 0\nv 0 2 0\nf 1 2 3 4 5 6\n");
+    string concaveRepairOutput = Path.Combine(temp, "ConcaveRepair", "concave-repair.obj");
+    MeshRepairResult concaveRepair = new MeshRepairOptimizationService().Repair(
+        concaveRepairObj, concaveRepairOutput, new MeshRepairOptions());
+    MeshQualityResult concaveRepairQuality = new MeshQualityAnalyzer().Analyze(concaveRepairOutput);
+    Check("Mesh repair ear-clips concave polygons without fan-generated degenerate triangles",
+        concaveRepair.OutputTriangles == 4 &&
+        concaveRepairQuality.TriangleCount == 4 &&
+        concaveRepairQuality.DegenerateTriangleCount == 0 &&
+        concaveRepair.InvalidFacesPreservedAsComments == 0);
 
+    string windingDiagnosticObj = Path.Combine(temp, "MeshRepair", "winding-diagnostic.obj");
+    File.WriteAllText(windingDiagnosticObj,
+        "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3\nf 1 4 3\n");
+    string windingDiagnosticOutput = Path.Combine(temp, "MeshRepair", "winding-diagnostic-fixed.obj");
+    MeshRepairResult windingDiagnostic = new MeshRepairOptimizationService().Repair(
+        windingDiagnosticObj, windingDiagnosticOutput, new MeshRepairOptions());
+    Check("Mesh repair reports consistent manifold winding without contradiction warnings",
+        windingDiagnostic.FacesReoriented == 1 &&
+        !windingDiagnostic.Warnings.Any(w => w.Contains("contradictory winding constraints", StringComparison.OrdinalIgnoreCase)));
+
+
+    Check("Mesh repair reports open boundary edges in the prepared result",
+        windingDiagnostic.BoundaryEdgeCount == 4 &&
+        windingDiagnostic.NonManifoldEdgeCount == 0 &&
+        windingDiagnostic.Warnings.Any(w => w.Contains("boundary edges", StringComparison.OrdinalIgnoreCase)));
+
+    string nonManifoldRepairSource = Path.Combine(temp, "MeshRepair", "non-manifold.obj");
+    File.WriteAllText(nonManifoldRepairSource,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\n" +
+        "f 1 2 3\nf 1 2 4\nf 1 2 5\n");
+    string nonManifoldRepairOutput = Path.Combine(temp, "MeshRepair", "non-manifold-fixed.obj");
+    MeshRepairResult nonManifoldRepair = new MeshRepairOptimizationService().Repair(
+        nonManifoldRepairSource, nonManifoldRepairOutput, new MeshRepairOptions());
+    Check("Mesh repair identifies non-manifold edges without pretending to fix them",
+        nonManifoldRepair.NonManifoldEdgeCount == 1 &&
+        nonManifoldRepair.Warnings.Any(w => w.Contains("non-manifold edges", StringComparison.OrdinalIgnoreCase)));
+
+    string duplicateFaceSource = Path.Combine(temp, "MeshRepair", "duplicate-faces.obj");
+    File.WriteAllText(duplicateFaceSource,
+        "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 2 3\n");
+    string duplicateFaceOutput = Path.Combine(temp, "MeshRepair", "duplicate-faces-fixed.obj");
+    MeshRepairResult duplicateFaceRepair = new MeshRepairOptimizationService().Repair(
+        duplicateFaceSource, duplicateFaceOutput, new MeshRepairOptions());
+    Check("Mesh repair reports duplicate overlapping triangles",
+        duplicateFaceRepair.DuplicateFaceCount == 1 &&
+        duplicateFaceRepair.Warnings.Any(w => w.Contains("duplicate triangles", StringComparison.OrdinalIgnoreCase)));
 
     string simplifiedObj = Path.Combine(temp, "MeshRepair", "simplified.obj");
     MeshRepairResult simplified = await new MeshRepairOptimizationService().RepairAsync(repairObj, simplifiedObj, new MeshRepairOptions(QualityPercent: 90));
@@ -404,13 +1904,191 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     // MTL intermediate material conversion regression coverage.
     string materialManifest = Path.Combine(temp, "MaterialExport", "tiny.material.json");
-    MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest);
+    MaterialConversionResult materialConversion = new MtlMaterialConversionService().Convert(mtl, materialManifest, project);
     string materialJson = File.ReadAllText(materialManifest);
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
+    Check("MTL conversion preserves optical density (Ni)", materialJson.Contains("OpticalDensity") && materialJson.Contains("1.45"));
     Check("MTL conversion preserves texture dependency references", materialConversion.TextureReferences == 1 && materialJson.Contains("../Textures/tiny.ppm"));
+    using JsonDocument resolvedMaterialDocument = JsonDocument.Parse(materialJson);
+    JsonElement resolvedTexture = resolvedMaterialDocument.RootElement
+        .GetProperty("Materials")[0].GetProperty("Textures")[0];
+    Check("MTL conversion resolves sibling texture paths inside the selected project root",
+        resolvedTexture.GetProperty("Exists").GetBoolean() &&
+        Path.GetFullPath(resolvedTexture.GetProperty("ResolvedPath").GetString()!) == Path.GetFullPath(ppm));
+    string hashTexture = Path.Combine(project, "Textures", "albedo #1.ppm");
+    File.WriteAllText(hashTexture, "hash texture fixture");
+    string unquotedMapTexture = Path.Combine(project, "Textures", "unquoted map texture.ppm");
+    File.WriteAllText(unquotedMapTexture, "unquoted map texture fixture");
+    string mapOptionsMtl = Path.Combine(project, "Models", "map-options.mtl");
+    File.WriteAllText(mapOptionsMtl,
+        "newmtl MapOptions\nmap_Kd -clamp on -bm 0.2 \"../Textures/albedo #1.ppm\" # trailing comment\n" +
+        "map_Ks ../Textures/unquoted map texture.ppm\n" +
+        "map_Ke -o 1 2 0 -s 2 2 1 -t 0.1 0.2 0 \"../Textures/albedo #1.ppm\"\n");
+    string mapOptionsJson = Path.Combine(temp, "MaterialExport", "map-options.material.json");
+    new MtlMaterialConversionService().Convert(mapOptionsMtl, mapOptionsJson, project);
+    using JsonDocument mapOptionsDocument = JsonDocument.Parse(File.ReadAllText(mapOptionsJson));
+    JsonElement mapOptionsTextures = mapOptionsDocument.RootElement
+        .GetProperty("Materials")[0].GetProperty("Textures");
+    JsonElement mapOptionsTexture = mapOptionsTextures[0];
+    Check("MTL conversion preserves quoted hash filenames, trailing comments and map options",
+        mapOptionsTexture.GetProperty("RelativePath").GetString() == "../Textures/albedo #1.ppm" &&
+        mapOptionsTexture.GetProperty("Exists").GetBoolean() &&
+        mapOptionsTexture.GetProperty("MapOptions").GetString() == "-clamp on -bm 0.2");
+    Check("MTL conversion preserves unquoted texture paths containing spaces",
+        mapOptionsTextures.GetArrayLength() == 3 &&
+        mapOptionsTextures[1].GetProperty("RelativePath").GetString() == "../Textures/unquoted map texture.ppm" &&
+        mapOptionsTextures[1].GetProperty("Exists").GetBoolean() &&
+        mapOptionsTextures[2].GetProperty("MapOptions").GetString() == "-o 1 2 0 -s 2 2 1 -t 0.1 0.2 0" &&
+        mapOptionsTextures[2].GetProperty("Exists").GetBoolean());
+    string invalidMapOptionsMtl = Path.Combine(project, "Models", "invalid-map-options.mtl");
+    File.WriteAllText(invalidMapOptionsMtl,
+        "newmtl InvalidMapOptions\nmap_Kd -clamp maybe texture.png\nmap_Bump -bm NaN bump.png\n");
+    string invalidMapOptionsJson = Path.Combine(temp, "MaterialExport", "invalid-map-options.material.json");
+    MaterialConversionResult invalidMapOptions = new MtlMaterialConversionService().Convert(
+        invalidMapOptionsMtl, invalidMapOptionsJson, project);
+    using JsonDocument invalidMapOptionsDocument = JsonDocument.Parse(File.ReadAllText(invalidMapOptionsJson));
+    Check("MTL conversion warns and excludes map references with invalid option arguments",
+        invalidMapOptions.TextureReferences == 0 &&
+        invalidMapOptions.Warnings.Count(w => w.Contains("invalid or unsupported", StringComparison.OrdinalIgnoreCase)) == 2 &&
+        invalidMapOptionsDocument.RootElement.GetProperty("Materials")[0].GetProperty("Textures").GetArrayLength() == 0);
+
+    string duplicateNamesMtl = Path.Combine(project, "Models", "duplicate-names.mtl");
+    File.WriteAllText(duplicateNamesMtl,
+        "newmtl \"Shared Material\"\nKd 1 0 0\nnewmtl Shared Material\nKd 0 1 0\n");
+    MaterialConversionResult duplicateNamesResult = new MtlMaterialConversionService().Convert(
+        duplicateNamesMtl, Path.Combine(temp, "MaterialExport", "duplicate-names.material.json"));
+    Check("MTL conversion warns on duplicate material names without dropping either declaration",
+        duplicateNamesResult.Materials == 2 &&
+        duplicateNamesResult.Warnings.Any(w => w.Contains("declared more than once", StringComparison.OrdinalIgnoreCase)));
+
+    string unterminatedMtl = Path.Combine(project, "Models", "unterminated-quote.mtl");
+    File.WriteAllText(unterminatedMtl, "newmtl Broken\nmap_Kd \"textures/albedo.png\n");
+    bool unterminatedQuoteRejected = false;
+    try
+    {
+        new MtlMaterialConversionService().Convert(
+            unterminatedMtl, Path.Combine(temp, "MaterialExport", "unterminated.material.json"));
+    }
+    catch (InvalidDataException)
+    {
+        unterminatedQuoteRejected = true;
+    }
+    Check("MTL conversion rejects unterminated quoted values instead of silently truncating paths",
+        unterminatedQuoteRejected);
     bool materialOverwriteBlocked = false;
     try { new MtlMaterialConversionService().Convert(mtl, mtl); } catch (IOException) { materialOverwriteBlocked = true; }
     Check("Material conversion refuses to overwrite source MTL", materialOverwriteBlocked);
+
+    string malformedMtl = Path.Combine(project, "Models", "malformed.mtl");
+    File.WriteAllText(malformedMtl, "newmtl Bad\nKa nope 0 0\nNs -2\nTr invalid\n");
+    MaterialConversionResult malformedMaterial = new MtlMaterialConversionService().Convert(
+        malformedMtl, Path.Combine(temp, "MaterialExport", "malformed.material.json"));
+    Check("MTL conversion warns on malformed vectors and scalar properties",
+        malformedMaterial.Warnings.Count >= 3 && malformedMaterial.Materials == 1);
+    string unknownMaterialDirectiveMtl = Path.Combine(project, "Models", "unknown-directive.mtl");
+    File.WriteAllText(unknownMaterialDirectiveMtl,
+        "newmtl FutureMaterial\nKd 0.2 0.3 0.4\nPr 0.6\nvendor_extension custom_value 17\n");
+    string unknownMaterialDirectiveJson = Path.Combine(temp, "MaterialExport", "unknown-directive.material.json");
+    new MtlMaterialConversionService().Convert(
+        unknownMaterialDirectiveMtl, unknownMaterialDirectiveJson, project);
+    using JsonDocument unknownMaterialDirectiveDocument =
+        JsonDocument.Parse(File.ReadAllText(unknownMaterialDirectiveJson));
+    JsonElement unknownMaterialDescription =
+        unknownMaterialDirectiveDocument.RootElement.GetProperty("Materials")[0];
+    Check("MTL conversion preserves raw unknown directives for future material translators",
+        unknownMaterialDescription.GetProperty("UnsupportedProperties")[0].GetString() == "vendor_extension" &&
+        unknownMaterialDescription.GetProperty("UnsupportedPropertyLines")[0].GetString() ==
+            "vendor_extension custom_value 17");
+
+    string duplicatePropertiesMtl = Path.Combine(project, "Models", "duplicate-properties.mtl");
+    File.WriteAllText(duplicatePropertiesMtl,
+        "newmtl DuplicateProperties\nKd 1 0 0\nKd 0 1 0\nKd 1 0 0 1\nNs 20 30\nKa 0 0 0 1\n");
+    string duplicatePropertiesJson = Path.Combine(temp, "MaterialExport", "duplicate-properties.material.json");
+    MaterialConversionResult duplicateProperties = new MtlMaterialConversionService().Convert(
+        duplicatePropertiesMtl, duplicatePropertiesJson);
+    using JsonDocument duplicatePropertiesDocument = JsonDocument.Parse(File.ReadAllText(duplicatePropertiesJson));
+    double[] retainedDiffuse = duplicatePropertiesDocument.RootElement.GetProperty("Materials")[0]
+        .GetProperty("Diffuse").EnumerateArray().Select(value => value.GetDouble()).ToArray();
+    Check("MTL conversion warns on repeated properties and rejects extra vector/scalar components",
+        duplicateProperties.Warnings.Any(w => w.Contains("declares 'Kd' more than once", StringComparison.OrdinalIgnoreCase)) &&
+        duplicateProperties.Warnings.Any(w => w.Contains("invalid Kd vector", StringComparison.OrdinalIgnoreCase)) &&
+        duplicateProperties.Warnings.Any(w => w.Contains("invalid or negative Ns", StringComparison.OrdinalIgnoreCase)) &&
+        retainedDiffuse.SequenceEqual(new[] { 0d, 1d, 0d }));
+
+    string rangeMtl = Path.Combine(project, "Models", "range-check.mtl");
+    File.WriteAllText(rangeMtl,
+        "newmtl RangeCheck\nNi -1\nd 1.5\nTr 1.2\nillum 99\n" +
+        "newmtl HaloOpacity\nd -halo 0.25\nTf 0.1 0.2 0.3\nsharpness 25\n");
+    string rangeJson = Path.Combine(temp, "MaterialExport", "range-check.material.json");
+    MaterialConversionResult rangeMaterial = new MtlMaterialConversionService().Convert(rangeMtl, rangeJson);
+    using JsonDocument rangeDocument = JsonDocument.Parse(File.ReadAllText(rangeJson));
+    JsonElement rangeMaterialJson = rangeDocument.RootElement.GetProperty("Materials")[0];
+    JsonElement haloOpacityMaterial = rangeDocument.RootElement.GetProperty("Materials")[1];
+    Check("MTL conversion supports and preserves the d -halo opacity flag",
+        Math.Abs(haloOpacityMaterial.GetProperty("Opacity").GetDouble() - 0.25) < 0.0001 &&
+        haloOpacityMaterial.GetProperty("HaloOpacity").GetBoolean());
+    Check("MTL conversion preserves Tf transmission filter and sharpness",
+        haloOpacityMaterial.GetProperty("TransmissionFilter").GetArrayLength() == 3 &&
+        Math.Abs(haloOpacityMaterial.GetProperty("TransmissionFilter")[1].GetDouble() - 0.2) < 0.0001 &&
+        Math.Abs(haloOpacityMaterial.GetProperty("Sharpness").GetDouble() - 25) < 0.0001);
+    Check("MTL conversion clamps opacity and warns on out-of-range values",
+        rangeMaterial.Warnings.Count >= 4 && rangeMaterialJson.GetProperty("Opacity").GetDouble() == 0);
+    Check("MTL conversion omits invalid optical density and illumination model",
+        !rangeMaterialJson.TryGetProperty("OpticalDensity", out _) &&
+        !rangeMaterialJson.TryGetProperty("IlluminationModel", out _));
+
+    string roughnessMap = Path.Combine(project, "Models", "roughness.ppm");
+    string metallicMap = Path.Combine(project, "Models", "metallic.ppm");
+    File.WriteAllText(roughnessMap, "texture fixture");
+    File.WriteAllText(metallicMap, "texture fixture");
+    string pbrMtl = Path.Combine(project, "Models", "pbr.mtl");
+    File.WriteAllText(pbrMtl,
+        "newmtl Pbr\nPr 0.35\nPm 0.8\nmap_Pr roughness.ppm\nmap_Pm metallic.ppm\n" +
+        "newmtl PbrOutOfRange\nPr 1.2\nPm -0.5\n");
+    string pbrJson = Path.Combine(temp, "MaterialExport", "pbr.material.json");
+    MaterialConversionResult pbrResult = new MtlMaterialConversionService().Convert(pbrMtl, pbrJson);
+    using JsonDocument pbrDocument = JsonDocument.Parse(File.ReadAllText(pbrJson));
+    JsonElement pbrMaterials = pbrDocument.RootElement.GetProperty("Materials");
+    JsonElement pbrMaterial = pbrMaterials[0];
+    JsonElement pbrOutOfRange = pbrMaterials[1];
+    Check("MTL conversion preserves PBR roughness and metallic properties",
+        pbrResult.Materials == 2 && pbrResult.TextureReferences == 2 &&
+        Math.Abs(pbrMaterial.GetProperty("Roughness").GetDouble() - 0.35) < 0.0001 &&
+        Math.Abs(pbrMaterial.GetProperty("Metallic").GetDouble() - 0.8) < 0.0001 &&
+        pbrMaterial.GetProperty("Textures").GetArrayLength() == 2);
+    Check("MTL conversion clamps out-of-range PBR values with warnings",
+        pbrResult.Warnings.Count(w => w.Contains("outside [0, 1]", StringComparison.OrdinalIgnoreCase)) == 2 &&
+        pbrOutOfRange.GetProperty("Roughness").GetDouble() == 1 &&
+        pbrOutOfRange.GetProperty("Metallic").GetDouble() == 0);
+
+    string outsideTexture = Path.Combine(temp, "outside-secret.ppm");
+    File.WriteAllText(outsideTexture, "must not be resolved from MTL");
+    string unsafeMtl = Path.Combine(project, "Models", "unsafe-paths.mtl");
+    File.WriteAllText(unsafeMtl,
+        "newmtl Unsafe\nmap_Kd ../../outside-secret.ppm\nmap_Ks " +
+        outsideTexture.Replace("\\", "\\\\") + "\n");
+    string unsafeManifest = Path.Combine(temp, "MaterialExport", "unsafe-paths.material.json");
+    MaterialConversionResult unsafeResult = new MtlMaterialConversionService().Convert(unsafeMtl, unsafeManifest, project);
+    using JsonDocument unsafeDocument = JsonDocument.Parse(File.ReadAllText(unsafeManifest));
+    JsonElement unsafeTextures = unsafeDocument.RootElement.GetProperty("Materials")[0].GetProperty("Textures");
+    Check("MTL conversion refuses parent-directory texture traversal",
+        unsafeResult.Warnings.Any(w => w.Contains("outside the project asset root", StringComparison.OrdinalIgnoreCase)) &&
+        !unsafeTextures[0].GetProperty("Exists").GetBoolean() &&
+        !unsafeTextures[0].TryGetProperty("ResolvedPath", out _));
+    Check("MTL conversion refuses absolute external texture paths",
+        !unsafeTextures[1].TryGetProperty("ResolvedPath", out _) &&
+        unsafeResult.Warnings.Count(w => w.Contains("outside the project asset root", StringComparison.OrdinalIgnoreCase)) == 2);
+
+    string pbrObj = Path.Combine(project, "Models", "pbr.obj");
+    File.WriteAllText(pbrObj,
+        "mtllib pbr.mtl\nusemtl Pbr\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    CompatibilityReport pbrCompatibility = new CompatibilityAnalyzer().Analyze(
+        await scanner.AnalyzeAsync(project), CompatibilityProfile.BuiltIns[0]);
+    Check("Compatibility analysis recognizes converted PBR MTL values and texture maps",
+        !pbrCompatibility.Issues.Any(issue =>
+            issue.Asset == "Models/pbr.obj" &&
+            (issue.Category == "Unverified MTL property" ||
+             issue.Category == "Unverified MTL texture property")));
 
     string packageFolder = Path.Combine(temp, "PreparedPackage");
     Directory.CreateDirectory(packageFolder);
@@ -421,10 +2099,291 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string packageManifestText = File.ReadAllText(packageManifestPath);
     Check("Prepared package manifest inventories files and SHA-256 hashes", packageManifest.FileCount == 2 && packageManifest.Files.All(f => f.Sha256.Length == 64) && packageManifestText.Contains("SHA-256") == false && packageManifestText.Contains("Sha256"));
     Check("Prepared package manifest explicitly disclaims executable compatibility", packageManifest.PackageStatus.Contains("NOT an Xbox 360 executable", StringComparison.Ordinal));
+    PreparedPackageManifestService packageVerifier = new();
+    PreparedPackageVerificationResult validPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier accepts unchanged inventory and SHA-256 hashes",
+        validPackage.IsValid && validPackage.VerifiedFiles == 2 &&
+        validPackage.MissingFiles == 0 && validPackage.UnexpectedFiles == 0 && validPackage.ModifiedFiles == 0);
+
+    string unsafeManifestText = packageManifestText.Replace(
+        "\"RelativePath\": \"readme.txt\"",
+        "\"RelativePath\": \"../outside.txt\"",
+        StringComparison.Ordinal);
+    bool unsafeManifestPathRejected = false;
+    if (unsafeManifestText != packageManifestText)
+    {
+        File.WriteAllText(packageManifestPath, unsafeManifestText);
+        try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+        catch (InvalidDataException) { unsafeManifestPathRejected = true; }
+        File.WriteAllText(packageManifestPath, packageManifestText);
+    }
+    Check("Prepared package verifier rejects manifest paths that escape the package root",
+        unsafeManifestPathRejected);
+
+    string alternateStreamManifestText = packageManifestText.Replace(
+        "\"RelativePath\": \"readme.txt\"",
+        "\"RelativePath\": \"readme.txt:payload\"",
+        StringComparison.Ordinal);
+    bool alternateStreamPathRejected = false;
+    if (alternateStreamManifestText != packageManifestText)
+    {
+        File.WriteAllText(packageManifestPath, alternateStreamManifestText);
+        try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+        catch (InvalidDataException) { alternateStreamPathRejected = true; }
+        File.WriteAllText(packageManifestPath, packageManifestText);
+    }
+    Check("Prepared package verifier rejects NTFS alternate-stream path syntax",
+        alternateStreamPathRejected);
+
+    foreach (string nonPortablePath in new[] { "readme?.txt", "folder./file.txt", "CON.txt" })
+    {
+        string nonPortableManifestText = packageManifestText.Replace(
+            "\"RelativePath\": \"readme.txt\"",
+            "\"RelativePath\": \"" + nonPortablePath + "\"",
+            StringComparison.Ordinal);
+        bool nonPortablePathRejected = false;
+        if (nonPortableManifestText != packageManifestText)
+        {
+            File.WriteAllText(packageManifestPath, nonPortableManifestText);
+            try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+            catch (InvalidDataException) { nonPortablePathRejected = true; }
+            finally { File.WriteAllText(packageManifestPath, packageManifestText); }
+        }
+        Check($"Prepared package verifier rejects non-portable path '{nonPortablePath}'",
+            nonPortablePathRejected);
+    }
+    PreparedPackageManifest parsedPackageManifest =
+        JsonSerializer.Deserialize<PreparedPackageManifest>(packageManifestText)!;
+    PreparedPackageFile readmeEntry = parsedPackageManifest.Files.Single(
+        item => item.RelativePath.Equals("readme.txt", StringComparison.OrdinalIgnoreCase));
+    PreparedPackageManifest duplicatePathManifest = parsedPackageManifest with
+    {
+        FileCount = parsedPackageManifest.FileCount + 1,
+        TotalBytes = parsedPackageManifest.TotalBytes + readmeEntry.SizeBytes,
+        Files = parsedPackageManifest.Files.Append(
+            readmeEntry with { RelativePath = "README.TXT" }).ToArray()
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(duplicatePathManifest));
+    bool duplicateManifestPathRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { duplicateManifestPathRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects case-insensitive duplicate inventory paths",
+        duplicateManifestPathRejected);
+
+    PreparedPackageManifest mismatchedExtensionManifest = parsedPackageManifest with
+    {
+        Files = parsedPackageManifest.Files.Select(item =>
+            item.RelativePath.Equals("readme.txt", StringComparison.OrdinalIgnoreCase)
+                ? item with { Extension = ".png" }
+                : item).ToArray()
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(mismatchedExtensionManifest));
+    bool mismatchedExtensionRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { mismatchedExtensionRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects file-extension metadata that disagrees with its path",
+        mismatchedExtensionRejected);
+
+    PreparedPackageManifest missingMetadataManifest = parsedPackageManifest with
+    {
+        PackageName = " "
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(missingMetadataManifest));
+    bool missingMetadataRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { missingMetadataRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects missing descriptive metadata",
+        missingMetadataRejected);
+
+    PreparedPackageManifest incorrectTotalsManifest = parsedPackageManifest with
+    {
+        TotalBytes = parsedPackageManifest.TotalBytes + 1
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(incorrectTotalsManifest));
+    PreparedPackageVerificationResult incorrectTotals = packageVerifier.Verify(
+        packageFolder, packageManifestPath);
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier flags inconsistent aggregate byte totals",
+        !incorrectTotals.IsValid && incorrectTotals.Issues.Any(
+            issue => issue.Contains("total byte count", StringComparison.OrdinalIgnoreCase)));
+
+    string packageReadme = Path.Combine(packageFolder, "readme.txt");
+    File.WriteAllText(packageReadme, "tampered fixture");
+    PreparedPackageVerificationResult tamperedPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier detects changed file contents",
+        !tamperedPackage.IsValid && tamperedPackage.ModifiedFiles == 1 &&
+        tamperedPackage.Issues.Any(issue => issue.Contains("SHA-256 mismatch", StringComparison.Ordinal)));
+    File.WriteAllText(packageReadme, "prepared fixture");
+    string unexpectedPackageFile = Path.Combine(packageFolder, "unexpected.bin");
+    File.WriteAllText(unexpectedPackageFile, "not in manifest");
+    PreparedPackageVerificationResult extraFilePackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier detects files absent from the manifest",
+        !extraFilePackage.IsValid && extraFilePackage.UnexpectedFiles == 1);
+    File.Delete(unexpectedPackageFile);
+    File.Delete(packageReadme);
+    PreparedPackageVerificationResult missingPackage = packageVerifier.Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verifier detects missing inventory files",
+        !missingPackage.IsValid && missingPackage.MissingFiles == 1);
     bool packageOverwriteBlocked = false;
     try { new PreparedPackageManifestService().Create(packageFolder, packageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name); } catch (IOException) { packageOverwriteBlocked = true; }
     Check("Package manifest refuses to overwrite an existing manifest", packageOverwriteBlocked);
 
+
+    Xbox360ResourcePlanner.TextureEstimate bc1Base = Xbox360ResourcePlanner.EstimateTexture(
+        4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, mipLevels: 1);
+    Check("Xbox 360 resource planner calculates BC1 4x4 block payload",
+        bc1Base.BaseLevelBytes == 8 && bc1Base.MipChainBytes == 8);
+
+    Xbox360ResourcePlanner.TextureEstimate bc3OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
+        5, 7, Xbox360ResourcePlanner.TextureFormat.Bc3, mipLevels: 1);
+    Check("Xbox 360 resource planner rounds BC3 partial blocks upward",
+        bc3OddDimensions.BaseLevelBytes == 64);
+
+    Xbox360ResourcePlanner.TextureEstimate bc5OddDimensions = Xbox360ResourcePlanner.EstimateTexture(
+        5, 7, Xbox360ResourcePlanner.TextureFormat.Bc5, mipLevels: 1);
+    Check("Xbox 360 resource planner estimates BC5 two-channel partial blocks",
+        bc5OddDimensions.BaseLevelBytes == 64 &&
+        bc5OddDimensions.BytesPerBlock == 16 &&
+        bc5OddDimensions.BlockWidth == 4 &&
+        bc5OddDimensions.BlockHeight == 4);
+
+    bool emptyTextureSetRejectsInvalidAlignment = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateTextureSet(
+            Array.Empty<Xbox360ResourcePlanner.TextureRequest>(),
+            allocationAlignmentBytes: 0);
+    }
+    catch (ArgumentOutOfRangeException) { emptyTextureSetRejectsInvalidAlignment = true; }
+    Check("Xbox 360 resource planner validates alignment even for an empty texture set",
+        emptyTextureSetRejectsInvalidAlignment);
+
+    Xbox360ResourcePlanner.TextureEstimate bc1Mips = Xbox360ResourcePlanner.EstimateTexture(
+        4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1);
+    Check("Xbox 360 resource planner counts minimum one block per compressed mip",
+        bc1Mips.MipLevels == 3 && bc1Mips.MipChainBytes == 24);
+
+    Xbox360ResourcePlanner.TextureEstimate rgbaMips = Xbox360ResourcePlanner.EstimateTexture(
+        4, 4, Xbox360ResourcePlanner.TextureFormat.Rgba32);
+    Check("Xbox 360 resource planner calculates uncompressed RGBA mip chain",
+        rgbaMips.BaseLevelBytes == 64 && rgbaMips.MipChainBytes == 84);
+
+    Check("Xbox 360 resource planner applies configurable allocation alignment",
+        bc1Mips.AlignedAllocationBytes == 4096 &&
+        Xbox360ResourcePlanner.EstimateTexture(4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1,
+            mipLevels: 1, allocationAlignmentBytes: 16).AlignedAllocationBytes == 16);
+
+    Xbox360ResourcePlanner.RenderTargetEstimate hdTarget =
+        Xbox360ResourcePlanner.EstimateRenderTarget(1280, 720);
+    Xbox360ResourcePlanner.RenderTargetEstimate fullHdTarget =
+        Xbox360ResourcePlanner.EstimateRenderTarget(1920, 1080);
+    Xbox360ResourcePlanner.RenderTargetEstimate multisampledTarget =
+        Xbox360ResourcePlanner.EstimateRenderTarget(1280, 720, samples: 4);
+    Check("Xbox 360 resource planner keeps 720p logical target under nominal eDRAM budget",
+        !hdTarget.ExceedsEdramBudget && hdTarget.LogicalBytes == 7_372_800);
+    Check("Xbox 360 resource planner flags 1080p color/depth target over nominal eDRAM budget",
+        fullHdTarget.ExceedsEdramBudget && fullHdTarget.LogicalBytes == 16_588_800);
+    Check("Xbox 360 resource planner accounts for multisample footprint",
+        multisampledTarget.ExceedsEdramBudget &&
+        multisampledTarget.LogicalBytes == hdTarget.LogicalBytes * 4);
+
+    bool invalidTextureDimensionsRejected = false;
+    try { Xbox360ResourcePlanner.EstimateTexture(0, 16, Xbox360ResourcePlanner.TextureFormat.Bc1); }
+    catch (ArgumentOutOfRangeException) { invalidTextureDimensionsRejected = true; }
+    Check("Xbox 360 resource planner rejects invalid texture dimensions",
+        invalidTextureDimensionsRejected);
+
+    bool invalidMipCountRejected = false;
+    try { Xbox360ResourcePlanner.EstimateTexture(4, 4, Xbox360ResourcePlanner.TextureFormat.Bc1, mipLevels: 4); }
+    catch (ArgumentOutOfRangeException) { invalidMipCountRejected = true; }
+    Check("Xbox 360 resource planner rejects impossible mip counts",
+        invalidMipCountRejected);
+
+    Xbox360ResourcePlanner.TextureSetEstimate textureSet =
+        Xbox360ResourcePlanner.EstimateTextureSet(
+        [
+            new Xbox360ResourcePlanner.TextureRequest(256, 256, Xbox360ResourcePlanner.TextureFormat.Bc1),
+            new Xbox360ResourcePlanner.TextureRequest(128, 128, Xbox360ResourcePlanner.TextureFormat.Bc3)
+        ],
+        unifiedMemoryBudgetBytes: 1024 * 1024);
+    Check("Xbox 360 resource planner aggregates aligned texture-set memory",
+        textureSet.Textures.Count == 2 &&
+        textureSet.TotalAlignedBytes ==
+            textureSet.Textures.Sum(texture => texture.AlignedAllocationBytes) &&
+        textureSet.TotalLogicalBytes ==
+            textureSet.Textures.Sum(texture => texture.MipChainBytes));
+
+    Xbox360ResourcePlanner.TextureSetEstimate tinyBudget =
+        Xbox360ResourcePlanner.EstimateTextureSet(
+        [new Xbox360ResourcePlanner.TextureRequest(256, 256, Xbox360ResourcePlanner.TextureFormat.Rgba32)],
+        unifiedMemoryBudgetBytes: 1024);
+    Check("Xbox 360 resource planner flags aggregate texture budget overruns",
+        tinyBudget.ExceedsUnifiedMemoryBudget && tinyBudget.BudgetUtilizationPercent > 100);
+
+    Xbox360ResourcePlanner.GeometryBufferEstimate geometryBuffers =
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            vertexCount: 1000, vertexStrideBytes: 32, indexCount: 6000,
+            indexElementBits: 16, unifiedMemoryBudgetBytes: 100_000,
+            allocationAlignmentBytes: 256);
+    Check("Xbox 360 resource planner estimates aligned vertex and index buffers",
+        geometryBuffers.VertexBufferBytes == 32_000 &&
+        geometryBuffers.IndexBufferBytes == 12_000 &&
+        geometryBuffers.LogicalBytes == 44_000 &&
+        geometryBuffers.AlignedAllocationBytes == 44_032 &&
+        !geometryBuffers.ExceedsUnifiedMemoryBudget);
+    Check("Xbox 360 resource planner recommends 16-bit indices at the 65,536-vertex boundary",
+        Xbox360ResourcePlanner.RecommendIndexElementBits(65_536, 65_535) == 16);
+    Check("Xbox 360 resource planner recommends 32-bit indices when a higher vertex is referenced",
+        Xbox360ResourcePlanner.RecommendIndexElementBits(65_537, 65_536) == 32);
+    bool invalidReferencedVertexRejected = false;
+    try { Xbox360ResourcePlanner.RecommendIndexElementBits(100, 100); }
+    catch (ArgumentOutOfRangeException) { invalidReferencedVertexRejected = true; }
+    Check("Xbox 360 resource planner rejects out-of-range referenced vertex indices",
+        invalidReferencedVertexRejected);
+    bool invalidGeometryIndexWidthRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateGeometryBuffers(
+            65_537, 32, 100, 16);
+    }
+    catch (ArgumentException) { invalidGeometryIndexWidthRejected = true; }
+    Check("Xbox 360 resource planner rejects 16-bit indices for more than 65,536 vertices",
+        invalidGeometryIndexWidthRejected);
+
+    Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedMemory =
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            texturePayloadBytes: 120_000_000,
+            geometryAllocationBytes: 80_000_000,
+            otherReservedBytes: 16_000_000,
+            unifiedMemoryBudgetBytes: 256_000_000);
+    Check("Xbox 360 resource planner combines texture, geometry and explicit reserve estimates",
+        combinedMemory.TotalPlannedBytes == 216_000_000 &&
+        combinedMemory.BudgetBytes == 256_000_000 &&
+        !combinedMemory.ExceedsBudget &&
+        Math.Abs(combinedMemory.BudgetUtilizationPercent - 84.375) < 0.0001);
+
+    Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedOverBudget =
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            texturePayloadBytes: 200_000_000,
+            geometryAllocationBytes: 100_000_000,
+            unifiedMemoryBudgetBytes: 256_000_000);
+    Check("Xbox 360 resource planner flags combined texture and geometry budget overruns",
+        combinedOverBudget.ExceedsBudget && combinedOverBudget.TotalPlannedBytes == 300_000_000);
+
+    bool negativeCombinedMemoryRejected = false;
+    try { Xbox360ResourcePlanner.EstimateUnifiedMemory(-1, 0); }
+    catch (ArgumentOutOfRangeException) { negativeCombinedMemoryRejected = true; }
+    Check("Xbox 360 resource planner rejects negative combined-memory inputs",
+        negativeCombinedMemoryRejected);
+
+    bool combinedMemoryOverflowRejected = false;
+    try { Xbox360ResourcePlanner.EstimateUnifiedMemory(long.MaxValue, 1); }
+    catch (OverflowException) { combinedMemoryOverflowRejected = true; }
+    Check("Xbox 360 resource planner rejects combined-memory arithmetic overflow",
+        combinedMemoryOverflowRejected);
 
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
