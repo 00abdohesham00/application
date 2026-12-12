@@ -261,3 +261,11 @@ The following implementation work has been added after the last recorded Windows
 - **Manifest consistency:** The declared extension must match the inventory path. Required descriptive metadata is checked. File lengths are read from the opened stream during hashing and verification to reduce metadata/hash race inconsistencies.
 - **Regression source:** Added checks for invalid Windows filenames, mismatched extension metadata and missing descriptive metadata. Static source inventory: **265 `Check(...)` call sites**; this is not an executed pass count.
 - **Verification:** No fresh Windows .NET 10 CI result is available for the latest commits. The earlier 255 passed / 0 failed result remains tied to its earlier revision.
+
+
+## Mesh-repair input bounds — 12 December 2026
+
+- **A/G:** Mesh repair now reads the OBJ through one read-shared stream, rejects inputs larger than 256 MB, limits source lines to 5,000,000 and individual lines to 1,000,000 characters, and checks cancellation while loading. This avoids unbounded File.ReadAllLines input allocation and prevents the source changing between a separate size check and the read.
+- Added a regression case confirming that an overlong OBJ line is rejected before geometry processing.
+- Regression source inventory: **268 Check(...) call sites** (source count only; not an executed pass count).
+- Windows .NET 10 CI for the preceding commit 294cc9c passed. The new mesh-repair bound and its regression are committed after that run and await their own CI verification.
