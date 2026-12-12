@@ -2850,6 +2850,36 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         catch (OperationCanceledException) { cancellationObserved = true; }
         Check("Xenos mip set honors cancellation before processing", cancellationObserved);
     }
+    bool nullMipDescriptorRejected = false;
+    try { Xbox360TextureUntiler.Untile2DMips(new Xbox360TextureMip2D[] { null! }); }
+    catch (ArgumentNullException) { nullMipDescriptorRejected = true; }
+    Check("Xenos 2D mip set rejects null descriptors", nullMipDescriptorRejected);
+    bool invalidMipBudgetRejected = false;
+    try { Xbox360TextureUntiler.Untile2DMips(independentMipSet, maximumTotalOutputBytes: 0); }
+    catch (ArgumentOutOfRangeException) { invalidMipBudgetRejected = true; }
+    Check("Xenos 2D mip set rejects non-positive aggregate budgets", invalidMipBudgetRejected);
+    bool truncatedMipSetRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2DMips(new[]
+        {
+            new Xbox360TextureMip2D(Array.Empty<byte>(), 1, 1, 32, 8)
+        });
+    }
+    catch (InvalidDataException) { truncatedMipSetRejected = true; }
+    Check("Xenos 2D mip set rejects truncated source payloads", truncatedMipSetRejected);
+    bool inconsistentMipEndianRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2DMips(new[]
+        {
+            new Xbox360TextureMip2D(Array.Empty<byte>(), 8, 8, 32, 8),
+            new Xbox360TextureMip2D(Array.Empty<byte>(), 4, 4, 32, 8,
+                Xbox360TextureEndianMode.Swap8In16)
+        });
+    }
+    catch (InvalidDataException) { inconsistentMipEndianRejected = true; }
+    Check("Xenos 2D mip set rejects inconsistent endian modes", inconsistentMipEndianRejected);
 
     const int xenos3DWidthBlocks = 32;
     const int xenos3DHeightBlocks = 16;
@@ -2934,6 +2964,36 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         catch (OperationCanceledException) { cancellationObserved = true; }
         Check("Xenos 3D mip set observes cancellation before processing", cancellationObserved);
     }
+    bool nullVolumeMipDescriptorRejected = false;
+    try { Xbox360TextureUntiler.Untile3DMips(new Xbox360TextureMip3D[] { null! }); }
+    catch (ArgumentNullException) { nullVolumeMipDescriptorRejected = true; }
+    Check("Xenos 3D mip set rejects null descriptors", nullVolumeMipDescriptorRejected);
+    bool invalidVolumeMipBudgetRejected = false;
+    try { Xbox360TextureUntiler.Untile3DMips(independentVolumeMips, maximumTotalOutputBytes: 0); }
+    catch (ArgumentOutOfRangeException) { invalidVolumeMipBudgetRejected = true; }
+    Check("Xenos 3D mip set rejects non-positive aggregate budgets", invalidVolumeMipBudgetRejected);
+    bool truncatedVolumeMipSetRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile3DMips(new[]
+        {
+            new Xbox360TextureMip3D(Array.Empty<byte>(), 1, 1, 1, 32, 32, 8)
+        });
+    }
+    catch (InvalidDataException) { truncatedVolumeMipSetRejected = true; }
+    Check("Xenos 3D mip set rejects truncated source payloads", truncatedVolumeMipSetRejected);
+    bool inconsistentVolumeMipEndianRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile3DMips(new[]
+        {
+            new Xbox360TextureMip3D(Array.Empty<byte>(), 8, 8, 2, 32, 32, 8),
+            new Xbox360TextureMip3D(Array.Empty<byte>(), 4, 4, 1, 32, 32, 8,
+                Xbox360TextureEndianMode.Swap8In16)
+        });
+    }
+    catch (InvalidDataException) { inconsistentVolumeMipEndianRejected = true; }
+    Check("Xenos 3D mip set rejects inconsistent endian modes", inconsistentVolumeMipEndianRejected);
 
     bool growingVolumeMipRejected = false;
     try

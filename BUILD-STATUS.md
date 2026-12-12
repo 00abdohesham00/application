@@ -493,3 +493,8 @@ The following implementation work has been added after the last recorded Windows
 
 - **E/G:** The 2D and 3D mip-set chain checks reject increasing dimensions and changes in block size or endian mode. Regression cases cover both dimensions and block-format consistency.
 - Windows .NET 10 CI run #1230 on commit e2d329f: **346 passed / 0 failed**. The WPF application and regression runner both built successfully with **0 warnings and 0 errors**.
+
+## Additional Xenos mip-set negative coverage — 12 December 2026
+
+- **G/E:** Expanded 2D and 3D mip-set regression coverage for null descriptors, non-positive aggregate budgets, truncated source payloads, and endian-mode changes between levels. These cases complement the existing dimension-growth, block-size, aggregate-cap, cancellation and successful-output checks.
+- The additional cases are awaiting the next Windows .NET 10 CI run; no pass is claimed until that run completes.
