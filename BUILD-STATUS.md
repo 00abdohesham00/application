@@ -229,3 +229,11 @@ The following implementation work has been added after the last recorded Windows
 - **H/E:** The compatibility window displays BC1, BC3 and BC5 DDS-only memory scenarios separately from the RGBA scenario to avoid double-counting the same DDS assets.
 - Windows .NET 10 CI for commit 0643ac0: **255 passed, 0 failed**. WPF application build, regression runner build and regression execution all succeeded.
 - These are logical payload planning estimates only; they do not implement Xenos tiling/untile or prove Xbox 360 GPU compatibility.
+
+
+## Package verification hardening — 12 December 2026
+
+- **Package integrity:** Verification now enforces the same 1,000,000-file maximum as manifest creation and stops while enumerating actual files once the ceiling is reached.
+- **Path safety:** Manifest metadata must include the required descriptive fields. Relative package paths containing a colon or NUL are rejected, preventing Windows NTFS alternate-data-stream syntax from being accepted as a normal inventory path.
+- **Regression source:** Added a dedicated alternate-data-stream path rejection assertion. Static source inventory is now **262 `Check(...)` call sites**; this is not a test pass count.
+- **Verification:** No fresh Windows .NET 10 CI result is available for this change yet. The prior recorded successful CI result (255 passed, 0 failed) belongs to an earlier revision.
