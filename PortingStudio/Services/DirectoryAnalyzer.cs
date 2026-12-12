@@ -126,7 +126,7 @@ public sealed class DirectoryAnalyzer
         {
             if (report.Warnings.Count < MaximumWarnings - 1)
             {
-                AddWarning(message);
+                report.Warnings.Add(message);
             }
             else if (report.Warnings.Count == MaximumWarnings - 1)
             {
