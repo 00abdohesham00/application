@@ -495,7 +495,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
     private void CancelPackageManifest_Click(object sender, RoutedEventArgs e)
     {
         _packageManifestCancellation?.Cancel();
-        OperationStatusText.Text = "Cancelling package manifest creation/verification...";
+        OperationStatusText.Text = "Cancelling the active package build or manifest operation...";
     }
 
     private void ConvertMaterial_Click(object sender, RoutedEventArgs e)
