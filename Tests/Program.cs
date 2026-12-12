@@ -3799,6 +3799,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             unifiedMemoryBudgetBytes: 100);
     Check("Xbox 360 resource planner detects over-budget typed combined resources",
         typedOverBudget.ExceedsBudget && typedOverBudget.TotalPlannedBytes == 3848);
+    bool negativeTypedTextureTotalRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures with { TotalLogicalBytes = -1 },
+            typedVolumes with { TotalLogicalBytes = 1 },
+            typedGeometry);
+    }
+    catch (ArgumentException) { negativeTypedTextureTotalRejected = true; }
+    Check("Xbox 360 resource planner rejects negative typed texture totals before aggregation",
+        negativeTypedTextureTotalRejected);
+
+    bool inconsistentTypedGeometryRejected = false;
+    try
+    {
+        Xbox360ResourcePlanner.EstimateUnifiedMemory(
+            typedTextures, typedVolumes,
+            typedGeometry with { AlignedAllocationBytes = typedGeometry.LogicalBytes - 1 });
+    }
+    catch (ArgumentException) { inconsistentTypedGeometryRejected = true; }
+    Check("Xbox 360 resource planner rejects typed geometry allocations smaller than logical payloads",
+        inconsistentTypedGeometryRejected);
+
 
     Xbox360ResourcePlanner.UnifiedMemoryEstimate combinedMemory =
         Xbox360ResourcePlanner.EstimateUnifiedMemory(
