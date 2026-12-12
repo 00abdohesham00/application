@@ -1,3 +1,12 @@
+## Xenos 3D addressing, PS4 SCE validation and CI cleanup — 12 December 2026
+
+- **E:** Added explicit Xenos 3D address-period reporting: 1-byte elements use 64x32x8 blocks; 2-byte and larger elements use 32x32x8 blocks. Added full-period bijection checks and complete 1-byte and BC1 volume untile round trips.
+- **E:** Added final cancellation checks to 2D/3D untile operations and improved truncated-input diagnostics.
+- **D:** Extended ELF entry-point containment validation to PS4 `ET_SCE_EXEC` and `ET_SCE_DYNEXEC` types; added valid and invalid fixtures.
+- **E:** Corrected Xbox DDS diagnostics and README wording. Microsoft's `XBOX` DDS extension is a platform-specific container whose tile mode must not be presumed to be Xbox 360 Xenos tiling; conversion remains explicitly unsupported without a matching platform/XDK/GDK decoder.
+- **G:** Changed CI triggers so codex branch commits are tested by the pull-request event instead of duplicate push and pull-request workflows. Main pushes and manual dispatch remain available.
+- **Verification:** Windows .NET 10 CI run #1196 on `3fa8c28e`: both projects built with **0 warnings / 0 errors**; **328 passed / 0 failed**.
+
 ## Xbox 360 Xenos untile expansion — 12 December 2026
 
 - Added a reusable Xenos 2D block untile primitive based on the documented `Tiled2D` address decomposition, including the distinction between 32-block storage alignment and element-size-dependent address periods.

@@ -4,10 +4,12 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code commit:** `cbefbeb76217835139994a1fea97a8a361822c1f`
+- **Latest branch head:** `3fa8c28e551722be74ffd4266fdb178409c5f919`
+- **Latest CI-verified code and workflow revision:** `3fa8c28e551722be74ffd4266fdb178409c5f919`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1183](https://github.com/00abdohesham00/application/actions/runs/49020844670) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **320 passed, 0 failed**.
+- **Latest completed Windows .NET 10 CI:** [run #1196](https://github.com/00abdohesham00/application/actions/runs/49021857400) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **328 passed, 0 failed**.
+- CI now tests pull-request branch commits through the pull-request event rather than launching duplicate branch-push and pull-request runs. Main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
 
@@ -16,23 +18,27 @@
 | A | Models and geometry | **94%** |
 | B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
-| D | PS4 analysis | **94%** |
-| E | Xbox 360 adaptation | **72%** |
+| D | PS4 analysis | **95%** |
+| E | Xbox 360 adaptation | **75%** |
 | F | Build and output | **43%** |
-| G | Testing and automation | **97%** |
+| G | Testing and automation | **98%** |
 | H | UI and integration | **91%** |
-|  | **Overall application development** | **90%** |
+|  | **Overall application development** | **91%** |
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
-## Latest verified work — Xbox 360 texture addressing
+## Latest verified work — Xbox texture addressing and PS4 ELF validation
 
 - **E — Xenos 2D:** added bounded 2D untile support using the documented Xenos `Tiled2D` address decomposition. Handles 1/2/4/8/16-byte elements, 32-block storage pitch alignment, visible-region cropping, checked source extents, output-size limits and cancellation.
-- **E — Xenos 3D:** added volume untile support using the distinct `Tiled3D` address decomposition. The implementation handles the 32x16x4 macro-tile layout and 32x32x4 storage-height/depth alignment; it does not treat a volume as a stack of 2D slices.
+- **E — Xenos 3D:** added volume untile support using the distinct `Tiled3D` address decomposition. The implementation handles the 32x16x4 macro-tile layout and separate 3D address periods; it does not treat a volume as a stack of 2D slices.
+- **E — 3D address periods:** added period reporting and complete round-trip tests for 1-byte elements (64x32x8) and BC1 blocks (32x32x8). Two-byte and larger elements use the 32x32x8 period. The tests verify full-period address uniqueness as well as actual row-major output.
 - **E — endian handling:** added explicit None, 8-in-16, 8-in-32 and 16-in-32 transforms. 2D and 3D untile operations can apply the selected transform during the copy pass, avoiding a second full-size output buffer. The caller must supply a mode grounded in verified texture metadata.
-- **G — regression coverage:** added golden address vectors, full macro-tile bijection checks, BC1/BC3 2D checks, a 3D BC1 macro-tile round trip, endian transform checks, truncation/invalid-pitch checks and cancellation checks.
-- **Verification:** Windows .NET 10 CI run #1181 on `5eabe301` built both projects with **0 warnings / 0 errors** and reported **320 passed / 0 failed**.
-- **Integration boundary:** these are reusable untile primitives, not yet an automatic Xbox DDS import path. The Xbox-specific DDS extension is still rejected by the general converter until its tile metadata, platform generation and layout are validated. Packed mip tails, array/cubemap layout, Xenos resource extraction and end-to-end game texture conversion remain outstanding.
+- **E — Xbox DDS boundary:** clarified that Microsoft's `XBOX` DDS extension is a separate platform-specific container. Its tile mode is not assumed to be the Xbox 360 Xenos layout; automatic conversion remains rejected until the target graphics platform and XDK/GDK generation are identified and supported.
+- **D — PS4 ELF:** entry-point containment checks now also apply to PS4 `ET_SCE_EXEC` and `ET_SCE_DYNEXEC` executable types, with valid and invalid fixtures.
+- **G — regression coverage:** added golden address vectors, full 2D/3D address-period bijection checks, BC1/BC3 block ordering, endian transforms, truncation/invalid-pitch checks, cancellation and PS4 SCE entry-point cases.
+- **F/G — CI:** removed the duplicate codex-branch push trigger because pull-request synchronization already tests those commits. This avoids overlapping builds cancelling one another.
+- **Verification:** Windows .NET 10 CI run #1196 on `3fa8c28e` built both projects with **0 warnings / 0 errors** and reported **328 passed / 0 failed**.
+- **Integration boundary:** these are reusable Xenos untile primitives, not yet an automatic Xbox 360 DDS import path. Packed mip tails, array/cubemap layout, resource extraction, exact platform-specific Xbox DDS decoding and end-to-end game texture conversion remain outstanding.
 
 ## Remaining major gaps
 
@@ -50,7 +56,9 @@ These are engineering estimates, not test-pass percentages, completed feature co
 - Commit `3e72fdde`: **299 passed, 0 failed**.
 - Commit `e73415c8`: **318 passed, 0 failed**; introduced the 2D/3D untile and endian regression set.
 - Commit `5eabe301`: **320 passed, 0 failed**; added 3D truncation and cancellation checks.
-- The next documentation/cancellation-responsiveness commit is separate from this verified code snapshot and must pass CI before being called verified.
+- Commit `327ee354`: **323 passed, 0 failed**; verified complete 3D address periods.
+- Commit `ef184667`: **328 passed, 0 failed**; verified complete 3D untile round trips, PS4 SCE entry points and corrected Xbox DDS platform messaging.
+- Commit `3fa8c28e`: **328 passed, 0 failed**; verified the CI workflow de-duplication change.
 
 ## Latest verified work
 

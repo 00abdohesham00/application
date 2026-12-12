@@ -41,7 +41,9 @@ Select an MTL file and export an engine-neutral JSON manifest. Common ambient/di
 
 ## Texture conversion
 
-PPM P3/P6, PNG, JPEG, BMP, TIFF, uncompressed and RLE TGA (8-bit grayscale, 16-bit grayscale-alpha, and 16/24/32-bit true-color), and legacy DXT1-DXT5 / BC5-ATI2 DDS source textures can be decoded and converted to PNG, BMP, JPEG or TIFF. Raster input is normalized to BGRA32 to preserve alpha where the source and destination formats support it. DDS conversion emits the base mip only; source mip levels are validated for payload bounds but are not copied into raster output. DX10 DDS, cubemaps, volume textures, color-mapped TGA and Xbox 360-specific tiled/swizzled formats remain unsupported. The Microsoft `XBOX` DDS extension is a separate platform-specific container; its tile mode is not assumed to be the Xbox 360 Xenos layout, and it remains rejected until a decoder for the exact target graphics platform and XDK/GDK generation is available. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes.
+PPM P3/P6, PNG, JPEG, BMP, TIFF, uncompressed and RLE TGA (8-bit grayscale, 16-bit grayscale-alpha, and 16/24/32-bit true-color), and legacy DXT1-DXT5 / BC5-ATI2 DDS source textures can be decoded and converted to PNG, BMP, JPEG or TIFF. Raster input is normalized to BGRA32 to preserve alpha where the source and destination formats support it. DDS conversion emits the base mip only; source mip levels are validated for payload bounds but are not copied into raster output. DX10 DDS, cubemaps, volume textures, color-mapped TGA and Xbox 360-specific tiled/swizzled formats remain unsupported. The Microsoft `XBOX` DDS extension is a separate platform-specific container; its tile mode is not assumed to be the Xbox 360 Xenos layout, and it remains rejected until a decoder for the exact target graphics platform and XDK/GDK generation is available.
+
+The low-level `Xbox360TextureUntiler` service also contains separately tested 2D and 3D Xenos block-address untile primitives, including explicit endian transforms. These primitives are not yet connected to automatic DDS ingestion, mip-tail reconstruction, array/cubemap handling or an end-to-end game texture conversion path. The written file is decoded again and its dimensions checked. RGBA base and full mip-chain estimates are reported. These are uncompressed estimates; they are not console-specific encoded sizes.
 
 ## Integrated prepared asset package workflow
 
@@ -64,7 +66,7 @@ Run the custom regression harness:
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -- .\DemoAssets\PortingStudioDemoGame
 ```
 
-The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The source currently contains 262 `Check(...)` assertions. This is a count of assertions in source, not a claim that they passed. A Windows .NET 10 GitHub Actions run reached the application build and exposed one collection-type compile error in SFO notes; that error has been fixed on the branch. The corrected latest revision still needs a fresh CI run, so no passing build/test result is claimed.
+The runner reports each assertion and a final `RESULT: ... passed, ... failed` line. The latest verified revision contains **328 regression checks**. Windows .NET 10 CI run [#1196](https://github.com/00abdohesham00/application/actions/runs/49021857400) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **328 passed, 0 failed**. Pull-request commits are tested through the pull-request workflow; main pushes and manual dispatch are also supported.
 
 ## Platform and security limitations
 
@@ -83,7 +85,7 @@ The scanner recognizes PS4-related PKG, PSARC, PFS, SELF/SPRX and ELF assets. Co
 - PSARC: validates the header, TOC, fixed 16-bit block-size table, block references and stored data ranges.
 - PFS: validates the little-endian superblock, format/version, block size, read-only/clean flags and basic inode metadata consistency.
 - SELF/SPRX: validates the SELF header, metadata region, segment table and non-overlapping stored segment payload bounds; SELF magic is also detected in generic BIN/PRX files.
-- ELF: validates class/endianness, header and section/program table bounds, plus file-backed program segment sizes and alignment; ELF magic is also detected in generic BIN/PRX/object files.
+- ELF: validates class/endianness, header and section/program table bounds, plus file-backed program segment sizes and alignment; ELF magic is also detected in generic BIN/PRX/object files. Entry-point containment in executable PT_LOAD segments is also checked for standard ET_EXEC/ET_DYN and PS4 ET_SCE_EXEC/ET_SCE_DYNEXEC types.
 
 
 SELF/SPRX inspection also checks the embedded ELF header and its program/section table bounds. These checks do not decrypt packages or filesystems, verify cryptographic signatures, decompress archives, extract files or convert executable code. PARAM.SFO files receive bounded PSF-header/index-table validation and selected metadata fields are surfaced in the compatibility report. Structural inspection is not game compatibility certification.
