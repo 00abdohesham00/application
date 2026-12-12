@@ -1,4 +1,9 @@
-# Build and test status — 10 December 2026
+# Build and test status — 12 December 2026
+
+## Latest repository CI
+
+- Windows .NET 10 build and regression workflow run `48977469549` passed for commit `dede4740ae0b8dbdff857f3e1ac332489cd7ed73` (before the newest MTL hardening change).
+- The current MTL source-stream and manifest-write hardening is committed and awaiting its own CI result; do not treat the earlier green run as verification of this newer commit.
 
 ## Commands attempted in this execution
 
