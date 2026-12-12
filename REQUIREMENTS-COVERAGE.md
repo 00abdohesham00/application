@@ -18,7 +18,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | OBJ repair: duplicate positions, unused vertices, degenerate triangles, winding | Extended in this increment | MeshRepairOptimizationService; local manifold winding only, opt-in operation, tests added but not run here. |
 | OBJ simplification | Partial | Deterministic spatial vertex clustering with quality slider/presets; not feature-aware QEM and can alter seams/silhouettes. |
 | Material conversion | Partial | MTL to engine-neutral JSON; common fields and texture refs, not Xbox shader/material binary. |
-| Prepared package/build preparation | Partial | SHA-256 package inventory manifest and existing output revalidation; not dependency-closed platform package or executable build. |
+| Prepared package/build preparation | Extended / partial | Multi-model dependency-closed OBJ preparation, shared-dependency deduplication, transactional output, SHA-256 inventory verification and semantic OBJ → MTL → texture reference validation. Still not an Xbox 360 platform package or executable build. |
 | Xbox 360 format/SDK/runtime compatibility | Not implemented / unverified | Requires legitimate platform SDK/toolchain and target hardware; structural checks are not proof. |
 | Preserve existing UI and architecture | Implemented in source / statically checked | Changes are additive to existing WPF project; runtime regression still pending. |
 
@@ -30,7 +30,7 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Asynchronous long operations | Partial | Mesh repair runs on background task; texture batch already asynchronous. Directory scan and some analysis are asynchronous. |
 | Progress for batch operations | Implemented in existing pipeline | Texture batch progress is exposed. Mesh repair currently shows indeterminate progress rather than per-face percentage. |
 | Safe output/no source overwrite | Implemented in new services | Mesh output refuses same/existing file; package manifest refuses overwrite; texture/OBJ prep have path protections. |
-| Path traversal/reparse protection | Partial | Existing preparation services have stronger path checks; new package manifest rejects reparse points; MTL texture resolution is read-only. |
+| Path traversal/reparse protection | Extended | Package builder, manifest verifier and semantic validator reject unsafe relative paths and reparse-point traversal; semantic validation checks OBJ/MTL dependencies remain inside the package root. |
 | No unnecessary NuGet dependencies | Implemented | No new package references added. |
 | Backups | Partial | Work performed on a separate extracted copy; no in-place original files changed. No per-file backup snapshots created inside the package. |
 
@@ -41,10 +41,10 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Existing custom regression runner | Present | 77 `Check(...)` calls in source. |
 | New mesh repair regression coverage | Added, not executed | Duplicate weld, degenerate removal, unused removal, attributes/sections, winding, negative indices, overwrite guard and simplification. |
 | MTL manifest regression coverage | Added, not executed | Material export, texture path and overwrite guard. |
-| Package manifest regression coverage | Added, not executed | SHA-256 inventory, explicit non-executable status and overwrite guard. |
-| Build | Not executed | `dotnet` is not installed in this environment; exact command exited 127. |
-| Runtime/WPF UI tests | Not executed | Requires Windows WPF runtime. |
-| Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied. |
+| Package manifest regression coverage | Verified | SHA-256 inventory, explicit non-executable status, overwrite guard, tampering, missing/unexpected files and unsafe paths. |\n| Package semantic dependency regression coverage | Verified | Quoted OBJ/MTL paths, map options with negative numeric values, missing textures, undefined materials, traversal rejection and cancellation.
+| Build | Verified in Windows CI | Both WPF and regression projects built in Release on .NET 10.
+| Runtime/WPF UI tests | Not executed | CI compiles the WPF application; manual interactive testing still requires a Windows desktop session. |
+| Xbox 360 SDK/hardware validation | Not executed | No platform SDK/hardware environment supplied.
 
 
 ## Codex continuation — dependency-closed package stage
@@ -58,3 +58,4 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 | Package output structural revalidation | Integrated in WPF workflow | Runs existing directory scan and compatibility analysis after manifest creation. It does not prove console compatibility. |
 | Multi-model package UI selection | Implemented in source | Extended-selection ListBox supports Ctrl/Shift selection and passes all selected OBJ paths to the package builder. |
 | Xbox 360 executable/package generation | Not implemented | Requires legitimate SDK/toolchain and target build inputs. |
+\n\n## Semantic package validation — 12 December 2026\n\n| Requirement | Status | Evidence / limitation |\n|---|---|---|\n| OBJ → MTL → texture reference validation | Extended / verified | New `PreparedPackageSemanticValidator` checks quoted library and texture paths, `usemtl` declarations, missing dependencies, unsafe paths and reparse points with bounded reads and cancellation. |\n| Package workflow integration | Implemented / verified | Dependency-closed package creation runs semantic validation and displays the result alongside SHA-256 integrity verification. |\n| Windows .NET 10 CI | Verified | Run #1209: both Release builds succeeded; **334 passed / 0 failed**. |\n
