@@ -1379,12 +1379,17 @@ public sealed class CompatibilityAnalyzer
 
             int minimumSectionSize = is64Bit ? 64 : 40;
             byte[] sectionHeader = new byte[minimumSectionSize];
+            var sectionNameOffsets = new List<uint>(sectionCount);
             for (int index = 0; index < sectionCount; index++)
             {
                 long sectionHeaderOffset = checked((long)sectionOffset + (long)index * sectionEntrySize);
                 stream.Position = sectionHeaderOffset;
                 stream.ReadExactly(sectionHeader);
 
+                uint sectionNameOffset = littleEndian
+                    ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(0, 4))
+                    : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(0, 4));
+                sectionNameOffsets.Add(sectionNameOffset);
                 uint sectionType = littleEndian
                     ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(4, 4))
                     : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(4, 4));
@@ -1418,6 +1423,23 @@ public sealed class CompatibilityAnalyzer
                     : BinaryPrimitives.ReadUInt32BigEndian(sectionTypeBytes);
                 if (stringSectionType != 3)
                     throw new InvalidDataException("ELF section-name string-table index does not reference an SHT_STRTAB section.");
+
+                stream.Position = stringSectionHeader;
+                stream.ReadExactly(sectionHeader);
+                ulong stringTableOffset = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(sectionHeader.AsSpan(24, 8)) : BinaryPrimitives.ReadUInt64BigEndian(sectionHeader.AsSpan(24, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(16, 4)) : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(16, 4)));
+                ulong stringTableSize = is64Bit
+                    ? (littleEndian ? BinaryPrimitives.ReadUInt64LittleEndian(sectionHeader.AsSpan(32, 8)) : BinaryPrimitives.ReadUInt64BigEndian(sectionHeader.AsSpan(32, 8)))
+                    : (littleEndian ? BinaryPrimitives.ReadUInt32LittleEndian(sectionHeader.AsSpan(20, 4)) : BinaryPrimitives.ReadUInt32BigEndian(sectionHeader.AsSpan(20, 4)));
+
+                for (int index = 0; index < sectionNameOffsets.Count; index++)
+                {
+                    uint nameOffset = sectionNameOffsets[index];
+                    if ((ulong)nameOffset >= stringTableSize && nameOffset != 0)
+                        throw new InvalidDataException(
+                            $"ELF section header {index} name offset is outside the section-name string table.");
+                }
             }
         }
 
