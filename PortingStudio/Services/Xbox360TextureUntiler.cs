@@ -21,6 +21,7 @@ public static class Xbox360TextureUntiler
 {
     public const int StorageAlignmentBlocks = 32;
     public const int MaximumDimensionBlocks = 16384;
+    public const int MaximumVolumeDimensionBlocks = 2048;
     public const long MaximumOutputBytes = 256L * 1024 * 1024;
 
     /// <summary>
@@ -96,6 +97,150 @@ public static class Xbox360TextureUntiler
         }
 
         return linear;
+    }
+
+    /// <summary>
+    /// Converts one independently stored 3D Xenos mip from tiled block storage
+    /// into row-major Z/Y/X block order. Volume storage dimensions are rounded
+    /// to 32x32x4 blocks for address calculation. This is not a stack of 2D mips.
+    /// </summary>
+    public static byte[] Untile3D(
+        ReadOnlySpan<byte> tiledData,
+        int widthBlocks,
+        int heightBlocks,
+        int depthBlocks,
+        int pitchBlocks,
+        int storageHeightBlocks,
+        int bytesPerBlock,
+        Xbox360TextureEndianMode endianMode = Xbox360TextureEndianMode.None,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateVolumeDimensions(widthBlocks, heightBlocks, depthBlocks,
+            pitchBlocks, storageHeightBlocks, bytesPerBlock);
+        int endianUnitSize = GetEndianUnitSize(endianMode);
+        if (bytesPerBlock % endianUnitSize != 0)
+            throw new InvalidDataException(
+                $"The {bytesPerBlock}-byte block size is incompatible with {endianMode}.");
+
+        long requiredSourceBytes = 0;
+        for (int z = 0; z < depthBlocks; z++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int y = 0; y < heightBlocks; y++)
+            {
+                for (int x = 0; x < widthBlocks; x++)
+                {
+                    long offset = CalculateTiledBlockOffset3DUnchecked(
+                        x, y, z, pitchBlocks, storageHeightBlocks, bytesPerBlock);
+                    requiredSourceBytes = Math.Max(requiredSourceBytes, offset + bytesPerBlock);
+                }
+            }
+        }
+
+        long outputBytes = checked((long)widthBlocks * heightBlocks * depthBlocks * bytesPerBlock);
+        if (requiredSourceBytes > int.MaxValue || outputBytes > MaximumOutputBytes)
+            throw new InvalidDataException(
+                $"The requested tiled volume exceeds the supported in-memory output limit of {MaximumOutputBytes:N0} bytes.");
+        if (tiledData.Length < requiredSourceBytes)
+            throw new InvalidDataException(
+                $"Tiled volume is truncated: expected at least {requiredSourceBytes:N0} addressed bytes, got {tiledData.Length:N0}.");
+
+        byte[] linear = new byte[(int)outputBytes];
+        for (int z = 0; z < depthBlocks; z++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int y = 0; y < heightBlocks; y++)
+            {
+                for (int x = 0; x < widthBlocks; x++)
+                {
+                    long sourceOffset = CalculateTiledBlockOffset3DUnchecked(
+                        x, y, z, pitchBlocks, storageHeightBlocks, bytesPerBlock);
+                    int destinationOffset = checked(
+                        ((z * heightBlocks + y) * widthBlocks + x) * bytesPerBlock);
+                    CopyEndianTransformedElement(
+                        tiledData.Slice(checked((int)sourceOffset), bytesPerBlock),
+                        linear.AsSpan(destinationOffset, bytesPerBlock),
+                        endianMode);
+                }
+            }
+        }
+
+        return linear;
+    }
+
+    /// <summary>
+    /// Returns the Xenos 3D tiled byte offset for a block coordinate.
+    /// Coordinates are compression blocks for BC formats, not texels.
+    /// </summary>
+    public static long CalculateTiledBlockOffset3D(
+        int x,
+        int y,
+        int z,
+        int pitchBlocks,
+        int storageHeightBlocks,
+        int bytesPerBlock)
+    {
+        ValidateVolumeDimensions(
+            Math.Max(1, x + 1), Math.Max(1, y + 1), Math.Max(1, z + 1),
+            pitchBlocks, storageHeightBlocks, bytesPerBlock);
+        if (x < 0 || x >= pitchBlocks)
+            throw new ArgumentOutOfRangeException(nameof(x));
+        if (y < 0 || y >= storageHeightBlocks)
+            throw new ArgumentOutOfRangeException(nameof(y));
+        if (z < 0 || z >= MaximumVolumeDimensionBlocks)
+            throw new ArgumentOutOfRangeException(nameof(z));
+        return CalculateTiledBlockOffset3DUnchecked(
+            x, y, z, pitchBlocks, storageHeightBlocks, bytesPerBlock);
+    }
+
+    private static long CalculateTiledBlockOffset3DUnchecked(
+        int x,
+        int y,
+        int z,
+        int pitchBlocks,
+        int storageHeightBlocks,
+        int bytesPerBlock)
+    {
+        int bytesPerBlockLog2 = System.Numerics.BitOperations.TrailingZeroCount((uint)bytesPerBlock);
+        long outerBlocks = (((((long)(z >> 2) * (storageHeightBlocks >> 4) +
+            (y >> 4)) * (pitchBlocks >> 5) + (x >> 5)) << 7));
+        long innerBlocks = ((long)(z & 0b11) << 5) |
+            ((long)((y >> 1) & 0b11) << 3) | (uint)(x & 0b111);
+        long outerInnerBytes = checked((outerBlocks | innerBlocks) << bytesPerBlockLog2);
+        int bank = ((y >> 3) ^ (z >> 2)) & 1;
+        int pipe = ((x >> 3) & 0b11) ^ (bank << 1);
+        return ((long)(y & 1) << 4) | ((long)pipe << 6) | ((long)bank << 11) |
+            (outerInnerBytes & 0b1111) |
+            (((outerInnerBytes >> 4) & 1) << 5) |
+            (((outerInnerBytes >> 5) & 0b111) << 8) |
+            ((outerInnerBytes >> 8) << 12);
+    }
+
+    private static void ValidateVolumeDimensions(
+        int widthBlocks,
+        int heightBlocks,
+        int depthBlocks,
+        int pitchBlocks,
+        int storageHeightBlocks,
+        int bytesPerBlock)
+    {
+        if (widthBlocks is < 1 or > MaximumVolumeDimensionBlocks)
+            throw new ArgumentOutOfRangeException(nameof(widthBlocks));
+        if (heightBlocks is < 1 or > MaximumVolumeDimensionBlocks)
+            throw new ArgumentOutOfRangeException(nameof(heightBlocks));
+        if (depthBlocks is < 1 or > 1024)
+            throw new ArgumentOutOfRangeException(nameof(depthBlocks));
+        if (pitchBlocks < widthBlocks || pitchBlocks > MaximumVolumeDimensionBlocks ||
+            pitchBlocks % StorageAlignmentBlocks != 0)
+            throw new ArgumentOutOfRangeException(nameof(pitchBlocks),
+                "Xenos 3D pitch must cover the visible width and be aligned to 32 blocks.");
+        if (storageHeightBlocks < heightBlocks ||
+            storageHeightBlocks > MaximumVolumeDimensionBlocks ||
+            storageHeightBlocks % StorageAlignmentBlocks != 0)
+            throw new ArgumentOutOfRangeException(nameof(storageHeightBlocks),
+                "Xenos 3D storage height must cover the visible height and be aligned to 32 blocks.");
+        ValidateBytesPerBlock(bytesPerBlock);
     }
 
     private static int GetEndianUnitSize(Xbox360TextureEndianMode endianMode) =>
