@@ -67,10 +67,22 @@ public static class Xbox360TextureUntiler
             throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
 
         long totalOutputBytes = 0;
+        Xbox360TextureMip3D? previousMip = null;
         foreach (Xbox360TextureMip3D mip in mipSnapshot)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(mip);
+            if (previousMip is not null)
+            {
+                if (mip.WidthBlocks > previousMip.WidthBlocks ||
+                    mip.HeightBlocks > previousMip.HeightBlocks ||
+                    mip.DepthBlocks > previousMip.DepthBlocks)
+                    throw new InvalidDataException("3D mip dimensions must not grow between successive levels.");
+                if (mip.BytesPerBlock != previousMip.BytesPerBlock ||
+                    mip.EndianMode != previousMip.EndianMode)
+                    throw new InvalidDataException("All 3D mip levels must use the same block size and endian mode.");
+            }
+            previousMip = mip;
             ValidateVolumeDimensions(mip.WidthBlocks, mip.HeightBlocks, mip.DepthBlocks,
                 mip.PitchBlocks, mip.StorageHeightBlocks, mip.BytesPerBlock);
             int endianUnitSize = GetEndianUnitSize(mip.EndianMode);
@@ -128,10 +140,21 @@ public static class Xbox360TextureUntiler
             throw new ArgumentOutOfRangeException(nameof(maximumTotalOutputBytes));
 
         long totalOutputBytes = 0;
+        Xbox360TextureMip2D? previousMip = null;
         foreach (Xbox360TextureMip2D mip in mipSnapshot)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(mip);
+            if (previousMip is not null)
+            {
+                if (mip.WidthBlocks > previousMip.WidthBlocks ||
+                    mip.HeightBlocks > previousMip.HeightBlocks)
+                    throw new InvalidDataException("2D mip dimensions must not grow between successive levels.");
+                if (mip.BytesPerBlock != previousMip.BytesPerBlock ||
+                    mip.EndianMode != previousMip.EndianMode)
+                    throw new InvalidDataException("All 2D mip levels must use the same block size and endian mode.");
+            }
+            previousMip = mip;
             ValidateDimensions(mip.WidthBlocks, mip.HeightBlocks, mip.PitchBlocks, mip.BytesPerBlock);
             int endianUnitSize = GetEndianUnitSize(mip.EndianMode);
             if (mip.BytesPerBlock % endianUnitSize != 0)

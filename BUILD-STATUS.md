@@ -482,3 +482,9 @@ The following implementation work has been added after the last recorded Windows
 - **E/G:** Both 2D and 3D mip-set operations now copy the bounded 1–32 descriptor list into a fixed array before validation and output processing. Both passes therefore use the same descriptor values, rather than re-reading a caller-owned list between preflight and allocation.
 - **E/G:** The 3D mip-set regression now supplies different source payloads for the two levels and confirms the outputs remain distinct as well as matching individual untile calls.
 - Windows .NET 10 CI run #1227 on commit aaf108d: **342 passed / 0 failed**. WPF and regression-runner builds succeeded with **0 warnings and 0 errors**.
+
+## Mip-chain descriptor consistency checks — 12 December 2026
+
+- **E/G:** 2D and 3D mip-set preflight now rejects dimensions that grow between successive levels and rejects block-size or endian-mode changes within one chain. Equal block dimensions remain permitted because small compressed texel mips can occupy the same number of blocks.
+- Added regression checks for growing 2D/3D levels and inconsistent block formats. These checks run before output allocation.
+- Latest verified Windows .NET 10 CI before this addition: run #1229 on commit bb3fb7d, 342 passed / 0 failed; both builds succeeded with 0 warnings and 0 errors. The new chain-consistency checks await CI.

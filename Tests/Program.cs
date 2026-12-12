@@ -2820,6 +2820,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     try { Xbox360TextureUntiler.Untile2DMips(Array.Empty<Xbox360TextureMip2D>()); }
     catch (ArgumentOutOfRangeException) { emptyMipSetRejected = true; }
     Check("Xenos mip set rejects an empty descriptor list", emptyMipSetRejected);
+    bool growingMipRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2DMips(new[]
+        {
+            new Xbox360TextureMip2D(Array.Empty<byte>(), 8, 8, 32, 8),
+            new Xbox360TextureMip2D(Array.Empty<byte>(), 16, 8, 32, 8)
+        });
+    }
+    catch (InvalidDataException) { growingMipRejected = true; }
+    Check("Xenos 2D mip set rejects dimensions that grow between levels", growingMipRejected);
+    bool inconsistentMipFormatRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2DMips(new[]
+        {
+            new Xbox360TextureMip2D(Array.Empty<byte>(), 8, 8, 32, 8),
+            new Xbox360TextureMip2D(Array.Empty<byte>(), 4, 4, 32, 16)
+        });
+    }
+    catch (InvalidDataException) { inconsistentMipFormatRejected = true; }
+    Check("Xenos 2D mip set rejects inconsistent block formats", inconsistentMipFormatRejected);
     using (var cancelledMipSet = new CancellationTokenSource())
     {
         cancelledMipSet.Cancel();
@@ -2912,6 +2934,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         catch (OperationCanceledException) { cancellationObserved = true; }
         Check("Xenos 3D mip set observes cancellation before processing", cancellationObserved);
     }
+
+    bool growingVolumeMipRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile3DMips(new[]
+        {
+            new Xbox360TextureMip3D(Array.Empty<byte>(), 8, 8, 2, 32, 32, 8),
+            new Xbox360TextureMip3D(Array.Empty<byte>(), 16, 8, 2, 32, 32, 8)
+        });
+    }
+    catch (InvalidDataException) { growingVolumeMipRejected = true; }
+    Check("Xenos 3D mip set rejects dimensions that grow between levels", growingVolumeMipRejected);
+    bool inconsistentVolumeMipFormatRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile3DMips(new[]
+        {
+            new Xbox360TextureMip3D(Array.Empty<byte>(), 8, 8, 2, 32, 32, 8),
+            new Xbox360TextureMip3D(Array.Empty<byte>(), 4, 4, 1, 32, 32, 16)
+        });
+    }
+    catch (InvalidDataException) { inconsistentVolumeMipFormatRejected = true; }
+    Check("Xenos 3D mip set rejects inconsistent block formats", inconsistentVolumeMipFormatRejected);
 
     var xenos3DOneBytePeriod = Xbox360TextureUntiler.GetAddressPeriod3DBlocks(1);
     var xenos3DBc1Period = Xbox360TextureUntiler.GetAddressPeriod3DBlocks(8);
