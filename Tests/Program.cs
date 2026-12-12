@@ -370,6 +370,27 @@ try
     byte[] invalidPsarcFixture = (byte[])psarcFixture.Clone();
     invalidPsarcFixture[61] = 0xFF;
     File.WriteAllBytes(Path.Combine(project, "invalid-block-range.psarc"), invalidPsarcFixture);
+
+    // Two valid TOC entries with distinct block-table slices but deliberately
+    // aliased payload offsets exercise archive-level stored-range validation.
+    byte[] overlappingPayloadPsarc = new byte[104];
+    psarcFixture.AsSpan(0, 32).CopyTo(overlappingPayloadPsarc);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(overlappingPayloadPsarc.AsSpan(12, 4), 96);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(overlappingPayloadPsarc.AsSpan(20, 4), 2);
+    overlappingPayloadPsarc[56] = 4;
+    overlappingPayloadPsarc[61] = 96;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(overlappingPayloadPsarc.AsSpan(78, 4), 1);
+    overlappingPayloadPsarc[86] = 4;
+    overlappingPayloadPsarc[91] = 96;
+    overlappingPayloadPsarc[93] = 4;
+    overlappingPayloadPsarc[95] = 4;
+    for (int i = 96; i < overlappingPayloadPsarc.Length; i++)
+        overlappingPayloadPsarc[i] = (byte)(i - 95);
+    File.WriteAllBytes(Path.Combine(project, "overlapping-payload.psarc"), overlappingPayloadPsarc);
+
+    byte[] adjacentPayloadPsarc = (byte[])overlappingPayloadPsarc.Clone();
+    adjacentPayloadPsarc[91] = 100;
+    File.WriteAllBytes(Path.Combine(project, "adjacent-payload.psarc"), adjacentPayloadPsarc);
     File.WriteAllText(Path.Combine(project, "game.sdat"), "container candidate");
         string invalidSfoPath = Path.Combine(project, "broken.sfo");
     File.WriteAllText(invalidSfoPath, "not SFO");
@@ -854,6 +875,12 @@ try
         consoleReport.Assets.Any(a => a.Asset == "invalid-block-range.psarc" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("stored data range outside the archive", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects overlapping PSARC stored payload ranges but accepts adjacent ranges",
+        consoleReport.Assets.Any(a => a.Asset == "overlapping-payload.psarc" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("overlapping stored data ranges", StringComparison.OrdinalIgnoreCase))) &&
+        consoleReport.Assets.Any(a => a.Asset == "adjacent-payload.psarc" &&
+            a.StructuralStatus == "Header and table inspected"));
     Check("Compatibility analyzer rejects PS4 PKG entry tables outside the file",
         consoleReport.Assets.Any(a => a.Asset == "invalid-table.pkg" &&
             a.StructuralStatus == "Invalid or unsupported" &&
