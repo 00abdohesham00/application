@@ -2557,6 +2557,11 @@ public sealed class CompatibilityAnalyzer
             }
         }
 
+        report.EstimatedTextureBc1MipChainBytes = report.Assets.Sum(asset => asset.EstimatedBc1MipChainBytes ?? 0);
+        report.EstimatedTextureBc2MipChainBytes = report.Assets.Sum(asset => asset.EstimatedBc2MipChainBytes ?? 0);
+        report.EstimatedTextureBc3MipChainBytes = report.Assets.Sum(asset => asset.EstimatedBc3MipChainBytes ?? 0);
+        report.EstimatedTextureBc5MipChainBytes = report.Assets.Sum(asset => asset.EstimatedBc5MipChainBytes ?? 0);
+
         if (totalMipBytes > profile.RecommendedTextureMemoryBudgetBytes)
         {
             Add(
