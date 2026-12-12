@@ -1,3 +1,15 @@
+## Bounded Xenos mip planning and mesh-analysis optimization — 13 December 2026
+
+### Modified
+- `PortingStudio/Services/Xbox360TextureUntiler.cs` — public 2D/3D minimum addressed-source-size helpers; per-mip and aggregate address-work ceilings; early output-size validation; shared checks used by untile operations.
+- `PortingStudio/Services/Xbox360ResourcePlanner.cs` — validates typed 2D, 3D and geometry estimates before unified-memory aggregation.
+- `PortingStudio/Services/MeshTopologyAnalyzer.cs` — value-tuple duplicate-face keys reduce per-triangle string allocations.
+- `Tests/Program.cs` — exact-size/truncated payload, adversarial work-limit, aggregate mip-set and malformed typed-estimate regressions.
+- `README.md`, `CHANGELOG.md`, `BUILD-STATUS.md`, `REQUIREMENTS-COVERAGE.md`, `DEVELOPER-HANDOFF.md` — updated feature scope and CI snapshot.
+
+### Latest verification
+- Windows .NET 10 CI run [#1280](https://github.com/00abdohesham00/application/actions/runs/49032797347): both Release builds succeeded with **0 warnings / 0 errors**; **401 passed / 0 failed**.
+
 ## Machine-readable package semantic validation report — 12 December 2026
 
 ### New
