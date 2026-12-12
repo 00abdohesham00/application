@@ -325,3 +325,11 @@ The following implementation work has been added after the last recorded Windows
 
 - **E/G:** Aggregate texture planning now accepts an optional cancellation token and enforces a 100,000-texture request ceiling, preventing an unbounded enumerable from consuming memory indefinitely. Existing callers remain compatible.
 - Added cancellation and over-limit regression checks. This Xbox resource-planning update awaits Windows .NET 10 CI.
+
+
+## Bounded and cancellable prepared-package tree traversal — 12 December 2026
+
+- **F/G:** Replaced recursive SearchOption.AllDirectories reparse-point discovery with iterative directory traversal that checks cancellation between entries, rejects reparse points as it walks, and stops after 2,000,000 total tree entries.
+- Package inventory files are sorted before manifest serialization so the output remains deterministic without relying on an unbounded recursive OrderBy scan.
+- Windows .NET 10 CI run #960 on commit 9862a34: **275 passed / 0 failed**; both application and regression-runner builds succeeded.
+- Estimated progress: A 93%, B 89%, C 92%, D 93%, E 60%, F 32%, G 87%, H 86%; overall application development 81%.
