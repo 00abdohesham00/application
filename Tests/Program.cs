@@ -2264,7 +2264,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         excessivePackageSelectionRejected && !Directory.Exists(Path.Combine(temp, "ExcessivePackageSelection")));
 
     string packageBuildOutput = Path.Combine(temp, "DependencyClosedPackage");
-    PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync([obj], project, packageBuildOutput);
+    var packageProgressEvents = new List<(int Completed, int Total, string Current)>();
+    var packageProgress = new InlineProgress<(int Completed, int Total, string Current)>(
+        value => packageProgressEvents.Add(value));
+    PreparedAssetPackageResult builtPackage = await new PreparedAssetPackageBuilder().BuildAsync(
+        [obj], project, packageBuildOutput, progress: packageProgress);
+    Check("Prepared package builder reports model, dependency and completion progress",
+        packageProgressEvents.Count >= 4 &&
+        packageProgressEvents.Any(value => value.Current.StartsWith("Preparing ", StringComparison.Ordinal)) &&
+        packageProgressEvents.Any(value => value.Current.StartsWith("Collecting ", StringComparison.Ordinal)) &&
+        packageProgressEvents[^1].Completed == 1 &&
+        packageProgressEvents[^1].Total == 1 &&
+        packageProgressEvents[^1].Current == "Package complete");
     Check("Prepared package builder triangulates selected OBJ", builtPackage.ModelsPrepared == 1 && builtPackage.TrianglesWritten == 2 && File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.obj")));
     Check("Prepared package builder closes MTL and texture dependencies", File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.mtl")) && File.Exists(Path.Combine(packageBuildOutput, "Textures", "tiny.ppm")) && builtPackage.FilesWritten >= 3);
     Check("Prepared package builder does not modify source assets", File.ReadAllText(obj).Contains("f -4/-4/-1") && File.Exists(ppm));
