@@ -17,6 +17,7 @@ public sealed class MtlMaterialConversionService
     private const int MaximumLines = 1_000_000;
     private const int MaximumMaterials = 100_000;
     private const int MaximumTextureReferences = 200_000;
+    private const int MaximumWarnings = 10_000;
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     { "newmtl", "Ka", "Kd", "Ks", "Ke", "Tf", "Ns", "Ni", "d", "Tr", "illum", "Pr", "Pm", "sharpness", "map_Ka", "map_Kd", "map_Ks", "map_Ke", "map_d", "map_Ns", "map_Pr", "map_Pm", "map_ORM", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
@@ -49,6 +50,7 @@ public sealed class MtlMaterialConversionService
             throw new IOException("Material manifest output cannot pass through symbolic links or reparse points.");
         var materials = new List<MutableMaterial>(); MutableMaterial? current = null;
         var warnings = new List<string>();
+        int omittedWarnings = 0;
         var materialNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int lineNumber = 0;
         int textureReferenceCount = 0;
@@ -73,15 +75,15 @@ public sealed class MtlMaterialConversionService
             string key = parts[0];
             if (key.Equals("newmtl", StringComparison.OrdinalIgnoreCase))
             {
-                if (parts.Length < 2) { warnings.Add("An empty newmtl declaration was ignored."); current = null; continue; }
+                if (parts.Length < 2) { AddWarning(warnings, ref omittedWarnings, "An empty newmtl declaration was ignored."); current = null; continue; }
                 if (materials.Count >= MaximumMaterials)
                     throw new InvalidDataException("MTL exceeds the 100,000-material conversion limit.");
                 string materialName = string.Join(" ", parts.Skip(1));
                 if (!materialNames.Add(materialName))
-                    warnings.Add($"Material name '{materialName}' is declared more than once; duplicate entries are preserved in source order.");
+                    AddWarning(warnings, ref omittedWarnings, $"Material name '{materialName}' is declared more than once; duplicate entries are preserved in source order.");
                 current = new MutableMaterial { Name = materialName }; materials.Add(current); continue;
             }
-            if (current == null) { warnings.Add($"Property '{key}' occurs before the first newmtl declaration."); continue; }
+            if (current == null) { AddWarning(warnings, ref omittedWarnings, $"Property '{key}' occurs before the first newmtl declaration."); continue; }
             if (!Known.Contains(key))
             {
                 current.Unsupported.Add(key);
@@ -93,10 +95,10 @@ public sealed class MtlMaterialConversionService
             if (normalizedKey is "ka" or "kd" or "ks" or "ke" or "tf" or "ns" or "ni" or "d" or "tr" or "illum" or "pr" or "pm" or "sharpness")
             {
                 if (!current.SeenProperties.Add(normalizedKey))
-                    warnings.Add($"Material '{current.Name}' declares '{key}' more than once; the last valid value is retained.");
+                    AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' declares '{key}' more than once; the last valid value is retained.");
                 if ((normalizedKey == "d" && current.SeenProperties.Contains("tr")) ||
                     (normalizedKey == "tr" && current.SeenProperties.Contains("d")))
-                    warnings.Add($"Material '{current.Name}' declares both d and Tr opacity values; source order determines the final opacity.");
+                    AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' declares both d and Tr opacity values; source order determines the final opacity.");
             }
 
             switch (normalizedKey)
@@ -104,35 +106,35 @@ public sealed class MtlMaterialConversionService
                 case "ka":
                     double[]? ambient = Vector(parts);
                     if (ambient == null)
-                        warnings.Add($"Material '{current.Name}' has an invalid Ka vector.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Ka vector.");
                     else
                         current.Ambient = ambient;
                     break;
                 case "kd":
                     double[]? diffuse = Vector(parts);
                     if (diffuse == null)
-                        warnings.Add($"Material '{current.Name}' has an invalid Kd vector.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Kd vector.");
                     else
                         current.Diffuse = diffuse;
                     break;
                 case "ks":
                     double[]? specular = Vector(parts);
                     if (specular == null)
-                        warnings.Add($"Material '{current.Name}' has an invalid Ks vector.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Ks vector.");
                     else
                         current.Specular = specular;
                     break;
                 case "ke":
                     double[]? emissive = Vector(parts);
                     if (emissive == null)
-                        warnings.Add($"Material '{current.Name}' has an invalid Ke vector.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Ke vector.");
                     else
                         current.Emissive = emissive;
                     break;
                 case "tf":
                     double[]? transmissionFilter = Vector(parts);
                     if (transmissionFilter == null)
-                        warnings.Add($"Material '{current.Name}' has an invalid Tf transmission-filter vector.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Tf transmission-filter vector.");
                     else
                         current.TransmissionFilter = transmissionFilter;
                     break;
@@ -140,18 +142,18 @@ public sealed class MtlMaterialConversionService
                     if (TryScalar(parts, out double sharpness) && sharpness >= 0 && sharpness <= 1000)
                         current.Sharpness = sharpness;
                     else
-                        warnings.Add($"Material '{current.Name}' has an invalid sharpness value; expected a finite number from 0 to 1000.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid sharpness value; expected a finite number from 0 to 1000.");
                     break;
                 case "ns":
                     if (TryScalar(parts, out double shininess) && shininess >= 0)
                         current.Shininess = shininess;
                     else
-                        warnings.Add($"Material '{current.Name}' has an invalid or negative Ns shininess value.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid or negative Ns shininess value.");
                     break;
                 case "ni":
                     double? opticalDensity = NullableScalar(parts);
                     if (opticalDensity == null || opticalDensity <= 0)
-                        warnings.Add($"Material '{current.Name}' has an invalid or non-positive Ni optical-density value.");
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid or non-positive Ni optical-density value.");
                     else
                         current.OpticalDensity = opticalDensity;
                     break;
@@ -159,51 +161,51 @@ public sealed class MtlMaterialConversionService
                     if (TryOpacityScalar(parts, out double dissolve, out bool haloOpacity))
                     {
                         if (dissolve < 0 || dissolve > 1)
-                            warnings.Add($"Material '{current.Name}' has d opacity outside [0, 1]; the value was clamped.");
+                            AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has d opacity outside [0, 1]; the value was clamped.");
                         current.Opacity = Math.Clamp(dissolve, 0, 1);
                         current.HaloOpacity = haloOpacity;
                     }
-                    else warnings.Add($"Material '{current.Name}' has an invalid d opacity value; expected 'd factor' or 'd -halo factor'.");
+                    else AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid d opacity value; expected 'd factor' or 'd -halo factor'.");
                     break;
                 case "tr":
                     if (TryScalar(parts, out double transparency))
                     {
                         if (transparency < 0 || transparency > 1)
-                            warnings.Add($"Material '{current.Name}' has Tr transparency outside [0, 1]; the value was clamped.");
+                            AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has Tr transparency outside [0, 1]; the value was clamped.");
                         current.Opacity = 1 - Math.Clamp(transparency, 0, 1);
                     }
-                    else warnings.Add($"Material '{current.Name}' has an invalid Tr transparency value.");
+                    else AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Tr transparency value.");
                     break;
                 case "illum":
                     if (parts.Length == 2 && int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int illum) && illum is >= 0 and <= 10)
                         current.Illumination = illum;
                     else
-                        warnings.Add($"Material '{current.Name}' has an invalid illum model; expected an integer from 0 to 10."); 
+                        AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid illum model; expected an integer from 0 to 10."); 
                     break;
                 case "pr":
                     if (TryScalar(parts, out double roughness))
                     {
                         if (roughness < 0 || roughness > 1)
-                            warnings.Add($"Material '{current.Name}' has Pr roughness outside [0, 1]; the value was clamped.");
+                            AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has Pr roughness outside [0, 1]; the value was clamped.");
                         current.Roughness = Math.Clamp(roughness, 0, 1);
                     }
-                    else warnings.Add($"Material '{current.Name}' has an invalid Pr roughness value.");
+                    else AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Pr roughness value.");
                     break;
                 case "pm":
                     if (TryScalar(parts, out double metallic))
                     {
                         if (metallic < 0 || metallic > 1)
-                            warnings.Add($"Material '{current.Name}' has Pm metallic value outside [0, 1]; the value was clamped.");
+                            AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has Pm metallic value outside [0, 1]; the value was clamped.");
                         current.Metallic = Math.Clamp(metallic, 0, 1);
                     }
-                    else warnings.Add($"Material '{current.Name}' has an invalid Pm metallic value.");
+                    else AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid Pm metallic value.");
                     break;
                 default:
                     if (key.StartsWith("map_", StringComparison.OrdinalIgnoreCase) || key.Equals("bump", StringComparison.OrdinalIgnoreCase) || key.Equals("norm", StringComparison.OrdinalIgnoreCase) || key.Equals("disp", StringComparison.OrdinalIgnoreCase) || key.Equals("decal", StringComparison.OrdinalIgnoreCase) || key.Equals("refl", StringComparison.OrdinalIgnoreCase))
                     {
                         if (!TryParseMapReference(parts, out string texture, out string? mapOptions, out string? mapError))
                         {
-                            warnings.Add($"Material '{current.Name}' has an invalid or unsupported '{key}' map declaration: {mapError}");
+                            AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' has an invalid or unsupported '{key}' map declaration: {mapError}");
                             break;
                         }
 
@@ -213,9 +215,9 @@ public sealed class MtlMaterialConversionService
                         if (++textureReferenceCount > MaximumTextureReferences)
                             throw new InvalidDataException("MTL exceeds the 200,000 texture-reference conversion limit.");
                         if (resolved == null)
-                            warnings.Add($"Material '{current.Name}' references texture '{texture}' outside the project asset root or with an invalid path; it was not resolved.");
+                            AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' references texture '{texture}' outside the project asset root or with an invalid path; it was not resolved.");
                         else if (!exists)
-                            warnings.Add($"Material '{current.Name}' references missing texture '{texture}'.");
+                            AddWarning(warnings, ref omittedWarnings, $"Material '{current.Name}' references missing texture '{texture}'.");
                     }
                     break;
             }
@@ -255,7 +257,17 @@ public sealed class MtlMaterialConversionService
                 File.Delete(temporaryOutput);
         }
 
+        if (omittedWarnings > 0)
+            warnings.Add($"Additional material-conversion warnings omitted: {omittedWarnings:N0}.");
         return new(source, output, descriptions.Count, descriptions.Sum(m=>m.Textures.Count), descriptions.Sum(m=>m.UnsupportedProperties.Count), warnings);
+    }
+
+    private static void AddWarning(List<string> warnings, ref int omittedWarnings, string message)
+    {
+        if (warnings.Count < MaximumWarnings)
+            warnings.Add(message);
+        else
+            omittedWarnings++;
     }
 
     private static string StripComment(string line)
