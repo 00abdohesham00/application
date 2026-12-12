@@ -2590,7 +2590,7 @@ public sealed class CompatibilityAnalyzer
         }
 
         return new NotSupportedException(
-            $"Xbox-specific DDS extension detected ({XboxDdsExtension.Describe(extension)}). Xenos tile mode and swizzled payload require an Xbox 360-aware untile parser.");
+            $"Xbox-specific DDS extension detected ({XboxDdsExtension.Describe(extension)}). The platform-specific tile mode and swizzled payload require a decoder matched to the target Xbox graphics platform and XDK/GDK generation.");
     }
 
     private static (int Width, int Height, int BitsPerPixel, string Format, int MipCount, long PayloadBytes) InspectDdsHeader(string path)

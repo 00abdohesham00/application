@@ -774,7 +774,7 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/xbox-tiled.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("Xbox-specific DDS extension detected") &&
-                n.Contains("tile mode") && n.Contains("Xenos"))));
+                n.Contains("tile mode") && n.Contains("XDK/GDK generation"))));
     Check("Compatibility analyzer reports truncated Xbox DDS extension headers",
         consoleReport.Assets.Any(a => a.Asset == "Textures/truncated-xbox-header.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
@@ -1915,7 +1915,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Path.Combine(temp, "XboxDds"), project, "PNG");
     Check("Texture conversion rejects Xbox-specific DDS until its tile metadata is validated",
         xboxDdsResult.Count == 1 && !xboxDdsResult[0].Success &&
-        xboxDdsResult[0].Message.Contains("Xenos tile mode", StringComparison.OrdinalIgnoreCase) &&
+        xboxDdsResult[0].Message.Contains("XDK/GDK generation", StringComparison.OrdinalIgnoreCase) &&
         xboxDdsResult[0].Message.Contains("tile mode=0x00000003", StringComparison.OrdinalIgnoreCase) &&
         xboxDdsResult[0].Message.Contains("base alignment=4096", StringComparison.OrdinalIgnoreCase) &&
         xboxDdsResult[0].Message.Contains("XDK version=0x12345678", StringComparison.OrdinalIgnoreCase));
