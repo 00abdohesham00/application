@@ -523,6 +523,29 @@ try
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(84, 4), 0x31545844);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(ddsFixture.AsSpan(108, 4), 0x1000);
     File.WriteAllBytes(ddsPath, ddsFixture);
+
+    byte[] dx10Bc1Fixture = new byte[156];
+    ddsFixture.AsSpan(0, 128).CopyTo(dx10Bc1Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc1Fixture.AsSpan(84, 4), 0x30315844);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc1Fixture.AsSpan(128, 4), 71);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc1Fixture.AsSpan(132, 4), 3);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc1Fixture.AsSpan(140, 4), 1);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc1.dds"), dx10Bc1Fixture);
+
+    byte[] dx10Bc5Fixture = new byte[164];
+    dx10Bc1Fixture.AsSpan(0, 148).CopyTo(dx10Bc5Fixture);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc5Fixture.AsSpan(128, 4), 83);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-bc5.dds"), dx10Bc5Fixture);
+
+    byte[] dx10ArrayFixture = (byte[])dx10Bc1Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10ArrayFixture.AsSpan(140, 4), 2);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-array.dds"), dx10ArrayFixture);
+
+    byte[] dx10CubeFixture = (byte[])dx10Bc1Fixture.Clone();
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(dx10CubeFixture.AsSpan(136, 4), 4);
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-cube.dds"), dx10CubeFixture);
+
+    File.WriteAllBytes(Path.Combine(project, "Textures", "dx10-truncated.dds"), dx10Bc1Fixture[..140]);
     var dxt1Conversion = await converter.ConvertBatchAsync([ddsPath],
         Path.Combine(temp, "DdsDxt1Decoded"), project, "PNG");
     byte[] dxt1Pixel = new byte[64];
@@ -769,6 +792,27 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/valid-dxt1.dds" &&
             a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
             a.BitsPerPixel == 4 && a.Notes.Any(n => n.Contains("DXT1") && n.Contains("payload bytes: 8"))));
+
+    Check("Compatibility analyzer structurally inspects DX10 BC1 DDS payloads",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc1.dds" &&
+            a.StructuralStatus == "Header inspected" && a.Width == 4 && a.Height == 4 &&
+            a.BitsPerPixel == 4 && a.Notes.Any(n => n.Contains("DXGI BC1_UNORM") && n.Contains("payload bytes: 8"))));
+    Check("Compatibility analyzer structurally inspects DX10 BC5 DDS payloads",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-bc5.dds" &&
+            a.StructuralStatus == "Header inspected" && a.BitsPerPixel == 8 &&
+            a.Notes.Any(n => n.Contains("DXGI BC5_UNORM") && n.Contains("payload bytes: 16"))));
+    Check("Compatibility analyzer rejects DX10 DDS arrays without array-aware payload accounting",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-array.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("texture arrays require array-aware", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects DX10 DDS cubemaps without face-aware payload accounting",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-cube.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("cubemaps require face-aware", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects truncated DX10 DDS extended headers",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-truncated.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("DX10 extended header is truncated", StringComparison.OrdinalIgnoreCase))));
 
     Check("Compatibility analyzer identifies Xbox DDS extension metadata without claiming to untile it",
         consoleReport.Assets.Any(a => a.Asset == "Textures/xbox-tiled.dds" &&

@@ -505,3 +505,10 @@ The following implementation work has been added after the last recorded Windows
 - **G:** Added regression checks for BC1 block-volume sizing, complete 3D mip-chain sizing, uncompressed RGBA volume sizing, invalid depth, invalid mip count and invalid alignment.
 - This remains a planning estimate, not a claim about Xenos tiled volume layout, packed mip tails, runtime residency or an Xbox 360 SDK allocation.
 - Windows .NET 10 CI run #1235 on commit `8b630d2` verified the estimator and all new tests: **360 passed / 0 failed**; both builds had **0 warnings and 0 errors**.
+
+## DX10 DDS structural inspection — 12 December 2026
+
+- **B/D:** Compatibility analysis now parses the 20-byte DDS DX10 extension and recognizes BC1, BC2, BC3, BC4, BC5, BC6H and BC7 DXGI block-compressed formats, including their sRGB/signed variants where defined.
+- Payload sizing uses the correct 8-byte or 16-byte block size and starts after the full 148-byte DX10 header. DX10 resource dimension, array count, cube flag and alpha-mode reserved bits are validated.
+- **G:** Added fixtures for valid DX10 BC1 and BC5 files, truncated extension headers, texture arrays and cubemaps.
+- This is structural inspection only. It does not add DX10 pixel decoding, array/cubemap conversion, or Xbox-specific tiled/swizzled decoding. CI verification pending.

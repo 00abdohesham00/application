@@ -2656,22 +2656,75 @@ public sealed class CompatibilityAnalyzer
         if (hasComplexCap != hasMipMapCap || (mipCount > 1 && (!hasComplexCap || !hasMipMapCap)))
             throw new InvalidDataException("DDS mip levels require matching COMPLEX and MIPMAP capability flags.");
 
-        string format = fourCc switch
+        string format;
+        int blockBytes;
+        int bitsPerPixel;
+        int headerBytes = 128;
+        if (fourCc == 0x30315844)
         {
-            0x31545844 => "DXT1",
-            0x32545844 => "DXT2",
-            0x33545844 => "DXT3",
-            0x34545844 => "DXT4",
-            0x35545844 => "DXT5",
-            0x32495441 => "ATI2/BC5",
-            0x55354342 => "BC5U",
-            0x53354342 => "BC5S",
-            0x30315844 => throw new NotSupportedException("DDS DX10 extended headers require a dedicated DXGI format parser."),
-            0x584F4258 => throw DescribeUnsupportedXboxDds(stream),
-            _ => throw new NotSupportedException("DDS FourCC compression is not supported by structural inspection.")
-        };
-        int blockBytes = format == "DXT1" ? 8 : 16;
-        int bitsPerPixel = format == "DXT1" ? 4 : 8;
+            Span<byte> dx10 = stackalloc byte[20];
+            try
+            {
+                stream.ReadExactly(dx10);
+            }
+            catch (EndOfStreamException ex)
+            {
+                throw new InvalidDataException("DDS DX10 extended header is truncated.", ex);
+            }
+
+            uint dxgiFormat = BinaryPrimitives.ReadUInt32LittleEndian(dx10[..4]);
+            uint resourceDimension = BinaryPrimitives.ReadUInt32LittleEndian(dx10[4..8]);
+            uint miscFlag = BinaryPrimitives.ReadUInt32LittleEndian(dx10[8..12]);
+            uint arraySize = BinaryPrimitives.ReadUInt32LittleEndian(dx10[12..16]);
+            uint miscFlags2 = BinaryPrimitives.ReadUInt32LittleEndian(dx10[16..20]);
+            if (resourceDimension != 3)
+                throw new NotSupportedException("DDS DX10 resource dimension must be TEXTURE2D for this inspector.");
+            if (arraySize != 1)
+                throw new NotSupportedException("DDS DX10 texture arrays require array-aware payload inspection.");
+            if ((miscFlag & 0x4) != 0)
+                throw new NotSupportedException("DDS DX10 cubemaps require face-aware payload inspection.");
+            if ((miscFlags2 & ~0x7u) != 0 || (miscFlags2 & 0x7u) > 4)
+                throw new InvalidDataException("DDS DX10 alpha-mode metadata contains invalid or reserved bits.");
+
+            (format, blockBytes, bitsPerPixel) = dxgiFormat switch
+            {
+                71 => ("DXGI BC1_UNORM", 8, 4),
+                72 => ("DXGI BC1_UNORM_SRGB", 8, 4),
+                74 => ("DXGI BC2_UNORM", 16, 8),
+                75 => ("DXGI BC2_UNORM_SRGB", 16, 8),
+                77 => ("DXGI BC3_UNORM", 16, 8),
+                78 => ("DXGI BC3_UNORM_SRGB", 16, 8),
+                80 => ("DXGI BC4_UNORM", 8, 4),
+                81 => ("DXGI BC4_SNORM", 8, 4),
+                83 => ("DXGI BC5_UNORM", 16, 8),
+                84 => ("DXGI BC5_SNORM", 16, 8),
+                95 => ("DXGI BC6H_UF16", 16, 8),
+                96 => ("DXGI BC6H_SF16", 16, 8),
+                98 => ("DXGI BC7_UNORM", 16, 8),
+                99 => ("DXGI BC7_UNORM_SRGB", 16, 8),
+                _ => throw new NotSupportedException(
+                    $"DDS DX10 DXGI format {dxgiFormat} is not supported by structural inspection.")
+            };
+            headerBytes = 148;
+        }
+        else
+        {
+            format = fourCc switch
+            {
+                0x31545844 => "DXT1",
+                0x32545844 => "DXT2",
+                0x33545844 => "DXT3",
+                0x34545844 => "DXT4",
+                0x35545844 => "DXT5",
+                0x32495441 => "ATI2/BC5",
+                0x55354342 => "BC5U",
+                0x53354342 => "BC5S",
+                0x584F4258 => throw DescribeUnsupportedXboxDds(stream),
+                _ => throw new NotSupportedException("DDS FourCC compression is not supported by structural inspection.")
+            };
+            blockBytes = format == "DXT1" ? 8 : 16;
+            bitsPerPixel = format == "DXT1" ? 4 : 8;
+        }
         long requiredPayload = 0;
         int mipWidth = width, mipHeight = height;
         for (int level = 0; level < mipCount; level++)
@@ -2683,7 +2736,7 @@ public sealed class CompatibilityAnalyzer
             mipHeight = Math.Max(1, mipHeight / 2);
         }
 
-        long payloadBytes = stream.Length - 128;
+        long payloadBytes = stream.Length - headerBytes;
         if (payloadBytes < requiredPayload)
             throw new InvalidDataException($"DDS compressed mip payload is truncated; expected at least {requiredPayload} bytes but found {payloadBytes}.");
         return (width, height, bitsPerPixel, format, mipCount, payloadBytes);
