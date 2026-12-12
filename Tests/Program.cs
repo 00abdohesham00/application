@@ -923,6 +923,10 @@ try
         consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-cube.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
             a.Notes.Any(n => n.Contains("cubemaps require face-aware", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects reserved DX10 miscFlag bits",
+        consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-reserved-misc-flag.dds" &&
+            a.StructuralStatus == "Invalid or unsupported" &&
+            a.Notes.Any(n => n.Contains("reserved", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects truncated DX10 DDS extended headers",
         consoleReport.Assets.Any(a => a.Asset == "Textures/dx10-truncated.dds" &&
             a.StructuralStatus == "Invalid or unsupported" &&
