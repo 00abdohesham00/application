@@ -17,6 +17,7 @@ public sealed class MeshQualityAnalyzer
     private const int MaximumFaces = 2_000_000;
     private const int MaximumFaceCorners = 100_000;
     private const double DuplicatePositionTolerance = 0.000001;
+    private const long MaximumDuplicatePositionComparisons = 25_000_000;
     private const double DegenerateAreaSquaredThreshold = 1e-20;
 
     public MeshQualityResult Analyze(string filePath, CancellationToken cancellationToken = default)
@@ -45,6 +46,7 @@ public sealed class MeshQualityAnalyzer
         var positionBuckets = new Dictionary<(double X, double Y, double Z), List<Vector3>>();
 
         int duplicateVertices = 0;
+        long duplicatePositionComparisons = 0;
         int invalidFaces = 0;
         int lineCount = 0;
 
@@ -97,8 +99,17 @@ public sealed class MeshQualityAnalyzer
                     if (!positionBuckets.TryGetValue(neighbour, out List<Vector3>? candidates))
                         continue;
 
-                    foreach (Vector3 candidate in candidates)
+                    // Search newest candidates first. Repeated or locally clustered
+                    // vertices then resolve quickly instead of repeatedly scanning a
+                    // growing list from its oldest entry.
+                    for (int candidateIndex = candidates.Count - 1; candidateIndex >= 0; candidateIndex--)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (++duplicatePositionComparisons > MaximumDuplicatePositionComparisons)
+                            throw new InvalidDataException(
+                                "OBJ exceeds the 25,000,000 duplicate-position comparison safety limit.");
+
+                        Vector3 candidate = candidates[candidateIndex];
                         double differenceX = (double)vertex.X - candidate.X;
                         double differenceY = (double)vertex.Y - candidate.Y;
                         double differenceZ = (double)vertex.Z - candidate.Z;
