@@ -165,3 +165,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **H/E:** The compatibility window displays BC1, BC3 and BC5 DDS-only memory scenarios separately from the RGBA scenario to avoid double-counting the same DDS assets.
 - Windows .NET 10 CI for commit 0643ac0: **255 passed, 0 failed**. WPF application build, regression runner build and regression execution all succeeded.
 - These are logical payload planning estimates only; they do not implement Xenos tiling/untile or prove Xbox 360 GPU compatibility.
+
+
+## Prepared package verification hardening — 12 December 2026
+
+- Enforced the manifest creator's 1,000,000-file cap during verification, including the actual package-directory scan.
+- Rejected incomplete manifest descriptive metadata.
+- Rejected colon and NUL characters in relative inventory paths to prevent alternate-data-stream and invalid-path interpretations across supported platforms.
+- Added regression coverage for NTFS alternate-data-stream path syntax. Latest source inventory: 262 assertion call sites; execution is pending.
