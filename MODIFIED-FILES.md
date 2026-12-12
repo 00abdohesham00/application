@@ -4,12 +4,12 @@
 - `PortingStudio/Services/PreparedPackageSemanticValidator.cs` — bounded semantic checks for OBJ → MTL → texture references, material bindings, missing dependencies and package-root path safety.
 
 ### Modified
-- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs` — package-build workflow runs semantic validation and displays its findings beside manifest integrity results.
+- `PortingStudio/Xbox360CompatibilityEngineWindow.xaml.cs` — package-build and standalone manifest workflows run semantic validation and display its findings beside manifest integrity results.
 - `Tests/Program.cs` — six semantic dependency regressions, including quoted paths, signed map options, missing textures, undefined materials, traversal and cancellation.
 - `README.md`, `REQUIREMENTS-COVERAGE.md`, `CHANGELOG.md`, `DEVELOPER-HANDOFF.md`, `BUILD-STATUS.md` — updated scope, progress and verification.
 
 ### Latest verification
-- Windows .NET 10 CI run #1209: both Release builds succeeded; **334 passed / 0 failed**.
+- Windows .NET 10 CI run #1217: both Release builds succeeded with **0 warnings / 0 errors**; **334 passed / 0 failed**.
 - Source inventory: 338 `Check(...)` call sites; four existing conditional checks are not exercised by the standard run.
 
 ## Latest verified development additions — 12 December 2026
