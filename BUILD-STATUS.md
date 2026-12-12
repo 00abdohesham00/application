@@ -3,7 +3,7 @@
 ## Latest scanner hardening
 
 - Directory inventory now stops at explicit limits of 250,000 discovered directories and 1,000,000 collected files; truncation is surfaced as a scan warning instead of risking unbounded inventory growth.
-- Visited-directory identity now follows Windows versus Unix filesystem case behavior. Regression source covers case-distinct paths on Unix and cancellation before traversal.
+- Visited-directory identity now follows Windows versus Unix filesystem case behavior; path ordering has an ordinal tie-breaker for deterministic case-only names. Scan diagnostics are capped at 10,000 entries, with an explicit omission summary. Regression source covers case-distinct paths on Unix and cancellation before traversal.
 - These newest scanner changes are committed but await their own Windows CI run. Static regression source contains 267 `Check(...)` call sites; this is not an executed pass count.
 
 ## Latest repository CI
