@@ -57,9 +57,6 @@ public sealed class ObjPreparationService
             throw new FileNotFoundException(
                 "OBJ source file was not found.",
                 source);
-        if (new FileInfo(source).Length > MaximumObjBytes)
-            throw new InvalidDataException("OBJ file exceeds the 256 MB preparation limit.");
-
         if (!IsWithin(root, source))
             throw new InvalidOperationException(
                 "The OBJ source is outside the selected project directory.");
@@ -122,9 +119,20 @@ public sealed class ObjPreparationService
 
         var rewritten = new StringBuilder();
 
-        foreach (string raw in File.ReadLines(source))
+        // Validate and parse through one read-shared handle so a source file cannot
+        // grow or be replaced after a separate FileInfo length check.
+        using (var sourceStream = new FileStream(
+            source, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var sourceReader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true))
         {
-            ct.ThrowIfCancellationRequested();
+            if (sourceStream.Length > MaximumObjBytes)
+                throw new InvalidDataException("OBJ file exceeds the 256 MB preparation limit.");
+
+            string? raw;
+            while ((raw = sourceReader.ReadLine()) is not null)
+            {
+                ct.ThrowIfCancellationRequested();
 
             lineNo++;
             if (lineNo > MaximumLines)
@@ -312,6 +320,7 @@ public sealed class ObjPreparationService
             }
 
             rewritten.AppendLine(raw);
+            }
         }
 
         if (vertexColorVertices > 0)
