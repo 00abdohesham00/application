@@ -400,3 +400,10 @@ The following implementation work has been added after the last recorded Windows
 - Latest verified CI before this change: commit `c5069b0`, Windows .NET 10 WPF build and regression runner both succeeded. The preview change and its new regression are not yet verified.
 - Current implementation estimates remain A 94%, B 91%, C 92%, D 94%, E 61%, F 38%, G 94%, H 88%; overall 85%. These are feature-completion estimates, not test-pass percentages.
 - Current branch code/test commit: `b0f0b939ccab9f3a2bd5b372b857229e6da76862`. Documentation update follows separately.
+
+
+## Latest preview fix verification queue — 12 December 2026
+
+- Current branch includes the concave OBJ preview implementation and regression from commit `b0f0b939ccab9f3a2bd5b372b857229e6da76862`.
+- GitHub cancelled the overlapping push/pull-request workflow attempts before restore/build/test began. This is **not** a code failure and is **not** a successful verification.
+- No further source changes are being queued in this verification batch; the next completed Windows .NET 10 run should be used to confirm the OBJ preview fix and regression.
