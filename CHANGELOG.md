@@ -1,5 +1,12 @@
 # Changelog — Advanced development increment
 
+## Verified texture-planning follow-up — 12 December 2026
+
+- **B/E:** DDS BC1/BC2/BC3/BC5 alternative estimates use the mip count declared by the source DDS. TGA inspection now also supplies BC5 planning estimates, completing the BC5 estimate field across DDS, TGA, raster and PPM paths.
+- **B/G:** HTML and JSON compatibility exports include project-wide BC1/BC2/BC3/BC5 planning totals; regressions cover the export fields and compressed texture estimates.
+- Windows .NET 10 CI run #1125 on commit `78810f4`: both WPF and regression projects built with **0 warnings / 0 errors**; **299 passed / 0 failed**.
+- Estimates are logical block-compressed payload comparisons only; they do not implement or validate Xbox 360 Xenos texture tiling/swizzling.
+
 ## Latest continuation — 12 December 2026
 
 - OBJ preview loading now ear-clips supported concave faces through the shared conservative triangulator; unsafe polygons are skipped with a line-specific warning rather than rendered as a misleading fan.
