@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - "codex/**"
   pull_request:
     types: [opened, synchronize, reopened, edited]
     branches:
@@ -12,9 +11,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A branch push and its pull-request synchronize event should share one CI slot.
-  # Use the PR head repository/branch when available, otherwise the pushed branch.
-  group: windows-ci-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Pull-request commits are tested by the PR event only; main pushes and
+  # manually dispatched runs use their own ref-based concurrency group.
+  group: windows-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
