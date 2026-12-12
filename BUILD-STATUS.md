@@ -361,3 +361,13 @@ The following implementation work has been added after the last recorded Windows
 - Windows .NET 10 CI run #1005 on commit 7c15d4b: **286 passed / 0 failed**; WPF application and regression runner both built successfully.
 - Estimated progress: A 94%, B 90%, C 92%, D 93%, E 61%, F 38%, G 92%, H 88%; overall application development 84%.
 - These changes improve analysis, preparation, safety and planning. They do not implement PS4 decryption/extraction, Xenos texture untile/swizzle, Xbox 360 shader bytecode translation, XEX generation or hardware certification.
+
+
+## Bounded compatibility diagnostics — 12 December 2026
+
+- **D/G:** Compatibility reports now retain at most 10,000 issue entries (9,999 details plus a suppression summary), avoiding unbounded report growth on damaged or unusually large projects.
+- Issue de-duplication for retained diagnostics now uses a case-insensitive hash set instead of repeatedly scanning the growing issue list.
+- Suppressed findings retain per-severity totals, and the readiness score includes their severity deductions; the report explicitly states when detail entries were suppressed.
+- Added a 10,050-missing-asset regression fixture to verify bounded output, severity totals and scoring.
+- Windows .NET 10 CI run #1010: **288 passed / 0 failed**; WPF application and regression runner both built successfully.
+- Estimated progress: A 94%, B 90%, C 92%, D 94%, E 61%, F 38%, G 93%, H 88%; overall application development 85%.

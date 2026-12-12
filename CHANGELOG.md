@@ -319,3 +319,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **F/G:** Prepared package builds now bound selection, traversal, file count, total unique payload bytes and retained warnings; staged hashing and copies are cancellable and staged traversal rejects reparse points.
 - Added regression checks for geometry index boundaries, package selection/cancellation and texture batch selection/cancellation.
 - Windows .NET 10 CI run #1005: **286 passed, 0 failed**; WPF and regression-runner builds succeeded.
+
+
+## Bounded compatibility report diagnostics — 12 December 2026
+
+- **D/G:** Compatibility report generation now retains at most 10,000 issue entries and uses hash-based de-duplication for retained findings rather than repeated full-list scans.
+- Suppressed issue counts remain reflected in severity totals and readiness scoring; a visible report entry explains that individual details were capped.
+- Added a 10,050-missing-asset regression fixture.
+- Windows .NET 10 CI run #1010: **288 passed, 0 failed**; both builds succeeded.

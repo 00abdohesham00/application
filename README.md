@@ -211,3 +211,10 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - Texture conversion batches are bounded to 10,000 sources and honor cancellation before creating output directories.
 - Windows .NET 10 CI run #1005 passed: **286 regression checks, 0 failures**; WPF application and regression runner both built successfully.
 - These are verified asset-analysis, preparation and planning capabilities. They do not establish PS4 decryption, Xenos texture untile/swizzle, Xbox 360 shader compilation, XEX generation or hardware compatibility.
+
+
+## Latest verified compatibility-report safeguards — 12 December 2026
+
+- Compatibility reports cap retained diagnostics at 10,000 entries and use hash-based de-duplication for the retained details.
+- Suppressed findings remain represented in severity totals and readiness scoring, with an explicit report warning that details were capped.
+- Windows .NET 10 CI run #1010 passed: **288 regression checks, 0 failures**; WPF application and regression runner both built successfully.
