@@ -4,9 +4,9 @@
 
 - Repository: `00abdohesham00/application`
 - Development branch: `codex/a-d-mesh-winding-validation`
-- Latest CI-verified code and workflow revision: `3fa8c28e551722be74ffd4266fdb178409c5f919`
-- Latest successful Windows .NET 10 CI: [run #1196](https://github.com/00abdohesham00/application/actions/runs/49021857400)
-- Verified result: WPF application and regression runner both built with **0 warnings / 0 errors**; **328 passed / 0 failed**.
+- Latest CI-verified code and workflow revision: `d30d46e9f39f0e9c932c7ad1aa55afd13bc5dc6f`
+- Latest successful Windows .NET 10 CI: [run #1209](https://github.com/00abdohesham00/application/actions/runs/49023213862)
+- Verified result: WPF application and regression runner both built successfully; **334 passed / 0 failed**.
 - Draft PR #1 remains open and unmerged. `main` is untouched.
 - CI branch-trigger cleanup means PR commits are tested through the PR event, avoiding the previous duplicate push/PR runs. Main pushes and manual dispatch remain supported.
 
@@ -52,7 +52,7 @@
 - Runtime build generation and target-console SDK packaging remain outstanding.
 
 ### G — Testing and automation
-- The verified regression runner reports **328 passed, 0 failed**.
+- The verified regression runner reports **334 passed, 0 failed** across the latest CI run.
 - Windows CI builds both projects in Release and executes the custom regression runner.
 - CI no longer starts duplicate codex-branch push and pull-request runs.
 
@@ -81,7 +81,7 @@ These are implementation estimates, not test coverage or hardware compatibility 
 1. Research and implement a clearly scoped Xbox 360 texture-container reader only after its header, subresource layout, mip offsets, endian metadata and payload bounds are established from reliable references and fixtures.
 2. Extend Xenos mip/subresource layout planning without conflating Xbox 360 Xenos layouts with the later Microsoft XBOX DDS extension.
 3. Expand PSARC/PFS/PKG and SELF/ELF validation using lawful synthetic fixtures; keep decryption and protected content outside the tool.
-4. Advance output generation and semantic dependency verification while preserving the distinction between prepared assets and an executable console build.
+4. Advance output generation beyond prepared OBJ folders, while retaining the new semantic dependency verification and the distinction between prepared assets and an executable console build.
 5. Add real-world reference fixtures and perform manual Windows UI testing.
 
 The dated notes below are historical development records. Any older test counts, progress statements or pending-verification notes in those records are superseded by the current verified snapshot above.
