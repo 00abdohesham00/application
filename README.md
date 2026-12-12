@@ -188,5 +188,9 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - Package verification now applies the same 1,000,000-file ceiling as manifest creation, including a bounded count while enumerating actual package contents.
 - Manifest verification rejects missing descriptive metadata and unsafe path syntax containing a colon (including Windows NTFS alternate-data-stream forms) or NUL characters.
 - Added a regression assertion for alternate-data-stream path rejection.
-- Static regression inventory: **262 `Check(...)` call sites**. This is a source count only, not an executed test result.
+- Static regression inventory: **265 `Check(...)` call sites**. This is a source count only, not an executed test result.
 - The new changes have not yet been verified by a fresh Windows .NET 10 CI run.
+
+- The latest follow-up also rejects Windows-invalid filename characters, trailing dots/spaces, and reserved DOS device names in package paths. Creation and verification now share the same portability rules.
+- File size is taken from the opened stream during hashing, and verification hashes the opened stream after checking its length, reducing metadata/hash race inconsistencies.
+- Added regression coverage for non-portable names, extension metadata mismatch and missing descriptive metadata. Static source inventory: **265 `Check(...)` call sites**; execution remains pending.
