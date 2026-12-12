@@ -90,7 +90,7 @@ public sealed class PreparedAssetPackageBuilder
         long stagedBytes = 0;
         int triangles = 0, invalidFaces = 0, deduplicated = 0;
         var stagedByRelativePath = new Dictionary<string, string>(FileSystemPathComparer);
-        var stagedHashes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var stagedHashes = new Dictionary<string, string>(FileSystemPathComparer);
         var committed = new List<string>();
         var createdOutputDirectories = new List<string>();
 
