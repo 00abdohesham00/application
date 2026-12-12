@@ -476,3 +476,9 @@ The following implementation work has been added after the last recorded Windows
 - Added regression coverage for matching each batch result to individual 3D untile calls, aggregate-budget rejection, empty descriptors and cancellation.
 - The method deliberately does not guess packed mip-tail offsets, array/cubemap strides or proprietary container metadata. It requires verified per-level layout data.
 - Latest verified Windows .NET 10 CI before this addition: run #1224 on commit 1070255, 338 passed / 0 failed; WPF and regression-runner builds succeeded with 0 warnings and 0 errors. Windows .NET 10 CI run #1225 on commit b66987a verified the addition: 342 passed / 0 failed; WPF and regression-runner builds succeeded. A follow-up snapshots each bounded descriptor list before validation and processing, and strengthens the fixture with distinct source payloads.
+
+## Mip descriptor snapshot hardening — 12 December 2026
+
+- **E/G:** Both 2D and 3D mip-set operations now copy the bounded 1–32 descriptor list into a fixed array before validation and output processing. Both passes therefore use the same descriptor values, rather than re-reading a caller-owned list between preflight and allocation.
+- **E/G:** The 3D mip-set regression now supplies different source payloads for the two levels and confirms the outputs remain distinct as well as matching individual untile calls.
+- Windows .NET 10 CI run #1227 on commit aaf108d: **342 passed / 0 failed**. WPF and regression-runner builds succeeded with **0 warnings and 0 errors**.
