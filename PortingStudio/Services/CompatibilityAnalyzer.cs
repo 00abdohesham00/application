@@ -2495,11 +2495,10 @@ public sealed class CompatibilityAnalyzer
     private static (int Width, int Height, int BitsPerPixel, string Format, int MipCount, long PayloadBytes) InspectDdsHeader(string path)
     {
         const long maximumLength = 512L * 1024 * 1024;
-        var info = new FileInfo(path);
-        if (info.Length < 128 || info.Length > maximumLength)
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < 128 || stream.Length > maximumLength)
             throw new InvalidDataException("DDS file length is outside the supported structural inspection range.");
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         Span<byte> header = stackalloc byte[128];
         stream.ReadExactly(header);
         if (!header[..4].SequenceEqual("DDS "u8))
@@ -2583,7 +2582,7 @@ public sealed class CompatibilityAnalyzer
             mipHeight = Math.Max(1, mipHeight / 2);
         }
 
-        long payloadBytes = info.Length - 128;
+        long payloadBytes = stream.Length - 128;
         if (payloadBytes < requiredPayload)
             throw new InvalidDataException($"DDS compressed mip payload is truncated; expected at least {requiredPayload} bytes but found {payloadBytes}.");
         return (width, height, bitsPerPixel, format, mipCount, payloadBytes);
@@ -2592,11 +2591,10 @@ public sealed class CompatibilityAnalyzer
     private static (int Width, int Height, int BitsPerPixel) InspectTgaHeader(string path)
     {
         const long maximumLength = 256L * 1024 * 1024;
-        var info = new FileInfo(path);
-        if (info.Length < 18 || info.Length > maximumLength)
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length < 18 || stream.Length > maximumLength)
             throw new InvalidDataException("TGA file length is outside the supported inspection range.");
 
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         Span<byte> header = stackalloc byte[18];
         stream.ReadExactly(header);
 

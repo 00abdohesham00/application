@@ -239,3 +239,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **A/G:** Mesh quality analysis now enforces a 256 MiB source limit and uses the same stream for size validation and parsing.
 - Added a sparse-file regression proving that mesh quality rejects an OBJ above its input cap without allocating or reading the file contents.
 - The preceding compatibility-diagnostic fix passed Windows .NET 10 CI: **266 passed, 0 failed** on commit 0ebcbc2. This new geometry-reader batch is awaiting its own CI result.
+
+
+## Texture and metadata stream consistency — 12 December 2026
+
+- **B/C/D:** Texture conversion now checks raster, DDS and TGA lengths on the same read-shared streams used to decode the inputs. DDS/TGA payloads are read exactly from those validated handles.
+- **C:** OBJ material loading now applies its existing 16 MiB, 500,000-line and 65,536-character limits while parsing one read-shared stream.
+- **A/C:** OBJ preparation now validates an MTL's 32 MiB limit before staging it, copies and parses the same opened source handle, and caps the material-inspection pass at 500,000 lines.
+- **D:** Compatibility manifest and shader inspection now parse bounded content from the same stream used for size validation; DDS/TGA structural inspection also uses stream length rather than a separate FileInfo snapshot.
+- The preceding reader-hardening batch passed Windows .NET 10 CI on `8a649219390e818cda22ba57b3bd2b6d2c2013b1`: **267 passed, 0 failed**. The new metadata/texture batch is awaiting CI.

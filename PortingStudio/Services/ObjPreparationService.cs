@@ -23,6 +23,7 @@ public sealed class ObjPreparationService
 {
     private const long MaximumObjBytes = 256L * 1024 * 1024;
     private const int MaximumLineLength = 1_000_000;
+    private const int MaximumMtlInspectionLines = 500_000;
     private const int MaximumLines = 5_000_000;
     private const int MaximumDeclarations = 2_000_000;
     private const int MaximumFaces = 2_000_000;
@@ -435,6 +436,11 @@ public sealed class ObjPreparationService
                     while ((mtlLine = mtlReader.ReadLine()) != null)
                     {
                         mtlLineNumber++;
+                        if (mtlLineNumber > MaximumMtlInspectionLines)
+                        {
+                            warnings.Add($"MTL dependency '{mtlRef}' exceeds the {MaximumMtlInspectionLines:N0}-line inspection limit.");
+                            break;
+                        }
                         if (mtlLine.Length > MaximumLineLength)
                         {
                             warnings.Add($"MTL dependency '{mtlRef}' line {mtlLineNumber} exceeds the line inspection limit.");

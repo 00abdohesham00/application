@@ -299,3 +299,12 @@ The following implementation work has been added after the last recorded Windows
 - Added sparse-file regression coverage for mesh quality's byte limit.
 - Latest completed Windows .NET 10 CI before this batch: commit 0ebcbc2, **266 passed / 0 failed**. The geometry-reader batch is committed but not yet verified by CI.
 - Regression assertion inventory has increased by one check; source call-site counts are not executed pass totals.
+
+
+## Texture and metadata stream consistency — 12 December 2026
+
+- **B/C/D:** Raster, DDS and TGA texture conversion now validates and decodes from the same read-shared file handle. DDS/TGA reads use exact-length stream reads after the byte cap is checked.
+- **C:** OBJ material loading applies its existing 16 MiB, 500,000-line and 65,536-character bounds through one read-shared stream.
+- **A/C:** OBJ preparation checks MTL size before staging, copies and parses through the same source handle, and caps the material-inspection pass at 500,000 lines.
+- **D:** Game manifest JSON and shader source are parsed from the same bounded streams used for their size checks; DDS/TGA structural inspection no longer relies on a separate FileInfo length snapshot.
+- Latest completed Windows .NET 10 CI before this batch: **267 passed / 0 failed** on commit 8a64921. This batch awaits its own CI result.
