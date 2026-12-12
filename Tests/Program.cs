@@ -34,6 +34,11 @@ try
     Directory.CreateDirectory(Path.Combine(project, "Models")); Directory.CreateDirectory(Path.Combine(project, "Textures"));
     string ppm = Path.Combine(project, "Textures", "tiny.ppm");
     File.WriteAllText(ppm, "P3\n2 2\n255\n255 0 0  0 255 0\n0 0 255  255 255 255\n");
+    string alphaPng = Path.Combine(project, "Textures", "alpha.png");
+    BitmapSource alphaBitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0, 0, 255, 0 }, 4);
+    var alphaEncoder = new PngBitmapEncoder();
+    alphaEncoder.Frames.Add(BitmapFrame.Create(alphaBitmap));
+    using (var alphaStream = File.Create(alphaPng)) alphaEncoder.Save(alphaStream);
     string mtl = Path.Combine(project, "Models", "tiny.mtl");
     File.WriteAllText(mtl, "newmtl Demo\nKa 0 0 0\nKd 1 1 1\nKs 0 0 0\nNs 20\nNi 1.45\nmap_Kd ../Textures/tiny.ppm\n");
     string obj = Path.Combine(project, "Models", "tiny.obj");
@@ -784,7 +789,7 @@ try
             a.EstimatedBc1MipChainBytes == 24 &&
             a.EstimatedBc2MipChainBytes == 48 &&
             a.EstimatedBc3MipChainBytes == 48 &&
-            a.EstimatedBc5MipChainBytes == 16));
+            a.EstimatedBc5MipChainBytes == 48));
     Check("Compatibility analyzer exposes BC2/DXT3 alternative mip-chain estimates",
         consoleReport.Assets.Any(a => a.Asset == "Textures/dxt3.dds" &&
             a.StructuralStatus == "Header inspected" &&
@@ -1649,11 +1654,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Texture conversion accepts and decodes PNG source textures", pngRoundTrip.Count == 1 && pngRoundTrip[0].Success && pngRoundTrip[0].Width == 1 && pngRoundTrip[0].Height == 1 && File.Exists(pngRoundTrip[0].Output));
 
 
-    string alphaPng = Path.Combine(project, "Textures", "alpha.png");
-    BitmapSource alphaBitmap = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null, new byte[] { 0, 0, 255, 0 }, 4);
-    var alphaEncoder = new PngBitmapEncoder();
-    alphaEncoder.Frames.Add(BitmapFrame.Create(alphaBitmap));
-    using (var alphaStream = File.Create(alphaPng)) alphaEncoder.Save(alphaStream);
     var alphaResult = await converter.ConvertBatchAsync([alphaPng], Path.Combine(temp, "AlphaPreserved"), project, "PNG");
     byte[] alphaPixels = new byte[4];
     using (var alphaStream = File.OpenRead(alphaResult[0].Output))
