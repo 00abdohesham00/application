@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest commit:** `b978c76575c34b23de784fa68fe058040221dccf`
+- **Latest code commit:** `133283e7cf38cbd5093b5c976316f215da02e1d9`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
-- **Branch comparison:** 589 commits ahead of `main`, 0 behind. `main` remains untouched.
-- **Latest Windows .NET 10 CI:** [run #944](https://github.com/00abdohesham00/application/actions/runs/49006312197) passed: **268 regression checks passed, 0 failed**. WPF application and regression runner both built with **0 warnings and 0 errors**.
+- `main` remains untouched; PR #1 remains open and in draft.
+- **Latest Windows .NET 10 CI:** [run #950](https://github.com/00abdohesham00/application/actions/runs/49007041089) passed: **271 regression checks passed, 0 failed**. WPF application and regression runner both built with **0 warnings and 0 errors**.
 
 ## Estimated implementation progress
 
@@ -20,26 +20,28 @@
 | E | Xbox 360 adaptation | **60%** |
 | F | Build and output | **31%** |
 | G | Testing | **86%** |
-| H | UI and integration | **85%** |
+| H | UI and integration | **86%** |
 |  | **Overall application development** | **81%** |
 
 These are engineering estimates of the application, not test-pass percentages or a claim that a commercial PS4 game can already be ported end to end. The major remaining gaps are real PS4 decryption/content extraction, Xenos-specific texture tiling and untile, Xbox 360 shader compilation/toolchain integration, executable/XEX generation, and hardware/runtime validation.
 
 ## Latest verified work
 
+- OBJ preview loading, structural inspection and mesh-quality analysis now accept optional cancellation tokens and check them before opening input and while reading lines.
+- The mesh topology toolbar now includes a **Cancel Topology** control, wired to the topology analyzer's cancellation token. The WPF build passed; interactive runtime behavior still merits a manual Windows check.
 - Bounded OBJ readers validate and parse from the same read-shared file handle across preview loading, structural inspection, mesh quality and topology analysis.
 - OBJ material and MTL inspection has explicit byte, line and line-length limits; material library enumeration is capped and follows OS path case rules.
 - Raster, DDS and TGA conversion validates input length on the same stream used for decoding. Compatibility manifest and shader readers likewise use bounded streams.
-- Added a UTF-8 BOM manifest regression and sparse-file input-limit regression.
-- Compatibility inspection treats expected oversized-input failures as asset diagnostics rather than terminating the full report.
-- OBJ preparation validates an MTL's 32 MiB limit before staging it, copies and parses the same opened source handle, and caps the material-inspection pass at 500,000 lines.
+- Added UTF-8 BOM manifest and sparse-file input-limit regressions. Compatibility inspection treats expected oversized-input failures as asset diagnostics rather than terminating the full report.
 
 ## Verification history
 
 - Commit `0ebcbc2`: **266 passed, 0 failed**.
 - Commit `9de9224`: **267 passed, 0 failed**.
 - Commit `f0776a8`: **267 passed, 0 failed**.
-- Commit `b978c76` (current): **268 passed, 0 failed**.
+- Commit `b978c76`: **268 passed, 0 failed**.
+- Commit `bcaf1ba`: **271 passed, 0 failed**.
+- Commit `133283e` (current code): **271 passed, 0 failed**.
 
 ## Historical implementation notes
 

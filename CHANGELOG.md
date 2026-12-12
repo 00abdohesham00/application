@@ -270,3 +270,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **A/G:** OBJ preview loading, structural inspection and mesh-quality analysis now accept optional CancellationToken values, check cancellation before opening input, and check again while reading lines. Existing callers remain source-compatible because the token is optional.
 - Added three pre-cancelled regression checks covering all three geometry readers.
 - Latest completed Windows .NET 10 CI before this change: **268 passed, 0 failed** on documentation snapshot 9b1aa6b. This cancellation-aware batch awaits CI.
+
+
+## Cancellation-aware geometry and topology UI — 12 December 2026
+
+- **A/G:** OBJ preview loading, structural inspection and mesh-quality analysis now accept optional cancellation tokens and check them before opening the source and during line-by-line parsing. Added three pre-cancelled regression checks.
+- **H/A:** Added a `Cancel Topology` toolbar control. It cancels the in-flight topology analyzer, reports cancellation as a normal outcome and restores the controls after completion.
+- Windows .NET 10 CI run #950 on commit `133283e`: **271 passed, 0 failed**; both builds succeeded with 0 warnings and 0 errors. The toolbar's interactive behavior still requires a manual WPF runtime check.
+- Updated estimated progress: A 93%, B 89%, C 92%, D 93%, E 60%, F 31%, G 86%, H 86%; overall application development 81%.
