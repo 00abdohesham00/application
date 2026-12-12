@@ -3899,6 +3899,89 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 resource planner rejects combined-memory arithmetic overflow",
         combinedMemoryOverflowRejected);
 
+    byte[] bc1Base = Enumerable.Range(0, 8).Select(value => (byte)value).ToArray();
+    byte[] bc1Mip = Enumerable.Range(8, 8).Select(value => (byte)value).ToArray();
+    byte[] bc1Dds = Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
+        new ReadOnlyMemory<byte>[] { bc1Base, bc1Mip });
+    Check("Xbox 360 output writer emits a valid legacy BC1 DDS mip header and payload",
+        bc1Dds.Length == 144 &&
+        bc1Dds.AsSpan(0, 4).SequenceEqual("DDS "u8) &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(4, 4)) == 124 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(8, 4)) == 0x000A1007 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(12, 4)) == 4 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(16, 4)) == 4 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(20, 4)) == 8 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc1Dds.AsSpan(28, 4)) == 2 &&
+        bc1Dds.AsSpan(84, 4).SequenceEqual("DXT1"u8) &&
+        bc1Dds.AsSpan(128, 8).SequenceEqual(bc1Base) &&
+        bc1Dds.AsSpan(136, 8).SequenceEqual(bc1Mip));
+
+    byte[] bc4Dds = Xbox360DdsWriter.Build(5, 3, Xbox360DdsFormat.Bc4,
+        new ReadOnlyMemory<byte>[] { new byte[16], new byte[8] });
+    Check("Xbox 360 output writer emits a DX10 BC4 header and exact odd-dimension mip payloads",
+        bc4Dds.Length == 172 &&
+        bc4Dds.AsSpan(84, 4).SequenceEqual("DX10"u8) &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc4Dds.AsSpan(128, 4)) == 80 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc4Dds.AsSpan(132, 4)) == 3 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc4Dds.AsSpan(140, 4)) == 1);
+
+    byte[] bc5Dds = Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc5,
+        new ReadOnlyMemory<byte>[] { new byte[16] });
+    Check("Xbox 360 output writer emits DX10 BC5 UNORM metadata",
+        bc5Dds.Length == 164 &&
+        System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bc5Dds.AsSpan(128, 4)) == 83);
+
+    bool truncatedDdsPayloadRejected = false;
+    try
+    {
+        Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
+            new ReadOnlyMemory<byte>[] { new byte[7] });
+    }
+    catch (InvalidDataException) { truncatedDdsPayloadRejected = true; }
+    Check("Xbox 360 output writer rejects truncated compressed mip payloads",
+        truncatedDdsPayloadRejected);
+
+    bool excessiveDdsMipCountRejected = false;
+    try
+    {
+        Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
+            new ReadOnlyMemory<byte>[] { new byte[8], new byte[8], new byte[8], new byte[8] });
+    }
+    catch (InvalidDataException) { excessiveDdsMipCountRejected = true; }
+    Check("Xbox 360 output writer rejects mip counts beyond the source dimensions",
+        excessiveDdsMipCountRejected);
+
+    string ddsOutputDirectory = Path.Combine(temp, "XboxDdsOutput");
+    Directory.CreateDirectory(ddsOutputDirectory);
+    string ddsOutputPath = Path.Combine(ddsOutputDirectory, "linearized-texture.dds");
+    Xbox360DdsWriter.WriteNew(ddsOutputPath, 4, 4, Xbox360DdsFormat.Bc1,
+        new ReadOnlyMemory<byte>[] { bc1Base });
+    bool ddsOverwriteRejected = false;
+    try
+    {
+        Xbox360DdsWriter.WriteNew(ddsOutputPath, 4, 4, Xbox360DdsFormat.Bc1,
+            new ReadOnlyMemory<byte>[] { bc1Base });
+    }
+    catch (IOException) { ddsOverwriteRejected = true; }
+    Check("Xbox 360 DDS writer atomically creates output and refuses overwrite",
+        ddsOverwriteRejected && File.ReadAllBytes(ddsOutputPath).AsSpan().SequenceEqual(
+            Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
+                new ReadOnlyMemory<byte>[] { bc1Base })));
+
+    using (var cancelledDdsWrite = new CancellationTokenSource())
+    {
+        cancelledDdsWrite.Cancel();
+        bool ddsCancellationObserved = false;
+        try
+        {
+            Xbox360DdsWriter.Build(4, 4, Xbox360DdsFormat.Bc1,
+                new ReadOnlyMemory<byte>[] { bc1Base }, cancelledDdsWrite.Token);
+        }
+        catch (OperationCanceledException) { ddsCancellationObserved = true; }
+        Check("Xbox 360 DDS writer honors cancellation before processing",
+            ddsCancellationObserved);
+    }
+
     string semanticReportRoot = Path.Combine(temp, "SemanticReportFixture");
     Directory.CreateDirectory(semanticReportRoot);
     var semanticReportResult = new PreparedPackageSemanticValidationResult(
