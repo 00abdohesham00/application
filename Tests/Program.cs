@@ -2716,6 +2716,57 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Xbox360TextureUntiler.Untile2D(
             syntheticBc3Tiled, 32, 32, 32, 16).SequenceEqual(expectedBc3Linear));
 
+    const int xenos3DWidthBlocks = 32;
+    const int xenos3DHeightBlocks = 16;
+    const int xenos3DDepthBlocks = 4;
+    byte[] syntheticXenos3D = new byte[
+        xenos3DWidthBlocks * 32 * xenos3DDepthBlocks * bc1BytesPerBlock];
+    byte[] expectedXenos3D = new byte[
+        xenos3DWidthBlocks * xenos3DHeightBlocks * xenos3DDepthBlocks * bc1BytesPerBlock];
+    bool xenos3DAddressMapIsBijective = true;
+    bool[] visitedXenos3DOffsets = new bool[
+        xenos3DWidthBlocks * xenos3DHeightBlocks * xenos3DDepthBlocks];
+    for (int z = 0; z < xenos3DDepthBlocks; z++)
+    {
+        for (int y = 0; y < xenos3DHeightBlocks; y++)
+        {
+            for (int x = 0; x < xenos3DWidthBlocks; x++)
+            {
+                long sourceOffset = Xbox360TextureUntiler.CalculateTiledBlockOffset3D(
+                    x, y, z, 32, 32, bc1BytesPerBlock);
+                int blockIndex = checked((int)(sourceOffset / bc1BytesPerBlock));
+                if (sourceOffset % bc1BytesPerBlock != 0 ||
+                    blockIndex < 0 || blockIndex >= visitedXenos3DOffsets.Length ||
+                    visitedXenos3DOffsets[blockIndex])
+                {
+                    xenos3DAddressMapIsBijective = false;
+                    continue;
+                }
+
+                visitedXenos3DOffsets[blockIndex] = true;
+                int destinationOffset =
+                    ((z * xenos3DHeightBlocks + y) * xenos3DWidthBlocks + x) *
+                    bc1BytesPerBlock;
+                for (int b = 0; b < bc1BytesPerBlock; b++)
+                {
+                    byte value = (byte)((x * 3 + y * 5 + z * 11 + b * 17) & 0xff);
+                    syntheticXenos3D[checked((int)sourceOffset) + b] = value;
+                    expectedXenos3D[destinationOffset + b] = value;
+                }
+            }
+        }
+    }
+    Check("Xenos 3D BC1 address matches documented reference vectors",
+        Xbox360TextureUntiler.CalculateTiledBlockOffset3D(0, 8, 0, 32, 32, 8) == 2176 &&
+        Xbox360TextureUntiler.CalculateTiledBlockOffset3D(0, 0, 1, 32, 32, 8) == 4096 &&
+        Xbox360TextureUntiler.CalculateTiledBlockOffset3D(31, 15, 3, 32, 32, 8) == 16248);
+    Check("Xenos 3D address map is bijective across one 32x16x4 macro tile",
+        xenos3DAddressMapIsBijective && visitedXenos3DOffsets.All(value => value));
+    Check("Xenos 3D BC1 untile restores Z/Y/X row-major block order",
+        Xbox360TextureUntiler.Untile3D(
+            syntheticXenos3D, 32, 16, 4, 32, 32, 8)
+            .SequenceEqual(expectedXenos3D));
+
     byte[] endianInput = { 0x01, 0x02, 0x03, 0x04 };
     Check("Xenos 8-in-16 endian transform swaps each halfword",
         Xbox360TextureUntiler.ApplyEndianTransform(
