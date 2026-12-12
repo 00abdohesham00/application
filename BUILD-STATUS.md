@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest code commit:** `acc2f1cac049bf65fd4a04940445470afe9ea46b`
+- **Latest CI-verified code commit:** `5eabe3013366614f59619a2ad8430f69ea186090`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
-- `main` remains untouched; PR #1 remains open and in draft.
-- **Latest completed Windows .NET 10 CI:** [run #1125](https://github.com/00abdohesham00/application/actions/runs/49018741760) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **299 passed, 0 failed**. Run #1126 for the same commit was still in progress when this status was refreshed; #1125 is the completed verification result.
+- PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
+- **Latest completed Windows .NET 10 CI:** [run #1181](https://github.com/00abdohesham00/application/actions/runs/49020844670) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **320 passed, 0 failed**.
 
 ## Estimated implementation progress
 
@@ -17,21 +17,40 @@
 | B | Textures | **94%** |
 | C | Materials and shaders | **92%** |
 | D | PS4 analysis | **94%** |
-| E | Xbox 360 adaptation | **63%** |
-| F | Build and output | **42%** |
-| G | Testing | **95%** |
-| H | UI and integration | **90%** |
-|  | **Overall application development** | **88%** |
+| E | Xbox 360 adaptation | **72%** |
+| F | Build and output | **43%** |
+| G | Testing and automation | **97%** |
+| H | UI and integration | **91%** |
+|  | **Overall application development** | **90%** |
 
-These are engineering estimates of the application, not test-pass percentages or a claim that a commercial PS4 game can already be ported end to end. The major remaining gaps are real PS4 decryption/content extraction, Xenos-specific texture tiling and untile, Xbox 360 shader compilation/toolchain integration, executable/XEX generation, and hardware/runtime validation.
+These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
-## Latest verified continuation — 12 December 2026
+## Latest verified work — Xbox 360 texture addressing
 
-- **Verified branch head:** `78810f41d7f05c02cbb9342381f374fc3a020da9`.
-- **B/E:** DDS alternative BC1/BC2/BC3/BC5 estimates now respect the source DDS mip count. Raster, PPM and TGA analysis expose BC5 planning estimates alongside the other block-compressed alternatives.
-- **B/G:** HTML and JSON compatibility reports include aggregate block-compressed planning totals; regression coverage checks those exports, source-mip handling and raster/TGA estimates.
-- **Verification:** Windows .NET 10 CI run #1125 built both projects with 0 warnings and 0 errors and reported **299 passed / 0 failed**. A duplicate run #1126 for the same commit was still in progress at the time of this update.
-- These estimates remain logical format comparisons. Xenos tiling/swizzling, pitch, alignment, runtime residency and hardware allocation remain unimplemented/unverified.
+- **E — Xenos 2D:** added bounded 2D untile support using the documented Xenos `Tiled2D` address decomposition. Handles 1/2/4/8/16-byte elements, 32-block storage pitch alignment, visible-region cropping, checked source extents, output-size limits and cancellation.
+- **E — Xenos 3D:** added volume untile support using the distinct `Tiled3D` address decomposition. The implementation handles the 32x16x4 macro-tile layout and 32x32x4 storage-height/depth alignment; it does not treat a volume as a stack of 2D slices.
+- **E — endian handling:** added explicit None, 8-in-16, 8-in-32 and 16-in-32 transforms. 2D and 3D untile operations can apply the selected transform during the copy pass, avoiding a second full-size output buffer. The caller must supply a mode grounded in verified texture metadata.
+- **G — regression coverage:** added golden address vectors, full macro-tile bijection checks, BC1/BC3 2D checks, a 3D BC1 macro-tile round trip, endian transform checks, truncation/invalid-pitch checks and cancellation checks.
+- **Verification:** Windows .NET 10 CI run #1181 on `5eabe301` built both projects with **0 warnings / 0 errors** and reported **320 passed / 0 failed**.
+- **Integration boundary:** these are reusable untile primitives, not yet an automatic Xbox DDS import path. The Xbox-specific DDS extension is still rejected by the general converter until its tile metadata, platform generation and layout are validated. Packed mip tails, array/cubemap layout, Xenos resource extraction and end-to-end game texture conversion remain outstanding.
+
+## Remaining major gaps
+
+- **A:** broader real-world mesh fixture coverage and full scene validation.
+- **B/E:** packed mip-tail and platform-specific texture metadata integration, plus real-game reference fixtures.
+- **C:** target-console shader compilation and material binding/runtime validation.
+- **D:** real PS4 decryption/content extraction and additional executable/container fixtures.
+- **E:** full Xbox 360 asset/container extraction, Xenos mip/array/cubemap integration and hardware/runtime validation.
+- **F:** target runtime/output generation and end-to-end package validation.
+- **G:** real-game fixtures and broader integration/negative-path coverage.
+- **H:** manual interactive WPF testing and workflow polish.
+
+## Verification history
+
+- Commit `3e72fdde`: **299 passed, 0 failed**.
+- Commit `e73415c8`: **318 passed, 0 failed**; introduced the 2D/3D untile and endian regression set.
+- Commit `5eabe301`: **320 passed, 0 failed**; added 3D truncation and cancellation checks.
+- The next documentation/cancellation-responsiveness commit is separate from this verified code snapshot and must pass CI before being called verified.
 
 ## Latest verified work
 

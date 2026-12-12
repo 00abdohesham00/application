@@ -153,6 +153,7 @@ public static class Xbox360TextureUntiler
             cancellationToken.ThrowIfCancellationRequested();
             for (int y = 0; y < heightBlocks; y++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 for (int x = 0; x < widthBlocks; x++)
                 {
                     long sourceOffset = CalculateTiledBlockOffset3DUnchecked(

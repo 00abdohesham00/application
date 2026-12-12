@@ -1,10 +1,10 @@
 # Third-party notices
 
-## Xenia — Xbox 360 Xenos 2D texture address formula
+## Xenia — Xbox 360 Xenos 2D and 3D texture address formulas
 
-The Xenos 2D tiled block-address decomposition used by
-`PortingStudio/Services/Xbox360TextureUntiler.cs` is an independent C# adaptation
-of the documented `Tiled2D` address formula in Xenia:
+The Xenos 2D and 3D tiled block-address decompositions used by
+`PortingStudio/Services/Xbox360TextureUntiler.cs` are independent C# adaptations
+of the documented `Tiled2D` and `Tiled3D` address formulas in Xenia:
 
 https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_address.h
 
@@ -33,5 +33,5 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
 THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-The implementation in this repository is a separately written adaptation of
-the address formula. Xenia itself is not bundled by this notice.
+The implementations in this repository are separately written adaptations
+of the address formulas. Xenia itself is not bundled by this notice.

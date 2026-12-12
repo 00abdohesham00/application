@@ -1,3 +1,13 @@
+## Xbox 360 Xenos untile expansion — 12 December 2026
+
+- Added a reusable Xenos 2D block untile primitive based on the documented `Tiled2D` address decomposition, including the distinction between 32-block storage alignment and element-size-dependent address periods.
+- Added a separate Xenos 3D volume untile primitive based on `Tiled3D`; volumes are handled with the 32x16x4 macro-tile mapping rather than by stacking 2D slices.
+- Added explicit None, 8-in-16, 8-in-32 and 16-in-32 endian transforms. 2D/3D untile can normalize endian order in the same copy pass.
+- Added allocation/input bounds, invalid-layout checks, cancellation support and regression vectors for 2D/3D address mapping, bijection, BC1/BC3 block ordering, endian transforms, truncation and cancellation.
+- Added BSD attribution for the independently written address-formula adaptations in `THIRD-PARTY-NOTICES.md`.
+- Windows .NET 10 CI run #1181 on `5eabe301`: both projects built with **0 warnings / 0 errors**; **320 passed / 0 failed**.
+- This is a low-level conversion foundation only. Automatic Xbox DDS ingestion, packed mip tails, arrays/cubemaps, resource extraction and hardware/runtime validation remain outstanding.
+
 # Changelog — Advanced development increment
 
 ## Verified texture-planning follow-up — 12 December 2026
