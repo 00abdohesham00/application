@@ -4,28 +4,33 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest code commit:** `133283e7cf38cbd5093b5c976316f215da02e1d9`
+- **Latest code commit:** `acc2f1cac049bf65fd4a04940445470afe9ea46b`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - `main` remains untouched; PR #1 remains open and in draft.
-- **Latest Windows .NET 10 CI:** [run #950](https://github.com/00abdohesham00/application/actions/runs/49007041089) passed: **271 regression checks passed, 0 failed**. WPF application and regression runner both built with **0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1060](https://github.com/00abdohesham00/application/actions/runs/49015923907) built the WPF application and regression runner with **0 warnings and 0 errors**, then reported **294 passed, 0 failed**. The job's post-run cleanup was still finishing when this status was recorded.
 
 ## Estimated implementation progress
 
 | Section | Area | Progress |
 |---|---|---:|
-| A | Models and geometry | **93%** |
-| B | Textures | **89%** |
+| A | Models and geometry | **94%** |
+| B | Textures | **91%** |
 | C | Materials and shaders | **92%** |
-| D | PS4 analysis | **93%** |
-| E | Xbox 360 adaptation | **60%** |
-| F | Build and output | **31%** |
-| G | Testing | **86%** |
-| H | UI and integration | **86%** |
-|  | **Overall application development** | **81%** |
+| D | PS4 analysis | **94%** |
+| E | Xbox 360 adaptation | **61%** |
+| F | Build and output | **39%** |
+| G | Testing | **94%** |
+| H | UI and integration | **89%** |
+|  | **Overall application development** | **86%** |
 
 These are engineering estimates of the application, not test-pass percentages or a claim that a commercial PS4 game can already be ported end to end. The major remaining gaps are real PS4 decryption/content extraction, Xenos-specific texture tiling and untile, Xbox 360 shader compilation/toolchain integration, executable/XEX generation, and hardware/runtime validation.
 
 ## Latest verified work
+
+- **A — OBJ preview:** concave polygon faces now use the shared conservative ear-clipping path; unsafe concave/non-planar/self-intersecting/degenerate faces are skipped with line-specific warnings instead of being rendered as misleading triangle fans.
+- **D — ELF inspection:** section-name string tables must begin with the required NUL byte, and every referenced section name must be NUL-terminated within the table. A malformed unterminated-name fixture is covered.
+- **F/H — package workflow:** the prepared-asset package build now exposes cancellation through the existing package-operation cancel control. Cancellation is passed through model preparation, package staging/commit, manifest creation and manifest verification. The control is disabled before the later read-only revalidation phase, which does not yet accept a cancellation token.
+- The current Windows CI run for `acc2f1c` built both projects and executed **294 regression checks successfully**. This verifies compilation and the configured regression runner; manual interactive WPF testing and real Xbox 360 runtime validation remain outstanding.
 
 - OBJ preview loading, structural inspection and mesh-quality analysis now accept optional cancellation tokens and check them before opening input and while reading lines.
 - The mesh topology toolbar now includes a **Cancel Topology** control, wired to the topology analyzer's cancellation token. The WPF build passed; interactive runtime behavior still merits a manual Windows check.
@@ -41,7 +46,8 @@ These are engineering estimates of the application, not test-pass percentages or
 - Commit `f0776a8`: **267 passed, 0 failed**.
 - Commit `b978c76`: **268 passed, 0 failed**.
 - Commit `bcaf1ba`: **271 passed, 0 failed**.
-- Commit `133283e` (current code): **271 passed, 0 failed**.
+- Commit `0a4b8f6`: **294 passed, 0 failed** (latest code revision with fully completed CI verification before the UI cancellation additions).
+- Commit `acc2f1c` (current code): WPF application build passed with 0 warnings/errors; regression runner build passed with 0 warnings/errors; **294 passed, 0 failed**. CI post-run cleanup was still finishing at documentation update time.
 
 ## Historical implementation notes
 
