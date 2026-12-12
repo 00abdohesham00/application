@@ -2243,6 +2243,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool outsideModelBlocked = false;
     try { await new PreparedAssetPackageBuilder().BuildAsync([Path.Combine(temp, "outside.obj")], project, Path.Combine(temp, "OutsidePackage")); } catch (InvalidOperationException) { outsideModelBlocked = true; }
     Check("Prepared package builder rejects models outside source project", outsideModelBlocked);
+    if (!OperatingSystem.IsWindows())
+    {
+        string caseVariantProject = Path.Combine(
+            Path.GetDirectoryName(project)!,
+            Path.GetFileName(project).ToUpperInvariant());
+        Directory.CreateDirectory(caseVariantProject);
+        string caseVariantObj = Path.Combine(caseVariantProject, "case-variant.obj");
+        File.WriteAllText(caseVariantObj, "v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3\\n");
+        string caseVariantOutput = Path.Combine(temp, "CaseSensitiveBoundaryPackage");
+        bool caseSensitiveBoundaryEnforced = false;
+        try
+        {
+            await new PreparedAssetPackageBuilder().BuildAsync(
+                [caseVariantObj], project, caseVariantOutput);
+        }
+        catch (InvalidOperationException) { caseSensitiveBoundaryEnforced = true; }
+        Check("Prepared package builder respects case-sensitive source-root boundaries",
+            caseSensitiveBoundaryEnforced && !Directory.Exists(caseVariantOutput));
+    }
     string secondObj = Path.Combine(project, "Models", "second.obj");
     File.WriteAllText(secondObj, "mtllib tiny.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
     string sharedPackageOutput = Path.Combine(temp, "SharedDependencyPackage");
