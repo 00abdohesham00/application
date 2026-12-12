@@ -290,3 +290,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - **E/G:** Texture-set estimates now stop after 100,000 requests and accept cancellation before/during enumeration. The estimate remains explicitly logical-payload planning; it does not claim Xenos tiled layout or hardware residency.
 - Added regression checks for pre-cancelled and over-limit texture-set requests.
+
+
+## Bounded prepared-package tree traversal — 12 December 2026
+
+- **F/G:** Package creation and verification now use iterative, cancellation-aware directory traversal, reject reparse points while walking, and enforce a 2,000,000-entry ceiling. Manifest file entries are sorted deterministically before serialization.
+- Windows .NET 10 CI run #960 on commit 9862a34: **275 passed, 0 failed**; both builds succeeded.
