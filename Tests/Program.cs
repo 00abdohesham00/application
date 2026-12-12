@@ -2983,6 +2983,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { excessiveXenos2DAddressWorkRejected = true; }
     Check("Xenos 2D source-size planner bounds adversarial address-validation work",
         excessiveXenos2DAddressWorkRejected);
+    bool excessiveXenos2DMipSetWorkRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile2DMips(new[]
+        {
+            new Xbox360TextureMip2D(ReadOnlyMemory<byte>.Empty, 5500, 5500, 5504, 1),
+            new Xbox360TextureMip2D(ReadOnlyMemory<byte>.Empty, 5500, 5500, 5504, 1),
+            new Xbox360TextureMip2D(ReadOnlyMemory<byte>.Empty, 5500, 5500, 5504, 1)
+        });
+    }
+    catch (InvalidDataException) { excessiveXenos2DMipSetWorkRejected = true; }
+    Check("Xenos 2D mip-set planner bounds aggregate address-validation work",
+        excessiveXenos2DMipSetWorkRejected);
+
 
 
 
@@ -3168,6 +3182,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { excessiveXenos3DAddressWorkRejected = true; }
     Check("Xenos 3D source-size planner bounds adversarial address-validation work",
         excessiveXenos3DAddressWorkRejected);
+    bool excessiveXenos3DMipSetWorkRejected = false;
+    try
+    {
+        Xbox360TextureUntiler.Untile3DMips(new[]
+        {
+            new Xbox360TextureMip3D(ReadOnlyMemory<byte>.Empty, 300, 300, 300, 320, 320, 1),
+            new Xbox360TextureMip3D(ReadOnlyMemory<byte>.Empty, 300, 300, 300, 320, 320, 1),
+            new Xbox360TextureMip3D(ReadOnlyMemory<byte>.Empty, 300, 300, 300, 320, 320, 1)
+        });
+    }
+    catch (InvalidDataException) { excessiveXenos3DMipSetWorkRejected = true; }
+    Check("Xenos 3D mip-set planner bounds aggregate address-validation work",
+        excessiveXenos3DMipSetWorkRejected);
+
 
 
 
