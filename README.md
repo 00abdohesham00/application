@@ -202,3 +202,12 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - OBJ preparation retains at most 10,000 warnings and reports how many were suppressed.
 - Windows .NET 10 CI run #988 passed: **279 regression checks, 0 failures**; both the WPF application and regression runner built successfully.
 - These are analysis, preparation and planning improvements. They do not constitute Xenos texture untile/swizzle conversion, shader bytecode translation, Xbox 360 executable generation, or hardware compatibility certification.
+
+
+## Latest verified safety and planning update — 12 December 2026
+
+- Geometry index planning validates the highest referenced vertex, rather than assuming every allocated vertex is referenced.
+- Prepared asset packaging is bounded to 10,000 selected paths, 1,000,000 files, 2,000,000 traversal entries and 8 GiB of unique staged payload. Hashing/copying is cancellable; reparse points are rejected during staged traversal.
+- Texture conversion batches are bounded to 10,000 sources and honor cancellation before creating output directories.
+- Windows .NET 10 CI run #1005 passed: **286 regression checks, 0 failures**; WPF application and regression runner both built successfully.
+- These are verified asset-analysis, preparation and planning capabilities. They do not establish PS4 decryption, Xenos texture untile/swizzle, Xbox 360 shader compilation, XEX generation or hardware compatibility.

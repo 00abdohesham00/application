@@ -310,3 +310,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **A/G:** Mesh-quality polygon processing now rejects faces above 256 corners, matching the safe triangulation path and bounding quadratic self-intersection work. Added a 257-corner regression.
 - **F/G:** OBJ preparation caps retained warnings at 10,000 and reports suppressed warning totals. Added a 10,050-invalid-vertex regression.
 - Windows .NET 10 CI run #988: **279 passed, 0 failed**; both builds succeeded.
+
+
+## Bounded package building and texture conversion batches — 12 December 2026
+
+- **A/G:** Geometry-buffer estimates now optionally validate the maximum referenced vertex index, allowing valid 16-bit index buffers when an allocation contains extra unreferenced vertices.
+- **B/G:** Texture conversion checks cancellation before side effects and limits a batch to 10,000 source paths.
+- **F/G:** Prepared package builds now bound selection, traversal, file count, total unique payload bytes and retained warnings; staged hashing and copies are cancellable and staged traversal rejects reparse points.
+- Added regression checks for geometry index boundaries, package selection/cancellation and texture batch selection/cancellation.
+- Windows .NET 10 CI run #1005: **286 passed, 0 failed**; WPF and regression-runner builds succeeded.

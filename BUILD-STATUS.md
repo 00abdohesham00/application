@@ -350,3 +350,14 @@ The following implementation work has been added after the last recorded Windows
 - **F/G:** OBJ preparation now stores at most 10,000 warnings and appends a suppression summary while still completing the preparation operation. Added a 10,050-invalid-vertex fixture.
 - Windows .NET 10 CI run #988 on commit 4a676d9: **279 passed / 0 failed**; WPF and regression-runner builds succeeded.
 - Estimated progress: A 94%, B 89%, C 92%, D 93%, E 60%, F 34%, G 90%, H 86%; overall application development 83%.
+
+
+## Package-build and conversion-batch hardening — 12 December 2026
+
+- **E/G:** Geometry-buffer planning now accepts an optional highest referenced vertex index. It can correctly allow a 65,537-vertex allocation with 16-bit indices when the highest referenced vertex is 65,535, while rejecting a 16-bit reference above that boundary. Omitting the index retains conservative behavior.
+- **F/G:** Prepared asset package builds now cap selected model paths at 10,000, package files at 1,000,000, traversal entries at 2,000,000, and unique staged payload size at 8 GiB. Warning retention is capped at 10,000 with a suppression summary.
+- **F/G:** Package staging uses iterative reparse-point-aware traversal, cancellable SHA-256 hashing and cancellable copying. Cancellation during output commit removes files committed by that operation.
+- **B/G:** Texture conversion batches now cap source paths at 10,000 and honor cancellation before creating the output directory; added pre-cancelled and over-limit regressions.
+- Windows .NET 10 CI run #1005 on commit 7c15d4b: **286 passed / 0 failed**; WPF application and regression runner both built successfully.
+- Estimated progress: A 94%, B 90%, C 92%, D 93%, E 61%, F 38%, G 92%, H 88%; overall application development 84%.
+- These changes improve analysis, preparation, safety and planning. They do not implement PS4 decryption/extraction, Xenos texture untile/swizzle, Xbox 360 shader bytecode translation, XEX generation or hardware certification.
