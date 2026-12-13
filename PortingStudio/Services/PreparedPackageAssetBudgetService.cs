@@ -164,7 +164,7 @@ public sealed class PreparedPackageAssetBudgetService
             : meshConversion.Items.Max(item => item.Triangles);
         Xbox360AssetBudgetReport budget = new Xbox360AssetBudgetEstimator().Estimate(
             profile, meshConversion.TotalVertices, meshConversion.TotalTriangles, inputs,
-            largestModelTriangleCount);
+            largestModelTriangleCount, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
         string outputRoot = Path.Combine(root, "Xbox360-Preparation", "AssetBudget");
