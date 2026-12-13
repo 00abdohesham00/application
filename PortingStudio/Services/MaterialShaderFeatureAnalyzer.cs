@@ -22,10 +22,20 @@ public sealed class MaterialShaderFeatureAnalyzer
     {
         ArgumentNullException.ThrowIfNull(materials);
         cancellationToken.ThrowIfCancellationRequested();
-        ConvertedMaterialDescription[] source = materials.ToArray();
+        var sourceList = new List<ConvertedMaterialDescription>();
+        using (IEnumerator<ConvertedMaterialDescription> enumerator = materials.GetEnumerator())
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!enumerator.MoveNext()) break;
+                if (sourceList.Count == 100_000)
+                    throw new InvalidDataException("Material analysis exceeds the 100,000-material limit.");
+                sourceList.Add(enumerator.Current);
+            }
+        }
+        ConvertedMaterialDescription[] source = sourceList.ToArray();
         cancellationToken.ThrowIfCancellationRequested();
-        if (source.Length > 100_000)
-            throw new InvalidDataException("Material analysis exceeds the 100,000-material limit.");
 
         var features = new Dictionary<string, ShaderFeatureItem>(StringComparer.OrdinalIgnoreCase);
         var unknowns = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
