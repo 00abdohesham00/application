@@ -4562,6 +4562,40 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Neutral skeletal mesh rejects non-finite inverse bind matrices", nonFiniteTransformRejected);
 
 
+    string skeletalInterchangePath = Path.Combine(temp, "skeletal-interchange.json");
+    var skeletalFileService = new SkeletalInterchangeFileService();
+    var animationForInterchange = new SkeletalAnimationClip("walk", 1f, new[]
+    {
+        new JointAnimationTrack(0, new[]
+        {
+            new JointTransformKeyframe(0f, Vector3.Zero, System.Numerics.Quaternion.Identity, Vector3.One),
+            new JointTransformKeyframe(1f, Vector3.UnitX, System.Numerics.Quaternion.Identity, Vector3.One)
+        })
+    });
+    skeletalFileService.Save(skeletalInterchangePath, validSkin, animationForInterchange);
+    SkeletalInterchangeLoadResult skeletalRoundTrip = skeletalFileService.Load(skeletalInterchangePath);
+    Check("Skeletal interchange round-trips mesh, inverse-bind matrices and animation",
+        skeletalRoundTrip.MeshReport.VertexCount == 3 &&
+        skeletalRoundTrip.MeshReport.JointCount == 2 &&
+        skeletalRoundTrip.AnimationReport?.KeyframeCount == 2 &&
+        skeletalRoundTrip.Document.Mesh.Joints[1].InverseBindMatrix == Matrix4x4.Identity &&
+        skeletalRoundTrip.Document.Mesh.Positions[1] == Vector3.UnitX);
+
+    string skeletalJson = File.ReadAllText(skeletalInterchangePath);
+    File.WriteAllText(skeletalInterchangePath,
+        skeletalJson.Replace(SkeletalInterchangeFileService.CurrentSchema, "Unsupported.Schema", StringComparison.Ordinal));
+    bool unsupportedSkeletalSchemaRejected = false;
+    try { skeletalFileService.Load(skeletalInterchangePath); }
+    catch (InvalidDataException) { unsupportedSkeletalSchemaRejected = true; }
+    Check("Skeletal interchange rejects unsupported schema versions", unsupportedSkeletalSchemaRejected);
+
+    skeletalFileService.Save(skeletalInterchangePath, validSkin);
+    File.WriteAllText(skeletalInterchangePath, "{ malformed json");
+    bool malformedSkeletalJsonRejected = false;
+    try { skeletalFileService.Load(skeletalInterchangePath); }
+    catch (InvalidDataException) { malformedSkeletalJsonRejected = true; }
+    Check("Skeletal interchange rejects malformed JSON", malformedSkeletalJsonRejected);
+
     var animationKeyA = new JointTransformKeyframe(0f, Vector3.Zero, System.Numerics.Quaternion.Identity, Vector3.One);
     var animationKeyB = new JointTransformKeyframe(1f, Vector3.UnitX, System.Numerics.Quaternion.Identity, Vector3.One);
     var validAnimation = new SkeletalAnimationClip("walk", 1f, new[]
