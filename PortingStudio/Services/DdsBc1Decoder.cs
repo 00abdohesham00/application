@@ -31,7 +31,7 @@ public sealed class DdsBc1Decoder
         if (info.Length > MaximumSourceBytes)
             throw new InvalidDataException("DDS source exceeds the 512 MiB decoder limit.");
 
-        DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(path);
+        DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(path, cancellationToken);
         if (!report.IsBlockCompressed ||
             !(report.PixelFormat.Equals("BC1/DXT1", StringComparison.OrdinalIgnoreCase) ||
               report.PixelFormat.Equals("DXGI BC1", StringComparison.OrdinalIgnoreCase)))
