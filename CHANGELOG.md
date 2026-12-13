@@ -254,3 +254,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added an early cancellation check before validating or touching the selected game folder and a regression test for that behavior.
 
 - Added DXGI B8G8R8X8_UNORM and B8G8R8X8_UNORM_SRGB linear DDS inspection and decoding; the unused X channel is normalized to opaque alpha, with synthetic pixel regression fixtures.
+
+- Added linear DXGI R16_UNORM, R16G16_UNORM and R16G16B16A16_UNORM top-mip decoding with normalized 16-to-8-bit channel conversion and synthetic inspector/decoder fixtures.
