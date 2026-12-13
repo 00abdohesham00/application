@@ -162,6 +162,10 @@ public sealed class DdsTextureInspector
         var warnings = new List<string>();
         if (!dx10 && isCubeMap && cubeFaceCount != 6)
             warnings.Add($"Legacy DDS cube map declares only {cubeFaceCount} of 6 faces; payload estimate includes only the declared faces.");
+        if (format.Contains("_TYPELESS", StringComparison.Ordinal))
+            warnings.Add("The DXGI format is typeless; a concrete resource/view interpretation is required before decoding or conversion.");
+        if (format.Contains("BC6H", StringComparison.Ordinal) || format.Contains("BC7", StringComparison.Ordinal))
+            warnings.Add("BC6H/BC7 metadata and payload sizing are recognized, but pixel decoding is not currently supported by the built-in DDS preview converter.");
         if (payload < 0)
             warnings.Add("Pixel format is not recognized by this inspector; payload size is unknown.");
         else if (payload > stream.Length - dataOffset)
