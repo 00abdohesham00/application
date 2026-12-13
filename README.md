@@ -27,9 +27,9 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `PortingStudio/Services/Xbox360TextureEndian.cs` applies the Xenos NONE, 8-in-16, 8-in-32 and 16-in-32 byte-lane modes. Endian conversion is a separate stage and must be selected from a verified texture descriptor; it is not guessed from a DDS file.
 - `PortingStudio/Services/Xbox360TextureSurfaceConverter.cs` composes typed 2D and 3D untile paths with explicitly selected endian stages through separate surface descriptors; it still does not parse PS4 textures or produce native GPU resources. The untile and endian stages both accept cancellation, and invalid endian descriptor values are rejected before source processing.
 - `CompatibilityAnalyzer` now recognizes `.psmb` intermediate mesh files, validates them through the production reader, records their vertex/triangle counts and distinguishes structural validity from Xbox 360-native compatibility.
-- `PortingStudio/Services/DdsBc1Decoder.cs` — bounded conventional DDS BC1/DXT1 top-mip decoder to CPU RGBA.
-- `PortingStudio/Services/DdsBc23Decoder.cs` — bounded conventional DDS BC2/DXT3 and BC3/DXT5 top-mip decoder to CPU RGBA.
-- `PortingStudio/Services/DdsBc45Decoder.cs` — bounded conventional DDS BC4/BC5 UNORM top-mip decoder; BC5 is shown as its red/green channels. BC4/BC5 SNORM is also decoded and normalized to an 8-bit display range. All decoders are linear DDS only, not Xenos layout conversion.
+- `PortingStudio/Services/DdsBc1Decoder.cs` — bounded conventional DDS BC1/DXT1 top-mip decoder to CPU RGBA; rejects reparse-point inputs.
+- `PortingStudio/Services/DdsBc23Decoder.cs` — bounded conventional DDS BC2/DXT3 and BC3/DXT5 top-mip decoder to CPU RGBA; rejects reparse-point inputs.
+- `PortingStudio/Services/DdsBc45Decoder.cs` — bounded conventional DDS BC4/BC5 UNORM top-mip decoder; BC5 is shown as its red/green channels. BC4/BC5 SNORM is also decoded and normalized to an 8-bit display range. Block decoders reject reparse-point inputs; all decoders are linear DDS only, not Xenos layout conversion.
 - `Tests/` — custom console regression runner; execute it directly with `dotnet run`, not `dotnet test` alone.
 - `DemoAssets/PortingStudioDemoGame/` — supplied small OBJ/MTL/PPM test project.
 - `REQUIREMENTS-COVERAGE.md` — comparison against the original development assignment/SRS.
