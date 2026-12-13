@@ -31,7 +31,7 @@ public sealed class PreparedPackageAssetBudgetService
         ".png", ".bmp", ".jpg", ".jpeg", ".tif", ".tiff", ".tga", ".webp"
     };
 
-    private static string[] EnumerateTextureCandidates(string root)
+    private static string[] EnumerateTextureCandidates(string root, CancellationToken cancellationToken)
     {
         var pendingDirectories = new Stack<string>();
         var candidates = new List<string>();
@@ -40,11 +40,13 @@ public sealed class PreparedPackageAssetBudgetService
 
         while (pendingDirectories.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string directory = pendingDirectories.Pop();
             FileSystemPathSafety.RejectReparsePoints(directory, "Prepared package inventory directory");
 
             foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 scannedEntries++;
                 if (scannedEntries > MaximumScannedEntries)
                     throw new InvalidDataException(
@@ -86,18 +88,20 @@ public sealed class PreparedPackageAssetBudgetService
     public PreparedPackageAssetBudgetResult CreateAndWrite(
         string packageRoot,
         PreparedPackageMeshConversionResult meshConversion,
-        CompatibilityProfile profile)
+        CompatibilityProfile profile,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         ArgumentNullException.ThrowIfNull(meshConversion);
         ArgumentNullException.ThrowIfNull(profile);
+        cancellationToken.ThrowIfCancellationRequested();
 
         string root = Path.GetFullPath(packageRoot);
         if (!Directory.Exists(root))
             throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
         FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
 
-        var candidates = EnumerateTextureCandidates(root);
+        var candidates = EnumerateTextureCandidates(root, cancellationToken);
         if (candidates.Length > MaximumTextureFiles)
             throw new InvalidDataException($"Prepared package contains more than {MaximumTextureFiles:N0} texture candidates.");
 
@@ -109,6 +113,7 @@ public sealed class PreparedPackageAssetBudgetService
 
         foreach (string path in candidates)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             FileSystemPathSafety.RejectReparsePoints(path, "Prepared package texture");
             string relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             string extension = Path.GetExtension(path);
@@ -117,6 +122,7 @@ public sealed class PreparedPackageAssetBudgetService
                 if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
                 {
                     DdsTextureInspectionReport texture = ddsInspector.Inspect(path);
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (texture.ResourceDimension is not ("Texture2D" or "Legacy") ||
                         texture.ArraySize != 1 || texture.IsCubeMap)
                     {
@@ -130,6 +136,7 @@ public sealed class PreparedPackageAssetBudgetService
                 else if (extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase))
                 {
                     var texture = ppmInspector.Inspect(path);
+                    cancellationToken.ThrowIfCancellationRequested();
                     inputs.Add(new Xbox360TextureBudgetInput(relative, texture.Width, texture.Height));
                 }
                 else if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
@@ -138,6 +145,7 @@ public sealed class PreparedPackageAssetBudgetService
                          extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
                 {
                     RasterTextureHeader texture = rasterInspector.Inspect(path);
+                    cancellationToken.ThrowIfCancellationRequested();
                     inputs.Add(new Xbox360TextureBudgetInput(relative, texture.Width, texture.Height));
                 }
                 else
@@ -158,6 +166,7 @@ public sealed class PreparedPackageAssetBudgetService
             profile, meshConversion.TotalVertices, meshConversion.TotalTriangles, inputs,
             largestModelTriangleCount);
 
+        cancellationToken.ThrowIfCancellationRequested();
         string outputRoot = Path.Combine(root, "Xbox360-Preparation", "AssetBudget");
         Directory.CreateDirectory(outputRoot);
         FileSystemPathSafety.RejectReparsePoints(outputRoot, "Asset budget output folder");
@@ -187,9 +196,11 @@ public sealed class PreparedPackageAssetBudgetService
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 JsonSerializer.Serialize(stream, report, new JsonSerializerOptions { WriteIndented = true });
                 stream.Flush(true);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, outputPath, false);
         }
         finally
