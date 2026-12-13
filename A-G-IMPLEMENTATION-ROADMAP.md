@@ -1,6 +1,6 @@
 # A–H implementation roadmap and progress gates
 
-This roadmap restores the original seven workstreams so development can proceed in parallel where dependencies allow. Status describes implemented source and verified evidence separately. A green structural test is not a claim of a playable game port.
+This roadmap restores the original eight workstreams (A–H) so development can proceed in parallel where dependencies allow. Status describes implemented source and verified evidence separately. A green structural test is not a claim of a playable game port.
 
 ## Workstream status
 
