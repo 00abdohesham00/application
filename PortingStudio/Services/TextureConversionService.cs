@@ -33,6 +33,7 @@ public sealed class TextureConversionService
     private readonly PpmTextureInspector _inspector = new();
     private const long MaxSourceFileBytes = 512L * 1024 * 1024;
     private const long MaxDecodedPixels = 64L * 1024 * 1024;
+    private const int MaxBatchSources = 4096;
 
     public async Task<IReadOnlyList<TextureConversionResult>> ConvertBatchAsync(
         IEnumerable<string> sourceFiles,
@@ -108,6 +109,9 @@ public sealed class TextureConversionService
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!sourceEnumerator.MoveNext())
                     break;
+                if (sources.Count >= MaxBatchSources)
+                    throw new InvalidDataException(
+                        $"Texture conversion batches cannot exceed {MaxBatchSources:N0} source files.");
                 sources.Add(sourceEnumerator.Current);
             }
         }
