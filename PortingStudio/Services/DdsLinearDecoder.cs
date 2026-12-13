@@ -22,6 +22,7 @@ public sealed class DdsLinearDecoder
         string filePath,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         string path = Path.GetFullPath(filePath);
         FileSystemPathSafety.RejectReparsePoints(path, "DDS texture");
@@ -32,9 +33,11 @@ public sealed class DdsLinearDecoder
         if (info.Length < HeaderLength)
             throw new InvalidDataException("DX10 DDS file is shorter than its extended header.");
 
+        cancellationToken.ThrowIfCancellationRequested();
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         Span<byte> header = stackalloc byte[HeaderLength];
         stream.ReadExactly(header);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!header[..4].SequenceEqual("DDS "u8) ||
             BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]) != 124 ||
             BinaryPrimitives.ReadUInt32LittleEndian(header[76..80]) != 32 ||
@@ -119,6 +122,7 @@ public sealed class DdsLinearDecoder
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new DdsLinearDecodedTexture(width, height, rgba, format);
     }
 
