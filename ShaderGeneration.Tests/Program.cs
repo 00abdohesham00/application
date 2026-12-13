@@ -135,6 +135,17 @@ try
     using var pipelineManifestDocument = JsonDocument.Parse(File.ReadAllText(integrated.ManifestPath));
     Check("Texture manifest explicitly identifies its integrity hash algorithm",
         pipelineManifestDocument.RootElement.GetProperty("TextureIntegrityAlgorithm").GetString() == "SHA-256");
+    JsonElement sourceAssets = pipelineManifestDocument.RootElement.GetProperty("SourceAssets");
+    JsonElement mtlSource = sourceAssets.GetProperty("Mtl");
+    JsonElement psmbSource = sourceAssets.GetProperty("Psmb");
+    string expectedMtlHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(root, "normal.mtl"))));
+    string expectedPsmbHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(psmbV2)));
+    Check("Source MTL and PSMB integrity hashes match exact input files",
+        pipelineManifestDocument.RootElement.GetProperty("SourceIntegrityAlgorithm").GetString() == "SHA-256" &&
+        mtlSource.GetProperty("Sha256").GetString() == expectedMtlHash &&
+        psmbSource.GetProperty("Sha256").GetString() == expectedPsmbHash &&
+        mtlSource.GetProperty("Bytes").GetInt64() == new FileInfo(Path.Combine(root, "normal.mtl")).Length &&
+        psmbSource.GetProperty("Bytes").GetInt64() == new FileInfo(psmbV2).Length);
     JsonElement textureFileRecord = pipelineManifestDocument.RootElement
         .GetProperty("TextureFiles")[0];
     string bundledTexturePath = Path.Combine(integrated.OutputDirectory, "textures", "texture_0000.dds");
