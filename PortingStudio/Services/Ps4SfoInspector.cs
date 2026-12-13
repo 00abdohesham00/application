@@ -30,9 +30,10 @@ public sealed class Ps4SfoInspector
     private const int MaximumValueBytes = 1024 * 1024;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    public Ps4SfoReport Inspect(string filePath)
+    public Ps4SfoReport Inspect(string filePath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        cancellationToken.ThrowIfCancellationRequested();
         string path = Path.GetFullPath(filePath);
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("PARAM.SFO file was not found.", path);
@@ -40,7 +41,9 @@ public sealed class Ps4SfoInspector
         if (info.Length < HeaderSize || info.Length > MaximumFileBytes)
             throw new InvalidDataException($"PARAM.SFO size must be between {HeaderSize} bytes and {MaximumFileBytes / (1024 * 1024)} MiB.");
 
+        cancellationToken.ThrowIfCancellationRequested();
         byte[] data = File.ReadAllBytes(path);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!data.AsSpan(0, 4).SequenceEqual(new byte[] { 0x00, 0x50, 0x53, 0x46 }))
             throw new InvalidDataException("PARAM.SFO magic must be 00 50 53 46 (\\0PSF).");
 
@@ -63,6 +66,7 @@ public sealed class Ps4SfoInspector
         var seenKeys = new HashSet<string>(StringComparer.Ordinal);
         for (int index = 0; index < (int)count; index++)
         {
+            if ((index & 0xFF) == 0) cancellationToken.ThrowIfCancellationRequested();
             int record = checked(HeaderSize + index * IndexEntrySize);
             ushort keyOffset = U16(data, record);
             ushort format = U16(data, record + 2);
@@ -130,6 +134,7 @@ public sealed class Ps4SfoInspector
             entries.Add(new Ps4SfoEntry(key, format, length, maximumLength, type, value));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new Ps4SfoReport(path, version, entries.Count, entries.AsReadOnly(), warnings.AsReadOnly());
     }
 
