@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Buffers.Binary;
 
 namespace PortingStudio.Services;
@@ -11,8 +12,9 @@ public sealed class DdsBc45Decoder
     private const long MaximumPixels = 64L * 1024 * 1024;
     private const long MaximumSourceBytes = 512L * 1024 * 1024;
 
-    public DdsBc45DecodedTexture DecodeTopMip(string ddsPath)
+    public DdsBc45DecodedTexture DecodeTopMip(string ddsPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(ddsPath);
         string path = Path.GetFullPath(ddsPath);
         var info = new FileInfo(path);
@@ -42,7 +44,9 @@ public sealed class DdsBc45Decoder
         Span<byte> red = stackalloc byte[16];
         Span<byte> green = stackalloc byte[16];
         for (int by = 0; by < blocksHigh; by++)
-        for (int bx = 0; bx < blocksWide; bx++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int bx = 0; bx < blocksWide; bx++)
         {
             stream.ReadExactly(block);
             DecodeChannel(block.AsSpan(0, 8), red, isSigned);
@@ -58,6 +62,7 @@ public sealed class DdsBc45Decoder
                 rgba[target + 1] = isBc5 ? green[pixel] : red[pixel];
                 rgba[target + 2] = isBc5 ? (byte)255 : red[pixel];
                 rgba[target + 3] = 255;
+            }
             }
         }
         return new DdsBc45DecodedTexture(path, report.Width, report.Height, report.PixelFormat, rgba,
