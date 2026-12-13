@@ -1,0 +1,30 @@
+name: Shader generation and WPF validation
+
+on:
+  push:
+    branches:
+      - claude/c-xbox360-shader-generation
+  pull_request:
+    branches:
+      - part-a-development
+
+concurrency:
+  group: shader-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shader-and-app-validation:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build WPF application
+        run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
+      - name: Run existing regression suite
+        run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
+      - name: Run shader generation tests
+        run: dotnet run --project ShaderGeneration.Tests/ShaderGeneration.Tests.csproj --configuration Release
