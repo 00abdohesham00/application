@@ -98,7 +98,20 @@ public sealed class TextureConversionService
                 "The output path cannot contain symbolic links or reparse points.");
         }
 
-        List<string> sources = sourceFiles.ToList();
+        // Enumerate caller-provided selections cooperatively: a lazy or very large
+        // sequence must not block cancellation before conversion even begins.
+        var sources = new List<string>();
+        using (IEnumerator<string> sourceEnumerator = sourceFiles.GetEnumerator())
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!sourceEnumerator.MoveNext())
+                    break;
+                sources.Add(sourceEnumerator.Current);
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
         var results = new List<TextureConversionResult>();
 
         int completed = 0;
