@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 
 namespace PortingStudio.Services;
@@ -14,8 +15,74 @@ public sealed record Xbox360Texture2DDescriptor(
     int BytesPerBlock,
     Xbox360TextureEndianMode EndianMode);
 
+/// <summary>
+/// Explicit source range and storage description for one mip level.
+/// Dimensions and pitch are format blocks; offsets and lengths are byte ranges.
+/// No platform mip dimensions or pitches are inferred.
+/// </summary>
+public sealed record Xbox360TextureMipLevelDescriptor(
+    long DataOffset, int DataLength, int WidthInBlocks, int HeightInBlocks,
+    int PitchInBlocks, int BytesPerBlock, Xbox360TextureEndianMode EndianMode);
+
 public static class Xbox360TextureSurfaceConverter
 {
+    /// <summary>
+    /// Converts an explicitly described 2D mip chain. Each level supplies its
+    /// own byte range, block dimensions, pitch, block size and endian mode.
+    /// Packed mip tails and inferred platform layouts are intentionally excluded.
+    /// </summary>
+    public static IReadOnlyList<byte[]> ConvertTiledMipChain(
+        ReadOnlySpan<byte> tiledData,
+        IReadOnlyList<Xbox360TextureMipLevelDescriptor> mipLevels,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(mipLevels);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (mipLevels.Count == 0 || mipLevels.Count > 32)
+            throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                "An explicit mip chain must contain between 1 and 32 levels.");
+
+        const long MaximumMipChainOutputBytes = 512L * 1024 * 1024;
+        long totalOutputBytes = 0;
+        var ranges = new (long Start, long End)[mipLevels.Count];
+        for (int i = 0; i < mipLevels.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TextureMipLevelDescriptor level = mipLevels[i]
+                ?? throw new ArgumentException("Mip descriptors cannot contain null entries.", nameof(mipLevels));
+            if (level.DataOffset < 0 || level.DataLength <= 0 ||
+                level.DataOffset > tiledData.Length - (long)level.DataLength)
+                throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                    $"Mip level {i} has a source range outside the supplied payload.");
+
+            ranges[i] = (level.DataOffset, checked(level.DataOffset + level.DataLength));
+            totalOutputBytes = checked(totalOutputBytes +
+                (long)level.WidthInBlocks * level.HeightInBlocks * level.BytesPerBlock);
+            if (totalOutputBytes > MaximumMipChainOutputBytes)
+                throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                    "The combined mip output exceeds the 512 MiB conversion safety limit.");
+        }
+
+        for (int i = 0; i < ranges.Length; i++)
+        for (int j = i + 1; j < ranges.Length; j++)
+            if (ranges[i].Start < ranges[j].End && ranges[j].Start < ranges[i].End)
+                throw new ArgumentException($"Mip source ranges {i} and {j} overlap.", nameof(mipLevels));
+
+        var converted = new List<byte[]>(mipLevels.Count);
+        for (int i = 0; i < mipLevels.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TextureMipLevelDescriptor level = mipLevels[i];
+            ReadOnlySpan<byte> levelData = tiledData.Slice(
+                checked((int)level.DataOffset), level.DataLength);
+            converted.Add(ConvertTiled2D(levelData,
+                new Xbox360Texture2DDescriptor(level.WidthInBlocks, level.HeightInBlocks,
+                    level.PitchInBlocks, level.BytesPerBlock, level.EndianMode),
+                cancellationToken));
+        }
+        return converted;
+    }
+
     /// <summary>
     /// Converts one padded, tiled 2D Xenos surface to tightly packed linear
     /// blocks, then applies its explicitly supplied endian mode.

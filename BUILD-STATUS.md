@@ -1,3 +1,12 @@
+# Latest branch checkpoint — 13 December 2026
+
+- Branch: `part-a-development`; `main` remains untouched.
+- Latest verified checkpoint before the current change: `ad7f51db93a006908a7a503645b4f1250d6e4ec2`; Windows .NET 10 WPF Release build and regression suite passed in [CI run 49160733907](https://github.com/00abdohesham00/application/actions/runs/49160733907).
+- Current implementation increment: explicit Xenos 2D mip-chain conversion accepts per-level source ranges and storage descriptors, composes the existing untile/endian stages, and validates source-range overlap, bounds and aggregate output limits. It does not infer platform mip layouts or unpack packed mip tails.
+- Regression cases were added for a synthetic two-level chain, different mip dimensions, overlapping ranges, truncated ranges and empty chains. CI for this increment is pending.
+
+---
+
 # Build and test status — 13 December 2026
 
 ## Latest branch head — verification pending

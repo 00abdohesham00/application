@@ -255,6 +255,47 @@ try
         syntheticLinear, Xbox360TextureEndianMode.Swap8In16);
     Check("Xenos 2D surface converter composes untile and explicit endian stages",
         convertedXenosSurface.SequenceEqual(expectedXenosSurface));
+    byte[] twoMipPayload = new byte[syntheticTiled.Length * 2];
+    syntheticTiled.CopyTo(twoMipPayload, 0);
+    syntheticTiled.CopyTo(twoMipPayload, syntheticTiled.Length);
+    var explicitMipChain = new[]
+    {
+        new Xbox360TextureMipLevelDescriptor(0, syntheticTiled.Length,
+            untileWidth, untileHeight, 32, untileBytesPerBlock, Xbox360TextureEndianMode.Swap8In16),
+        new Xbox360TextureMipLevelDescriptor(syntheticTiled.Length, syntheticTiled.Length,
+            2, 3, 32, untileBytesPerBlock, Xbox360TextureEndianMode.Swap8In16)
+    };
+    IReadOnlyList<byte[]> convertedMipChain =
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(twoMipPayload, explicitMipChain);
+    Check("Xenos explicit mip-chain conversion handles distinct source ranges and dimensions",
+        convertedMipChain.Count == 2 &&
+        convertedMipChain[0].SequenceEqual(expectedXenosSurface) &&
+        convertedMipChain[1].Length == 2 * 3 * untileBytesPerBlock);
+    bool overlappingMipRangesRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(twoMipPayload,
+            new[] { explicitMipChain[0], explicitMipChain[1] with { DataOffset = syntheticTiled.Length - 1 } });
+    }
+    catch (ArgumentException) { overlappingMipRangesRejected = true; }
+    Check("Xenos explicit mip-chain conversion rejects overlapping source ranges", overlappingMipRangesRejected);
+    bool truncatedMipRangeRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(syntheticTiled,
+            new[] { explicitMipChain[0] with { DataOffset = 1 } });
+    }
+    catch (ArgumentOutOfRangeException) { truncatedMipRangeRejected = true; }
+    Check("Xenos explicit mip-chain conversion rejects source ranges beyond the payload", truncatedMipRangeRejected);
+    bool emptyMipChainRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(syntheticTiled,
+            Array.Empty<Xbox360TextureMipLevelDescriptor>());
+    }
+    catch (ArgumentOutOfRangeException) { emptyMipChainRejected = true; }
+    Check("Xenos explicit mip-chain conversion rejects an empty descriptor list", emptyMipChainRejected);
+
 
     bool invalidDescriptorRejectedBeforeUntile = false;
     try

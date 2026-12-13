@@ -575,3 +575,11 @@ These are implementation estimates, not measured percentages of a playable port.
 - Added four synthetic DDS fixtures covering both RGBA/BGRA channel ordering and their UNORM/sRGB metadata identities. The existing linear decoder is checked against exact RGBA output for each fixture.
 - Code commits: `f491f39a` (metadata mapping), `bff7f4ec` (regression fixtures). CI run [49160032483](https://github.com/00abdohesham00/application/actions/runs/49160032483) was queued at the time this note was written; do not treat this increment as verified until that run completes.
 - This improves conventional DDS interpretation only. It does not implement Xenos tiling, endian conversion, packed mip tails, native Xbox resources, or PS4 texture extraction.
+
+
+## Explicit Xenos 2D mip-chain conversion — 13 December 2026
+
+- **B:** added Xbox360TextureMipLevelDescriptor and ConvertTiledMipChain. Callers supply each mip's exact source byte range, block dimensions, storage pitch, bytes per block and endian mode; each level reuses the bounded 2D untile + endian conversion path.
+- The API rejects empty/oversized chains, null descriptors, out-of-payload ranges, overlapping source ranges and aggregate output above 512 MiB. It deliberately does not guess mip dimensions, decode packed mip tails, infer PS4 resource metadata, or claim array/cube/volume support.
+- Added synthetic two-level conversion, distinct dimensions, overlap, truncation and empty-chain regression cases.
+- Windows .NET 10 CI verification is pending for the new commit.
