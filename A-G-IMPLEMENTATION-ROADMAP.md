@@ -626,3 +626,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - Validates finite transforms/positions, unique joint names, valid acyclic parent links, 1–8 unique influences per vertex, normalized weights and in-range triangle indices. Reports basic counts and flags skeletons above a conservative 75-joint palette guideline.
 - Added regression cases for valid data and malformed weights, cycles, joint references, triangle indices and non-finite matrices.
 - Explicit boundary: no proprietary PS4 rig decoding, animation import/retargeting, bind-pose convention conversion or Xbox 360 palette/vertex packing.
+
+
+## Skeletal mesh and animation interchange validation — 13 December 2026
+
+- **A:** added neutral skeletal mesh and animation data contracts with bounded validators. Skeletal mesh validation covers finite positions and inverse bind matrices, unique acyclic single-root joint hierarchies, normalized per-vertex influences and triangle index bounds. Animation validation covers clip duration, joint-track references, keyframe ordering, finite transforms, normalized quaternions and nonzero scale.
+- Added regression coverage for valid and invalid skeleton, skin-weight and animation inputs. CI: Windows .NET 10 WPF Release build passed with 0 warnings/errors; **543 regression checks passed, 0 failed** (run 49163582406).
+- Remaining work includes proprietary source decoding, rig convention conversion, animation interpolation/compression/retargeting and native Xbox 360 skinning/animation packing.
