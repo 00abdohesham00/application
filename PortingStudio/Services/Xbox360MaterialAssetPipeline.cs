@@ -28,6 +28,11 @@ public sealed class Xbox360MaterialAssetPipeline
         var shadersByName = package.Materials.ToDictionary(x => x.MaterialName, StringComparer.OrdinalIgnoreCase);
         int matched = 0, normalMapped = 0;
         var warnings = new List<string>(parsed.Warnings);
+        foreach (Xbox360MaterialBinding materialBinding in package.Materials)
+        {
+            foreach (string reviewItem in materialBinding.ReviewItems)
+                warnings.Add($"Material '{materialBinding.MaterialName}': {reviewItem}");
+        }
         var submeshBindings = new List<Xbox360SubmeshMaterialBinding>(mesh.Submeshes.Count);
         for (int index = 0; index < mesh.Submeshes.Count; index++)
         {
