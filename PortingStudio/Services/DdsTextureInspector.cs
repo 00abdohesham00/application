@@ -31,8 +31,11 @@ public sealed class DdsTextureInspector
     private const long MaximumPixels = 64L * 1024 * 1024;
     private const long MaximumFileBytes = 512L * 1024 * 1024;
 
-    public DdsTextureInspectionReport Inspect(string filePath)
+    public DdsTextureInspectionReport Inspect(
+        string filePath,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         string path = Path.GetFullPath(filePath);
         FileSystemPathSafety.RejectReparsePoints(path, "DDS texture");
@@ -43,9 +46,11 @@ public sealed class DdsTextureInspector
         if (info.Length < LegacyHeaderLength)
             throw new InvalidDataException("DDS file is shorter than its 128-byte base header.");
 
+        cancellationToken.ThrowIfCancellationRequested();
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         Span<byte> header = stackalloc byte[LegacyHeaderLength];
         stream.ReadExactly(header);
+        cancellationToken.ThrowIfCancellationRequested();
         if (!header[..4].SequenceEqual("DDS "u8))
             throw new InvalidDataException("DDS magic signature is missing.");
         if (ReadUInt32(header, 4) != 124)
@@ -145,10 +150,11 @@ public sealed class DdsTextureInspector
         if (mipCount > maximumMipCount)
             throw new InvalidDataException($"DDS mip count ({mipCount}) exceeds the maximum chain length ({maximumMipCount}) for its dimensions.");
 
+        cancellationToken.ThrowIfCancellationRequested();
         long payload = compressed
-            ? EstimateBlockPayload(width, height, depth, mipCount, blockBytes)
+            ? EstimateBlockPayload(width, height, depth, mipCount, blockBytes, cancellationToken)
             : bytesPerPixel > 0
-                ? EstimateLinearPayload(width, height, depth, mipCount, bytesPerPixel)
+                ? EstimateLinearPayload(width, height, depth, mipCount, bytesPerPixel, cancellationToken)
                 : -1;
 
         if (payload >= 0) payload = checked(payload * arraySize * cubeFaceCount);
@@ -167,6 +173,7 @@ public sealed class DdsTextureInspector
                 ? "Recognized linear pixel layout only. Xbox 360 Xenos tiling/swizzling and endian layout are not validated."
                 : "Unknown pixel layout; no platform compatibility conclusion can be made.";
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new DdsTextureInspectionReport(path, width, height, mipCount, format,
             compressed, payload, hasDx10, arraySize, isCubeMap, resourceDimension, assessment, warnings);
     }
@@ -213,11 +220,12 @@ public sealed class DdsTextureInspector
         _ => ($"Unknown DXGI format {format}", false, 0, 0)
     };
 
-    private static long EstimateBlockPayload(int width, int height, int depth, int mipCount, int blockBytes)
+    private static long EstimateBlockPayload(int width, int height, int depth, int mipCount, int blockBytes, CancellationToken cancellationToken)
     {
         long total = 0;
         for (int mip = 0; mip < mipCount; mip++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             long blocksWide = Math.Max(1, (width + 3L) / 4);
             long blocksHigh = Math.Max(1, (height + 3L) / 4);
             total = checked(total + checked(blocksWide * blocksHigh * depth * blockBytes));
@@ -228,11 +236,12 @@ public sealed class DdsTextureInspector
         return total;
     }
 
-    private static long EstimateLinearPayload(int width, int height, int depth, int mipCount, int bytesPerPixel)
+    private static long EstimateLinearPayload(int width, int height, int depth, int mipCount, int bytesPerPixel, CancellationToken cancellationToken)
     {
         long total = 0;
         for (int mip = 0; mip < mipCount; mip++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             total = checked(total + checked((long)width * height * depth * bytesPerPixel));
             width = Math.Max(1, width / 2);
             height = Math.Max(1, height / 2);
