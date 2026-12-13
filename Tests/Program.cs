@@ -1940,16 +1940,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "f 1 4 2\n";
     File.WriteAllText(packageRepairObjSource, repairSourceText);
     string repairedPackageOutput = Path.Combine(temp, "RepairedDependencyClosedPackage");
+    var packageRepairOptions = new MeshRepairOptions(
+        RemoveUnusedVertices: true,
+        RemoveDegenerateTriangles: true,
+        RepairFaceWinding: true,
+        TriangulatePolygons: true,
+        QualityPercent: 100);
     PreparedAssetPackageResult repairedPackage = await new PreparedAssetPackageBuilder().BuildAsync(
         [packageRepairObjSource],
         project,
         repairedPackageOutput,
-        meshRepairOptions: new MeshRepairOptions(
-            RemoveUnusedVertices: true,
-            RemoveDegenerateTriangles: true,
-            RepairFaceWinding: true,
-            TriangulatePolygons: true,
-            QualityPercent: 100));
+        meshRepairOptions: packageRepairOptions);
     MeshRepairResult? packageRepair = repairedPackage.Repairs?.SingleOrDefault();
     string repairedPackageObj = Path.Combine(repairedPackageOutput, "Models", "repair-source.obj");
     Check("Prepared package can repair OBJ geometry before publishing the package",
@@ -1968,12 +1969,38 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Repair-enabled package never changes the original OBJ",
         File.ReadAllText(packageRepairObjSource) == repairSourceText &&
         packageRepair?.OutputPath == repairedPackageObj);
+    PreparedPackageMeshRepairReportResult repairAudit =
+        new PreparedPackageMeshRepairReportService().CreateAndWrite(
+            repairedPackageOutput, repairedPackage.Repairs!, packageRepairOptions);
+    using (var repairAuditDocument = System.Text.Json.JsonDocument.Parse(
+        File.ReadAllText(repairAudit.OutputPath)))
+    {
+        var repairAuditRoot = repairAuditDocument.RootElement;
+        Check("Mesh repair audit report records portable paths and aggregate repair metrics",
+            repairAuditRoot.GetProperty("Schema").GetString() == "PortingStudio.PreparedPackageMeshRepair.v1" &&
+            repairAuditRoot.GetProperty("ModelsRepaired").GetInt32() == 1 &&
+            repairAuditRoot.GetProperty("TotalDuplicateVerticesMerged").GetInt32() == 1 &&
+            repairAuditRoot.GetProperty("TotalUnusedVerticesRemoved").GetInt32() == 1 &&
+            repairAuditRoot.GetProperty("TotalDegenerateTrianglesRemoved").GetInt32() == 1 &&
+            repairAuditRoot.GetProperty("Items")[0].GetProperty("SourceRelativePath").GetString() == "Models/repair-source.obj");
+    }
     PreparedPackageMeshConversionResult repairedMeshConversion =
         await new PreparedPackageMeshConversionService().ConvertAsync(repairedPackageOutput);
     Check("Repaired package OBJ converts to a read-back-validated PSMB with repaired triangle count",
         repairedMeshConversion.ModelsConverted == 1 &&
         repairedMeshConversion.TotalTriangles == 1 &&
         repairedMeshConversion.Items.Single().ReadBackValidated);
+    string repairedPackageManifestPath = Path.Combine(repairedPackageOutput, "repair-test-manifest.json");
+    var repairedManifestService = new PreparedPackageManifestService();
+    PreparedPackageManifest repairedManifest = repairedManifestService.Create(
+        repairedPackageOutput, repairedPackageManifestPath, project, CompatibilityProfile.BuiltIns[0].Name);
+    PreparedPackageVerificationResult repairedManifestVerification =
+        repairedManifestService.Verify(repairedPackageOutput, repairedPackageManifestPath);
+    Check("Mesh repair audit report is included in the prepared-package SHA-256 manifest",
+        repairedManifest.Files.Any(file =>
+            file.RelativePath == "Xbox360-Preparation/MeshRepair/mesh-repair-report.json") &&
+        repairedManifestVerification.IsValid &&
+        repairedManifestVerification.VerifiedFileCount == repairedManifest.FileCount);
     bool nonEmptyPackageBlocked = false;
     string nonEmptyPackage = Path.Combine(temp, "NonEmptyPackage");
     Directory.CreateDirectory(nonEmptyPackage);
