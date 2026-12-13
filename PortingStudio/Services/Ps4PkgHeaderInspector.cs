@@ -87,9 +87,10 @@ public sealed class Ps4PkgHeaderInspector
             [0x1400] = "trophy/trophy00.trp"
         };
 
-    public Ps4PkgHeaderReport Inspect(string pkgPath)
+    public Ps4PkgHeaderReport Inspect(string pkgPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(pkgPath);
+        cancellationToken.ThrowIfCancellationRequested();
         string path = Path.GetFullPath(pkgPath);
         if (!File.Exists(path)) throw new FileNotFoundException("PS4 PKG file not found.", path);
 
@@ -169,6 +170,7 @@ public sealed class Ps4PkgHeaderInspector
             byte[] entry = new byte[EntrySize];
             for (uint index = 0; index < entryCount; index++)
             {
+                if ((index & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
                 stream.Position = checked((long)(entryTableOffset + (ulong)index * EntrySize));
                 stream.ReadExactly(entry);
 
@@ -206,6 +208,7 @@ public sealed class Ps4PkgHeaderInspector
         if (invalidEntryRangeCount > 0)
             warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap fixed header/entry-table metadata.");
 
+        cancellationToken.ThrowIfCancellationRequested();
         string assessment = pfsImageCount > 0
             ? "Recognized PS4 PKG header and bounded entry-table metadata. The PFS payload may be encrypted; this report does not unlock or extract it."
             : "Recognized PS4 PKG header and bounded entry-table metadata. No external PFS image is declared in the inspected header fields.";
