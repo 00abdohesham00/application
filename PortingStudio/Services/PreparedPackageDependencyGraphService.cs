@@ -161,7 +161,7 @@ public sealed class PreparedPackageDependencyGraphService
         foreach (var entry in materialLibraries.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            MaterialConversionResult material = materialInspector.Inspect(entry.Value, root);
+            MaterialConversionResult material = materialInspector.Inspect(entry.Value, root, cancellationToken);
             foreach (string warning in material.Warnings)
                 AddWarning(warnings, $"{entry.Key}: {warning}");
 
