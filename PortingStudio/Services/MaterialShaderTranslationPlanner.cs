@@ -48,11 +48,14 @@ public sealed class MaterialShaderTranslationPlanner
 
     public MaterialShaderTranslationPlanResult CreateAndWrite(
         IEnumerable<ConvertedMaterialDescription> source,
-        string outputPath)
+        string outputPath,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
+        cancellationToken.ThrowIfCancellationRequested();
         ConvertedMaterialDescription[] materials = source.Take(MaximumMaterials + 1).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
         if (materials.Length > MaximumMaterials)
             throw new InvalidDataException($"Shader planning exceeds the {MaximumMaterials:N0}-material limit.");
 
@@ -60,7 +63,8 @@ public sealed class MaterialShaderTranslationPlanner
         int totalTextureBindings = 0;
         foreach (ConvertedMaterialDescription material in materials)
         {
-            if (material is null)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (material is null
                 throw new InvalidDataException("Shader planning received a null material.");
             if (string.IsNullOrWhiteSpace(material.Name) || material.Name.Length > MaximumMaterialNameLength)
                 throw new InvalidDataException("Shader planning received a material with a missing or oversized name.");
@@ -77,6 +81,7 @@ public sealed class MaterialShaderTranslationPlanner
             var bindings = new List<MaterialTextureBindingPlan>();
             foreach (MaterialTextureReference texture in material.Textures)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (texture is null || string.IsNullOrWhiteSpace(texture.Property) ||
                     string.IsNullOrWhiteSpace(texture.RelativePath) ||
                     texture.Property.Length > 256 || texture.RelativePath.Length > MaximumTexturePathLength)
@@ -154,6 +159,7 @@ public sealed class MaterialShaderTranslationPlanner
                 samplerCount, stageEstimate, bindings, review.ToArray(), fallbacks));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         string fullOutput = Path.GetFullPath(outputPath);
         string outputDirectory = Path.GetDirectoryName(fullOutput)
             ?? throw new InvalidDataException("Shader plan output directory could not be determined.");
@@ -180,9 +186,12 @@ public sealed class MaterialShaderTranslationPlanner
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 JsonSerializer.Serialize(stream, plan, new JsonSerializerOptions { WriteIndented = true });
+                cancellationToken.ThrowIfCancellationRequested();
                 stream.Flush(true);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, fullOutput, false);
         }
         finally
