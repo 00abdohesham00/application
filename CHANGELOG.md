@@ -195,3 +195,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The repair audit is generated before dependency analysis and package-manifest creation, so its bytes are covered by the package SHA-256 inventory.
 - Added regression coverage for post-weld degenerate removal, dependency preservation, source immutability, PSMB read-back conversion, audit report contents and manifest inclusion.
 - Windows .NET 10 CI at `ebfe5f85`: WPF Release build succeeded with 0 warnings/errors; **429 regression checks passed, 0 failed** ([run 49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358)).
+
+
+## 13 December 2026
+
+- Hardened Xenos 2D untile against invalid block-size descriptors by validating the block size before destination-buffer allocation.
+- Added regression coverage for early rejection on large and minimal surface dimensions.
