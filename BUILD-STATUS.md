@@ -345,3 +345,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - The report exposes vertex/joint/triangle counts and maximum influences, and warns when joint count exceeds a conservative 75-joint palette guideline.
 - Added regression coverage for valid two-joint skinning, documented limitations, non-normalized weights, hierarchy cycles, invalid joint references, invalid triangle indices and non-finite inverse bind matrices.
 - This is a neutral interchange/validation foundation only. It does not decode proprietary PS4 skeletons, resolve bind-pose conventions, import animations, retarget rigs, or pack Xbox 360 vertex palettes.
+
+
+## Skeletal mesh and animation interchange validation — 13 December 2026
+
+- **A:** added engine-neutral skeletal mesh data records and bounded validation for vertex positions, a single-root joint hierarchy, inverse bind matrices, per-vertex skin weights and triangle indices.
+- Skeletal mesh validation checks finite values, unique joint names, valid acyclic parent links, 1–8 unique influences per vertex, normalized weights and in-range triangle indices. Reports mesh/joint counts and flags skeletons above a conservative 75-joint palette guideline.
+- Added engine-neutral skeletal animation clip, joint-track and transform-keyframe records. Validation checks clip duration, track/joint references, duplicate tracks, strictly increasing keyframe times, finite translation/rotation/scale, normalized quaternions and nonzero scale components.
+- Regression suite now verifies valid and malformed skeleton/skin-weight and animation data. Windows .NET 10 WPF Release build passed with 0 warnings/errors; regression suite passed **543 checks, 0 failed** (CI run 49163582406).
+- Explicit boundary: this is an interchange/validation foundation only. Proprietary PS4 skeleton/animation decoding, bind-pose and coordinate convention conversion, animation interpolation/compression, retargeting and Xbox 360 vertex/palette/animation packing remain unimplemented.
