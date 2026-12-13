@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - part-a-development
+      - claude/c-xbox360-shader-generation
 
 concurrency:
   group: shader-validation-${{ github.ref }}
