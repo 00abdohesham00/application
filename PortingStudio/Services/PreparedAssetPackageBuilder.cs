@@ -2,6 +2,13 @@ using System.Security.Cryptography;
 
 namespace PortingStudio.Services;
 
+public sealed record PreparedAssetPackageProgress(
+    string Stage,
+    int CompletedModels,
+    int TotalModels,
+    string ModelRelativePath,
+    string Message);
+
 public sealed record PreparedAssetPackageResult(
     string OutputRoot,
     int ModelsPrepared,
@@ -35,7 +42,8 @@ public sealed class PreparedAssetPackageBuilder
         string projectRoot,
         string outputRoot,
         CancellationToken cancellationToken = default,
-        MeshRepairOptions? meshRepairOptions = null)
+        MeshRepairOptions? meshRepairOptions = null,
+        IProgress<PreparedAssetPackageProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(selectedObjPaths);
         string root = Path.GetFullPath(projectRoot);
@@ -83,6 +91,10 @@ public sealed class PreparedAssetPackageBuilder
             for (int i = 0; i < models.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                string relativeModel = Path.GetRelativePath(root, models[i]);
+                progress?.Report(new PreparedAssetPackageProgress(
+                    "Preparing", i, models.Length, relativeModel,
+                    $"Preparing dependencies and triangulating {relativeModel} ({i + 1}/{models.Length})."));
                 string modelStage = Path.Combine(temporaryRoot, "model-" + i.ToString("D4"));
                 ObjPreparationResult result = await _objPreparation.PrepareAsync(
                     models[i], root, modelStage, cancellationToken).ConfigureAwait(false);
@@ -100,7 +112,6 @@ public sealed class PreparedAssetPackageBuilder
 
                 if (meshRepairOptions is not null)
                 {
-                    string relativeModel = Path.GetRelativePath(root, models[i]);
                     string preparedModel = SafePath(modelStage, relativeModel);
                     if (!File.Exists(preparedModel))
                         throw new FileNotFoundException("The prepared OBJ was not found for the optional repair stage.", preparedModel);
@@ -160,6 +171,10 @@ public sealed class PreparedAssetPackageBuilder
                     stagedByRelativePath.Add(normalizedKey, stagedDestination);
                     stagedHashes.Add(normalizedKey, hash);
                 }
+
+                progress?.Report(new PreparedAssetPackageProgress(
+                    "Prepared", i + 1, models.Length, relativeModel,
+                    $"Prepared {relativeModel} ({i + 1}/{models.Length}); {modelTriangles:N0} triangles."));
             }
 
             // Preflight the complete output set before committing any files.
@@ -193,6 +208,9 @@ public sealed class PreparedAssetPackageBuilder
                 throw;
             }
 
+            progress?.Report(new PreparedAssetPackageProgress(
+                "Complete", models.Length, models.Length, string.Empty,
+                $"Prepared package committed successfully: {models.Length} model(s), {committed.Count} file(s)."));
             return new PreparedAssetPackageResult(output, models.Length, committed.Count, deduplicated,
                 triangles, invalidFaces, warnings, repairs);
         }
