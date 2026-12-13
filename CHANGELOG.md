@@ -184,3 +184,14 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **B — Research:** Xenos resource layout notes now distinguish format, endian mode, pitch, tiling, depth/array and packed-mip state. Current DDS work remains metadata inspection only; Xenos untile/endian/mip-tail/native output is not implemented.
 - **Verification:** Windows .NET 10 WPF Release build passed and **241 regression checks passed, 0 failed** at code commit `e1c1b25b` ([CI run 48639109628](https://github.com/00abdohesham00/application/actions/runs/48639109628)). The branch-head documentation-only run is separate.
 - **Boundaries:** exact Batman 3 PS4 asset-format compatibility, native Xbox resources, Xbox shader bytecode, XEX packaging and a bootable port remain unverified/not implemented. `main` remains untouched.
+
+
+## Prepared-package repair, audit and progress — 13 December 2026
+
+- Integrated optional conservative OBJ repair into `PreparedAssetPackageBuilder`. Repair runs on the staged prepared OBJ before dependency merging; source-project files remain unchanged.
+- The WPF **Build Prepared Package** workflow now offers conservative repair and reports duplicate welding, unused-vertex removal, degenerate-triangle removal and local winding correction.
+- Added per-model progress reporting to the package builder and surfaced it in the main-window status/footer.
+- Added `PreparedPackageMeshRepairReportService` to write a portable JSON audit with package-relative model paths, repair options, per-model/aggregate metrics, warnings and explicit limitations.
+- The repair audit is generated before dependency analysis and package-manifest creation, so its bytes are covered by the package SHA-256 inventory.
+- Added regression coverage for post-weld degenerate removal, dependency preservation, source immutability, PSMB read-back conversion, audit report contents and manifest inclusion.
+- Windows .NET 10 CI at `ebfe5f85`: WPF Release build succeeded with 0 warnings/errors; **429 regression checks passed, 0 failed** ([run 49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358)).
