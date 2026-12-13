@@ -1928,7 +1928,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package builder closes MTL and texture dependencies", File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.mtl")) && File.Exists(Path.Combine(packageBuildOutput, "Textures", "tiny.ppm")) && builtPackage.FilesWritten >= 3);
     Check("Prepared package builder does not modify source assets", File.ReadAllText(obj).Contains("f -4/-4/-1") && File.Exists(ppm));
 
-    string repairObj = Path.Combine(project, "Models", "repair-source.obj");
+    string packageRepairObjSource = Path.Combine(project, "Models", "repair-source.obj");
     string repairSourceText =
         "mtllib tiny.mtl\n" +
         "v 0 0 0\n" +
@@ -1938,10 +1938,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "v 9 9 9\n" +
         "f 1 2 3\n" +
         "f 1 1 2\n";
-    File.WriteAllText(repairObj, repairSourceText);
+    File.WriteAllText(packageRepairObjSource, repairSourceText);
     string repairedPackageOutput = Path.Combine(temp, "RepairedDependencyClosedPackage");
     PreparedAssetPackageResult repairedPackage = await new PreparedAssetPackageBuilder().BuildAsync(
-        [repairObj],
+        [packageRepairObjSource],
         project,
         repairedPackageOutput,
         meshRepairOptions: new MeshRepairOptions(
@@ -1966,7 +1966,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         File.Exists(Path.Combine(repairedPackageOutput, "Textures", "tiny.ppm")) &&
         File.ReadAllText(repairedPackageObj).Contains("mtllib tiny.mtl"));
     Check("Repair-enabled package never changes the original OBJ",
-        File.ReadAllText(repairObj) == repairSourceText &&
+        File.ReadAllText(packageRepairObjSource) == repairSourceText &&
         packageRepair?.OutputPath == repairedPackageObj);
     PreparedPackageMeshConversionResult repairedMeshConversion =
         await new PreparedPackageMeshConversionService().ConvertAsync(repairedPackageOutput);
