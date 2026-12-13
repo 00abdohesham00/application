@@ -336,3 +336,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Regression coverage verifies post-weld degenerate removal, duplicate/unused vertex handling, dependency preservation, unchanged source OBJ, PSMB read-back conversion, audit-report contents and manifest inclusion.
 - Verified at code commit `ebfe5f85`: Windows .NET 10 WPF Release build succeeded with **0 warnings and 0 errors**; **429 regression checks passed, 0 failed** ([CI run 49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358)).
 - This remains OBJ-level preparation and audit evidence. It does not create Xenos-native meshes, Xbox 360 shader binaries, an XEX, or a playable game port.
+
+
+## Neutral skeletal mesh and skin-weight validation — 13 December 2026
+
+- **A:** introduced an engine-neutral skeletal mesh contract for positions, a single-root joint hierarchy, inverse bind matrices, per-vertex bone influences and triangle indices.
+- Added bounded validation for vertex/joint/index counts, unique joint names, finite positions and matrices, parent references and cycles, 1–8 unique influences per vertex, normalized weights, and triangle index bounds.
+- The report exposes vertex/joint/triangle counts and maximum influences, and warns when joint count exceeds a conservative 75-joint palette guideline.
+- Added regression coverage for valid two-joint skinning, documented limitations, non-normalized weights, hierarchy cycles, invalid joint references, invalid triangle indices and non-finite inverse bind matrices.
+- This is a neutral interchange/validation foundation only. It does not decode proprietary PS4 skeletons, resolve bind-pose conventions, import animations, retarget rigs, or pack Xbox 360 vertex palettes.
