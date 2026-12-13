@@ -57,6 +57,14 @@ try
         catch (OperationCanceledException) { observed = true; }
         Check("DDS metadata inspection observes cancellation before opening the source", observed);
     }
+    using (var preCancelledLinearDdsDecode = new CancellationTokenSource())
+    {
+        preCancelledLinearDdsDecode.Cancel();
+        bool observed = false;
+        try { new DdsLinearDecoder().DecodeTopMip(Path.Combine(temp, "not-opened-linear.dds"), preCancelledLinearDdsDecode.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Linear DDS decoding observes cancellation before opening the source", observed);
+    }
     using (var preCancelledPkgInspection = new CancellationTokenSource())
     {
         preCancelledPkgInspection.Cancel();
