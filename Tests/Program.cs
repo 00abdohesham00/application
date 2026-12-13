@@ -71,7 +71,7 @@ try
         (Format: 49u, Pitch: 4u, Payload: new byte[] { 17, 83, 29, 101 }, Expected: new byte[] { 17, 83, 0, 255, 29, 101, 0, 255 }, Name: "R8G8_UNORM"),
         (Format: 85u, Pitch: 4u, Payload: new byte[] { 0x00, 0xF8, 0xE0, 0x07 }, Expected: new byte[] { 255, 0, 0, 255, 0, 255, 0, 255 }, Name: "B5G6R5_UNORM"),
         (Format: 86u, Pitch: 4u, Payload: new byte[] { 0x1F, 0x00, 0xFF, 0xFF }, Expected: new byte[] { 255, 0, 0, 0, 255, 255, 255, 255 }, Name: "B5G5R5A1_UNORM"),
-        (Format: 24u, Pitch: 8u, Payload: BitConverter.GetBytes(1023u | (512u << 10) | (3u << 30)).Concat(BitConverter.GetBytes(0u)).ToArray(), Expected: new byte[] { 255, 128, 0, 255, 0, 0, 0, 0 }, Name: "R10G10B10A2_UNORM")
+        (Format: 24u, Pitch: 8u, Payload: new byte[] { 0xFF, 0x03, 0x08, 0xC0, 0, 0, 0, 0 }, Expected: new byte[] { 255, 128, 0, 255, 0, 0, 0, 0 }, Name: "R10G10B10A2_UNORM")
     })
     {
         byte[] dds = new byte[148 + fixture.Payload.Length];

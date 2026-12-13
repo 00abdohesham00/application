@@ -136,17 +136,17 @@ public sealed class DdsLinearDecoder
                 else if (dxgiFormat == 85)
                 {
                     ushort packed = BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2));
-                    rgba[target] = ScaleToByte((packed >> 11) & 0x1F, 0x1F);
-                    rgba[target + 1] = ScaleToByte((packed >> 5) & 0x3F, 0x3F);
-                    rgba[target + 2] = ScaleToByte(packed & 0x1F, 0x1F);
+                    rgba[target] = ScaleToByte((uint)((packed >> 11) & 0x1F), 0x1F);
+                    rgba[target + 1] = ScaleToByte((uint)((packed >> 5) & 0x3F), 0x3F);
+                    rgba[target + 2] = ScaleToByte((uint)(packed & 0x1F), 0x1F);
                     rgba[target + 3] = 255;
                 }
                 else if (dxgiFormat == 86)
                 {
                     ushort packed = BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2));
                     rgba[target] = ScaleToByte(packed & 0x1F, 0x1F);
-                    rgba[target + 1] = ScaleToByte((packed >> 5) & 0x1F, 0x1F);
-                    rgba[target + 2] = ScaleToByte((packed >> 10) & 0x1F, 0x1F);
+                    rgba[target + 1] = ScaleToByte((uint)((packed >> 5) & 0x1F), 0x1F);
+                    rgba[target + 2] = ScaleToByte((uint)((packed >> 10) & 0x1F), 0x1F);
                     rgba[target + 3] = (packed & 0x8000) != 0 ? (byte)255 : (byte)0;
                 }
                 else if (dxgiFormat == 24)
