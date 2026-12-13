@@ -16,10 +16,14 @@ public sealed record MaterialShaderAnalysisReport(
 /// </summary>
 public sealed class MaterialShaderFeatureAnalyzer
 {
-    public MaterialShaderAnalysisReport Analyze(IEnumerable<ConvertedMaterialDescription> materials)
+    public MaterialShaderAnalysisReport Analyze(
+        IEnumerable<ConvertedMaterialDescription> materials,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(materials);
+        cancellationToken.ThrowIfCancellationRequested();
         ConvertedMaterialDescription[] source = materials.ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
         if (source.Length > 100_000)
             throw new InvalidDataException("Material analysis exceeds the 100,000-material limit.");
 
@@ -29,6 +33,7 @@ public sealed class MaterialShaderFeatureAnalyzer
 
         foreach (ConvertedMaterialDescription material in source)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (material is null) continue;
             analyzedMaterials++;
             bool hasAlphaMap = material.Textures.Any(t =>
