@@ -9,7 +9,7 @@ public sealed record DdsLinearDecodedTexture(
     string SourceFormat);
 
 /// <summary>
-/// Decodes the top mip of single-surface DXGI RGBA8/BGRA8 DDS textures.
+/// Decodes the top mip of single-surface linear DXGI integer-color DDS textures.
 /// This is a linear CPU image decoder, not an Xbox 360 texture-layout decoder.
 /// </summary>
 public sealed class DdsLinearDecoder
@@ -55,16 +55,19 @@ public sealed class DdsLinearDecoder
         int sourceBytesPerPixel = dxgiFormat switch
         {
             61 => 1,
-            49 => 2,
-            28 or 29 or 87 or 91 => 4,
-            _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear R8/RG8/RGBA8/BGRA8 format.")
+            49 or 85 or 86 => 2,
+            24 or 28 or 29 or 87 or 91 => 4,
+            _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear R8/RG8/packed-RGB/RGBA8/BGRA8 format.")
         };
         string format = dxgiFormat switch
         {
             28 => "DXGI R8G8B8A8_UNORM",
             29 => "DXGI R8G8B8A8_UNORM_SRGB",
+            24 => "DXGI R10G10B10A2_UNORM",
             49 => "DXGI R8G8_UNORM",
             61 => "DXGI R8_UNORM",
+            85 => "DXGI B5G6R5_UNORM",
+            86 => "DXGI B5G5R5A1_UNORM",
             87 => "DXGI B8G8R8A8_UNORM",
             91 => "DXGI B8G8R8A8_UNORM_SRGB",
             _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not supported.")
@@ -130,6 +133,30 @@ public sealed class DdsLinearDecoder
                     rgba[target + 2] = 0;
                     rgba[target + 3] = 255;
                 }
+                else if (dxgiFormat == 85)
+                {
+                    ushort packed = BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2));
+                    rgba[target] = ScaleToByte((packed >> 11) & 0x1F, 0x1F);
+                    rgba[target + 1] = ScaleToByte((packed >> 5) & 0x3F, 0x3F);
+                    rgba[target + 2] = ScaleToByte(packed & 0x1F, 0x1F);
+                    rgba[target + 3] = 255;
+                }
+                else if (dxgiFormat == 86)
+                {
+                    ushort packed = BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2));
+                    rgba[target] = ScaleToByte(packed & 0x1F, 0x1F);
+                    rgba[target + 1] = ScaleToByte((packed >> 5) & 0x1F, 0x1F);
+                    rgba[target + 2] = ScaleToByte((packed >> 10) & 0x1F, 0x1F);
+                    rgba[target + 3] = (packed & 0x8000) != 0 ? (byte)255 : (byte)0;
+                }
+                else if (dxgiFormat == 24)
+                {
+                    uint packed = BinaryPrimitives.ReadUInt32LittleEndian(row.AsSpan(source, 4));
+                    rgba[target] = ScaleToByte(packed & 0x3FF, 0x3FF);
+                    rgba[target + 1] = ScaleToByte((packed >> 10) & 0x3FF, 0x3FF);
+                    rgba[target + 2] = ScaleToByte((packed >> 20) & 0x3FF, 0x3FF);
+                    rgba[target + 3] = ScaleToByte((packed >> 30) & 0x3, 0x3);
+                }
                 else if (sourceIsBgra)
                 {
                     rgba[target] = row[source + 2];
@@ -150,6 +177,9 @@ public sealed class DdsLinearDecoder
         cancellationToken.ThrowIfCancellationRequested();
         return new DdsLinearDecodedTexture(width, height, rgba, format);
     }
+
+    private static byte ScaleToByte(uint value, uint maximum) =>
+        checked((byte)((value * 255u + maximum / 2u) / maximum));
 
     private static int CheckedDimension(uint value, string name)
     {

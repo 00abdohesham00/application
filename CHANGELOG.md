@@ -237,3 +237,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - R8 expands to opaque grayscale RGBA; RG8 preserves red/green channels with blue zero and alpha opaque, matching the declared channel data without inventing alpha.
 - Added synthetic DDS regression fixtures for both formats, including row-pitch handling and exact decoded pixel checks.
 - This remains conventional linear DDS decoding; it does not decode Xenos-native tiled/endian layouts or generate console-ready mip chains.
+
+
+## Additional packed DXGI color formats — 13 December 2026
+
+- Added inspection and top-mip conversion for DXGI R10G10B10A2_UNORM, B5G6R5_UNORM and B5G5R5A1_UNORM.
+- Packed integer channels are expanded with rounded integer scaling into RGBA8; 1-bit and 2-bit alpha values are preserved at their representable endpoints.
+- Added exact-pixel synthetic DDS regression fixtures for all three formats and routed them through the batch conversion path.
+- Scope remains single-surface linear 2D DX10 DDS. This does not imply support for floating-point formats, BC6H/BC7 decoding, or Xenos-native tiling/endian layouts.
