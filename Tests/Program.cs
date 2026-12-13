@@ -3658,7 +3658,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsTextureInspectionReport dx10ArrayReport = new DdsTextureInspector().Inspect(dx10ArrayPath);
     Check("DDS DX10 inspector accounts for BC1 array surfaces in payload estimates",
         dx10ArrayReport.HasDx10Header && dx10ArrayReport.ArraySize == 2 &&
-        dx10ArrayReport.PixelFormat == "DXGI BC1" &&
+        dx10ArrayReport.PixelFormat == "DXGI BC1_UNORM" &&
         dx10ArrayReport.EstimatedPayloadBytes == 16);
 
     byte[] dx10CubeArray = dx10Array.ToArray();
@@ -3739,7 +3739,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllBytes(dx10Bc6Path, dx10Bc6);
     DdsTextureInspectionReport dx10Bc6Report = new DdsTextureInspector().Inspect(dx10Bc6Path);
     Check("DDS DX10 inspector recognizes BC6H and estimates its 16-byte blocks",
-        dx10Bc6Report.PixelFormat == "DXGI BC6H" && dx10Bc6Report.EstimatedPayloadBytes == 32);
+        dx10Bc6Report.PixelFormat == "DXGI BC6H_UF16" && dx10Bc6Report.EstimatedPayloadBytes == 32);
 
     byte[] dx10Bc7 = dx10Array.ToArray();
     BinaryPrimitives.WriteUInt32LittleEndian(dx10Bc7.AsSpan(128, 4), 98);
@@ -3747,7 +3747,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllBytes(dx10Bc7Path, dx10Bc7);
     DdsTextureInspectionReport dx10Bc7Report = new DdsTextureInspector().Inspect(dx10Bc7Path);
     Check("DDS DX10 inspector recognizes BC7 and estimates its 16-byte blocks",
-        dx10Bc7Report.PixelFormat == "DXGI BC7" && dx10Bc7Report.EstimatedPayloadBytes == 32);
+        dx10Bc7Report.PixelFormat == "DXGI BC7_UNORM" && dx10Bc7Report.EstimatedPayloadBytes == 32);
 
     bool bc6DecodeExplicitlyUnsupported = false;
     try { _ = new DdsBc45Decoder().DecodeTopMip(dx10Bc6Path); }
@@ -3769,7 +3769,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllBytes(dx10Bc7VolumePath, dx10Bc7Volume);
     DdsTextureInspectionReport dx10Bc7VolumeReport = new DdsTextureInspector().Inspect(dx10Bc7VolumePath);
     Check("DDS DX10 BC7 volume mip estimates include 3D block slices",
-        dx10Bc7VolumeReport.PixelFormat == "DXGI BC7" &&
+        dx10Bc7VolumeReport.PixelFormat == "DXGI BC7_UNORM" &&
         dx10Bc7VolumeReport.ResourceDimension == "Texture3D" &&
         dx10Bc7VolumeReport.EstimatedPayloadBytes == 112);
 
