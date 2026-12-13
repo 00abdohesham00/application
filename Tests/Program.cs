@@ -4562,6 +4562,89 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Neutral skeletal mesh rejects non-finite inverse bind matrices", nonFiniteTransformRejected);
 
 
+    var animationKeyA = new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One);
+    var animationKeyB = new JointTransformKeyframe(1f, Vector3.UnitX, Quaternion.Identity, Vector3.One);
+    var validAnimation = new SkeletalAnimationClip("walk", 1f, new[]
+    {
+        new JointAnimationTrack(0, new[] { animationKeyA, animationKeyB }),
+        new JointAnimationTrack(1, new[] { animationKeyA })
+    });
+    var animationReport = new SkeletalAnimationDataValidator().Validate(validAnimation, 2);
+    Check("Neutral skeletal animation validates tracks and transform keyframes",
+        animationReport.TrackCount == 2 && animationReport.KeyframeCount == 3);
+    Check("Neutral skeletal animation reports proprietary decode and export limitations",
+        animationReport.Warnings.Any(w => w.Contains("proprietary PS4 animation decoding", StringComparison.OrdinalIgnoreCase)));
+
+    bool animationTimeRejected = false;
+    try
+    {
+        var malformedAnimation = validAnimation with
+        {
+            Tracks = new[] { new JointAnimationTrack(0, new[] { animationKeyB, animationKeyA }) }
+        };
+        new SkeletalAnimationDataValidator().Validate(malformedAnimation, 2);
+    }
+    catch (InvalidDataException) { animationTimeRejected = true; }
+    Check("Neutral skeletal animation rejects unordered keyframe times", animationTimeRejected);
+
+    bool animationJointRejected = false;
+    try
+    {
+        var malformedAnimation = validAnimation with
+        {
+            Tracks = new[] { new JointAnimationTrack(4, new[] { animationKeyA }) }
+        };
+        new SkeletalAnimationDataValidator().Validate(malformedAnimation, 2);
+    }
+    catch (InvalidDataException) { animationJointRejected = true; }
+    Check("Neutral skeletal animation rejects unknown joint indices", animationJointRejected);
+
+    bool animationQuaternionRejected = false;
+    try
+    {
+        var malformedAnimation = validAnimation with
+        {
+            Tracks = new[] { new JointAnimationTrack(0, new[]
+            {
+                new JointTransformKeyframe(0f, Vector3.Zero, new Quaternion(0, 0, 0, 2), Vector3.One)
+            })}
+        };
+        new SkeletalAnimationDataValidator().Validate(malformedAnimation, 2);
+    }
+    catch (InvalidDataException) { animationQuaternionRejected = true; }
+    Check("Neutral skeletal animation rejects non-normalized quaternions", animationQuaternionRejected);
+
+    bool animationDuplicateTrackRejected = false;
+    try
+    {
+        var malformedAnimation = validAnimation with
+        {
+            Tracks = new[]
+            {
+                new JointAnimationTrack(0, new[] { animationKeyA }),
+                new JointAnimationTrack(0, new[] { animationKeyB })
+            }
+        };
+        new SkeletalAnimationDataValidator().Validate(malformedAnimation, 2);
+    }
+    catch (InvalidDataException) { animationDuplicateTrackRejected = true; }
+    Check("Neutral skeletal animation rejects duplicate joint tracks", animationDuplicateTrackRejected);
+
+    bool animationZeroScaleRejected = false;
+    try
+    {
+        var malformedAnimation = validAnimation with
+        {
+            Tracks = new[] { new JointAnimationTrack(0, new[]
+            {
+                new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, new Vector3(1, 0, 1))
+            })}
+        };
+        new SkeletalAnimationDataValidator().Validate(malformedAnimation, 2);
+    }
+    catch (InvalidDataException) { animationZeroScaleRejected = true; }
+    Check("Neutral skeletal animation rejects zero scale components", animationZeroScaleRejected);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
