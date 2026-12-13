@@ -8,6 +8,7 @@ on:
     types: [opened, synchronize, reopened, edited]
     branches:
       - main
+      - codex/a-d-mesh-winding-validation
   workflow_dispatch:
 
 concurrency:
@@ -53,3 +54,7 @@ jobs:
 
       - name: Run regression checks
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release --no-build
+
+      - name: Run optional Xenos DDS tiler tests
+        if: ${{ hashFiles('Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj') != '' }}
+        run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release
