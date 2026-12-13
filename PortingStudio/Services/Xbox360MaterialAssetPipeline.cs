@@ -187,6 +187,7 @@ public sealed class Xbox360MaterialAssetPipeline
                 NormalMappedSubmeshes = normalMapped,
                 BundledTextures = bundledTextures.Count,
                 BundledTextureBytes = bundledTextureBytes,
+                TextureIntegrityAlgorithm = "SHA-256",
                 TextureFiles = textureFileRecords,
                 Materials = package.Materials,
                 Warnings = warnings,
