@@ -555,3 +555,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - **G:** the regression suite verifies repaired geometry, dependency closure, source preservation, PSMB conversion, audit serialization and manifest coverage.
 - Windows .NET 10 CI at `ebfe5f85`: WPF Release build passed with 0 warnings/errors; **429 checks passed, 0 failed** ([run 49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358)).
 - Remaining gates: skeleton/skin/animation/LOD/collision handling, target-engine resource writers, full Xenos texture format/mip/resource integration, target shader compilation, exact-title PS4 sample validation, and a legitimate Xbox 360 runtime/SDK build.
+
+
+## Latest safety refinement — 13 December 2026
+
+- B: Xenos 2D untile now rejects unsupported bytes-per-block values before allocating the output buffer. Previously, a malformed descriptor could request a large allocation before the first address calculation rejected it.
+- Added two regression checks covering large and minimal surfaces with invalid block sizes.
+- Commits: `c18c9c02`, `2f99dc26`. CI verification is pending.
