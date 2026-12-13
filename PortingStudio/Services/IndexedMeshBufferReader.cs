@@ -20,8 +20,9 @@ public sealed class IndexedMeshBufferReader
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
     private const long MaxFileLength = 512L * 1024 * 1024;
 
-    public IndexedMeshBufferDocument Read(string path)
+    public IndexedMeshBufferDocument Read(string path, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         string fullPath = Path.GetFullPath(path);
 
@@ -59,6 +60,7 @@ public sealed class IndexedMeshBufferReader
 
             for (int part = 0; part < submeshCount; part++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 string materialName = ReadMaterialName(reader);
 
                 int vertexCount = reader.ReadInt32();
@@ -91,6 +93,7 @@ public sealed class IndexedMeshBufferReader
                 IndexedMeshTangent[]? tangents = version >= 2 ? new IndexedMeshTangent[vertexCount] : null;
                 for (int i = 0; i < vertexCount; i++)
                 {
+                    if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                     float px = ReadFinite(reader);
                     float py = ReadFinite(reader);
                     float pz = ReadFinite(reader);
@@ -131,6 +134,7 @@ public sealed class IndexedMeshBufferReader
                 var indices = new ushort[indexCount];
                 for (int i = 0; i < indexCount; i++)
                 {
+                    if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                     ushort index = reader.ReadUInt16();
                     if (index >= vertexCount)
                         throw new InvalidDataException("A PSMB index references a vertex outside its submesh.");
@@ -140,6 +144,7 @@ public sealed class IndexedMeshBufferReader
                 submeshes.Add(new IndexedMeshSubmesh(materialName, vertices, indices, tangents));
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             if (stream.Position != stream.Length)
                 throw new InvalidDataException("The PSMB file contains unexpected trailing data.");
 
