@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Buffers.Binary;
 
 namespace PortingStudio.Services;
@@ -20,8 +21,9 @@ public sealed class DdsBc23Decoder
     private const long MaximumPixels = 64L * 1024 * 1024;
     private const long MaximumSourceBytes = 512L * 1024 * 1024;
 
-    public DdsBc23DecodedTexture DecodeTopMip(string ddsPath)
+    public DdsBc23DecodedTexture DecodeTopMip(string ddsPath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(ddsPath);
         string path = Path.GetFullPath(ddsPath);
         var info = new FileInfo(path);
@@ -56,6 +58,7 @@ public sealed class DdsBc23Decoder
 
         for (int blockY = 0; blockY < blocksHigh; blockY++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int blockX = 0; blockX < blocksWide; blockX++)
             {
                 stream.ReadExactly(block);
