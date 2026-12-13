@@ -323,7 +323,7 @@ public sealed class TextureConversionService
             }
             else if (dds.PixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
             {
-                DdsDecodedTexture decoded = new DdsBc1Decoder().DecodeTopMip(path);
+                DdsDecodedTexture decoded = new DdsBc1Decoder().DecodeTopMip(path, cancellationToken);
                 rgba = decoded.RgbaPixels;
                 ddsWidth = decoded.Width;
                 ddsHeight = decoded.Height;
@@ -331,7 +331,7 @@ public sealed class TextureConversionService
             else if (dds.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) ||
                      dds.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase))
             {
-                DdsBc23DecodedTexture decoded = new DdsBc23Decoder().DecodeTopMip(path);
+                DdsBc23DecodedTexture decoded = new DdsBc23Decoder().DecodeTopMip(path, cancellationToken);
                 rgba = decoded.RgbaPixels;
                 ddsWidth = decoded.Width;
                 ddsHeight = decoded.Height;
@@ -339,7 +339,7 @@ public sealed class TextureConversionService
             else if (dds.PixelFormat.Contains("BC4", StringComparison.OrdinalIgnoreCase) ||
                      dds.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase))
             {
-                DdsBc45DecodedTexture decoded = new DdsBc45Decoder().DecodeTopMip(path);
+                DdsBc45DecodedTexture decoded = new DdsBc45Decoder().DecodeTopMip(path, cancellationToken);
                 rgba = decoded.RgbaPixels;
                 ddsWidth = decoded.Width;
                 ddsHeight = decoded.Height;
