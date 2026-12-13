@@ -144,7 +144,7 @@ try
         BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(140), 1);
         string path = Path.Combine(temp, $"compressed-{compressedFormat.Format}.dds");
         File.WriteAllBytes(path, dds);
-        inspection = new DdsTextureInspector().Inspect(path);
+        DdsTextureInspectionReport inspection = new DdsTextureInspector().Inspect(path);
         Check($"DDS inspector distinguishes DXGI {compressedFormat.Name}",
             inspection.PixelFormat.Contains(compressedFormat.Name, StringComparison.OrdinalIgnoreCase) &&
             inspection.IsBlockCompressed);
