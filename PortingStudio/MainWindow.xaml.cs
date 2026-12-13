@@ -76,6 +76,7 @@ public partial class MainWindow : Window
             InitializeMeshDiagnosticsFeature();
             InitializeMeshPartsFeature();
             InitializeMeshTopologyFeature();
+            InitializeSkeletalInterchangeFeature();
         };
     }
 
