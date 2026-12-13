@@ -338,7 +338,8 @@ public sealed class ObjPreparationService
                 outputStream,
                 new UTF8Encoding(false)))
             {
-                writer.Write(rewritten.ToString());
+                WriteStringBuilderWithCancellation(rewritten, writer, ct);
+                writer.Flush();
             }
 
             stagedFiles.Add(targetObj, stagedObj);
@@ -387,10 +388,7 @@ public sealed class ObjPreparationService
                     Directory.CreateDirectory(
                         Path.GetDirectoryName(stagedMtl)!);
 
-                    File.Copy(
-                        mtlSource,
-                        stagedMtl,
-                        false);
+                    CopyFileWithCancellation(mtlSource, stagedMtl, ct);
 
                     stagedFiles.Add(targetMtl, stagedMtl);
                 }
@@ -441,10 +439,7 @@ public sealed class ObjPreparationService
                         Directory.CreateDirectory(
                             Path.GetDirectoryName(stagedTexture)!);
 
-                        File.Copy(
-                            textureSource,
-                            stagedTexture,
-                            false);
+                        CopyFileWithCancellation(textureSource, stagedTexture, ct);
 
                         stagedFiles.Add(
                             targetTexture,
@@ -640,6 +635,53 @@ public sealed class ObjPreparationService
                    CultureInfo.InvariantCulture,
                    out double number) &&
                double.IsFinite(number);
+    }
+
+    private static void CopyFileWithCancellation(
+        string sourcePath,
+        string destinationPath,
+        CancellationToken cancellationToken)
+    {
+        const int bufferSize = 128 * 1024;
+        byte[] buffer = new byte[bufferSize];
+
+        using var source = new FileStream(
+            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize, FileOptions.SequentialScan);
+        using var destination = new FileStream(
+            destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            bufferSize, FileOptions.SequentialScan);
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = source.Read(buffer, 0, buffer.Length);
+            if (read == 0)
+                break;
+            destination.Write(buffer, 0, read);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        destination.Flush();
+    }
+
+    private static void WriteStringBuilderWithCancellation(
+        StringBuilder content,
+        StreamWriter writer,
+        CancellationToken cancellationToken)
+    {
+        const int chunkSize = 64 * 1024;
+        char[] buffer = new char[chunkSize];
+
+        for (int offset = 0; offset < content.Length; offset += chunkSize)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int count = Math.Min(chunkSize, content.Length - offset);
+            content.CopyTo(offset, buffer, 0, count);
+            writer.Write(buffer, 0, count);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
     private static IEnumerable<string> ExtractMapPaths(string text)
