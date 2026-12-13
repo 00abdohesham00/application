@@ -501,7 +501,14 @@ public sealed class ObjMeshLoader
             if (mesh.TriangleIndices.Count == 0)
                 continue;
 
-            IReadOnlyList<MeshTangent> tangents = BuildTangents(mesh, cancellationToken);
+            IReadOnlyList<MeshTangent> tangents = BuildTangents(
+                mesh, cancellationToken, out int fallbackTangentVertices, out int skippedTangentTriangles);
+            if (skippedTangentTriangles > 0)
+                AddWarning(warnings,
+                    $"Tangent generation skipped contributions from {skippedTangentTriangles:N0} triangle(s) with degenerate or non-finite UV derivatives.");
+            if (fallbackTangentVertices > 0)
+                AddWarning(warnings,
+                    $"Fallback tangent vectors were generated for {fallbackTangentVertices:N0} vertex/vertices; normal-map results may be unreliable.");
             mesh.Freeze();
 
             partsResult.Add(
@@ -623,8 +630,12 @@ public sealed class ObjMeshLoader
 
     private static IReadOnlyList<MeshTangent> BuildTangents(
         MeshGeometry3D mesh,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        out int fallbackTangentVertices,
+        out int skippedTangentTriangles)
     {
+        fallbackTangentVertices = 0;
+        skippedTangentTriangles = 0;
         int vertexCount = mesh.Positions.Count;
         var tangentSums = new Vector3D[vertexCount];
         var bitangentSums = new Vector3D[vertexCount];
@@ -653,13 +664,19 @@ public sealed class ObjMeshLoader
             double determinant = du1 * dv2 - du2 * dv1;
 
             if (!double.IsFinite(determinant) || Math.Abs(determinant) < 1e-20)
+            {
+                skippedTangentTriangles++;
                 continue;
+            }
 
             double reciprocal = 1.0 / determinant;
             Vector3D tangent = (edge1 * dv2 - edge2 * dv1) * reciprocal;
             Vector3D bitangent = (edge2 * du1 - edge1 * du2) * reciprocal;
             if (!IsFinite(tangent) || !IsFinite(bitangent))
+            {
+                skippedTangentTriangles++;
                 continue;
+            }
 
             tangentSums[i0] += tangent;
             tangentSums[i1] += tangent;
@@ -683,6 +700,7 @@ public sealed class ObjMeshLoader
             Vector3D tangent = tangentSums[i] - normal * Vector3D.DotProduct(normal, tangentSums[i]);
             if (!IsFinite(tangent) || tangent.LengthSquared < 1e-30)
             {
+                fallbackTangentVertices++;
                 Vector3D axis = Math.Abs(normal.Z) < 0.9
                     ? new Vector3D(0, 0, 1)
                     : new Vector3D(0, 1, 0);
