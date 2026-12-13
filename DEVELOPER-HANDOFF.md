@@ -54,7 +54,7 @@ The CI result confirms compilation and regression behavior on a Windows runner. 
 - Multi-model package: 256 models, 100,000 unique files, 4 GiB staged data, 20 million aggregate triangles and 10,000 retained warnings.
 - PSMB reader/exporter limits must remain aligned (including 16-bit vertex indices, index/submesh caps and 512 MiB container limit).
 
-## Remaining Part A work
+## Remaining project work
 
 1. Run the current branch on the user's Windows machine and visually test the package-repair prompt, per-model progress, repair audit, multi-format texture preview and prepared-package reports against authorized assets.
 2. Replace or complement spatial clustering with a tested feature-aware edge-collapse/QEM simplifier if the assignment requires high-quality polygon reduction.
