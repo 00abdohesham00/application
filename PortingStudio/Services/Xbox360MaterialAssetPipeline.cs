@@ -25,6 +25,8 @@ public sealed class Xbox360MaterialAssetPipeline
         IReadOnlyList<ConvertedMaterialDescription> descriptions = parsed.MaterialDescriptions
             ?? throw new InvalidDataException("MTL inspection returned no material descriptions.");
         IndexedMeshBufferDocument mesh = _meshes.Read(psmbPath, cancellationToken);
+        Xbox360SourceAssetRecord mtlSourceRecord = ComputeSourceAssetRecord(mtlPath, "MTL", cancellationToken);
+        Xbox360SourceAssetRecord psmbSourceRecord = ComputeSourceAssetRecord(psmbPath, "PSMB", cancellationToken);
         Xbox360ShaderPackage package = _shaders.Generate(descriptions, options, cancellationToken);
 
         var shadersByName = package.Materials.ToDictionary(x => x.MaterialName, StringComparer.OrdinalIgnoreCase);
@@ -181,6 +183,8 @@ public sealed class Xbox360MaterialAssetPipeline
                 GeneratedUtc = DateTimeOffset.UtcNow,
                 MtlFileName = Path.GetFileName(mtlPath),
                 PsmbFileName = Path.GetFileName(psmbPath),
+                SourceIntegrityAlgorithm = "SHA-256",
+                SourceAssets = new { Mtl = mtlSourceRecord, Psmb = psmbSourceRecord },
                 PsmbVersion = mesh.Version,
                 Submeshes = submeshBindings,
                 MatchedSubmeshes = matched,
@@ -213,6 +217,42 @@ public sealed class Xbox360MaterialAssetPipeline
             matched, normalMapped, package.Shaders.Count, package.Materials.Count,
             warnings, package.Limitations, bundledTextures.Count, bundledTextureBytes);
     }
+    private static Xbox360SourceAssetRecord ComputeSourceAssetRecord(
+        string path, string assetType, CancellationToken cancellationToken)
+    {
+        string fullPath = Path.GetFullPath(path);
+        FileSystemPathSafety.RejectReparsePoints(fullPath, assetType + " source");
+        var info = new FileInfo(fullPath);
+        if (!info.Exists)
+            throw new FileNotFoundException(assetType + " source file was not found.", fullPath);
+        const long MaximumSourceAssetBytes = 512L * 1024 * 1024;
+        if (info.Length < 0 || info.Length > MaximumSourceAssetBytes)
+            throw new InvalidDataException(assetType + " source exceeds the 512 MiB integrity-hash limit.");
+
+        long expectedLength = info.Length;
+        using var input = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        long total = 0;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            total = checked(total + read);
+            if (total > MaximumSourceAssetBytes)
+                throw new InvalidDataException(assetType + " source grew beyond the 512 MiB integrity-hash limit.");
+            hash.AppendData(buffer, 0, read);
+        }
+
+        if (total != expectedLength || input.Length != expectedLength)
+            throw new IOException(assetType + " source changed while its integrity hash was calculated.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new Xbox360SourceAssetRecord(
+            Path.GetFileName(fullPath), total, Convert.ToHexString(hash.GetHashAndReset()));
+    }
+
 }
 
 public sealed record Xbox360SubmeshMaterialBinding(
@@ -229,3 +269,5 @@ public sealed record Xbox360MaterialAssetPipelineResult(
 
 public sealed record Xbox360BundledTextureRecord(
     string PackagePath, string SourceFileName, long Bytes, string Sha256);
+
+public sealed record Xbox360SourceAssetRecord(string FileName, long Bytes, string Sha256);
