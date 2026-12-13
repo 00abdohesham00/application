@@ -4530,11 +4530,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool invalidJointRejected = false;
     try
     {
-        var invalid = validSkin with { VertexWeights = new IReadOnlyList<BoneWeight>[]
+        var invalidSkinData = validSkin with { VertexWeights = new IReadOnlyList<BoneWeight>[]
         {
             new[] { new BoneWeight(7, 1f) }, validSkin.VertexWeights[1], validSkin.VertexWeights[2]
         }};
-        new SkeletalMeshDataValidator().Validate(invalid);
+        new SkeletalMeshDataValidator().Validate(invalidSkinData);
     }
     catch (InvalidDataException) { invalidJointRejected = true; }
     Check("Neutral skeletal mesh rejects out-of-range joint references", invalidJointRejected);
@@ -4542,7 +4542,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool invalidTriangleRejected = false;
     try
     {
-        var invalid = validSkin with { TriangleIndices = new[] { 0, 1, 9 } };
+        var invalidSkinData = validSkin with { TriangleIndices = new[] { 0, 1, 9 } };
         new SkeletalMeshDataValidator().Validate(invalid);
     }
     catch (InvalidDataException) { invalidTriangleRejected = true; }
@@ -4551,7 +4551,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     bool nonFiniteTransformRejected = false;
     try
     {
-        var invalid = validSkin with { Joints = new[]
+        var invalidSkinData = validSkin with { Joints = new[]
         {
             new SkeletonJoint("root", -1, new Matrix4x4(float.NaN, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)),
             validSkin.Joints[1]
