@@ -567,3 +567,11 @@ These are implementation estimates, not measured percentages of a playable port.
 ## Latest continuation increment — 13 December 2026
 
 - Part B: added bounded top-mip decoding and metadata recognition for linear DXGI R16_UNORM, R16G16_UNORM and R16G16B16A16_UNORM surfaces. The decoder expands normalized 16-bit channels into RGBA8 for preview; synthetic fixtures cover each channel layout. This remains a linear DDS preview path and does not imply Xbox 360 Xenos layout compatibility.
+
+
+## Exact RGBA/BGRA DXGI metadata and decoder regression expansion — 13 December 2026
+
+- **B — DDS metadata:** DXGI formats 28/29 now report distinct R8G8B8A8 UNORM and sRGB names; formats 87/91 now report distinct B8G8R8A8 UNORM and sRGB names. The inspector no longer collapses linear and sRGB variants into generic labels.
+- Added four synthetic DDS fixtures covering both RGBA/BGRA channel ordering and their UNORM/sRGB metadata identities. The existing linear decoder is checked against exact RGBA output for each fixture.
+- Code commits: `f491f39a` (metadata mapping), `bff7f4ec` (regression fixtures). CI run [49160032483](https://github.com/00abdohesham00/application/actions/runs/49160032483) was queued at the time this note was written; do not treat this increment as verified until that run completes.
+- This improves conventional DDS interpretation only. It does not implement Xenos tiling, endian conversion, packed mip tails, native Xbox resources, or PS4 texture extraction.
