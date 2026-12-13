@@ -2225,6 +2225,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 ? file.SubmeshDetails.All(detail => detail.ConnectedComponents == 2)
                 : file.SubmeshDetails.All(detail => detail.ConnectedComponents == 1)));
 
+    string assetBudgetOutputDirectory = Path.Combine(
+        sharedPackageOutput, "Xbox360-Preparation", "AssetBudget");
+    using (var canceledAssetBudget = new CancellationTokenSource())
+    {
+        canceledAssetBudget.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            new PreparedPackageAssetBudgetService().CreateAndWrite(
+                sharedPackageOutput, batchMeshConversion, CompatibilityProfile.BuiltIns[0],
+                canceledAssetBudget.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Prepared package asset budget honors pre-cancellation before creating output",
+            cancellationObserved && !Directory.Exists(assetBudgetOutputDirectory));
+    }
+
     PreparedPackageAssetBudgetResult preparedBudgetResult =
         new PreparedPackageAssetBudgetService().CreateAndWrite(
             sharedPackageOutput, batchMeshConversion, CompatibilityProfile.BuiltIns[0]);
