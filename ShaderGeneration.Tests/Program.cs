@@ -126,7 +126,7 @@ try
             Path.Combine(root, "normal.mtl"), psmbV1, Path.Combine(root, "rejected-package"), root)) &&
         !Directory.Exists(Path.Combine(root, "rejected-package")));
 
-    File.WriteAllText(Path.Combine(root, "unmatched.mtl"), "newmtl DifferentMaterial\\nKd 1 1 1\\n");
+    File.WriteAllText(Path.Combine(root, "unmatched.mtl"), "newmtl DifferentMaterial\nKd 1 1 1\n");
     string unmatchedOutput = Path.Combine(root, "unmatched-package");
     Check("Pipeline rejects zero material matches before writing output",
         Throws<InvalidDataException>(() => new Xbox360MaterialAssetPipeline().GenerateAndWrite(
