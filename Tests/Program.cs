@@ -65,6 +65,34 @@ try
         catch (OperationCanceledException) { observed = true; }
         Check("Linear DDS decoding observes cancellation before opening the source", observed);
     }
+    foreach (var fixture in new[]
+    {
+        (Format: 61u, Pitch: 2u, Payload: new byte[] { 37, 91 }, Expected: new byte[] { 37, 37, 37, 255, 91, 91, 91, 255 }, Name: "R8 grayscale"),
+        (Format: 49u, Pitch: 4u, Payload: new byte[] { 17, 83, 29, 101 }, Expected: new byte[] { 17, 83, 0, 255, 29, 101, 0, 255 }, Name: "RG8 two-channel")
+    })
+    {
+        byte[] dds = new byte[148 + fixture.Payload.Length];
+        Encoding.ASCII.GetBytes("DDS ").CopyTo(dds, 0);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(8), 0x100F);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(16), 2);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(20), fixture.Pitch);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(80), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(84), 0x30315844); // DX10
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(128), fixture.Format);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(132), 3); // 2D
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(140), 1);
+        fixture.Payload.CopyTo(dds, 148);
+        string ddsPath = Path.Combine(temp, $"linear-{fixture.Format}.dds");
+        File.WriteAllBytes(ddsPath, dds);
+        DdsTextureInspectionReport inspection = new DdsTextureInspector().Inspect(ddsPath);
+        DdsLinearDecodedTexture decoded = new DdsLinearDecoder().DecodeTopMip(ddsPath);
+        Check($"DDS inspector recognizes DXGI {fixture.Name}", inspection.PixelFormat.Contains(fixture.Name, StringComparison.OrdinalIgnoreCase));
+        Check($"DDS decoder expands DXGI {fixture.Name} into RGBA", decoded.Width == 2 && decoded.Height == 1 && decoded.RgbaPixels.SequenceEqual(fixture.Expected));
+    }
+
     using (var preCancelledPkgInspection = new CancellationTokenSource())
     {
         preCancelledPkgInspection.Cancel();

@@ -350,8 +350,8 @@ public sealed class TextureConversionService
             byte[] rgba;
             int ddsWidth;
             int ddsHeight;
-            if (dds.PixelFormat.Contains("DXGI R8G8B8A8", StringComparison.OrdinalIgnoreCase) ||
-                dds.PixelFormat.Contains("DXGI B8G8R8A8", StringComparison.OrdinalIgnoreCase))
+            if (dds.PixelFormat.StartsWith("DXGI R8", StringComparison.OrdinalIgnoreCase) ||
+                dds.PixelFormat.StartsWith("DXGI B8G8R8A8", StringComparison.OrdinalIgnoreCase))
             {
                 DdsLinearDecodedTexture decoded = new DdsLinearDecoder().DecodeTopMip(path, cancellationToken);
                 rgba = decoded.RgbaPixels;

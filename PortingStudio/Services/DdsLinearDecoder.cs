@@ -52,13 +52,22 @@ public sealed class DdsLinearDecoder
 
         uint dxgiFormat = BinaryPrimitives.ReadUInt32LittleEndian(header[128..132]);
         bool sourceIsBgra = dxgiFormat is 87 or 91;
+        int sourceBytesPerPixel = dxgiFormat switch
+        {
+            61 => 1,
+            49 => 2,
+            28 or 29 or 87 or 91 => 4,
+            _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear R8/RG8/RGBA8/BGRA8 format.")
+        };
         string format = dxgiFormat switch
         {
             28 => "DXGI R8G8B8A8_UNORM",
             29 => "DXGI R8G8B8A8_UNORM_SRGB",
+            49 => "DXGI R8G8_UNORM",
+            61 => "DXGI R8_UNORM",
             87 => "DXGI B8G8R8A8_UNORM",
             91 => "DXGI B8G8R8A8_UNORM_SRGB",
-            _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear RGBA8/BGRA8 format.")
+            _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not supported.")
         };
 
         uint dimension = BinaryPrimitives.ReadUInt32LittleEndian(header[132..136]);
@@ -84,7 +93,7 @@ public sealed class DdsLinearDecoder
             throw new InvalidDataException(
                 $"DDS mip count ({mipCount}) exceeds the maximum chain length ({maximumMipCount}) for its dimensions.");
 
-        int rowBytes = checked(width * 4);
+        int rowBytes = checked(width * sourceBytesPerPixel);
         uint declaredPitch = BinaryPrimitives.ReadUInt32LittleEndian(header[20..24]);
         if (declaredPitch != 0 &&
             (declaredPitch < (uint)rowBytes || declaredPitch > (uint)(rowBytes + 1_048_576)))
@@ -105,20 +114,37 @@ public sealed class DdsLinearDecoder
             int destination = y * rowBytes;
             for (int x = 0; x < width; x++)
             {
-                int source = x * 4;
-                if (sourceIsBgra)
+                int source = x * sourceBytesPerPixel;
+                int target = y * checked(width * 4) + x * 4;
+                if (sourceBytesPerPixel == 1)
                 {
-                    rgba[destination + source] = row[source + 2];
-                    rgba[destination + source + 1] = row[source + 1];
-                    rgba[destination + source + 2] = row[source];
+                    byte value = row[source];
+                    rgba[target] = value;
+                    rgba[target + 1] = value;
+                    rgba[target + 2] = value;
+                    rgba[target + 3] = 255;
+                }
+                else if (sourceBytesPerPixel == 2)
+                {
+                    rgba[target] = row[source];
+                    rgba[target + 1] = row[source + 1];
+                    rgba[target + 2] = 0;
+                    rgba[target + 3] = 255;
+                }
+                else if (sourceIsBgra)
+                {
+                    rgba[target] = row[source + 2];
+                    rgba[target + 1] = row[source + 1];
+                    rgba[target + 2] = row[source];
+                    rgba[target + 3] = row[source + 3];
                 }
                 else
                 {
-                    rgba[destination + source] = row[source];
-                    rgba[destination + source + 1] = row[source + 1];
-                    rgba[destination + source + 2] = row[source + 2];
+                    rgba[target] = row[source];
+                    rgba[target + 1] = row[source + 1];
+                    rgba[target + 2] = row[source + 2];
+                    rgba[target + 3] = row[source + 3];
                 }
-                rgba[destination + source + 3] = row[source + 3];
             }
         }
 

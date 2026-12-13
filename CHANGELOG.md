@@ -229,3 +229,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Large vertex and index loops now poll cancellation periodically; batch mesh conversion passes its token through export and package-report verification.
 - Added regression checks for pre-cancelled export, verified export, and reader operations, including confirmation that cancelled exports do not publish output files.
 - Cancellation remains cooperative: filesystem reads and the OBJ parser's initial load are not yet interruptible internally.
+
+
+## DDS single/dual-channel format support — 13 December 2026
+
+- Extended DXGI DDS inspection and CPU conversion to recognize R8_UNORM and R8G8_UNORM alongside existing RGBA8/BGRA8 formats.
+- R8 expands to opaque grayscale RGBA; RG8 preserves red/green channels with blue zero and alpha opaque, matching the declared channel data without inventing alpha.
+- Added synthetic DDS regression fixtures for both formats, including row-pitch handling and exact decoded pixel checks.
+- This remains conventional linear DDS decoding; it does not decode Xenos-native tiled/endian layouts or generate console-ready mip chains.

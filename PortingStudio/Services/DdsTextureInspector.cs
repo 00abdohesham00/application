@@ -207,6 +207,8 @@ public sealed class DdsTextureInspector
     private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapDxgiFormat(uint format) => format switch
     {
         28 or 29 => ("DXGI R8G8B8A8", false, 0, 4),
+        49 => ("DXGI R8G8_UNORM", false, 0, 2),
+        61 => ("DXGI R8_UNORM", false, 0, 1),
         87 or 91 => ("DXGI B8G8R8A8", false, 0, 4),
         71 or 72 => ("DXGI BC1", true, 8, 0),
         74 or 75 => ("DXGI BC2", true, 16, 0),
