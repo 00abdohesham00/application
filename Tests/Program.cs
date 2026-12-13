@@ -2574,6 +2574,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("MTL conversion exports engine-neutral material manifest", materialConversion.Materials == 1 && File.Exists(materialManifest) && materialJson.Contains("Demo") && materialJson.Contains("Diffuse"));
     MaterialConversionResult readOnlyMaterialInspection =
         new MtlMaterialConversionService().Inspect(mtl, project);
+
+    using (var canceledMtlInspection = new CancellationTokenSource())
+    {
+        canceledMtlInspection.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            new MtlMaterialConversionService().Inspect(
+                mtl, project, canceledMtlInspection.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("MTL material inspection honors pre-cancellation before reading source",
+            cancellationObserved);
+    }
     Check("MTL read-only inspection resolves dependencies without writing a manifest",
         readOnlyMaterialInspection.OutputPath.Length == 0 &&
         readOnlyMaterialInspection.Materials == 1 &&
