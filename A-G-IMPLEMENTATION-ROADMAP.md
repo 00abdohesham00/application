@@ -583,3 +583,10 @@ These are implementation estimates, not measured percentages of a playable port.
 - The API rejects empty/oversized chains, null descriptors, out-of-payload ranges, overlapping source ranges and aggregate output above 512 MiB. It deliberately does not guess mip dimensions, decode packed mip tails, infer PS4 resource metadata, or claim array/cube/volume support.
 - Added synthetic two-level conversion, distinct dimensions, overlap, truncation and empty-chain regression cases.
 - Windows .NET 10 CI verification is pending for the new commit.
+
+
+## Explicit Xenos 3D volume mip-chain conversion — 13 December 2026
+
+- **B:** added `Xbox360Texture3DMipLevelDescriptor` and `ConvertTiledMipChain3D`, allowing callers to provide exact byte ranges and block layouts for independent 3D volume mip subresources. Each level uses the existing 3D macro-tile address mapping and endian conversion; volume slices are not treated as stacked 2D surfaces.
+- The chain validates level count, source bounds, non-overlapping byte ranges, dimension limits, supported block sizes, endian modes and a 512 MiB aggregate output ceiling. Mip layout inference and packed mip tails remain unsupported.
+- Added regression fixtures for two distinct volume subresources, output equivalence with the established single-volume converter, overlapping ranges and invalid depth metadata. CI pending.

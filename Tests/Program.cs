@@ -443,6 +443,58 @@ try
     Check("Xenos 3D surface converter composes untile and endian stages",
         convertedVolume.SequenceEqual(Xbox360TextureEndian.Apply(
             linearVolume, Xbox360TextureEndianMode.Swap8In32)));
+    const int smallVolumeWidth = 8, smallVolumeHeight = 8, smallVolumeDepth = 4;
+    const int smallVolumePitch = 32, smallVolumeBytesPerBlock = 4;
+    byte[] smallTiledVolume = new byte[smallVolumePitch * 32 * 4 * smallVolumeBytesPerBlock];
+    for (int z = 0; z < smallVolumeDepth; z++)
+    for (int y = 0; y < smallVolumeHeight; y++)
+    for (int x = 0; x < smallVolumeWidth; x++)
+    {
+        long offset = Xbox360Texture3DTiling.GetTiled3DOffset(
+            x, y, z, smallVolumePitch, 32, smallVolumeBytesPerBlock);
+        BinaryPrimitives.WriteInt32LittleEndian(
+            smallTiledVolume.AsSpan(checked((int)offset), 4), 700_000 + z * 100 + y * 10 + x);
+    }
+    byte[] volumeMipPayload = new byte[syntheticVolume.Length + smallTiledVolume.Length];
+    syntheticVolume.CopyTo(volumeMipPayload, 0);
+    smallTiledVolume.CopyTo(volumeMipPayload, syntheticVolume.Length);
+    var explicitVolumeMips = new[]
+    {
+        new Xbox360Texture3DMipLevelDescriptor(0, syntheticVolume.Length,
+            volumeWidth, volumeHeight, volumeDepth, volumePitch, 4, Xbox360TextureEndianMode.Swap8In32),
+        new Xbox360Texture3DMipLevelDescriptor(syntheticVolume.Length, smallTiledVolume.Length,
+            smallVolumeWidth, smallVolumeHeight, smallVolumeDepth, smallVolumePitch,
+            smallVolumeBytesPerBlock, Xbox360TextureEndianMode.Swap8In32)
+    };
+    IReadOnlyList<byte[]> convertedVolumeMips =
+        Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(volumeMipPayload, explicitVolumeMips);
+    byte[] expectedSmallVolume = Xbox360TextureEndian.Apply(
+        Xbox360Texture3DTiling.Untile3D(smallTiledVolume, smallVolumeWidth, smallVolumeHeight,
+            smallVolumeDepth, smallVolumePitch, smallVolumeBytesPerBlock),
+        Xbox360TextureEndianMode.Swap8In32);
+    Check("Xenos 3D explicit mip-chain conversion handles independent volume subresources",
+        convertedVolumeMips.Count == 2 &&
+        convertedVolumeMips[0].SequenceEqual(convertedVolume) &&
+        convertedVolumeMips[1].SequenceEqual(expectedSmallVolume));
+    bool overlappingVolumeMipRangesRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(volumeMipPayload,
+            new[] { explicitVolumeMips[0], explicitVolumeMips[1] with { DataOffset = syntheticVolume.Length - 1 } });
+    }
+    catch (ArgumentException) { overlappingVolumeMipRangesRejected = true; }
+    Check("Xenos 3D explicit mip-chain conversion rejects overlapping source ranges",
+        overlappingVolumeMipRangesRejected);
+    bool invalidVolumeMipDimensionsRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(volumeMipPayload,
+            new[] { explicitVolumeMips[0] with { DepthInBlocks = 0 } });
+    }
+    catch (ArgumentOutOfRangeException) { invalidVolumeMipDimensionsRejected = true; }
+    Check("Xenos 3D explicit mip-chain conversion rejects invalid volume dimensions",
+        invalidVolumeMipDimensionsRejected);
+
 
     bool truncatedVolumeRejected = false;
     try
