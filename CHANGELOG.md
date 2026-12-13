@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Added cancellation checks within Xbox 360 asset-budget estimation, including texture and mip-level calculations; prepared-package budget generation forwards its cancellation token into the estimator.
+- Added regression coverage for pre-cancelled budget estimation.
+
+## Unreleased
+
 - Extended cancellation through MTL material inspection and manifest generation; dependency-graph analysis now forwards its cancellation token into referenced material parsing.
 - Added regression coverage for pre-cancelled MTL inspection.
 
