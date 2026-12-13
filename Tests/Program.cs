@@ -1927,6 +1927,53 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package builder triangulates selected OBJ", builtPackage.ModelsPrepared == 1 && builtPackage.TrianglesWritten == 2 && File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.obj")));
     Check("Prepared package builder closes MTL and texture dependencies", File.Exists(Path.Combine(packageBuildOutput, "Models", "tiny.mtl")) && File.Exists(Path.Combine(packageBuildOutput, "Textures", "tiny.ppm")) && builtPackage.FilesWritten >= 3);
     Check("Prepared package builder does not modify source assets", File.ReadAllText(obj).Contains("f -4/-4/-1") && File.Exists(ppm));
+
+    string repairObj = Path.Combine(project, "Models", "repair-source.obj");
+    string repairSourceText =
+        "mtllib tiny.mtl\n" +
+        "v 0 0 0\n" +
+        "v 1 0 0\n" +
+        "v 0 1 0\n" +
+        "v 0 0 0\n" +
+        "v 9 9 9\n" +
+        "f 1 2 3\n" +
+        "f 1 1 2\n";
+    File.WriteAllText(repairObj, repairSourceText);
+    string repairedPackageOutput = Path.Combine(temp, "RepairedDependencyClosedPackage");
+    PreparedAssetPackageResult repairedPackage = await new PreparedAssetPackageBuilder().BuildAsync(
+        [repairObj],
+        project,
+        repairedPackageOutput,
+        meshRepairOptions: new MeshRepairOptions(
+            RemoveUnusedVertices: true,
+            RemoveDegenerateTriangles: true,
+            RepairFaceWinding: true,
+            TriangulatePolygons: true,
+            QualityPercent: 100));
+    MeshRepairResult? packageRepair = repairedPackage.Repairs?.SingleOrDefault();
+    string repairedPackageObj = Path.Combine(repairedPackageOutput, "Models", "repair-source.obj");
+    Check("Prepared package can repair OBJ geometry before publishing the package",
+        packageRepair is not null &&
+        packageRepair.DuplicateVerticesMerged == 1 &&
+        packageRepair.UnusedVerticesRemoved == 1 &&
+        packageRepair.DegenerateTrianglesRemoved == 1 &&
+        packageRepair.OutputVertices == 3 &&
+        packageRepair.OutputTriangles == 1 &&
+        repairedPackage.TrianglesWritten == 1 &&
+        File.Exists(repairedPackageObj));
+    Check("Repair-enabled package preserves MTL and texture dependencies",
+        File.Exists(Path.Combine(repairedPackageOutput, "Models", "tiny.mtl")) &&
+        File.Exists(Path.Combine(repairedPackageOutput, "Textures", "tiny.ppm")) &&
+        File.ReadAllText(repairedPackageObj).Contains("mtllib tiny.mtl"));
+    Check("Repair-enabled package never changes the original OBJ",
+        File.ReadAllText(repairObj) == repairSourceText &&
+        packageRepair?.OutputPath == repairedPackageObj);
+    PreparedPackageMeshConversionResult repairedMeshConversion =
+        await new PreparedPackageMeshConversionService().ConvertAsync(repairedPackageOutput);
+    Check("Repaired package OBJ converts to a read-back-validated PSMB with repaired triangle count",
+        repairedMeshConversion.ModelsConverted == 1 &&
+        repairedMeshConversion.TotalTriangles == 1 &&
+        repairedMeshConversion.Items.Single().ReadBackValidated);
     bool nonEmptyPackageBlocked = false;
     string nonEmptyPackage = Path.Combine(temp, "NonEmptyPackage");
     Directory.CreateDirectory(nonEmptyPackage);
