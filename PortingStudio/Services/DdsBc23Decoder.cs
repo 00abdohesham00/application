@@ -32,7 +32,7 @@ public sealed class DdsBc23Decoder
         if (info.Length > MaximumSourceBytes)
             throw new InvalidDataException("DDS source exceeds the 512 MiB decoder limit.");
 
-        DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(path);
+        DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(path, cancellationToken);
         bool isBc2 = report.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase);
         bool isBc3 = report.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase);
         if (!report.IsBlockCompressed || (!isBc2 && !isBc3))
