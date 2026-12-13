@@ -472,11 +472,14 @@ public sealed class ObjMeshLoader
 
         foreach (var entry in builders)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             MeshBuilder builder = entry.Value;
             MeshGeometry3D mesh = builder.Mesh;
 
             for (int i = 0; i < mesh.Positions.Count; i++)
             {
+                if ((i & 1023) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
                 if (!builder.HasExplicitNormal[i])
                 {
                     Vector3D normal = builder.GeneratedNormalSums[i];
@@ -498,7 +501,7 @@ public sealed class ObjMeshLoader
             if (mesh.TriangleIndices.Count == 0)
                 continue;
 
-            IReadOnlyList<MeshTangent> tangents = BuildTangents(mesh);
+            IReadOnlyList<MeshTangent> tangents = BuildTangents(mesh, cancellationToken);
             mesh.Freeze();
 
             partsResult.Add(
@@ -521,6 +524,7 @@ public sealed class ObjMeshLoader
         foreach (string libraryPath in materialLibraries.Distinct(
                      StringComparer.OrdinalIgnoreCase))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!File.Exists(libraryPath))
             {
                 AddWarning(
@@ -531,6 +535,7 @@ public sealed class ObjMeshLoader
 
         foreach (ObjMeshPart part in partsResult)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!materials.TryGetValue(
                     part.MaterialName,
                     out ObjMaterialDefinition? material) ||
@@ -616,7 +621,9 @@ public sealed class ObjMeshLoader
     }
 
 
-    private static IReadOnlyList<MeshTangent> BuildTangents(MeshGeometry3D mesh)
+    private static IReadOnlyList<MeshTangent> BuildTangents(
+        MeshGeometry3D mesh,
+        CancellationToken cancellationToken)
     {
         int vertexCount = mesh.Positions.Count;
         var tangentSums = new Vector3D[vertexCount];
@@ -624,6 +631,8 @@ public sealed class ObjMeshLoader
 
         for (int i = 0; i + 2 < mesh.TriangleIndices.Count; i += 3)
         {
+            if ((i & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             int i0 = mesh.TriangleIndices[i];
             int i1 = mesh.TriangleIndices[i + 1];
             int i2 = mesh.TriangleIndices[i + 2];
@@ -663,6 +672,8 @@ public sealed class ObjMeshLoader
         var result = new MeshTangent[vertexCount];
         for (int i = 0; i < vertexCount; i++)
         {
+            if ((i & 1023) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             Vector3D normal = mesh.Normals[i];
             if (!IsFinite(normal) || normal.LengthSquared < 1e-30)
                 normal = new Vector3D(0, 0, 1);
