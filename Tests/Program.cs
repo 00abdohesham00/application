@@ -290,6 +290,26 @@ try
     catch (ArgumentOutOfRangeException) { undersizedPitchRejected = true; }
     Check("Xenos untile rejects pitch smaller than the logical width", undersizedPitchRejected);
 
+    bool invalidBlockSizeRejectedBeforeAllocation = false;
+    try
+    {
+        Xbox360TextureTiling.Untile2D(
+            Array.Empty<byte>(), 8192, 8192, 8192, 3);
+    }
+    catch (ArgumentOutOfRangeException) { invalidBlockSizeRejectedBeforeAllocation = true; }
+    Check("Xenos 2D untile rejects invalid block sizes before allocating large output buffers",
+        invalidBlockSizeRejectedBeforeAllocation);
+
+    bool invalidBlockSizeRejectedForEmptySurface = false;
+    try
+    {
+        Xbox360TextureTiling.Untile2D(
+            Array.Empty<byte>(), 1, 1, 32, 3);
+    }
+    catch (ArgumentOutOfRangeException) { invalidBlockSizeRejectedForEmptySurface = true; }
+    Check("Xenos 2D untile validates block size even when no source blocks are available",
+        invalidBlockSizeRejectedForEmptySurface);
+
     if (args.Length > 0 && Directory.Exists(args[0]))
     {
         string suppliedDemo = Path.GetFullPath(args[0]);
