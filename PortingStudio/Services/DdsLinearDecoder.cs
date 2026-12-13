@@ -154,7 +154,7 @@ public sealed class DdsLinearDecoder
                     rgba[target + 2] = value;
                     rgba[target + 3] = 255;
                 }
-                else if (sourceBytesPerPixel == 2)
+                else if (dxgiFormat == 49)
                 {
                     rgba[target] = row[source];
                     rgba[target + 1] = row[source + 1];
