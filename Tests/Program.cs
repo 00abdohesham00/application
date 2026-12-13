@@ -49,6 +49,14 @@ try
         catch (OperationCanceledException) { observed = true; }
         Check("Material shader feature analysis observes cancellation before processing", observed);
     }
+    using (var preCancelledDdsInspection = new CancellationTokenSource())
+    {
+        preCancelledDdsInspection.Cancel();
+        bool observed = false;
+        try { new DdsTextureInspector().Inspect(Path.Combine(temp, "not-opened.dds"), preCancelledDdsInspection.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("DDS metadata inspection observes cancellation before opening the source", observed);
+    }
     using (var preCancelledPkgInspection = new CancellationTokenSource())
     {
         preCancelledPkgInspection.Cancel();
