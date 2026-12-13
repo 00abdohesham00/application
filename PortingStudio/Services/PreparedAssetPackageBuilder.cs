@@ -46,6 +46,7 @@ public sealed class PreparedAssetPackageBuilder
         IProgress<PreparedAssetPackageProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(selectedObjPaths);
+        cancellationToken.ThrowIfCancellationRequested();
         string root = Path.GetFullPath(projectRoot);
         string output = Path.GetFullPath(outputRoot);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Project root not found: {root}");
