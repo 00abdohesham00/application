@@ -246,7 +246,8 @@ public sealed class PreparedPackageMeshConversionService
                 Directory.CreateDirectory(Path.GetDirectoryName(stagedOutput)!);
 
                 IndexedMeshVerifiedExportResult verified =
-                    new IndexedMeshBufferExporter().ExportWithReadBackValidation(source, stagedOutput);
+                    new IndexedMeshBufferExporter().ExportWithReadBackValidation(
+                        source, stagedOutput, cancellationToken: cancellationToken);
 
                 long fileLength = new FileInfo(stagedOutput).Length;
                 totalBytes = checked(totalBytes + fileLength);
