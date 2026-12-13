@@ -9,7 +9,8 @@ public sealed record PreparedAssetPackageResult(
     int SharedDependenciesDeduplicated,
     int TrianglesWritten,
     int InvalidFaces,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<MeshRepairResult>? Repairs = null);
 
 /// <summary>
 /// Builds a dependency-closed prepared OBJ package by running the existing OBJ preparation
@@ -33,7 +34,8 @@ public sealed class PreparedAssetPackageBuilder
         IEnumerable<string> selectedObjPaths,
         string projectRoot,
         string outputRoot,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        MeshRepairOptions? meshRepairOptions = null)
     {
         ArgumentNullException.ThrowIfNull(selectedObjPaths);
         string root = Path.GetFullPath(projectRoot);
@@ -69,6 +71,7 @@ public sealed class PreparedAssetPackageBuilder
         string mergedRoot = Path.Combine(temporaryRoot, "merged");
         Directory.CreateDirectory(mergedRoot);
         var warnings = new List<string>();
+        var repairs = new List<MeshRepairResult>();
         int triangles = 0, invalidFaces = 0, deduplicated = 0;
         long packageBytes = 0;
         var stagedByRelativePath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -84,9 +87,8 @@ public sealed class PreparedAssetPackageBuilder
                 ObjPreparationResult result = await _objPreparation.PrepareAsync(
                     models[i], root, modelStage, cancellationToken).ConfigureAwait(false);
                 if (!result.Success) throw new InvalidOperationException($"OBJ preparation failed for '{models[i]}': {result.Message}");
-                triangles = checked(triangles + result.TrianglesWritten);
-                if (triangles > MaxPackageTriangles)
-                    throw new InvalidDataException($"The prepared package exceeds the {MaxPackageTriangles:N0}-triangle aggregate safety limit.");
+
+                int modelTriangles = result.TrianglesWritten;
                 invalidFaces = checked(invalidFaces + result.InvalidFaces);
                 foreach (string warning in result.Warnings)
                 {
@@ -95,6 +97,42 @@ public sealed class PreparedAssetPackageBuilder
                     else if (warnings.Count == MaxWarnings)
                         warnings.Add("Additional package warnings were omitted after reaching the safety limit.");
                 }
+
+                if (meshRepairOptions is not null)
+                {
+                    string relativeModel = Path.GetRelativePath(root, models[i]);
+                    string preparedModel = SafePath(modelStage, relativeModel);
+                    if (!File.Exists(preparedModel))
+                        throw new FileNotFoundException("The prepared OBJ was not found for the optional repair stage.", preparedModel);
+
+                    string repairSource = preparedModel + ".repair-source-" + Guid.NewGuid().ToString("N") + ".obj";
+                    File.Move(preparedModel, repairSource);
+                    try
+                    {
+                        MeshRepairResult repair = await new MeshRepairOptimizationService()
+                            .RepairAsync(repairSource, preparedModel, meshRepairOptions, cancellationToken)
+                            .ConfigureAwait(false);
+                        repairs.Add(repair);
+                        modelTriangles = repair.OutputTriangles;
+                        invalidFaces = checked(invalidFaces + repair.InvalidFacesPreservedAsComments);
+                        foreach (string warning in repair.Warnings)
+                        {
+                            if (warnings.Count < MaxWarnings)
+                                warnings.Add($"{relativeModel} (repair): {warning}");
+                            else if (warnings.Count == MaxWarnings)
+                                warnings.Add("Additional package warnings were omitted after reaching the safety limit.");
+                        }
+                    }
+                    finally
+                    {
+                        try { if (File.Exists(repairSource)) File.Delete(repairSource); }
+                        catch { /* temporary staged source cleanup must not hide a repair failure */ }
+                    }
+                }
+
+                triangles = checked(triangles + modelTriangles);
+                if (triangles > MaxPackageTriangles)
+                    throw new InvalidDataException($"The prepared package exceeds the {MaxPackageTriangles:N0}-triangle aggregate safety limit.");
 
                 foreach (string stagedFile in Directory.EnumerateFiles(modelStage, "*", SearchOption.AllDirectories))
                 {
@@ -156,7 +194,7 @@ public sealed class PreparedAssetPackageBuilder
             }
 
             return new PreparedAssetPackageResult(output, models.Length, committed.Count, deduplicated,
-                triangles, invalidFaces, warnings);
+                triangles, invalidFaces, warnings, repairs);
         }
         finally
         {
