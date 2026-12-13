@@ -562,3 +562,8 @@ These are implementation estimates, not measured percentages of a playable port.
 - B: Xenos 2D untile now rejects unsupported bytes-per-block values before allocating the output buffer. Previously, a malformed descriptor could request a large allocation before the first address calculation rejected it.
 - Added two regression checks covering large and minimal surfaces with invalid block sizes.
 - Commits: `c18c9c02`, `2f99dc26`. CI verification is pending.
+
+
+## Latest continuation increment — 13 December 2026
+
+- Part B: added bounded top-mip decoding and metadata recognition for linear DXGI R16_UNORM, R16G16_UNORM and R16G16B16A16_UNORM surfaces. The decoder expands normalized 16-bit channels into RGBA8 for preview; synthetic fixtures cover each channel layout. This remains a linear DDS preview path and does not imply Xbox 360 Xenos layout compatibility.
