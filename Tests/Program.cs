@@ -295,6 +295,43 @@ try
     }
     catch (ArgumentOutOfRangeException) { emptyMipChainRejected = true; }
     Check("Xenos explicit mip-chain conversion rejects an empty descriptor list", emptyMipChainRejected);
+    bool invalidMipDimensionsRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(twoMipPayload,
+            new[] { explicitMipChain[0] with { WidthInBlocks = 0 } });
+    }
+    catch (ArgumentOutOfRangeException) { invalidMipDimensionsRejected = true; }
+    Check("Xenos 2D mip-chain conversion rejects invalid block dimensions",
+        invalidMipDimensionsRejected);
+    bool invalidMipPitchRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(twoMipPayload,
+            new[] { explicitMipChain[0] with { PitchInBlocks = 31 } });
+    }
+    catch (ArgumentOutOfRangeException) { invalidMipPitchRejected = true; }
+    Check("Xenos 2D mip-chain conversion rejects non-aligned storage pitch",
+        invalidMipPitchRejected);
+    bool invalidMipBlockSizeRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(twoMipPayload,
+            new[] { explicitMipChain[0] with { BytesPerBlock = 3 } });
+    }
+    catch (ArgumentOutOfRangeException) { invalidMipBlockSizeRejected = true; }
+    Check("Xenos 2D mip-chain conversion rejects unsupported block sizes",
+        invalidMipBlockSizeRejected);
+    bool invalidMipEndianRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(twoMipPayload,
+            new[] { explicitMipChain[0] with { EndianMode = (Xbox360TextureEndianMode)99 } });
+    }
+    catch (ArgumentOutOfRangeException) { invalidMipEndianRejected = true; }
+    Check("Xenos 2D mip-chain conversion rejects unknown endian modes",
+        invalidMipEndianRejected);
+
 
 
     bool invalidDescriptorRejectedBeforeUntile = false;

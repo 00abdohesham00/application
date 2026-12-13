@@ -55,6 +55,21 @@ public static class Xbox360TextureSurfaceConverter
                 throw new ArgumentOutOfRangeException(nameof(mipLevels),
                     $"Mip level {i} has a source range outside the supplied payload.");
 
+            if (level.WidthInBlocks <= 0 || level.WidthInBlocks > 8192 ||
+                level.HeightInBlocks <= 0 || level.HeightInBlocks > 8192)
+                throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                    $"Mip level {i} dimensions must be between 1 and 8192 blocks.");
+            if (level.PitchInBlocks < level.WidthInBlocks ||
+                level.PitchInBlocks > 8192 || level.PitchInBlocks % 32 != 0)
+                throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                    $"Mip level {i} pitch must cover its width and be aligned to 32 blocks.");
+            if (level.BytesPerBlock is not (1 or 2 or 4 or 8 or 16))
+                throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                    $"Mip level {i} has an unsupported bytes-per-block value.");
+            if (!Enum.IsDefined(level.EndianMode))
+                throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                    $"Mip level {i} has an unsupported endian mode.");
+
             ranges[i] = (level.DataOffset, checked(level.DataOffset + level.DataLength));
             totalOutputBytes = checked(totalOutputBytes +
                 (long)level.WidthInBlocks * level.HeightInBlocks * level.BytesPerBlock);

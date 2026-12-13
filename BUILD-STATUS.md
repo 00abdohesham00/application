@@ -1,6 +1,15 @@
 # Latest branch checkpoint — 13 December 2026
 
 - Branch: `part-a-development`; `main` remains untouched.
+- Verified checkpoint `de4bb6b8541113635911b4c0f52bfbac117d0fea`: Windows .NET 10 WPF Release build succeeded and regression suite reported **519 passed, 0 failed** in [CI run 49161357213](https://github.com/00abdohesham00/application/actions/runs/49161357213).
+- Current increment hardens 2D Xenos mip descriptors: dimensions, 32-block pitch alignment, supported block sizes and endian mode are validated before output sizing and conversion. Four malformed-descriptor regression cases were added. CI for this increment is pending.
+- Existing 3D chain remains explicitly descriptor-driven; packed mip tails and automatic PS4 layout discovery are not implemented.
+
+---
+
+# Latest branch checkpoint — 13 December 2026
+
+- Branch: `part-a-development`; `main` remains untouched.
 - Verified prior checkpoint `4be70a8d0426b64703285c327f99b46819cf3221`: Windows .NET 10 WPF Release build succeeded and regression suite reported **516 passed, 0 failed** in [CI run 49161055172](https://github.com/00abdohesham00/application/actions/runs/49161055172).
 - New increment: explicit 3D Xenos volume mip-chain conversion accepts per-level byte ranges and 3D block descriptors, composes the existing 3D macro-tile untile/endian stages, and validates dimensions, block size, endian mode, overlapping ranges and aggregate output limits. It does not infer platform mip layouts or unpack packed mip tails.
 - Regression cases cover two independent volume subresources, equivalence with single-volume conversion, overlapping ranges and invalid dimensions. CI for this increment is pending.

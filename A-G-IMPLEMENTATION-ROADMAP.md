@@ -590,3 +590,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - **B:** added `Xbox360Texture3DMipLevelDescriptor` and `ConvertTiledMipChain3D`, allowing callers to provide exact byte ranges and block layouts for independent 3D volume mip subresources. Each level uses the existing 3D macro-tile address mapping and endian conversion; volume slices are not treated as stacked 2D surfaces.
 - The chain validates level count, source bounds, non-overlapping byte ranges, dimension limits, supported block sizes, endian modes and a 512 MiB aggregate output ceiling. Mip layout inference and packed mip tails remain unsupported.
 - Added regression fixtures for two distinct volume subresources, output equivalence with the established single-volume converter, overlapping ranges and invalid depth metadata. CI pending.
+
+
+## Xenos 2D mip descriptor validation hardening — 13 December 2026
+
+- **B:** hardened the explicit 2D mip-chain API to validate dimensions, 32-block-aligned pitch, supported bytes-per-block values and known endian modes before output sizing or untile work. This brings its early descriptor checks into line with the 3D chain path and prevents malformed metadata from reaching expensive conversion.
+- Added four regression cases for invalid dimensions, pitch, block size and endian mode. Prior verified checkpoint `de4bb6b` passed the Windows WPF Release build and **519 regression checks**; this hardening increment is pending CI.
