@@ -1633,10 +1633,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             decoded.RgbaPixels.SequenceEqual(linearCase.Expected));
 
         string outputPath = Path.Combine(temp, "ConvertedR16DDS", linearCase.Name);
-        var converted = await converter.ConvertBatchAsync([sourcePath], outputPath, project, "PNG");
+        var convertedR16 = await converter.ConvertBatchAsync([sourcePath], outputPath, project, "PNG");
         Check($"Texture conversion exports DXGI {linearCase.Name} DDS",
-            converted.Count == 1 && converted[0].Success &&
-            File.Exists(converted[0].Output) && converted[0].Width == 1 && converted[0].Height == 1);
+            convertedR16.Count == 1 && convertedR16[0].Success &&
+            File.Exists(convertedR16[0].Output) && convertedR16[0].Width == 1 && convertedR16[0].Height == 1);
     }
 
     foreach (uint linearFormat in new uint[] { 28, 87 })
