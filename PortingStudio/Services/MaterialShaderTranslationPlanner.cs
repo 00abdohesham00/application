@@ -54,10 +54,20 @@ public sealed class MaterialShaderTranslationPlanner
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         cancellationToken.ThrowIfCancellationRequested();
-        ConvertedMaterialDescription[] materials = source.Take(MaximumMaterials + 1).ToArray();
+        var materialList = new List<ConvertedMaterialDescription>();
+        using (IEnumerator<ConvertedMaterialDescription> enumerator = source.GetEnumerator())
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!enumerator.MoveNext()) break;
+                if (materialList.Count == MaximumMaterials)
+                    throw new InvalidDataException($"Shader planning exceeds the {MaximumMaterials:N0}-material limit.");
+                materialList.Add(enumerator.Current);
+            }
+        }
+        ConvertedMaterialDescription[] materials = materialList.ToArray();
         cancellationToken.ThrowIfCancellationRequested();
-        if (materials.Length > MaximumMaterials)
-            throw new InvalidDataException($"Shader planning exceeds the {MaximumMaterials:N0}-material limit.");
 
         var plans = new List<MaterialShaderTranslationItem>(materials.Length);
         int totalTextureBindings = 0;
