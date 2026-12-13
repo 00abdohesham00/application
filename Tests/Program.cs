@@ -4645,6 +4645,50 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { animationZeroScaleRejected = true; }
     Check("Neutral skeletal animation rejects zero scale components", animationZeroScaleRejected);
 
+    var unorderedSkeleton = new[]
+    {
+        new SkeletonJoint("hand", 2, Matrix4x4.Identity),
+        new SkeletonJoint("root", -1, Matrix4x4.Identity),
+        new SkeletonJoint("arm", 1, Matrix4x4.Identity),
+        new SkeletonJoint("leg", 1, Matrix4x4.Identity)
+    };
+    var hierarchyPlan = new SkeletonHierarchyPlanner().CreatePlan(unorderedSkeleton);
+    Check("Skeleton planner creates parent-before-child order and remaps parent indices",
+        hierarchyPlan.OrderedJoints[0].Name == "root" &&
+        hierarchyPlan.OrderedJoints[1].Name == "arm" &&
+        hierarchyPlan.OrderedJoints[2].Name == "leg" &&
+        hierarchyPlan.OrderedJoints[3].Name == "hand" &&
+        hierarchyPlan.OrderedJoints[3].ParentIndex == 1 &&
+        hierarchyPlan.SourceToTargetJointMap[0] == 3);
+    var repeatedHierarchyPlan = new SkeletonHierarchyPlanner().CreatePlan(unorderedSkeleton);
+    Check("Skeleton planner produces deterministic sibling ordering",
+        hierarchyPlan.TargetToSourceJointMap.SequenceEqual(repeatedHierarchyPlan.TargetToSourceJointMap));
+
+    bool plannerMultipleRootsRejected = false;
+    try
+    {
+        new SkeletonHierarchyPlanner().CreatePlan(new[]
+        {
+            new SkeletonJoint("rootA", -1, Matrix4x4.Identity),
+            new SkeletonJoint("rootB", -1, Matrix4x4.Identity)
+        });
+    }
+    catch (InvalidDataException) { plannerMultipleRootsRejected = true; }
+    Check("Skeleton planner rejects multiple roots", plannerMultipleRootsRejected);
+
+    bool plannerCycleRejected = false;
+    try
+    {
+        new SkeletonHierarchyPlanner().CreatePlan(new[]
+        {
+            new SkeletonJoint("root", -1, Matrix4x4.Identity),
+            new SkeletonJoint("arm", 2, Matrix4x4.Identity),
+            new SkeletonJoint("hand", 1, Matrix4x4.Identity)
+        });
+    }
+    catch (InvalidDataException) { plannerCycleRejected = true; }
+    Check("Skeleton planner rejects disconnected cyclic joints", plannerCycleRejected);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
