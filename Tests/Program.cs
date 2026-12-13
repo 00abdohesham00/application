@@ -67,8 +67,8 @@ try
     }
     foreach (var fixture in new[]
     {
-        (Format: 61u, Pitch: 2u, Payload: new byte[] { 37, 91 }, Expected: new byte[] { 37, 37, 37, 255, 91, 91, 91, 255 }, Name: "R8 grayscale"),
-        (Format: 49u, Pitch: 4u, Payload: new byte[] { 17, 83, 29, 101 }, Expected: new byte[] { 17, 83, 0, 255, 29, 101, 0, 255 }, Name: "RG8 two-channel")
+        (Format: 61u, Pitch: 2u, Payload: new byte[] { 37, 91 }, Expected: new byte[] { 37, 37, 37, 255, 91, 91, 91, 255 }, Name: "R8_UNORM"),
+        (Format: 49u, Pitch: 4u, Payload: new byte[] { 17, 83, 29, 101 }, Expected: new byte[] { 17, 83, 0, 255, 29, 101, 0, 255 }, Name: "R8G8_UNORM")
     })
     {
         byte[] dds = new byte[148 + fixture.Payload.Length];

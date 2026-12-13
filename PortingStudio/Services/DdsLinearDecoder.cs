@@ -111,7 +111,6 @@ public sealed class DdsLinearDecoder
         {
             cancellationToken.ThrowIfCancellationRequested();
             stream.ReadExactly(row);
-            int destination = y * rowBytes;
             for (int x = 0; x < width; x++)
             {
                 int source = x * sourceBytesPerPixel;
