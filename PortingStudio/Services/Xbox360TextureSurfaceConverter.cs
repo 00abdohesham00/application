@@ -39,7 +39,8 @@ public static class Xbox360TextureSurfaceConverter
             descriptor.BytesPerBlock,
             cancellationToken);
 
-        return Xbox360TextureEndian.Apply(linear, descriptor.EndianMode, cancellationToken);
+        Xbox360TextureEndian.ApplyInPlace(linear, descriptor.EndianMode, cancellationToken);
+        return linear;
     }
 }
 
@@ -81,6 +82,7 @@ public static partial class Xbox360TextureSurfaceConverter3D
             descriptor.BytesPerBlock,
             cancellationToken);
 
-        return Xbox360TextureEndian.Apply(linear, descriptor.EndianMode, cancellationToken);
+        Xbox360TextureEndian.ApplyInPlace(linear, descriptor.EndianMode, cancellationToken);
+        return linear;
     }
 }
