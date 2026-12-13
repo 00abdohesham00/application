@@ -201,3 +201,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - Hardened Xenos 2D untile against invalid block-size descriptors by validating the block size before destination-buffer allocation.
 - Added regression coverage for early rejection on large and minimal surface dimensions.
+
+
+## Mesh pipeline cancellation responsiveness — 13 December 2026
+
+- Added optional cancellation tokens to indexed PSMB export, verified export/read-back, and PSMB reading while preserving existing call-site compatibility.
+- Large vertex and index loops now poll cancellation periodically; batch mesh conversion passes its token through export and package-report verification.
+- Added regression checks for pre-cancelled export, verified export, and reader operations, including confirmation that cancelled exports do not publish output files.
+- Cancellation remains cooperative: filesystem reads and the OBJ parser's initial load are not yet interruptible internally.
