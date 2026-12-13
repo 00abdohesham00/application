@@ -3681,6 +3681,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { impossibleMipChainRejected = true; }
     Check("DDS inspector rejects mip chains longer than the texture dimensions allow", impossibleMipChainRejected);
 
+    using (var canceledBudgetEstimate = new CancellationTokenSource())
+    {
+        canceledBudgetEstimate.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            new Xbox360AssetBudgetEstimator().Estimate(
+                CompatibilityProfile.BuiltIns[0], 0, 0,
+                new[] { new Xbox360TextureBudgetInput("cancelled", 1, 1) },
+                cancellationToken: canceledBudgetEstimate.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xbox 360 asset budget estimator honors pre-cancellation",
+            cancellationObserved);
+    }
+
     Xbox360AssetBudgetReport budgetReport = new Xbox360AssetBudgetEstimator().Estimate(
         CompatibilityProfile.BuiltIns[0], 3, 100_001,
         new[] { new Xbox360TextureBudgetInput("oversized-atlas", 4096, 4096, 2) });
