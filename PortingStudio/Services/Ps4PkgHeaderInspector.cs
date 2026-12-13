@@ -167,11 +167,11 @@ public sealed class Ps4PkgHeaderInspector
         if (entryTableValid && entryCount > 0)
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            stream.Position = checked((long)entryTableOffset);
             byte[] entry = new byte[EntrySize];
             for (uint index = 0; index < entryCount; index++)
             {
                 if ((index & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
-                stream.Position = checked((long)(entryTableOffset + (ulong)index * EntrySize));
                 stream.ReadExactly(entry);
 
                 uint id = U32(entry, 0x00);
