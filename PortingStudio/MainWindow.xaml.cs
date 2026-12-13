@@ -1947,14 +1947,38 @@ public partial class MainWindow : Window
         if (folderPicker.ShowDialog(this) != true)
             return;
 
+        MeshRepairOptions? repairOptions = null;
+        MessageBoxResult repairChoice = MessageBox.Show(
+            this,
+            "Apply conservative mesh repair before building the package?\n\n" +
+            "This can merge duplicate positions, remove unused vertices and degenerate triangles, " +
+            "and repair inconsistent face winding. It does not enable mesh simplification.\n\n" +
+            "The original game files remain unchanged.",
+            "Optional mesh repair",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (repairChoice == MessageBoxResult.Yes)
+        {
+            repairOptions = new MeshRepairOptions(
+                RemoveUnusedVertices: true,
+                RemoveDegenerateTriangles: true,
+                RepairFaceWinding: true,
+                TriangulatePolygons: true,
+                QualityPercent: 100,
+                PreserveBoundariesAndSharpEdges: true);
+        }
+
         try
         {
-            StatusText.Text = $"Preparing {modelPicker.FileNames.Length} model(s) and dependencies...";
+            StatusText.Text = repairOptions is null
+                ? $"Preparing {modelPicker.FileNames.Length} model(s) and dependencies..."
+                : $"Preparing and repairing {modelPicker.FileNames.Length} model(s) and dependencies...";
             var builder = new PreparedAssetPackageBuilder();
             PreparedAssetPackageResult package = await builder.BuildAsync(
                 modelPicker.FileNames,
                 _selectedPath,
-                folderPicker.FolderName);
+                folderPicker.FolderName,
+                meshRepairOptions: repairOptions);
 
             StatusText.Text = "Converting prepared OBJ models to validated intermediate mesh buffers...";
             PreparedPackageMeshConversionResult meshConversion =
@@ -2088,6 +2112,9 @@ public partial class MainWindow : Window
                 $"Prepared asset package created. Models: {package.ModelsPrepared}; files: {package.FilesWritten}; " +
                 $"triangles: {package.TrianglesWritten:N0}; invalid faces: {package.InvalidFaces}; " +
                 $"preparation warnings: {package.Warnings.Count}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
+                (package.Repairs is { Count: > 0 }
+                    ? $"Conservative mesh repairs: {package.Repairs.Count} models; {package.Repairs.Sum(item => item.DuplicateVerticesMerged):N0} duplicate vertices merged; {package.Repairs.Sum(item => item.UnusedVerticesRemoved):N0} unused vertices removed; {package.Repairs.Sum(item => item.DegenerateTrianglesRemoved):N0} degenerate triangles removed; {package.Repairs.Sum(item => item.FacesReoriented):N0} faces reoriented. "
+                    : "Mesh repair: not requested. ") +
                 $"Validated intermediate meshes: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered}; " +
                 $"{meshConversion.TotalSubmeshes:N0} submeshes, {meshConversion.TotalVertices:N0} vertices, {meshConversion.TotalTriangles:N0} triangles. " +
                 $"Independent mesh report verification: {meshVerification.FilesVerified} PSMB files verified. " +
