@@ -1,5 +1,13 @@
 ## Unreleased
 
+- Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.
+- Added mesh and animation validation on both save and load, a 64 MiB file limit, atomic output publication, cancellation checks and reparse-point protection.
+- Added a desktop action to load and validate skeletal interchange files and display geometry, influence and animation summaries.
+- Added regression coverage for skeletal mesh/animation round-trip, unsupported schema versions and malformed JSON. Windows .NET 10 CI passed: 550 regression checks, 0 failures.
+- Explicitly does not claim proprietary PS4 skeleton/animation decoding, retargeting, coordinate conversion or Xbox 360-native skinning output.
+
+## Unreleased
+
 - Improved Xenos 2D and 3D untile cancellation responsiveness by checking within wide block rows, not only between rows.
 - Added chunked cancellation-aware copying for standalone Xenos endian transforms and an in-place endian path used by 2D/3D surface conversion to avoid a second full-size surface allocation.
 - Added a regression check for cancellation before standalone Xenos endian transformation.

@@ -1,3 +1,16 @@
+# Latest verified checkpoint — 13 December 2026
+
+- Branch: `part-a-development`; `main` remains untouched.
+- Verified head: `b2657b484caed92105e23b59202a1fca148d1005`.
+- Windows .NET 10 WPF Release build: **passed, 0 warnings and 0 errors**.
+- Regression suite: **550 passed, 0 failed** in [CI run 49164595407](https://github.com/00abdohesham00/application/actions/runs/49164595407).
+- Added bounded engine-neutral skeletal interchange JSON with schema validation, 64 MiB file limit, mesh and optional animation validation, atomic file publication, cancellation checks, and reparse-point checks.
+- Added a desktop **Validate Skeletal File** action that loads the interchange and presents vertex, joint, triangle, weight and animation counts.
+- Skeletal interchange remains a neutral authoring/validation format. It does not decode proprietary PS4 skeletons/animations, perform coordinate conversion or retargeting, or emit Xbox 360-native skinning data.
+- The 550 regression checks include skeletal mesh hierarchy/weight/index validation, animation validation, mesh+animation round-trip, unsupported schema rejection and malformed JSON rejection.
+
+---
+
 # Latest branch checkpoint — 13 December 2026
 
 - Branch: `part-a-development`; `main` remains untouched.
