@@ -1535,6 +1535,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string converted = Path.Combine(temp, "Converted");
     var converter = new TextureConversionService();
+    bool excessiveTextureBatchRejected = false;
+    try
+    {
+        await converter.ConvertBatchAsync(
+            Enumerable.Repeat(ppm, 4097),
+            Path.Combine(temp, "TooManyTextureInputs"),
+            project,
+            "PNG");
+    }
+    catch (InvalidDataException) { excessiveTextureBatchRejected = true; }
+    Check("Texture conversion rejects batches above the bounded source-file count",
+        excessiveTextureBatchRejected);
     bool textureSafetyBlocked = false;
     try { await converter.ConvertBatchAsync([ppm], project, project, "PNG"); } catch (InvalidOperationException) { textureSafetyBlocked = true; }
     Check("Texture conversion blocks using source root as output", textureSafetyBlocked && File.Exists(ppm));
