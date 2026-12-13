@@ -111,6 +111,7 @@ public sealed class TtGamesGameAnalyzer
         string rootPath,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(rootPath))
             throw new ArgumentException("A game folder is required.", nameof(rootPath));
 
@@ -137,7 +138,7 @@ public sealed class TtGamesGameAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             string directory = pending.Pop();
             IEnumerable<string> entries;
-            try { entries = Directory.EnumerateFileSystemEntries(directory).ToArray(); }
+            try { entries = Directory.EnumerateFileSystemEntries(directory); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
             {
                 warnings.Add($"Could not inspect '{MakeRelative(root, directory)}': {ex.Message}");
@@ -293,7 +294,7 @@ public sealed class TtGamesGameAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                pkgReports.Add(new Ps4PkgHeaderInspector().Inspect(pkg.FullPath));
+                pkgReports.Add(new Ps4PkgHeaderInspector().Inspect(pkg.FullPath, cancellationToken));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException or ArgumentException or OverflowException)
             {
@@ -307,7 +308,7 @@ public sealed class TtGamesGameAnalyzer
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                sfoReports.Add(new Ps4SfoInspector().Inspect(sfo.FullPath));
+                sfoReports.Add(new Ps4SfoInspector().Inspect(sfo.FullPath, cancellationToken));
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or SecurityException or ArgumentException or OverflowException)
             {

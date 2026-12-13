@@ -96,6 +96,19 @@ try
         Check($"DDS decoder expands DXGI {fixture.Name} into RGBA", decoded.Width == 2 && decoded.Height == 1 && decoded.RgbaPixels.SequenceEqual(fixture.Expected));
     }
 
+    using (var preCancelledTtGameAnalysis = new CancellationTokenSource())
+    {
+        preCancelledTtGameAnalysis.Cancel();
+        bool observed = false;
+        try
+        {
+            await new TtGamesGameAnalyzer().AnalyzeAsync(
+                Path.Combine(temp, "not-opened-game-folder"),
+                preCancelledTtGameAnalysis.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("TT Games analysis observes cancellation before checking the selected folder", observed);
+    }
     using (var preCancelledPkgInspection = new CancellationTokenSource())
     {
         preCancelledPkgInspection.Cancel();

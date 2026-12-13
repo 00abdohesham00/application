@@ -245,3 +245,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Packed integer channels are expanded with rounded integer scaling into RGBA8; 1-bit and 2-bit alpha values are preserved at their representable endpoints.
 - Added exact-pixel synthetic DDS regression fixtures for all three formats and routed them through the batch conversion path.
 - Scope remains single-surface linear 2D DX10 DDS. This does not imply support for floating-point formats, BC6H/BC7 decoding, or Xenos-native tiling/endian layouts.
+
+
+## TT Games scan cancellation propagation — 13 December 2026
+
+- Removed eager per-directory entry-array materialization from TT Games game analysis so cancellation can be observed while entries are enumerated and memory use is not multiplied by large directory listings.
+- Propagated the scan cancellation token into nested PS4 PKG and PARAM.SFO inspectors rather than allowing those metadata passes to continue after the user cancels.
+- Added an early cancellation check before validating or touching the selected game folder and a regression test for that behavior.
