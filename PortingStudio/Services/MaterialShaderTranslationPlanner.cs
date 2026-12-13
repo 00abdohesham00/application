@@ -64,7 +64,7 @@ public sealed class MaterialShaderTranslationPlanner
         foreach (ConvertedMaterialDescription material in materials)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (material is null
+            if (material is null)
                 throw new InvalidDataException("Shader planning received a null material.");
             if (string.IsNullOrWhiteSpace(material.Name) || material.Name.Length > MaximumMaterialNameLength)
                 throw new InvalidDataException("Shader planning received a material with a missing or oversized name.");
