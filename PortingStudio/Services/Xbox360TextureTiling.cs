@@ -64,6 +64,9 @@ public static class Xbox360TextureTiling
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // Validate the block size before computing output dimensions or allocating
+        // the potentially large destination buffer. Invalid descriptors must fail cheaply.
+        _ = BitOperationsLog2(bytesPerBlock);
         if (widthInBlocks <= 0 || heightInBlocks <= 0 ||
             widthInBlocks > MaximumDimensionInBlocks ||
             heightInBlocks > MaximumDimensionInBlocks)
