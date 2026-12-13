@@ -61,6 +61,8 @@ public sealed class DdsBc23Decoder
             cancellationToken.ThrowIfCancellationRequested();
             for (int blockX = 0; blockX < blocksWide; blockX++)
             {
+                if ((blockX & 63) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
                 stream.ReadExactly(block);
                 DecodeBlock(block, rgba, report.Width, report.Height,
                     blockX * 4, blockY * 4, isBc2);
