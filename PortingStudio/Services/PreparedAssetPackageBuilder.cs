@@ -152,7 +152,7 @@ public sealed class PreparedAssetPackageBuilder
                     string relative = Path.GetRelativePath(modelStage, stagedFile).Replace('\\', '/');
                     string normalizedKey = relative.Replace('/', Path.DirectorySeparatorChar);
                     long fileSize = new FileInfo(stagedFile).Length;
-                    string hash = HashFile(stagedFile);
+                    string hash = HashFile(stagedFile, cancellationToken);
                     if (stagedHashes.TryGetValue(normalizedKey, out string? existingHash))
                     {
                         if (!string.Equals(existingHash, hash, StringComparison.OrdinalIgnoreCase))
@@ -167,7 +167,7 @@ public sealed class PreparedAssetPackageBuilder
                         throw new InvalidDataException($"The prepared package exceeds the {MaxPackageBytes / (1024 * 1024 * 1024)} GiB aggregate size limit.");
                     string stagedDestination = SafePath(mergedRoot, normalizedKey);
                     Directory.CreateDirectory(Path.GetDirectoryName(stagedDestination)!);
-                    File.Copy(stagedFile, stagedDestination, false);
+                    CopyFileWithCancellation(stagedFile, stagedDestination, cancellationToken);
                     stagedByRelativePath.Add(normalizedKey, stagedDestination);
                     stagedHashes.Add(normalizedKey, hash);
                 }
@@ -195,7 +195,7 @@ public sealed class PreparedAssetPackageBuilder
                     string destination = SafePath(output, entry.Key);
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     EnsureNoReparsePointAncestors(output, destination);
-                    File.Copy(entry.Value, destination, false);
+                    CopyFileWithCancellation(entry.Value, destination, cancellationToken);
                     committed.Add(destination);
                 }
             }
@@ -221,10 +221,70 @@ public sealed class PreparedAssetPackageBuilder
         }
     }
 
-    private static string HashFile(string path)
+    private static string HashFile(string path, CancellationToken cancellationToken)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        const int bufferSize = 128 * 1024;
+        byte[] buffer = new byte[bufferSize];
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize, FileOptions.SequentialScan);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = stream.Read(buffer, 0, buffer.Length);
+            if (read == 0)
+                break;
+            hash.AppendData(buffer, 0, read);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static void CopyFileWithCancellation(
+        string sourcePath,
+        string destinationPath,
+        CancellationToken cancellationToken)
+    {
+        const int bufferSize = 128 * 1024;
+        byte[] buffer = new byte[bufferSize];
+
+        try
+        {
+            using var source = new FileStream(
+                sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize, FileOptions.SequentialScan);
+            using var destination = new FileStream(
+                destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                bufferSize, FileOptions.SequentialScan);
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int read = source.Read(buffer, 0, buffer.Length);
+                if (read == 0)
+                    break;
+                destination.Write(buffer, 0, read);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            destination.Flush();
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(destinationPath))
+                    File.Delete(destinationPath);
+            }
+            catch
+            {
+                // Preserve the original copy or cancellation failure.
+            }
+            throw;
+        }
     }
 
     private static string SafePath(string root, string relative)
