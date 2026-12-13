@@ -80,10 +80,16 @@ public sealed class PreparedPackageDependencyGraphService
             nodes.Add(new(relative, extension.Length > 0 ? extension[1..] : "file", size));
         }
 
-        string[] objFiles = files
-            .Where(path => Path.GetExtension(path).Equals(".obj", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(path => ToRelative(root, path), StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        var objFileList = new List<string>();
+        foreach (string file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Path.GetExtension(file).Equals(".obj", StringComparison.OrdinalIgnoreCase))
+                objFileList.Add(file);
+        }
+        objFileList.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(
+            ToRelative(root, left), ToRelative(root, right)));
+        string[] objFiles = objFileList.ToArray();
         if (objFiles.Length == 0)
             throw new InvalidDataException("Prepared package contains no OBJ models to analyze.");
         if (objFiles.Length > MaximumModels)
