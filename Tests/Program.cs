@@ -4562,8 +4562,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Neutral skeletal mesh rejects non-finite inverse bind matrices", nonFiniteTransformRejected);
 
 
-    var animationKeyA = new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One);
-    var animationKeyB = new JointTransformKeyframe(1f, Vector3.UnitX, Quaternion.Identity, Vector3.One);
+    var animationKeyA = new JointTransformKeyframe(0f, Vector3.Zero, System.Numerics.Quaternion.Identity, Vector3.One);
+    var animationKeyB = new JointTransformKeyframe(1f, Vector3.UnitX, System.Numerics.Quaternion.Identity, Vector3.One);
     var validAnimation = new SkeletalAnimationClip("walk", 1f, new[]
     {
         new JointAnimationTrack(0, new[] { animationKeyA, animationKeyB }),
@@ -4606,7 +4606,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         {
             Tracks = new[] { new JointAnimationTrack(0, new[]
             {
-                new JointTransformKeyframe(0f, Vector3.Zero, new Quaternion(0, 0, 0, 2), Vector3.One)
+                new JointTransformKeyframe(0f, Vector3.Zero, new System.Numerics.Quaternion(0, 0, 0, 2), Vector3.One)
             })}
         };
         new SkeletalAnimationDataValidator().Validate(malformedAnimation, 2);
@@ -4637,7 +4637,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         {
             Tracks = new[] { new JointAnimationTrack(0, new[]
             {
-                new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, new Vector3(1, 0, 1))
+                new JointTransformKeyframe(0f, Vector3.Zero, System.Numerics.Quaternion.Identity, new Vector3(1, 0, 1))
             })}
         };
         new SkeletalAnimationDataValidator().Validate(malformedAnimation, 2);
