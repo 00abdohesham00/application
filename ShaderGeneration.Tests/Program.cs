@@ -133,6 +133,8 @@ try
         integrated.Warnings.Any(w => w.Contains("Material 'Brick'", StringComparison.Ordinal) &&
             w.Contains("TANGENT0", StringComparison.Ordinal)));
     using var pipelineManifestDocument = JsonDocument.Parse(File.ReadAllText(integrated.ManifestPath));
+    Check("Texture manifest explicitly identifies its integrity hash algorithm",
+        pipelineManifestDocument.RootElement.GetProperty("TextureIntegrityAlgorithm").GetString() == "SHA-256");
     JsonElement textureFileRecord = pipelineManifestDocument.RootElement
         .GetProperty("TextureFiles")[0];
     string bundledTexturePath = Path.Combine(integrated.OutputDirectory, "textures", "texture_0000.dds");
