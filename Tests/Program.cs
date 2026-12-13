@@ -4485,9 +4485,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         badEntryReport.InvalidEntryRangeCount == 1 &&
         badEntryReport.Warnings.Any(w => w.Contains("entry data range", StringComparison.Ordinal)));
 
-    Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
-    Environment.ExitCode = failed == 0 ? 0 : 1;
-}
     var identity = Matrix4x4.Identity;
     var validSkin = new SkeletalMeshData(
         new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY },
@@ -4563,6 +4560,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     catch (InvalidDataException) { nonFiniteTransformRejected = true; }
     Check("Neutral skeletal mesh rejects non-finite inverse bind matrices", nonFiniteTransformRejected);
+
+
+    Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
+    Environment.ExitCode = failed == 0 ? 0 : 1;
+}
 
 finally { try { Directory.Delete(temp, true); } catch { } }
 
