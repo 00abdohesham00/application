@@ -201,6 +201,10 @@ public sealed class TextureConversionService
                     encoder.Save(outputStream);
                 }
 
+                // Saving an image is not cancellable through WPF's encoder API. Observe a
+                // cancellation requested during Save before treating the output as complete.
+                cancellationToken.ThrowIfCancellationRequested();
+
                 // Decode the emitted file again: a successful encoder call alone is not
                 // sufficient evidence that the saved image can be read back.
                 BitmapDecoder verificationDecoder;
@@ -228,6 +232,26 @@ public sealed class TextureConversionService
                     baseBytes,
                     mipBytes,
                     "Read-back decode and dimensions verified; platform encoding remains unverified."));
+            }
+            catch (OperationCanceledException)
+            {
+                // Cancellation is a batch-level control signal, not an ordinary failed
+                // texture. Remove any incomplete output created by this iteration and
+                // propagate cancellation so callers can stop the batch immediately.
+                if (outputCreated && !string.IsNullOrWhiteSpace(target))
+                {
+                    try
+                    {
+                        if (File.Exists(target))
+                            File.Delete(target);
+                    }
+                    catch
+                    {
+                        // Preserve the cancellation signal if cleanup itself fails.
+                    }
+                }
+
+                throw;
             }
             catch (Exception ex) when (
                 ex is IOException or
