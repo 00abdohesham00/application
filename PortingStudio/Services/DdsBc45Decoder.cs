@@ -47,8 +47,10 @@ public sealed class DdsBc45Decoder
         {
             cancellationToken.ThrowIfCancellationRequested();
             for (int bx = 0; bx < blocksWide; bx++)
-        {
-            stream.ReadExactly(block);
+            {
+                if ((bx & 63) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
+                stream.ReadExactly(block);
             DecodeChannel(block.AsSpan(0, 8), red, isSigned);
             if (isBc5) DecodeChannel(block.AsSpan(8, 8), green, isSigned);
             for (int y = 0; y < 4; y++)
