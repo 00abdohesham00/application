@@ -10,5 +10,7 @@
     <Compile Include="../PortingStudio/Services/Xbox360MaterialShaderGenerator.cs" />
     <Compile Include="../PortingStudio/Services/MtlMaterialConversionService.cs" />
     <Compile Include="../PortingStudio/Services/FileSystemPathSafety.cs" />
+    <Compile Include="../PortingStudio/Services/IndexedMeshBufferReader.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360MaterialAssetPipeline.cs" />
   </ItemGroup>
 </Project>

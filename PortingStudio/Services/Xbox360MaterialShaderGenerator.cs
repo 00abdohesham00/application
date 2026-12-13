@@ -75,6 +75,7 @@ public sealed class Xbox360MaterialShaderGenerator
             "HLSL source only; compile with the Xbox 360 XDK compiler and integrate with a renderer that supplies the per-frame constants.",
             "Lighting is one directional light with Blinn-Phong. It approximates the source look and does not reproduce PS4 shaders.",
             "No gamma conversion is performed; color-space handling must be validated in the target renderer.",
+            "Normal-map permutations require matching PSMB v2 geometry with a validated tangent frame for every referenced vertex.",
             "Normals are transformed by the World matrix, which assumes rotation and uniform scale only."
         ]);
     }
@@ -203,7 +204,7 @@ public sealed class Xbox360MaterialShaderGenerator
             constants.Add(new(4, "OpacityMask", mask));
 
         bool tangents = features.HasFlag(Xbox360ShaderFeatures.NormalMap);
-        if (tangents) review.Add("Normal mapping needs per-vertex tangents (TANGENT0, w = handedness), which PSMB meshes do not yet store.");
+        if (tangents) review.Add("Normal mapping requires per-vertex TANGENT0 (xyz plus handedness); use a matching PSMB v2 mesh and validate its tangent convention.");
         string pixelName = $"ps_{(int)features:x2}.hlsl";
         string vertexName = tangents ? "vs_tangent.hlsl" : "vs_basic.hlsl";
         if (!shaders.ContainsKey(pixelName)) shaders[pixelName] = BuildPixelShader(features);

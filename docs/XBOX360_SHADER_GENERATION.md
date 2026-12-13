@@ -3,14 +3,21 @@
 `Xbox360MaterialShaderGenerator` turns parsed MTL materials into Shader Model 3.0 HLSL plus
 `material-bindings.json` (samplers, constants, alpha/depth state, review items).
 
-    dotnet run --project ShaderGeneration.Tests -- generate input.mtl out-dir [asset-root]
+`Xbox360MaterialAssetPipeline` connects the MTL parser, PSMB reader and shader generator.
+The integrated workflow requires the mesh and material files from the same asset revision.
 
-Tests run with no arguments. Set `PORTINGSTUDIO_VKD3D_COMPILER` to also compile every permutation.
+## Tangent-space normal maps
+- PSMB v2 stores a normalized tangent direction and handedness for each vertex.
+- The integrated pipeline rejects a normal-mapped submesh when its matching PSMB data is v1 or lacks a complete tangent frame.
+- The generated vertex shader expects `TANGENT0`; the pixel shader builds the tangent basis from that frame.
+- Matching material names alone cannot prove that the correct texture set or UV convention was used.
+
+## Tests
+Run `dotnet run --project ShaderGeneration.Tests`. Set `PORTINGSTUDIO_VKD3D_COMPILER` to also compile generated permutations.
 
 ## Limits
 - Not compiled with the Xbox 360 XDK and not run on hardware or an emulator. vkd3d checks SM3 only.
 - No XEX or native material resource is produced.
-- Normal mapping needs tangents, which PSMB does not store yet.
 - `bump`/`map_Bump` is treated as a height map unless `TreatBumpAsNormalMap` is set.
 - One directional light, no gamma conversion, uniform scale only.
 - PBR, reflection, decal, displacement and ambient maps are reported, not converted.

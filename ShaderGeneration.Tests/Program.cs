@@ -1,6 +1,38 @@
 using System.Diagnostics;
 using PortingStudio.Services;
 
+void WritePsmbFixture(string path, ushort version)
+{
+    using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+    using var writer = new BinaryWriter(stream);
+    writer.Write("PSMB"u8.ToArray());
+    writer.Write(version);
+    writer.Write((ushort)0);
+    writer.Write(1);
+    writer.Write("Brick");
+    writer.Write(3);
+    writer.Write(3);
+    writer.Write((byte)2);
+    writer.Write((byte)0);
+    writer.Write((ushort)0);
+    (float X, float Y, float Z, float U, float V)[] vertices =
+    [
+        (0, 0, 0, 0, 0), (1, 0, 0, 1, 0), (0, 1, 0, 0, 1)
+    ];
+    foreach (var vertex in vertices)
+    {
+        writer.Write(vertex.X); writer.Write(vertex.Y); writer.Write(vertex.Z);
+        writer.Write(0f); writer.Write(0f); writer.Write(1f);
+        writer.Write(vertex.U); writer.Write(vertex.V);
+        if (version >= 2)
+        {
+            writer.Write(1f); writer.Write(0f); writer.Write(0f); writer.Write(1f);
+        }
+    }
+    writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)2);
+}
+
+
 // "generate <input.mtl> <new-output-dir> [asset-root]" runs the converter; no arguments runs the tests.
 if (args.Length >= 3 && args[0] == "generate")
 {
@@ -76,6 +108,22 @@ try
     var parsed = new MtlMaterialConversionService().Inspect(Path.Combine(root, "m.mtl"));
     var brick = One(parsed.MaterialDescriptions![0]);
     Check("Real MTL parser output flows into bindings", brick.Samplers.Count == 1 && Constant(brick, 8)[0] == 2);
+
+
+    File.WriteAllText(Path.Combine(root, "normal.dds"), "fixture");
+    File.WriteAllText(Path.Combine(root, "normal.mtl"), "newmtl Brick\\nKd 1 1 1\\nnorm normal.dds\\n");
+    string psmbV2 = Path.Combine(root, "tangent-v2.psmb");
+    WritePsmbFixture(psmbV2, 2);
+    var integrated = new Xbox360MaterialAssetPipeline().GenerateAndWrite(
+        Path.Combine(root, "normal.mtl"), psmbV2, Path.Combine(root, "integrated-package"), root);
+    Check("MTL + PSMB v2 pipeline accepts validated tangent frames",
+        integrated.PsmbVersion == 2 && integrated.NormalMappedSubmeshes == 1);
+    string psmbV1 = Path.Combine(root, "no-tangent-v1.psmb");
+    WritePsmbFixture(psmbV1, 1);
+    Check("Normal-mapped PSMB v1 is rejected before package output",
+        Throws<InvalidDataException>(() => new Xbox360MaterialAssetPipeline().GenerateAndWrite(
+            Path.Combine(root, "normal.mtl"), psmbV1, Path.Combine(root, "rejected-package"), root)) &&
+        !Directory.Exists(Path.Combine(root, "rejected-package")));
 
     string? compiler = Environment.GetEnvironmentVariable("PORTINGSTUDIO_VKD3D_COMPILER");
     if (string.IsNullOrWhiteSpace(compiler))
