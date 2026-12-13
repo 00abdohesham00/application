@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text;
 
 namespace PortingStudio.Services;
 
@@ -64,6 +65,64 @@ public sealed class Xbox360MaterialAssetPipeline
                 "No PSMB submesh material names match the supplied MTL library. No shader package was written; check that the OBJ, MTL and PSMB exports come from the same asset revision.");
 
         cancellationToken.ThrowIfCancellationRequested();
+        string assetRoot = Path.GetFullPath(assetRootDirectory ??
+            Path.GetDirectoryName(Path.GetFullPath(mtlPath))!);
+        FileSystemPathSafety.RejectReparsePoints(assetRoot, "Material asset root");
+        var bundledTextures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        long bundledTextureBytes = 0;
+        int nextTextureId = 0;
+        var bundledMaterials = new List<Xbox360MaterialBinding>(package.Materials.Count);
+        foreach (Xbox360MaterialBinding materialBinding in package.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ConvertedMaterialDescription sourceMaterial = descriptions[materialBinding.SourceIndex];
+            var samplers = new List<Xbox360SamplerBinding>(materialBinding.Samplers.Count);
+            foreach (Xbox360SamplerBinding sampler in materialBinding.Samplers)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                MaterialTextureReference? texture = sourceMaterial.Textures.FirstOrDefault(candidate =>
+                    candidate.Property.Equals(sampler.Property, StringComparison.OrdinalIgnoreCase) &&
+                    candidate.RelativePath.Equals(sampler.RelativePath, StringComparison.Ordinal));
+                if (texture is null || !texture.Exists || string.IsNullOrWhiteSpace(texture.ResolvedPath))
+                    throw new InvalidDataException(
+                        $"Material '{materialBinding.MaterialName}' sampler '{sampler.Property}' has no safely resolved source texture.");
+
+                string sourceTexture = Path.GetFullPath(texture.ResolvedPath);
+                string rootPrefix = assetRoot.EndsWith(Path.DirectorySeparatorChar)
+                    ? assetRoot : assetRoot + Path.DirectorySeparatorChar;
+                if (!sourceTexture.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) &&
+                    !sourceTexture.Equals(assetRoot, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Texture '{texture.RelativePath}' resolves outside the selected asset root.");
+                FileSystemPathSafety.RejectReparsePoints(sourceTexture, "Source texture");
+
+                if (!bundledTextures.TryGetValue(sourceTexture, out string? packagePath))
+                {
+                    var info = new FileInfo(sourceTexture);
+                    if (info.Length < 0 || info.Length > 512L * 1024 * 1024 ||
+                        bundledTextureBytes > 512L * 1024 * 1024 - info.Length)
+                        throw new InvalidDataException("Bundled source textures exceed the 512 MiB package limit.");
+
+                    string extension = Path.GetExtension(sourceTexture).ToLowerInvariant();
+                    if (extension.Length > 16 || extension.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch != '.'))
+                        extension = ".bin";
+                    string fileName = $"texture_{nextTextureId++:D4}{extension}";
+                    packagePath = $"textures/{fileName}";
+                    bundledTextures.Add(sourceTexture, packagePath);
+                    bundledTextureBytes = checked(bundledTextureBytes + info.Length);
+                }
+                samplers.Add(sampler with { RelativePath = packagePath });
+            }
+            bundledMaterials.Add(materialBinding with { Samplers = samplers });
+        }
+        package = package with
+        {
+            Materials = bundledMaterials,
+            Limitations = package.Limitations.Concat(new[]
+            {
+                "Referenced source textures are bundled unchanged under textures/; this is not Xenos tiling, endian conversion, mip packing or native GPU texture output."
+            }).ToArray()
+        };
+
         string fullOutput = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
         string parentDirectory = Path.GetDirectoryName(fullOutput)
             ?? throw new InvalidDataException("Shader package output has no parent directory.");
@@ -81,6 +140,31 @@ public sealed class Xbox360MaterialAssetPipeline
         try
         {
             Xbox360MaterialShaderGenerator.WritePackage(package, stagingDirectory, cancellationToken);
+            string stagedTextureDirectory = Path.Combine(stagingDirectory, "textures");
+            if (bundledTextures.Count > 0) Directory.CreateDirectory(stagedTextureDirectory);
+            long copiedTextureBytes = 0;
+            foreach (var (sourceTexture, packagePath) in bundledTextures)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string destination = Path.Combine(stagingDirectory, packagePath.Replace('/', Path.DirectorySeparatorChar));
+                using var input = new FileStream(sourceTexture, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
+                using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.SequentialScan);
+                byte[] buffer = new byte[128 * 1024];
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    copiedTextureBytes = checked(copiedTextureBytes + read);
+                    if (copiedTextureBytes > 512L * 1024 * 1024)
+                        throw new InvalidDataException("Bundled source textures exceed the 512 MiB package limit.");
+                    output.Write(buffer, 0, read);
+                }
+                if (input.Length != output.Length)
+                    throw new IOException($"Source texture '{Path.GetFileName(sourceTexture)}' changed while it was being bundled.");
+            }
+            if (copiedTextureBytes != bundledTextureBytes)
+                throw new IOException("Bundled texture byte count changed during package generation.");
+
             var manifest = new
             {
                 Schema = "PortingStudio.Xbox360MaterialAssetPipeline.v1",
@@ -91,6 +175,8 @@ public sealed class Xbox360MaterialAssetPipeline
                 Submeshes = submeshBindings,
                 MatchedSubmeshes = matched,
                 NormalMappedSubmeshes = normalMapped,
+                BundledTextures = bundledTextures.Count,
+                BundledTextureBytes = bundledTextureBytes,
                 Materials = package.Materials,
                 Warnings = warnings,
                 Limitations = package.Limitations
@@ -113,7 +199,7 @@ public sealed class Xbox360MaterialAssetPipeline
 
         return new(fullOutput, manifestPath, mesh.Version, mesh.Submeshes.Count,
             matched, normalMapped, package.Shaders.Count, package.Materials.Count,
-            warnings, package.Limitations);
+            warnings, package.Limitations, bundledTextures.Count, bundledTextureBytes);
     }
 }
 
@@ -126,4 +212,4 @@ public sealed record Xbox360MaterialAssetPipelineResult(
     string OutputDirectory, string ManifestPath, ushort PsmbVersion, int Submeshes,
     int MatchedSubmeshes, int NormalMappedSubmeshes,
     int ShaderFiles, int Materials, IReadOnlyList<string> Warnings,
-    IReadOnlyList<string> Limitations);
+    IReadOnlyList<string> Limitations, int BundledTextures = 0, long BundledTextureBytes = 0);
