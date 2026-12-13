@@ -189,7 +189,7 @@ public sealed class IndexedMeshBufferExporter
         {
             IndexedMeshExportResult candidateExport = Export(source, candidate, transform, options, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(candidate);
+            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(candidate, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var issues = new List<string>();
 
