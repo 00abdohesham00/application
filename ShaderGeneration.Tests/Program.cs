@@ -123,7 +123,7 @@ try
         File.ReadAllText(integrated.ManifestPath).Contains("Brick"));
     Check("Pipeline surfaces per-material shader review items",
         integrated.Warnings.Any(w => w.Contains("Material 'Brick'", StringComparison.Ordinal) &&
-            w.Contains("missing", StringComparison.OrdinalIgnoreCase)));
+            w.Contains("TANGENT0", StringComparison.Ordinal)));
     string psmbV1 = Path.Combine(root, "no-tangent-v1.psmb");
     WritePsmbFixture(psmbV1, 1);
     Check("Normal-mapped PSMB v1 is rejected before package output",
