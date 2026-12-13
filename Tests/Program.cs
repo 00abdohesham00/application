@@ -531,6 +531,16 @@ try
     catch (ArgumentOutOfRangeException) { invalidVolumeMipDimensionsRejected = true; }
     Check("Xenos 3D explicit mip-chain conversion rejects invalid volume dimensions",
         invalidVolumeMipDimensionsRejected);
+    bool invalidVolumeMipPitchRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(volumeMipPayload,
+            new[] { explicitVolumeMips[0] with { PitchInBlocks = 31 } });
+    }
+    catch (ArgumentOutOfRangeException) { invalidVolumeMipPitchRejected = true; }
+    Check("Xenos 3D explicit mip-chain conversion rejects non-aligned storage pitch",
+        invalidVolumeMipPitchRejected);
+
 
 
     bool truncatedVolumeRejected = false;

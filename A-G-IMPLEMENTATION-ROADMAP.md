@@ -596,3 +596,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - **B:** hardened the explicit 2D mip-chain API to validate dimensions, 32-block-aligned pitch, supported bytes-per-block values and known endian modes before output sizing or untile work. This brings its early descriptor checks into line with the 3D chain path and prevents malformed metadata from reaching expensive conversion.
 - Added four regression cases for invalid dimensions, pitch, block size and endian mode. Prior verified checkpoint `de4bb6b` passed the Windows WPF Release build and **519 regression checks**; this hardening increment is pending CI.
+
+
+## Xenos 3D mip descriptor validation hardening — 13 December 2026
+
+- **B:** validate each 3D mip pitch before any mip is converted: pitch must cover its width, remain within the 2048-block bound, and align to 32 blocks. This avoids partially converting earlier levels before a later malformed pitch is rejected.
+- Added a regression case for a 3D mip pitch that is not 32-block aligned. The prior 2D descriptor hardening checkpoint `3f5e171` passed the Windows WPF Release build and **523 regression checks**; this 3D validation increment is pending CI.

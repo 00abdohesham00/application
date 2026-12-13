@@ -183,6 +183,10 @@ public static partial class Xbox360TextureSurfaceConverter3D
                 level.DepthInBlocks <= 0 || level.DepthInBlocks > 1024)
                 throw new ArgumentOutOfRangeException(nameof(mipLevels),
                     $"3D mip level {i} has dimensions outside the supported 2048x2048x1024 block bounds.");
+            if (level.PitchInBlocks < level.WidthInBlocks ||
+                level.PitchInBlocks > 2048 || level.PitchInBlocks % 32 != 0)
+                throw new ArgumentOutOfRangeException(nameof(mipLevels),
+                    $"3D mip level {i} pitch must cover its width and be aligned to 32 blocks.");
             if (level.BytesPerBlock is not (1 or 2 or 4 or 8 or 16))
                 throw new ArgumentOutOfRangeException(nameof(mipLevels),
                     $"3D mip level {i} has an unsupported bytes-per-block value.");

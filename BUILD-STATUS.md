@@ -1,6 +1,15 @@
 # Latest branch checkpoint — 13 December 2026
 
 - Branch: `part-a-development`; `main` remains untouched.
+- Verified checkpoint `3f5e1711b40a6153be5d39e05bc0076e8d9b9c97`: Windows .NET 10 WPF Release build succeeded and regression suite reported **523 passed, 0 failed** in [CI run 49161549572](https://github.com/00abdohesham00/application/actions/runs/49161549572).
+- Current increment adds early 3D Xenos mip pitch validation (width coverage, maximum pitch and 32-block alignment) plus a malformed-pitch regression case. CI is pending.
+- Explicit 2D/3D mip chains remain descriptor-driven; packed mip tails, inferred PS4 resource layouts, and native Xbox GPU resource generation are not implemented.
+
+---
+
+# Latest branch checkpoint — 13 December 2026
+
+- Branch: `part-a-development`; `main` remains untouched.
 - Verified checkpoint `de4bb6b8541113635911b4c0f52bfbac117d0fea`: Windows .NET 10 WPF Release build succeeded and regression suite reported **519 passed, 0 failed** in [CI run 49161357213](https://github.com/00abdohesham00/application/actions/runs/49161357213).
 - Current increment hardens 2D Xenos mip descriptors: dimensions, 32-block pitch alignment, supported block sizes and endian mode are validated before output sizing and conversion. Four malformed-descriptor regression cases were added. CI for this increment is pending.
 - Existing 3D chain remains explicitly descriptor-driven; packed mip tails and automatic PS4 layout discovery are not implemented.
