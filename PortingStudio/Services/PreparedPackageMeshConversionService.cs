@@ -163,7 +163,7 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                     }
                 }
 
-                IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(filePath);
+                IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(filePath, cancellationToken);
                 long actualIndices = document.Submeshes.Sum(mesh => (long)mesh.Indices.Count);
                 if (document.Submeshes.Count != entry.Submeshes ||
                     document.VertexCount != entry.Vertices ||
