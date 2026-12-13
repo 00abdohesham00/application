@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text;
+using System.Security.Cryptography;
 
 namespace PortingStudio.Services;
 
@@ -69,6 +70,7 @@ public sealed class Xbox360MaterialAssetPipeline
             Path.GetDirectoryName(Path.GetFullPath(mtlPath))!);
         FileSystemPathSafety.RejectReparsePoints(assetRoot, "Material asset root");
         var bundledTextures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var bundledTextureLengths = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
         long bundledTextureBytes = 0;
         int nextTextureId = 0;
         var bundledMaterials = new List<Xbox360MaterialBinding>(package.Materials.Count);
@@ -108,6 +110,7 @@ public sealed class Xbox360MaterialAssetPipeline
                     string fileName = $"texture_{nextTextureId++:D4}{extension}";
                     packagePath = $"textures/{fileName}";
                     bundledTextures.Add(sourceTexture, packagePath);
+                    bundledTextureLengths.Add(sourceTexture, info.Length);
                     bundledTextureBytes = checked(bundledTextureBytes + info.Length);
                 }
                 samplers.Add(sampler with { RelativePath = packagePath });
@@ -143,12 +146,14 @@ public sealed class Xbox360MaterialAssetPipeline
             string stagedTextureDirectory = Path.Combine(stagingDirectory, "textures");
             if (bundledTextures.Count > 0) Directory.CreateDirectory(stagedTextureDirectory);
             long copiedTextureBytes = 0;
+            var textureFileRecords = new List<Xbox360BundledTextureRecord>(bundledTextures.Count);
             foreach (var (sourceTexture, packagePath) in bundledTextures)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string destination = Path.Combine(stagingDirectory, packagePath.Replace('/', Path.DirectorySeparatorChar));
                 using var input = new FileStream(sourceTexture, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
                 using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, FileOptions.SequentialScan);
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 byte[] buffer = new byte[128 * 1024];
                 int read;
                 while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
@@ -158,9 +163,14 @@ public sealed class Xbox360MaterialAssetPipeline
                     if (copiedTextureBytes > 512L * 1024 * 1024)
                         throw new InvalidDataException("Bundled source textures exceed the 512 MiB package limit.");
                     output.Write(buffer, 0, read);
+                    hash.AppendData(buffer, 0, read);
                 }
-                if (input.Length != output.Length)
+                long expectedLength = bundledTextureLengths[sourceTexture];
+                if (input.Length != expectedLength || output.Length != expectedLength)
                     throw new IOException($"Source texture '{Path.GetFileName(sourceTexture)}' changed while it was being bundled.");
+                textureFileRecords.Add(new Xbox360BundledTextureRecord(
+                    packagePath, Path.GetFileName(sourceTexture), output.Length,
+                    Convert.ToHexString(hash.GetHashAndReset())));
             }
             if (copiedTextureBytes != bundledTextureBytes)
                 throw new IOException("Bundled texture byte count changed during package generation.");
@@ -177,6 +187,7 @@ public sealed class Xbox360MaterialAssetPipeline
                 NormalMappedSubmeshes = normalMapped,
                 BundledTextures = bundledTextures.Count,
                 BundledTextureBytes = bundledTextureBytes,
+                TextureFiles = textureFileRecords,
                 Materials = package.Materials,
                 Warnings = warnings,
                 Limitations = package.Limitations
@@ -213,3 +224,7 @@ public sealed record Xbox360MaterialAssetPipelineResult(
     int MatchedSubmeshes, int NormalMappedSubmeshes,
     int ShaderFiles, int Materials, IReadOnlyList<string> Warnings,
     IReadOnlyList<string> Limitations, int BundledTextures = 0, long BundledTextureBytes = 0);
+
+
+public sealed record Xbox360BundledTextureRecord(
+    string PackagePath, string SourceFileName, long Bytes, string Sha256);
