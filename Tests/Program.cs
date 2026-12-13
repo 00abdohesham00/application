@@ -1765,6 +1765,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             !File.Exists(canceledVerifiedMeshPath + ".verify.tmp"));
     }
 
+    using (var canceledMeshRead = new CancellationTokenSource())
+    {
+        canceledMeshRead.Cancel();
+        bool readCancellationObserved = false;
+        try
+        {
+            new IndexedMeshBufferReader().Read(indexedMeshPath, canceledMeshRead.Token);
+        }
+        catch (OperationCanceledException) { readCancellationObserved = true; }
+        Check("Indexed mesh reader honors cancellation before parsing",
+            readCancellationObserved);
+    }
+
     string verifiedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-verified.psmb");
     IndexedMeshVerifiedExportResult verifiedMeshExport =
         new IndexedMeshBufferExporter().ExportWithReadBackValidation(obj, verifiedMeshPath);
