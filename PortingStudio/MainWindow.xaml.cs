@@ -1986,6 +1986,17 @@ public partial class MainWindow : Window
                 meshRepairOptions: repairOptions,
                 progress: packageProgress);
 
+            IReadOnlyList<MeshRepairResult> repairResults =
+                package.Repairs ?? Array.Empty<MeshRepairResult>();
+            PreparedPackageMeshRepairReportResult? meshRepairReport = null;
+            if (repairResults.Count > 0 && repairOptions is not null)
+            {
+                StatusText.Text = "Writing portable mesh-repair audit report...";
+                meshRepairReport = await Task.Run(() =>
+                    new PreparedPackageMeshRepairReportService().CreateAndWrite(
+                        folderPicker.FolderName, repairResults, repairOptions));
+            }
+
             StatusText.Text = "Converting prepared OBJ models to validated intermediate mesh buffers...";
             PreparedPackageMeshConversionResult meshConversion =
                 await new PreparedPackageMeshConversionService().ConvertAsync(folderPicker.FolderName);
@@ -2080,6 +2091,9 @@ public partial class MainWindow : Window
                 CompatibilityReportExporter.ExportHtml(structuralValidation, validationHtmlPath);
                 var detailedWarnings = new List<string>();
                 detailedWarnings.AddRange(package.Warnings.Select(warning => "PACKAGE: " + warning));
+                detailedWarnings.AddRange(repairResults.SelectMany(repair =>
+                    repair.Warnings.Select(warning =>
+                        "MESH REPAIR " + Path.GetRelativePath(folderPicker.FolderName, repair.OutputPath) + ": " + warning)));
                 detailedWarnings.AddRange(dependencyGraph.Warnings.Select(warning => "DEPENDENCY GRAPH: " + warning));
                 detailedWarnings.AddRange(materialWarnings.Select(warning => "MATERIAL: " + warning));
                 detailedWarnings.AddRange(shaderAnalysis.BlockingUnknowns.Select(warning => "SHADER ANALYSIS: " + warning));
@@ -2118,8 +2132,8 @@ public partial class MainWindow : Window
                 $"Prepared asset package created. Models: {package.ModelsPrepared}; files: {package.FilesWritten}; " +
                 $"triangles: {package.TrianglesWritten:N0}; invalid faces: {package.InvalidFaces}; " +
                 $"preparation warnings: {package.Warnings.Count}; shared dependencies deduplicated: {package.SharedDependenciesDeduplicated}. " +
-                (package.Repairs is { Count: > 0 }
-                    ? $"Conservative mesh repairs: {package.Repairs.Count} models; {package.Repairs.Sum(item => item.DuplicateVerticesMerged):N0} duplicate vertices merged; {package.Repairs.Sum(item => item.UnusedVerticesRemoved):N0} unused vertices removed; {package.Repairs.Sum(item => item.DegenerateTrianglesRemoved):N0} degenerate triangles removed; {package.Repairs.Sum(item => item.FacesReoriented):N0} faces reoriented. "
+                (repairResults.Count > 0
+                    ? $"Conservative mesh repairs: {repairResults.Count} models; {repairResults.Sum(item => item.DuplicateVerticesMerged):N0} duplicate vertices merged; {repairResults.Sum(item => item.UnusedVerticesRemoved):N0} unused vertices removed; {repairResults.Sum(item => item.DegenerateTrianglesRemoved):N0} degenerate triangles removed; {repairResults.Sum(item => item.FacesReoriented):N0} faces reoriented; audit report: {(meshRepairReport is null ? "not written" : Path.GetRelativePath(folderPicker.FolderName, meshRepairReport.OutputPath))}. "
                     : "Mesh repair: not requested. ") +
                 $"Validated intermediate meshes: {meshConversion.ModelsConverted}/{meshConversion.ModelsDiscovered}; " +
                 $"{meshConversion.TotalSubmeshes:N0} submeshes, {meshConversion.TotalVertices:N0} vertices, {meshConversion.TotalTriangles:N0} triangles. " +
