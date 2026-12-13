@@ -160,7 +160,7 @@ public sealed class TextureConversionService
 
                 string sourceExtension = Path.GetExtension(fullSource).ToLowerInvariant();
                 if (sourceExtension is not (".ppm" or ".dds" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff"))
-                    throw new NotSupportedException("Supported source textures are PPM, supported linear RGBA/BGRA and BC1/BC2/BC3/BC4/BC5 DDS, PNG, BMP, JPEG and TIFF.");
+                    throw new NotSupportedException("Supported source textures are PPM, selected linear DXGI R8/RG8/R16/RGB565/RGB5551/R10G10B10A2/RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 DDS, PNG, BMP, JPEG and TIFF.");
 
                 BitmapSource bitmap = await Task.Run(
                     () => LoadSourceBitmap(fullSource, sourceExtension, cancellationToken),
