@@ -148,6 +148,13 @@ try
         Check($"DDS inspector distinguishes DXGI {compressedFormat.Name}",
             inspection.PixelFormat.Contains(compressedFormat.Name, StringComparison.OrdinalIgnoreCase) &&
             inspection.IsBlockCompressed);
+        if (compressedFormat.Name.EndsWith("_TYPELESS", StringComparison.Ordinal))
+            Check($"DDS inspector warns that {compressedFormat.Name} needs a concrete view format",
+                inspection.Warnings.Any(w => w.Contains("typeless", StringComparison.OrdinalIgnoreCase)));
+        if (compressedFormat.Name.StartsWith("BC6H", StringComparison.Ordinal) ||
+            compressedFormat.Name.StartsWith("BC7", StringComparison.Ordinal))
+            Check($"DDS inspector discloses missing {compressedFormat.Name} preview decoding",
+                inspection.Warnings.Any(w => w.Contains("pixel decoding is not currently supported", StringComparison.OrdinalIgnoreCase)));
     }
 
     using (var preCancelledTtGameAnalysis = new CancellationTokenSource())
