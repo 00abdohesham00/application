@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows;
 using System.Windows.Media.Media3D;
 
@@ -62,8 +63,9 @@ public sealed class ObjMeshLoader
         public List<int> SourcePositionIndices { get; } = new();
     }
 
-    public ObjMeshData Load(string filePath)
+    public ObjMeshData Load(string filePath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(filePath))
         {
             throw new ArgumentException(
@@ -118,6 +120,7 @@ public sealed class ObjMeshLoader
 
         foreach (string rawLine in File.ReadLines(fullObjPath))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
             if (lineNumber > MaxLines)
             {
@@ -512,7 +515,8 @@ public sealed class ObjMeshLoader
             _materialLoader.Load(
                 materialLibraries.Distinct(
                     StringComparer.OrdinalIgnoreCase),
-                objDirectory);
+                objDirectory,
+                cancellationToken);
 
         foreach (string libraryPath in materialLibraries.Distinct(
                      StringComparer.OrdinalIgnoreCase))
