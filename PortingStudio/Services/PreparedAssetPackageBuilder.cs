@@ -53,10 +53,28 @@ public sealed class PreparedAssetPackageBuilder
         FileSystemPathSafety.RejectReparsePoints(root, "Project root");
         if (PathsOverlap(root, output)) throw new InvalidOperationException("Prepared output must be completely separate from the source project.");
 
-        string[] models = selectedObjPaths.Select(Path.GetFullPath)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(MaxModels + 1)
-            .ToArray();
+        // Materialize the selected models with cancellation checks. Stop as soon
+        // as the configured limit is exceeded instead of enumerating an unbounded
+        // caller-provided sequence through LINQ.
+        var selectedModels = new List<string>(Math.Min(MaxModels + 1, 16));
+        var selectedModelPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (IEnumerator<string> modelEnumerator = selectedObjPaths.GetEnumerator())
+        {
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!modelEnumerator.MoveNext())
+                    break;
+                string modelPath = Path.GetFullPath(modelEnumerator.Current);
+                if (!selectedModelPaths.Add(modelPath))
+                    continue;
+                selectedModels.Add(modelPath);
+                if (selectedModels.Count > MaxModels)
+                    break;
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        string[] models = selectedModels.ToArray();
         if (models.Length > MaxModels)
             throw new InvalidDataException($"A prepared package may contain at most {MaxModels} selected OBJ models.");
         if (models.Length == 0) throw new ArgumentException("Select at least one OBJ model.", nameof(selectedObjPaths));
