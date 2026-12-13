@@ -39,8 +39,10 @@ public sealed class Xbox360AssetBudgetEstimator
         int vertexCount,
         int triangleCount,
         IEnumerable<Xbox360TextureBudgetInput> textures,
-        int? largestModelTriangleCount = null)
+        int? largestModelTriangleCount = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(textures);
         if (string.IsNullOrWhiteSpace(profile.Name) ||
@@ -63,6 +65,7 @@ public sealed class Xbox360AssetBudgetEstimator
 
         foreach (Xbox360TextureBudgetInput texture in textures)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (textureBreakdown.Count >= MaximumTextures)
                 throw new InvalidDataException($"Texture budget input exceeds the {MaximumTextures:N0}-texture planning limit.");
             if (string.IsNullOrWhiteSpace(texture.Name))
@@ -91,6 +94,7 @@ public sealed class Xbox360AssetBudgetEstimator
             var mipBytes = new List<long>(texture.MipCount);
             for (int mip = 0; mip < texture.MipCount; mip++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 long mipSize = checked(checked((long)width * height) * 4);
                 bytes = checked(bytes + mipSize);
                 mipBytes.Add(mipSize);
@@ -114,6 +118,7 @@ public sealed class Xbox360AssetBudgetEstimator
             int recommendedMipHeight = recommendedHeight;
             for (int mip = 0; mip < recommendedMipCount; mip++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 recommendedBytes = checked(recommendedBytes +
                     checked(checked((long)recommendedMipWidth * recommendedMipHeight) * 4));
                 recommendedMipWidth = Math.Max(1, recommendedMipWidth / 2);
@@ -131,6 +136,7 @@ public sealed class Xbox360AssetBudgetEstimator
         if (textureBytes > profile.RecommendedTextureMemoryBudgetBytes)
             warnings.Add($"Estimated uncompressed RGBA texture memory ({textureBytes:N0} bytes) exceeds the profile planning budget ({profile.RecommendedTextureMemoryBudgetBytes:N0} bytes).");
 
+        cancellationToken.ThrowIfCancellationRequested();
         long recommendedTextureBytes = textureBreakdown.Aggregate(
             0L, (sum, item) => checked(sum + item.EstimatedRgbaBytesAtRecommendedSize));
         long potentialTextureSavings = checked(textureBytes - recommendedTextureBytes);
