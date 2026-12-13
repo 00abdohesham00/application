@@ -354,6 +354,24 @@ try
     }
     else Console.WriteLine("INFO  Supplied demo folder not passed; synthetic regression fixture will still run.");
 
+    using (var preCancelledPreparation = new CancellationTokenSource())
+    {
+        preCancelledPreparation.Cancel();
+        bool preparationCancellationObserved = false;
+        try
+        {
+            await new ObjPreparationService().PrepareAsync(
+                Path.Combine(temp, "not-opened.obj"),
+                temp,
+                Path.Combine(temp, "CancelledPreparation"),
+                preCancelledPreparation.Token);
+        }
+        catch (OperationCanceledException) { preparationCancellationObserved = true; }
+        Check("OBJ preparation observes cancellation before touching source and output paths",
+            preparationCancellationObserved &&
+            !Directory.Exists(Path.Combine(temp, "CancelledPreparation")));
+    }
+
     string project = Path.Combine(temp, "DemoGame"); Directory.CreateDirectory(project);
     Directory.CreateDirectory(Path.Combine(project, "Models")); Directory.CreateDirectory(Path.Combine(project, "Textures"));
     string ppm = Path.Combine(project, "Textures", "tiny.ppm");
