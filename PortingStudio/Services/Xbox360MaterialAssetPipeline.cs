@@ -52,6 +52,12 @@ public sealed class Xbox360MaterialAssetPipeline
                 submesh.Indices.Count / 3));
         }
 
+        if (mesh.Submeshes.Count == 0)
+            throw new InvalidDataException("The PSMB file contains no submeshes to bind.");
+        if (matched == 0)
+            throw new InvalidDataException(
+                "No PSMB submesh material names match the supplied MTL library. No shader package was written; check that the OBJ, MTL and PSMB exports come from the same asset revision.");
+
         cancellationToken.ThrowIfCancellationRequested();
         string fullOutput = Path.GetFullPath(outputDirectory);
         Xbox360MaterialShaderGenerator.WritePackage(package, fullOutput, cancellationToken);
