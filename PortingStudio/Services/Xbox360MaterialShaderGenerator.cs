@@ -1,0 +1,392 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace PortingStudio.Services;
+
+[Flags]
+public enum Xbox360ShaderFeatures
+{
+    None = 0, Unlit = 1, DiffuseMap = 2, NormalMap = 4, Specular = 8,
+    SpecularMap = 16, EmissiveMap = 32, OpacityMap = 64, AlphaTest = 128
+}
+
+public enum Xbox360AlphaMode { Opaque, AlphaTest, AlphaBlend }
+
+public sealed record Xbox360ShaderGenerationOptions(
+    bool TreatBumpAsNormalMap = false,
+    bool BlendOpacityMaps = false,
+    bool TextureVWasFlipped = false,
+    bool FlipNormalGreen = false,
+    double AlphaTestCutoff = 0.5);
+
+public sealed record Xbox360SamplerBinding(int Register, string Property, string RelativePath, string AddressMode, string ContentKind);
+
+public sealed record Xbox360ShaderConstant(int Register, string Name, float[] Value);
+
+public sealed record Xbox360MaterialBinding(
+    int SourceIndex, string MaterialName, string PixelShader, string VertexShader,
+    Xbox360AlphaMode AlphaMode, bool DepthWrite, bool RequiresTangents,
+    IReadOnlyList<Xbox360SamplerBinding> Samplers,
+    IReadOnlyList<Xbox360ShaderConstant> PixelConstants,
+    IReadOnlyList<string> ReviewItems);
+
+public sealed record Xbox360ShaderPackage(
+    IReadOnlyDictionary<string, string> Shaders,
+    IReadOnlyList<Xbox360MaterialBinding> Materials,
+    IReadOnlyList<string> Limitations);
+
+/// <summary>
+/// Generates Shader Model 3.0 HLSL source (the language level the Xbox 360 XDK compiler accepts)
+/// plus per-material constant and sampler bindings. It emits source only: no XEX, no XDK resources.
+/// Material names and paths never enter HLSL, so untrusted MTL text cannot become shader code.
+/// </summary>
+public sealed class Xbox360MaterialShaderGenerator
+{
+    private const int MaximumMaterials = 100_000;
+    private const int MaximumTextures = 256;
+
+    public Xbox360ShaderPackage Generate(
+        IReadOnlyList<ConvertedMaterialDescription> materials,
+        Xbox360ShaderGenerationOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(materials);
+        options ??= new();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (materials.Count > MaximumMaterials)
+            throw new InvalidDataException($"Shader generation exceeds the {MaximumMaterials:N0}-material limit.");
+        if (!(options.AlphaTestCutoff >= 0 && options.AlphaTestCutoff <= 1))
+            throw new ArgumentOutOfRangeException(nameof(options), "The alpha-test cutoff must be between 0 and 1.");
+
+        var shaders = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var bindings = new List<Xbox360MaterialBinding>(materials.Count);
+        for (int i = 0; i < materials.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ConvertedMaterialDescription material = materials[i]
+                ?? throw new InvalidDataException("Shader generation received a null material.");
+            bindings.Add(Bind(i, material, options, shaders));
+        }
+
+        return new Xbox360ShaderPackage(shaders, bindings,
+        [
+            "HLSL source only; compile with the Xbox 360 XDK compiler and integrate with a renderer that supplies the per-frame constants.",
+            "Lighting is one directional light with Blinn-Phong. It approximates the source look and does not reproduce PS4 shaders.",
+            "No gamma conversion is performed; color-space handling must be validated in the target renderer.",
+            "Normals are transformed by the World matrix, which assumes rotation and uniform scale only."
+        ]);
+    }
+
+    private static Xbox360MaterialBinding Bind(
+        int index, ConvertedMaterialDescription material, Xbox360ShaderGenerationOptions options,
+        IDictionary<string, string> shaders)
+    {
+        if (string.IsNullOrWhiteSpace(material.Name) || material.Name.Length > 1024)
+            throw new InvalidDataException("A material has a missing or oversized name.");
+        if (material.Textures is null || material.UnsupportedProperties is null || material.Textures.Count > MaximumTextures)
+            throw new InvalidDataException($"Material '{material.Name}' has missing or oversized feature collections.");
+
+        var review = new List<string>();
+        var maps = new Dictionary<string, MaterialTextureReference>(StringComparer.Ordinal);
+        foreach (MaterialTextureReference texture in material.Textures)
+        {
+            if (texture is null || string.IsNullOrWhiteSpace(texture.Property) ||
+                string.IsNullOrWhiteSpace(texture.RelativePath) || texture.RelativePath.Length > 4096)
+                throw new InvalidDataException($"Material '{material.Name}' has an invalid texture reference.");
+            string property = texture.Property.ToLowerInvariant();
+            string? role = property switch
+            {
+                "map_kd" => "diffuse",
+                "map_ks" => "specular",
+                "map_ke" => "emissive",
+                "map_d" => "opacity",
+                "norm" => "normal",
+                "bump" or "map_bump" when options.TreatBumpAsNormalMap => "normal",
+                _ => null
+            };
+            if (role is null)
+            {
+                review.Add(property is "bump" or "map_bump"
+                    ? $"{texture.Property} is a height map by MTL convention and was not sampled; convert it or enable TreatBumpAsNormalMap."
+                    : $"{texture.Property} is not used by the generated shader.");
+                continue;
+            }
+            if (!texture.Exists)
+            {
+                review.Add($"{texture.Property} texture is missing or unresolved; constants are used instead.");
+                continue;
+            }
+            // "norm" is unambiguous and wins over a bump map reinterpreted as a normal map.
+            if (role == "normal" && property != "norm" && maps.TryGetValue(role, out var existing) &&
+                existing.Property.Equals("norm", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (maps.ContainsKey(role))
+                review.Add($"Multiple {role} maps were declared; only one is sampled.");
+            maps[role] = texture;
+        }
+
+        bool unlit = material.IlluminationModel == 0;
+        float[] diffuse = Color(material.Diffuse, maps.ContainsKey("diffuse") ? 1f : null, 1f, "Kd", review);
+        float[] specular = Color(material.Specular, maps.ContainsKey("specular") ? 1f : null, 0f, "Ks", review);
+        float[] emissive = Color(material.Emissive, maps.ContainsKey("emissive") ? 1f : null, 0f, "Ke", review);
+        float opacity = (float)Math.Clamp(Finite(material.Opacity, "d"), 0, 1);
+        float power = (float)Math.Clamp(Finite(material.Shininess, "Ns"), 1, 1000);
+
+        var features = Xbox360ShaderFeatures.None;
+        if (unlit) features |= Xbox360ShaderFeatures.Unlit;
+        if (maps.ContainsKey("diffuse")) features |= Xbox360ShaderFeatures.DiffuseMap;
+        if (maps.ContainsKey("emissive")) features |= Xbox360ShaderFeatures.EmissiveMap;
+        if (!unlit && maps.ContainsKey("normal")) features |= Xbox360ShaderFeatures.NormalMap;
+        if (!unlit && material.IlluminationModel != 1 && specular.Any(v => v > 0))
+        {
+            features |= Xbox360ShaderFeatures.Specular;
+            if (maps.ContainsKey("specular")) features |= Xbox360ShaderFeatures.SpecularMap;
+        }
+
+        var alpha = Xbox360AlphaMode.Opaque;
+        if (maps.ContainsKey("opacity"))
+        {
+            features |= Xbox360ShaderFeatures.OpacityMap;
+            // Testing a uniformly faded material against the cutoff could discard all of it.
+            alpha = options.BlendOpacityMaps || opacity < 0.999f ? Xbox360AlphaMode.AlphaBlend : Xbox360AlphaMode.AlphaTest;
+            review.Add($"map_d was mapped to {alpha}; confirm against the source renderer.");
+        }
+        else if (opacity < 0.999f) alpha = Xbox360AlphaMode.AlphaBlend;
+        if (alpha == Xbox360AlphaMode.AlphaTest) features |= Xbox360ShaderFeatures.AlphaTest;
+
+        // Features that were dropped above must not bind a sampler.
+        if (unlit && maps.Remove("normal")) review.Add("The normal map is ignored because the material is unlit.");
+        if (!features.HasFlag(Xbox360ShaderFeatures.SpecularMap) && maps.Remove("specular"))
+            review.Add("map_Ks is ignored because this material has no specular term.");
+
+        if (material.Roughness.HasValue || material.Metallic.HasValue)
+            review.Add("PBR roughness/metallic values are not converted.");
+        if (material.HaloDissolveFactor.HasValue) review.Add("Halo dissolve is not converted.");
+        foreach (string unsupported in material.UnsupportedProperties)
+            review.Add($"Unsupported source property: {unsupported}.");
+
+        var samplers = new List<Xbox360SamplerBinding>();
+        var constants = new List<Xbox360ShaderConstant>
+        {
+            new(0, "BaseColor", [diffuse[0], diffuse[1], diffuse[2], opacity]),
+            new(1, "SpecularColorPower", [specular[0], specular[1], specular[2], power]),
+            new(2, "EmissiveCutoff", [emissive[0], emissive[1], emissive[2], (float)options.AlphaTestCutoff])
+        };
+        float bumpScale = 1f;
+        var mask = new float[] { 1, 0, 0, 0 };
+        foreach (var (role, register) in new[] { ("diffuse", 0), ("normal", 1), ("specular", 2), ("emissive", 3), ("opacity", 4) })
+        {
+            if (!maps.TryGetValue(role, out var texture)) continue;
+            var (transform, clamp) = ReadOptions(texture, options.TextureVWasFlipped, review);
+            constants.Add(new(8 + register, $"{char.ToUpperInvariant(role[0])}{role[1..]}Uv", transform));
+            samplers.Add(new(register, texture.Property, texture.RelativePath, clamp ? "Clamp" : "Wrap",
+                role is "normal" or "opacity" ? "Data" : "Color"));
+            if (role == "normal" && texture.MapOptions?.TryGetValue("-bm", out string? bm) == true)
+                bumpScale = (float)Math.Clamp(Number(bm, "-bm"), -16, 16);
+            if (role == "opacity")
+            {
+                bool sharedWithDiffuse = maps.TryGetValue("diffuse", out var d) &&
+                    d.RelativePath.Equals(texture.RelativePath, StringComparison.OrdinalIgnoreCase);
+                string channel = texture.MapOptions?.GetValueOrDefault("-imfchan")?.ToLowerInvariant()
+                    ?? (sharedWithDiffuse ? "m" : "r");
+                // "m" (matte) selects the alpha channel.
+                mask = channel switch { "g" => [0, 1, 0, 0], "b" => [0, 0, 1, 0], "m" => [0, 0, 0, 1], _ => [1, 0, 0, 0] };
+                if (channel is not ("r" or "g" or "b" or "m"))
+                    review.Add($"map_d channel '{channel}' is not supported; red is used.");
+            }
+        }
+        if (features.HasFlag(Xbox360ShaderFeatures.NormalMap))
+            constants.Add(new(3, "NormalParams", [bumpScale, options.FlipNormalGreen ? -1f : 1f, 0, 0]));
+        if (features.HasFlag(Xbox360ShaderFeatures.OpacityMap))
+            constants.Add(new(4, "OpacityMask", mask));
+
+        bool tangents = features.HasFlag(Xbox360ShaderFeatures.NormalMap);
+        if (tangents) review.Add("Normal mapping needs per-vertex tangents (TANGENT0, w = handedness), which PSMB meshes do not yet store.");
+        string pixelName = $"ps_{(int)features:x2}.hlsl";
+        string vertexName = tangents ? "vs_tangent.hlsl" : "vs_basic.hlsl";
+        if (!shaders.ContainsKey(pixelName)) shaders[pixelName] = BuildPixelShader(features);
+        if (!shaders.ContainsKey(vertexName)) shaders[vertexName] = BuildVertexShader(tangents);
+
+        return new(index, material.Name, pixelName, vertexName, alpha, alpha != Xbox360AlphaMode.AlphaBlend,
+            tangents, samplers, constants.OrderBy(c => c.Register).ToArray(), review.Distinct().ToArray());
+    }
+
+    private static (float[] Transform, bool Clamp) ReadOptions(MaterialTextureReference texture, bool vFlipped, List<string> review)
+    {
+        float su = 1, sv = 1, ou = 0, ov = 0;
+        bool clamp = false;
+        foreach (var (key, value) in texture.MapOptions ?? new Dictionary<string, string>())
+        {
+            string[] parts = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            switch (key.ToLowerInvariant())
+            {
+                case "-s" when parts.Length > 0:
+                    su = (float)Number(parts[0], key);
+                    if (parts.Length > 1) sv = (float)Number(parts[1], key);
+                    break;
+                case "-o" when parts.Length > 0:
+                    ou = (float)Number(parts[0], key);
+                    if (parts.Length > 1) ov = (float)Number(parts[1], key);
+                    break;
+                case "-clamp": clamp = value.Equals("on", StringComparison.OrdinalIgnoreCase); break;
+                case "-bm" or "-imfchan": break;
+                default: review.Add($"{texture.Property} option {key} is not applied."); break;
+            }
+        }
+        // MTL offsets are relative to a bottom-left origin; re-express them when the mesh V was flipped.
+        if (vFlipped) ov = 1 - sv - ov;
+        return ([su, sv, ou, ov], clamp);
+    }
+
+    private static double Number(string text, string name) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double value) && Math.Abs(value) <= 1e6
+            ? value : throw new InvalidDataException($"Map option {name} is not a bounded finite number.");
+
+    private static double Finite(double value, string name) =>
+        double.IsFinite(value) ? value : throw new InvalidDataException($"Material value {name} is not finite.");
+
+    private static float[] Color(double[]? source, float? whenMapped, float fallback, string name, List<string> review)
+    {
+        if (source is null) { float v = whenMapped ?? fallback; return [v, v, v]; }
+        if (source.Length != 3) throw new InvalidDataException($"Material color {name} must have three components.");
+        float[] color = source.Select(c => (float)Math.Clamp(Finite(c, name), 0, 64)).ToArray();
+        if (whenMapped.HasValue && color.All(c => c == 0))
+        {
+            review.Add($"{name} is black but has a texture map; white is used so the map remains visible.");
+            return [1, 1, 1];
+        }
+        return color;
+    }
+
+    private static string BuildVertexShader(bool tangents)
+    {
+        var s = new StringBuilder();
+        s.Append("// Generated by Porting Studio. Shader Model 3.0.\n");
+        s.Append("float4x4 WorldViewProjection : register(c0);\nfloat4x4 World : register(c4);\n");
+        s.Append("struct VSInput\n{\n    float3 position : POSITION0;\n    float3 normal : NORMAL0;\n    float2 uv : TEXCOORD0;\n");
+        if (tangents) s.Append("    float4 tangent : TANGENT0;\n");
+        s.Append("};\nstruct VSOutput\n{\n    float4 position : POSITION0;\n    float2 uv : TEXCOORD0;\n    float3 normal : TEXCOORD1;\n    float3 worldPosition : TEXCOORD2;\n");
+        if (tangents) s.Append("    float4 tangent : TEXCOORD3;\n");
+        s.Append("};\nVSOutput main(VSInput input)\n{\n    VSOutput o;\n");
+        s.Append("    o.position = mul(float4(input.position, 1.0), WorldViewProjection);\n");
+        s.Append("    o.worldPosition = mul(float4(input.position, 1.0), World).xyz;\n");
+        s.Append("    o.normal = mul(input.normal, (float3x3)World);\n    o.uv = input.uv;\n");
+        if (tangents) s.Append("    o.tangent = float4(mul(input.tangent.xyz, (float3x3)World), input.tangent.w);\n");
+        return s.Append("    return o;\n}\n").ToString();
+    }
+
+    private static string BuildPixelShader(Xbox360ShaderFeatures f)
+    {
+        bool Has(Xbox360ShaderFeatures flag) => f.HasFlag(flag);
+        var s = new StringBuilder();
+        void Line(string text) => s.Append(text).Append('\n');
+        void Sampler(Xbox360ShaderFeatures flag, string name, int register)
+        {
+            if (!Has(flag)) return;
+            Line($"sampler2D {name}Map : register(s{register});");
+            Line($"float4 {name}Uv : register(c{8 + register});");
+        }
+        string Sample(string name) => $"tex2D({name}Map, input.uv * {name}Uv.xy + {name}Uv.zw)";
+
+        Line("// Generated by Porting Studio. Shader Model 3.0.");
+        Line("float4 BaseColor : register(c0);");
+        Line("float4 SpecularColorPower : register(c1);");
+        Line("float4 EmissiveCutoff : register(c2);");
+        if (Has(Xbox360ShaderFeatures.NormalMap)) Line("float4 NormalParams : register(c3);");
+        if (Has(Xbox360ShaderFeatures.OpacityMap)) Line("float4 OpacityMask : register(c4);");
+        if (!Has(Xbox360ShaderFeatures.Unlit))
+        {
+            Line("// Per-frame constants supplied by the renderer.");
+            Line("float4 LightDirection : register(c16);");
+            Line("float4 LightColor : register(c17);");
+            Line("float4 AmbientColor : register(c18);");
+            Line("float4 CameraPosition : register(c19);");
+        }
+        Sampler(Xbox360ShaderFeatures.DiffuseMap, "Diffuse", 0);
+        Sampler(Xbox360ShaderFeatures.NormalMap, "Normal", 1);
+        Sampler(Xbox360ShaderFeatures.SpecularMap, "Specular", 2);
+        Sampler(Xbox360ShaderFeatures.EmissiveMap, "Emissive", 3);
+        Sampler(Xbox360ShaderFeatures.OpacityMap, "Opacity", 4);
+        Line("struct PSInput\n{\n    float2 uv : TEXCOORD0;\n    float3 normal : TEXCOORD1;\n    float3 worldPosition : TEXCOORD2;");
+        if (Has(Xbox360ShaderFeatures.NormalMap)) Line("    float4 tangent : TEXCOORD3;");
+        Line("};\nfloat4 main(PSInput input) : COLOR0\n{");
+        Line("    float3 albedo = BaseColor.rgb;\n    float alpha = BaseColor.a;");
+        if (Has(Xbox360ShaderFeatures.DiffuseMap)) Line($"    albedo *= {Sample("Diffuse")}.rgb;");
+        if (Has(Xbox360ShaderFeatures.OpacityMap)) Line($"    alpha *= dot({Sample("Opacity")}, OpacityMask);");
+        if (Has(Xbox360ShaderFeatures.AlphaTest)) Line("    clip(alpha - EmissiveCutoff.a);");
+        Line("    float3 emissive = EmissiveCutoff.rgb;");
+        if (Has(Xbox360ShaderFeatures.EmissiveMap)) Line($"    emissive *= {Sample("Emissive")}.rgb;");
+        if (Has(Xbox360ShaderFeatures.Unlit))
+        {
+            Line("    float3 color = albedo + emissive;");
+        }
+        else
+        {
+            Line("    float3 n = normalize(input.normal);");
+            if (Has(Xbox360ShaderFeatures.NormalMap))
+            {
+                // Z is rebuilt from XY, so two-channel and RGB tangent-space maps both work.
+                Line($"    float2 xy = {Sample("Normal")}.xy * 2.0 - 1.0;");
+                Line("    float z = sqrt(saturate(1.0 - dot(xy, xy)));");
+                Line("    xy *= float2(NormalParams.x, NormalParams.x * NormalParams.y);");
+                Line("    float3 t = normalize(input.tangent.xyz - n * dot(n, input.tangent.xyz));");
+                Line("    float3 b = cross(n, t) * input.tangent.w;");
+                Line("    n = normalize(t * xy.x + b * xy.y + n * z);");
+            }
+            Line("    float3 l = normalize(-LightDirection.xyz);");
+            Line("    float nl = saturate(dot(n, l));");
+            Line("    float3 color = albedo * (AmbientColor.rgb + LightColor.rgb * nl) + emissive;");
+            if (Has(Xbox360ShaderFeatures.Specular))
+            {
+                Line("    float3 v = normalize(CameraPosition.xyz - input.worldPosition);");
+                Line("    float3 h = normalize(l + v);");
+                Line("    float3 specular = SpecularColorPower.rgb;");
+                if (Has(Xbox360ShaderFeatures.SpecularMap)) Line($"    specular *= {Sample("Specular")}.rgb;");
+                Line("    color += specular * LightColor.rgb * pow(max(dot(n, h), 0.0001), SpecularColorPower.a) * (nl > 0.0 ? 1.0 : 0.0);");
+            }
+        }
+        Line("    return float4(color, alpha);\n}");
+        return s.ToString();
+    }
+
+    /// <summary>Writes shaders and material bindings into a new directory, all or nothing.</summary>
+    public static void WritePackage(Xbox360ShaderPackage package, string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
+        string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
+        string parent = Path.GetDirectoryName(target) ?? throw new InvalidDataException("Output has no parent directory.");
+        Directory.CreateDirectory(parent);
+        FileSystemPathSafety.RejectReparsePoints(parent, "Shader package output");
+        if (Directory.Exists(target) || File.Exists(target))
+            throw new IOException("Shader package output already exists; choose a new directory.");
+
+        string temporary = target + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            Directory.CreateDirectory(temporary);
+            foreach (var (name, source) in package.Shaders)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (name != Path.GetFileName(name)) throw new InvalidDataException("Shader names must be plain file names.");
+                File.WriteAllText(Path.Combine(temporary, name), source, new UTF8Encoding(false));
+            }
+            var json = new JsonSerializerOptions { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+            File.WriteAllText(Path.Combine(temporary, "material-bindings.json"), JsonSerializer.Serialize(new
+            {
+                Schema = "PortingStudio.Xbox360MaterialBindings.v1",
+                package.Materials,
+                package.Limitations
+            }, json));
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.Move(temporary, target);
+        }
+        finally
+        {
+            if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
+        }
+    }
+}
