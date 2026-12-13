@@ -55,8 +55,9 @@ public sealed class DdsLinearDecoder
         int sourceBytesPerPixel = dxgiFormat switch
         {
             61 => 1,
-            49 or 85 or 86 => 2,
-            24 or 28 or 29 or 87 or 88 or 91 or 93 => 4,
+            49 or 56 or 85 or 86 => 2,
+            35 or 24 or 28 or 29 or 87 or 88 or 91 or 93 => 4,
+            11 => 8,
             _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear R8/RG8/packed-RGB/RGBA8/BGRA8 format.")
         };
         string format = dxgiFormat switch
@@ -64,7 +65,10 @@ public sealed class DdsLinearDecoder
             28 => "DXGI R8G8B8A8_UNORM",
             29 => "DXGI R8G8B8A8_UNORM_SRGB",
             24 => "DXGI R10G10B10A2_UNORM",
+            11 => "DXGI R16G16B16A16_UNORM",
+            35 => "DXGI R16G16_UNORM",
             49 => "DXGI R8G8_UNORM",
+            56 => "DXGI R16_UNORM",
             61 => "DXGI R8_UNORM",
             85 => "DXGI B5G6R5_UNORM",
             86 => "DXGI B5G5R5A1_UNORM",
@@ -120,7 +124,29 @@ public sealed class DdsLinearDecoder
             {
                 int source = x * sourceBytesPerPixel;
                 int target = y * checked(width * 4) + x * 4;
-                if (sourceBytesPerPixel == 1)
+                if (dxgiFormat == 11)
+                {
+                    rgba[target] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2)), ushort.MaxValue);
+                    rgba[target + 1] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 2, 2)), ushort.MaxValue);
+                    rgba[target + 2] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 4, 2)), ushort.MaxValue);
+                    rgba[target + 3] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 6, 2)), ushort.MaxValue);
+                }
+                else if (dxgiFormat == 35)
+                {
+                    rgba[target] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2)), ushort.MaxValue);
+                    rgba[target + 1] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 2, 2)), ushort.MaxValue);
+                    rgba[target + 2] = 0;
+                    rgba[target + 3] = 255;
+                }
+                else if (dxgiFormat == 56)
+                {
+                    byte value = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2)), ushort.MaxValue);
+                    rgba[target] = value;
+                    rgba[target + 1] = value;
+                    rgba[target + 2] = value;
+                    rgba[target + 3] = 255;
+                }
+                else if (sourceBytesPerPixel == 1)
                 {
                     byte value = row[source];
                     rgba[target] = value;
