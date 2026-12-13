@@ -618,3 +618,11 @@ These are implementation estimates, not measured percentages of a playable port.
 ## Volume estimate limitation assertion — 13 December 2026
 
 - Corrected the regression assertion to match the estimator's explicit wording, `Xenos 3D macro-tiling`, rather than the shorter phrase `Xenos tiling`. The failing check was a test-string mismatch; the 3D payload and mip arithmetic checks passed.
+
+
+## Neutral skeletal mesh and skin-weight validation — 13 December 2026
+
+- **A:** added a neutral skeletal mesh data contract and validator for mesh positions, a single-root joint hierarchy, inverse bind matrices, per-vertex influences and triangle indices.
+- Validates finite transforms/positions, unique joint names, valid acyclic parent links, 1–8 unique influences per vertex, normalized weights and in-range triangle indices. Reports basic counts and flags skeletons above a conservative 75-joint palette guideline.
+- Added regression cases for valid data and malformed weights, cycles, joint references, triangle indices and non-finite matrices.
+- Explicit boundary: no proprietary PS4 rig decoding, animation import/retargeting, bind-pose convention conversion or Xbox 360 palette/vertex packing.
