@@ -17,6 +17,7 @@ public sealed class DdsBc45Decoder
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(ddsPath);
         string path = Path.GetFullPath(ddsPath);
+        FileSystemPathSafety.RejectReparsePoints(path, "DDS texture");
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("DDS texture not found.", path);
         if (info.Length > MaximumSourceBytes) throw new InvalidDataException("DDS source exceeds the 512 MiB decoder limit.");
