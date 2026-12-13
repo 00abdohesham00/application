@@ -118,7 +118,9 @@ try
         Path.Combine(root, "normal.mtl"), psmbV2, Path.Combine(root, "integrated-package"), root);
     Check("MTL + PSMB v2 pipeline accepts validated tangent frames",
         integrated.PsmbVersion == 2 && integrated.NormalMappedSubmeshes == 1 &&
-        File.Exists(integrated.ManifestPath) && File.ReadAllText(integrated.ManifestPath).Contains("Brick"));
+        File.Exists(integrated.ManifestPath) &&
+        File.Exists(Path.Combine(integrated.OutputDirectory, "material-bindings.json")) &&
+        File.ReadAllText(integrated.ManifestPath).Contains("Brick"));
     Check("Pipeline surfaces per-material shader review items",
         integrated.Warnings.Any(w => w.Contains("Material 'Brick'", StringComparison.Ordinal) &&
             w.Contains("missing", StringComparison.OrdinalIgnoreCase)));
