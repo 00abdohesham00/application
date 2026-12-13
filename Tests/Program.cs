@@ -1603,6 +1603,42 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             ddsConverted[0].Height == 4 && ddsConverted[0].Validation.Contains("verified", StringComparison.OrdinalIgnoreCase));
     }
 
+    foreach (var linearCase in new (uint Format, byte[] Payload, byte[] Expected, string Name)[]
+    {
+        (35, [0x00, 0x80, 0xFF, 0xFF], [128, 255, 0, 255], "R16G16"),
+        (56, [0x00, 0x80], [128, 128, 128, 255], "R16"),
+        (11, [0x00, 0x80, 0x00, 0x40, 0xFF, 0xFF, 0x00, 0x00], [128, 64, 255, 0], "R16G16B16A16")
+    })
+    {
+        byte[] source = new byte[148 + linearCase.Payload.Length];
+        "DDS "u8.CopyTo(source);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(20), (uint)linearCase.Payload.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(80), 4);
+        "DX10"u8.CopyTo(source.AsSpan(84, 4));
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(128), linearCase.Format);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(132), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(source.AsSpan(140), 1);
+        linearCase.Payload.CopyTo(source, 148);
+        string sourcePath = Path.Combine(project, $"linear-r16-{linearCase.Format}.dds");
+        File.WriteAllBytes(sourcePath, source);
+
+        DdsLinearDecodedTexture decoded = new DdsLinearDecoder().DecodeTopMip(sourcePath);
+        Check($"DXGI {linearCase.Name} decoder expands channels to RGBA",
+            decoded.Width == 1 && decoded.Height == 1 &&
+            decoded.RgbaPixels.SequenceEqual(linearCase.Expected));
+
+        string outputPath = Path.Combine(temp, "ConvertedR16DDS", linearCase.Name);
+        var converted = await converter.ConvertBatchAsync([sourcePath], outputPath, project, "PNG");
+        Check($"Texture conversion exports DXGI {linearCase.Name} DDS",
+            converted.Count == 1 && converted[0].Success &&
+            File.Exists(converted[0].Output) && converted[0].Width == 1 && converted[0].Height == 1);
+    }
+
     foreach (uint linearFormat in new uint[] { 28, 87 })
     {
         bool bgra = linearFormat == 87;
