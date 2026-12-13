@@ -3207,6 +3207,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             decodedBc1.RgbaPixels[i * 4 + 1] == 0 && decodedBc1.RgbaPixels[i * 4 + 2] == 0 &&
             decodedBc1.RgbaPixels[i * 4 + 3] == 255));
 
+    using (var canceledDdsDecode = new CancellationTokenSource())
+    {
+        canceledDdsDecode.Cancel();
+        bool bc1CancellationObserved = false;
+        bool bc23CancellationObserved = false;
+        bool bc45CancellationObserved = false;
+        try { _ = new DdsBc1Decoder().DecodeTopMip(ddsFixture, canceledDdsDecode.Token); }
+        catch (OperationCanceledException) { bc1CancellationObserved = true; }
+        try { _ = new DdsBc23Decoder().DecodeTopMip(ddsFixture, canceledDdsDecode.Token); }
+        catch (OperationCanceledException) { bc23CancellationObserved = true; }
+        try { _ = new DdsBc45Decoder().DecodeTopMip(ddsFixture, canceledDdsDecode.Token); }
+        catch (OperationCanceledException) { bc45CancellationObserved = true; }
+        Check("BC1/BC2/BC3/BC4/BC5 DDS decoders honor cancellation before file inspection",
+            bc1CancellationObserved && bc23CancellationObserved && bc45CancellationObserved);
+    }
+
     byte[] transparentBc1 = ddsBytes.ToArray();
     BinaryPrimitives.WriteUInt16LittleEndian(transparentBc1.AsSpan(128), 0x0000);
     BinaryPrimitives.WriteUInt16LittleEndian(transparentBc1.AsSpan(130), 0xFFFF);
