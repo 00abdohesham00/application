@@ -105,6 +105,51 @@ try
         Check($"DDS decoder expands DXGI {fixture.Name} into RGBA", decoded.Width == 2 && decoded.Height == 1 && decoded.RgbaPixels.SequenceEqual(fixture.Expected));
     }
 
+    foreach (var compressedFormat in new[]
+    {
+        (Format: 70u, Name: "BC1_TYPELESS", Bytes: 8),
+        (Format: 71u, Name: "BC1_UNORM", Bytes: 8),
+        (Format: 72u, Name: "BC1_UNORM_SRGB", Bytes: 8),
+        (Format: 73u, Name: "BC2_TYPELESS", Bytes: 16),
+        (Format: 74u, Name: "BC2_UNORM", Bytes: 16),
+        (Format: 75u, Name: "BC2_UNORM_SRGB", Bytes: 16),
+        (Format: 76u, Name: "BC3_TYPELESS", Bytes: 16),
+        (Format: 77u, Name: "BC3_UNORM", Bytes: 16),
+        (Format: 78u, Name: "BC3_UNORM_SRGB", Bytes: 16),
+        (Format: 79u, Name: "BC4_TYPELESS", Bytes: 8),
+        (Format: 80u, Name: "BC4_UNORM", Bytes: 8),
+        (Format: 81u, Name: "BC4_SNORM", Bytes: 8),
+        (Format: 82u, Name: "BC5_TYPELESS", Bytes: 16),
+        (Format: 83u, Name: "BC5_UNORM", Bytes: 16),
+        (Format: 84u, Name: "BC5_SNORM", Bytes: 16),
+        (Format: 94u, Name: "BC6H_TYPELESS", Bytes: 16),
+        (Format: 95u, Name: "BC6H_UF16", Bytes: 16),
+        (Format: 96u, Name: "BC6H_SF16", Bytes: 16),
+        (Format: 97u, Name: "BC7_TYPELESS", Bytes: 16),
+        (Format: 98u, Name: "BC7_UNORM", Bytes: 16),
+        (Format: 99u, Name: "BC7_UNORM_SRGB", Bytes: 16)
+    })
+    {
+        byte[] dds = new byte[148 + compressedFormat.Bytes];
+        "DDS "u8.CopyTo(dds);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(8), 0x100F);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(12), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(16), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(80), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(84), 0x30315844);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(128), compressedFormat.Format);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(132), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(140), 1);
+        string path = Path.Combine(temp, $"compressed-{compressedFormat.Format}.dds");
+        File.WriteAllBytes(path, dds);
+        inspection = new DdsTextureInspector().Inspect(path);
+        Check($"DDS inspector distinguishes DXGI {compressedFormat.Name}",
+            inspection.PixelFormat.Contains(compressedFormat.Name, StringComparison.OrdinalIgnoreCase) &&
+            inspection.IsBlockCompressed);
+    }
+
     using (var preCancelledTtGameAnalysis = new CancellationTokenSource())
     {
         preCancelledTtGameAnalysis.Cancel();
