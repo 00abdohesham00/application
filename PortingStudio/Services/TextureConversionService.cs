@@ -344,7 +344,7 @@ public sealed class TextureConversionService
 
         if (extension == ".dds")
         {
-            DdsTextureInspectionReport dds = new DdsTextureInspector().Inspect(path);
+            DdsTextureInspectionReport dds = new DdsTextureInspector().Inspect(path, cancellationToken);
             if (dds.ArraySize != 1 || dds.IsCubeMap || dds.ResourceDimension == "Texture3D")
                 throw new NotSupportedException("DDS conversion currently supports only a single 2D texture surface.");
             byte[] rgba;
