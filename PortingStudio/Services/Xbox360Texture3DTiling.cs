@@ -122,6 +122,8 @@ public static class Xbox360Texture3DTiling
                 cancellationToken.ThrowIfCancellationRequested();
                 for (int x = 0; x < widthInBlocks; x++)
                 {
+                    if ((x & 63) == 0)
+                        cancellationToken.ThrowIfCancellationRequested();
                     long sourceOffset = GetTiled3DOffset(
                         x, y, z, pitchInBlocks, paddedHeight, bytesPerBlock);
                     long destinationOffset =

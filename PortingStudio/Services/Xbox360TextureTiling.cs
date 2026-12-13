@@ -93,6 +93,8 @@ public static class Xbox360TextureTiling
             cancellationToken.ThrowIfCancellationRequested();
             for (int x = 0; x < widthInBlocks; x++)
             {
+                if ((x & 63) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
                 long sourceOffset = GetTiled2DOffset(x, y, pitchInBlocks, bytesPerBlock);
                 long destinationOffset = ((long)y * widthInBlocks + x) * bytesPerBlock;
                 if (sourceOffset < 0 || sourceOffset > tiledData.Length - bytesPerBlock)

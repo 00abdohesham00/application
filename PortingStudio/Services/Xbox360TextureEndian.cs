@@ -38,7 +38,17 @@ public static class Xbox360TextureEndian
             throw new InvalidDataException(
                 $"The source length must be a multiple of {wordSize} bytes for {mode}.");
 
-        byte[] result = source.ToArray();
+        // Copy large surfaces in bounded chunks so cancellation remains
+        // responsive before the endian transformation starts.
+        byte[] result = new byte[source.Length];
+        const int CopyChunkBytes = 128 * 1024;
+        for (int offset = 0; offset < source.Length; offset += CopyChunkBytes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int count = Math.Min(CopyChunkBytes, source.Length - offset);
+            source.Slice(offset, count).CopyTo(result.AsSpan(offset, count));
+        }
+
         switch (mode)
         {
             case Xbox360TextureEndianMode.None:
