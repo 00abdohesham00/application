@@ -112,7 +112,7 @@ public sealed class PreparedAssetPackageBuilder
                         MeshRepairResult repair = await new MeshRepairOptimizationService()
                             .RepairAsync(repairSource, preparedModel, meshRepairOptions, cancellationToken)
                             .ConfigureAwait(false);
-                        repairs.Add(repair);
+                        repairs.Add(repair with { OutputPath = SafePath(output, relativeModel) });
                         modelTriangles = repair.OutputTriangles;
                         invalidFaces = checked(invalidFaces + repair.InvalidFacesPreservedAsComments);
                         foreach (string warning in repair.Warnings)
