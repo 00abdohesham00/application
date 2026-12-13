@@ -372,6 +372,24 @@ try
             !Directory.Exists(Path.Combine(temp, "CancelledPreparation")));
     }
 
+    using (var preCancelledPackageBuild = new CancellationTokenSource())
+    {
+        preCancelledPackageBuild.Cancel();
+        bool packageCancellationObserved = false;
+        try
+        {
+            await new PreparedAssetPackageBuilder().BuildAsync(
+                Array.Empty<string>(), temp,
+                Path.Combine(temp, "CancelledPackage"),
+                preCancelledPackageBuild.Token);
+        }
+        catch (OperationCanceledException) { packageCancellationObserved = true; }
+        catch (ArgumentException) { /* Empty model list is validated before work starts. */ }
+        Check("Prepared package builder does not create output for an already-cancelled operation",
+            packageCancellationObserved &&
+            !Directory.Exists(Path.Combine(temp, "CancelledPackage")));
+    }
+
     string project = Path.Combine(temp, "DemoGame"); Directory.CreateDirectory(project);
     Directory.CreateDirectory(Path.Combine(project, "Models")); Directory.CreateDirectory(Path.Combine(project, "Textures"));
     string ppm = Path.Combine(project, "Textures", "tiny.ppm");
