@@ -167,3 +167,20 @@ Statuses: **Implemented in source** = feature exists in the supplied project; **
 - **B — Research:** Xenos resource layout notes now distinguish format, endian mode, pitch, tiling, depth/array and packed-mip state. Current DDS work remains metadata inspection only; Xenos untile/endian/mip-tail/native output is not implemented.
 - **Verification:** Windows .NET 10 WPF Release build passed and **241 regression checks passed, 0 failed** at code commit `e1c1b25b` ([CI run 48639109628](https://github.com/00abdohesham00/application/actions/runs/48639109628)). The branch-head documentation-only run is separate.
 - **Boundaries:** exact Batman 3 PS4 asset-format compatibility, native Xbox resources, Xbox shader bytecode, XEX packaging and a bootable port remain unverified/not implemented. `main` remains untouched.
+
+
+## Prepared-package repair integration — 13 December 2026
+
+| Requirement | Status | Evidence / limitation |
+|---|---|---|
+| Optional mesh repair inside package creation | Verified in Windows .NET 10 CI | Package builder repairs its staged OBJ after dependency preparation; original project files are not modified. |
+| Repair metrics returned per model | Verified in Windows .NET 10 CI | Duplicate vertices merged, unused vertices removed, degenerate triangles removed, faces reoriented and preserved invalid faces are recorded. |
+| Dependency preservation through repair | Verified in Windows .NET 10 CI | MTL and texture dependencies remain in the prepared package; semantic dependency graph analysis runs afterward. |
+| Portable repair audit report | Verified in Windows .NET 10 CI | JSON report stores package-relative paths, options, per-model/aggregate counts, warnings and limitations. |
+| Repair report package integrity | Verified in Windows .NET 10 CI | Report is created before manifest generation and is covered by SHA-256 package verification. |
+| Live package preparation progress | Implemented in source; Windows CI build passed | Per-model progress is reported to the WPF status/footer. Full local visual interaction remains a manual check. |
+| Repaired OBJ to PSMB conversion | Verified in Windows .NET 10 CI | Repaired model is converted and read back through the production PSMB reader. |
+| Native Xbox 360 mesh resource generation | Not implemented / unverified | PSMB remains an engine-neutral intermediate. |
+| Playable Xbox 360 game build | Not implemented | Requires title-specific resource/runtime work and a legitimate SDK/toolchain; no XEX or playable port is claimed. |
+
+Windows .NET 10 CI at code commit `ebfe5f85`: WPF Release build succeeded with 0 warnings/errors; **429 regression checks passed, 0 failed** ([run 49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358)).
