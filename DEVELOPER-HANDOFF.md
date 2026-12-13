@@ -40,6 +40,8 @@ The CI result confirms compilation and regression behavior on a Windows runner. 
 - `PreparedAssetPackageBuilder` prepares multiple selected OBJ models, triangulates them, copies referenced MTL/texture dependencies, preserves source-relative paths and deduplicates byte-identical shared dependencies by SHA-256.
 - Package output requires a separate new/empty folder; paths and reparse points are checked, staged data is bounded, and files committed by a failed run are rolled back.
 - The main toolbar exposes **Build Prepared Package**. It scans and structurally analyzes the package, writes JSON/HTML validation reports, creates a package manifest that includes those reports, and verifies the package before reporting success.
+- Package creation can optionally run conservative mesh repair on staged OBJ copies before publishing. It reports per-model repair metrics, emits `Xbox360-Preparation/MeshRepair/mesh-repair-report.json`, and includes that audit in the final SHA-256 manifest. Original project files remain unchanged.
+- Package building reports per-model progress to the WPF status/footer; the default UI repair settings do not enable spatial simplification.
 - Manifest verification detects missing/modified/unlisted files, wrong sizes, hash mismatches, traversal entries and malformed JSON.
 - Manifest creation/verification applies 100,000-file and 4 GiB package bounds; manifest input is capped at 64 MiB and JSON publication is atomic.
 - A package manifest proves file identity relative to its inventory, not semantic correctness or console compatibility.
@@ -54,13 +56,11 @@ The CI result confirms compilation and regression behavior on a Windows runner. 
 
 ## Remaining Part A work
 
-1. Run the current branch on the user's Windows machine and visually test the new main-toolbar package and multi-format texture-preview workflows against real authorized assets.
-2. Add an explicit repaired-OBJ-to-package workflow so repair output and its dependencies can be staged together without manual path handling.
-3. Add a semantic dependency-graph report and post-copy checks that every emitted OBJ/MTL texture reference resolves inside the prepared package.
-4. Replace or complement spatial clustering with a tested feature-aware edge-collapse/QEM simplifier if the assignment requires high-quality polygon reduction.
-5. Define a documented Xbox 360 target asset specification before implementing target-native conversion. Native vertex declarations, GPU formats, alignment/endian packing, texture swizzling/compression/mips, shaders/material runtime mapping and engine-specific metadata cannot be safely guessed.
-6. Add skeleton/skin-weight, animation, LOD, collision, audio and proprietary-container conversion only when their source/target formats and authorized toolchain are known.
-7. Perform target SDK/emulator/hardware validation when a legitimate toolchain and test target are available.
+1. Run the current branch on the user's Windows machine and visually test the package-repair prompt, per-model progress, repair audit, multi-format texture preview and prepared-package reports against authorized assets.
+2. Replace or complement spatial clustering with a tested feature-aware edge-collapse/QEM simplifier if the assignment requires high-quality polygon reduction.
+3. Define a documented Xbox 360 target asset specification before implementing target-native conversion. Native vertex declarations, GPU formats, alignment/endian packing, texture swizzling/compression/mips, shaders/material runtime mapping and engine-specific metadata cannot be safely guessed.
+4. Add skeleton/skin-weight, animation, LOD, collision, audio and proprietary-container conversion only when their source/target formats and authorized toolchain are known.
+5. Perform target SDK/emulator/hardware validation when a legitimate toolchain and test target are available.
 
 No PS4 executable decryption, DRM bypass, XEX generation, Xbox 360-native texture/mesh writer or hardware certification is currently implemented. Do not describe PSMB, JSON material manifests or prepared OBJ folders as native console output.
 
@@ -75,8 +75,8 @@ dotnet build .\\PortingStudio\\PortingStudio.csproj -c Release
 dotnet run --project .\\Tests\\PortingStudio.RegressionTests.csproj -c Release -- .\\DemoAssets\\PortingStudioDemoGame
 ```
 
-Expected regression summary for the verified code baseline:
+Latest verified Windows .NET 10 baseline (code commit `ebfe5f85`, CI run [49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358)):
 
 ```
-RESULT: 165 passed, 0 failed
+RESULT: 429 passed, 0 failed
 ```
