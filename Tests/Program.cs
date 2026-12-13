@@ -4487,6 +4487,82 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
+    var identity = Matrix4x4.Identity;
+    var validSkin = new SkeletalMeshData(
+        new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY },
+        new[] { new SkeletonJoint("root", -1, identity), new SkeletonJoint("arm", 0, identity) },
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 0.25f), new BoneWeight(1, 0.75f) },
+            new[] { new BoneWeight(1, 1f) }
+        },
+        new[] { 0, 1, 2 });
+    var skinReport = new SkeletalMeshDataValidator().Validate(validSkin);
+    Check("Neutral skeletal mesh validates hierarchy, normalized weights and triangle indices",
+        skinReport.VertexCount == 3 && skinReport.JointCount == 2 &&
+        skinReport.TriangleCount == 1 && skinReport.MaximumInfluencesPerVertex == 2);
+    Check("Neutral skeletal mesh reports proprietary decoding and target packing limitations",
+        skinReport.Warnings.Any(w => w.Contains("proprietary source decoding", StringComparison.OrdinalIgnoreCase)));
+
+    bool badWeightsRejected = false;
+    try
+    {
+        var bad = validSkin with { VertexWeights = new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 0.5f) }, validSkin.VertexWeights[1], validSkin.VertexWeights[2]
+        }};
+        new SkeletalMeshDataValidator().Validate(bad);
+    }
+    catch (InvalidDataException) { badWeightsRejected = true; }
+    Check("Neutral skeletal mesh rejects non-normalized vertex weights", badWeightsRejected);
+
+    bool hierarchyCycleRejected = false;
+    try
+    {
+        var cyclic = validSkin with { Joints = new[]
+        {
+            new SkeletonJoint("root", 1, identity), new SkeletonJoint("arm", 0, identity)
+        }};
+        new SkeletalMeshDataValidator().Validate(cyclic);
+    }
+    catch (InvalidDataException) { hierarchyCycleRejected = true; }
+    Check("Neutral skeletal mesh rejects cyclic joint hierarchies", hierarchyCycleRejected);
+
+    bool invalidJointRejected = false;
+    try
+    {
+        var invalid = validSkin with { VertexWeights = new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(7, 1f) }, validSkin.VertexWeights[1], validSkin.VertexWeights[2]
+        }};
+        new SkeletalMeshDataValidator().Validate(invalid);
+    }
+    catch (InvalidDataException) { invalidJointRejected = true; }
+    Check("Neutral skeletal mesh rejects out-of-range joint references", invalidJointRejected);
+
+    bool invalidTriangleRejected = false;
+    try
+    {
+        var invalid = validSkin with { TriangleIndices = new[] { 0, 1, 9 } };
+        new SkeletalMeshDataValidator().Validate(invalid);
+    }
+    catch (InvalidDataException) { invalidTriangleRejected = true; }
+    Check("Neutral skeletal mesh rejects out-of-range triangle indices", invalidTriangleRejected);
+
+    bool nonFiniteTransformRejected = false;
+    try
+    {
+        var invalid = validSkin with { Joints = new[]
+        {
+            new SkeletonJoint("root", -1, new Matrix4x4(float.NaN, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)),
+            validSkin.Joints[1]
+        }};
+        new SkeletalMeshDataValidator().Validate(invalid);
+    }
+    catch (InvalidDataException) { nonFiniteTransformRejected = true; }
+    Check("Neutral skeletal mesh rejects non-finite inverse bind matrices", nonFiniteTransformRejected);
+
 finally { try { Directory.Delete(temp, true); } catch { } }
 
 async Task<CompatibilityReport> AnalyzeManifestFixture(
