@@ -256,3 +256,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added DXGI B8G8R8X8_UNORM and B8G8R8X8_UNORM_SRGB linear DDS inspection and decoding; the unused X channel is normalized to opaque alpha, with synthetic pixel regression fixtures.
 
 - Added linear DXGI R16_UNORM, R16G16_UNORM and R16G16B16A16_UNORM top-mip decoding with normalized 16-to-8-bit channel conversion and synthetic inspector/decoder fixtures.
+
+
+## Neutral skeletal mesh validation — 13 December 2026
+
+- Added engine-neutral skeletal mesh and skin-weight data records plus bounded validation of joint hierarchy, inverse bind matrices, vertex positions, influence normalization and triangle indices.
+- Added regression coverage for valid two-joint skinning and malformed hierarchy/weight/index/transform data.
+- Does not claim proprietary PS4 skeleton decoding, animation retargeting or native Xbox 360 skinning output.
