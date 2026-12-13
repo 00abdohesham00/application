@@ -28,8 +28,10 @@ public sealed class IndexedMeshBufferExporter
         string objPath,
         string outputPath,
         MeshCoordinateTransform? transform = null,
-        IndexedMeshExportOptions? options = null)
+        IndexedMeshExportOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(objPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
@@ -49,7 +51,7 @@ public sealed class IndexedMeshBufferExporter
         options.Validate();
 
         ObjMeshData model = new ObjMeshLoader().Load(source);
-        List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh, options.MaxIndicesPerSubmesh, options.MaxSubmeshes);
+        List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh, options.MaxIndicesPerSubmesh, options.MaxSubmeshes, cancellationToken);
         if (submeshes.Count == 0)
             throw new InvalidDataException("The OBJ source contains no valid triangle geometry to export.");
         string? directory = Path.GetDirectoryName(destination);
@@ -74,6 +76,7 @@ public sealed class IndexedMeshBufferExporter
 
                 foreach (ExportSubmesh part in submeshes)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     int projectedVertices = checked(totalVertices + part.Positions.Count);
                     int projectedIndices = checked(totalIndices + part.Indices.Count);
                     if (projectedVertices > MaxTotalVertices || projectedIndices > MaxTotalIndices)
@@ -88,6 +91,7 @@ public sealed class IndexedMeshBufferExporter
 
                     for (int i = 0; i < part.Positions.Count; i++)
                     {
+                        if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                         Point3D position = transform.Apply(part.Positions[i]);
                         Vector3D normal = transform.ApplyNormal(part.Normals[i]);
                         Point sourceUv = part.TextureCoordinates[i];
@@ -113,6 +117,7 @@ public sealed class IndexedMeshBufferExporter
 
                     for (int i = 0; i < part.Indices.Count; i += 3)
                     {
+                        if ((i & 3071) == 0) cancellationToken.ThrowIfCancellationRequested();
                         int a = part.Indices[i];
                         int b = part.Indices[i + 1];
                         int c = part.Indices[i + 2];
@@ -163,8 +168,10 @@ public sealed class IndexedMeshBufferExporter
         string objPath,
         string outputPath,
         MeshCoordinateTransform? transform = null,
-        IndexedMeshExportOptions? options = null)
+        IndexedMeshExportOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(objPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
 
@@ -180,8 +187,10 @@ public sealed class IndexedMeshBufferExporter
         string candidate = destination + "." + Guid.NewGuid().ToString("N") + ".verify.tmp";
         try
         {
-            IndexedMeshExportResult candidateExport = Export(source, candidate, transform, options);
+            IndexedMeshExportResult candidateExport = Export(source, candidate, transform, options, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(candidate);
+            cancellationToken.ThrowIfCancellationRequested();
             var issues = new List<string>();
 
             if (document.Submeshes.Count != candidateExport.PartsWritten)
@@ -235,12 +244,14 @@ public sealed class IndexedMeshBufferExporter
         IReadOnlyList<ObjMeshPart> sourceParts,
         int maxVerticesPerSubmesh,
         int maxIndicesPerSubmesh,
-        int maxSubmeshes)
+        int maxSubmeshes,
+        CancellationToken cancellationToken)
     {
         var result = new List<ExportSubmesh>();
 
         foreach (ObjMeshPart sourcePart in sourceParts)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (sourcePart.MaterialName is null || sourcePart.MaterialName.Length > 1_024)
                 throw new InvalidDataException("A mesh material name exceeds the PSMB v2 limit of 1,024 characters.");
 
@@ -288,6 +299,7 @@ public sealed class IndexedMeshBufferExporter
 
             for (int i = 0; i < mesh.TriangleIndices.Count; i += 3)
             {
+                if ((i & 3071) == 0) cancellationToken.ThrowIfCancellationRequested();
                 int a = mesh.TriangleIndices[i];
                 int b = mesh.TriangleIndices[i + 1];
                 int c = mesh.TriangleIndices[i + 2];
