@@ -80,12 +80,12 @@ public sealed class PreparedPackageMeshRepairReportService
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(repair);
 
-            string outputPath = Path.GetFullPath(repair.OutputPath);
-            if (!IsWithin(root, outputPath) || !File.Exists(outputPath))
+            string repairedObjPath = Path.GetFullPath(repair.OutputPath);
+            if (!IsWithin(root, repairedObjPath) || !File.Exists(repairedObjPath))
                 throw new InvalidDataException($"Repaired OBJ is missing or outside the prepared package: {repair.OutputPath}");
-            FileSystemPathSafety.RejectReparsePoints(outputPath, "Repaired package OBJ");
+            FileSystemPathSafety.RejectReparsePoints(repairedObjPath, "Repaired package OBJ");
 
-            string relativePath = Path.GetRelativePath(root, outputPath).Replace('\\', '/');
+            string relativePath = Path.GetRelativePath(root, repairedObjPath).Replace('\\', '/');
             if (string.IsNullOrWhiteSpace(relativePath) ||
                 Path.IsPathRooted(relativePath) ||
                 relativePath.Split('/').Any(part => part is "" or "." or "..") ||
