@@ -1934,10 +1934,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "v 0 0 0\n" +
         "v 1 0 0\n" +
         "v 0 1 0\n" +
-        "v 0 0 0\n" +
+        "v 0.0000001 0 0\n" +
         "v 9 9 9\n" +
         "f 1 2 3\n" +
-        "f 1 1 2\n";
+        "f 1 4 2\n";
     File.WriteAllText(packageRepairObjSource, repairSourceText);
     string repairedPackageOutput = Path.Combine(temp, "RepairedDependencyClosedPackage");
     PreparedAssetPackageResult repairedPackage = await new PreparedAssetPackageBuilder().BuildAsync(
