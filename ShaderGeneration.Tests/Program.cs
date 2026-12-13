@@ -111,7 +111,7 @@ try
 
 
     File.WriteAllText(Path.Combine(root, "normal.dds"), "fixture");
-    File.WriteAllText(Path.Combine(root, "normal.mtl"), "newmtl Brick\\nKd 1 1 1\\nnorm normal.dds\\n");
+    File.WriteAllText(Path.Combine(root, "normal.mtl"), "newmtl Brick\nKd 1 1 1\nnorm normal.dds\n");
     string psmbV2 = Path.Combine(root, "tangent-v2.psmb");
     WritePsmbFixture(psmbV2, 2);
     var integrated = new Xbox360MaterialAssetPipeline().GenerateAndWrite(
