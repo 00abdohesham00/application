@@ -176,6 +176,21 @@ try
             cancellationObserved);
     }
 
+    using (var canceledEndianTransform = new CancellationTokenSource())
+    {
+        canceledEndianTransform.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360TextureEndian.Apply(
+                syntheticLinear, Xbox360TextureEndianMode.Swap8In16,
+                canceledEndianTransform.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos endian transformation honors cancellation before allocating its output",
+            cancellationObserved);
+    }
+
     bool truncatedXenosPayloadRejected = false;
     try
     {
