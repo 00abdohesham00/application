@@ -252,3 +252,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Removed eager per-directory entry-array materialization from TT Games game analysis so cancellation can be observed while entries are enumerated and memory use is not multiplied by large directory listings.
 - Propagated the scan cancellation token into nested PS4 PKG and PARAM.SFO inspectors rather than allowing those metadata passes to continue after the user cancels.
 - Added an early cancellation check before validating or touching the selected game folder and a regression test for that behavior.
+
+- Added DXGI B8G8R8X8_UNORM and B8G8R8X8_UNORM_SRGB linear DDS inspection and decoding; the unused X channel is normalized to opaque alpha, with synthetic pixel regression fixtures.

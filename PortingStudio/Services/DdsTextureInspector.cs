@@ -213,6 +213,7 @@ public sealed class DdsTextureInspector
         85 => ("DXGI B5G6R5_UNORM", false, 0, 2),
         86 => ("DXGI B5G5R5A1_UNORM", false, 0, 2),
         87 or 91 => ("DXGI B8G8R8A8", false, 0, 4),
+        88 or 93 => ("DXGI B8G8R8X8", false, 0, 4),
         71 or 72 => ("DXGI BC1", true, 8, 0),
         74 or 75 => ("DXGI BC2", true, 16, 0),
         77 or 78 => ("DXGI BC3", true, 16, 0),

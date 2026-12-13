@@ -51,12 +51,12 @@ public sealed class DdsLinearDecoder
             throw new InvalidDataException("DDS dimensions exceed the 64-million-pixel decode limit.");
 
         uint dxgiFormat = BinaryPrimitives.ReadUInt32LittleEndian(header[128..132]);
-        bool sourceIsBgra = dxgiFormat is 87 or 91;
+        bool sourceIsBgra = dxgiFormat is 87 or 88 or 91 or 93;
         int sourceBytesPerPixel = dxgiFormat switch
         {
             61 => 1,
             49 or 85 or 86 => 2,
-            24 or 28 or 29 or 87 or 91 => 4,
+            24 or 28 or 29 or 87 or 88 or 91 or 93 => 4,
             _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear R8/RG8/packed-RGB/RGBA8/BGRA8 format.")
         };
         string format = dxgiFormat switch
@@ -69,7 +69,9 @@ public sealed class DdsLinearDecoder
             85 => "DXGI B5G6R5_UNORM",
             86 => "DXGI B5G5R5A1_UNORM",
             87 => "DXGI B8G8R8A8_UNORM",
+            88 => "DXGI B8G8R8X8_UNORM",
             91 => "DXGI B8G8R8A8_UNORM_SRGB",
+            93 => "DXGI B8G8R8X8_UNORM_SRGB",
             _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not supported.")
         };
 
@@ -162,7 +164,7 @@ public sealed class DdsLinearDecoder
                     rgba[target] = row[source + 2];
                     rgba[target + 1] = row[source + 1];
                     rgba[target + 2] = row[source];
-                    rgba[target + 3] = row[source + 3];
+                    rgba[target + 3] = dxgiFormat is 88 or 93 ? (byte)255 : row[source + 3];
                 }
                 else
                 {
