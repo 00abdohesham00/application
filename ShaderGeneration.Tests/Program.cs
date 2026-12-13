@@ -111,7 +111,8 @@ try
 
 
     File.WriteAllText(Path.Combine(root, "normal.dds"), "fixture");
-    File.WriteAllText(Path.Combine(root, "normal.mtl"), "newmtl Brick\nKd 1 1 1\nnorm normal.dds\n");
+    File.WriteAllText(Path.Combine(root, "normal.mtl"),
+        "newmtl Brick\nKd 1 1 1\nnorm normal.dds\nnewmtl Trim\nKd 1 1 1\nnorm normal.dds\n");
     string psmbV2 = Path.Combine(root, "tangent-v2.psmb");
     WritePsmbFixture(psmbV2, 2);
     var integrated = new Xbox360MaterialAssetPipeline().GenerateAndWrite(
@@ -122,7 +123,10 @@ try
         File.Exists(Path.Combine(integrated.OutputDirectory, "material-bindings.json")) &&
         File.Exists(Path.Combine(integrated.OutputDirectory, "textures", "texture_0000.dds")) &&
         File.ReadAllText(integrated.ManifestPath).Contains("textures/texture_0000.dds") &&
-        integrated.BundledTextures == 1 && integrated.BundledTextureBytes == new FileInfo(Path.Combine(root, "normal.dds")).Length);
+        File.ReadAllText(Path.Combine(integrated.OutputDirectory, "material-bindings.json"))
+            .Split("textures/texture_0000.dds", StringSplitOptions.None).Length - 1 == 2 &&
+        integrated.Materials == 2 && integrated.BundledTextures == 1 &&
+        integrated.BundledTextureBytes == new FileInfo(Path.Combine(root, "normal.dds")).Length);
     Check("Pipeline surfaces per-material shader review items",
         integrated.Warnings.Any(w => w.Contains("Material 'Brick'", StringComparison.Ordinal) &&
             w.Contains("TANGENT0", StringComparison.Ordinal)));
