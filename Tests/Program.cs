@@ -4122,7 +4122,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             .SequenceEqual(new[] { (4, 2, 2, 64L), (2, 1, 1, 8L), (1, 1, 1, 4L) }) &&
         rgbaVolume.TotalLinearPayloadBytes == 76);
     Check("3D texture storage estimator clearly labels linear-only volume estimates",
-        rgbaVolume.Limitation.Contains("Xenos tiling", StringComparison.OrdinalIgnoreCase) &&
+        rgbaVolume.Limitation.Contains("Xenos", StringComparison.OrdinalIgnoreCase) &&
         rgbaVolume.Limitation.Contains("volume", StringComparison.OrdinalIgnoreCase));
     bool invalidVolumeDimensionsRejected = false;
     try

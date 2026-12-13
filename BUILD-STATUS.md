@@ -1,6 +1,15 @@
 # Latest branch checkpoint — 13 December 2026
 
 - Branch: `part-a-development`; `main` remains untouched.
+- Commit `432bbcb23863db6d0ea78142d2a1ee73107894f8` verified: Windows .NET 10 WPF Release build passed; regression suite **524 passed, 0 failed**.
+- 3D texture volume storage estimator added in `b0d6bc9`; initial CI reported 528 passed and one test assertion failed because it expected wording that did not match the service's explicit `Xenos 3D macro-tiling` limitation. Corrected assertion committed separately; its CI is pending.
+- Volume estimates are linear payload estimates, not native Xenos allocation calculations.
+
+---
+
+# Latest branch checkpoint — 13 December 2026
+
+- Branch: `part-a-development`; `main` remains untouched.
 - Verified commit `432bbcb23863db6d0ea78142d2a1ee73107894f8`: Windows .NET 10 WPF Release build succeeded and regression suite reported **524 passed, 0 failed** in [CI run 49161869710](https://github.com/00abdohesham00/application/actions/runs/49161869710).
 - New 3D texture volume storage estimator is committed. Its BC1 volume fixture was corrected to count all depth slices in the base mip (96 bytes) and the full tested mip chain (112 bytes). CI for the corrected increment is pending.
 - 3D volume estimates remain conventional linear payload estimates, not Xenos tiled allocation sizing.

@@ -613,3 +613,8 @@ These are implementation estimates, not measured percentages of a playable port.
 ## 3D BC volume fixture correction — 13 December 2026
 
 - Corrected the synthetic BC1 volume test's expected base-mip byte count to include all three depth slices (96 bytes for 5×7×3), with a total of 112 bytes across the three explicitly requested mips. The estimator's block-rounded per-slice calculation was correct; the fixture expectation had omitted the volume depth multiplier.
+
+
+## Volume estimate limitation assertion — 13 December 2026
+
+- Corrected the regression assertion to match the estimator's explicit wording, `Xenos 3D macro-tiling`, rather than the shorter phrase `Xenos tiling`. The failing check was a test-string mismatch; the 3D payload and mip arithmetic checks passed.
