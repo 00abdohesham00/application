@@ -33,6 +33,38 @@ try
         catch (OperationCanceledException) { materialCancellationObserved = true; }
         Check("MTL import observes cancellation before processing material libraries", materialCancellationObserved);
     }
+    using (var preCancelledShaderPlan = new CancellationTokenSource())
+    {
+        preCancelledShaderPlan.Cancel();
+        bool observed = false;
+        try { new MaterialShaderTranslationPlanner().CreateAndWrite(Array.Empty<ConvertedMaterialDescription>(), Path.Combine(temp, "shader-plan.json"), preCancelledShaderPlan.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Material shader planning observes cancellation before processing", observed);
+    }
+    using (var preCancelledShaderAnalysis = new CancellationTokenSource())
+    {
+        preCancelledShaderAnalysis.Cancel();
+        bool observed = false;
+        try { new MaterialShaderFeatureAnalyzer().Analyze(Array.Empty<ConvertedMaterialDescription>(), preCancelledShaderAnalysis.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Material shader feature analysis observes cancellation before processing", observed);
+    }
+    using (var preCancelledPkgInspection = new CancellationTokenSource())
+    {
+        preCancelledPkgInspection.Cancel();
+        bool observed = false;
+        try { new Ps4PkgHeaderInspector().Inspect(Path.Combine(temp, "not-opened.pkg"), preCancelledPkgInspection.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("PS4 PKG inspection observes cancellation before opening the source", observed);
+    }
+    using (var preCancelledSfoInspection = new CancellationTokenSource())
+    {
+        preCancelledSfoInspection.Cancel();
+        bool observed = false;
+        try { new Ps4SfoInspector().Inspect(Path.Combine(temp, "not-opened.sfo"), preCancelledSfoInspection.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("PS4 SFO inspection observes cancellation before opening the source", observed);
+    }
     foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
     {
         int tileGranularity = bytesPerBlock switch { 1 => 128, 2 => 64, _ => 32 };
