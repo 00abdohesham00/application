@@ -1973,12 +1973,18 @@ public partial class MainWindow : Window
             StatusText.Text = repairOptions is null
                 ? $"Preparing {modelPicker.FileNames.Length} model(s) and dependencies..."
                 : $"Preparing and repairing {modelPicker.FileNames.Length} model(s) and dependencies...";
+            var packageProgress = new Progress<PreparedAssetPackageProgress>(update =>
+            {
+                StatusText.Text = $"{update.Stage}: {update.CompletedModels}/{update.TotalModels} models";
+                FooterText.Text = update.Message;
+            });
             var builder = new PreparedAssetPackageBuilder();
             PreparedAssetPackageResult package = await builder.BuildAsync(
                 modelPicker.FileNames,
                 _selectedPath,
                 folderPicker.FolderName,
-                meshRepairOptions: repairOptions);
+                meshRepairOptions: repairOptions,
+                progress: packageProgress);
 
             StatusText.Text = "Converting prepared OBJ models to validated intermediate mesh buffers...";
             PreparedPackageMeshConversionResult meshConversion =
