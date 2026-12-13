@@ -1734,6 +1734,37 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("PSMB round-trip preserves exact triangulated index order",
         exactIndexPayloadValid);
 
+    string canceledMeshPath = Path.Combine(temp, "IndexedMesh", "canceled.psmb");
+    using (var canceledMeshExport = new CancellationTokenSource())
+    {
+        canceledMeshExport.Cancel();
+        bool exportCancellationObserved = false;
+        try
+        {
+            new IndexedMeshBufferExporter().Export(
+                obj, canceledMeshPath, cancellationToken: canceledMeshExport.Token);
+        }
+        catch (OperationCanceledException) { exportCancellationObserved = true; }
+        Check("Indexed mesh export honors cancellation before creating output",
+            exportCancellationObserved && !File.Exists(canceledMeshPath));
+    }
+
+    string canceledVerifiedMeshPath = Path.Combine(temp, "IndexedMesh", "canceled-verified.psmb");
+    using (var canceledVerifiedExport = new CancellationTokenSource())
+    {
+        canceledVerifiedExport.Cancel();
+        bool verificationCancellationObserved = false;
+        try
+        {
+            new IndexedMeshBufferExporter().ExportWithReadBackValidation(
+                obj, canceledVerifiedMeshPath, cancellationToken: canceledVerifiedExport.Token);
+        }
+        catch (OperationCanceledException) { verificationCancellationObserved = true; }
+        Check("Verified mesh export honors cancellation before staging output",
+            verificationCancellationObserved && !File.Exists(canceledVerifiedMeshPath) &&
+            !File.Exists(canceledVerifiedMeshPath + ".verify.tmp"));
+    }
+
     string verifiedMeshPath = Path.Combine(temp, "IndexedMesh", "tiny-verified.psmb");
     IndexedMeshVerifiedExportResult verifiedMeshExport =
         new IndexedMeshBufferExporter().ExportWithReadBackValidation(obj, verifiedMeshPath);
