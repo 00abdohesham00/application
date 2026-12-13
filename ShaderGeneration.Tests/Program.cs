@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
 using PortingStudio.Services;
 
 void WritePsmbFixture(string path, ushort version)
@@ -130,6 +132,15 @@ try
     Check("Pipeline surfaces per-material shader review items",
         integrated.Warnings.Any(w => w.Contains("Material 'Brick'", StringComparison.Ordinal) &&
             w.Contains("TANGENT0", StringComparison.Ordinal)));
+    using var pipelineManifestDocument = JsonDocument.Parse(File.ReadAllText(integrated.ManifestPath));
+    JsonElement textureFileRecord = pipelineManifestDocument.RootElement
+        .GetProperty("TextureFiles")[0];
+    string bundledTexturePath = Path.Combine(integrated.OutputDirectory, "textures", "texture_0000.dds");
+    string expectedTextureHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(bundledTexturePath)));
+    Check("Bundled texture manifest records package path, byte length and matching SHA-256",
+        textureFileRecord.GetProperty("PackagePath").GetString() == "textures/texture_0000.dds" &&
+        textureFileRecord.GetProperty("Bytes").GetInt64() == new FileInfo(bundledTexturePath).Length &&
+        textureFileRecord.GetProperty("Sha256").GetString() == expectedTextureHash);
     string psmbV1 = Path.Combine(root, "no-tangent-v1.psmb");
     WritePsmbFixture(psmbV1, 1);
     Check("Normal-mapped PSMB v1 is rejected before package output",
