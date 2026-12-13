@@ -20,7 +20,7 @@ public sealed class DdsBc45Decoder
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("DDS texture not found.", path);
         if (info.Length > MaximumSourceBytes) throw new InvalidDataException("DDS source exceeds the 512 MiB decoder limit.");
-        DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(path);
+        DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(path, cancellationToken);
         bool isBc4 = report.PixelFormat.Contains("BC4", StringComparison.OrdinalIgnoreCase);
         bool isBc5 = report.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase);
         if (!report.IsBlockCompressed || (!isBc4 && !isBc5))
