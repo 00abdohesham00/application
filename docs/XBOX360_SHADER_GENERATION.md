@@ -6,6 +6,10 @@
 `Xbox360MaterialAssetPipeline` connects the MTL parser, PSMB reader and shader generator.
 The integrated workflow requires the mesh and material files from the same asset revision.
 
+## Desktop workflow
+
+The main window includes **Generate Xbox 360 Shaders**. Select the matching MTL library and PSMB mesh, then choose a parent output folder. The app creates a new package directory containing generated HLSL, `material-bindings.json`, and `asset-pipeline-manifest.json`. Existing package directories are not overwritten. The manifest records per-submesh material matches, shader filenames, vertex/triangle counts, tangent requirements, warnings and limitations. This is source preparation only; it does not compile shaders or convert/copy source textures into Xenos-native resources.
+
 ## Tangent-space normal maps
 - PSMB v2 stores a normalized tangent direction and handedness for each vertex.
 - The integrated pipeline rejects a normal-mapped submesh when its matching PSMB data is v1 or lacks a complete tangent frame.
