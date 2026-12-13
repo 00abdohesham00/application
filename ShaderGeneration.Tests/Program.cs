@@ -117,7 +117,8 @@ try
     var integrated = new Xbox360MaterialAssetPipeline().GenerateAndWrite(
         Path.Combine(root, "normal.mtl"), psmbV2, Path.Combine(root, "integrated-package"), root);
     Check("MTL + PSMB v2 pipeline accepts validated tangent frames",
-        integrated.PsmbVersion == 2 && integrated.NormalMappedSubmeshes == 1);
+        integrated.PsmbVersion == 2 && integrated.NormalMappedSubmeshes == 1 &&
+        File.Exists(integrated.ManifestPath) && File.ReadAllText(integrated.ManifestPath).Contains("Brick"));
     string psmbV1 = Path.Combine(root, "no-tangent-v1.psmb");
     WritePsmbFixture(psmbV1, 1);
     Check("Normal-mapped PSMB v1 is rejected before package output",
