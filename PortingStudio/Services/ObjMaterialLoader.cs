@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Windows.Media;
 
 namespace PortingStudio.Services;
@@ -31,8 +32,10 @@ public sealed class ObjMaterialLoader
 
     public Dictionary<string, ObjMaterialDefinition> Load(
         IEnumerable<string> materialLibraryPaths,
-        string? allowedRootDirectory = null)
+        string? allowedRootDirectory = null,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var materials = new Dictionary<string, ObjMaterialDefinition>(
             StringComparer.OrdinalIgnoreCase);
 
@@ -43,12 +46,13 @@ public sealed class ObjMaterialLoader
                      .Where(path => !string.IsNullOrWhiteSpace(path))
                      .Distinct(StringComparer.OrdinalIgnoreCase))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (materials.Count >= MaxMaterials)
                 break;
 
             try
             {
-                LoadLibrary(libraryPath, materials, allowedRootDirectory);
+                LoadLibrary(libraryPath, materials, allowedRootDirectory, cancellationToken);
             }
             catch (IOException)
             {
@@ -74,8 +78,10 @@ public sealed class ObjMaterialLoader
     private static void LoadLibrary(
         string libraryPath,
         Dictionary<string, ObjMaterialDefinition> materials,
-        string? allowedRootDirectory)
+        string? allowedRootDirectory,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         string fullLibraryPath = Path.GetFullPath(libraryPath);
 
         if (!File.Exists(fullLibraryPath))
@@ -97,6 +103,7 @@ public sealed class ObjMaterialLoader
 
         foreach (string rawLine in File.ReadLines(fullLibraryPath))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             lineCount++;
 
             if (lineCount > MaxLinesPerLibrary)
