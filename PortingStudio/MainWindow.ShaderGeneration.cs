@@ -66,10 +66,11 @@ public partial class MainWindow
                 $"Matched submeshes: {result.MatchedSubmeshes:N0}\n" +
                 $"Normal-mapped submeshes: {result.NormalMappedSubmeshes:N0}\n" +
                 $"Shader source files: {result.ShaderFiles:N0}\n" +
+                $"Bundled source textures: {result.BundledTextures:N0} ({result.BundledTextureBytes / (1024d * 1024d):N2} MiB)\n" +
                 $"PSMB version: {result.PsmbVersion}\n" +
                 $"Output: {result.OutputDirectory}\n" +
                 $"Integration manifest: {result.ManifestPath}\n\n" +
-                "This package contains HLSL source and binding metadata only. It is not Xbox 360-compiled shader bytecode, native Xenos resources, or an executable.";
+                "This package contains HLSL source, binding metadata and unchanged source texture files. It does not contain Xbox 360-compiled shader bytecode, Xenos-native tiled/endian-converted texture resources, or an executable.";
             if (result.Warnings.Count > 0)
                 summary += "\n\nWARNINGS:\n" + string.Join("\n", result.Warnings.Take(12));
             if (result.Limitations.Count > 0)
