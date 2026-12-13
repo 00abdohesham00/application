@@ -263,3 +263,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added engine-neutral skeletal mesh and skin-weight data records plus bounded validation of joint hierarchy, inverse bind matrices, vertex positions, influence normalization and triangle indices.
 - Added regression coverage for valid two-joint skinning and malformed hierarchy/weight/index/transform data.
 - Does not claim proprietary PS4 skeleton decoding, animation retargeting or native Xbox 360 skinning output.
+
+
+## Skeletal mesh and animation validation — 13 December 2026
+
+- Added neutral skeletal mesh and skin-weight validation for joint hierarchies, inverse bind matrices, normalized influences and triangle indices.
+- Added neutral skeletal animation clip/track/keyframe validation for timing, joint references and finite transforms.
+- Windows .NET 10 WPF Release build passed with 0 warnings/errors; regression suite: 543 passed, 0 failed.
+- These are neutral interchange foundations, not proprietary PS4 decoders or native Xbox 360 skinning/animation exporters.
