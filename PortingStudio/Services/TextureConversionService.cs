@@ -347,6 +347,10 @@ public sealed class TextureConversionService
             DdsTextureInspectionReport dds = new DdsTextureInspector().Inspect(path, cancellationToken);
             if (dds.ArraySize != 1 || dds.IsCubeMap || dds.ResourceDimension == "Texture3D")
                 throw new NotSupportedException("DDS conversion currently supports only a single 2D texture surface.");
+            if (dds.Width <= 0 || dds.Height <= 0 ||
+                (long)dds.Width * dds.Height > MaxDecodedPixels)
+                throw new InvalidDataException(
+                    $"DDS dimensions exceed the supported decoded-pixel limit of {MaxDecodedPixels:N0} pixels.");
             byte[] rgba;
             int ddsWidth;
             int ddsHeight;
@@ -390,18 +394,20 @@ public sealed class TextureConversionService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            byte[] bgra = new byte[rgba.Length];
+            long expectedRgbaBytes = checked((long)ddsWidth * ddsHeight * 4);
+            if (ddsWidth <= 0 || ddsHeight <= 0 ||
+                (long)ddsWidth * ddsHeight > MaxDecodedPixels ||
+                rgba.LongLength != expectedRgbaBytes)
+                throw new InvalidDataException("DDS decoder returned dimensions or pixel data outside the supported bounds.");
+
+            // The decoders return a fresh RGBA buffer. Convert it in place for WPF's
+            // BGRA pixel format instead of allocating a second full-size image buffer.
             for (int i = 0; i < rgba.Length; i += 4)
-            {
-                bgra[i] = rgba[i + 2];
-                bgra[i + 1] = rgba[i + 1];
-                bgra[i + 2] = rgba[i];
-                bgra[i + 3] = rgba[i + 3];
-            }
+                (rgba[i], rgba[i + 2]) = (rgba[i + 2], rgba[i]);
 
             var ddsBitmap = BitmapSource.Create(
                 ddsWidth, ddsHeight, 96, 96, PixelFormats.Bgra32, null,
-                bgra, checked(ddsWidth * 4));
+                rgba, checked(ddsWidth * 4));
             ddsBitmap.Freeze();
             return ddsBitmap;
         }
@@ -410,6 +416,10 @@ public sealed class TextureConversionService
         {
             PpmInspectionReport ppm = _inspector.Inspect(path);
             cancellationToken.ThrowIfCancellationRequested();
+            if (ppm.Width <= 0 || ppm.Height <= 0 ||
+                (long)ppm.Width * ppm.Height > MaxDecodedPixels ||
+                ppm.RgbPixels.LongLength != checked((long)ppm.Width * ppm.Height * 3))
+                throw new InvalidDataException("PPM decoder returned dimensions or pixel data outside the supported bounds.");
             var ppmBitmap = BitmapSource.Create(
                 ppm.Width, ppm.Height, 96, 96, PixelFormats.Rgb24, null,
                 ppm.RgbPixels, checked(ppm.Width * 3));
