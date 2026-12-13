@@ -602,3 +602,9 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - **B:** validate each 3D mip pitch before any mip is converted: pitch must cover its width, remain within the 2048-block bound, and align to 32 blocks. This avoids partially converting earlier levels before a later malformed pitch is rejected.
 - Added a regression case for a 3D mip pitch that is not 32-block aligned. The prior 2D descriptor hardening checkpoint `3f5e171` passed the Windows WPF Release build and **523 regression checks**; this 3D validation increment is pending CI.
+
+
+## 3D texture volume storage estimation — 13 December 2026
+
+- **B:** added a separate 3D volume storage estimator for the existing supported RGBA8/RGB8 and BC1–BC5 formats. It computes each mip's width, height, depth, block-rounded payload and aggregate bytes, with a 512 MiB safety cap and strict dimension/mip validation.
+- Added regression coverage for BC block rounding, 3D mip dimension reduction, linear-only limitation reporting, zero depth and excessive mip counts. This is a conventional linear payload estimate, not Xenos tiled allocation sizing.

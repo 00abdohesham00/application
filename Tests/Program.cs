@@ -4108,6 +4108,41 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { excessiveTextureMipsRejected = true; }
     Check("Texture storage estimator rejects mip chains longer than dimensions permit",
         excessiveTextureMipsRejected);
+    var volumeEstimator = new TextureVolumeStorageEstimator();
+    TextureVolumeStorageEstimate bc1Volume = volumeEstimator.Estimate(
+        new TextureVolumeStorageEstimateInput("bc1-volume", 5, 7, 3, 3, TextureStorageFormat.Bc1));
+    Check("3D texture storage estimator rounds BC block dimensions at every volume mip",
+        bc1Volume.Mips.Count == 3 &&
+        bc1Volume.Mips.Select(mip => mip.LinearPayloadBytes).SequenceEqual(new long[] { 32, 8, 8 }) &&
+        bc1Volume.TotalLinearPayloadBytes == 48);
+    TextureVolumeStorageEstimate rgbaVolume = volumeEstimator.Estimate(
+        new TextureVolumeStorageEstimateInput("rgba-volume", 4, 2, 2, 3, TextureStorageFormat.Rgba8));
+    Check("3D texture storage estimator reduces width, height and depth per mip",
+        rgbaVolume.Mips.Select(mip => (mip.Width, mip.Height, mip.Depth, mip.LinearPayloadBytes))
+            .SequenceEqual(new[] { (4, 2, 2, 64L), (2, 1, 1, 8L), (1, 1, 1, 4L) }) &&
+        rgbaVolume.TotalLinearPayloadBytes == 76);
+    Check("3D texture storage estimator clearly labels linear-only volume estimates",
+        rgbaVolume.Limitation.Contains("Xenos tiling", StringComparison.OrdinalIgnoreCase) &&
+        rgbaVolume.Limitation.Contains("volume", StringComparison.OrdinalIgnoreCase));
+    bool invalidVolumeDimensionsRejected = false;
+    try
+    {
+        volumeEstimator.Estimate(new TextureVolumeStorageEstimateInput(
+            "invalid-volume", 4, 4, 0, 1, TextureStorageFormat.Rgba8));
+    }
+    catch (InvalidDataException) { invalidVolumeDimensionsRejected = true; }
+    Check("3D texture storage estimator rejects zero volume depth",
+        invalidVolumeDimensionsRejected);
+    bool excessiveVolumeMipsRejected = false;
+    try
+    {
+        volumeEstimator.Estimate(new TextureVolumeStorageEstimateInput(
+            "invalid-volume-mips", 4, 4, 4, 4, TextureStorageFormat.Bc1));
+    }
+    catch (InvalidDataException) { excessiveVolumeMipsRejected = true; }
+    Check("3D texture storage estimator rejects mip chains longer than volume dimensions permit",
+        excessiveVolumeMipsRejected);
+
 
     var shaderFixture = new ConvertedMaterialDescription(
         "BatmanSuit", new[] { 0.1, 0.1, 0.1 }, new[] { 0.7, 0.7, 0.7 },

@@ -1,6 +1,15 @@
 # Latest branch checkpoint — 13 December 2026
 
 - Branch: `part-a-development`; `main` remains untouched.
+- Verified commit `432bbcb23863db6d0ea78142d2a1ee73107894f8`: Windows .NET 10 WPF Release build succeeded and regression suite reported **524 passed, 0 failed** in [CI run 49161869710](https://github.com/00abdohesham00/application/actions/runs/49161869710).
+- New work adds a conventional 3D texture volume storage estimator with per-mip dimensions/depth, BC block rounding, format validation and a 512 MiB estimate cap. Five regression checks added; CI for this increment is pending.
+- 3D volume storage estimates remain linear-only; they do not infer Xenos tile pitch, endian mode, packed mip tails or native GPU allocation.
+
+---
+
+# Latest branch checkpoint — 13 December 2026
+
+- Branch: `part-a-development`; `main` remains untouched.
 - Verified checkpoint `3f5e1711b40a6153be5d39e05bc0076e8d9b9c97`: Windows .NET 10 WPF Release build succeeded and regression suite reported **523 passed, 0 failed** in [CI run 49161549572](https://github.com/00abdohesham00/application/actions/runs/49161549572).
 - Current increment adds early 3D Xenos mip pitch validation (width coverage, maximum pitch and 32-block alignment) plus a malformed-pitch regression case. CI is pending.
 - Explicit 2D/3D mip chains remain descriptor-driven; packed mip tails, inferred PS4 resource layouts, and native Xbox GPU resource generation are not implemented.
