@@ -252,6 +252,7 @@ public sealed class PreparedAssetPackageBuilder
         const int bufferSize = 128 * 1024;
         byte[] buffer = new byte[bufferSize];
 
+        bool destinationCreated = false;
         try
         {
             using var source = new FileStream(
@@ -260,6 +261,7 @@ public sealed class PreparedAssetPackageBuilder
             using var destination = new FileStream(
                 destinationPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 bufferSize, FileOptions.SequentialScan);
+            destinationCreated = true;
 
             while (true)
             {
@@ -277,7 +279,7 @@ public sealed class PreparedAssetPackageBuilder
         {
             try
             {
-                if (File.Exists(destinationPath))
+                if (destinationCreated && File.Exists(destinationPath))
                     File.Delete(destinationPath);
             }
             catch
