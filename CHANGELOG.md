@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Extended cancellation through MTL material inspection and manifest generation; dependency-graph analysis now forwards its cancellation token into referenced material parsing.
+- Added regression coverage for pre-cancelled MTL inspection.
+
+## Unreleased
+
 - Added cancellation-aware prepared-package texture budget inventory: directory traversal and per-file inspection now observe cancellation, and cancellation is checked before report creation and finalization.
 - Added regression coverage confirming a pre-cancelled budget scan exits without creating its report directory.
 
