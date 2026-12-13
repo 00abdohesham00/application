@@ -608,3 +608,8 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - **B:** added a separate 3D volume storage estimator for the existing supported RGBA8/RGB8 and BC1–BC5 formats. It computes each mip's width, height, depth, block-rounded payload and aggregate bytes, with a 512 MiB safety cap and strict dimension/mip validation.
 - Added regression coverage for BC block rounding, 3D mip dimension reduction, linear-only limitation reporting, zero depth and excessive mip counts. This is a conventional linear payload estimate, not Xenos tiled allocation sizing.
+
+
+## 3D BC volume fixture correction — 13 December 2026
+
+- Corrected the synthetic BC1 volume test's expected base-mip byte count to include all three depth slices (96 bytes for 5×7×3), with a total of 112 bytes across the three explicitly requested mips. The estimator's block-rounded per-slice calculation was correct; the fixture expectation had omitted the volume depth multiplier.

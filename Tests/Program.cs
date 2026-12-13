@@ -4113,8 +4113,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new TextureVolumeStorageEstimateInput("bc1-volume", 5, 7, 3, 3, TextureStorageFormat.Bc1));
     Check("3D texture storage estimator rounds BC block dimensions at every volume mip",
         bc1Volume.Mips.Count == 3 &&
-        bc1Volume.Mips.Select(mip => mip.LinearPayloadBytes).SequenceEqual(new long[] { 32, 8, 8 }) &&
-        bc1Volume.TotalLinearPayloadBytes == 48);
+        bc1Volume.Mips.Select(mip => mip.LinearPayloadBytes).SequenceEqual(new long[] { 96, 8, 8 }) &&
+        bc1Volume.TotalLinearPayloadBytes == 112);
     TextureVolumeStorageEstimate rgbaVolume = volumeEstimator.Estimate(
         new TextureVolumeStorageEstimateInput("rgba-volume", 4, 2, 2, 3, TextureStorageFormat.Rgba8));
     Check("3D texture storage estimator reduces width, height and depth per mip",

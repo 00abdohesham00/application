@@ -2,6 +2,15 @@
 
 - Branch: `part-a-development`; `main` remains untouched.
 - Verified commit `432bbcb23863db6d0ea78142d2a1ee73107894f8`: Windows .NET 10 WPF Release build succeeded and regression suite reported **524 passed, 0 failed** in [CI run 49161869710](https://github.com/00abdohesham00/application/actions/runs/49161869710).
+- New 3D texture volume storage estimator is committed. Its BC1 volume fixture was corrected to count all depth slices in the base mip (96 bytes) and the full tested mip chain (112 bytes). CI for the corrected increment is pending.
+- 3D volume estimates remain conventional linear payload estimates, not Xenos tiled allocation sizing.
+
+---
+
+# Latest branch checkpoint — 13 December 2026
+
+- Branch: `part-a-development`; `main` remains untouched.
+- Verified commit `432bbcb23863db6d0ea78142d2a1ee73107894f8`: Windows .NET 10 WPF Release build succeeded and regression suite reported **524 passed, 0 failed** in [CI run 49161869710](https://github.com/00abdohesham00/application/actions/runs/49161869710).
 - New work adds a conventional 3D texture volume storage estimator with per-mip dimensions/depth, BC block rounding, format validation and a 512 MiB estimate cap. Five regression checks added; CI for this increment is pending.
 - 3D volume storage estimates remain linear-only; they do not infer Xenos tile pitch, endian mode, packed mip tails or native GPU allocation.
 
