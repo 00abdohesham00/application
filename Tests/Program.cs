@@ -10,6 +10,29 @@ string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid
 Directory.CreateDirectory(temp);
 try
 {
+    using (var preCancelledObjLoad = new CancellationTokenSource())
+    {
+        preCancelledObjLoad.Cancel();
+        bool objCancellationObserved = false;
+        try
+        {
+            new ObjMeshLoader().Load(Path.Combine(temp, "not-opened.obj"), preCancelledObjLoad.Token);
+        }
+        catch (OperationCanceledException) { objCancellationObserved = true; }
+        Check("OBJ import observes cancellation before opening the source file", objCancellationObserved);
+    }
+
+    using (var preCancelledMaterialLoad = new CancellationTokenSource())
+    {
+        preCancelledMaterialLoad.Cancel();
+        bool materialCancellationObserved = false;
+        try
+        {
+            new ObjMaterialLoader().Load(Array.Empty<string>(), cancellationToken: preCancelledMaterialLoad.Token);
+        }
+        catch (OperationCanceledException) { materialCancellationObserved = true; }
+        Check("MTL import observes cancellation before processing material libraries", materialCancellationObserved);
+    }
     foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
     {
         int tileGranularity = bytesPerBlock switch { 1 => 128, 2 => 64, _ => 32 };
