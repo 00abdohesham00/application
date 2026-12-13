@@ -62,6 +62,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -113,6 +114,12 @@
                         VerticalAlignment="Center"
                         Background="#526C48"
                         ToolTip="Convert PPM, supported BC1/BC2/BC3/BC4/BC5 UNORM/SNORM DDS, PNG, BMP, JPEG or TIFF textures into a separate output folder"/>
+                <Button Grid.Column="11"
+                        Content="Generate Xbox 360 Shaders"
+                        Click="GenerateXbox360Shaders_Click"
+                        VerticalAlignment="Center"
+                        Background="#76508A"
+                        ToolTip="Generate Shader Model 3 HLSL and validate material-to-PSMB tangent bindings; this does not create XEX or native Xenos resources"/>
                 <Button Grid.Column="10"
                         Content="Estimate Texture Storage"
                         Click="EstimateTextureStorage_Click"
