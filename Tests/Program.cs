@@ -4543,7 +4543,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     try
     {
         var invalidSkinData = validSkin with { TriangleIndices = new[] { 0, 1, 9 } };
-        new SkeletalMeshDataValidator().Validate(invalid);
+        new SkeletalMeshDataValidator().Validate(invalidSkinData);
     }
     catch (InvalidDataException) { invalidTriangleRejected = true; }
     Check("Neutral skeletal mesh rejects out-of-range triangle indices", invalidTriangleRejected);
@@ -4556,7 +4556,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             new SkeletonJoint("root", -1, new Matrix4x4(float.NaN, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)),
             validSkin.Joints[1]
         }};
-        new SkeletalMeshDataValidator().Validate(invalid);
+        new SkeletalMeshDataValidator().Validate(invalidSkinData);
     }
     catch (InvalidDataException) { nonFiniteTransformRejected = true; }
     Check("Neutral skeletal mesh rejects non-finite inverse bind matrices", nonFiniteTransformRejected);
