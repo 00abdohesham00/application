@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Improved Xenos 2D and 3D untile cancellation responsiveness by checking within wide block rows, not only between rows.
+- Added chunked cancellation-aware copying for standalone Xenos endian transforms and an in-place endian path used by 2D/3D surface conversion to avoid a second full-size surface allocation.
+- Added a regression check for cancellation before standalone Xenos endian transformation.
+- Changed PS4 PKG entry-table inspection to read contiguous entries sequentially instead of seeking for every entry, reducing overhead on large tables without changing the report format.
+
 - Added cancellation checks within Xbox 360 asset-budget estimation, including texture and mip-level calculations; prepared-package budget generation forwards its cancellation token into the estimator.
 - Added regression coverage for pre-cancelled budget estimation.
 
