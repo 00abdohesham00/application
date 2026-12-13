@@ -1,4 +1,24 @@
-# Build and test status — 11 December 2026
+# Build and test status — 13 December 2026
+
+## Latest verified Windows CI checkpoint
+
+- Branch: `part-a-development`; `main` remains untouched.
+- Latest verified implementation checkpoint: `ebfe5f85`.
+- Windows .NET 10 WPF Release build: **passed, 0 warnings and 0 errors**.
+- Regression suite: **429 passed, 0 failed**.
+- CI run: [49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358).
+- Documentation-only branch head at the previous checkpoint: `cce83a48`; its CI run [49143576620](https://github.com/00abdohesham00/application/actions/runs/49143576620) completed successfully.
+- Two new Xenos 2D validation changes are now committed after that verified checkpoint; their CI result is pending and must not be confused with the 429-test verified baseline.
+
+## Latest unverified code increment — Xenos descriptor safety
+
+- `Xbox360TextureTiling.Untile2D` now validates bytes-per-block before calculating/allocating the destination buffer.
+- This prevents malformed block-size descriptors from triggering a large avoidable allocation before rejection.
+- Added regression checks for invalid block sizes on both a large requested surface and a minimal surface.
+- Commits: `c18c9c02` (implementation), `2f99dc26` (regression coverage).
+- Verification is pending; the 429-pass result above belongs to the earlier verified code checkpoint.
+
+
 
 ## Latest verified Windows CI — 11 December 2026
 
