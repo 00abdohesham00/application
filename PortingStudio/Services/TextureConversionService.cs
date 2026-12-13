@@ -359,6 +359,7 @@ public sealed class TextureConversionService
             int ddsWidth;
             int ddsHeight;
             if (dds.PixelFormat.StartsWith("DXGI R8", StringComparison.OrdinalIgnoreCase) ||
+                dds.PixelFormat.StartsWith("DXGI R16", StringComparison.OrdinalIgnoreCase) ||
                 dds.PixelFormat.StartsWith("DXGI B8G8R8A8", StringComparison.OrdinalIgnoreCase) ||
                 dds.PixelFormat.StartsWith("DXGI R10G10B10A2", StringComparison.OrdinalIgnoreCase) ||
                 dds.PixelFormat.StartsWith("DXGI B5G6R5", StringComparison.OrdinalIgnoreCase) ||
