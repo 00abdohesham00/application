@@ -1,5 +1,13 @@
 # Build and test status — 13 December 2026
 
+## Latest branch head — verification pending
+
+- Branch: `part-a-development`; `main` remains untouched.
+- Current head: `bff7f4ec1c9e17d8143e3b7d8de71dc5bc7a8d5c`.
+- The latest completed CI checkpoint before this increment is commit `2cb3ae45`: Windows .NET 10 WPF Release build and regression tests passed ([run 49159746657](https://github.com/00abdohesham00/application/actions/runs/49159746657)).
+- Two subsequent commits add exact RGBA/BGRA UNORM versus sRGB metadata labels and four synthetic DDS regression fixtures. Their CI run [49160032483](https://github.com/00abdohesham00/application/actions/runs/49160032483) was queued at this update; the new code is **not yet verified**.
+
+
 ## Latest verified Windows CI checkpoint
 
 - Branch: `part-a-development`; `main` remains untouched.
