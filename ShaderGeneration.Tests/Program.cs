@@ -120,7 +120,9 @@ try
         integrated.PsmbVersion == 2 && integrated.NormalMappedSubmeshes == 1 &&
         File.Exists(integrated.ManifestPath) &&
         File.Exists(Path.Combine(integrated.OutputDirectory, "material-bindings.json")) &&
-        File.ReadAllText(integrated.ManifestPath).Contains("Brick"));
+        File.Exists(Path.Combine(integrated.OutputDirectory, "textures", "texture_0000.dds")) &&
+        File.ReadAllText(integrated.ManifestPath).Contains("textures/texture_0000.dds") &&
+        integrated.BundledTextures == 1 && integrated.BundledTextureBytes == new FileInfo(Path.Combine(root, "normal.dds")).Length);
     Check("Pipeline surfaces per-material shader review items",
         integrated.Warnings.Any(w => w.Contains("Material 'Brick'", StringComparison.Ordinal) &&
             w.Contains("TANGENT0", StringComparison.Ordinal)));
