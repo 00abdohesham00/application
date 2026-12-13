@@ -59,12 +59,23 @@ public sealed class Xbox360MaterialAssetPipeline
                 "No PSMB submesh material names match the supplied MTL library. No shader package was written; check that the OBJ, MTL and PSMB exports come from the same asset revision.");
 
         cancellationToken.ThrowIfCancellationRequested();
-        string fullOutput = Path.GetFullPath(outputDirectory);
-        Xbox360MaterialShaderGenerator.WritePackage(package, fullOutput, cancellationToken);
+        string fullOutput = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
+        string parentDirectory = Path.GetDirectoryName(fullOutput)
+            ?? throw new InvalidDataException("Shader package output has no parent directory.");
+        Directory.CreateDirectory(parentDirectory);
+        FileSystemPathSafety.RejectReparsePoints(parentDirectory, "Shader package output");
+        if (Directory.Exists(fullOutput) || File.Exists(fullOutput))
+            throw new IOException("Shader package output already exists; choose a new directory.");
+
+        // Build the complete package, including both manifests, under a sibling staging
+        // directory. The final output path becomes visible only after every file is ready.
+        string stagingDirectory = fullOutput + ".staging-" + Guid.NewGuid().ToString("N");
+        string stagedManifest = Path.Combine(stagingDirectory, "asset-pipeline-manifest.json");
+        string temporaryManifest = stagedManifest + ".tmp-" + Guid.NewGuid().ToString("N");
         string manifestPath = Path.Combine(fullOutput, "asset-pipeline-manifest.json");
-        string temporaryManifest = manifestPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
+            Xbox360MaterialShaderGenerator.WritePackage(package, stagingDirectory, cancellationToken);
             var manifest = new
             {
                 Schema = "PortingStudio.Xbox360MaterialAssetPipeline.v1",
@@ -83,11 +94,16 @@ public sealed class Xbox360MaterialAssetPipeline
             File.WriteAllText(temporaryManifest,
                 JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporaryManifest, manifestPath, false);
+            File.Move(temporaryManifest, stagedManifest, false);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Directory.Exists(fullOutput) || File.Exists(fullOutput))
+                throw new IOException("Shader package output appeared during generation; refusing to overwrite it.");
+            Directory.Move(stagingDirectory, fullOutput);
         }
         finally
         {
             try { if (File.Exists(temporaryManifest)) File.Delete(temporaryManifest); } catch { }
+            try { if (Directory.Exists(stagingDirectory)) Directory.Delete(stagingDirectory, true); } catch { }
         }
 
         return new(fullOutput, manifestPath, mesh.Version, mesh.Submeshes.Count,
