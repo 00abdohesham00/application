@@ -30,25 +30,27 @@ public sealed class MtlMaterialConversionService
     /// Root within which referenced textures may resolve. When omitted, the MTL directory is the allowed root.
     /// Pass the scanned project root to support conventional references such as ../Textures/albedo.png safely.
     /// </param>
-    public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string? allowedRootDirectory = null)
+    public MaterialConversionResult Convert(string mtlPath, string outputJsonPath, string? allowedRootDirectory = null, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(outputJsonPath))
             throw new ArgumentException("A material manifest output path is required.", nameof(outputJsonPath));
-        return ConvertCore(mtlPath, outputJsonPath, allowedRootDirectory);
+        return ConvertCore(mtlPath, outputJsonPath, allowedRootDirectory, cancellationToken);
     }
 
     /// <summary>
     /// Reads material properties and resolves texture references without writing a manifest.
     /// Useful for validation and dependency analysis workflows.
     /// </summary>
-    public MaterialConversionResult Inspect(string mtlPath, string? allowedRootDirectory = null)
-        => ConvertCore(mtlPath, null, allowedRootDirectory);
+    public MaterialConversionResult Inspect(string mtlPath, string? allowedRootDirectory = null, CancellationToken cancellationToken = default)
+        => ConvertCore(mtlPath, null, allowedRootDirectory, cancellationToken);
 
     private MaterialConversionResult ConvertCore(
         string mtlPath,
         string? outputJsonPath,
-        string? allowedRootDirectory)
+        string? allowedRootDirectory,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(mtlPath)) throw new ArgumentException("An MTL source path is required.", nameof(mtlPath));
         if (!File.Exists(mtlPath)) throw new FileNotFoundException("MTL file not found.", mtlPath);
 
@@ -83,6 +85,7 @@ public sealed class MtlMaterialConversionService
 
         foreach (string raw in File.ReadLines(source))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
             if (lineNumber > MaxLines)
                 throw new InvalidDataException($"The MTL exceeds the {MaxLines:N0}-line safety limit.");
@@ -246,6 +249,7 @@ public sealed class MtlMaterialConversionService
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var descriptions = materials.Select(m => new ConvertedMaterialDescription(
             m.Name, m.Ambient, m.Diffuse, m.Specular, m.Emissive, m.Opacity,
             m.Shininess, m.OpticalDensity, m.TransmissionFilter, m.Sharpness,
@@ -265,7 +269,7 @@ public sealed class MtlMaterialConversionService
             };
             string json = JsonSerializer.Serialize(document,
                 new JsonSerializerOptions { WriteIndented = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
-            WriteManifestAtomically(output, json);
+            WriteManifestAtomically(output, json, cancellationToken);
         }
 
         return new(source, output, descriptions.Count, descriptions.Sum(m => m.Textures.Count),
@@ -273,7 +277,7 @@ public sealed class MtlMaterialConversionService
     }
 
 
-    private static void WriteManifestAtomically(string outputPath, string json)
+    private static void WriteManifestAtomically(string outputPath, string json, CancellationToken cancellationToken)
     {
         string directory = Path.GetDirectoryName(outputPath)!;
         string temporaryPath = Path.Combine(directory,
@@ -281,6 +285,7 @@ public sealed class MtlMaterialConversionService
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             byte[] payload = new UTF8Encoding(false).GetBytes(json);
             using (var stream = new FileStream(
                 temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
@@ -290,6 +295,7 @@ public sealed class MtlMaterialConversionService
                 stream.Flush(flushToDisk: true);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             // The destination is intentionally never overwritten.
             File.Move(temporaryPath, outputPath);
         }
