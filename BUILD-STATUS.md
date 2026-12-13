@@ -233,3 +233,15 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - **B — Research:** Xenos resource layout notes now distinguish format, endian mode, pitch, tiling, depth/array and packed-mip state. Current DDS work remains metadata inspection only; Xenos untile/endian/mip-tail/native output is not implemented.
 - **Verification:** Windows .NET 10 WPF Release build passed and **241 regression checks passed, 0 failed** at code commit `e1c1b25b` ([CI run 48639109628](https://github.com/00abdohesham00/application/actions/runs/48639109628)). The branch-head documentation-only run is separate.
 - **Boundaries:** exact Batman 3 PS4 asset-format compatibility, native Xbox resources, Xbox shader bytecode, XEX packaging and a bootable port remain unverified/not implemented. `main` remains untouched.
+
+
+## Prepared-package mesh repair integration and audit — 13 December 2026
+
+- Added an optional conservative mesh-repair stage directly inside prepared-package creation. Repair runs on the staged OBJ after dependency preparation; original game-project files are not modified.
+- Package repair can merge duplicate positions, remove unused vertices and degenerate triangles, and repair local manifold winding. Simplification remains opt-in and is not enabled by the WPF package workflow.
+- The package builder returns per-model repair metrics and reports progress for each selected model. The WPF workflow displays live preparation progress.
+- Added a portable `Xbox360-Preparation/MeshRepair/mesh-repair-report.json` audit containing package-relative model paths, options, aggregate/per-model metrics, warnings and explicit limitations.
+- The repair audit is written before dependency analysis and final manifest generation, so it is included in the package SHA-256 inventory and verified with the rest of the package.
+- Regression coverage verifies post-weld degenerate removal, duplicate/unused vertex handling, dependency preservation, unchanged source OBJ, PSMB read-back conversion, audit-report contents and manifest inclusion.
+- Verified at code commit `ebfe5f85`: Windows .NET 10 WPF Release build succeeded with **0 warnings and 0 errors**; **429 regression checks passed, 0 failed** ([CI run 49143265358](https://github.com/00abdohesham00/application/actions/runs/49143265358)).
+- This remains OBJ-level preparation and audit evidence. It does not create Xenos-native meshes, Xbox 360 shader binaries, an XEX, or a playable game port.
