@@ -1639,6 +1639,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             File.Exists(convertedR16[0].Output) && convertedR16[0].Width == 1 && convertedR16[0].Height == 1);
     }
 
+    foreach (var unsupportedFloat in new (uint Format, int Bytes, string Name)[]
+    {
+        (10, 8, "R16G16B16A16_FLOAT"),
+        (34, 4, "R16G16_FLOAT"),
+        (54, 2, "R16_FLOAT")
+    })
+    {
+        byte[] floatDds = new byte[148 + unsupportedFloat.Bytes];
+        "DDS "u8.CopyTo(floatDds);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(20), (uint)unsupportedFloat.Bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(80), 4);
+        "DX10"u8.CopyTo(floatDds.AsSpan(84, 4));
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(128), unsupportedFloat.Format);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(132), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(140), 1);
+        string floatPath = Path.Combine(project, $"unsupported-{unsupportedFloat.Format}.dds");
+        File.WriteAllBytes(floatPath, floatDds);
+        bool rejectedFloat = false;
+        try { _ = new DdsLinearDecoder().DecodeTopMip(floatPath); }
+        catch (NotSupportedException) { rejectedFloat = true; }
+        Check($"DXGI {unsupportedFloat.Name} is not silently interpreted as UNORM",
+            rejectedFloat);
+    }
+
     foreach (uint linearFormat in new uint[] { 28, 87 })
     {
         bool bgra = linearFormat == 87;
