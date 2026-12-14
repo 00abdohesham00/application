@@ -118,14 +118,18 @@ public partial class MainWindow
             new SkeletalInterchangeFileService().Save(
                 saveDialog.FileName, converted.Mesh, converted.Animation);
 
+            int reorderedJointCount = Enumerable.Range(
+                0, converted.HierarchyPlan.SourceToTargetJointMap.Count)
+                .Count(index => converted.HierarchyPlan.SourceToTargetJointMap[index] != index);
             StatusText.Text =
                 $"Skeletal hierarchy normalized: {converted.Mesh.Joints.Count:N0} joints";
             MessageBox.Show(
                 this,
                 $"NORMALIZATION COMPLETE\\n\\n" +
                 $"Joints: {converted.Mesh.Joints.Count:N0}\\n" +
+                $"Reordered joints: {reorderedJointCount:N0}\\n" +
                 $"Weighted vertices: {converted.Mesh.VertexWeights.Count(v => v.Count > 0):N0}\\n" +
-                $"Animation tracks: {converted.Animation?.Tracks.Count ?? 0:N0}\\n\\n" +
+                $"Animation tracks remapped: {converted.Animation?.Tracks.Count ?? 0:N0}\\n\\n" +
                 string.Join("\\n\\n", converted.Warnings) +
                 "\\n\\nThe original file was not modified.",
                 "Skeletal hierarchy normalization",
