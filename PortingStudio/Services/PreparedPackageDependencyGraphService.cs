@@ -164,6 +164,7 @@ public sealed class PreparedPackageDependencyGraphService
             throw new InvalidDataException($"Prepared package references more than {MaximumMaterialLibraries} material libraries.");
 
         var materialInspector = new MtlMaterialConversionService();
+        var shaderPlanningMaterials = new List<ConvertedMaterialDescription>();
         foreach (var entry in materialLibraries.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -171,9 +172,12 @@ public sealed class PreparedPackageDependencyGraphService
             foreach (string warning in material.Warnings)
                 AddWarning(warnings, $"{entry.Key}: {warning}");
 
+            IReadOnlyList<ConvertedMaterialDescription> descriptions =
+                material.MaterialDescriptions ?? Array.Empty<ConvertedMaterialDescription>();
+            shaderPlanningMaterials.AddRange(descriptions);
+
             foreach (MaterialTextureReference texture in
-                (material.MaterialDescriptions ?? Array.Empty<ConvertedMaterialDescription>())
-                .SelectMany(description => description.Textures))
+                descriptions.SelectMany(description => description.Textures))
             {
                 if (texture.Exists && !string.IsNullOrWhiteSpace(texture.ResolvedPath))
                 {
@@ -191,11 +195,19 @@ public sealed class PreparedPackageDependencyGraphService
 
         string outputDirectory = Path.Combine(root, "Xbox360-Preparation", "Dependencies");
         string outputPath = Path.Combine(outputDirectory, "dependency-graph.json");
-        if (File.Exists(outputPath) || Directory.Exists(outputPath))
-            throw new IOException("Dependency graph output already exists; use a fresh prepared package.");
+        string shaderPlanPath = Path.Combine(outputDirectory, "material-shader-translation-plan.json");
+        if (File.Exists(outputPath) || Directory.Exists(outputPath) ||
+            File.Exists(shaderPlanPath) || Directory.Exists(shaderPlanPath))
+            throw new IOException("Dependency and material-plan outputs already exist; use a fresh prepared package.");
         FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Dependency graph output directory");
         Directory.CreateDirectory(outputDirectory);
         FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Dependency graph output directory");
+
+        MaterialShaderTranslationPlanResult shaderPlan =
+            new MaterialShaderTranslationPlanner().CreateAndWrite(
+                shaderPlanningMaterials, shaderPlanPath, cancellationToken);
+        AddWarning(warnings,
+            $"Material shader translation plan written to {Path.GetRelativePath(root, shaderPlan.OutputPath).Replace('\\', '/')} for {shaderPlan.Plan.MaterialsPlanned:N0} materials; this is planning metadata, not native shader bytecode.");
 
         var graph = new PreparedPackageDependencyGraph(
             "PortingStudio.PreparedPackageDependencyGraph.v1",
