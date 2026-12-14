@@ -6238,6 +6238,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("GLB material extractor rejects remote image URLs without network access",
         remoteImageRejected && !Directory.Exists(remoteImageOutput));
 
+    string invalidSamplerGlb = Path.Combine(temp, "invalid-sampler.glb");
+    File.WriteAllBytes(invalidSamplerGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"samplers":[{"wrapS":12345}],"textures":[{"source":0,"sampler":0}],"materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]}""",
+        embeddedPngSignature));
+    string invalidSamplerOutput = Path.Combine(temp, "invalid-sampler-output");
+    bool invalidSamplerRejected = false;
+    try { new GlbMaterialTextureExtractor().Extract(invalidSamplerGlb, invalidSamplerOutput); }
+    catch (InvalidDataException) { invalidSamplerRejected = true; }
+    Check("GLB material extractor rejects invalid sampler enums without publishing output",
+        invalidSamplerRejected && !Directory.Exists(invalidSamplerOutput));
+
     string invalidEmbeddedImageGlb = Path.Combine(temp, "invalid-embedded-image.glb");
     File.WriteAllBytes(invalidEmbeddedImageGlb, CreateGlbFixture(
         """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}]}""",
