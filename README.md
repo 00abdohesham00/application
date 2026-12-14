@@ -132,3 +132,8 @@ The format-aware storage estimator reports per-mip linear payload sizes for RGB8
 ### Main-window texture storage estimator
 
 Select a scanned single-surface 2D DDS or PPM file and choose **Estimate Texture Storage**. The view lists every mip's linear payload and the total. DDS BC1–BC5 formats use 4×4 block rounding; PPM uses RGB8 (three bytes per pixel). Arrays, cube maps, 3D textures and unsupported DDS formats are rejected rather than silently undercounted. The result explicitly excludes Xbox 360 Xenos tiling, pitch/alignment, endian conversion, packed mip tails and native headers; it is not a console allocation size.
+
+
+### Source asset signature inventory
+
+`SourceAssetClassifier` performs a bounded, read-only prefix inspection of individual extracted files and can build a batch inventory from an existing file list. Recognized signatures include PS4 PKG and PARAM.SFO prefixes, DDS, PNG, JPEG, RIFF/WAVE, Ogg, ZIP and binary glTF 2.0. A verified signature is reported separately from an extension-only candidate; signature/extension disagreements are surfaced instead of silently trusting the filename. DAT/HDR and title-specific TT Games extensions remain unverified candidates until a format-specific inspector validates them. The batch API caps input at 100,000 files and 4 TiB aggregate declared size, checks cancellation between files, and reads only a 32-byte prefix per file. This is inventory triage, not extraction, decryption, archive decompression or proprietary payload decoding.
