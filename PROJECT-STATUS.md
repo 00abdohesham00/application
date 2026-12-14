@@ -4,9 +4,9 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest implementation batch:** DXGI R16/RG16 half-float DDS preview support and regression fixtures (CI pending)  
-**Last verified code checkpoint:** `b8d0a9ee24040c5b4f1faf24b8150f749971c5c8`  
-**Verification:** Windows .NET 10 WPF Release build passed; regression suite **607 passed, 0 failed** in [GitHub Actions run 49339941365](https://github.com/00abdohesham00/application/actions/runs/49339941365). The user also confirmed a local Release build succeeded after pulling commit `98d0dd6`. The follow-up research-note refresh is documentation-only.
+**Latest implementation batch:** DXGI R16/RG16 half-float DDS padded-row, clamping and malformed-row regression coverage (CI pending)  
+**Last verified code checkpoint:** `fe206606260cc4439945b34f1142ab6820b4eceb`  
+**Verification:** Windows .NET 10 WPF Release build passed; regression suite **611 passed, 0 failed** in [GitHub Actions run 49341412234](https://github.com/00abdohesham00/application/actions/runs/49341412234). The user also confirmed a local Release build succeeded after pulling commit `aeb5246`. New padded-row and malformed-row fixtures are awaiting CI.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
