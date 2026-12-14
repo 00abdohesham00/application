@@ -68,8 +68,10 @@ public sealed class Xbox360AssetBudgetEstimator
             cancellationToken.ThrowIfCancellationRequested();
             if (textureBreakdown.Count >= MaximumTextures)
                 throw new InvalidDataException($"Texture budget input exceeds the {MaximumTextures:N0}-texture planning limit.");
-            if (string.IsNullOrWhiteSpace(texture.Name))
-                throw new InvalidDataException("Texture budget input requires a name.");
+            if (texture is null)
+                throw new InvalidDataException("Texture budget input contains a null entry.");
+            if (string.IsNullOrWhiteSpace(texture.Name) || texture.Name.Length > 4_096)
+                throw new InvalidDataException("Texture budget input requires a non-empty name no longer than 4,096 characters.");
             if (texture.Width <= 0 || texture.Height <= 0 || texture.Width > 32768 || texture.Height > 32768)
                 throw new InvalidDataException($"Texture '{texture.Name}' has invalid dimensions.");
             if (texture.MipCount < 1 || texture.MipCount > 32)
