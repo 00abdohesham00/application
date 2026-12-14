@@ -175,3 +175,10 @@ The source-asset audit and plaintext PKG metadata extraction workflows also expo
 ### Source audit and PKG extraction cancellation verification
 
 The Windows CI pipeline includes a focused cancellation regression harness for the source-asset audit and plaintext PKG metadata extractor. It exercises cancellation between streamed source files and during a large synthetic allowlisted PKG metadata copy, then checks that no partial metadata files are published and the temporary staging directory is removed. The fixture uses synthetic package metadata only; it does not access encrypted PFS content or decrypt game assets.
+
+
+### Xbox 360-oriented vertex-stream intermediate
+
+The **Xbox 360 Vertex Stream Intermediate** writer accepts validated PSMB v1/v2 files and emits separate per-submesh vertex and UInt16 index payloads plus a SHA-256 manifest. PSMB v2 tangent frames are packed as normalized SHORT4N values; PSMB v1 remains tangent-free. The read-back verifier checks payload hashes and lengths, declared attribute offsets/strides, finite positions and UVs, normalized normal/tangent data, index bounds, safe relative paths and unexpected files.
+
+The main-window **Export Vertex Streams** action selects a PSMB file and creates a uniquely named package folder under the chosen parent directory; **Cancel Vertex Streams** discards staged output. The current application-defined layout uses FLOAT3 positions, SHORT4N normals, optional SHORT4N tangents and FLOAT16_2 UVs. These are descriptive intermediate format labels only. The package does **not** contain an XDK-native vertex declaration, GPU fetch constants, native XG/XPR headers or proof of Xbox 360 hardware acceptance. See [the vertex-stream intermediate specification](docs/XBOX360_VERTEX_STREAM_INTERMEDIATE.md).
