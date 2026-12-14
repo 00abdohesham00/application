@@ -7,7 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Threading.Tasks;
+using System.Threading;\nusing System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -32,7 +32,7 @@ public partial class MainWindow : Window
     private string? _selectedPath;
     private ScanReport? _lastReport;
     private ICollectionView? _filesView;
-    private ObjMeshData? _currentObjMesh;
+    private ObjMeshData? _currentObjMesh;\n    private CancellationTokenSource? _preparedPackageCancellation;
 
     private readonly List<GeometryModel3D> _currentGeometryModels = new();
     private readonly Dictionary<GeometryModel3D, Material> _originalMaterials = new();
@@ -1919,8 +1919,16 @@ public partial class MainWindow : Window
     // DEPENDENCY-CLOSED PREPARED ASSET PACKAGE
     // ============================================================
 
+    private void CancelPreparedPackage_Click(object sender, RoutedEventArgs e)
+    {
+        _preparedPackageCancellation?.Cancel();
+        StatusText.Text = "Cancellation requested; finishing the current safe operation...";
+    }
+
     private async void BuildPreparedPackage_Click(object sender, RoutedEventArgs e)
     {
+        if (_preparedPackageCancellation is not null)
+            return;
         if (string.IsNullOrWhiteSpace(_selectedPath) || !Directory.Exists(_selectedPath))
         {
             MessageBox.Show("Choose a game project folder first.", "Prepared package",
@@ -1969,6 +1977,12 @@ public partial class MainWindow : Window
                 PreserveBoundariesAndSharpEdges: true);
         }
 
+        var cancellationSource = new CancellationTokenSource();
+        CancellationToken cancellationToken = cancellationSource.Token;
+        _preparedPackageCancellation = cancellationSource;
+        CancelPreparedPackageButton.IsEnabled = true;
+        StatusText.Text = "Starting prepared-package workflow...";
+
         try
         {
             StatusText.Text = repairOptions is null
@@ -1984,6 +1998,7 @@ public partial class MainWindow : Window
                 modelPicker.FileNames,
                 _selectedPath,
                 folderPicker.FolderName,
+                cancellationToken: cancellationToken,
                 meshRepairOptions: repairOptions,
                 progress: packageProgress);
 
@@ -1995,7 +2010,8 @@ public partial class MainWindow : Window
                 StatusText.Text = "Writing portable mesh-repair audit report...";
                 meshRepairReport = await Task.Run(() =>
                     new PreparedPackageMeshRepairReportService().CreateAndWrite(
-                        folderPicker.FolderName, repairResults, repairOptions));
+                        folderPicker.FolderName, repairResults, repairOptions, cancellationToken),
+                    cancellationToken);
             }
 
             StatusText.Text = "Converting prepared OBJ models to validated intermediate mesh buffers...";
@@ -2004,7 +2020,8 @@ public partial class MainWindow : Window
 
             StatusText.Text = "Independently verifying mesh report hashes and PSMB geometry...";
             PreparedPackageMeshConversionVerificationResult meshVerification = await Task.Run(() =>
-                new PreparedPackageMeshConversionReportVerifier().Verify(folderPicker.FolderName));
+                new PreparedPackageMeshConversionService().Verify(folderPicker.FolderName, cancellationToken),
+                cancellationToken);
             if (!meshVerification.IsValid)
                 throw new InvalidDataException(
                     "The prepared mesh conversion report failed verification: " +
@@ -2013,11 +2030,14 @@ public partial class MainWindow : Window
             StatusText.Text = "Analyzing mesh bounds, triangle quality, winding, and UV ranges...";
             PreparedPackageMeshQualityResult meshQuality = await Task.Run(() =>
                 new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(
-                    folderPicker.FolderName, meshConversion));
+                    folderPicker.FolderName, meshConversion, cancellationToken),
+                cancellationToken);
 
             StatusText.Text = "Building and validating the package dependency graph...";
             PreparedPackageDependencyGraphResult dependencyGraph = await Task.Run(() =>
-                new PreparedPackageDependencyGraphService().AnalyzeAndWrite(folderPicker.FolderName));
+                new PreparedPackageDependencyGraphService().AnalyzeAndWrite(
+                    folderPicker.FolderName, cancellationToken),
+                cancellationToken);
 
             StatusText.Text = "Converting package materials and analyzing shader feature requirements...";
             string materialOutputRoot = Path.Combine(
@@ -2036,6 +2056,7 @@ public partial class MainWindow : Window
             var materialConverter = new MtlMaterialConversionService();
             foreach (string materialLibrary in materialLibraries)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 string relativeMtl = Path.GetRelativePath(folderPicker.FolderName, materialLibrary);
                 string materialManifestPath = Path.Combine(
                     materialOutputRoot, Path.ChangeExtension(relativeMtl, ".material.json"));
@@ -2065,10 +2086,12 @@ public partial class MainWindow : Window
                 new PreparedPackageAssetBudgetService().CreateAndWrite(
                     folderPicker.FolderName,
                     meshConversion,
-                    CompatibilityProfile.BuiltIns[0]));
+                    CompatibilityProfile.BuiltIns[0],
+                    cancellationToken),
+                cancellationToken);
 
             StatusText.Text = "Running structural validation on the prepared package and mesh outputs...";
-            ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName);
+            ScanReport packageScan = await _analyzer.AnalyzeAsync(folderPicker.FolderName, cancellationToken);
             CompatibilityReport structuralValidation = await Task.Run(() =>
                 new CompatibilityAnalyzer().Analyze(
                     packageScan,
@@ -2087,6 +2110,7 @@ public partial class MainWindow : Window
                 "portingstudio-package-manifest.json");
             var packageMetadata = await Task.Run(() =>
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(reportDirectory);
                 CompatibilityReportExporter.ExportJson(structuralValidation, validationJsonPath);
                 CompatibilityReportExporter.ExportHtml(structuralValidation, validationHtmlPath);
@@ -2112,15 +2136,17 @@ public partial class MainWindow : Window
                 File.WriteAllLines(preparationWarningsPath, detailedWarnings);
 
                 var manifestService = new PreparedPackageManifestService();
+                cancellationToken.ThrowIfCancellationRequested();
                 PreparedPackageManifest createdManifest = manifestService.Create(
                     folderPicker.FolderName,
                     manifestPath,
                     _selectedPath,
-                    CompatibilityProfile.BuiltIns[0].Name);
+                    CompatibilityProfile.BuiltIns[0].Name,
+                    cancellationToken);
                 PreparedPackageVerificationResult checkedPackage =
-                    manifestService.Verify(folderPicker.FolderName, manifestPath);
+                    manifestService.Verify(folderPicker.FolderName, manifestPath, cancellationToken);
                 return (Manifest: createdManifest, Verification: checkedPackage);
-            });
+            }, cancellationToken);
             PreparedPackageManifest manifest = packageMetadata.Manifest;
             PreparedPackageVerificationResult verification = packageMetadata.Verification;
             if (!verification.IsValid)
@@ -2195,13 +2221,20 @@ public partial class MainWindow : Window
         }
         catch (OperationCanceledException)
         {
-            StatusText.Text = "Prepared package operation cancelled.";
+            StatusText.Text = "Prepared package operation cancelled. Partial output may remain in the selected destination.";
+            FooterText.Text = "Review or remove the incomplete output folder before starting another package build.";
         }
         catch (Exception ex)
         {
             StatusText.Text = "Prepared package creation failed.";
             MessageBox.Show(ex.Message, "Prepared package error",
                 MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _preparedPackageCancellation = null;
+            CancelPreparedPackageButton.IsEnabled = false;
+            cancellationSource.Dispose();
         }
     }
 
