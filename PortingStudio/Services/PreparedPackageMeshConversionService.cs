@@ -155,7 +155,7 @@ public sealed class PreparedPackageMeshConversionReportVerifier
 
                 using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
-                    string hash = System.Convert.ToHexString(SHA256.HashData(stream));
+                    string hash = ComputeSha256(stream, cancellationToken);
                     if (!string.Equals(hash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
                     {
                         issues.Add($"PSMB SHA-256 mismatch: {entry.RelativePath}");
@@ -294,7 +294,7 @@ public sealed class PreparedPackageMeshConversionService
                 string stagedMesh = SafePath(stagingOutput, meshRelative);
                 var info = new FileInfo(stagedMesh);
                 using var stream = new FileStream(stagedMesh, FileMode.Open, FileAccess.Read, FileShare.Read);
-                string sha256 = System.Convert.ToHexString(SHA256.HashData(stream));
+                string sha256 = ComputeSha256(stream, cancellationToken);
                 reportFiles.Add(new PreparedPackageMeshConversionReportFile(
                     item.OutputRelativePath, info.Length, sha256, item.Submeshes,
                     item.Vertices, item.Triangles, item.Indices));
@@ -337,6 +337,21 @@ public sealed class PreparedPackageMeshConversionService
         {
             try { if (Directory.Exists(stagingRoot)) Directory.Delete(stagingRoot, true); } catch { }
         }
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return System.Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static string[] EnumerateObjFiles(string root, CancellationToken cancellationToken)
