@@ -59,6 +59,26 @@
                     Margin="0,0,10,0"
                     Background="#713C43"
                     ToolTip="Cancel active material shader package generation; staged output is discarded."/>
+            <Button x:Name="CancelSourceAuditButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel Audit"
+                    Click="CancelSourceAudit_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel source-file hashing and readiness analysis without changing source files."/>
+            <Button x:Name="CancelPkgMetadataButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel PKG"
+                    Click="CancelPkgMetadata_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel allowlisted plaintext PKG metadata extraction and clean staged output."/>
         </DockPanel>
 
         <!-- TOOLBAR -->
