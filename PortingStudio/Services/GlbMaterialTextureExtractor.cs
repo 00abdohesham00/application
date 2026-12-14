@@ -22,6 +22,7 @@ public sealed class GlbMaterialTextureExtractor
 {
     private const long MaximumFileBytes = 512L * 1024 * 1024;
     private const int MaximumImageBytes = 64 * 1024 * 1024;
+    private const long MaximumTotalImageBytes = 512L * 1024 * 1024;
     private const uint JsonChunk = 0x4E4F534A;
     private const uint BinaryChunk = 0x004E4942;
 
@@ -71,6 +72,7 @@ public sealed class GlbMaterialTextureExtractor
         var warnings = new List<string>();
         var images = new List<GlbExtractedImage>();
         var textureFiles = new Dictionary<int, string>();
+        long totalImageBytes = 0;
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent)) throw new InvalidOperationException("Output parent directory could not be determined.");
         Directory.CreateDirectory(parent);
@@ -109,8 +111,10 @@ public sealed class GlbMaterialTextureExtractor
                     long offset = view.TryGetProperty("byteOffset", out JsonElement offsetElement) ? offsetElement.GetInt64() : 0;
                     long length = view.GetProperty("byteLength").GetInt64();
                     if (offset < 0 || length <= 0 || length > MaximumImageBytes ||
+                        length > MaximumTotalImageBytes - totalImageBytes ||
                         offset > binary.Length || length > binary.Length - offset)
                         throw new InvalidDataException($"GLB image {i} payload is outside the bounded embedded buffer or exceeds 64 MiB.");
+                    totalImageBytes = checked(totalImageBytes + length);
                     byte[] payload = binary.Slice(checked((int)offset), checked((int)length)).ToArray();
                     ValidateImageSignature(payload, mime, i);
                     string name = $"image_{i:D4}{extension}";
