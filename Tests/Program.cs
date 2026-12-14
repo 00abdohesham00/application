@@ -2553,6 +2553,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 ? file.SubmeshDetails.All(detail => detail.ConnectedComponents == 2)
                 : file.SubmeshDetails.All(detail => detail.ConnectedComponents == 1)));
 
+    string budgetTgaPath = Path.Combine(sharedPackageOutput, "Textures", "budget-fixture.tga");
+    Directory.CreateDirectory(Path.GetDirectoryName(budgetTgaPath)!);
+    byte[] budgetTgaHeader = new byte[18];
+    budgetTgaHeader[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(budgetTgaHeader.AsSpan(12, 2), 64);
+    BinaryPrimitives.WriteUInt16LittleEndian(budgetTgaHeader.AsSpan(14, 2), 32);
+    budgetTgaHeader[16] = 24;
+    File.WriteAllBytes(budgetTgaPath, budgetTgaHeader);
+
     string assetBudgetOutputDirectory = Path.Combine(
         sharedPackageOutput, "Xbox360-Preparation", "AssetBudget");
     using (var canceledAssetBudget = new CancellationTokenSource())
@@ -2573,11 +2582,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     PreparedPackageAssetBudgetResult preparedBudgetResult =
         new PreparedPackageAssetBudgetService().CreateAndWrite(
             sharedPackageOutput, batchMeshConversion, CompatibilityProfile.BuiltIns[0]);
-    Check("Prepared package asset budget inventories supported PPM textures and writes report",
-        preparedBudgetResult.Report.TextureCount == 1 &&
+    Check("Prepared package asset budget inventories PPM and supported TGA textures and writes report",
+        preparedBudgetResult.Report.TextureCount == 2 &&
         preparedBudgetResult.Report.SkippedTextureCount == 0 &&
+        preparedBudgetResult.Report.Budget.TextureBreakdown?.Count == 2 &&
+        preparedBudgetResult.Report.Budget.TextureBreakdown.Any(texture =>
+            texture.Name.EndsWith("budget-fixture.tga", StringComparison.OrdinalIgnoreCase)) &&
         File.Exists(preparedBudgetResult.OutputPath) &&
-        preparedBudgetResult.Report.Budget.EstimatedMeshBufferBytes > 0);
+        preparedBudgetResult.Report.Budget.EstimatedMeshBufferBytes > 0 &&
+        preparedBudgetResult.Report.Limitations.Any(limitation =>
+            limitation.Contains("TGA dimensions are measured", StringComparison.OrdinalIgnoreCase)));
 
     File.Delete(auditedMeshPath);
     PreparedPackageMeshConversionVerificationResult missingMeshOutput =
