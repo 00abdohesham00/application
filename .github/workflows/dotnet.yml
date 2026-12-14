@@ -33,3 +33,5 @@ jobs:
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
       - name: Run semantic validation tests
         run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
+      - name: Run shader generation tests
+        run: dotnet run --project ShaderGeneration.Tests/ShaderGeneration.Tests.csproj --configuration Release
