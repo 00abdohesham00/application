@@ -5765,6 +5765,123 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
 
 
+    string validPngPath = Path.Combine(temp, "valid-rgba.png");
+    File.WriteAllBytes(validPngPath, CreatePngFixture(8, 6,
+        ("IDAT", new byte[] { 1, 2, 3, 4 }),
+        ("IEND", Array.Empty<byte>())));
+    PngStructuralInspectionReport validPng = new PngStructuralInspector().Inspect(validPngPath);
+    Check("PNG inspector validates IHDR, IDAT and IEND chunks with correct CRCs",
+        validPng.Width == 2 && validPng.Height == 1 && validPng.BitDepth == 8 &&
+        validPng.ColorType == 6 && validPng.IdatPayloadBytes == 4 &&
+        validPng.ChunkTypes.SequenceEqual(new[] { "IHDR", "IDAT", "IEND" }));
+
+    string indexedPngPath = Path.Combine(temp, "valid-indexed.png");
+    File.WriteAllBytes(indexedPngPath, CreatePngFixture(2, 3,
+        ("PLTE", new byte[] { 255, 0, 0, 0, 255, 0 }),
+        ("IDAT", new byte[] { 1, 2, 3 }),
+        ("IEND", Array.Empty<byte>())));
+    PngStructuralInspectionReport indexedPng = new PngStructuralInspector().Inspect(indexedPngPath);
+    Check("PNG inspector accepts indexed images with a palette sized for their bit depth",
+        indexedPng.ColorType == 3 && indexedPng.BitDepth == 2 && indexedPng.ChunkTypes.Contains("PLTE"));
+
+    string badPngCrcPath = Path.Combine(temp, "bad-crc.png");
+    byte[] badPngCrc = File.ReadAllBytes(validPngPath);
+    badPngCrc[badPngCrc.Length - 1] ^= 0x01;
+    File.WriteAllBytes(badPngCrcPath, badPngCrc);
+    bool badPngCrcRejected = false;
+    try { new PngStructuralInspector().Inspect(badPngCrcPath); }
+    catch (InvalidDataException) { badPngCrcRejected = true; }
+    Check("PNG inspector rejects a chunk with an invalid CRC", badPngCrcRejected);
+
+    string invalidPngBitDepthPath = Path.Combine(temp, "invalid-bit-depth.png");
+    File.WriteAllBytes(invalidPngBitDepthPath, CreatePngFixture(4, 6,
+        ("IDAT", new byte[] { 1 }),
+        ("IEND", Array.Empty<byte>())));
+    bool invalidPngBitDepthRejected = false;
+    try { new PngStructuralInspector().Inspect(invalidPngBitDepthPath); }
+    catch (InvalidDataException) { invalidPngBitDepthRejected = true; }
+    Check("PNG inspector rejects bit depths invalid for the declared color type", invalidPngBitDepthRejected);
+
+    string missingPngEndPath = Path.Combine(temp, "missing-iend.png");
+    File.WriteAllBytes(missingPngEndPath, CreatePngFixture(8, 6,
+        ("IDAT", new byte[] { 1, 2, 3 })));
+    bool missingPngEndRejected = false;
+    try { new PngStructuralInspector().Inspect(missingPngEndPath); }
+    catch (InvalidDataException) { missingPngEndRejected = true; }
+    Check("PNG inspector rejects files without a final IEND chunk", missingPngEndRejected);
+
+    string duplicatePngHeaderPath = Path.Combine(temp, "duplicate-ihdr.png");
+    byte[] repeatedHeader = new byte[13];
+    BinaryPrimitives.WriteUInt32BigEndian(repeatedHeader, 2);
+    BinaryPrimitives.WriteUInt32BigEndian(repeatedHeader.AsSpan(4), 1);
+    repeatedHeader[8] = 8;
+    repeatedHeader[9] = 6;
+    File.WriteAllBytes(duplicatePngHeaderPath, CreatePngFixture(8, 6,
+        ("IHDR", repeatedHeader),
+        ("IDAT", new byte[] { 1 }),
+        ("IEND", Array.Empty<byte>())));
+    bool duplicatePngHeaderRejected = false;
+    try { new PngStructuralInspector().Inspect(duplicatePngHeaderPath); }
+    catch (InvalidDataException) { duplicatePngHeaderRejected = true; }
+    Check("PNG inspector rejects duplicate IHDR chunks", duplicatePngHeaderRejected);
+
+    string nonconsecutiveIdatPath = Path.Combine(temp, "nonconsecutive-idat.png");
+    File.WriteAllBytes(nonconsecutiveIdatPath, CreatePngFixture(8, 6,
+        ("IDAT", new byte[] { 1 }),
+        ("tEXt", Encoding.ASCII.GetBytes("key\0value")),
+        ("IDAT", new byte[] { 2 }),
+        ("IEND", Array.Empty<byte>())));
+    bool nonconsecutiveIdatRejected = false;
+    try { new PngStructuralInspector().Inspect(nonconsecutiveIdatPath); }
+    catch (InvalidDataException) { nonconsecutiveIdatRejected = true; }
+    Check("PNG inspector rejects IDAT chunks separated by ancillary chunks", nonconsecutiveIdatRejected);
+
+    string unknownCriticalPngPath = Path.Combine(temp, "unknown-critical.png");
+    File.WriteAllBytes(unknownCriticalPngPath, CreatePngFixture(8, 6,
+        ("ABCD", new byte[] { 1 }),
+        ("IDAT", new byte[] { 2 }),
+        ("IEND", Array.Empty<byte>())));
+    bool unknownCriticalPngRejected = false;
+    try { new PngStructuralInspector().Inspect(unknownCriticalPngPath); }
+    catch (InvalidDataException) { unknownCriticalPngRejected = true; }
+    Check("PNG inspector rejects unknown critical chunks", unknownCriticalPngRejected);
+
+    string unknownAncillaryPngPath = Path.Combine(temp, "unknown-ancillary.png");
+    File.WriteAllBytes(unknownAncillaryPngPath, CreatePngFixture(8, 6,
+        ("vpAg", new byte[] { 1, 2 }),
+        ("IDAT", new byte[] { 3 }),
+        ("IEND", Array.Empty<byte>())));
+    PngStructuralInspectionReport unknownAncillaryPng = new PngStructuralInspector().Inspect(unknownAncillaryPngPath);
+    Check("PNG inspector CRC-checks and warns about unknown ancillary chunks",
+        unknownAncillaryPng.Warnings.Any(w => w.Contains("vpAg", StringComparison.Ordinal)));
+
+    string trailingPngPath = Path.Combine(temp, "trailing-after-iend.png");
+    File.WriteAllBytes(trailingPngPath, File.ReadAllBytes(validPngPath).Concat(new byte[] { 0x7f }).ToArray());
+    bool trailingPngRejected = false;
+    try { new PngStructuralInspector().Inspect(trailingPngPath); }
+    catch (InvalidDataException) { trailingPngRejected = true; }
+    Check("PNG inspector rejects trailing bytes after IEND", trailingPngRejected);
+
+    string missingPalettePath = Path.Combine(temp, "missing-palette.png");
+    File.WriteAllBytes(missingPalettePath, CreatePngFixture(2, 3,
+        ("IDAT", new byte[] { 1 }),
+        ("IEND", Array.Empty<byte>())));
+    bool missingPaletteRejected = false;
+    try { new PngStructuralInspector().Inspect(missingPalettePath); }
+    catch (InvalidDataException) { missingPaletteRejected = true; }
+    Check("PNG inspector requires PLTE for indexed color type 3", missingPaletteRejected);
+
+    using (var preCancelledPng = new CancellationTokenSource())
+    {
+        preCancelledPng.Cancel();
+        bool observed = false;
+        try { new PngStructuralInspector().Inspect(Path.Combine(temp, "not-opened.png"), preCancelledPng.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("PNG structural inspection observes cancellation before opening the source", observed);
+    }
+
+
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
@@ -5914,4 +6031,39 @@ byte[] CreateGlbFixture(
     foreach (var chunk in extraChunks)
         AddChunk(chunk.Type, chunk.Payload);
     return result;
+}
+
+byte[] CreatePngFixture(byte bitDepth, byte colorType, params (string Type, byte[] Data)[] chunks)
+{
+    using var output = new MemoryStream();
+    output.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+    byte[] header = new byte[13];
+    BinaryPrimitives.WriteUInt32BigEndian(header, 2);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 1);
+    header[8] = bitDepth;
+    header[9] = colorType;
+    AddChunk("IHDR", header);
+    foreach (var chunk in chunks)
+        AddChunk(chunk.Type, chunk.Data);
+    return output.ToArray();
+
+    void AddChunk(string type, byte[] data)
+    {
+        byte[] typeBytes = Encoding.ASCII.GetBytes(type);
+        byte[] lengthBytes = new byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(lengthBytes, checked((uint)data.Length));
+        output.Write(lengthBytes);
+        output.Write(typeBytes);
+        output.Write(data);
+        uint crc = 0xffffffffu;
+        foreach (byte value in typeBytes.Concat(data))
+        {
+            crc ^= value;
+            for (int bit = 0; bit < 8; bit++)
+                crc = (crc & 1) != 0 ? 0xedb88320u ^ (crc >> 1) : crc >> 1;
+        }
+        Span<byte> crcBytes = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(crcBytes, crc ^ 0xffffffffu);
+        output.Write(crcBytes);
+    }
 }
