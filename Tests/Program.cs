@@ -1546,6 +1546,49 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector rejects color-mapped TGA rather than guessing its storage",
         colorMappedTgaRejected);
 
+    tgaHeader[1] = 0;
+    tgaHeader[2] = 3;
+    tgaHeader[16] = 8;
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    RasterTextureHeader grayscaleTgaRawResult = rasterHeaderInspector.Inspect(tgaHeaderPath);
+    Check("Raster header inspector accepts uncompressed grayscale TGA headers",
+        grayscaleTgaRawResult.Format == "TGA" &&
+        grayscaleTgaRawResult.Width == 256 && grayscaleTgaRawResult.Height == 128);
+
+    tgaHeader[2] = 2;
+    tgaHeader[16] = 24;
+    tgaHeader[17] = 0x40;
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    bool reservedTgaDescriptorRejected = false;
+    try { rasterHeaderInspector.Inspect(tgaHeaderPath); }
+    catch (NotSupportedException) { reservedTgaDescriptorRejected = true; }
+    Check("Raster header inspector rejects reserved TGA descriptor bits",
+        reservedTgaDescriptorRejected);
+
+    tgaHeader[17] = 0;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaHeader.AsSpan(12, 2), 0);
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    bool zeroDimensionTgaRejected = false;
+    try { rasterHeaderInspector.Inspect(tgaHeaderPath); }
+    catch (InvalidDataException) { zeroDimensionTgaRejected = true; }
+    Check("Raster header inspector rejects zero-dimension TGA headers",
+        zeroDimensionTgaRejected);
+
+    string disguisedTgaPath = Path.Combine(temp, "not-a-tga.bin");
+    File.WriteAllBytes(disguisedTgaPath, tgaHeader);
+    bool signaturelessNonTgaRejected = false;
+    try { rasterHeaderInspector.Inspect(disguisedTgaPath); }
+    catch (NotSupportedException) { signaturelessNonTgaRejected = true; }
+    Check("Raster header inspector does not treat arbitrary signatureless files as TGA",
+        signaturelessNonTgaRejected);
+
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader.AsSpan(0, 17).ToArray());
+    bool truncatedTgaRejected = false;
+    try { rasterHeaderInspector.Inspect(tgaHeaderPath); }
+    catch (EndOfStreamException) { truncatedTgaRejected = true; }
+    Check("Raster header inspector rejects truncated TGA headers",
+        truncatedTgaRejected);
+
     byte[] jpegHeader = { 0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x01, 0x11, 0x00 };
     string jpegHeaderPath = Path.Combine(temp, "header-only.jpg");
     File.WriteAllBytes(jpegHeaderPath, jpegHeader);
