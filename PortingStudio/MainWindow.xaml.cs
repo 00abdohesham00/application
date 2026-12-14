@@ -2044,15 +2044,57 @@ public partial class MainWindow : Window
             StatusText.Text = "Converting package materials and analyzing shader feature requirements...";
             string materialOutputRoot = Path.Combine(
                 folderPicker.FolderName, "Xbox360-Preparation", "Materials");
-            string[] materialLibraries = await Task.Run(() => Directory.EnumerateFiles(
-                    folderPicker.FolderName, "*.mtl", SearchOption.AllDirectories)
-                .Where(path => !Path.GetRelativePath(folderPicker.FolderName, path)
-                    .StartsWith("Xbox360-Preparation" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-                .Take(257)
-                .ToArray(), cancellationToken);
-            if (materialLibraries.Length > 256)
-                throw new InvalidDataException("Prepared package contains more than 256 MTL libraries; material analysis was stopped.");
+            string[] materialLibraries = await Task.Run(() =>
+            {
+                const int maximumMaterialLibraries = 256;
+                const int maximumScannedEntries = 250_000;
+                var pendingDirectories = new Stack<string>();
+                var discoveredLibraries = new List<string>();
+                pendingDirectories.Push(folderPicker.FolderName);
+                int scannedEntries = 0;
+
+                while (pendingDirectories.Count > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    string directory = pendingDirectories.Pop();
+                    FileSystemPathSafety.RejectReparsePoints(directory, "Prepared package material directory");
+
+                    foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        scannedEntries++;
+                        if (scannedEntries > maximumScannedEntries)
+                            throw new InvalidDataException(
+                                $"Prepared package material scan exceeds the {maximumScannedEntries:N0}-entry safety limit.");
+
+                        FileAttributes attributes = File.GetAttributes(entry);
+                        if ((attributes & FileAttributes.ReparsePoint) != 0)
+                            throw new InvalidDataException(
+                                $"Prepared package material scan refuses reparse points: {Path.GetRelativePath(folderPicker.FolderName, entry)}");
+
+                        if ((attributes & FileAttributes.Directory) != 0)
+                        {
+                            string relativeDirectory = Path.GetRelativePath(folderPicker.FolderName, entry);
+                            if (!string.Equals(relativeDirectory, "Xbox360-Preparation",
+                                    StringComparison.OrdinalIgnoreCase))
+                                pendingDirectories.Push(entry);
+                            continue;
+                        }
+
+                        if (Path.GetExtension(entry).Equals(".mtl", StringComparison.OrdinalIgnoreCase))
+                        {
+                            discoveredLibraries.Add(entry);
+                            if (discoveredLibraries.Count > maximumMaterialLibraries)
+                                throw new InvalidDataException(
+                                    $"Prepared package contains more than {maximumMaterialLibraries} MTL libraries; material analysis was stopped.");
+                        }
+                    }
+                }
+
+                return discoveredLibraries
+                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            }, cancellationToken);
             var convertedMaterials = new List<ConvertedMaterialDescription>();
             var materialWarnings = new List<string>();
             var materialConverter = new MtlMaterialConversionService();
