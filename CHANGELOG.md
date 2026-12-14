@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Added an MTL/PSMB v2 material asset pipeline that generates Shader Model 3 HLSL source, per-material shader/sampler/constant bindings, source integrity records and unchanged texture bundles. Normal-mapped submeshes require validated tangent frames. The output is source/intermediate material data only, not compiled XDK bytecode or native Xenos resources.
+
+- PARAM.SFO string values now require a non-empty payload, exactly one terminal NUL byte and no embedded NUL bytes before strict UTF-8 decoding. Added regression cases for unterminated and embedded-NUL string values.
+
 - Integrated bounded OBJ/MTL/texture semantic validation into prepared-package finalization before SHA-256 manifest creation. Invalid references stop finalization while preserving the semantic report and warning log; valid reports are included in the manifest. Added standalone validation UI, safe JSON report export, resource limits and an isolated regression harness.
 
 - Added bounded enumeration of validated PS4 PKG entry-table records and a fixed-allowlist extractor for plaintext metadata only. Encrypted entries and the signed/encrypted PFS image are skipped; copied files are staged, SHA-256 hashed, and reported without overwriting existing output. Added desktop action and regression fixtures.

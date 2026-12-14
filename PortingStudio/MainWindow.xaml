@@ -162,6 +162,12 @@
                         VerticalAlignment="Center"
                         Background="#386B66"
                         ToolTip="Validate OBJ material-library, material-name and texture references inside an existing prepared package"/>
+                <Button Grid.Column="16"
+                        Content="Generate Xbox 360 Shader Source"
+                        Click="GenerateXbox360Shaders_Click"
+                        VerticalAlignment="Center"
+                        Background="#76508A"
+                        ToolTip="Generate Shader Model 3 HLSL source and material bindings; does not compile XDK bytecode or create native resources"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
