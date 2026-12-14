@@ -98,31 +98,44 @@ public sealed class GlbMaterialTextureExtractor
                     JsonElement image = imageArray[i];
                     if (image.ValueKind != JsonValueKind.Object)
                         throw new InvalidDataException($"GLB image {i} must be an object.");
-                    if (!image.TryGetProperty("bufferView", out JsonElement viewElement))
+                    byte[] payload;
+                    string mime;
+                    if (image.TryGetProperty("bufferView", out JsonElement viewElement))
                     {
-                        warnings.Add($"Image {i} is URI-backed or has no embedded bufferView; it was not extracted.");
+                        if (!viewElement.TryGetInt32(out int viewIndex) || views.ValueKind != JsonValueKind.Array ||
+                            viewIndex < 0 || viewIndex >= views.GetArrayLength())
+                            throw new InvalidDataException($"GLB image {i} references an invalid bufferView.");
+                        mime = image.TryGetProperty("mimeType", out JsonElement mimeElement) && mimeElement.ValueKind == JsonValueKind.String
+                            ? mimeElement.GetString() ?? "" : "";
+                        JsonElement view = views[viewIndex];
+                        long offset = view.TryGetProperty("byteOffset", out JsonElement offsetElement) ? offsetElement.GetInt64() : 0;
+                        long length = view.GetProperty("byteLength").GetInt64();
+                        if (offset < 0 || length <= 0 || length > MaximumImageBytes ||
+                            length > MaximumTotalImageBytes - totalImageBytes ||
+                            offset > binary.Length || length > binary.Length - offset)
+                            throw new InvalidDataException($"GLB image {i} payload is outside the bounded embedded buffer or exceeds 64 MiB.");
+                        payload = binary.Slice(checked((int)offset), checked((int)length)).ToArray();
+                    }
+                    else if (image.TryGetProperty("uri", out JsonElement uriElement) && uriElement.ValueKind == JsonValueKind.String)
+                    {
+                        string uri = uriElement.GetString() ?? "";
+                        (payload, mime) = ReadUriImage(uri, source, i, cancellationToken);
+                        if (payload.LongLength > MaximumImageBytes ||
+                            payload.LongLength > MaximumTotalImageBytes - totalImageBytes)
+                            throw new InvalidDataException($"GLB image {i} exceeds the per-image or aggregate 512-MiB extraction limit.");
+                    }
+                    else
+                    {
+                        warnings.Add($"Image {i} has neither an embedded bufferView nor a supported URI; it was not extracted.");
                         continue;
                     }
-                    if (!viewElement.TryGetInt32(out int viewIndex) || views.ValueKind != JsonValueKind.Array ||
-                        viewIndex < 0 || viewIndex >= views.GetArrayLength())
-                        throw new InvalidDataException($"GLB image {i} references an invalid bufferView.");
-                    string mime = image.TryGetProperty("mimeType", out JsonElement mimeElement) && mimeElement.ValueKind == JsonValueKind.String
-                        ? mimeElement.GetString() ?? "" : "";
+                    totalImageBytes = checked(totalImageBytes + payload.LongLength);
                     string extension = mime switch
                     {
                         "image/png" => ".png",
                         "image/jpeg" => ".jpg",
                         _ => throw new InvalidDataException($"GLB image {i} uses unsupported or missing MIME type '{mime}'.")
                     };
-                    JsonElement view = views[viewIndex];
-                    long offset = view.TryGetProperty("byteOffset", out JsonElement offsetElement) ? offsetElement.GetInt64() : 0;
-                    long length = view.GetProperty("byteLength").GetInt64();
-                    if (offset < 0 || length <= 0 || length > MaximumImageBytes ||
-                        length > MaximumTotalImageBytes - totalImageBytes ||
-                        offset > binary.Length || length > binary.Length - offset)
-                        throw new InvalidDataException($"GLB image {i} payload is outside the bounded embedded buffer or exceeds 64 MiB.");
-                    totalImageBytes = checked(totalImageBytes + length);
-                    byte[] payload = binary.Slice(checked((int)offset), checked((int)length)).ToArray();
                     ValidateImageSignature(payload, mime, i);
                     string name = $"image_{i:D4}{extension}";
                     File.WriteAllBytes(Path.Combine(staging, name), payload);
@@ -178,7 +191,7 @@ public sealed class GlbMaterialTextureExtractor
                 limitations = new[]
                 {
                     "Extracted images are copied byte-for-byte; pixel decoding and transcoding are not performed.",
-                    "External image URIs and data URIs are not extracted by this implementation.",
+                    "Only local relative file URIs and base64 PNG/JPEG data URIs are supported; remote URLs and other formats are rejected.",
                     "Texture sampler state, UV transforms, extensions, shader generation and Xbox 360 resource packing are not implemented."
                 },
                 warnings = warnings.Distinct(StringComparer.Ordinal).ToArray()
@@ -268,6 +281,58 @@ public sealed class GlbMaterialTextureExtractor
         if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value)) return fallback;
         return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() :
             throw new InvalidDataException($"GLB material property '{property}' must be boolean.");
+    }
+
+    private static (byte[] Payload, string MimeType) ReadUriImage(
+        string uri, string glbPath, int imageIndex, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            int comma = uri.IndexOf(',');
+            if (comma < 0 || !uri[..comma].EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"GLB image {imageIndex} data URI must use base64 encoding.");
+            string mime = uri[5..uri.IndexOf(';')];
+            if (mime is not ("image/png" or "image/jpeg"))
+                throw new InvalidDataException($"GLB image {imageIndex} data URI uses unsupported MIME type '{mime}'.");
+            string encoded = uri[(comma + 1)..];
+            long maximumEncoded = ((MaximumImageBytes + 2L) / 3L) * 4L + 4L;
+            if (encoded.Length > maximumEncoded)
+                throw new InvalidDataException($"GLB image {imageIndex} data URI exceeds the 64-MiB image limit.");
+            try { return (Convert.FromBase64String(encoded), mime); }
+            catch (FormatException ex) { throw new InvalidDataException($"GLB image {imageIndex} has invalid base64 data.", ex); }
+        }
+
+        if (uri.Length == 0 || uri.Contains(':') || uri.Contains('?') || uri.Contains('#') ||
+            uri.StartsWith('/') || uri.StartsWith('\\') || uri.StartsWith("//", StringComparison.Ordinal))
+            throw new InvalidDataException($"GLB image {imageIndex} URI must be a local relative path, not a URL or rooted path.");
+        string decoded;
+        try { decoded = Uri.UnescapeDataString(uri); }
+        catch (UriFormatException ex) { throw new InvalidDataException($"GLB image {imageIndex} URI is malformed.", ex); }
+        string relative = decoded.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
+        if (Path.IsPathRooted(relative))
+            throw new InvalidDataException($"GLB image {imageIndex} URI resolves to a rooted path.");
+        string sourceDirectory = Path.GetDirectoryName(Path.GetFullPath(glbPath))
+            ?? throw new InvalidDataException("GLB source directory could not be determined.");
+        string imagePath = Path.GetFullPath(Path.Combine(sourceDirectory, relative));
+        string rootPrefix = sourceDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        if (!imagePath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"GLB image {imageIndex} URI escapes the source directory.");
+        FileSystemPathSafety.RejectReparsePoints(imagePath, $"GLB image {imageIndex}");
+        var info = new FileInfo(imagePath);
+        if (!info.Exists || info.Length <= 0 || info.Length > MaximumImageBytes)
+            throw new InvalidDataException($"GLB image {imageIndex} external file is missing, empty or exceeds 64 MiB.");
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] payload = File.ReadAllBytes(imagePath);
+        if (payload.LongLength != info.Length)
+            throw new IOException($"GLB image {imageIndex} changed while it was being read.");
+        string mimeType = payload.Length >= 8 &&
+            payload.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
+                ? "image/png"
+                : payload.Length >= 3 && payload[0] == 0xFF && payload[1] == 0xD8 && payload[2] == 0xFF
+                    ? "image/jpeg" : "";
+        return (payload, mimeType);
     }
 
     private static void ValidateImageSignature(byte[] payload, string mime, int imageIndex)
