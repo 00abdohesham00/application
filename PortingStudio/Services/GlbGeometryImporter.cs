@@ -71,7 +71,7 @@ public sealed class GlbGeometryImporter
         {
             "Scene-node transforms are not applied; mesh-local coordinates are exported once per mesh definition.",
             "Materials, skins, morph targets and animations are not exported.",
-            "POSITION, NORMAL and TEXCOORD_0 support is limited to non-sparse FLOAT accessors and embedded buffer data."
+            "POSITION, NORMAL and TEXCOORD_0 support is limited to FLOAT accessors and embedded buffer data; sparse overrides are applied when present."
         };
         int verticesWritten = 0;
         int textureCoordinatesWritten = 0;
@@ -238,57 +238,97 @@ public sealed class GlbGeometryImporter
 
     private static double[] ReadFloat3Accessor(
         int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
-        CancellationToken cancellationToken, string semantic = "POSITION")
-    {
-        JsonElement accessor = GetAccessor(accessorIndex, accessors);
-        if (accessor.GetProperty("componentType").GetInt32() != 5126 ||
-            accessor.GetProperty("type").GetString() != "VEC3" ||
-            accessor.TryGetProperty("sparse", out _))
-            throw new InvalidDataException($"GLB {semantic} must use a non-sparse FLOAT VEC3 accessor in this importer version.");
-        int count = BoundedCount(accessor, MaximumVertices, semantic);
-        ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, 12, out int stride);
-        long start = accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0;
-        var result = new double[checked(count * 3)];
-        for (int i = 0; i < count; i++)
-        {
-            if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
-            int at = checked((int)(start + (long)i * stride));
-            for (int component = 0; component < 3; component++)
-            {
-                float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + component * 4, 4)));
-                if (!float.IsFinite(value))
-                    throw new InvalidDataException($"GLB {semantic} accessor {accessorIndex} contains a non-finite component.");
-                result[i * 3 + component] = value;
-            }
-        }
-        return result;
-    }
+        CancellationToken cancellationToken, string semantic = "POSITION") =>
+        ReadFloatAccessor(accessorIndex, accessors, views, binary, cancellationToken, 3, semantic);
 
     private static double[] ReadFloat2Accessor(
         int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        ReadFloatAccessor(accessorIndex, accessors, views, binary, cancellationToken, 2, "TEXCOORD_0");
+
+    private static double[] ReadFloatAccessor(
+        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        CancellationToken cancellationToken, int components, string semantic)
     {
         JsonElement accessor = GetAccessor(accessorIndex, accessors);
         if (accessor.GetProperty("componentType").GetInt32() != 5126 ||
-            accessor.GetProperty("type").GetString() != "VEC2" ||
-            accessor.TryGetProperty("sparse", out _))
-            throw new InvalidDataException("GLB TEXCOORD_0 must use a non-sparse FLOAT VEC2 accessor in this importer version.");
-        int count = BoundedCount(accessor, MaximumVertices, "TEXCOORD_0");
-        ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, 8, out int stride);
-        long start = accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0;
-        var result = new double[checked(count * 2)];
-        for (int i = 0; i < count; i++)
+            accessor.GetProperty("type").GetString() != (components == 3 ? "VEC3" : "VEC2"))
+            throw new InvalidDataException($"GLB {semantic} must use a FLOAT {(components == 3 ? "VEC3" : "VEC2")} accessor.");
+        int count = BoundedCount(accessor, MaximumVertices, semantic);
+        int elementBytes = checked(components * 4);
+        var result = new double[checked(count * components)];
+
+        if (accessor.TryGetProperty("bufferView", out _))
         {
-            if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
-            int at = checked((int)(start + (long)i * stride));
-            for (int component = 0; component < 2; component++)
+            ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, elementBytes, out int stride);
+            int start = checked((int)(accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0));
+            for (int i = 0; i < count; i++)
             {
-                float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + component * 4, 4)));
-                if (!float.IsFinite(value))
-                    throw new InvalidDataException($"GLB TEXCOORD_0 accessor {accessorIndex} contains a non-finite component.");
-                result[i * 2 + component] = value;
+                if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
+                int at = checked(start + i * stride);
+                for (int component = 0; component < components; component++)
+                {
+                    float value = BitConverter.Int32BitsToSingle(
+                        BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + component * 4, 4)));
+                    if (!float.IsFinite(value))
+                        throw new InvalidDataException($"GLB {semantic} accessor {accessorIndex} contains a non-finite component.");
+                    result[i * components + component] = value;
+                }
             }
         }
+        else if (!accessor.TryGetProperty("sparse", out _))
+        {
+            throw new InvalidDataException($"GLB {semantic} accessor {accessorIndex} has neither a base bufferView nor sparse values.");
+        }
+
+        if (accessor.TryGetProperty("sparse", out JsonElement sparse))
+        {
+            int sparseCount = sparse.GetProperty("count").GetInt32();
+            JsonElement sparseIndices = sparse.GetProperty("indices");
+            int indexComponentType = sparseIndices.GetProperty("componentType").GetInt32();
+            int indexWidth = indexComponentType switch
+            {
+                5121 => 1,
+                5123 => 2,
+                5125 => 4,
+                _ => throw new InvalidDataException("GLB sparse accessor indices must use unsigned integer components.")
+            };
+            ReadOnlySpan<byte> indexData = GetSparsePayload(
+                sparseIndices, views, binary, indexWidth, sparseCount, "indices");
+            ReadOnlySpan<byte> valueData = GetSparsePayload(
+                sparse.GetProperty("values"), views, binary, elementBytes, sparseCount, "values");
+            long indexOffset = sparseIndices.TryGetProperty("byteOffset", out JsonElement indexOffsetElement)
+                ? indexOffsetElement.GetInt64() : 0;
+            long valueOffset = sparse.GetProperty("values").TryGetProperty("byteOffset", out JsonElement valueOffsetElement)
+                ? valueOffsetElement.GetInt64() : 0;
+            int previousIndex = -1;
+
+            for (int i = 0; i < sparseCount; i++)
+            {
+                if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
+                int indexAt = checked((int)(indexOffset + (long)i * indexWidth));
+                uint rawIndex = indexWidth switch
+                {
+                    1 => indexData[indexAt],
+                    2 => BinaryPrimitives.ReadUInt16LittleEndian(indexData.Slice(indexAt, 2)),
+                    _ => BinaryPrimitives.ReadUInt32LittleEndian(indexData.Slice(indexAt, 4))
+                };
+                if (rawIndex >= count || rawIndex <= previousIndex)
+                    throw new InvalidDataException($"GLB {semantic} sparse indices must be unique, increasing and within the accessor count.");
+                int targetIndex = checked((int)rawIndex);
+                int valueAt = checked((int)(valueOffset + (long)i * elementBytes));
+                for (int component = 0; component < components; component++)
+                {
+                    float value = BitConverter.Int32BitsToSingle(
+                        BinaryPrimitives.ReadInt32LittleEndian(valueData.Slice(valueAt + component * 4, 4)));
+                    if (!float.IsFinite(value))
+                        throw new InvalidDataException($"GLB {semantic} sparse values contain a non-finite component.");
+                    result[targetIndex * components + component] = value;
+                }
+                previousIndex = targetIndex;
+            }
+        }
+
         return result;
     }
 
@@ -319,9 +359,8 @@ public sealed class GlbGeometryImporter
         CancellationToken cancellationToken)
     {
         JsonElement accessor = GetAccessor(accessorIndex, accessors);
-        if (accessor.GetProperty("type").GetString() != "SCALAR" ||
-            accessor.TryGetProperty("sparse", out _))
-            throw new InvalidDataException("Triangle indices must use a non-sparse SCALAR accessor.");
+        if (accessor.GetProperty("type").GetString() != "SCALAR")
+            throw new InvalidDataException("Triangle indices must use a SCALAR accessor.");
         int componentType = accessor.GetProperty("componentType").GetInt32();
         int width = componentType switch
         {
@@ -329,24 +368,90 @@ public sealed class GlbGeometryImporter
             _ => throw new InvalidDataException("Triangle indices must use unsigned byte, unsigned short or unsigned int components.")
         };
         int count = BoundedCount(accessor, MaximumTriangles * 3, "index");
-        ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, width, out int stride);
-        long start = accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0;
         var result = new int[count];
-        for (int i = 0; i < count; i++)
+
+        if (accessor.TryGetProperty("bufferView", out _))
         {
-            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
-            int at = checked((int)(start + (long)i * stride));
-            uint value = width switch
+            ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, width, out int stride);
+            int start = checked((int)(accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0));
+            for (int i = 0; i < count; i++)
             {
-                1 => data[at],
-                2 => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(at, 2)),
-                _ => BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(at, 4))
-            };
-            if (value > int.MaxValue)
-                throw new InvalidDataException("A GLB index exceeds the supported signed 32-bit range.");
-            result[i] = (int)value;
+                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+                uint value = ReadUnsigned(data, checked(start + i * stride), width);
+                if (value > int.MaxValue)
+                    throw new InvalidDataException("A GLB index exceeds the supported signed 32-bit range.");
+                result[i] = (int)value;
+            }
         }
+        else if (!accessor.TryGetProperty("sparse", out _))
+        {
+            throw new InvalidDataException("GLB index accessor has neither a base bufferView nor sparse values.");
+        }
+
+        if (accessor.TryGetProperty("sparse", out JsonElement sparse))
+        {
+            int sparseCount = sparse.GetProperty("count").GetInt32();
+            JsonElement sparseIndices = sparse.GetProperty("indices");
+            int sparseIndexWidth = sparseIndices.GetProperty("componentType").GetInt32() switch
+            {
+                5121 => 1, 5123 => 2, 5125 => 4,
+                _ => throw new InvalidDataException("GLB sparse accessor indices must use unsigned integer components.")
+            };
+            ReadOnlySpan<byte> indexData = GetSparsePayload(
+                sparseIndices, views, binary, sparseIndexWidth, sparseCount, "indices");
+            ReadOnlySpan<byte> valueData = GetSparsePayload(
+                sparse.GetProperty("values"), views, binary, width, sparseCount, "values");
+            long indexOffset = sparseIndices.TryGetProperty("byteOffset", out JsonElement indexOffsetElement)
+                ? indexOffsetElement.GetInt64() : 0;
+            long valueOffset = sparse.GetProperty("values").TryGetProperty("byteOffset", out JsonElement valueOffsetElement)
+                ? valueOffsetElement.GetInt64() : 0;
+            int previousIndex = -1;
+            for (int i = 0; i < sparseCount; i++)
+            {
+                if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+                uint rawIndex = ReadUnsigned(indexData, checked((int)(indexOffset + (long)i * sparseIndexWidth)), sparseIndexWidth);
+                if (rawIndex >= count || rawIndex <= previousIndex)
+                    throw new InvalidDataException("GLB sparse index positions must be unique, increasing and within the accessor count.");
+                uint value = ReadUnsigned(valueData, checked((int)(valueOffset + (long)i * width)), width);
+                if (value > int.MaxValue)
+                    throw new InvalidDataException("A GLB sparse triangle index exceeds the supported signed 32-bit range.");
+                result[checked((int)rawIndex)] = (int)value;
+                previousIndex = checked((int)rawIndex);
+            }
+        }
+
         return result;
+    }
+
+    private static uint ReadUnsigned(ReadOnlySpan<byte> data, int offset, int width) => width switch
+    {
+        1 => data[offset],
+        2 => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2)),
+        4 => BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4)),
+        _ => throw new ArgumentOutOfRangeException(nameof(width))
+    };
+
+    private static ReadOnlySpan<byte> GetSparsePayload(
+        JsonElement sparsePart, JsonElement views, byte[] binary,
+        int elementBytes, int count, string label)
+    {
+        if (!sparsePart.TryGetProperty("bufferView", out JsonElement viewElement) ||
+            !viewElement.TryGetInt32(out int viewIndex) ||
+            viewIndex < 0 || viewIndex >= views.GetArrayLength())
+            throw new InvalidDataException($"GLB sparse {label} references an invalid bufferView.");
+        JsonElement view = views[viewIndex];
+        if (view.TryGetProperty("byteStride", out _))
+            throw new InvalidDataException($"GLB sparse {label} bufferViews cannot define byteStride.");
+        long viewOffset = view.TryGetProperty("byteOffset", out JsonElement viewOffsetElement)
+            ? viewOffsetElement.GetInt64() : 0;
+        long viewLength = view.GetProperty("byteLength").GetInt64();
+        long payloadOffset = sparsePart.TryGetProperty("byteOffset", out JsonElement payloadOffsetElement)
+            ? payloadOffsetElement.GetInt64() : 0;
+        long required = checked(payloadOffset + (long)count * elementBytes);
+        if (viewOffset < 0 || viewLength < 0 || payloadOffset < 0 ||
+            required > viewLength || viewOffset + viewLength > binary.Length)
+            throw new InvalidDataException($"GLB sparse {label} payload exceeds its embedded bufferView.");
+        return binary.AsSpan(checked((int)viewOffset), checked((int)viewLength));
     }
 
     private static JsonElement GetAccessor(int index, JsonElement accessors)
@@ -368,7 +473,7 @@ public sealed class GlbGeometryImporter
     {
         if (!accessor.TryGetProperty("bufferView", out JsonElement viewElement) ||
             !viewElement.TryGetInt32(out int viewIndex) || viewIndex < 0 || viewIndex >= views.GetArrayLength())
-            throw new InvalidDataException("GLB geometry accessor has no supported bufferView.");
+            throw new InvalidDataException("GLB geometry accessor has no supported base bufferView.");
         JsonElement view = views[viewIndex];
         long viewOffset = view.TryGetProperty("byteOffset", out JsonElement offsetElement) ? offsetElement.GetInt64() : 0;
         long viewLength = view.GetProperty("byteLength").GetInt64();
