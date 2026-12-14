@@ -97,13 +97,14 @@ public sealed class Xbox360VertexStreamPackageWriter
         if (Directory.Exists(output) || File.Exists(output))
             throw new IOException("The vertex-stream package output already exists; choose a new directory.");
 
+        using var sourceGuard = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        long sourceLength = sourceGuard.Length;
         IndexedMeshBufferDocument document = _reader.Read(source, cancellationToken);
         if (document.Submeshes.Count is < 1 or > 100_000)
             throw new InvalidDataException("PSMB submesh count is outside the supported vertex-stream package limit.");
 
-        long sourceLength = new FileInfo(source).Length;
         string sourceHash = HashFile(source, cancellationToken);
-        if (new FileInfo(source).Length != sourceLength)
+        if (sourceGuard.Length != sourceLength)
             throw new IOException("The PSMB source length changed while its integrity hash was calculated.");
 
         string parent = Path.GetDirectoryName(output)
