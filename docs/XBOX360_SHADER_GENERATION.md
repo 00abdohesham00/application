@@ -30,3 +30,7 @@ Run `dotnet run --project ShaderGeneration.Tests`. Set `PORTINGSTUDIO_VKD3D_COMP
 ## World-transform contract
 
 Generated vertex shaders use the row-vector inverse-transpose matrix for normals, so non-uniform scale does not skew the normal direction. Tangent vectors use the linear world matrix and their handedness is multiplied by the sign of the world 3×3 determinant. The renderer is responsible for supplying the inverse-transpose matrix and determinant sign in the documented vertex constant registers; singular world transforms must be rejected or handled before drawing. This source-level contract still requires validation with the Xbox 360 XDK compiler and target renderer.
+
+## Cancellation and safe publication
+
+The desktop action now exposes **Cancel Shader** while a package is being generated. Cancellation is passed through MTL inspection, PSMB reading, shader generation, source hashing, texture copying and staged publication. The operation checks cancellation between bounded work units, removes its sibling staging directory on cancellation, and never publishes a partially generated package. The final package directory uses a timestamped name and the existing no-overwrite publication rule remains in force. A pre-cancelled pipeline regression verifies that cancellation is honored before any output directory is created. External vkd3d compilation remains an optional separate check; cancellation does not imply XDK bytecode compilation or hardware validation.
