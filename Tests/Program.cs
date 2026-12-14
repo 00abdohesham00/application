@@ -5292,6 +5292,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         integratedInventory.Files.Any(item =>
             item.FileName == "wrong-extension.png" &&
             item.Evidence == SourceAssetEvidence.SignatureExtensionMismatch) &&
+        sourceInventoryAnalysis.DatArchives.Count == 1 &&
+        sourceInventoryAnalysis.DatArchives[0].StructuralAssessment.Contains(
+            "rejected this candidate safely", StringComparison.OrdinalIgnoreCase) &&
         TtGamesGameAnalyzer.BuildSummary(sourceInventoryAnalysis)
             .Contains("Source signature inventory", StringComparison.Ordinal));
 
