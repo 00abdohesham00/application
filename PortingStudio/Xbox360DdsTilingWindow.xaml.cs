@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -210,6 +211,19 @@ public partial class Xbox360DdsTilingWindow : Window
         _operationCancellation?.Cancel();
         CancelButton.IsEnabled = false;
         StatusText.Text = "Cancelling. Waiting for the current bounded operation to stop...";
+    }
+
+    private void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_operationCancellation is null)
+            return;
+
+        e.Cancel = true;
+        MessageBox.Show(
+            "The export is still active. Use Cancel Export and wait for it to stop before closing this window.",
+            "Export is running",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
     }
 
     private void CloseWindow_Click(object sender, RoutedEventArgs e)
