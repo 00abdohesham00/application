@@ -5245,6 +5245,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (ArgumentOutOfRangeException) { invalidCoordinateScaleRejected = true; }
     Check("Skeletal coordinate conversion rejects invalid unit scales",
         invalidCoordinateScaleRejected);
+    bool underflowScaleRejected = false;
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            validSkin, new MeshCoordinateTransform(Scale: double.Epsilon));
+    }
+    catch (ArgumentOutOfRangeException) { underflowScaleRejected = true; }
+    Check("Skeletal coordinate conversion rejects scales that underflow in 32-bit coordinates",
+        underflowScaleRejected);
+    bool unstableScaleRejected = false;
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            validSkin, new MeshCoordinateTransform(Scale: float.MaxValue));
+    }
+    catch (ArgumentOutOfRangeException) { unstableScaleRejected = true; }
+    Check("Skeletal coordinate conversion rejects numerically unstable inverse bases",
+        unstableScaleRejected);
     bool textureFlipRejected = false;
     try
     {
