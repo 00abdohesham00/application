@@ -251,17 +251,28 @@ public sealed class GlbGeometryImporter
     private static List<MeshInstance> ResolveMeshInstances(JsonElement root, JsonElement meshes, CancellationToken cancellationToken)
     {
         var result = new List<MeshInstance>();
-        if (!root.TryGetProperty("nodes", out JsonElement nodes) || nodes.ValueKind != JsonValueKind.Array || nodes.GetArrayLength() == 0)
+        bool hasNodes = root.TryGetProperty("nodes", out JsonElement nodes);
+        if (hasNodes && nodes.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB nodes must be an array.");
+        bool hasScenes = root.TryGetProperty("scenes", out JsonElement scenes);
+        if (hasScenes && scenes.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB scenes must be an array.");
+        int sceneIndex = 0;
+        if (hasScenes && scenes.GetArrayLength() > 0 &&
+            root.TryGetProperty("scene", out JsonElement defaultScene) &&
+            (!defaultScene.TryGetInt32(out sceneIndex) || sceneIndex < 0 || sceneIndex >= scenes.GetArrayLength()))
+            throw new InvalidDataException("GLB default scene index is outside the scenes array.");
+        if (!hasNodes || nodes.GetArrayLength() == 0)
         {
+            if (hasScenes && scenes.GetArrayLength() > 0 &&
+                scenes[sceneIndex].TryGetProperty("nodes", out JsonElement declaredRoots) &&
+                declaredRoots.ValueKind == JsonValueKind.Array && declaredRoots.GetArrayLength() > 0)
+                throw new InvalidDataException("GLB active scene references nodes but the nodes array is missing or empty.");
             for (int i = 0; i < meshes.GetArrayLength(); i++) result.Add(new MeshInstance(-1, i, Matrix4x4.Identity));
             return result;
         }
-        if (!root.TryGetProperty("scenes", out JsonElement scenes) || scenes.ValueKind != JsonValueKind.Array || scenes.GetArrayLength() == 0)
+        if (!hasScenes || scenes.GetArrayLength() == 0)
             throw new InvalidDataException("GLB contains nodes but no active scene; scene-less node graphs are not imported.");
-        int sceneIndex = 0;
-        if (root.TryGetProperty("scene", out JsonElement defaultScene) &&
-            (!defaultScene.TryGetInt32(out sceneIndex) || sceneIndex < 0 || sceneIndex >= scenes.GetArrayLength()))
-            throw new InvalidDataException("GLB default scene index is outside the scenes array.");
         JsonElement scene = scenes[sceneIndex];
         if (!scene.TryGetProperty("nodes", out JsonElement roots) || roots.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("GLB active scene has no valid root-node array.");
