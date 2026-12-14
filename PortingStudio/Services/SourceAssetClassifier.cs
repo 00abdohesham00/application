@@ -1,0 +1,284 @@
+using System.Buffers.Binary;
+
+namespace PortingStudio.Services;
+
+public enum SourceAssetKind
+{
+    Unknown,
+    Ps4Package,
+    Ps4ParamSfo,
+    DdsTexture,
+    PngTexture,
+    JpegTexture,
+    WaveAudio,
+    OggAudio,
+    ZipArchive,
+    GltfBinary,
+    PsmbIntermediateMesh,
+    ObjMeshCandidate,
+    MtlMaterialCandidate,
+    TtGamesDatCandidate,
+    TtGamesHdrCandidate,
+    GameSpecificBinaryCandidate
+}
+
+public enum SourceAssetEvidence
+{
+    Unknown,
+    SignatureVerified,
+    SignatureExtensionMismatch,
+    ExtensionCandidate,
+    MalformedSignature
+}
+
+public sealed record SourceAssetClassification(
+    string FileName,
+    string Extension,
+    long SizeBytes,
+    SourceAssetKind Kind,
+    string FormatId,
+    SourceAssetEvidence Evidence,
+    string Assessment)
+{
+    public bool HasVerifiedFormatSignature =>
+        Evidence is SourceAssetEvidence.SignatureVerified or
+            SourceAssetEvidence.SignatureExtensionMismatch;
+}
+
+/// <summary>
+/// Performs bounded, read-only identification of extracted source files.
+/// A filename extension is only a candidate hint; only recognized content
+/// signatures are reported as verified formats. This class does not decrypt,
+/// decompress, extract, or decode proprietary game resources.
+/// </summary>
+public sealed class SourceAssetClassifier
+{
+    private const int MaximumSignatureBytes = 32;
+
+    public SourceAssetClassification Classify(
+        string filePath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string fullPath = Path.GetFullPath(filePath);
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("Source asset file was not found.", fullPath);
+
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "Source asset");
+
+        var info = new FileInfo(fullPath);
+        info.Refresh();
+        if (!info.Exists)
+            throw new FileNotFoundException("Source asset disappeared before inspection.", fullPath);
+
+        string extension = info.Extension.ToLowerInvariant();
+        byte[] prefix = new byte[MaximumSignatureBytes];
+        int bytesRead;
+        using (var stream = new FileStream(
+            fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            MaximumSignatureBytes, FileOptions.SequentialScan))
+        {
+            bytesRead = 0;
+            while (bytesRead < prefix.Length)
+            {
+                int read = stream.Read(prefix, bytesRead, prefix.Length - bytesRead);
+                if (read == 0) break;
+                bytesRead += read;
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+
+        ReadOnlySpan<byte> header = prefix.AsSpan(0, bytesRead);
+        SignatureMatch? signature = MatchSignature(header, info.Length);
+        if (signature is not null)
+        {
+            bool extensionMatches = signature.Extensions.Contains(extension,
+                StringComparer.OrdinalIgnoreCase);
+            SourceAssetEvidence evidence = extensionMatches
+                ? SourceAssetEvidence.SignatureVerified
+                : SourceAssetEvidence.SignatureExtensionMismatch;
+            string assessment = extensionMatches
+                ? $"Content signature identifies {signature.FormatId}. The extension is consistent with the detected format."
+                : $"Content signature identifies {signature.FormatId}, but extension '{extension}' is not one of its expected extensions ({string.Join(", ", signature.Extensions)}). Trust the signature for triage; do not rename or decode automatically.";
+            return new SourceAssetClassification(
+                Path.GetFileName(fullPath), extension, info.Length,
+                signature.Kind, signature.FormatId, evidence, assessment);
+        }
+
+        if (LooksLikeTruncatedKnownSignature(header, info.Length))
+        {
+            return new SourceAssetClassification(
+                Path.GetFileName(fullPath), extension, info.Length,
+                SourceAssetKind.Unknown, "malformed-or-truncated",
+                SourceAssetEvidence.MalformedSignature,
+                "The file begins with a known format signature but is too short or has invalid fixed header fields. It is not accepted as a valid instance of that format.");
+        }
+
+        (SourceAssetKind Kind, string FormatId, string Description)? candidate =
+            CandidateFromExtension(extension);
+        if (candidate is { } value)
+        {
+            return new SourceAssetClassification(
+                Path.GetFileName(fullPath), extension, info.Length,
+                value.Kind, value.FormatId, SourceAssetEvidence.ExtensionCandidate,
+                $"Extension suggests {value.Description}, but no identifying content signature was verified. Treat this as an unverified candidate and run a format-specific inspector before decoding.");
+        }
+
+        return new SourceAssetClassification(
+            Path.GetFileName(fullPath), extension, info.Length,
+            SourceAssetKind.Unknown, "unknown",
+            SourceAssetEvidence.Unknown,
+            "No supported content signature or recognized candidate extension was found. The format remains unknown.");
+    }
+
+    public SourceAssetInventoryReport ClassifyFiles(
+        IEnumerable<string> filePaths,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+        const int maximumFiles = 100_000;
+        const long maximumAggregateBytes = 4L * 1024 * 1024 * 1024 * 1024;
+        var results = new List<SourceAssetClassification>();
+        var counts = new Dictionary<SourceAssetKind, int>();
+        var warnings = new List<string>();
+        long totalBytes = 0;
+        int processedFiles = 0;
+
+        foreach (string path in filePaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (processedFiles >= maximumFiles)
+                throw new InvalidDataException(
+                    $"Source asset inventory exceeds the {maximumFiles:N0}-file limit.");
+            processedFiles++;
+
+            SourceAssetClassification? result = null;
+            try
+            {
+                result = Classify(path, cancellationToken);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                       System.Security.SecurityException or ArgumentException or NotSupportedException)
+            {
+                string displayName;
+                try { displayName = Path.GetFileName(path); }
+                catch (ArgumentException) { displayName = "<invalid path>"; }
+                warnings.Add($"Could not classify '{displayName}': {ex.Message}");
+            }
+
+            if (result is null)
+                continue;
+
+            totalBytes = checked(totalBytes + result.SizeBytes);
+            if (totalBytes > maximumAggregateBytes)
+                throw new InvalidDataException(
+                    $"Source asset inventory exceeds the {maximumAggregateBytes:N0}-byte aggregate size limit.");
+
+            results.Add(result);
+            counts[result.Kind] = counts.GetValueOrDefault(result.Kind) + 1;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        results.Sort((left, right) =>
+            StringComparer.OrdinalIgnoreCase.Compare(left.FileName, right.FileName));
+
+        return new SourceAssetInventoryReport(
+            results.Count, totalBytes, results,
+            new System.Collections.ObjectModel.ReadOnlyDictionary<SourceAssetKind, int>(counts),
+            warnings);
+    }
+
+    private static SignatureMatch? MatchSignature(ReadOnlySpan<byte> data, long fileLength)
+    {
+        if (data.Length >= 4 && data[..4].SequenceEqual(new byte[] { 0x7f, (byte)'C', (byte)'N', (byte)'T' }))
+            return new(SourceAssetKind.Ps4Package, "ps4-pkg-header", new[] { ".pkg" });
+
+        if (data.Length >= 4 && data[..4].SequenceEqual(new byte[] { 0, (byte)'P', (byte)'S', (byte)'F' }))
+            return new(SourceAssetKind.Ps4ParamSfo, "param-sfo", new[] { ".sfo" });
+
+        if (data.Length >= 8 && data[..4].SequenceEqual("DDS "u8) &&
+            BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) == 124 &&
+            fileLength >= 128)
+            return new(SourceAssetKind.DdsTexture, "dds", new[] { ".dds" });
+
+        ReadOnlySpan<byte> png = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
+        if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
+            return new(SourceAssetKind.PngTexture, "png", new[] { ".png" });
+
+        if (data.Length >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff)
+            return new(SourceAssetKind.JpegTexture, "jpeg", new[] { ".jpg", ".jpeg" });
+
+        if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) &&
+            data.Slice(8, 4).SequenceEqual("WAVE"u8))
+            return new(SourceAssetKind.WaveAudio, "wave-riff", new[] { ".wav" });
+
+        if (data.Length >= 4 && data[..4].SequenceEqual("OggS"u8))
+            return new(SourceAssetKind.OggAudio, "ogg", new[] { ".ogg" });
+
+        if (data.Length >= 4 && data[0] == (byte)'P' && data[1] == (byte)'K' &&
+            ((data[2] == 3 && data[3] == 4) ||
+             (data[2] == 5 && data[3] == 6) ||
+             (data[2] == 7 && data[3] == 8)))
+            return new(SourceAssetKind.ZipArchive, "zip", new[] { ".zip" });
+
+        if (data.Length >= 12 && data[..4].SequenceEqual("glTF"u8) &&
+            BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) == 2 &&
+            BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(8, 4)) == fileLength)
+            return new(SourceAssetKind.GltfBinary, "glb-2", new[] { ".glb" });
+
+        if (data.Length >= 12 && data[..4].SequenceEqual("PSMB"u8) &&
+            BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(4, 2)) is 1 or 2)
+            return new(SourceAssetKind.PsmbIntermediateMesh, "porting-studio-psmb", new[] { ".psmb" });
+
+        return null;
+    }
+
+    private static bool LooksLikeTruncatedKnownSignature(ReadOnlySpan<byte> data, long fileLength)
+    {
+        if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
+            return data.Length < 8 || fileLength < 128 ||
+                (data.Length >= 8 && BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) != 124);
+        if (data.Length >= 4 && data[..4].SequenceEqual("glTF"u8))
+            return data.Length < 12 || fileLength < 12;
+        if (data.Length >= 4 && data[..4].SequenceEqual("RIFF"u8))
+            return data.Length < 12 || !data.Slice(8, 4).SequenceEqual("WAVE"u8);
+        return false;
+    }
+
+    private static (SourceAssetKind Kind, string FormatId, string Description)? CandidateFromExtension(string extension) =>
+        extension switch
+        {
+            ".obj" => (SourceAssetKind.ObjMeshCandidate, "wavefront-obj-candidate", "Wavefront OBJ mesh text"),
+            ".mtl" => (SourceAssetKind.MtlMaterialCandidate, "wavefront-mtl-candidate", "Wavefront MTL material text"),
+            ".dat" => (SourceAssetKind.TtGamesDatCandidate, "ttgames-dat-candidate", "TT Games DAT archive candidate"),
+            ".hdr" => (SourceAssetKind.TtGamesHdrCandidate, "ttgames-hdr-candidate", "TT Games HDR companion candidate"),
+            ".ghg" or ".gsc" or ".tsh" or ".an4" or ".cu3" or ".cd" or ".apj" =>
+                (SourceAssetKind.GameSpecificBinaryCandidate, "ttgames-game-resource-candidate", "game-specific TT Games resource"),
+            ".pkg" => (SourceAssetKind.Ps4Package, "ps4-pkg-candidate", "PlayStation 4 package"),
+            ".sfo" => (SourceAssetKind.Ps4ParamSfo, "param-sfo-candidate", "PARAM.SFO metadata"),
+            ".dds" => (SourceAssetKind.DdsTexture, "dds-candidate", "DDS texture"),
+            ".png" => (SourceAssetKind.PngTexture, "png-candidate", "PNG image"),
+            ".jpg" or ".jpeg" => (SourceAssetKind.JpegTexture, "jpeg-candidate", "JPEG image"),
+            ".wav" => (SourceAssetKind.WaveAudio, "wave-candidate", "WAVE audio"),
+            ".ogg" => (SourceAssetKind.OggAudio, "ogg-candidate", "Ogg audio"),
+            ".zip" => (SourceAssetKind.ZipArchive, "zip-candidate", "ZIP archive"),
+            ".glb" => (SourceAssetKind.GltfBinary, "glb-candidate", "binary glTF model"),
+            ".psmb" => (SourceAssetKind.PsmbIntermediateMesh, "psmb-candidate", "Porting Studio intermediate mesh buffer"),
+            _ => null
+        };
+
+    private sealed record SignatureMatch(
+        SourceAssetKind Kind,
+        string FormatId,
+        IReadOnlyList<string> Extensions);
+}
+
+public sealed record SourceAssetInventoryReport(
+    int FilesClassified,
+    long TotalBytes,
+    IReadOnlyList<SourceAssetClassification> Files,
+    IReadOnlyDictionary<SourceAssetKind, int> KindCounts,
+    IReadOnlyList<string> Warnings);
