@@ -5681,7 +5681,7 @@ static long ReferenceXeniaTiled3DOffset(
          (uint)(x & 0b111));
     ulong outerInnerBytes = (outerBlocks | innerBlocks) << bytesPerBlockLog2;
     ulong bank = (uint)(((y >> 3) ^ (z >> 2)) & 1);
-    ulong pipe = (uint)(((x >> 3) & 0b11) ^ (bank << 1));
+    ulong pipe = (uint)(((ulong)(x >> 3) & 0b11UL) ^ (bank << 1));
     ulong yLsb = (uint)(y & 1);
 
     return checked((long)(
