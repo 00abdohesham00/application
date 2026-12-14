@@ -5943,12 +5943,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         importedTriangle.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1);
 
     string invalidTriangleGlbPath = Path.Combine(temp, "invalid-triangle-index.glb");
-    byte[] invalidTriangleBinary = new byte[40];
+    byte[] invalidTriangleBinary = new byte[42];
     trianglePositions.CopyTo(invalidTriangleBinary, 0);
     BinaryPrimitives.WriteUInt16LittleEndian(invalidTriangleBinary.AsSpan(36, 2), 0);
-    BinaryPrimitives.WriteUInt16LittleEndian(invalidTriangleBinary.AsSpan(38, 2), 9);
+    BinaryPrimitives.WriteUInt16LittleEndian(invalidTriangleBinary.AsSpan(38, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(invalidTriangleBinary.AsSpan(40, 2), 9);
     File.WriteAllBytes(invalidTriangleGlbPath, CreateGlbFixture(
-        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":40}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":4}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":2,\"type\":\"SCALAR\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]}",
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":40}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]}",
         invalidTriangleBinary));
     string invalidTriangleObjPath = Path.Combine(temp, "invalid-triangle.obj");
     bool invalidTriangleRejected = false;
