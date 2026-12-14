@@ -6009,7 +6009,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string cyclicSceneGlb = Path.Combine(temp, "cyclic-scene.glb");
     File.WriteAllBytes(cyclicSceneGlb, CreateGlbFixture(
-        """{"asset":{"version":"2.0"},"meshes":[{}],"nodes":[{"children":[1]},{"children":[0],"mesh":0}],"scenes":[{"nodes":[0]}]}""", null));
+        """{"asset":{"version":"2.0"},"bufferViews":[],"accessors":[],"meshes":[{"primitives":[]}],"nodes":[{"children":[1]},{"children":[0],"mesh":0}],"scenes":[{"nodes":[0]}]}""", null));
     string cyclicSceneObj = Path.Combine(temp, "cyclic-scene.obj");
     bool cyclicSceneRejected = false;
     try { new GlbGeometryImporter().ExportObj(cyclicSceneGlb, cyclicSceneObj); }
