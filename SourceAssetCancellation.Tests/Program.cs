@@ -93,8 +93,24 @@ try
         }
 
         bool stagingObserved = stagingDirectories.Length > 0;
-        if (stagingObserved)
-            await Task.Delay(25);
+        string stagedPayload = stagingObserved
+            ? Path.Combine(stagingDirectories[0], "param.sfo")
+            : string.Empty;
+        bool stagedPayloadStarted = false;
+        deadline = DateTime.UtcNow.AddSeconds(5);
+        while (stagingObserved && DateTime.UtcNow < deadline)
+        {
+            if (File.Exists(stagedPayload) && new FileInfo(stagedPayload).Length > 0)
+            {
+                stagedPayloadStarted = true;
+                break;
+            }
+            if (extraction.IsCompleted)
+                break;
+            await Task.Delay(2);
+        }
+        if (stagedPayloadStarted)
+            await Task.Delay(10);
         cancellation.Cancel();
 
         bool observedCancellation = false;
@@ -112,7 +128,7 @@ try
         bool stagingCleaned = !Directory.GetDirectories(parent, ".PortingStudio-PkgMetadata-*").Any();
 
         Check("PKG extraction cancellation interrupts staged plaintext payload copying",
-            stagingObserved && observedCancellation);
+            stagingObserved && stagedPayloadStarted && observedCancellation);
         Check("Cancelled PKG extraction publishes no partial metadata files", outputIsEmpty);
         Check("Cancelled PKG extraction removes its temporary staging directory", stagingCleaned);
     }
