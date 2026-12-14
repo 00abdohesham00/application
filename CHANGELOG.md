@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Added bounded source-asset signature classification and batch inventory to the TT Games game-analysis workflow. Known PKG/SFO, DDS, PNG, JPEG, WAVE, Ogg, ZIP and GLB signatures are distinguished from extension-only candidates; mismatched extensions and malformed/truncated headers are reported explicitly. DAT/HDR and TT Games-specific resources remain unverified candidates. Added regression coverage for signature verification, mismatches, malformed headers, unknown resources, cancellation, inventory totals and analysis-workflow integration.
+- Added bounded source-asset signature classification and batch inventory to the TT Games game-analysis workflow. Known PKG/SFO, DDS, PNG, JPEG, WAVE, Ogg, ZIP, GLB and PSMB signatures are distinguished from extension-only candidates; mismatched extensions and malformed/truncated headers are reported explicitly. DAT/HDR and TT Games-specific resources remain unverified candidates. Added regression coverage for signature verification, mismatches, malformed headers, unknown resources, cancellation, inventory totals and analysis-workflow integration.
 
 - Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.
 - Added mesh and animation validation on both save and load, a 64 MiB file limit, atomic output publication, cancellation checks and reparse-point protection.
