@@ -49,6 +49,16 @@
                     Margin="0,0,10,0"
                     Background="#526B82"
                     ToolTip="Copy only allowlisted plaintext PKG metadata entries; encrypted entries and the PFS image are never decrypted or extracted"/>
+            <Button x:Name="CancelShaderGenerationButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel Shader"
+                    Click="CancelShaderGeneration_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel active material shader package generation; staged output is discarded."/>
         </DockPanel>
 
         <!-- TOOLBAR -->
