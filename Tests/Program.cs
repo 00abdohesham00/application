@@ -1783,6 +1783,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             ddsConverted[0].Height == 4 && ddsConverted[0].Validation.Contains("verified", StringComparison.OrdinalIgnoreCase));
     }
 
+    {
+        byte[] floatDds = new byte[156];
+        "DDS "u8.CopyTo(floatDds);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(8), 0x000A1007);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(20), 8);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(80), 4);
+        "DX10"u8.CopyTo(floatDds.AsSpan(84, 4));
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(128), 10);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(132), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(floatDds.AsSpan(140), 1);
+        byte[] floatPixel = [0x00, 0x38, 0x00, 0x3C, 0x00, 0x34, 0x00, 0x3C];
+        floatPixel.CopyTo(floatDds, 148);
+        string floatDdsPath = Path.Combine(project, "linear-dxgi-r16g16b16a16-float.dds");
+        File.WriteAllBytes(floatDdsPath, floatDds);
+        DdsLinearDecodedTexture floatDecoded = new DdsLinearDecoder().DecodeTopMip(floatDdsPath);
+        Check("DXGI R16G16B16A16_FLOAT decodes half-float channels for preview",
+            floatDecoded.RgbaPixels.SequenceEqual(new byte[] { 128, 255, 64, 255 }));
+        string floatOutput = Path.Combine(temp, "ConvertedFloatDDS");
+        var floatConverted = await converter.ConvertBatchAsync([floatDdsPath], floatOutput, project, "PNG");
+        Check("DXGI R16G16B16A16_FLOAT exports to a validated PNG",
+            floatConverted.Count == 1 && floatConverted[0].Success &&
+            File.Exists(floatConverted[0].Output) &&
+            floatConverted[0].Width == 1 && floatConverted[0].Height == 1);
+    }
+
     foreach (uint linearFormat in new uint[] { 28, 87 })
     {
         bool bgra = linearFormat == 87;
