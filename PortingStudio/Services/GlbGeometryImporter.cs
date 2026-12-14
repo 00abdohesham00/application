@@ -323,6 +323,9 @@ public sealed class GlbGeometryImporter
             if (matrixElement.ValueKind != JsonValueKind.Array || matrixElement.GetArrayLength() != 16)
                 throw new InvalidDataException($"GLB node {nodeIndex} matrix must contain 16 numbers.");
             float[] m = matrixElement.EnumerateArray().Select(ReadFiniteSingle).ToArray();
+            if (MathF.Abs(m[3]) > 1e-6f || MathF.Abs(m[7]) > 1e-6f ||
+                MathF.Abs(m[11]) > 1e-6f || MathF.Abs(m[15] - 1f) > 1e-6f)
+                throw new InvalidDataException($"GLB node {nodeIndex} matrix must be affine.");
             return new Matrix4x4(m[0],m[4],m[8],m[12], m[1],m[5],m[9],m[13], m[2],m[6],m[10],m[14], m[3],m[7],m[11],m[15]);
         }
         Vector3 translation = node.TryGetProperty("translation", out JsonElement t) ? ReadVector3(t, $"GLB node {nodeIndex} translation") : Vector3.Zero;
