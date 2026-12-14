@@ -25,7 +25,7 @@ OBJ, MTL, DAT, HDR and selected TT Games resource extensions are reported as can
 
 ## Batch inventory
 
-Call `ClassifyFiles` with a list of file paths, such as the paths returned by an existing directory scan. The batch operation:
+The TT Games game-analysis workflow now calls this batch service for every file discovered by its bounded 100,000-file scan and includes the resulting evidence counts in the existing analysis summary. Call `ClassifyFiles` directly when a separate inventory is needed. The batch operation:
 - Stops after 100,000 files.
 - Stops if aggregate declared file size exceeds 4 TiB.
 - Checks cancellation between files.
