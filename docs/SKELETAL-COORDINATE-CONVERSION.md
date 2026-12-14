@@ -6,7 +6,7 @@
 
 ## Supported transform
 
-- Positive, finite, uniform unit scale.
+- Positive, finite, uniform unit scale that remains representable and numerically invertible in 32-bit matrix operations.
 - Explicit X, Y, and Z axis reflections.
 - Vertex-position conversion.
 - Inverse-bind matrix conversion by basis conjugation.
