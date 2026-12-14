@@ -5909,6 +5909,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { unsupportedContainerVersionRejected = true; }
     Check("GLB inspector rejects container versions other than 2", unsupportedContainerVersionRejected);
 
+    string validAccessorGlbPath = Path.Combine(temp, "valid-accessor.glb");
+    File.WriteAllBytes(validAccessorGlbPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":12}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":1,\"type\":\"VEC3\"}],\"meshes\":[{}],\"nodes\":[{\"mesh\":0}]}", new byte[12]));
+    Check("GLB inspector accepts an in-range FLOAT3 accessor and valid node-to-mesh reference",
+        new GlbStructuralInspector().Inspect(validAccessorGlbPath).MeshCount == 1);
+
+    string outOfRangeAccessorPath = Path.Combine(temp, "out-of-range-accessor.glb");
+    File.WriteAllBytes(outOfRangeAccessorPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":12}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":12}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":2,\"type\":\"VEC3\"}]}", new byte[12]));
+    bool outOfRangeAccessorRejected = false;
+    try { new GlbStructuralInspector().Inspect(outOfRangeAccessorPath); }
+    catch (InvalidDataException) { outOfRangeAccessorRejected = true; }
+    Check("GLB inspector rejects accessors whose element range exceeds their bufferView", outOfRangeAccessorRejected);
+
+    string invalidNodeMeshPath = Path.Combine(temp, "invalid-node-mesh.glb");
+    File.WriteAllBytes(invalidNodeMeshPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"meshes\":[{}],\"nodes\":[{\"mesh\":1}]}", null));
+    bool invalidNodeMeshRejected = false;
+    try { new GlbStructuralInspector().Inspect(invalidNodeMeshPath); }
+    catch (InvalidDataException) { invalidNodeMeshRejected = true; }
+    Check("GLB inspector rejects node references to missing meshes", invalidNodeMeshRejected);
+
     using (var preCancelledGlb = new CancellationTokenSource())
     {
         preCancelledGlb.Cancel();
