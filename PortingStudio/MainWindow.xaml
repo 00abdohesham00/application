@@ -32,6 +32,15 @@
                            Margin="0,3,0,0"/>
             </StackPanel>
 
+            <Button x:Name="CancelShaderGenerationButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel Shader"
+                    Click="CancelShaderGeneration_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel the active material shader package generation."/>
             <Border DockPanel.Dock="Right"
                     Background="#20352D"
                     CornerRadius="14"
