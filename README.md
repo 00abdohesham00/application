@@ -88,6 +88,10 @@ The main window **Audit Source Assets** action runs the bounded duplicate audit 
 
 The prepared-package workflow now validates OBJ `mtllib`, `usemtl`, MTL texture-map references, package-root containment, missing dependencies and reparse points before creating the SHA-256 manifest. Invalid packages retain a semantic report and warning log but are not finalized with a manifest. A separate **Validate Prepared Package** action can inspect an existing package and export a JSON report outside the package so the manifest remains valid. This is semantic dependency checking, not game-format conversion or Xbox 360 compatibility certification.
 
+### Xbox 360-oriented shader source package
+
+The **Generate Xbox 360 Shader Source** action pairs an MTL library with its matching PSMB v2 mesh export, generates Shader Model 3 HLSL source and per-material sampler/constant bindings, verifies material-to-submesh matches and bundles referenced source textures unchanged. The package includes source SHA-256 records and a pipeline manifest. It does not compile XDK shader bytecode, perform Xenos texture tiling/endian conversion, create XPR/XG resources, or produce a game executable. See [the shader-generation boundary and format notes](docs/XBOX360_SHADER_GENERATION.md).
+
 ## Build and test on Windows
 
 Requirements: Windows 10/11, .NET 10 SDK and Windows Desktop Runtime.
