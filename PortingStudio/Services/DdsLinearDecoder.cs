@@ -9,7 +9,8 @@ public sealed record DdsLinearDecodedTexture(
     string SourceFormat);
 
 /// <summary>
-/// Decodes the top mip of single-surface linear DXGI integer-color DDS textures.
+/// Decodes the top mip of single-surface linear DXGI color DDS textures.
+/// Floating-point preview values are clamped to [0, 1]; HDR range is not preserved.
 /// This is a linear CPU image decoder, not an Xbox 360 texture-layout decoder.
 /// </summary>
 public sealed class DdsLinearDecoder
@@ -65,6 +66,7 @@ public sealed class DdsLinearDecoder
             28 => "DXGI R8G8B8A8_UNORM",
             29 => "DXGI R8G8B8A8_UNORM_SRGB",
             24 => "DXGI R10G10B10A2_UNORM",
+            10 => "DXGI R16G16B16A16_FLOAT",
             11 => "DXGI R16G16B16A16_UNORM",
             35 => "DXGI R16G16_UNORM",
             49 => "DXGI R8G8_UNORM",
@@ -124,7 +126,14 @@ public sealed class DdsLinearDecoder
             {
                 int source = x * sourceBytesPerPixel;
                 int target = y * checked(width * 4) + x * 4;
-                if (dxgiFormat == 11)
+                if (dxgiFormat == 10)
+                {
+                    rgba[target] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2)));
+                    rgba[target + 1] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 2, 2)));
+                    rgba[target + 2] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 4, 2)));
+                    rgba[target + 3] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 6, 2)));
+                }
+                else if (dxgiFormat == 11)
                 {
                     rgba[target] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2)), ushort.MaxValue);
                     rgba[target + 1] = ScaleToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 2, 2)), ushort.MaxValue);
@@ -208,6 +217,14 @@ public sealed class DdsLinearDecoder
 
     private static byte ScaleToByte(uint value, uint maximum) =>
         checked((byte)((value * 255u + maximum / 2u) / maximum));
+
+    private static byte ScaleHalfToByte(ushort bits)
+    {
+        float value = (float)BitConverter.UInt16BitsToHalf(bits);
+        if (!float.IsFinite(value))
+            return 0;
+        return checked((byte)MathF.Round(Math.Clamp(value, 0f, 1f) * 255f));
+    }
 
     private static int CheckedDimension(uint value, string name)
     {
