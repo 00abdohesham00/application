@@ -79,6 +79,7 @@ public sealed class DdsTextureInspector
         int bytesPerPixel = 0;
         long dataOffset = LegacyHeaderLength;
         bool hasDx10 = dx10;
+        uint dx10AlphaMode = 0;
         int arraySize = 1;
         bool isCubeMap = false;
         int cubeFaceCount = 1;
@@ -96,6 +97,9 @@ public sealed class DdsTextureInspector
             uint dimension = ReadUInt32(dx10Header, 4);
             uint miscFlag = ReadUInt32(dx10Header, 8);
             uint declaredArraySize = ReadUInt32(dx10Header, 12);
+            dx10AlphaMode = ReadUInt32(dx10Header, 16);
+            if ((dx10AlphaMode & ~0x7u) != 0 || (dx10AlphaMode & 0x7u) > 4)
+                throw new InvalidDataException("DDS DX10 alpha-mode metadata contains reserved or unsupported bits.");
             if (declaredArraySize == 0 || declaredArraySize > 2048)
                 throw new InvalidDataException("DDS DX10 array size is invalid or exceeds the inspection limit.");
             if (dimension is not (2 or 3 or 4))
@@ -164,6 +168,12 @@ public sealed class DdsTextureInspector
             warnings.Add($"Legacy DDS cube map declares only {cubeFaceCount} of 6 faces; payload estimate includes only the declared faces.");
         if (format.Contains("_TYPELESS", StringComparison.Ordinal))
             warnings.Add("The DXGI format is typeless; a concrete resource/view interpretation is required before decoding or conversion.");
+        if (dx10 && (dx10AlphaMode & 0x7u) == 2)
+            warnings.Add("DDS declares premultiplied alpha. The built-in preview preserves the stored premultiplied RGB values and does not unpremultiply them.");
+        if (dx10 && (dx10AlphaMode & 0x7u) == 3)
+            warnings.Add("DDS declares opaque alpha. The built-in preview forces output alpha to fully opaque, regardless of stored alpha-channel values.");
+        if (dx10 && (dx10AlphaMode & 0x7u) == 4)
+            warnings.Add("DDS declares custom alpha semantics. The built-in preview does not interpret the custom alpha mode.");
         if (format.Contains("FLOAT", StringComparison.Ordinal))
             warnings.Add("Floating-point DDS values are recognized for metadata and preview; the built-in RGBA preview clamps finite channel values to [0, 1] and maps non-finite values to zero. HDR range is not preserved.");
         if (format.Contains("BC6H", StringComparison.Ordinal) || format.Contains("BC7", StringComparison.Ordinal))
