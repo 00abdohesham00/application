@@ -4760,6 +4760,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         hierarchyConversion.Animation.Tracks[1].Keyframes[1].Translation == Vector3.UnitX &&
         hierarchyConversion.Warnings.Any(w => w.Contains("Xbox 360", StringComparison.OrdinalIgnoreCase)));
 
+    SkeletonHierarchyConversionResult normalizedAgain =
+        new SkeletonHierarchyConversionService().Convert(
+            hierarchyConversion.Mesh, hierarchyConversion.Animation);
+    Check("Skeleton normalization is idempotent for hierarchy, weights and animation track indices",
+        normalizedAgain.Mesh.Joints.Select(joint => joint.Name)
+            .SequenceEqual(hierarchyConversion.Mesh.Joints.Select(joint => joint.Name)) &&
+        normalizedAgain.Mesh.VertexWeights.SelectMany(weights => weights)
+            .SequenceEqual(hierarchyConversion.Mesh.VertexWeights.SelectMany(weights => weights)) &&
+        normalizedAgain.Animation?.Tracks.Select(track => track.JointIndex)
+            .SequenceEqual(hierarchyConversion.Animation!.Tracks.Select(track => track.JointIndex)) == true);
+
+    Check("Skeleton conversion leaves the caller's source mesh and animation unchanged",
+        unorderedSkin.Joints.Select(joint => joint.Name)
+            .SequenceEqual(new[] { "hand", "root", "arm", "leg" }) &&
+        unorderedSkin.VertexWeights[1].Select(weight => weight.JointIndex)
+            .SequenceEqual(new[] { 1, 2 }) &&
+        hierarchyAnimation.Tracks.Select(track => track.JointIndex)
+            .SequenceEqual(new[] { 0, 2 }));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
