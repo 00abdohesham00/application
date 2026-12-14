@@ -20,12 +20,15 @@ Quoted names and paths containing spaces are supported. Common MTL map options a
 
 ## Desktop workflow
 
+The prepared-package build now runs semantic validation automatically after the OBJ/MTL/texture conversion and structural reports, but before creating the SHA-256 package manifest.
+
 1. Build a prepared asset package using the existing package-preparation workflow.
-2. Select **Validate Prepared Package** in the main toolbar.
-3. Choose the prepared package directory.
-4. Review the OBJ, MTL, reference, and issue summary.
-5. Use **Validate Again** after making corrections.
-6. Export a JSON report when the validation result is ready.
+2. The workflow validates OBJ material-library declarations, used material names, and MTL texture references.
+3. Review the semantic validation report included in the package.
+4. If semantic issues exist, package finalization stops and no integrity manifest is created. Fix the reported references and rebuild.
+5. If validation passes, the semantic report is included in the package manifest and verified with the other files.
+
+The separate **Validate Prepared Package** toolbar action remains available for checking an existing package. If its integrity manifest already exists, export the standalone report outside the package to avoid changing the manifest-covered file inventory.
 
 The report is exported to a user-selected JSON file outside the package. This is intentional: once `portingstudio-package-manifest.json` exists, adding a report inside the package would create an unexpected unlisted file and invalidate its SHA-256 inventory. The exporter refuses to write a package-local report after the integrity manifest exists, rejects external destinations that resolve inside the package, and never overwrites an existing destination. The report includes schema version, generation time, package folder name, counts, validity, and issues. It does not include absolute package paths.
 
@@ -38,6 +41,10 @@ dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --
 ```
 
 The harness covers valid quoted references, missing material libraries and definitions, unsafe material and texture references, missing textures, `usemtl` without a library, cancellation, JSON report content, package-manifest integrity, external report export, and no-overwrite behavior.
+
+## Package-build integration
+
+`PreparedPackageSemanticValidationGate` runs the validator and writes the semantic JSON report before manifest creation. The main prepared-package workflow treats semantic issues as a finalization blocker: it preserves the report and preparation warning log for diagnosis, but does not create a SHA-256 manifest for an invalid package. For valid packages, the report is present before manifest enumeration and is therefore covered by the manifest and subsequent verification.
 
 ## Current boundaries
 
