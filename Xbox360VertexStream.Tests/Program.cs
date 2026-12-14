@@ -1,0 +1,216 @@
+using System.Buffers.Binary;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using PortingStudio.Services;
+
+int passed = 0;
+int failed = 0;
+string root = Path.Combine(Path.GetTempPath(), "PortingStudioVertexStreamTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+
+try
+{
+    string psmbV2 = Path.Combine(root, "triangle-v2.psmb");
+    CreatePsmbFixture(psmbV2, version: 2);
+    string outputV2 = Path.Combine(root, "vertex-stream-v2");
+    Xbox360VertexStreamPackageResult v2 = new Xbox360VertexStreamPackageWriter().Write(psmbV2, outputV2);
+    Check("PSMB v2 converts into a read-back-verified vertex/index package",
+        v2.Verification.IsValid &&
+        v2.Manifest.SourcePsmbVersion == 2 &&
+        v2.Manifest.SubmeshCount == 1 &&
+        v2.Manifest.VertexCount == 3 &&
+        v2.Manifest.TriangleCount == 1 &&
+        v2.Verification.FilesVerified == 2);
+    Check("PSMB v2 layout contains FLOAT3, SHORT4N normal/tangent and FLOAT16_2 UV streams",
+        v2.Manifest.Submeshes[0].VertexStride == 32 &&
+        v2.Manifest.Submeshes[0].Attributes.Select(a => a.Format)
+            .SequenceEqual(["FLOAT3", "SHORT4N", "SHORT4N", "FLOAT16_2"]));
+
+    string vertexPath = Path.Combine(outputV2, v2.Manifest.Submeshes[0].VertexPayload.RelativePath);
+    string indexPath = Path.Combine(outputV2, v2.Manifest.Submeshes[0].IndexPayload.RelativePath);
+    byte[] vertexBytes = File.ReadAllBytes(vertexPath);
+    byte[] indexBytes = File.ReadAllBytes(indexPath);
+    Check("Vertex and index payload byte lengths match their declared strides and counts",
+        vertexBytes.Length == 3 * 32 &&
+        indexBytes.Length == 3 * sizeof(ushort) &&
+        BinaryPrimitives.ReadUInt16LittleEndian(indexBytes.AsSpan(0, 2)) == 0 &&
+        BinaryPrimitives.ReadUInt16LittleEndian(indexBytes.AsSpan(2, 2)) == 1 &&
+        BinaryPrimitives.ReadUInt16LittleEndian(indexBytes.AsSpan(4, 2)) == 2);
+    Check("Packed normal, tangent handedness and half-float UV values round-trip to expected values",
+        BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(16, 2)) == short.MaxValue &&
+        BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(26, 2)) == short.MaxValue &&
+        BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(vertexBytes.AsSpan(28, 2))) == (Half)0);
+
+    string psmbV1 = Path.Combine(root, "triangle-v1.psmb");
+    CreatePsmbFixture(psmbV1, version: 1);
+    string outputV1 = Path.Combine(root, "vertex-stream-v1");
+    Xbox360VertexStreamPackageResult v1 = new Xbox360VertexStreamPackageWriter().Write(psmbV1, outputV1);
+    Check("PSMB v1 converts without inventing a tangent stream",
+        v1.Verification.IsValid &&
+        v1.Manifest.Submeshes[0].VertexStride == 24 &&
+        v1.Manifest.Submeshes[0].Attributes.Select(a => a.Semantic)
+            .SequenceEqual(["POSITION", "NORMAL", "TEXCOORD0"]));
+
+    string tamperedOutput = Path.Combine(root, "tampered-index");
+    DirectoryCopy(outputV2, tamperedOutput);
+    string tamperedManifestPath = Path.Combine(tamperedOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    Xbox360VertexStreamManifest tamperedManifest = ReadManifest(tamperedManifestPath);
+    Xbox360VertexStreamSubmesh tamperedSubmesh = tamperedManifest.Submeshes[0];
+    string tamperedIndexPath = Path.Combine(tamperedOutput, tamperedSubmesh.IndexPayload.RelativePath);
+    byte[] tamperedIndices = File.ReadAllBytes(tamperedIndexPath);
+    BinaryPrimitives.WriteUInt16LittleEndian(tamperedIndices.AsSpan(0, 2), 99);
+    File.WriteAllBytes(tamperedIndexPath, tamperedIndices);
+    string updatedHash = Convert.ToHexString(SHA256.HashData(tamperedIndices));
+    tamperedManifest = tamperedManifest with
+    {
+        Submeshes = [tamperedSubmesh with
+        {
+            IndexPayload = tamperedSubmesh.IndexPayload with { Sha256 = updatedHash }
+        }]
+    };
+    WriteManifest(tamperedManifestPath, tamperedManifest);
+    Xbox360VertexStreamPackageVerificationReport badIndex =
+        new Xbox360VertexStreamPackageVerifier().Verify(tamperedOutput);
+    Check("Verifier rejects an out-of-range index even when the manifest hash is updated",
+        !badIndex.IsValid &&
+        badIndex.Issues.Any(issue => issue.Contains("references a vertex outside", StringComparison.OrdinalIgnoreCase)));
+
+    string extraOutput = Path.Combine(root, "extra-file");
+    DirectoryCopy(outputV2, extraOutput);
+    File.WriteAllText(Path.Combine(extraOutput, "unexpected.bin"), "unexpected");
+    Xbox360VertexStreamPackageVerificationReport extra =
+        new Xbox360VertexStreamPackageVerifier().Verify(extraOutput);
+    Check("Verifier rejects unexpected files in a vertex-stream package", !extra.IsValid);
+
+    string traversalOutput = Path.Combine(root, "traversal");
+    DirectoryCopy(outputV2, traversalOutput);
+    string traversalManifestPath = Path.Combine(traversalOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    Xbox360VertexStreamManifest traversalManifest = ReadManifest(traversalManifestPath);
+    Xbox360VertexStreamSubmesh traversalSubmesh = traversalManifest.Submeshes[0];
+    traversalManifest = traversalManifest with
+    {
+        Submeshes = [traversalSubmesh with
+        {
+            VertexPayload = traversalSubmesh.VertexPayload with { RelativePath = "../outside.bin" }
+        }]
+    };
+    WriteManifest(traversalManifestPath, traversalManifest);
+    Xbox360VertexStreamPackageVerificationReport traversal =
+        new Xbox360VertexStreamPackageVerifier().Verify(traversalOutput);
+    Check("Verifier rejects package payload path traversal", !traversal.IsValid);
+
+    using (var cancellation = new CancellationTokenSource())
+    {
+        cancellation.Cancel();
+        string cancelledOutput = Path.Combine(root, "cancelled-output");
+        bool observed = false;
+        try
+        {
+            new Xbox360VertexStreamPackageWriter().Write(psmbV2, cancelledOutput, cancellation.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Vertex-stream writer observes pre-cancellation without publishing output",
+            observed && !Directory.Exists(cancelledOutput));
+    }
+
+    bool overwriteRejected = false;
+    try { new Xbox360VertexStreamPackageWriter().Write(psmbV2, outputV2); }
+    catch (IOException) { overwriteRejected = true; }
+    Check("Vertex-stream writer refuses to overwrite an existing package", overwriteRejected);
+}
+catch (Exception ex)
+{
+    Console.Error.WriteLine("UNEXPECTED TEST ERROR: " + ex);
+    failed++;
+}
+finally
+{
+    try { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    catch { Console.Error.WriteLine("WARNING: test fixture cleanup failed: " + root); }
+}
+
+Console.WriteLine($"Xbox 360 vertex-stream tests: {passed} passed, {failed} failed.");
+return failed == 0 ? 0 : 1;
+
+void Check(string name, bool condition)
+{
+    if (condition)
+    {
+        passed++;
+        Console.WriteLine("PASS " + name);
+    }
+    else
+    {
+        failed++;
+        Console.WriteLine("FAIL " + name);
+    }
+}
+
+static void CreatePsmbFixture(string path, ushort version)
+{
+    using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+    using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: false);
+    writer.Write(Encoding.ASCII.GetBytes("PSMB"));
+    writer.Write(version);
+    writer.Write((ushort)0);
+    writer.Write(1);
+    writer.Write("fixture-material");
+    writer.Write(3);
+    writer.Write(3);
+    writer.Write((byte)2);
+    writer.Write((byte)0);
+    writer.Write((ushort)0);
+
+    (float X, float Y, float Z, float U, float V)[] vertices =
+    [
+        (0, 0, 0, 0, 0),
+        (1, 0, 0, 1, 0),
+        (0, 1, 0, 0, 1)
+    ];
+
+    foreach (var vertex in vertices)
+    {
+        writer.Write(vertex.X);
+        writer.Write(vertex.Y);
+        writer.Write(vertex.Z);
+        writer.Write(0f);
+        writer.Write(0f);
+        writer.Write(1f);
+        writer.Write(vertex.U);
+        writer.Write(vertex.V);
+        if (version >= 2)
+        {
+            writer.Write(1f);
+            writer.Write(0f);
+            writer.Write(0f);
+            writer.Write(1f);
+        }
+    }
+
+    writer.Write((ushort)0);
+    writer.Write((ushort)1);
+    writer.Write((ushort)2);
+}
+
+static Xbox360VertexStreamManifest ReadManifest(string path) =>
+    JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(File.ReadAllText(path),
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+    ?? throw new InvalidDataException("Test manifest could not be deserialized.");
+
+static void WriteManifest(string path, Xbox360VertexStreamManifest manifest) =>
+    File.WriteAllText(path, JsonSerializer.Serialize(manifest,
+        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true }));
+
+static void DirectoryCopy(string source, string destination)
+{
+    Directory.CreateDirectory(destination);
+    foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+    {
+        string relative = Path.GetRelativePath(source, file);
+        string target = Path.Combine(destination, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.Copy(file, target);
+    }
+}
