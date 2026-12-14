@@ -5179,6 +5179,123 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         hierarchyAnimation.Tracks.Select(track => track.JointIndex)
             .SequenceEqual(new[] { 0, 2 }));
 
+    var sourceLeftHandedCentimeters = new CoordinateSystemDefinition(
+        "Synthetic left-handed centimeters",
+        CoordinateAxisDirection.PositiveX,
+        CoordinateAxisDirection.PositiveY,
+        CoordinateAxisDirection.NegativeZ,
+        0.01,
+        CoordinateHandedness.LeftHanded);
+    var targetRightHandedMeters = new CoordinateSystemDefinition(
+        "Synthetic right-handed meters",
+        CoordinateAxisDirection.PositiveX,
+        CoordinateAxisDirection.PositiveY,
+        CoordinateAxisDirection.PositiveZ,
+        1.0,
+        CoordinateHandedness.RightHanded);
+    var coordinateConverter = new CoordinateSystemConversionService(
+        sourceLeftHandedCentimeters, targetRightHandedMeters);
+
+    Vector3 convertedCoordinatePosition =
+        coordinateConverter.ConvertPosition(new Vector3(100, 200, 300));
+    Check("Coordinate conversion applies explicit unit scaling and handedness reflection",
+        Vector3.Distance(convertedCoordinatePosition, new Vector3(1, 2, -3)) < 0.0001f);
+
+    Vector3 convertedCoordinateDirection =
+        coordinateConverter.ConvertDirection(Vector3.UnitZ);
+    Vector3 convertedCoordinateNormal =
+        coordinateConverter.ConvertNormal(new Vector3(0, 0, 2));
+    Check("Coordinate conversion separates direction mapping from normalized normal conversion",
+        convertedCoordinateDirection == -Vector3.UnitZ &&
+        Vector3.Distance(convertedCoordinateNormal, -Vector3.UnitZ) < 0.0001f);
+
+    Matrix4x4 convertedCoordinateTransform =
+        coordinateConverter.ConvertTransform(Matrix4x4.CreateTranslation(100, 200, 300));
+    Check("Coordinate transform conjugation converts translation units and axis direction",
+        Vector3.Distance(new Vector3(
+            convertedCoordinateTransform.M41,
+            convertedCoordinateTransform.M42,
+            convertedCoordinateTransform.M43),
+            new Vector3(1, 2, -3)) < 0.0001f);
+
+    Quaternion sourceCoordinateRotation =
+        Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.75f);
+    Quaternion convertedCoordinateRotation =
+        coordinateConverter.ConvertRotation(sourceCoordinateRotation);
+    var reverseCoordinateConverter = new CoordinateSystemConversionService(
+        targetRightHandedMeters, sourceLeftHandedCentimeters);
+    Quaternion restoredCoordinateRotation =
+        reverseCoordinateConverter.ConvertRotation(convertedCoordinateRotation);
+    Check("Coordinate rotation conversion round-trips across a handedness change",
+        Math.Abs(Quaternion.Dot(sourceCoordinateRotation, restoredCoordinateRotation)) > 0.9999f);
+
+    Vector3 convertedCoordinateScale =
+        coordinateConverter.ConvertScale(new Vector3(1, 2, 3));
+    Check("Coordinate scale conversion preserves axis-aligned magnitudes under reflection",
+        Vector3.Distance(convertedCoordinateScale, new Vector3(1, 2, 3)) < 0.0001f);
+
+    bool duplicateCoordinateAxesRejected = false;
+    try
+    {
+        _ = new CoordinateSystemConversionService(
+            new CoordinateSystemDefinition("invalid duplicate axes",
+                CoordinateAxisDirection.PositiveX,
+                CoordinateAxisDirection.PositiveX,
+                CoordinateAxisDirection.PositiveZ,
+                1.0, CoordinateHandedness.RightHanded),
+            targetRightHandedMeters);
+    }
+    catch (InvalidDataException) { duplicateCoordinateAxesRejected = true; }
+    Check("Coordinate conversion rejects duplicate/non-orthogonal axis definitions",
+        duplicateCoordinateAxesRejected);
+
+    bool coordinateHandednessMismatchRejected = false;
+    try
+    {
+        _ = new CoordinateSystemConversionService(
+            new CoordinateSystemDefinition("incorrect handedness",
+                CoordinateAxisDirection.PositiveX,
+                CoordinateAxisDirection.PositiveY,
+                CoordinateAxisDirection.PositiveZ,
+                1.0, CoordinateHandedness.LeftHanded),
+            targetRightHandedMeters);
+    }
+    catch (InvalidDataException) { coordinateHandednessMismatchRejected = true; }
+    Check("Coordinate conversion rejects descriptors whose declared handedness contradicts their axes",
+        coordinateHandednessMismatchRejected);
+
+    var coordinateSkeleton = new SkeletalMeshData(
+        new[] { Vector3.Zero, new Vector3(100, 0, 0), new Vector3(0, 100, 0) },
+        new[] { new SkeletonJoint("root", -1, Matrix4x4.CreateTranslation(100, 0, 0)) },
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) }
+        },
+        new[] { 0, 1, 2 });
+    var coordinateAnimation = new SkeletalAnimationClip("coordinate-conversion", 1f,
+        new[]
+        {
+            new JointAnimationTrack(0, new[]
+            {
+                new JointTransformKeyframe(0f, new Vector3(100, 200, 300),
+                    Quaternion.Identity, Vector3.One)
+            })
+        });
+    SkeletonHierarchyConversionResult coordinateSkeletonResult =
+        new SkeletonHierarchyConversionService().Convert(
+            coordinateSkeleton, sourceLeftHandedCentimeters,
+            targetRightHandedMeters, coordinateAnimation);
+    Check("Skeletal preparation converts positions, inverse binds and animation translations",
+        Vector3.Distance(coordinateSkeletonResult.Mesh.Positions[1], Vector3.UnitX) < 0.0001f &&
+        Math.Abs(coordinateSkeletonResult.Mesh.Joints[0].InverseBindMatrix.M41 - 1f) < 0.0001f &&
+        coordinateSkeletonResult.Animation is not null &&
+        Vector3.Distance(coordinateSkeletonResult.Animation.Tracks[0].Keyframes[0].Translation,
+            new Vector3(1, 2, -3)) < 0.0001f &&
+        coordinateSkeletonResult.Warnings.Any(warning =>
+            warning.Contains("Converted mesh positions", StringComparison.Ordinal)));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
