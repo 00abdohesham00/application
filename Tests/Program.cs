@@ -6018,6 +6018,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         cyclicSceneRejected && !File.Exists(cyclicSceneObj));
 
 
+
+    string rotatedSceneGlb = Path.Combine(temp, "rotated-scene.glb");
+    File.WriteAllBytes(rotatedSceneGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"rotation":[0,0,1,0],"mesh":0}],"scenes":[{"nodes":[0]}]}""",
+        triangleAttributeData));
+    string rotatedSceneObj = Path.Combine(temp, "rotated-scene.obj");
+    new GlbGeometryImporter().ExportObj(rotatedSceneGlb, rotatedSceneObj);
+    Check("GLB scene importer applies normalized quaternion rotation",
+        File.ReadAllLines(rotatedSceneObj).Contains("v -1 0 0") &&
+        File.ReadAllLines(rotatedSceneObj).Contains("v 0 -1 0"));
+
     string conflictingTransformGlb = Path.Combine(temp, "conflicting-node-transform.glb");
     File.WriteAllBytes(conflictingTransformGlb, CreateGlbFixture(
         """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"translation":[1,0,0],"mesh":0}],"scenes":[{"nodes":[0]}]}""",
