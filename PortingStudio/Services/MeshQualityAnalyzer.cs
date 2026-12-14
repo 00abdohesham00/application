@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using System.Numerics;
 using System.Threading;
 
 namespace PortingStudio.Services;
@@ -19,7 +18,6 @@ public sealed class MeshQualityAnalyzer
     private const long MaximumTopologyEdges = 4_000_000;
     private const double DuplicatePositionTolerance = 0.000001;
     private const long MaximumDuplicatePositionComparisons = 25_000_000;
-    private const double DegenerateAreaSquaredThreshold = 1e-20;
 
     public MeshQualityResult Analyze(string filePath, CancellationToken cancellationToken = default)
     {
@@ -42,9 +40,9 @@ public sealed class MeshQualityAnalyzer
 
         // Keep one slot for every OBJ `v` declaration, including malformed ones.
         // OBJ face indices address declaration order, not only successfully parsed values.
-        var vertices = new List<Vector3?>();
+        var vertices = new List<(double X, double Y, double Z)?>();
         var faces = new List<int[]>();
-        var positionBuckets = new Dictionary<(double X, double Y, double Z), List<Vector3>>();
+        var positionBuckets = new Dictionary<(double X, double Y, double Z), List<(double X, double Y, double Z)>>();
 
         int duplicateVertices = 0;
         long duplicatePositionComparisons = 0;
@@ -78,15 +76,15 @@ public sealed class MeshQualityAnalyzer
                     throw new InvalidDataException($"OBJ exceeds the {MaximumVertices:N0} vertex quality-analysis limit.");
 
                 if (parts.Length < 4 ||
-                    !TryFinite(parts[1], out float x) ||
-                    !TryFinite(parts[2], out float y) ||
-                    !TryFinite(parts[3], out float z))
+                    !TryFinite(parts[1], out double x) ||
+                    !TryFinite(parts[2], out double y) ||
+                    !TryFinite(parts[3], out double z))
                 {
                     vertices.Add(null);
                     continue;
                 }
 
-                var vertex = new Vector3(x, y, z);
+                var vertex = (X: x, Y: y, Z: z);
                 vertices.Add(vertex);
 
                 var bucket = GetPositionBucket(vertex);
@@ -98,7 +96,7 @@ public sealed class MeshQualityAnalyzer
                 {
                     var neighbour = (bucket.X + dx, bucket.Y + dy, bucket.Z + dz);
 
-                    if (!positionBuckets.TryGetValue(neighbour, out List<Vector3>? candidates))
+                    if (!positionBuckets.TryGetValue(neighbour, out List<(double X, double Y, double Z)>? candidates))
                         continue;
 
                     // Search newest candidates first. Repeated or locally clustered
@@ -111,7 +109,7 @@ public sealed class MeshQualityAnalyzer
                             throw new InvalidDataException(
                                 "OBJ exceeds the 25,000,000 duplicate-position comparison safety limit.");
 
-                        Vector3 candidate = candidates[candidateIndex];
+                        var candidate = candidates[candidateIndex];
                         double differenceX = (double)vertex.X - candidate.X;
                         double differenceY = (double)vertex.Y - candidate.Y;
                         double differenceZ = (double)vertex.Z - candidate.Z;
@@ -132,9 +130,9 @@ public sealed class MeshQualityAnalyzer
                 if (duplicate)
                     duplicateVertices++;
 
-                if (!positionBuckets.TryGetValue(bucket, out List<Vector3>? bucketVertices))
+                if (!positionBuckets.TryGetValue(bucket, out List<(double X, double Y, double Z)>? bucketVertices))
                 {
-                    bucketVertices = new List<Vector3>();
+                    bucketVertices = new List<(double X, double Y, double Z)>();
                     positionBuckets.Add(bucket, bucketVertices);
                 }
 
@@ -211,7 +209,7 @@ public sealed class MeshQualityAnalyzer
             foreach (int index in face)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                Vector3 position = vertices[index]!.Value;
+                var position = vertices[index]!.Value;
                 facePositions.Add((position.X, position.Y, position.Z));
             }
 
@@ -233,12 +231,11 @@ public sealed class MeshQualityAnalyzer
                 {
                     triangulatableFaces++;
                     triangles++;
-                    Vector3 a = vertices[face[0]]!.Value;
-                    Vector3 b = vertices[face[1]]!.Value;
-                    Vector3 c = vertices[face[2]]!.Value;
+                    var a = vertices[face[0]]!.Value;
+                    var b = vertices[face[1]]!.Value;
+                    var c = vertices[face[2]]!.Value;
                     double areaSquared = CalculateAreaSquared(a, b, c);
-                    if (!double.IsFinite(areaSquared) ||
-                        areaSquared <= DegenerateAreaSquaredThreshold)
+                    if (IsDegenerateArea(a, b, c, areaSquared))
                     {
                         degenerateTriangles++;
                     }
@@ -257,14 +254,13 @@ public sealed class MeshQualityAnalyzer
                 cancellationToken.ThrowIfCancellationRequested();
                 triangles++;
 
-                Vector3 a = vertices[face[triangle.A]]!.Value;
-                Vector3 b = vertices[face[triangle.B]]!.Value;
-                Vector3 c = vertices[face[triangle.C]]!.Value;
+                var a = vertices[face[triangle.A]]!.Value;
+                var b = vertices[face[triangle.B]]!.Value;
+                var c = vertices[face[triangle.C]]!.Value;
 
                 double areaSquared = CalculateAreaSquared(a, b, c);
 
-                if (!double.IsFinite(areaSquared) ||
-                    areaSquared <= DegenerateAreaSquaredThreshold)
+                if (IsDegenerateArea(a, b, c, areaSquared))
                 {
                     degenerateTriangles++;
                 }
@@ -285,16 +281,19 @@ public sealed class MeshQualityAnalyzer
             inconsistentWindingEdges);
     }
 
-    private static double CalculateAreaSquared(Vector3 a, Vector3 b, Vector3 c)
+    private static double CalculateAreaSquared(
+        (double X, double Y, double Z) a,
+        (double X, double Y, double Z) b,
+        (double X, double Y, double Z) c)
     {
-        // Promote before subtraction and multiplication: float cross products overflow
-        // for large but finite OBJ coordinates, incorrectly marking valid triangles degenerate.
-        double abX = (double)b.X - a.X;
-        double abY = (double)b.Y - a.Y;
-        double abZ = (double)b.Z - a.Z;
-        double acX = (double)c.X - a.X;
-        double acY = (double)c.Y - a.Y;
-        double acZ = (double)c.Z - a.Z;
+        // Keep OBJ coordinates in double precision from parsing through subtraction
+        // so large world translations do not collapse distinct nearby vertices.
+        double abX = b.X - a.X;
+        double abY = b.Y - a.Y;
+        double abZ = b.Z - a.Z;
+        double acX = c.X - a.X;
+        double acY = c.Y - a.Y;
+        double acZ = c.Z - a.Z;
 
         double crossX = abY * acZ - abZ * acY;
         double crossY = abZ * acX - abX * acZ;
@@ -303,7 +302,25 @@ public sealed class MeshQualityAnalyzer
         return crossX * crossX + crossY * crossY + crossZ * crossZ;
     }
 
-    private static (double X, double Y, double Z) GetPositionBucket(Vector3 vertex)
+    private static bool IsDegenerateArea(
+        (double X, double Y, double Z) a,
+        (double X, double Y, double Z) b,
+        (double X, double Y, double Z) c,
+        double areaSquared)
+    {
+        double abX = b.X - a.X, abY = b.Y - a.Y, abZ = b.Z - a.Z;
+        double acX = c.X - a.X, acY = c.Y - a.Y, acZ = c.Z - a.Z;
+        double bcX = c.X - b.X, bcY = c.Y - b.Y, bcZ = c.Z - b.Z;
+        double abSquared = abX * abX + abY * abY + abZ * abZ;
+        double acSquared = acX * acX + acY * acY + acZ * acZ;
+        double bcSquared = bcX * bcX + bcY * bcY + bcZ * bcZ;
+        double maxEdgeSquared = Math.Max(abSquared, Math.Max(acSquared, bcSquared));
+        return !double.IsFinite(areaSquared) || !double.IsFinite(maxEdgeSquared) ||
+               maxEdgeSquared == 0 ||
+               areaSquared <= maxEdgeSquared * maxEdgeSquared * 1e-24;
+    }
+
+    private static (double X, double Y, double Z) GetPositionBucket((double X, double Y, double Z) vertex)
     {
         return (
             Math.Floor(vertex.X / DuplicatePositionTolerance),
@@ -364,9 +381,9 @@ public sealed class MeshQualityAnalyzer
         return inconsistent;
     }
 
-    private static bool TryFinite(string value, out float result) =>
-        float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
-        float.IsFinite(result);
+    private static bool TryFinite(string value, out double result) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result) &&
+        double.IsFinite(result);
 }
 
 public sealed record MeshQualityResult(
