@@ -6017,6 +6017,40 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("GLB scene importer rejects cyclic node hierarchies without publishing output",
         cyclicSceneRejected && !File.Exists(cyclicSceneObj));
 
+
+    string conflictingTransformGlb = Path.Combine(temp, "conflicting-node-transform.glb");
+    File.WriteAllBytes(conflictingTransformGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"translation":[1,0,0],"mesh":0}],"scenes":[{"nodes":[0]}]}""",
+        triangleAttributeData));
+    string conflictingTransformObj = Path.Combine(temp, "conflicting-node-transform.obj");
+    bool conflictingTransformRejected = false;
+    try { new GlbGeometryImporter().ExportObj(conflictingTransformGlb, conflictingTransformObj); }
+    catch (InvalidDataException) { conflictingTransformRejected = true; }
+    Check("GLB scene importer rejects nodes that define both matrix and TRS",
+        conflictingTransformRejected && !File.Exists(conflictingTransformObj));
+
+    string multipleParentGlb = Path.Combine(temp, "multiple-parent-scene.glb");
+    File.WriteAllBytes(multipleParentGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"children":[2]},{"children":[2]},{"mesh":0}],"scenes":[{"nodes":[0,1]}]}""",
+        triangleAttributeData));
+    string multipleParentObj = Path.Combine(temp, "multiple-parent-scene.obj");
+    bool multipleParentRejected = false;
+    try { new GlbGeometryImporter().ExportObj(multipleParentGlb, multipleParentObj); }
+    catch (InvalidDataException) { multipleParentRejected = true; }
+    Check("GLB scene importer rejects nodes with multiple parents without publishing output",
+        multipleParentRejected && !File.Exists(multipleParentObj));
+
+    string singularNormalGlb = Path.Combine(temp, "singular-normal-scene.glb");
+    File.WriteAllBytes(singularNormalGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"scale":[0,1,1],"mesh":0}],"scenes":[{"nodes":[0]}]}""",
+        triangleAttributeData));
+    string singularNormalObj = Path.Combine(temp, "singular-normal-scene.obj");
+    bool singularNormalRejected = false;
+    try { new GlbGeometryImporter().ExportObj(singularNormalGlb, singularNormalObj); }
+    catch (InvalidDataException) { singularNormalRejected = true; }
+    Check("GLB scene importer rejects singular transforms when normals require inverse-transpose",
+        singularNormalRejected && !File.Exists(singularNormalObj));
+
     byte[] sparseOnlyPositionData = new byte[40];
     sparseOnlyPositionData[0] = 0;
     sparseOnlyPositionData[1] = 1;
