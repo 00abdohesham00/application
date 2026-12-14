@@ -4,6 +4,7 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
+**Latest implementation commit:** `5feab63b14e538b1e0e9590f6fb105d7e92557cc` (skeletal UI background execution; verification pending)  
 **Last verified code checkpoint:** `b2657b484caed92105e23b59202a1fca148d1005`  
 **Verification:** Windows .NET 10 WPF Release build passed with 0 warnings/errors; regression suite **550 passed, 0 failed** in [GitHub Actions run 49164595407](https://github.com/00abdohesham00/application/actions/runs/49164595407).
 
@@ -59,7 +60,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** a playable port, native XEX, game executable rebuild, complete runtime integration or verified target launch. No percentage in this report should be read as evidence that a playable build exists.
 
 ### G — Desktop application
-- Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions.
+- Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions. Skeletal validation and hierarchy normalization now execute off the WPF UI thread, disable the paired actions while running, and restore them in `finally` so large interchange files do not block the window.
 - **Not complete:** full end-to-end guided workflow, consistent progress/cancellation across every long-running operation, comprehensive UI walkthrough and usability polish.
 
 ### H — Verification and release readiness
@@ -69,7 +70,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 
 ## Verification rules
 
-1. The 550-pass result applies to commit `b2657b4` only. Later changes must have their own successful CI run before being called verified.
+1. The 550-pass result applies to commit `b2657b4` only. The later skeletal UI background-execution change at `5feab63` has not yet produced a verified CI result and must not be called tested until a new successful Windows run is available.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests and prepared asset folders are neutral intermediates, not Xbox 360-native game resources.
 4. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
