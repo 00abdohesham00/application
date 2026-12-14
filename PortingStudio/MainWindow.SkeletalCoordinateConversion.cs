@@ -14,46 +14,67 @@ public partial class MainWindow
 
     private void AddSkeletalCoordinateConversionButton(WrapPanel toolbar)
     {
-        if (_skeletalCoordinateConversionButton is not null)
+        if (_skeletalCoordinateConversionButton is null)
+        {
+            foreach (UIElement child in toolbar.Children)
+            {
+                if (child is Button existing &&
+                    string.Equals(existing.Content?.ToString(), "Convert Skeletal Coordinates", StringComparison.OrdinalIgnoreCase))
+                {
+                    _skeletalCoordinateConversionButton = existing;
+                    break;
+                }
+            }
+
+            if (_skeletalCoordinateConversionButton is null)
+            {
+                _skeletalCoordinateConversionButton = new Button
+                {
+                    Content = "Convert Skeletal Coordinates",
+                    Padding = new Thickness(10, 5, 10, 5),
+                    Margin = new Thickness(3),
+                    ToolTip = "Convert neutral skeletal positions, inverse-bind matrices and local animation transforms with an explicit scale and axis convention."
+                };
+                toolbar.Children.Add(_skeletalCoordinateConversionButton);
+            }
+
+            _skeletalCoordinateConversionButton.Click -= SkeletalCoordinateConversionButton_Click;
+            _skeletalCoordinateConversionButton.Click += SkeletalCoordinateConversionButton_Click;
+        }
+
+        if (_cancelSkeletalCoordinateConversionButton is not null)
             return;
 
         foreach (UIElement child in toolbar.Children)
         {
             if (child is Button existing &&
-                string.Equals(existing.Content?.ToString(), "Convert Skeletal Coordinates", StringComparison.OrdinalIgnoreCase))
+                string.Equals(existing.Content?.ToString(), "Cancel Coordinate Conversion", StringComparison.OrdinalIgnoreCase))
             {
-                _skeletalCoordinateConversionButton = existing;
-                _skeletalCoordinateConversionButton.Click -= SkeletalCoordinateConversionButton_Click;
-                _skeletalCoordinateConversionButton.Click += SkeletalCoordinateConversionButton_Click;
-                return;
+                _cancelSkeletalCoordinateConversionButton = existing;
+                break;
             }
         }
 
-        _skeletalCoordinateConversionButton = new Button
+        if (_cancelSkeletalCoordinateConversionButton is null)
         {
-            Content = "Convert Skeletal Coordinates",
-            Padding = new Thickness(10, 5, 10, 5),
-            Margin = new Thickness(3),
-            ToolTip = "Convert neutral skeletal positions, inverse-bind matrices and local animation transforms with an explicit scale and axis convention."
-        };
-        _skeletalCoordinateConversionButton.Click += SkeletalCoordinateConversionButton_Click;
-        toolbar.Children.Add(_skeletalCoordinateConversionButton);
+            _cancelSkeletalCoordinateConversionButton = new Button
+            {
+                Content = "Cancel Coordinate Conversion",
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(3),
+                IsEnabled = false,
+                ToolTip = "Request cancellation of the active skeletal coordinate conversion."
+            };
+            toolbar.Children.Add(_cancelSkeletalCoordinateConversionButton);
+        }
 
-        _cancelSkeletalCoordinateConversionButton = new Button
-        {
-            Content = "Cancel Coordinate Conversion",
-            Padding = new Thickness(10, 5, 10, 5),
-            Margin = new Thickness(3),
-            IsEnabled = false,
-            ToolTip = "Request cancellation of the active skeletal coordinate conversion."
-        };
+        _cancelSkeletalCoordinateConversionButton.IsEnabled = false;
         _cancelSkeletalCoordinateConversionButton.Click += (_, _) =>
         {
             _cancelSkeletalCoordinateConversionButton.IsEnabled = false;
             StatusText.Text = "Cancelling skeletal coordinate conversion…";
             _activeSkeletalCoordinateConversion?.Cancel();
         };
-        toolbar.Children.Add(_cancelSkeletalCoordinateConversionButton);
     }
 
     private async void SkeletalCoordinateConversionButton_Click(object sender, RoutedEventArgs e)
