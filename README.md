@@ -132,3 +132,8 @@ The format-aware storage estimator reports per-mip linear payload sizes for RGB8
 ### Main-window texture storage estimator
 
 Select a scanned single-surface 2D DDS or PPM file and choose **Estimate Texture Storage**. The view lists every mip's linear payload and the total. DDS BC1–BC5 formats use 4×4 block rounding; PPM uses RGB8 (three bytes per pixel). Arrays, cube maps, 3D textures and unsupported DDS formats are rejected rather than silently undercounted. The result explicitly excludes Xbox 360 Xenos tiling, pitch/alignment, endian conversion, packed mip tails and native headers; it is not a console allocation size.
+
+
+### Explicit skeletal coordinate-system conversion
+
+`CoordinateSystemConversionService` converts between explicitly declared signed-axis bases, handedness and meters-per-unit conventions. It supports position, direction, normalized normal, quaternion rotation, scale and affine transform conversion. The coordinate-aware overload of `SkeletonHierarchyConversionService` applies the conversion to mesh positions, inverse-bind matrices and local animation translations/rotations/scales before its existing parent-first joint reorder and index remapping. The caller must supply verified source and target conventions; the service never guesses axes from a game title or file extension. This is neutral data conversion, not proprietary skeleton decoding, retargeting, or Xbox 360 skinning/resource packing.
