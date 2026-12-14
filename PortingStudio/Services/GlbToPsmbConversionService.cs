@@ -98,7 +98,8 @@ public sealed class GlbToPsmbConversionService
                 geometry.VerticesWritten, geometry.TrianglesWritten,
                 mesh.IsValid, limitations);
             string auditJson = JsonSerializer.Serialize(audit, new JsonSerializerOptions { WriteIndented = true });
-            await File.WriteAllTextAsync(temporaryAudit, auditJson, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.WriteAllText(temporaryAudit, auditJson, new System.Text.UTF8Encoding(false));
 
             cancellationToken.ThrowIfCancellationRequested();
             if (File.Exists(destination) || Directory.Exists(destination) ||
