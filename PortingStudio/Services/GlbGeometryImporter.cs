@@ -70,10 +70,12 @@ public sealed class GlbGeometryImporter
         var warnings = new List<string>
         {
             "Scene-node transforms are not applied; mesh-local coordinates are exported once per mesh definition.",
-            "Normals, texture coordinates, materials, skins, morph targets and animations are not exported.",
-            "Only triangle-list primitives with FLOAT VEC3 POSITION and embedded buffer data are supported."
+            "Materials, skins, morph targets and animations are not exported.",
+            "POSITION, NORMAL and TEXCOORD_0 support is limited to non-sparse FLOAT accessors and embedded buffer data."
         };
         int verticesWritten = 0;
+        int textureCoordinatesWritten = 0;
+        int normalsWritten = 0;
         int trianglesWritten = 0;
         int primitivesWritten = 0;
 
@@ -113,6 +115,26 @@ public sealed class GlbGeometryImporter
                         if (vertexCount < 3 || verticesWritten > MaximumVertices - vertexCount)
                             throw new InvalidDataException("GLB geometry exceeds the 10-million-vertex import limit.");
 
+                        double[]? normals = null;
+                        if (attributes.TryGetProperty("NORMAL", out JsonElement normalElement))
+                        {
+                            if (!normalElement.TryGetInt32(out int normalAccessor))
+                                throw new InvalidDataException("GLB NORMAL must reference an accessor.");
+                            normals = ReadFloat3Accessor(normalAccessor, accessors, views, binary, cancellationToken, "NORMAL");
+                            if (normals.Length != positions.Length)
+                                throw new InvalidDataException("GLB NORMAL count must match POSITION count.");
+                        }
+
+                        double[]? textureCoordinates = null;
+                        if (attributes.TryGetProperty("TEXCOORD_0", out JsonElement uvElement))
+                        {
+                            if (!uvElement.TryGetInt32(out int uvAccessor))
+                                throw new InvalidDataException("GLB TEXCOORD_0 must reference an accessor.");
+                            textureCoordinates = ReadFloat2Accessor(uvAccessor, accessors, views, binary, cancellationToken);
+                            if (textureCoordinates.Length != vertexCount * 2)
+                                throw new InvalidDataException("GLB TEXCOORD_0 count must match POSITION count.");
+                        }
+
                         int[] indices;
                         if (primitive.TryGetProperty("indices", out JsonElement indexElement))
                         {
@@ -139,6 +161,8 @@ public sealed class GlbGeometryImporter
                         writer.WriteLine();
                         writer.WriteLine($"o glb_mesh_{meshIndex}_primitive_{primitiveIndex}");
                         int firstObjIndex = checked(verticesWritten + 1);
+                        int firstObjUvIndex = checked(textureCoordinatesWritten + 1);
+                        int firstObjNormalIndex = checked(normalsWritten + 1);
                         for (int i = 0; i < vertexCount; i++)
                         {
                             if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
@@ -149,17 +173,44 @@ public sealed class GlbGeometryImporter
                             writer.Write(' ');
                             writer.WriteLine(positions[i * 3 + 2].ToString("R", CultureInfo.InvariantCulture));
                         }
+                        if (textureCoordinates is not null)
+                        {
+                            for (int i = 0; i < vertexCount; i++)
+                            {
+                                writer.Write("vt ");
+                                writer.Write(textureCoordinates[i * 2].ToString("R", CultureInfo.InvariantCulture));
+                                writer.Write(' ');
+                                writer.WriteLine(textureCoordinates[i * 2 + 1].ToString("R", CultureInfo.InvariantCulture));
+                            }
+                        }
+                        if (normals is not null)
+                        {
+                            for (int i = 0; i < vertexCount; i++)
+                            {
+                                writer.Write("vn ");
+                                writer.Write(normals[i * 3].ToString("R", CultureInfo.InvariantCulture));
+                                writer.Write(' ');
+                                writer.Write(normals[i * 3 + 1].ToString("R", CultureInfo.InvariantCulture));
+                                writer.Write(' ');
+                                writer.WriteLine(normals[i * 3 + 2].ToString("R", CultureInfo.InvariantCulture));
+                            }
+                        }
                         for (int i = 0; i < indices.Length; i += 3)
                         {
                             writer.Write("f ");
-                            writer.Write((firstObjIndex + indices[i]).ToString(CultureInfo.InvariantCulture));
+                            WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[i], textureCoordinates is not null, normals is not null);
                             writer.Write(' ');
-                            writer.Write((firstObjIndex + indices[i + 1]).ToString(CultureInfo.InvariantCulture));
+                            WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[i + 1], textureCoordinates is not null, normals is not null);
                             writer.Write(' ');
-                            writer.WriteLine((firstObjIndex + indices[i + 2]).ToString(CultureInfo.InvariantCulture));
+                            WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[i + 2], textureCoordinates is not null, normals is not null);
+                            writer.WriteLine();
                         }
 
                         verticesWritten = checked(verticesWritten + vertexCount);
+                        if (textureCoordinates is not null)
+                            textureCoordinatesWritten = checked(textureCoordinatesWritten + vertexCount);
+                        if (normals is not null)
+                            normalsWritten = checked(normalsWritten + vertexCount);
                         trianglesWritten = checked(trianglesWritten + indices.Length / 3);
                         primitivesWritten++;
                     }
@@ -184,14 +235,14 @@ public sealed class GlbGeometryImporter
 
     private static double[] ReadFloat3Accessor(
         int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string semantic = "POSITION")
     {
         JsonElement accessor = GetAccessor(accessorIndex, accessors);
         if (accessor.GetProperty("componentType").GetInt32() != 5126 ||
             accessor.GetProperty("type").GetString() != "VEC3" ||
             accessor.TryGetProperty("sparse", out _))
-            throw new InvalidDataException("POSITION must use a non-sparse FLOAT VEC3 accessor in this importer version.");
-        int count = BoundedCount(accessor, MaximumVertices, "POSITION");
+            throw new InvalidDataException($"GLB {semantic} must use a non-sparse FLOAT VEC3 accessor in this importer version.");
+        int count = BoundedCount(accessor, MaximumVertices, semantic);
         ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, 12, out int stride);
         long start = accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0;
         var result = new double[checked(count * 3)];
@@ -199,15 +250,63 @@ public sealed class GlbGeometryImporter
         {
             if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
             int at = checked((int)(start + (long)i * stride));
-            for (int c = 0; c < 3; c++)
+            for (int component = 0; component < 3; component++)
             {
-                float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + c * 4, 4)));
+                float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + component * 4, 4)));
                 if (!float.IsFinite(value))
-                    throw new InvalidDataException($"POSITION accessor {accessorIndex} contains a non-finite coordinate.");
-                result[i * 3 + c] = value;
+                    throw new InvalidDataException($"GLB {semantic} accessor {accessorIndex} contains a non-finite component.");
+                result[i * 3 + component] = value;
             }
         }
         return result;
+    }
+
+    private static double[] ReadFloat2Accessor(
+        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        CancellationToken cancellationToken)
+    {
+        JsonElement accessor = GetAccessor(accessorIndex, accessors);
+        if (accessor.GetProperty("componentType").GetInt32() != 5126 ||
+            accessor.GetProperty("type").GetString() != "VEC2" ||
+            accessor.TryGetProperty("sparse", out _))
+            throw new InvalidDataException("GLB TEXCOORD_0 must use a non-sparse FLOAT VEC2 accessor in this importer version.");
+        int count = BoundedCount(accessor, MaximumVertices, "TEXCOORD_0");
+        ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, 8, out int stride);
+        long start = accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0;
+        var result = new double[checked(count * 2)];
+        for (int i = 0; i < count; i++)
+        {
+            if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
+            int at = checked((int)(start + (long)i * stride));
+            for (int component = 0; component < 2; component++)
+            {
+                float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + component * 4, 4)));
+                if (!float.IsFinite(value))
+                    throw new InvalidDataException($"GLB TEXCOORD_0 accessor {accessorIndex} contains a non-finite component.");
+                result[i * 2 + component] = value;
+            }
+        }
+        return result;
+    }
+
+    private static void WriteObjFaceCorner(
+        StreamWriter writer, int firstPosition, int firstUv, int firstNormal,
+        int localIndex, bool hasUv, bool hasNormal)
+    {
+        writer.Write((firstPosition + localIndex).ToString(CultureInfo.InvariantCulture));
+        if (hasUv || hasNormal)
+        {
+            writer.Write('/');
+            if (hasUv)
+                writer.Write((firstUv + localIndex).ToString(CultureInfo.InvariantCulture));
+            if (hasNormal)
+            {
+                if (!hasUv)
+                    writer.Write('/');
+                writer.Write('/');
+                writer.Write((firstNormal + localIndex).ToString(CultureInfo.InvariantCulture));
+            }
+        }
     }
 
     private static int[] ReadIndexAccessor(
