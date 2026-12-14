@@ -100,6 +100,9 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (issues.Count > 0)
                 return CreateReport(root, false, filesVerified, submeshesVerified,
                     verticesVerified, trianglesVerified, issues);
+            if (manifestSubmeshes is null)
+                return CreateReport(root, false, filesVerified, submeshesVerified,
+                    verticesVerified, trianglesVerified, issues);
 
             long aggregatePayloadBytes = 0;
             int aggregateVertices = 0;
