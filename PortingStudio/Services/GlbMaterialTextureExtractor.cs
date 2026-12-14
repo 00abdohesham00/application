@@ -74,6 +74,7 @@ public sealed class GlbMaterialTextureExtractor
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent)) throw new InvalidOperationException("Output parent directory could not be determined.");
         Directory.CreateDirectory(parent);
+        FileSystemPathSafety.RejectReparsePoints(parent, "GLB material output directory");
         string staging = Path.Combine(parent, ".glb-materials-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
@@ -86,6 +87,8 @@ public sealed class GlbMaterialTextureExtractor
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     JsonElement image = imageArray[i];
+                    if (image.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException($"GLB image {i} must be an object.");
                     if (!image.TryGetProperty("bufferView", out JsonElement viewElement))
                     {
                         warnings.Add($"Image {i} is URI-backed or has no embedded bufferView; it was not extracted.");
@@ -94,7 +97,8 @@ public sealed class GlbMaterialTextureExtractor
                     if (!viewElement.TryGetInt32(out int viewIndex) || views.ValueKind != JsonValueKind.Array ||
                         viewIndex < 0 || viewIndex >= views.GetArrayLength())
                         throw new InvalidDataException($"GLB image {i} references an invalid bufferView.");
-                    string mime = image.TryGetProperty("mimeType", out JsonElement mimeElement) ? mimeElement.GetString() ?? "" : "";
+                    string mime = image.TryGetProperty("mimeType", out JsonElement mimeElement) && mimeElement.ValueKind == JsonValueKind.String
+                        ? mimeElement.GetString() ?? "" : "";
                     string extension = mime switch
                     {
                         "image/png" => ".png",
@@ -125,6 +129,8 @@ public sealed class GlbMaterialTextureExtractor
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     JsonElement material = materialArray[i];
+                    if (material.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException($"GLB material {i} must be an object.");
                     JsonElement pbr = material.TryGetProperty("pbrMetallicRoughness", out JsonElement pbrElement) ? pbrElement : default;
                     var slots = new Dictionary<string, object?>();
                     AddTextureSlot(slots, "baseColor", pbr, "baseColorTexture", root, textureFiles, warnings, i);
@@ -207,7 +213,7 @@ public sealed class GlbMaterialTextureExtractor
 
     private static double ReadNumber(JsonElement owner, string property, double fallback)
     {
-        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value)) return fallback;
         if (!value.TryGetDouble(out double number) || !double.IsFinite(number))
             throw new InvalidDataException($"GLB material property '{property}' must be finite numeric data.");
         return number;
@@ -215,7 +221,7 @@ public sealed class GlbMaterialTextureExtractor
 
     private static double[] ReadNumberArray(JsonElement owner, string property, int count, double[] fallback)
     {
-        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value)) return fallback;
         if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != count)
             throw new InvalidDataException($"GLB material property '{property}' must contain exactly {count} numbers.");
         double[] numbers = value.EnumerateArray().Select(item =>
@@ -229,14 +235,14 @@ public sealed class GlbMaterialTextureExtractor
 
     private static string ReadString(JsonElement owner, string property, string fallback)
     {
-        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value)) return fallback;
         return value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback :
             throw new InvalidDataException($"GLB material property '{property}' must be a string.");
     }
 
     private static bool ReadBoolean(JsonElement owner, string property, bool fallback)
     {
-        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value)) return fallback;
         return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() :
             throw new InvalidDataException($"GLB material property '{property}' must be boolean.");
     }
