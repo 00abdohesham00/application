@@ -50,7 +50,7 @@ public sealed class IndexedMeshBufferExporter
         transform.Validate();
         options.Validate();
 
-        ObjMeshData model = new ObjMeshLoader().Load(source);
+        ObjMeshData model = new ObjMeshLoader().Load(source, cancellationToken);
         List<ExportSubmesh> submeshes = Partition(model.Parts, options.MaxVerticesPerSubmesh, options.MaxIndicesPerSubmesh, options.MaxSubmeshes, cancellationToken);
         if (submeshes.Count == 0)
             throw new InvalidDataException("The OBJ source contains no valid triangle geometry to export.");
