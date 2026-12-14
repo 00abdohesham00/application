@@ -1,9 +1,16 @@
 namespace PortingStudio.Services;
 
+public sealed record GlbGeometryImportSummary(
+    int MeshesImported,
+    int PrimitivesImported,
+    int VerticesWritten,
+    int TrianglesWritten,
+    IReadOnlyList<string> Warnings);
+
 public sealed record GlbToPsmbConversionResult(
     string SourceGlbPath,
     string OutputPsmbPath,
-    GlbGeometryImportResult GeometryImport,
+    GlbGeometryImportSummary GeometryImport,
     IndexedMeshVerifiedExportResult MeshExport,
     IReadOnlyList<string> Warnings);
 
@@ -75,8 +82,14 @@ public sealed class GlbToPsmbConversionService
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
 
+            var geometrySummary = new GlbGeometryImportSummary(
+                geometry.MeshesImported,
+                geometry.PrimitivesImported,
+                geometry.VerticesWritten,
+                geometry.TrianglesWritten,
+                geometry.Warnings);
             return new GlbToPsmbConversionResult(
-                source, destination, geometry, publishedMesh, warnings);
+                source, destination, geometrySummary, publishedMesh, warnings);
         }
         finally
         {
