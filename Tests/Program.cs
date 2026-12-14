@@ -5952,7 +5952,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         importedTriangle.Parts.Count == 1 &&
         importedTriangle.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
         importedTriangle.Parts[0].Mesh.Normals.Count == 3 &&
-        importedTriangle.Parts[0].Mesh.TextureCoordinates.Count == 3);
+        importedTriangle.Parts[0].Mesh.TextureCoordinates.Count == 3 &&
+        File.ReadAllLines(triangleObjPath).Any(line => line == "f 1/1/1 2/2/2 3/3/3"));
 
     string trianglePsmbPath = Path.Combine(temp, "triangle-geometry.psmb");
     GlbToPsmbConversionResult glbPsmbConversion = new GlbToPsmbConversionService()
