@@ -1,6 +1,7 @@
 # PS4-to-Xbox 360 Porting Studio — Advanced
 
 - `PortingStudio/Services/GlbStructuralInspector.cs` — bounded, read-only GLB 2.0 container validation: exact file length, chunk ordering/alignment/bounds, strict UTF-8/JSON parsing, embedded-buffer/BIN consistency, and mesh/node/material counts. It does not decode geometry, images or animation and does not establish Xbox 360 compatibility.
+- `PortingStudio/Services/PngStructuralInspector.cs` — bounded PNG chunk-order and CRC validation with IHDR/color-depth/dimension checks, palette rules, consecutive IDAT enforcement and IEND/trailing-data checks. The existing **Inspect Selected Texture** workflow invokes it for selected PNG files. It does not inflate IDAT or decode pixels.
 
 Incremental .NET 10 WPF application for inspecting, validating and preparing authorized game assets. This package continues the supplied Advanced project; it is not a rewrite.
 

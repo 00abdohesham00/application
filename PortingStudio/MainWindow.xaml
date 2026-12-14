@@ -92,7 +92,7 @@
                         Click="InspectPpm_Click"
                         VerticalAlignment="Center"
                         Background="#66502E"
-                        ToolTip="Inspect PPM textures, DDS metadata, and supported BC1/BC2/BC3/BC4/BC5 UNORM/SNORM previews"/>
+                        ToolTip="Inspect PPM pixels, validate PNG chunk CRCs, inspect DDS metadata, and preview supported BC-compressed DDS formats"/>
                 <Button Grid.Column="5"
                         Content="Compatibility Dashboard"
                         Click="OpenCompatibilityDashboard_Click"
