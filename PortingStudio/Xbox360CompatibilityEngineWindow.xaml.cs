@@ -472,50 +472,128 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         }
         if (ProfileCombo.SelectedItem is not CompatibilityProfile profile) return;
 
-        string? output = ChooseOutputFolder("Choose a new or empty folder for the prepared asset package");
-        if (output == null) return;
+        string? parent = ChooseOutputFolder("Choose a parent folder for a new prepared asset package");
+        if (parent == null) return;
 
-        SetBusy(true, $"Preparing {selectedModels.Count} selected model(s) and resolving all referenced dependencies...");
-        bool packageBuilt = false;
+        FileSystemPathSafety.RejectReparsePoints(parent, "Prepared package output parent");
+        string projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(_scan.RootPath));
+        if (string.IsNullOrWhiteSpace(projectName))
+            projectName = "PreparedAssetPackage";
+        string timestamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        string output = Path.Combine(parent, projectName + "-Prepared-" + timestamp);
+        if (Directory.Exists(output) || File.Exists(output))
+        {
+            MessageBox.Show(this, "The generated package destination already exists. Start the operation again to choose a fresh timestamp.", "Prepared package", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        string stagingRoot = output + ".staging-" + Guid.NewGuid().ToString("N");
+        using var cancellation = new CancellationTokenSource();
+        _preparedPackageCancellation = cancellation;
+        SetBusy(true, $"Preparing {selectedModels.Count} selected model(s), converting PSMB meshes and assembling the package...");
+        CancelPreparedPackageButton.IsEnabled = true;
+        int vertexStreamPackagesCreated = 0;
+
         try
         {
             string[] sources = selectedModels
                 .Select(model => Path.GetFullPath(Path.Combine(_scan.RootPath, model.RelativePath)))
                 .ToArray();
+
             PreparedAssetPackageResult result = await _packageBuilder.BuildAsync(
-                sources, _scan.RootPath, output);
-            packageBuilt = true;
+                sources, _scan.RootPath, stagingRoot, cancellation.Token);
 
             OperationStatusText.Text =
                 $"Prepared {result.ModelsPrepared} model(s). Converting every prepared OBJ into validated PSMB v2 intermediates...";
             PreparedPackageMeshConversionResult meshResult =
-                await new PreparedPackageMeshConversionService().ConvertAsync(output);
+                await new PreparedPackageMeshConversionService().ConvertAsync(stagingRoot, cancellation.Token);
 
-            string manifestPath = Path.Combine(output, "portingstudio-package-manifest.json");
+            if (IncludeVertexStreamsCheckBox.IsChecked == true)
+            {
+                string[] psmbFiles = Directory
+                    .EnumerateFiles(meshResult.OutputRoot, "*.psmb", SearchOption.AllDirectories)
+                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                if (psmbFiles.Length == 0)
+                    throw new InvalidDataException("The prepared package produced no PSMB files for vertex-stream generation.");
+
+                for (int i = 0; i < psmbFiles.Length; i++)
+                {
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    string psmbPath = psmbFiles[i];
+                    string vertexPackagePath = Path.Combine(
+                        Path.GetDirectoryName(psmbPath)!,
+                        Path.GetFileNameWithoutExtension(psmbPath) + ".vertex-streams");
+
+                    OperationStatusText.Text =
+                        $"Generating verified vertex-stream package {i + 1}/{psmbFiles.Length}: {Path.GetFileName(psmbPath)}";
+                    await Task.Run(
+                        () => new Xbox360VertexStreamPackageWriter().Write(
+                            psmbPath, vertexPackagePath, cancellation.Token),
+                        cancellation.Token);
+                    vertexStreamPackagesCreated++;
+                }
+            }
+
+            cancellation.Token.ThrowIfCancellationRequested();
+            string manifestPath = Path.Combine(stagingRoot, "portingstudio-package-manifest.json");
             PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
-                output, manifestPath, _scan.RootPath, profile.Name);
+                stagingRoot, manifestPath, _scan.RootPath, profile.Name, cancellation.Token);
 
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (Directory.Exists(output) || File.Exists(output))
+                throw new IOException("The prepared package destination appeared during generation; refusing to overwrite it.");
+
+            // Publish the complete prepared package only after OBJ preparation,
+            // PSMB conversion, optional vertex-stream generation and manifest
+            // hashing have all completed successfully.
+            Directory.Move(stagingRoot, output);
+
+            string vertexSummary = IncludeVertexStreamsCheckBox.IsChecked == true
+                ? $"Verified vertex-stream packages: {vertexStreamPackagesCreated}."
+                : "Xbox 360-oriented vertex-stream generation: not selected.";
             string summary =
                 $"Prepared package created. Models: {result.ModelsPrepared}; source files: {result.FilesWritten}; shared dependencies deduplicated: {result.SharedDependenciesDeduplicated}; source triangles: {result.TrianglesWritten}; invalid faces: {result.InvalidFaces}." +
                 Environment.NewLine +
                 $"Validated intermediate meshes: {meshResult.ModelsConverted}/{meshResult.ModelsDiscovered}; submeshes: {meshResult.TotalSubmeshes}; vertices: {meshResult.TotalVertices:N0}; triangles: {meshResult.TotalTriangles:N0}." +
                 Environment.NewLine +
+                vertexSummary +
+                Environment.NewLine +
                 $"Manifest inventory: {manifest.FileCount} files ({FormatBytes(manifest.TotalBytes)})." +
                 (result.Warnings.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Warnings) : string.Empty) +
-                Environment.NewLine + "This is a dependency-prepared asset folder with engine-neutral PSMB intermediates, not an Xbox 360 executable or certified console package.";
+                Environment.NewLine +
+                "This is a dependency-prepared asset folder with engine-neutral PSMB and optional application-defined vertex-stream intermediates, not an Xbox 360 executable or certified console package.";
             OperationStatusText.Text = summary + Environment.NewLine + "Output: " + output;
             await RevalidateOutputFolderAsync(output, "Prepared asset package", summary);
         }
+        catch (OperationCanceledException)
+        {
+            OperationStatusText.Text =
+                "Prepared-package workflow cancelled. Its unique staging folder was discarded; no final package directory was published.";
+            MessageBox.Show(
+                this,
+                OperationStatusText.Text,
+                "Prepared package cancelled",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
         catch (Exception ex)
         {
-            ShowError(
-                packageBuilt
-                    ? "Prepared package exists, but mesh conversion or manifest creation failed"
-                    : "Prepared package creation failed",
-                ex);
+            ShowError("Prepared package creation failed; the staged output was not published", ex);
         }
         finally
         {
+            _preparedPackageCancellation = null;
+            CancelPreparedPackageButton.IsEnabled = false;
+            try
+            {
+                if (Directory.Exists(stagingRoot))
+                    Directory.Delete(stagingRoot, recursive: true);
+            }
+            catch
+            {
+                // Preserve the original operation result; the unique staging path is never the final output.
+            }
             SetBusy(false);
         }
     }
@@ -610,6 +688,8 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         ConvertTexturesButton.IsEnabled = !busy;
         PrepareObjButton.IsEnabled = !busy;
         BuildPackageButton.IsEnabled = !busy;
+        IncludeVertexStreamsCheckBox.IsEnabled = !busy;
+        CancelPreparedPackageButton.IsEnabled = busy && _preparedPackageCancellation is not null;
 
         ProfileCombo.IsEnabled = !busy;
         IssueFilterCombo.IsEnabled = !busy;
