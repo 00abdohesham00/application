@@ -74,6 +74,7 @@ public sealed class GlbStructuralInspector
         bool seenJson = false;
         bool seenBinary = false;
         int chunkCount = 0;
+        Span<byte> chunkHeader = stackalloc byte[8];
 
         while (stream.Position < stream.Length)
         {
@@ -85,7 +86,6 @@ public sealed class GlbStructuralInspector
             if (remaining < 8)
                 throw new InvalidDataException("GLB ends with a truncated chunk header.");
 
-            Span<byte> chunkHeader = stackalloc byte[8];
             stream.ReadExactly(chunkHeader);
             uint chunkLength = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader);
             uint chunkType = BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader[4..]);
