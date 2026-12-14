@@ -31,13 +31,15 @@ A safe future Xenos conversion pipeline must keep these stages separate:
 
 Do not infer the resource layout from a DDS extension, DXT1, DXT5, or a file extension alone. Do not copy a NU20/LIJ1 prototype descriptor parser into the PS4 game path without a matching target-game sample and corroborating metadata.
 
-## Current project status
+## Current project status (updated 14 December 2026)
 
-- Conventional BC1, BC2 and BC3 top-mip decoding exists.
-- The UI previews supported single-surface 2D DDS textures.
-- The batch converter is being extended to export supported BC1/BC2/BC3 DDS top mips to PNG.
-- No Xenos tile-address calculation, endian swap, mip packing, native texture descriptor parsing, or console-native texture emission has been implemented yet.
-- Before implementing Xenos normalization, obtain a legitimately accessible Xbox 360 texture resource from the reference title or a public test fixture with known-good output. Validate every address/endian/mip rule against byte-for-byte fixtures.
+- Conventional DDS top-mip decoding includes BC1/BC2/BC3 and selected linear DXGI formats. The linear path includes R8/RG8, packed RGB, RGBA8/BGRA8 and R16-family formats, including R16G16B16A16_FLOAT for SDR preview/export. Half-float preview clamps finite values to [0, 1] and maps non-finite values to zero; it does not preserve HDR range.
+- The DDS inspector reports DX10 premultiplied, opaque and custom alpha semantics. The linear preview applies opaque mode; it does not unpremultiply premultiplied RGB or interpret custom alpha semantics.
+- The batch converter can export supported DDS top mips to validated PNG output. Unsupported formats, resource dimensions and container layouts are rejected rather than silently guessed.
+- Bounded Xenos address/untile primitives now exist for explicitly described 2D and 3D block surfaces. They separate tiled-address normalization from format decoding and apply an explicitly selected endian mode after untile.
+- Explicit 2D and 3D mip-chain conversion descriptors accept caller-supplied offsets, lengths, block dimensions, pitch, bytes-per-block and endian mode. The converter validates source ranges, rejects overlapping mip ranges, bounds output allocation and supports cancellation.
+- These primitives do **not** parse a game-specific resource descriptor, infer platform pitch or mip offsets, implement packed mip tails, handle arrays/cubemaps, create GPU resources, or emit a complete Xbox 360-native game resource. They are not proof of a playable target-game texture pipeline.
+- The next validation step is to add independently sourced, byte-for-byte reference fixtures for address/endian/mip behavior, then parse a documented target-game descriptor only when a legitimate sample and corroborating format evidence are available.
 
 ## References
 
