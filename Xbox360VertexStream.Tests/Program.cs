@@ -150,9 +150,7 @@ try
             await Task.Delay(2);
         }
 
-        if (stagedPayloadStarted)
-            await Task.Delay(10);
-        cancellation.Cancel();
+                cancellation.Cancel();
 
         bool cancellationObserved = false;
         try { await writeTask; }
