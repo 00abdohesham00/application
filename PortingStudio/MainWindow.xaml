@@ -62,6 +62,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -125,6 +126,12 @@
                         VerticalAlignment="Center"
                         Background="#765A36"
                         ToolTip="Prepare selected OBJ models and collect their MTL/texture dependencies into a separate package"/>
+                <Button Grid.Column="11"
+                        Content="Create Material Shader Plan"
+                        Click="CreateMaterialShaderPlan_Click"
+                        VerticalAlignment="Center"
+                        Background="#76508A"
+                        ToolTip="Create a documented per-material Xbox 360-oriented shader translation and manual-review plan from the selected MTL file; does not compile shader bytecode"/>
             </Grid>
         </Border>
 
