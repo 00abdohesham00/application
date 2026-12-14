@@ -121,6 +121,14 @@ try
     byte[] invalidUtf8Sfo = (byte[])sfoFixture.Clone();
     invalidUtf8Sfo[42] = 0xFF;
     File.WriteAllBytes(invalidUtf8SfoPath, invalidUtf8Sfo);
+    string unterminatedSfoPath = Path.Combine(project, "unterminated-string.sfo");
+    byte[] unterminatedSfo = (byte[])sfoFixture.Clone();
+    unterminatedSfo[46] = (byte)'!';
+    File.WriteAllBytes(unterminatedSfoPath, unterminatedSfo);
+    string embeddedNullSfoPath = Path.Combine(project, "embedded-null-string.sfo");
+    byte[] embeddedNullSfo = (byte[])sfoFixture.Clone();
+    embeddedNullSfo[43] = 0;
+    File.WriteAllBytes(embeddedNullSfoPath, embeddedNullSfo);
     string elfPath = Path.Combine(project, "game.elf");
     byte[] elfFixture = new byte[64];
     elfFixture[0] = 0x7F; elfFixture[1] = (byte)'E'; elfFixture[2] = (byte)'L'; elfFixture[3] = (byte)'F';
@@ -1033,6 +1041,14 @@ try
     Check("Compatibility analyzer rejects malformed UTF-8 in PARAM.SFO string fields",
         consoleReport.Assets.Any(a => a.Asset == "invalid-utf8.sfo" &&
             a.StructuralStatus == "Invalid"));
+    Check("Compatibility analyzer rejects SFO strings without a terminal NUL",
+        consoleReport.Assets.Any(a => a.Asset == "unterminated-string.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("terminal NUL", StringComparison.OrdinalIgnoreCase))));
+    Check("Compatibility analyzer rejects embedded NUL bytes in SFO strings",
+        consoleReport.Assets.Any(a => a.Asset == "embedded-null-string.sfo" &&
+            a.StructuralStatus == "Invalid" &&
+            a.Notes.Any(n => n.Contains("embedded NUL", StringComparison.OrdinalIgnoreCase))));
     Check("Compatibility analyzer rejects SFO index-table offsets outside the file",
         consoleReport.Assets.Any(a => a.Asset == "bad-offsets.sfo" &&
             a.StructuralStatus == "Invalid" &&

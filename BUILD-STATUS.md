@@ -668,3 +668,11 @@ The following implementation work has been added after the last recorded Windows
 - The manifest must include a non-empty, bounded limitations list; empty, missing, or oversized declarations are rejected instead of allowing an apparently valid package to omit its qualification scope.
 - Added regression checks for default timestamps, missing limitations and oversized limitation entries.
 - Windows .NET 10 CI [#1441](https://github.com/00abdohesham00/application/actions/runs/49186808873) passed both Release builds with **0 warnings / 0 errors** and the regression runner with **432 passed / 0 failed**.
+
+## D — strict PARAM.SFO string validation
+
+- Every declared PSF string entry, including fields not displayed in the report, must contain one terminal NUL byte, no embedded NUL bytes and valid strict UTF-8.
+- Empty strings without a terminator, unterminated values, embedded NULs and malformed UTF-8 are rejected.
+- Regression fixtures cover missing terminators and embedded NUL bytes in addition to the existing malformed UTF-8 coverage.
+- This remains read-only metadata inspection; PKG/PFS decryption, archive extraction, SELF signature validation and executable conversion are not implemented.
+- Windows .NET 10 verification is being rerun on the rebased branch.

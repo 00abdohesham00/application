@@ -1584,19 +1584,27 @@ public sealed class CompatibilityAnalyzer
             if (format == 0x0404 && (dataLength != 4 || dataMaximumLength < 4))
                 throw new InvalidDataException("SFO entry " + i + " has an invalid 32-bit integer data length.");
 
-            if (format == 0x0204 && dataLength > 0)
+            if (format == 0x0204)
             {
-                // Validate every declared string field, not only the small set
-                // displayed in the report. Hidden malformed strings still make
-                // the metadata structurally unsafe to consume.
+                // PSF string values include one terminal NUL. Validate every
+                // string field, including keys not surfaced in the report.
+                if (dataLength == 0)
+                    throw new InvalidDataException("SFO entry " + i + " has an empty string payload without a terminator.");
+
                 byte[] valueBytes = new byte[checked((int)dataLength)];
                 stream.Position = dataStart;
                 stream.ReadExactly(valueBytes);
-                string decodedValue = new UTF8Encoding(false, true).GetString(valueBytes);
+                if (valueBytes[^1] != 0)
+                    throw new InvalidDataException("SFO entry " + i + " has a string value without a terminal NUL byte.");
+                if (Array.IndexOf(valueBytes, (byte)0, 0, valueBytes.Length - 1) >= 0)
+                    throw new InvalidDataException("SFO entry " + i + " has an embedded NUL byte before its string terminator.");
+
+                string decodedValue = new UTF8Encoding(false, true)
+                    .GetString(valueBytes, 0, valueBytes.Length - 1);
 
                 if (displayableKeys.Contains(key))
                 {
-                    string value = decodedValue.TrimEnd('\0', ' ', '\t', '\r', '\n');
+                    string value = decodedValue.TrimEnd(' ', '\t', '\r', '\n');
                     if (!string.IsNullOrWhiteSpace(value))
                         notes.Add(key + ": " + value);
                 }
