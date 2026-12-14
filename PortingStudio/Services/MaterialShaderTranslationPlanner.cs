@@ -96,6 +96,22 @@ public sealed class MaterialShaderTranslationPlanner
                     string.IsNullOrWhiteSpace(texture.RelativePath) ||
                     texture.Property.Length > 256 || texture.RelativePath.Length > MaximumTexturePathLength)
                     throw new InvalidDataException($"Material '{material.Name}' contains an invalid or oversized texture reference.");
+                if (texture.MapOptions is { } mapOptions)
+                {
+                    if (mapOptions.Count > 64)
+                        throw new InvalidDataException($"Material '{material.Name}' texture '{texture.RelativePath}' exceeds the 64-option MTL map limit.");
+                    int optionCharacters = 0;
+                    foreach (KeyValuePair<string, string> option in mapOptions)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (string.IsNullOrWhiteSpace(option.Key) || option.Key.Length > 256 ||
+                            option.Value is null || option.Value.Length > 4_096)
+                            throw new InvalidDataException($"Material '{material.Name}' contains an invalid or oversized MTL map option.");
+                        optionCharacters = checked(optionCharacters + option.Key.Length + option.Value.Length);
+                        if (optionCharacters > 16_384)
+                            throw new InvalidDataException($"Material '{material.Name}' exceeds the 16,384-character MTL map-option limit for one texture.");
+                    }
+                }
                 string? slot = MapSlot(texture.Property);
                 if (slot is null)
                 {
