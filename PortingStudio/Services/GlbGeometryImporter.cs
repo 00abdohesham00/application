@@ -15,9 +15,9 @@ public sealed record GlbGeometryImportResult(
     IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Extracts bounded triangle POSITION geometry from embedded-buffer GLB 2.0 files
-/// into a portable OBJ intermediate. This first geometry path intentionally does
-/// not apply scene-node transforms or decode normals, UVs, materials, skins or animation.
+/// Extracts bounded triangle POSITION geometry and optional NORMAL/TEXCOORD_0
+/// attributes from embedded-buffer GLB 2.0 files into a portable OBJ intermediate.
+/// Scene-node transforms, materials, skins, morph targets and animation are not decoded.
 /// </summary>
 public sealed class GlbGeometryImporter
 {
