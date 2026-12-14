@@ -1,10 +1,10 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, 22:10 UTC  
+**Last consolidated:** 14 December 2026, 23:45 UTC  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest integrated batch:** In addition to PRs #27–#34, the branch adds GLB bufferView/accessor metadata validation and node-to-mesh checks, followed by sparse accessor validation (including sparse-only accessors, index/value ranges, component types, alignment and stride restrictions), three additional sparse regression cases, a nullable-flow cleanup in the vertex-stream verifier, and updated GLB documentation. Commits `57f75a3`, `929dce2`, `3292084`, `d23f3f6`, `e83ac40` and `069f08a` are on `part-a-development`; verification is pending. The completion table is intentionally unchanged until these additions pass the local/CI verification gate; no section or overall percentage is being reduced.  
+**Latest integrated batch:** In addition to PRs #27–#34, the branch now includes GLB bufferView/accessor and sparse-accessor structural validation, plus an initial GLB triangle-geometry extraction path to OBJ. The importer reads embedded non-sparse FLOAT VEC3 positions and unsigned scalar triangle indices, validates finite positions and index ranges, enforces aggregate vertex/triangle limits, honors cancellation, and stages output before publication. Regression fixtures cover a readable triangle OBJ round trip and rejection of out-of-range indices. The batch also fixes the vertex-stream verifier nullable-flow warning. Commits `046d1c5`, `6d469f2`, `8652240`, `dd09016`, `bcfc9cc`, `79c6a49` and `6351b46` are on `part-a-development`; local verification is pending. Completion estimates remain unchanged until this feature passes the user's Windows build and regression run.  
 **Last verified feature checkpoint:** PR #34 merge commit `e514edc57e532b37ba359eba75fad8aff099dce9`. New GLB validation checkpoints: `67a8a76` (base metadata checks), `57f75a3` (sparse accessor validation), `929dce2` (sparse regression tests) and `d23f3f6` (nullable-flow warning fix).  
 **Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #34 head run [#1664](https://github.com/00abdohesham00/application/actions/runs/49366494479) passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, source-asset cancellation **7 passed**, and vertex-stream package tests **13 passed**, all with 0 failures. PR #33's head run #1648 passed the 12-check vertex-stream suite including mid-write cancellation. PR #32's head run #1634 passed the initial 10 vertex-stream checks. PR #31 head and post-merge runs #1611/#1613 passed the five earlier suites. Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
@@ -32,6 +32,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 ## What is actually implemented
 
 ### A — Models and skeletal preparation
+- Added `GlbGeometryImporter` as the first geometry-decoding bridge from GLB into the existing OBJ preparation/PSMB workflow. It exports mesh-local triangle geometry from embedded non-sparse FLOAT VEC3 POSITION accessors and optional unsigned scalar indices, validates finite coordinates and index bounds, and stages the OBJ before publication. Two synthetic regression cases cover a triangle that reloads through `ObjMeshLoader` and invalid-index rejection. It currently exports mesh definitions once without scene-node transforms and omits normals, UVs, materials, skinning, morphs and animation; sparse POSITION decoding remains future work.
 - OBJ import, bounded parsing, validated concave-polygon triangulation, material-separated mesh parts, topology diagnostics and non-destructive repair.
 - Indexed PSMB v1 intermediate export/read-back validation, 16-bit partitioning, transforms and winding correction.
 - Engine-neutral skeletal mesh/skin-weight and optional local-space animation JSON interchange, strict validation, bounded file size, atomic publication and cancellation checks.
@@ -82,7 +83,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 
 ## Verification rules
 
-1. The 678/17/33/71/7/13 pass counts apply to PR #34 head `c7c7cd4` and are verified by Windows .NET 10 CI run `49366494479` (#1664). The later GLB sparse-accessor changes and nullable-flow cleanup have not yet been verified by CI or a new local run. Earlier checkpoints remain in the GitHub Actions history.
+1. The 678/17/33/71/7/13 pass counts apply to PR #34 head `c7c7cd4` and are verified by Windows .NET 10 CI run `49366494479` (#1664). The user subsequently verified the sparse-accessor batch locally with 684 passed / 0 failed, but their build reported one nullable warning. The latest GLB geometry importer, its two new regression cases, and the nullable-flow warning fix have not yet been verified by a fresh local build/test run or CI.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests, HLSL shader source and tiled-mip packages are neutral or application-defined intermediates, not Xbox 360-native game resources.
 4. The source-asset cancellation harness uses a synthetic PKG fixture; its pass result proves cancellation and staging cleanup only, not encrypted PFS extraction or proprietary game-content decoding.
