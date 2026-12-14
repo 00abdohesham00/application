@@ -31,7 +31,7 @@ public sealed class PreparedPackageManifestService
         foreach (string file in EnumeratePackageFiles(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (string.Equals(Path.GetFullPath(file), output, StringComparison.OrdinalIgnoreCase)) continue;
+            if (string.Equals(Path.GetFullPath(file), output, PathComparison)) continue;
             if (files.Count >= maximumPackageFiles)
                 throw new InvalidDataException("Prepared package exceeds the 1,000,000-file manifest limit.");
             string relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
@@ -52,7 +52,8 @@ public sealed class PreparedPackageManifestService
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
             source, profileName,
             "Prepared asset inventory only — NOT an Xbox 360 executable or certified console package.",
-            totalBytes,files.Count,files.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase).ToArray(),
+            totalBytes,files.Count,files.OrderBy(item => item.RelativePath, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.RelativePath, StringComparer.Ordinal).ToArray(),
             ["Hashes establish package file identity, not semantic correctness.","Xbox 360 resource encoding, shader conversion, SDK packaging, executable generation and hardware/runtime validation are not performed.","Use only assets and development tools you are authorized to use."]);
         string outputDirectory = Path.GetDirectoryName(output)!;
         Directory.CreateDirectory(outputDirectory);
@@ -115,7 +116,7 @@ public sealed class PreparedPackageManifestService
 
         var issues = new List<string>();
         int omittedIssues = 0;
-        var expected = new Dictionary<string, PreparedPackageFile>(StringComparer.OrdinalIgnoreCase);
+        var expected = new Dictionary<string, PreparedPackageFile>(PathComparer);
         foreach (PreparedPackageFile item in data.Files)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -126,7 +127,7 @@ public sealed class PreparedPackageManifestService
                 throw new InvalidDataException($"Manifest contains an unsafe or non-portable relative path: '{item.RelativePath}'.");
             string full = Path.GetFullPath(Path.Combine(root, relative));
             if (!IsWithin(root, full)) throw new InvalidDataException($"Manifest path escapes package root: '{item.RelativePath}'.");
-            if (string.Equals(item.RelativePath, Path.GetRelativePath(root, manifest).Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(item.RelativePath, Path.GetRelativePath(root, manifest).Replace('\\', '/'), PathComparison))
                 throw new InvalidDataException("Manifest cannot list itself as a package payload file.");
             if (!expected.TryAdd(item.RelativePath, item))
                 throw new InvalidDataException($"Manifest contains duplicate paths: '{item.RelativePath}'.");
@@ -156,13 +157,13 @@ public sealed class PreparedPackageManifestService
             else verified++;
         }
 
-        var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var actual = new HashSet<string>(PathComparer);
         string manifestRelativePath = Path.GetRelativePath(root, manifest).Replace('\\', '/');
         foreach (string file in EnumeratePackageFiles(root, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             string relativePath = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (string.Equals(relativePath, manifestRelativePath, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(relativePath, manifestRelativePath, PathComparison))
                 continue;
             if (actual.Count >= maximumPackageFiles)
                 throw new InvalidDataException("Prepared package exceeds the 1,000,000-file verification limit.");
@@ -241,11 +242,22 @@ public sealed class PreparedPackageManifestService
         return true;
     }
 
+    private static StringComparer PathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
+
+    private static StringComparison PathComparison => OperatingSystem.IsWindows()
+        ? StringComparison.OrdinalIgnoreCase
+        : StringComparison.Ordinal;
+
     private static bool PathsOverlap(string a, string b)
     {
-        static string Normalize(string value) => Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        static string Normalize(string value) => Path.GetFullPath(value)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         string x = Normalize(a), y = Normalize(b);
-        return string.Equals(x,y,StringComparison.OrdinalIgnoreCase) || x.StartsWith(y+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || y.StartsWith(x+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+        return x.Equals(y, PathComparison) ||
+               x.StartsWith(y + Path.DirectorySeparatorChar, PathComparison) ||
+               y.StartsWith(x + Path.DirectorySeparatorChar, PathComparison);
     }
     private static bool IsWithin(string root,string path){string rel=Path.GetRelativePath(root,path);return !Path.IsPathRooted(rel)&&rel!=".."&&!rel.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal);}
     private const int MaximumPackageTreeEntries = 2_000_000;
