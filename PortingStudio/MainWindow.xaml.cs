@@ -302,6 +302,84 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void ExtractPkgMetadata_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog pkgDialog = new()
+        {
+            Title = "Select an authorized PS4 PKG file",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (pkgDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFolderDialog outputDialog = new()
+        {
+            Title = "Choose a new or empty folder for plaintext PKG metadata",
+            FolderName = Path.GetDirectoryName(pkgDialog.FileName) ?? string.Empty,
+            Multiselect = false
+        };
+        if (outputDialog.ShowDialog(this) != true)
+            return;
+
+        ExtractPkgMetadataButton.IsEnabled = false;
+        StatusText.Text = "Reading PKG entry table and extracting allowlisted plaintext metadata...";
+        FooterText.Text = "Encrypted entries and the PFS image are skipped. No decryption is attempted.";
+
+        try
+        {
+            Ps4PkgMetadataExtractionResult result = await Task.Run(() =>
+                new Ps4PkgUnencryptedMetadataExtractor().Extract(
+                    pkgDialog.FileName, outputDialog.FolderName));
+
+            string extractedSummary = result.Report.ExtractedEntries.Count == 0
+                ? "No allowlisted plaintext entries were found."
+                : string.Join(Environment.NewLine, result.Report.ExtractedEntries.Select(entry =>
+                    $"{entry.RelativePath} — {entry.SizeBytes:N0} bytes — SHA-256 {entry.Sha256}"));
+            string skippedSummary = result.Report.SkippedEntries.Count == 0
+                ? "No entries were skipped."
+                : string.Join(Environment.NewLine, result.Report.SkippedEntries.Select(entry =>
+                    $"{entry.EntryName}: {entry.Reason}"));
+
+            StatusText.Text =
+                $"PKG metadata extraction complete: {result.Report.ExtractedEntries.Count:N0} file(s)";
+            FooterText.Text =
+                $"Copied {result.Report.BytesWritten:N0} plaintext metadata bytes. PFS/game payload extraction was not performed.";
+
+            MessageBox.Show(
+                this,
+                $"PLAINTEXT PKG METADATA EXTRACTION COMPLETE\n\n" +
+                $"Content ID: {result.Report.ContentId}\n" +
+                $"Entries examined: {result.Report.EntriesExamined:N0}\n" +
+                $"Files copied: {result.Report.ExtractedEntries.Count:N0}\n" +
+                $"Bytes copied: {result.Report.BytesWritten:N0}\n\n" +
+                $"EXTRACTED FILES\n{extractedSummary}\n\n" +
+                $"SKIPPED ENTRIES\n{skippedSummary}\n\n" +
+                $"Report: {Path.GetRelativePath(outputDialog.FolderName, result.ReportPath)}\n\n" +
+                "Encrypted entries and the signed/encrypted PFS image were not opened. This is metadata extraction, not game-content extraction.",
+                "PS4 PKG metadata extraction",
+                MessageBoxButton.OK,
+                result.Report.SkippedEntries.Count == 0
+                    ? MessageBoxImage.Information
+                    : MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG metadata extraction failed";
+            MessageBox.Show(
+                this,
+                "No encrypted content was decrypted. The metadata extraction could not complete:\n\n" + ex.Message,
+                "PKG metadata extraction error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            ExtractPkgMetadataButton.IsEnabled = true;
+        }
+    }
+
     private static string BuildAssetInventorySummary(ScanReport report)
     {
         List<string> lines = new()
