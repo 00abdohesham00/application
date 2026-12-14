@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using Microsoft.Win32;
@@ -10,6 +11,14 @@ namespace PortingStudio;
 
 public partial class MainWindow
 {
+    private CancellationTokenSource? _glbMaterialExtractionCancellation;
+
+    private void CancelGlbMaterials_Click(object sender, RoutedEventArgs e)
+    {
+        _glbMaterialExtractionCancellation?.Cancel();
+        StatusText.Text = "Cancelling GLB material extraction...";
+    }
+
     private async void ExtractGlbMaterials_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog sourceDialog = new()
@@ -41,13 +50,17 @@ public partial class MainWindow
             return;
         }
 
+        using var cancellation = new CancellationTokenSource();
+        _glbMaterialExtractionCancellation = cancellation;
         ExtractGlbMaterialsButton.IsEnabled = false;
+        CancelGlbMaterialsButton.IsEnabled = true;
         try
         {
             StatusText.Text = "Extracting GLB materials and embedded images...";
             FooterText.Text = "Copying embedded PNG/JPEG payloads and recording supported glTF PBR material properties.";
             GlbMaterialTextureExtractionResult result = await Task.Run(
-                () => new GlbMaterialTextureExtractor().Extract(sourceDialog.FileName, outputDirectory));
+                () => new GlbMaterialTextureExtractor().Extract(sourceDialog.FileName, outputDirectory, cancellation.Token),
+                cancellation.Token);
 
             string summary =
                 "GLB MATERIAL EXTRACTION COMPLETE\n" +
@@ -65,6 +78,11 @@ public partial class MainWindow
             FooterText.Text = $"Extracted {result.Images.Count:N0} embedded image(s) and {result.MaterialsWritten:N0} material definition(s).";
             MessageBox.Show(this, summary, "GLB material extraction complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            StatusText.Text = "GLB material extraction cancelled";
+            FooterText.Text = "No output directory was published; the source GLB remains unchanged.";
+        }
         catch (Exception ex)
         {
             StatusText.Text = "GLB material extraction failed";
@@ -73,6 +91,8 @@ public partial class MainWindow
         }
         finally
         {
+            _glbMaterialExtractionCancellation = null;
+            CancelGlbMaterialsButton.IsEnabled = false;
             ExtractGlbMaterialsButton.IsEnabled = true;
         }
     }
