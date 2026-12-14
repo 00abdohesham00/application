@@ -372,8 +372,13 @@ public sealed class GlbGeometryImporter
         int count = BoundedCount(accessor, MaximumTriangles * 3, "index");
         var result = new int[count];
 
-        if (accessor.TryGetProperty("bufferView", out _))
+        if (accessor.TryGetProperty("bufferView", out JsonElement indexViewElement))
         {
+            if (!indexViewElement.TryGetInt32(out int indexViewIndex) ||
+                indexViewIndex < 0 || indexViewIndex >= views.GetArrayLength())
+                throw new InvalidDataException("GLB triangle index accessor references an invalid bufferView.");
+            if (views[indexViewIndex].TryGetProperty("byteStride", out _))
+                throw new InvalidDataException("GLB triangle index bufferViews cannot define byteStride; index elements must be tightly packed.");
             ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, width, out int stride);
             int start = checked((int)(accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0));
             for (int i = 0; i < count; i++)
