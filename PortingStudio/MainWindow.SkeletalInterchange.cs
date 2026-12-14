@@ -39,6 +39,7 @@ public partial class MainWindow
                 _skeletalInterchangeButton.Click -= SkeletalInterchangeButton_Click;
                 _skeletalInterchangeButton.Click += SkeletalInterchangeButton_Click;
                 AddNormalizeSkeletalInterchangeButton(toolbar);
+                AddSkeletalCoordinateConversionButton(toolbar);
                 return;
             }
         }
@@ -53,6 +54,7 @@ public partial class MainWindow
         _skeletalInterchangeButton.Click += SkeletalInterchangeButton_Click;
         toolbar.Children.Add(_skeletalInterchangeButton);
         AddNormalizeSkeletalInterchangeButton(toolbar);
+        AddSkeletalCoordinateConversionButton(toolbar);
     }
 
     private void AddNormalizeSkeletalInterchangeButton(WrapPanel toolbar)
