@@ -33,8 +33,10 @@ public sealed class RasterTextureHeaderInspector
             return InspectBmp(stream);
         if (signature[0] == 0xff && signature[1] == 0xd8)
             return InspectJpeg(stream);
+        if (stream.Length >= 18)
+            return InspectTga(stream);
 
-        throw new NotSupportedException("Supported header-only raster formats are PNG, BMP, and JPEG.");
+        throw new NotSupportedException("Supported header-only raster formats are PNG, BMP, JPEG, and supported TGA variants.");
     }
 
     private static RasterTextureHeader InspectPng(Stream stream)
@@ -80,6 +82,31 @@ public sealed class RasterTextureHeaderInspector
         int height = Math.Abs(signedHeight);
         ValidatePixels(width, height);
         return new RasterTextureHeader("BMP", width, height);
+    }
+
+    private static RasterTextureHeader InspectTga(Stream stream)
+    {
+        Span<byte> header = stackalloc byte[18];
+        stream.ReadExactly(header);
+
+        byte colorMapType = header[1];
+        byte imageType = header[2];
+        int width = BinaryPrimitives.ReadUInt16LittleEndian(header[12..14]);
+        int height = BinaryPrimitives.ReadUInt16LittleEndian(header[14..16]);
+        byte pixelDepth = header[16];
+        byte descriptor = header[17];
+
+        bool supportedImageType = imageType is 2 or 3 or 10 or 11;
+        bool validDepth = imageType is 2 or 10
+            ? pixelDepth is 16 or 24 or 32
+            : pixelDepth is 8 or 16;
+        if (colorMapType != 0 || !supportedImageType || !validDepth ||
+            (descriptor & 0xc0) != 0)
+            throw new NotSupportedException(
+                "TGA header uses color mapping, an unsupported image type/depth, or reserved descriptor bits.");
+
+        ValidatePixels(width, height);
+        return new RasterTextureHeader("TGA", width, height);
     }
 
     private static RasterTextureHeader InspectJpeg(Stream stream)
