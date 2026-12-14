@@ -208,6 +208,8 @@ public sealed class DdsLinearDecoder
                     rgba[target + 2] = row[source + 2];
                     rgba[target + 3] = row[source + 3];
                 }
+                if ((alphaMode & 0x7u) == 3)
+                    rgba[target + 3] = 255;
             }
         }
 
