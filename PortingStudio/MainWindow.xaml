@@ -51,6 +51,15 @@
                     Margin="0,0,10,0"
                     Background="#713C43"
                     ToolTip="Cancel GLB geometry extraction and discard staged PSMB output."/>
+            <Button x:Name="ExtractGlbMaterialsButton"
+                    DockPanel.Dock="Right"
+                    Content="Extract GLB Materials"
+                    Click="ExtractGlbMaterials_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#526B82"
+                    ToolTip="Extract embedded PNG/JPEG images and a PBR material manifest from a GLB; no shader or Xbox 360 resource generation is claimed."/>
             <Button x:Name="ConvertGlbToPsmbButton"
                     DockPanel.Dock="Right"
                     Content="Convert GLB to PSMB"
