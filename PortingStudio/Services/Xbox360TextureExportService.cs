@@ -32,7 +32,13 @@ public static class Xbox360TextureExportService
             Xbox360DdsFormat.Bc2 or Xbox360DdsFormat.Bc3 or Xbox360DdsFormat.Bc5 => 16,
             _ => throw new ArgumentOutOfRangeException(nameof(format))
         };
-        int maximumLevels = 1 + (int)Math.Floor(Math.Log2(Math.Max(width, height)));
+        int maximumLevels = 1;
+        int largestDimension = Math.Max(width, height);
+        while (largestDimension > 1)
+        {
+            largestDimension >>= 1;
+            maximumLevels++;
+        }
         if (tiledMips.Count > maximumLevels)
             throw new InvalidDataException("Tiled mip count exceeds the supplied texture dimensions.");
 
