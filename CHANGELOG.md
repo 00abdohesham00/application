@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Added a direct GLB-to-PSMB conversion service and WPF workflow. Supported GLB triangle geometry is extracted to a staged OBJ, passed through the existing tangent-generation and PSMB exporter, read back with the production PSMB reader, and only then published to the requested output path. Added cancellation and no-overwrite behavior plus regressions for successful read-back, pre-cancellation and destination protection. PSMB remains an application-defined intermediate, not an Xbox 360-native mesh resource; GLB scene transforms, materials, skins, morph targets and animation remain unsupported.
+- Corrected OBJ face-corner serialization for GLB primitives with UVs and normals, aligned geometry-limit error messages with enforced limits, and propagated cancellation into the indexed-mesh OBJ loader.
+
 - Added an initial bounded GLB 2.0 triangle-geometry extraction path to OBJ. It decodes embedded non-sparse FLOAT VEC3 POSITION, optional FLOAT VEC3 NORMAL and FLOAT VEC2 TEXCOORD_0 accessors, plus optional unsigned scalar triangle indices. It validates finite attributes and index ranges, enforces limits aligned with the downstream OBJ reader, honors cancellation and publishes output atomically. Added regressions for a GLB triangle that re-imports through the OBJ loader and for out-of-range indices. Scene transforms and non-position attributes remain explicit limitations.
 
 
