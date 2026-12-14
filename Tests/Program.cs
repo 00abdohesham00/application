@@ -5192,7 +5192,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new JointAnimationTrack(0, new[]
         {
             new JointTransformKeyframe(0f, new Vector3(1, 2, 3),
-                Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2), Vector3.One)
+                System.Numerics.Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2), Vector3.One)
         })
     });
     var coordinateTransform = new MeshCoordinateTransform(Scale: 2, FlipX: true);
