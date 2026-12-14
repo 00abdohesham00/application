@@ -4,9 +4,9 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest implementation commit:** `84a10e98c1632d784a2cb582ead3e4fbf0e0eb61` (WPF skeletal coordinate conversion workflow; CI verification pending)  
-**Last verified code checkpoint:** `3890da32c38c42f863de1c300bf37529a048c2c5`  
-**Verification:** Windows .NET 10 WPF Release build passed; regression suite **596 passed, 0 failed** in [GitHub Actions run 49333967727](https://github.com/00abdohesham00/application/actions/runs/49333967727). The subsequent WPF conversion UI is awaiting its own build/test run.
+**Latest verified implementation commit:** `98d0dd6857f89bc6c9d4c8ed025d0573724d78e0` (DXGI half-float DDS preview and PNG export integration)  
+**Last verified code checkpoint:** `98d0dd6857f89bc6c9d4c8ed025d0573724d78e0`  
+**Verification:** Windows .NET 10 WPF Release build passed; regression suite **604 passed, 0 failed** in [GitHub Actions run 49339287758](https://github.com/00abdohesham00/application/actions/runs/49339287758). The user also confirmed a local Release build succeeded after pulling commit `98d0dd6`. The follow-up alpha-metadata edge-case tests committed after that checkpoint are awaiting CI.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -17,14 +17,14 @@ The percentages below are engineering-completion estimates against the intended 
 | Part | Scope | Completion |
 |---|---|---:|
 | A | 3D models, mesh repair, skeletal interchange and hierarchy preparation | **71%** |
-| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **78%** |
+| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **79%** |
 | C | Materials, shader analysis and target shader pipeline | **60%** |
 | D | PS4 package/archive metadata and structural analysis | **68%** |
 | E | Xbox 360 asset adaptation and target-format preparation | **43%** |
 | F | Runtime, executable generation and playable-port integration | **31%** |
 | G | Windows desktop application, workflows and integration | **66%** |
-| H | Regression coverage, verification, documentation and release readiness | **74%** |
-| **Overall** | **Weighted engineering estimate across A–H** | **61%** |
+| H | Regression coverage, verification, documentation and release readiness | **76%** |
+| **Overall** | **Weighted engineering estimate across A–H** | **62%** |
 
 The overall estimate is a rounded planning measure, not a claim that 61% of a game has been ported. Part F is especially constrained by the absence of a complete legitimate target runtime/toolchain and game-specific integration.
 
@@ -43,7 +43,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
-- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT preview with explicit finite-value clamping and non-finite handling.
+- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT preview with explicit finite-value clamping and non-finite handling. Supported DXGI R16-family formats route through texture conversion and can export validated PNG output; alpha metadata for premultiplied, opaque and custom modes is surfaced, with opaque mode applied to preview alpha.
 - Bounded Xenos 2D/3D address, untile, endian and explicit mip-chain primitives, plus descriptor validation and storage estimates.
 - **Not complete:** automatic PS4 texture-resource discovery, all platform-specific formats, packed mip tails, full cube/array resource handling and a complete Xbox 360-native texture writer. Linear estimates are not native tiled allocation sizes.
 
@@ -69,20 +69,20 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** full end-to-end guided workflow, consistent progress/cancellation across every long-running operation, comprehensive UI walkthrough and usability polish.
 
 ### H — Verification and release readiness
-- Windows CI build and 550 regression checks passed at the verified checkpoint.
+- Windows CI Windows .NET 10 WPF Release build and 604 regression checks passed at commit `98d0dd6`; the next alpha-metadata edge-case test addition is pending its own run.
 - Regression coverage includes synthetic mesh, texture, package, validation and skeletal interchange cases.
 - **Not complete:** testing against authorized real PS4/Xbox 360 game assets, visual UI walkthrough, target SDK/emulator/hardware validation, packaging/signing and final release acceptance.
 
 ## Verification rules
 
-1. The 598-pass result applies to commit `5b23e24` and is verified by Windows .NET 10 CI run `49337161168`. The subsequent DXGI half-float DDS preview implementation at `3fe4dc8` requires its own CI result.
+1. The 604-pass result applies to commit `98d0dd6` and is verified by Windows .NET 10 CI run `49339287758`. Subsequent test-only additions for premultiplied/custom/invalid alpha metadata are pending CI.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests and prepared asset folders are neutral intermediates, not Xbox 360-native game resources.
 4. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
 
 ## Next implementation priorities
 
-1. Complete CI verification of the DXGI half-float DDS preview addition; fix any build or regression failures before extending the format matrix.
+1. Complete CI verification of the latest alpha-metadata edge-case regression additions; fix any failures before extending the format matrix.
 2. Add visible progress reporting and workflow-level UI regression coverage for cancellable skeletal conversion.
 3. Connect texture metadata/layout stages to a documented resource descriptor and make unsupported layouts fail explicitly.
 4. Define and document the target asset contract before emitting any native Xbox 360 resource bytes.
