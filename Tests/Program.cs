@@ -5252,6 +5252,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (ArgumentException) { textureFlipRejected = true; }
     Check("Skeletal coordinate conversion rejects unrelated texture-V options",
         textureFlipRejected);
+    using (var cancelledCoordinateConversion = new CancellationTokenSource())
+    {
+        cancelledCoordinateConversion.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            new CoordinateSystemConversionService().Convert(
+                validSkin, new MeshCoordinateTransform(),
+                cancellationToken: cancelledCoordinateConversion.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Skeletal coordinate conversion honors cancellation before processing",
+            cancellationObserved);
+    }
 
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
