@@ -202,10 +202,9 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 manifest.TriangleCount != aggregateTriangles)
                 AddIssue(issues, "Aggregate vertex or triangle totals do not match the verified submeshes.");
 
-            foreach (string file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+            foreach (string file in EnumerateFilesWithoutReparsePoints(root, cancellationToken))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                FileSystemPathSafety.RejectReparsePoints(file, "Vertex-stream package file");
                 string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (!expectedFiles.Contains(relative))
                     AddIssue(issues, $"Unexpected file is present in the vertex-stream package: {relative}");
