@@ -64,6 +64,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -141,6 +142,12 @@
                         VerticalAlignment="Center"
                         Background="#76508A"
                         ToolTip="Create a documented per-material Xbox 360-oriented shader translation and manual-review plan from the selected MTL file; does not compile shader bytecode"/>
+                <Button Grid.Column="13"
+                        Content="Export Xenos DDS Mips"
+                        Click="OpenXenosDdsTiling_Click"
+                        VerticalAlignment="Center"
+                        Background="#386A78"
+                        ToolTip="Create and verify an application-defined Xenos tiled-mip intermediate package; not an XPR/XG resource"/>
             </Grid>
         </Border>
 
