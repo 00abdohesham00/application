@@ -40,7 +40,8 @@ public sealed class Xbox360AssetBudgetEstimator
         int triangleCount,
         IEnumerable<Xbox360TextureBudgetInput> textures,
         int? largestModelTriangleCount = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        int? largestModelVertexCount = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(profile);
@@ -50,7 +51,7 @@ public sealed class Xbox360AssetBudgetEstimator
             profile.RecommendedTextureMemoryBudgetBytes <= 0 ||
             profile.RecommendedMaxTrianglesPerModel <= 0)
             throw new InvalidDataException("The selected planning profile contains invalid name or budget thresholds.");
-        if (vertexCount < 0 || triangleCount < 0 || largestModelTriangleCount < 0)
+        if (vertexCount < 0 || triangleCount < 0 || largestModelTriangleCount < 0 || largestModelVertexCount < 0)
             throw new ArgumentOutOfRangeException(nameof(vertexCount), "Geometry counts cannot be negative.");
 
         // PSMB v2 stores position, normal, UV and tangent+handedness (48 bytes/vertex), plus 16-bit triangle indices.
@@ -60,8 +61,9 @@ public sealed class Xbox360AssetBudgetEstimator
         var textureBreakdown = new List<Xbox360TextureBudgetItem>();
 
         int thresholdTriangleCount = largestModelTriangleCount ?? triangleCount;
-        if (vertexCount > ushort.MaxValue + 1)
-            warnings.Add($"Vertex count ({vertexCount:N0}) exceeds the 16-bit index addressable range (65,536 vertices); split the mesh or use a separately validated 32-bit index path.");
+        int thresholdVertexCount = largestModelVertexCount ?? vertexCount;
+        if (thresholdVertexCount > ushort.MaxValue + 1)
+            warnings.Add($"Largest mesh vertex count ({thresholdVertexCount:N0}) exceeds the 16-bit index addressable range (65,536 vertices); partition the mesh into 16-bit-safe submeshes.");
         if (triangleCount > 0 && vertexCount < 3)
             warnings.Add("Triangle count is non-zero but fewer than three vertices were supplied; the geometry inventory is inconsistent.");
         if (thresholdTriangleCount > profile.RecommendedMaxTrianglesPerModel)
