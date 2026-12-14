@@ -114,9 +114,13 @@ public sealed class Ps4SfoInspector
                     break;
                 case 0x0204:
                     type = "string";
-                    int terminator = valueBytes.IndexOf((byte)0);
-                    if (terminator >= 0) valueBytes = valueBytes[..terminator];
-                    try { value = StrictUtf8.GetString(valueBytes); }
+                    if (valueBytes.IsEmpty)
+                        throw new InvalidDataException($"PARAM.SFO string '{key}' has an empty payload without a terminator.");
+                    if (valueBytes[^1] != 0)
+                        throw new InvalidDataException($"PARAM.SFO string '{key}' is missing its terminal NUL byte.");
+                    if (valueBytes[..^1].IndexOf((byte)0) >= 0)
+                        throw new InvalidDataException($"PARAM.SFO string '{key}' contains an embedded NUL byte.");
+                    try { value = StrictUtf8.GetString(valueBytes[..^1]); }
                     catch (DecoderFallbackException ex)
                     {
                         throw new InvalidDataException($"PARAM.SFO string '{key}' is not valid UTF-8.", ex);
