@@ -5319,6 +5319,31 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbClassification.Kind == SourceAssetKind.GltfBinary &&
         glbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
 
+    string duplicateA = Path.Combine(temp, "duplicate-a.bin");
+    string duplicateB = Path.Combine(temp, "nested", "duplicate-b.bin");
+    string uniqueAsset = Path.Combine(temp, "unique-asset.bin");
+    Directory.CreateDirectory(Path.GetDirectoryName(duplicateB)!);
+    File.WriteAllBytes(duplicateA, new byte[] { 1, 3, 5, 7, 9 });
+    File.WriteAllBytes(duplicateB, new byte[] { 1, 3, 5, 7, 9 });
+    File.WriteAllBytes(uniqueAsset, new byte[] { 2, 4, 6, 8 });
+    SourceAssetDuplicateAuditReport duplicateAudit = new SourceAssetDuplicateAnalyzer().Analyze(
+        new[] { duplicateA, duplicateB, uniqueAsset, Path.Combine(temp, "missing-duplicate.bin") });
+    Check("Source duplicate audit groups byte-identical assets by SHA-256 without modifying them",
+        duplicateAudit.FilesHashed == 3 &&
+        duplicateAudit.DuplicateGroups.Count == 1 &&
+        duplicateAudit.DuplicateGroups[0].Files.Count == 2 &&
+        duplicateAudit.DuplicateGroups[0].SizeBytes == 5 &&
+        duplicateAudit.Warnings.Count == 1 &&
+        File.ReadAllBytes(duplicateA).SequenceEqual(new byte[] { 1, 3, 5, 7, 9 }));
+    using (var cancelledDuplicateAudit = new CancellationTokenSource())
+    {
+        cancelledDuplicateAudit.Cancel();
+        bool observed = false;
+        try { new SourceAssetDuplicateAnalyzer().Analyze(new[] { duplicateA }, cancelledDuplicateAudit.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Source duplicate audit observes cancellation before hashing", observed);
+    }
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
