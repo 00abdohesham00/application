@@ -84,3 +84,8 @@ the same endian-mode metadata. A 1x1 base texture therefore cannot claim multipl
 repeated 1x1 levels.
 
 The verifier also requires a non-default creation timestamp and a bounded, non-empty list of package limitations. This prevents a manifest from omitting its declared scope and qualification metadata while still appearing valid.
+
+
+## Desktop workflow
+
+The **Export Xenos DDS Mips** window reads the selected DDS, converts the declared mip chain, then reverses the endian transform and untile operation for each mip and compares the reconstructed bytes with the original linear DDS payload before publishing the package. After publication, it runs the manifest verifier and checks that the verified mip count, format and aggregate payload size match the generated package. Cancellation is disabled after the atomic package publication step because verification cannot safely roll back an already-published output.
