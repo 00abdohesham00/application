@@ -13,7 +13,7 @@ This is an asset-package consistency check. It is not a PS4 package extractor, p
 - MTL texture-map declarations resolve to existing files inside the package.
 - Rooted paths, invalid references, and references that escape the package root are rejected.
 - Symbolic links and other reparse points are rejected during package traversal and reference resolution.
-- File-count, text-file-size, line-count, line-length, and issue-count limits bound work on untrusted package contents.
+- File-count, aggregate package-byte, OBJ/MTL count, total reference, per-text-file size, line-count, line-length, and issue-count limits bound work on untrusted package contents.
 - Cancellation is observed during traversal and text parsing.
 
 Quoted names and paths containing spaces are supported. Common MTL map options are skipped when resolving the texture filename.
@@ -27,7 +27,7 @@ Quoted names and paths containing spaces are supported. Common MTL map options a
 5. Use **Validate Again** after making corrections.
 6. Export a JSON report when the validation result is ready.
 
-The report is written as `portingstudio-semantic-validation.json` at the package root. Existing reports are never overwritten; remove or rename an earlier report before exporting another one. The report includes schema version, generation time, package folder name, counts, validity, and issues. It does not include absolute package paths.
+The report is exported to a user-selected JSON file outside the package. This is intentional: once `portingstudio-package-manifest.json` exists, adding a report inside the package would create an unexpected unlisted file and invalidate its SHA-256 inventory. The exporter refuses to write a package-local report after the integrity manifest exists, rejects external destinations that resolve inside the package, and never overwrites an existing destination. The report includes schema version, generation time, package folder name, counts, validity, and issues. It does not include absolute package paths.
 
 ## Regression tests
 
@@ -37,7 +37,7 @@ Run the dedicated harness on Windows with:
 dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
 ```
 
-The harness covers valid quoted references, missing material libraries and definitions, package path traversal, missing textures, `usemtl` without a library, cancellation, JSON report content, and no-overwrite behavior.
+The harness covers valid quoted references, missing material libraries and definitions, unsafe material and texture references, missing textures, `usemtl` without a library, cancellation, JSON report content, package-manifest integrity, external report export, and no-overwrite behavior.
 
 ## Current boundaries
 
