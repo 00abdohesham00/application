@@ -4723,6 +4723,43 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { plannerCycleRejected = true; }
     Check("Skeleton planner rejects disconnected cyclic joints", plannerCycleRejected);
 
+    var unorderedSkin = new SkeletalMeshData(
+        new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY },
+        unorderedSkeleton,
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(1, 1f) },
+            new[] { new BoneWeight(1, 0.25f), new BoneWeight(2, 0.75f) },
+            new[] { new BoneWeight(0, 1f) }
+        },
+        new[] { 0, 1, 2 });
+    var hierarchyAnimation = new SkeletalAnimationClip("hierarchy-remap", 1f, new[]
+    {
+        new JointAnimationTrack(0, new[]
+        {
+            new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One),
+            new JointTransformKeyframe(1f, Vector3.UnitX, Quaternion.Identity, Vector3.One)
+        }),
+        new JointAnimationTrack(2, new[]
+        {
+            new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One)
+        })
+    });
+    SkeletonHierarchyConversionResult hierarchyConversion =
+        new SkeletonHierarchyConversionService().Convert(unorderedSkin, hierarchyAnimation);
+    Check("Skeleton conversion remaps skin influences into parent-first joint order",
+        hierarchyConversion.Mesh.Joints.Select(joint => joint.Name)
+            .SequenceEqual(new[] { "root", "arm", "leg", "hand" }) &&
+        hierarchyConversion.Mesh.VertexWeights[1]
+            .Any(weight => weight.JointIndex == 1 && Math.Abs(weight.Weight - 0.75f) < 0.0001f) &&
+        hierarchyConversion.Mesh.VertexWeights[2].Single().JointIndex == 3);
+    Check("Skeleton conversion remaps animation tracks and preserves keyframe values",
+        hierarchyConversion.Animation is not null &&
+        hierarchyConversion.Animation.Tracks.Select(track => track.JointIndex)
+            .SequenceEqual(new[] { 1, 3 }) &&
+        hierarchyConversion.Animation.Tracks[1].Keyframes[1].Translation == Vector3.UnitX &&
+        hierarchyConversion.Warnings.Any(w => w.Contains("Xbox 360", StringComparison.OrdinalIgnoreCase)));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
