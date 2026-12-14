@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +11,8 @@ namespace PortingStudio;
 
 public partial class MainWindow
 {
+    private CancellationTokenSource? _sourceAssetAuditCancellation;
+
     private async void AuditSourceAssets_Click(object sender, RoutedEventArgs e)
     {
         if (_lastReport is null || _lastTtGamesReport?.SourceAssetInventory is null ||
@@ -24,6 +27,12 @@ public partial class MainWindow
             return;
         }
 
+        if (_sourceAssetAuditCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _sourceAssetAuditCancellation = cancellation;
+        CancelSourceAuditButton.IsEnabled = true;
         if (sender is Button button)
             button.IsEnabled = false;
 
@@ -42,9 +51,9 @@ public partial class MainWindow
             SourceAssetReadinessReport report = await Task.Run(() =>
             {
                 SourceAssetDuplicateAuditReport duplicates =
-                    new SourceAssetDuplicateAnalyzer().Analyze(paths);
-                return new SourceAssetReadinessReportBuilder().Build(inventory, duplicates);
-            });
+                    new SourceAssetDuplicateAnalyzer().Analyze(paths, cancellation.Token);
+                return new SourceAssetReadinessReportBuilder().Build(inventory, duplicates, cancellation.Token);
+            }, cancellation.Token);
 
             var summary = new StringBuilder();
             summary.AppendLine("SOURCE ASSET READINESS AUDIT");
@@ -90,6 +99,11 @@ public partial class MainWindow
             FooterText.Text =
                 "Audit is read-only. Matching hashes mean byte-identical content, not semantic equivalence or Xbox 360 compatibility.";
         }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Source asset audit cancelled";
+            FooterText.Text = "Hashing stopped. Source files were not modified.";
+        }
         catch (Exception ex)
         {
             StatusText.Text = "Source asset audit failed";
@@ -99,8 +113,18 @@ public partial class MainWindow
         }
         finally
         {
+            _sourceAssetAuditCancellation = null;
+            CancelSourceAuditButton.IsEnabled = false;
             if (sender is Button actionButton)
                 actionButton.IsEnabled = true;
         }
+    }
+
+    private void CancelSourceAudit_Click(object sender, RoutedEventArgs e)
+    {
+        _sourceAssetAuditCancellation?.Cancel();
+        CancelSourceAuditButton.IsEnabled = false;
+        StatusText.Text = "Cancelling source asset audit...";
+        FooterText.Text = "Waiting for bounded hashing and readiness analysis to stop.";
     }
 }
