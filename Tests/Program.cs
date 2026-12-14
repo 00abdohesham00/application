@@ -5618,6 +5618,153 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
 
 
+    string validGlbPath = Path.Combine(temp, "valid-minimal.glb");
+    File.WriteAllBytes(validGlbPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}],\"meshes\":[{}],\"nodes\":[{}],\"materials\":[{}]}",
+        new byte[] { 1, 2, 3, 4 }));
+    GlbStructuralInspectionReport validGlb = new GlbStructuralInspector().Inspect(validGlbPath);
+    Check("GLB inspector validates a minimal version-2 container and embedded buffer",
+        validGlb.MeshCount == 1 && validGlb.NodeCount == 1 && validGlb.MaterialCount == 1 &&
+        validGlb.BufferCount == 1 && validGlb.BinaryChunkLength == 4 &&
+        validGlb.ChunkTypes.SequenceEqual(new[] { "JSON", "BIN" }));
+
+    string jsonOnlyGlbPath = Path.Combine(temp, "json-only.glb");
+    File.WriteAllBytes(jsonOnlyGlbPath, CreateGlbFixture("{\"asset\":{\"version\":\"2.0\"}}", null));
+    Check("GLB inspector accepts a JSON-only container without an embedded buffer",
+        new GlbStructuralInspector().Inspect(jsonOnlyGlbPath).BufferCount == 0);
+
+    string unknownChunkPath = Path.Combine(temp, "unknown-chunk.glb");
+    File.WriteAllBytes(unknownChunkPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"}}", null, ("TEST", new byte[] { 1, 2, 3, 4 })));
+    GlbStructuralInspectionReport unknownChunk = new GlbStructuralInspector().Inspect(unknownChunkPath);
+    Check("GLB inspector skips and warns about unknown chunks without losing container validation",
+        unknownChunk.Warnings.Any(w => w.Contains("Unrecognized GLB chunk", StringComparison.Ordinal)) &&
+        unknownChunk.ChunkTypes.Count == 2);
+
+    string badLengthPath = Path.Combine(temp, "bad-declared-length.glb");
+    byte[] badLength = File.ReadAllBytes(jsonOnlyGlbPath);
+    BinaryPrimitives.WriteUInt32LittleEndian(badLength.AsSpan(8), checked((uint)(badLength.Length + 4)));
+    File.WriteAllBytes(badLengthPath, badLength);
+    bool badGlbLengthRejected = false;
+    try { new GlbStructuralInspector().Inspect(badLengthPath); }
+    catch (InvalidDataException) { badGlbLengthRejected = true; }
+    Check("GLB inspector rejects a declared container length that differs from the file", badGlbLengthRejected);
+
+    string invalidJsonPath = Path.Combine(temp, "invalid-json.glb");
+    File.WriteAllBytes(invalidJsonPath, CreateGlbFixture("{not-json}", null));
+    bool invalidGlbJsonRejected = false;
+    try { new GlbStructuralInspector().Inspect(invalidJsonPath); }
+    catch (InvalidDataException) { invalidGlbJsonRejected = true; }
+    Check("GLB inspector rejects malformed JSON chunks", invalidGlbJsonRejected);
+
+    string wrongVersionPath = Path.Combine(temp, "wrong-asset-version.glb");
+    File.WriteAllBytes(wrongVersionPath, CreateGlbFixture("{\"asset\":{\"version\":\"1.0\"}}", null));
+    bool wrongGlbAssetVersionRejected = false;
+    try { new GlbStructuralInspector().Inspect(wrongVersionPath); }
+    catch (InvalidDataException) { wrongGlbAssetVersionRejected = true; }
+    Check("GLB inspector rejects JSON asset versions other than 2.0", wrongGlbAssetVersionRejected);
+
+    string missingBinPath = Path.Combine(temp, "missing-bin.glb");
+    File.WriteAllBytes(missingBinPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}", null));
+    bool missingGlbBinRejected = false;
+    try { new GlbStructuralInspector().Inspect(missingBinPath); }
+    catch (InvalidDataException) { missingGlbBinRejected = true; }
+    Check("GLB inspector rejects an embedded buffer without a BIN chunk", missingGlbBinRejected);
+
+    string oversizedBinPaddingPath = Path.Combine(temp, "oversized-bin-padding.glb");
+    File.WriteAllBytes(oversizedBinPaddingPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}",
+        new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
+    bool oversizedGlbPaddingRejected = false;
+    try { new GlbStructuralInspector().Inspect(oversizedBinPaddingPath); }
+    catch (InvalidDataException) { oversizedGlbPaddingRejected = true; }
+    Check("GLB inspector rejects BIN padding greater than three bytes", oversizedGlbPaddingRejected);
+
+    string externalBufferPath = Path.Combine(temp, "external-buffer-in-glb.glb");
+    File.WriteAllBytes(externalBufferPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4,\"uri\":\"external.bin\"}]}", null));
+    bool externalGlbBufferRejected = false;
+    try { new GlbStructuralInspector().Inspect(externalBufferPath); }
+    catch (InvalidDataException) { externalGlbBufferRejected = true; }
+    Check("GLB inspector rejects external URI on the embedded GLB buffer", externalGlbBufferRejected);
+
+    string duplicateJsonPath = Path.Combine(temp, "duplicate-json.glb");
+    File.WriteAllBytes(duplicateJsonPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"}}", null, ("JSON", new byte[] { 0x7B, 0x7D, 0x20, 0x20 })));
+    bool duplicateGlbJsonRejected = false;
+    try { new GlbStructuralInspector().Inspect(duplicateJsonPath); }
+    catch (InvalidDataException) { duplicateGlbJsonRejected = true; }
+    Check("GLB inspector rejects duplicate JSON chunks", duplicateGlbJsonRejected);
+
+
+    string badChunkAlignmentPath = Path.Combine(temp, "bad-chunk-alignment.glb");
+    byte[] badChunkAlignment = File.ReadAllBytes(jsonOnlyGlbPath);
+    uint originalJsonChunkLength = BinaryPrimitives.ReadUInt32LittleEndian(badChunkAlignment.AsSpan(12));
+    BinaryPrimitives.WriteUInt32LittleEndian(badChunkAlignment.AsSpan(12), originalJsonChunkLength - 1);
+    File.WriteAllBytes(badChunkAlignmentPath, badChunkAlignment);
+    bool badChunkAlignmentRejected = false;
+    try { new GlbStructuralInspector().Inspect(badChunkAlignmentPath); }
+    catch (InvalidDataException) { badChunkAlignmentRejected = true; }
+    Check("GLB inspector rejects chunk lengths that are not four-byte aligned", badChunkAlignmentRejected);
+
+    string wrongFirstChunkPath = Path.Combine(temp, "wrong-first-chunk.glb");
+    byte[] wrongFirstChunk = File.ReadAllBytes(jsonOnlyGlbPath);
+    new byte[] { (byte)'B', (byte)'I', (byte)'N', 0 }.CopyTo(wrongFirstChunk, 16);
+    File.WriteAllBytes(wrongFirstChunkPath, wrongFirstChunk);
+    bool wrongFirstChunkRejected = false;
+    try { new GlbStructuralInspector().Inspect(wrongFirstChunkPath); }
+    catch (InvalidDataException) { wrongFirstChunkRejected = true; }
+    Check("GLB inspector requires the JSON chunk to be first", wrongFirstChunkRejected);
+
+    string duplicateBinPath = Path.Combine(temp, "duplicate-bin.glb");
+    File.WriteAllBytes(duplicateBinPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}",
+        new byte[] { 1, 2, 3, 4 },
+        ("BIN\0", new byte[] { 5, 6, 7, 8 })));
+    bool duplicateBinRejected = false;
+    try { new GlbStructuralInspector().Inspect(duplicateBinPath); }
+    catch (InvalidDataException) { duplicateBinRejected = true; }
+    Check("GLB inspector rejects duplicate BIN chunks", duplicateBinRejected);
+
+    string bufferExceedsBinPath = Path.Combine(temp, "buffer-exceeds-bin.glb");
+    File.WriteAllBytes(bufferExceedsBinPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":8}]}",
+        new byte[] { 1, 2, 3, 4 }));
+    bool bufferExceedsBinRejected = false;
+    try { new GlbStructuralInspector().Inspect(bufferExceedsBinPath); }
+    catch (InvalidDataException) { bufferExceedsBinRejected = true; }
+    Check("GLB inspector rejects an embedded buffer larger than its BIN chunk", bufferExceedsBinRejected);
+
+    string multipleBuffersPath = Path.Combine(temp, "multiple-embedded-buffers.glb");
+    File.WriteAllBytes(multipleBuffersPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4},{\"byteLength\":4}]}",
+        new byte[] { 1, 2, 3, 4 }));
+    bool multipleBuffersRejected = false;
+    try { new GlbStructuralInspector().Inspect(multipleBuffersPath); }
+    catch (InvalidDataException) { multipleBuffersRejected = true; }
+    Check("GLB inspector rejects more than one embedded buffer declaration", multipleBuffersRejected);
+
+    string unsupportedContainerVersionPath = Path.Combine(temp, "unsupported-glb-version.glb");
+    byte[] unsupportedContainerVersion = File.ReadAllBytes(jsonOnlyGlbPath);
+    BinaryPrimitives.WriteUInt32LittleEndian(unsupportedContainerVersion.AsSpan(4), 1);
+    File.WriteAllBytes(unsupportedContainerVersionPath, unsupportedContainerVersion);
+    bool unsupportedContainerVersionRejected = false;
+    try { new GlbStructuralInspector().Inspect(unsupportedContainerVersionPath); }
+    catch (InvalidDataException) { unsupportedContainerVersionRejected = true; }
+    Check("GLB inspector rejects container versions other than 2", unsupportedContainerVersionRejected);
+
+    using (var preCancelledGlb = new CancellationTokenSource())
+    {
+        preCancelledGlb.Cancel();
+        bool observed = false;
+        try { new GlbStructuralInspector().Inspect(Path.Combine(temp, "not-opened.glb"), preCancelledGlb.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("GLB structural inspection observes cancellation before opening the source", observed);
+    }
+
+
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
@@ -5726,3 +5873,45 @@ static long ReferenceXeniaTiled2DOffset(int x, int y, int pitchInBlocks, int byt
 
 
 
+
+byte[] CreateGlbFixture(
+    string json,
+    byte[]? binary,
+    params (string Type, byte[] Payload)[] extraChunks)
+{
+    byte[] jsonPayload = Encoding.UTF8.GetBytes(json);
+    int jsonPaddedLength = (jsonPayload.Length + 3) & ~3;
+    int binaryPaddedLength = binary is null ? 0 : (binary.Length + 3) & ~3;
+    int totalLength = checked(12 + 8 + jsonPaddedLength +
+        (binary is null ? 0 : 8 + binaryPaddedLength) +
+        extraChunks.Sum(chunk => 8 + ((chunk.Payload.Length + 3) & ~3)));
+    byte[] result = new byte[totalLength];
+    Encoding.ASCII.GetBytes("glTF").CopyTo(result, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), checked((uint)totalLength));
+    int offset = 12;
+
+    void AddChunk(string type, byte[] payload)
+    {
+        int paddedLength = (payload.Length + 3) & ~3;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset), checked((uint)paddedLength));
+        Encoding.ASCII.GetBytes(type).CopyTo(result, offset + 4);
+        payload.CopyTo(result, offset + 8);
+        if (paddedLength > payload.Length)
+            Array.Fill(result, (byte)0x20, offset + 8 + payload.Length, paddedLength - payload.Length);
+        offset += 8 + paddedLength;
+    }
+
+    AddChunk("JSON", jsonPayload);
+    if (binary is not null)
+    {
+        int paddedLength = (binary.Length + 3) & ~3;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset), checked((uint)paddedLength));
+        new byte[] { (byte)'B', (byte)'I', (byte)'N', 0 }.CopyTo(result, offset + 4);
+        binary.CopyTo(result, offset + 8);
+        offset += 8 + paddedLength;
+    }
+    foreach (var chunk in extraChunks)
+        AddChunk(chunk.Type, chunk.Payload);
+    return result;
+}
