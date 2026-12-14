@@ -12,7 +12,7 @@ Each `CoordinateSystemDefinition` supplies:
 - A meters-per-unit value.
 - A declared handedness.
 
-The definition is rejected if the axes are invalid, duplicate/non-perpendicular, the unit scale is non-finite or non-positive, or the declared handedness contradicts the basis determinant.
+The definition is rejected if the axes are invalid, duplicate/non-perpendicular, the unit scale is non-finite or outside 1e-9–1,000,000 meters per unit, or the declared handedness contradicts the basis determinant.
 
 ## Conversion operations
 
