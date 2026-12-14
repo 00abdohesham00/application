@@ -63,7 +63,7 @@ public sealed class Xbox360AssetBudgetEstimator
         int thresholdTriangleCount = largestModelTriangleCount ?? triangleCount;
         int thresholdVertexCount = largestModelVertexCount ?? vertexCount;
         if (thresholdVertexCount > ushort.MaxValue)
-            warnings.Add($"Largest mesh vertex count ({thresholdVertexCount:N0}) exceeds the PSMB v2 submesh limit of 65,535 vertices; partition the mesh into 16-bit-safe submeshes.");
+            warnings.Add($"Largest mesh vertex count ({thresholdVertexCount:N0}) exceeds the 16-bit index addressable range and the PSMB v2 submesh limit of 65,535 vertices; partition the mesh into 16-bit-safe submeshes.");
         if (triangleCount > 0 && vertexCount < 3)
             warnings.Add("Triangle count is non-zero but fewer than three vertices were supplied; the geometry inventory is inconsistent.");
         if (thresholdTriangleCount > profile.RecommendedMaxTrianglesPerModel)
