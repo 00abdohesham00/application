@@ -36,6 +36,14 @@ public static class Xbox360TiledDdsMipPackageWriter
     public const int MaximumMipCount = 32;
     public const string ManifestFileName = "xenos-tiled-mip-manifest.json";
 
+    public static void EnsureNoReparsePoints(string path, string description)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        if (HasReparsePointInPath(path))
+            throw new InvalidDataException($"{description} path traverses a symbolic link or reparse point.");
+    }
+
     public static Xbox360TiledDdsMipPackageManifest WriteNew(
         IReadOnlyList<Xbox360TiledDdsBaseLevel> mips,
         string outputDirectory,
@@ -88,21 +96,39 @@ public static class Xbox360TiledDdsMipPackageWriter
                     mip.Width > Xbox360DdsBaseLevelTiler.MaximumDimensionTexels ||
                     mip.Height > Xbox360DdsBaseLevelTiler.MaximumDimensionTexels)
                     throw new InvalidDataException($"Mip {level} has invalid format or dimensions.");
+                if (level == 0 && mipSnapshot.Length > MaximumMipLevels(mip.Width, mip.Height))
+                    throw new InvalidDataException("Package mip count exceeds the maximum legal chain for its base dimensions.");
 
                 int expectedWidthBlocks = Math.Max(1, checked((mip.Width + 3) / 4));
                 int expectedHeightBlocks = Math.Max(1, checked((mip.Height + 3) / 4));
-                if (mip.WidthInBlocks != expectedWidthBlocks ||
+                int expectedBytesPerBlock = mip.Format switch
+                {
+                    "BC1" => 8,
+                    "BC2" or "BC3" or "BC5" => 16,
+                    _ => 0
+                };
+                if (expectedBytesPerBlock == 0 ||
+                    mip.WidthInBlocks != expectedWidthBlocks ||
                     mip.HeightInBlocks != expectedHeightBlocks ||
-                    mip.PitchInBlocks < mip.WidthInBlocks ||
+                    mip.PitchInBlocks < Math.Max(
+                        mip.WidthInBlocks, Xbox360TextureUntiler.StorageAlignmentBlocks) ||
+                    mip.PitchInBlocks > Xbox360TextureUntiler.MaximumDimensionBlocks ||
                     mip.PitchInBlocks % Xbox360TextureUntiler.StorageAlignmentBlocks != 0 ||
-                    mip.BytesPerBlock is not (8 or 16) ||
+                    mip.BytesPerBlock != expectedBytesPerBlock ||
+                    !Enum.IsDefined(typeof(Xbox360TextureEndianMode), mip.EndianMode) ||
                     mip.Data is null || mip.Data.Length == 0 ||
                     mip.Data.Length > Xbox360DdsBaseLevelTiler.MaximumOutputBytes ||
                     mip.Data.Length % 4096 != 0)
-                    throw new InvalidDataException($"Mip {level} has inconsistent Xenos layout metadata.");
+                    throw new InvalidDataException($"Mip {level} has unsupported format or inconsistent Xenos layout metadata.");
 
-                if (mip.Width > previousWidth || mip.Height > previousHeight)
-                    throw new InvalidDataException("Mip dimensions must not grow through the package.");
+                if (level > 0)
+                {
+                    int expectedWidth = Math.Max(1, previousWidth / 2);
+                    int expectedHeight = Math.Max(1, previousHeight / 2);
+                    if (mip.Width != expectedWidth || mip.Height != expectedHeight)
+                        throw new InvalidDataException(
+                            $"Mip {level} dimensions must be exactly {expectedWidth}x{expectedHeight} after the preceding level.");
+                }
                 previousWidth = mip.Width;
                 previousHeight = mip.Height;
 
@@ -188,6 +214,18 @@ public static class Xbox360TiledDdsMipPackageWriter
             catch { /* preserve the original failure */ }
             throw;
         }
+    }
+
+    private static int MaximumMipLevels(int width, int height)
+    {
+        int levels = 1;
+        int dimension = Math.Max(width, height);
+        while (dimension > 1)
+        {
+            dimension >>= 1;
+            levels++;
+        }
+        return levels;
     }
 
     private static string WriteAndHash(

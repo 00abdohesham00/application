@@ -680,3 +680,10 @@ The following implementation work has been added after the last recorded Windows
 ## Rebased branch verification
 
 - Windows .NET 10 CI [#1445](https://github.com/00abdohesham00/application/actions/runs/49187961460) passed both Release builds with **0 warnings / 0 errors** and the regression suite with **432 passed / 0 failed**, and Xenos tiler/package harness **59 passed / 0 failed**.
+
+## E/F/G — strict tiled-mip package verification
+
+- Added a reusable verifier for the application-defined tiled-mip package. It validates the schema/status, supported BC format and block size, exact mip progression, legal mip count, pitch/alignment, consistent endian mode, visible tiled-region coverage, expected payload names, payload lengths, aggregate size and SHA-256 digests.
+- It rejects malformed/oversized manifests, missing or reparse-point payloads, path traversal, missing/default timestamps, empty or oversized limitation entries, and modified payload bytes. Hashing is streamed in bounded chunks and honors cancellation.
+- The writer applies matching format, pitch, endian, mip-count and allocation checks before publication. This is an integrity check, not a digital signature or Xenos hardware certification.
+- The latest rebased code is undergoing Windows .NET 10 CI verification.

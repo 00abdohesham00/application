@@ -264,3 +264,5 @@ ELF executable inspection now checks that a non-zero entry point in standard ET_
 - E/B/D/G: Typed 2D/3D texture and geometry planner estimates are validated entry-by-entry before memory aggregation; reserved DX10 DDS resource miscFlag bits are rejected consistently by conversion and compatibility inspection.
 - Windows .NET 10 CI run #1334 verified head b2fbd0a16e313f24307654927615b66fe2fc6c1a: both Release builds succeeded with 0 warnings / 0 errors; 426 passed / 0 failed.
 - The workflow still creates prepared asset folders and standard DDS outputs only. It does not claim native XPR/XG packaging, Xenos runtime allocation, shader compilation or XEX generation.
+
+- Xenos tiled-mip intermediate packages can be reopened with `Xbox360TiledDdsMipPackageVerifier.Verify`, which checks the manifest, mip layout progression, safe payload paths, declared lengths and SHA-256 integrity before downstream use. This is integrity checking, not an XPR/XG or hardware-compatibility certificate.

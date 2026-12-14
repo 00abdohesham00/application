@@ -49,3 +49,38 @@ cleans its staging directory.
 
 This is a reproducible intermediate asset folder defined by Porting Studio. It is
 not an official Xbox 360 resource container and does not replace XPR/XG generation.
+
+## Package validation rules
+
+Before writing any files, the package writer accepts only the supported BC1, BC2,
+BC3 and BC5 format labels with their matching 8-byte or 16-byte block sizes. It
+requires a defined endian-mode value, a 32-block-aligned pitch within the Xenos
+addressing limit, and a data buffer that covers the complete visible tiled region.
+For multi-level packages, every level after mip zero must have the exact standard
+DDS dimensions produced by integer-halving each preceding dimension with a minimum
+of one texel. Merely non-increasing or unrelated mip dimensions are rejected.
+
+These checks protect the intermediate manifest from internally inconsistent metadata;
+they do not establish that the recorded endian mode or independent mip allocations
+match a real game's fetch descriptors or Xenos packed-mip-tail rules.
+
+ 
+## Package verification
+
+`Xbox360TiledDdsMipPackageVerifier.Verify` reads the bounded JSON manifest and
+validates its schema/status, format and block-size pairing, exact mip progression,
+layout dimensions, pitch, endian enum, allocation coverage, aggregate byte count,
+and per-file size and SHA-256 digest. It accepts only the expected sequential
+`mip-NN.bin` payload names, rejects reparse-point paths/files, caps the manifest
+at 1 MiB and checks cancellation while hashing.
+
+The verifier is intended to detect accidental corruption and malformed package
+metadata. It is not a cryptographic signature or proof of trusted provenance, and
+it does not independently certify Xbox 360 hardware layout.
+
+The writer and verifier also cap the number of entries to the maximum legal mip
+count derived from the base width and height, and require every level to retain
+the same endian-mode metadata. A 1x1 base texture therefore cannot claim multiple
+repeated 1x1 levels.
+
+The verifier also requires a non-default creation timestamp and a bounded, non-empty list of package limitations. This prevents a manifest from omitting its declared scope and qualification metadata while still appearing valid.
