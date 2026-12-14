@@ -63,6 +63,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -126,6 +127,14 @@
                         VerticalAlignment="Center"
                         Background="#765A36"
                         ToolTip="Prepare selected OBJ models and collect their MTL/texture dependencies into a separate package"/>
+                <Button x:Name="CancelPreparedPackageButton"
+                        Grid.Column="12"
+                        Content="Cancel Package"
+                        Click="CancelPreparedPackage_Click"
+                        IsEnabled="False"
+                        VerticalAlignment="Center"
+                        Background="#8A3F3F"
+                        ToolTip="Request cancellation of the active prepared-package workflow"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
