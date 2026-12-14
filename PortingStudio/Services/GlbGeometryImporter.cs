@@ -23,8 +23,8 @@ public sealed class GlbGeometryImporter
 {
     private const long MaximumFileBytes = 512L * 1024 * 1024;
     private const int MaximumJsonBytes = 32 * 1024 * 1024;
-    private const int MaximumVertices = 10_000_000;
-    private const int MaximumTriangles = 20_000_000;
+    private const int MaximumVertices = 2_000_000;
+    private const int MaximumTriangles = 10_000_000;
 
     public GlbGeometryImportResult ExportObj(
         string glbPath,
@@ -84,7 +84,7 @@ public sealed class GlbGeometryImporter
             using (var writer = new StreamWriter(temporary, false, new UTF8Encoding(false)))
             {
                 writer.WriteLine("# Porting Studio GLB geometry extraction");
-                writer.WriteLine("# Mesh-local positions; scene transforms and non-position attributes are not applied.");
+                writer.WriteLine("# Mesh-local attributes; scene-node transforms are not applied.");
                 for (int meshIndex = 0; meshIndex < meshes.GetArrayLength(); meshIndex++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -177,6 +177,7 @@ public sealed class GlbGeometryImporter
                         {
                             for (int i = 0; i < vertexCount; i++)
                             {
+                                if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
                                 writer.Write("vt ");
                                 writer.Write(textureCoordinates[i * 2].ToString("R", CultureInfo.InvariantCulture));
                                 writer.Write(' ');
@@ -187,6 +188,7 @@ public sealed class GlbGeometryImporter
                         {
                             for (int i = 0; i < vertexCount; i++)
                             {
+                                if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
                                 writer.Write("vn ");
                                 writer.Write(normals[i * 3].ToString("R", CultureInfo.InvariantCulture));
                                 writer.Write(' ');
@@ -197,6 +199,7 @@ public sealed class GlbGeometryImporter
                         }
                         for (int i = 0; i < indices.Length; i += 3)
                         {
+                            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                             writer.Write("f ");
                             WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[i], textureCoordinates is not null, normals is not null);
                             writer.Write(' ');
