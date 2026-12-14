@@ -52,6 +52,7 @@ public sealed class GlbToPsmbConversionService
 
         FileSystemPathSafety.RejectReparsePoints(source, "GLB conversion source");
         FileSystemPathSafety.RejectReparsePoints(destination, "GLB conversion output path");
+        FileSystemPathSafety.RejectReparsePoints(auditPath, "GLB conversion audit output path");
 
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent))
@@ -77,6 +78,9 @@ public sealed class GlbToPsmbConversionService
             IndexedMeshVerifiedExportResult mesh = new IndexedMeshBufferExporter()
                 .ExportWithReadBackValidation(
                     temporaryObj, temporaryPsmb, transform, options, cancellationToken);
+            if (!mesh.IsValid)
+                throw new InvalidDataException("The generated PSMB did not pass production-reader validation: " +
+                    string.Join("; ", mesh.ValidationIssues));
 
             cancellationToken.ThrowIfCancellationRequested();
             string sourceHashAfter = HashFile(source, cancellationToken);
