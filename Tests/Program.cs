@@ -4981,6 +4981,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         skeletalRoundTrip.Document.Mesh.Joints[1].InverseBindMatrix == Matrix4x4.Identity &&
         skeletalRoundTrip.Document.Mesh.Positions[1] == Vector3.UnitX);
 
+    using (var preCancelledSkeletalLoad = new CancellationTokenSource())
+    {
+        preCancelledSkeletalLoad.Cancel();
+        bool observed = false;
+        try { skeletalFileService.Load(skeletalInterchangePath, preCancelledSkeletalLoad.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Skeletal interchange loading observes cancellation before opening the source", observed);
+    }
+
+    string cancelledSkeletalOutput = Path.Combine(temp, "cancelled-skeletal-output.psskel.json");
+    using (var preCancelledSkeletalSave = new CancellationTokenSource())
+    {
+        preCancelledSkeletalSave.Cancel();
+        bool observed = false;
+        try { skeletalFileService.Save(cancelledSkeletalOutput, validSkin, cancellationToken: preCancelledSkeletalSave.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Skeletal interchange saving observes cancellation before publishing output",
+            observed && !File.Exists(cancelledSkeletalOutput));
+    }
+
     string skeletalJson = File.ReadAllText(skeletalInterchangePath);
     File.WriteAllText(skeletalInterchangePath,
         skeletalJson.Replace(SkeletalInterchangeFileService.CurrentSchema, "Unsupported.Schema", StringComparison.Ordinal));
