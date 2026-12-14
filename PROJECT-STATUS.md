@@ -1,12 +1,12 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, 18:18 UTC  
+**Last consolidated:** 14 December 2026, 18:26 UTC  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation in the desktop UI.  
-**Last verified feature checkpoint:** `303851722c7d4cdf9cd65e75f711262d21869542` (merged to `part-a-development` as `62ede18626e67218644744786c00e6483bdb87b3`).  
-**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #29 run [#1584](https://github.com/00abdohesham00/application/actions/runs/49357967689) and post-merge run [#1585](https://github.com/00abdohesham00/application/actions/runs/49358340359) both passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, and Xenos DDS tiler **71 passed**, all with 0 failures. PR #27's post-merge run #1569 also passed all four suites (678 / 17 / 32 / 71). Optional vkd3d shader compilation was skipped because no compiler path was configured.
+**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation; PR #30 added cancellation to source-asset audit and plaintext PKG metadata extraction.  
+**Last verified feature checkpoint:** PR #30 merge commit `cae3ff173540af620c5dd47f258ac34d461b55bf` on `part-a-development`.  
+**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #30 head run [#1597](https://github.com/00abdohesham00/application/actions/runs/49359431412) and post-merge run [#1599](https://github.com/00abdohesham00/application/actions/runs/49359900870) both passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, and Xenos DDS tiler **71 passed**, all with 0 failures. PR #29's post-merge run #1585 and PR #27's post-merge run #1569 also passed. Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -75,7 +75,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 - Added Cancel Audit and Cancel PKG controls. Source duplicate hashing and readiness analysis receive cancellation tokens; plaintext PKG extraction passes cancellation through entry enumeration and staged file copying, cleaning partial output before reporting cancellation.
 
 ### H — Verification and release readiness
-- Latest verified Windows .NET 10 CI run #1584: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**. The corresponding feature commits have been merged to `part-a-development`; post-merge CI #1585 is pending.
+- Latest verified Windows .NET 10 CI run #1597 and post-merge run #1599: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**. All four suites passed on the merged development branch.
 - Regression coverage includes synthetic mesh, texture, package, validation, skeletal interchange, shader package cancellation and Xenos tiled-mip package integrity cases.
 - **Not complete:** testing against authorized real PS4/Xbox 360 game assets, visual UI walkthrough, target SDK/emulator/hardware validation, packaging/signing and final release acceptance.
 
