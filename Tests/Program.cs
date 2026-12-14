@@ -6189,6 +6189,53 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("file").GetString() == "image_0000.png" &&
         materialTextureManifest.RootElement.GetProperty("sourceSha256").GetString()?.Length == 64);
 
+    string externalImageFile = Path.Combine(temp, "external-image.png");
+    File.WriteAllBytes(externalImageFile, embeddedPngSignature);
+    string externalImageGlb = Path.Combine(temp, "external-image.glb");
+    File.WriteAllBytes(externalImageGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"images":[{"uri":"external-image.png"}],"textures":[{"source":0}],"materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}]}""",
+        Array.Empty<byte>()));
+    string externalImageOutput = Path.Combine(temp, "external-image-output");
+    GlbMaterialTextureExtractionResult externalImageResult =
+        new GlbMaterialTextureExtractor().Extract(externalImageGlb, externalImageOutput);
+    Check("GLB material extractor safely copies a local relative PNG URI",
+        externalImageResult.Images.Count == 1 &&
+        File.ReadAllBytes(Path.Combine(externalImageOutput, "image_0000.png")).SequenceEqual(embeddedPngSignature));
+
+    string dataImageGlb = Path.Combine(temp, "data-image.glb");
+    string embeddedPngDataUri = Convert.ToBase64String(embeddedPngSignature);
+    File.WriteAllBytes(dataImageGlb, CreateGlbFixture(
+        $"""{{"asset":{{"version":"2.0"}},"images":[{{"uri":"data:image/png;base64,{embeddedPngDataUri}"}}]}}""",
+        Array.Empty<byte>()));
+    string dataImageOutput = Path.Combine(temp, "data-image-output");
+    GlbMaterialTextureExtractionResult dataImageResult =
+        new GlbMaterialTextureExtractor().Extract(dataImageGlb, dataImageOutput);
+    Check("GLB material extractor decodes bounded base64 PNG data URIs",
+        dataImageResult.Images.Count == 1 &&
+        File.ReadAllBytes(Path.Combine(dataImageOutput, "image_0000.png")).SequenceEqual(embeddedPngSignature));
+
+    string escapingImageGlb = Path.Combine(temp, "escaping-image.glb");
+    File.WriteAllBytes(escapingImageGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"images":[{"uri":"../outside.png"}]}""",
+        Array.Empty<byte>()));
+    string escapingImageOutput = Path.Combine(temp, "escaping-image-output");
+    bool escapingImageRejected = false;
+    try { new GlbMaterialTextureExtractor().Extract(escapingImageGlb, escapingImageOutput); }
+    catch (InvalidDataException) { escapingImageRejected = true; }
+    Check("GLB material extractor rejects external image paths escaping the source directory",
+        escapingImageRejected && !Directory.Exists(escapingImageOutput));
+
+    string remoteImageGlb = Path.Combine(temp, "remote-image.glb");
+    File.WriteAllBytes(remoteImageGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"images":[{"uri":"https://example.invalid/texture.png"}]}""",
+        Array.Empty<byte>()));
+    string remoteImageOutput = Path.Combine(temp, "remote-image-output");
+    bool remoteImageRejected = false;
+    try { new GlbMaterialTextureExtractor().Extract(remoteImageGlb, remoteImageOutput); }
+    catch (InvalidDataException) { remoteImageRejected = true; }
+    Check("GLB material extractor rejects remote image URLs without network access",
+        remoteImageRejected && !Directory.Exists(remoteImageOutput));
+
     string invalidEmbeddedImageGlb = Path.Combine(temp, "invalid-embedded-image.glb");
     File.WriteAllBytes(invalidEmbeddedImageGlb, CreateGlbFixture(
         """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}]}""",
