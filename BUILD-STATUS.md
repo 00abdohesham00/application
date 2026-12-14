@@ -385,3 +385,11 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Added source regression checks for both vertex shader variants and their constant-register contracts.
 - Windows .NET 10 CI [#112](https://github.com/00abdohesham00/application/actions/runs/49186284995) passed: both Release builds **0 warnings / 0 errors**, existing regression suite **560 passed / 0 failed**, and shader-generation harness **32 passed / 0 failed**. External vkd3d compilation was skipped because PORTINGSTUDIO_VKD3D_COMPILER was not configured.
 - This remains SM3 HLSL source generation, not XDK-compiled bytecode or proof of target renderer correctness.
+
+## C/H/G — cancellable shader workflow continuation — 14 December 2026
+
+- The desktop shader-generation action now supports cancellation through material parsing, mesh validation, shader generation, source hashing, texture copying and staged publication.
+- It uses unique timestamped output directory names, retains no-overwrite publication and reports cancellation only after staged output cleanup.
+- This branch uses the latest transform-aware shader generator and regression checks for inverse-transpose normals and mirrored tangent handedness.
+- The shader-generation workflow now runs pull requests targeting this shader branch, allowing the stacked desktop workflow to receive its own Windows CI verification.
+- External vkd3d bytecode compilation remains optional and was not configured.
