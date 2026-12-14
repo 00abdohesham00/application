@@ -78,8 +78,12 @@ public sealed class Ps4SfoInspector
             if (keyStart >= (ulong)dataTableOffset)
                 throw new InvalidDataException($"PARAM.SFO entry {index} key offset is outside the key table.");
             int keyStartIndex = checked((int)keyStart);
-            int keyEnd = Array.IndexOf(data, (byte)0, keyStartIndex,
-                checked((int)((ulong)dataTableOffset - keyStart)));
+            // Bound the terminator search itself. Searching the entire remaining key
+            // table for every entry lets malformed offsets trigger quadratic work.
+            int keySearchLength = checked((int)Math.Min(
+                (ulong)MaximumKeyBytes + 1,
+                (ulong)dataTableOffset - keyStart));
+            int keyEnd = Array.IndexOf(data, (byte)0, keyStartIndex, keySearchLength);
             if (keyEnd < 0 || keyEnd - keyStartIndex > MaximumKeyBytes)
                 throw new InvalidDataException($"PARAM.SFO entry {index} has an unterminated or oversized key.");
             string key;
