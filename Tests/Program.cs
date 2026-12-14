@@ -1863,6 +1863,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             Check($"DXGI {label} metadata and half-float preview decode",
                 halfInspection.PixelFormat == $"DXGI {label}" &&
                 halfDecoded.RgbaPixels.SequenceEqual(expected));
+            string halfOutput = Path.Combine(temp, $"Converted{label.Replace("G", string.Empty)}");
+            var halfConverted = await converter.ConvertBatchAsync([halfPath], halfOutput, project, "PNG");
+            Check($"DXGI {label} exports to a read-back-validated PNG",
+                halfConverted.Count == 1 && halfConverted[0].Success &&
+                File.Exists(halfConverted[0].Output) &&
+                halfConverted[0].Width == 1 && halfConverted[0].Height == 1);
         }
     }
 
