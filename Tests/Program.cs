@@ -107,6 +107,35 @@ try
         Check($"DDS decoder expands DXGI {fixture.Name} into RGBA", decoded.Width == 2 && decoded.Height == 1 && decoded.RgbaPixels.SequenceEqual(fixture.Expected));
     }
 
+    {
+        byte[] opaqueAlphaDds = new byte[152];
+        "DDS "u8.CopyTo(opaqueAlphaDds);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(4), 124);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(8), 0x100F);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(12), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(20), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(76), 32);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(80), 4);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(84), 0x30315844);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(128), 28);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(132), 3);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(140), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(opaqueAlphaDds.AsSpan(144), 3);
+        opaqueAlphaDds[148] = 10;
+        opaqueAlphaDds[149] = 20;
+        opaqueAlphaDds[150] = 30;
+        opaqueAlphaDds[151] = 0;
+        string opaqueAlphaPath = Path.Combine(temp, "dx10-opaque-alpha.dds");
+        File.WriteAllBytes(opaqueAlphaPath, opaqueAlphaDds);
+        DdsTextureInspectionReport opaqueInspection = new DdsTextureInspector().Inspect(opaqueAlphaPath);
+        DdsLinearDecodedTexture opaqueDecoded = new DdsLinearDecoder().DecodeTopMip(opaqueAlphaPath);
+        Check("DDS opaque alpha metadata is surfaced by the inspector",
+            opaqueInspection.Warnings.Any(w => w.Contains("opaque alpha", StringComparison.OrdinalIgnoreCase)));
+        Check("DDS opaque alpha mode forces decoded preview alpha to 255",
+            opaqueDecoded.RgbaPixels.SequenceEqual(new byte[] { 10, 20, 30, 255 }));
+    }
+
     foreach (var compressedFormat in new[]
     {
         (Format: 70u, Name: "BC1_TYPELESS", Bytes: 8),
