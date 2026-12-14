@@ -2785,7 +2785,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dependencyGraph.UnresolvedReferences == 0 &&
         dependencyGraphJson.Contains("PortingStudio.PreparedPackageDependencyGraph.v1") &&
         dependencyGraphJson.Contains("IsDependencyClosed") &&
-        dependencyGraphJson.Contains("tiny.ppm"));
+        dependencyGraphJson.Contains("tiny.ppm") &&
+        dependencyGraphJson.Contains("MaterialShaderPlanRelativePath") &&
+        dependencyGraphJson.Contains("Xbox360-Preparation/Dependencies/material-shader-translation-plan.json") &&
+        dependencyGraphJson.Contains("MaterialsPlanned") &&
+        dependencyGraphJson.Contains("MaterialsRequiringManualReview"));
     Check("Prepared package dependency analysis emits a material shader plan from resolved MTL data",
         materialShaderPlanJson.Contains("PortingStudio.MaterialShaderTranslationPlan.v1") &&
         materialShaderPlanJson.Contains("MaterialsPlanned") &&
