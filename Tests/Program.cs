@@ -5271,6 +5271,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             .SequenceEqual(sourceInventory.Files.Select(item => item.FileName)
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)));
 
+    string sourceInventoryFixture = Path.Combine(temp, "source-inventory-game");
+    Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Textures"));
+    Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Archives"));
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "verified.png"),
+        new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a });
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "wrong-extension.png"), ddsHeader);
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Archives", "sample.dat"),
+        new byte[] { 0x10, 0x20, 0x30, 0x40 });
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "opaque.resource"),
+        new byte[] { 0x13, 0x37, 0x42, 0x00 });
+    TtGamesGameAnalysisReport sourceInventoryAnalysis =
+        await new TtGamesGameAnalyzer().AnalyzeAsync(sourceInventoryFixture);
+    Check("TT Games game analysis includes signature inventory for discovered files",
+        sourceInventoryAnalysis.SourceAssetInventory is { FilesClassified: 4 } integratedInventory &&
+        integratedInventory.KindCounts[SourceAssetKind.PngTexture] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.DdsTexture] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.TtGamesDatCandidate] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.Unknown] == 1 &&
+        integratedInventory.Files.Any(item =>
+            item.FileName == "wrong-extension.png" &&
+            item.Evidence == SourceAssetEvidence.SignatureExtensionMismatch) &&
+        TtGamesGameAnalyzer.BuildSummary(sourceInventoryAnalysis)
+            .Contains("Source signature inventory", StringComparison.Ordinal));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
