@@ -57,7 +57,7 @@ public partial class MainWindow
         try
         {
             StatusText.Text = "Extracting GLB materials and embedded images...";
-            FooterText.Text = "Copying embedded PNG/JPEG payloads and recording supported glTF PBR material properties.";
+            FooterText.Text = "Copying embedded, local-relative and base64 data-URI PNG/JPEG images; recording PBR factors, texture samplers and UV-transform metadata.";
             GlbMaterialTextureExtractionResult result = await Task.Run(
                 () => new GlbMaterialTextureExtractor().Extract(sourceDialog.FileName, outputDirectory, cancellation.Token),
                 cancellation.Token);
@@ -75,7 +75,7 @@ public partial class MainWindow
 
             InspectionText.Text = summary;
             StatusText.Text = "GLB material extraction complete";
-            FooterText.Text = $"Extracted {result.Images.Count:N0} embedded image(s) and {result.MaterialsWritten:N0} material definition(s).";
+            FooterText.Text = $"Extracted {result.Images.Count:N0} image(s) and {result.MaterialsWritten:N0} material definition(s).";
             MessageBox.Show(this, summary, "GLB material extraction complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
