@@ -8,6 +8,7 @@ on:
     branches:
       - part-a-development
       - claude/c-xbox360-shader-generation
+      - claude/c-xbox360-shader-generation
 
 concurrency:
   group: shader-validation-${{ github.ref }}
