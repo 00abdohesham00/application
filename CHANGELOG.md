@@ -1,9 +1,9 @@
-## 14 December 2026 — Skeletal coordinate conversion workflow
+## 14 December 2026 — Cancellable skeletal coordinate conversion
 
 - Added a neutral skeletal coordinate conversion service for explicit uniform scale and axis reflections. It converts vertex positions, inverse-bind matrices, local animation translations/rotations and triangle winding while preserving skin weights and joint indices.
-- Added seven focused regression cases for identity preservation, scaling/reflection, winding, inverse-bind matrices, animation transforms, unsupported texture-V mode, cancellation and float32 underflow.
-- Windows .NET 10 WPF Release build passed and **596 regression checks passed, 0 failed** at `3890da32` ([run 49333967727](https://github.com/00abdohesham00/application/actions/runs/49333967727)).
-- Added a WPF toolbar workflow with explicit scale/axis options, background conversion, separate output selection and source-file preservation. Its first Windows CI run is pending.
+- Added the WPF conversion workflow with separate output selection and source-file preservation, plus a cancel control that passes cancellation through file loading, conversion and atomic output publication.
+- Added nine focused coordinate/interchange regression cases in total, including pre-cancelled file loading and saving. Windows .NET 10 WPF Release build passed and **598 regression checks passed, 0 failed** at `2ebb38e` ([run 49336650694](https://github.com/00abdohesham00/application/actions/runs/49336650694)).
+- Hardened toolbar initialization to wire the cancel control even when the conversion button already exists. The latest initialization-only fix at `189cd54` is awaiting CI verification.
 - This remains a neutral interchange conversion. It does not decode proprietary PS4 skeletons, retarget animations, or generate Xbox 360-native skinning resources.
 
 ## Unreleased
