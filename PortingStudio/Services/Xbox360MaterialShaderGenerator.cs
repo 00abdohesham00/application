@@ -374,7 +374,7 @@ public sealed class Xbox360MaterialShaderGenerator
         foreach (var (name, source) in package.Shaders)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            bool validPixelName = name is { Length: 12 } &&
+            bool validPixelName = name is { Length: 10 } &&
                 name.StartsWith("ps_", StringComparison.Ordinal) &&
                 name.EndsWith(".hlsl", StringComparison.Ordinal) &&
                 Uri.IsHexDigit(name[3]) && Uri.IsHexDigit(name[4]);
@@ -481,4 +481,5 @@ public sealed class Xbox360MaterialShaderGenerator
             if (Directory.Exists(temporary))
                 Directory.Delete(temporary, recursive: true);
         }
-    }}
+    }
+}
