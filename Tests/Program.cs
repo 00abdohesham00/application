@@ -4564,6 +4564,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         unknownFormatReport.Entries[0].Value == Convert.ToHexString(sfoTitle) &&
         unknownFormatReport.Warnings.Any(w => w.Contains("unrecognized format", StringComparison.OrdinalIgnoreCase)));
 
+    byte[] oversizedKeySfo = new byte[sfoFixture.Length + 4098];
+    Array.Copy(sfoFixture, 0, oversizedKeySfo, 0, sfoDataTable);
+    int oversizedDataTable = sfoDataTable + 4098;
+    BinaryPrimitives.WriteUInt32LittleEndian(oversizedKeySfo.AsSpan(12), (uint)oversizedDataTable);
+    Array.Fill(oversizedKeySfo, (byte)'A', sfoKeyTable, 4097);
+    oversizedKeySfo[sfoKeyTable + 4097] = 0;
+    Array.Copy(sfoFixture, sfoDataTable, oversizedKeySfo, oversizedDataTable,
+        sfoFixture.Length - sfoDataTable);
+    string oversizedKeyPath = Path.Combine(temp, "PARAM-oversized-key.SFO");
+    File.WriteAllBytes(oversizedKeyPath, oversizedKeySfo);
+    bool oversizedKeyRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(oversizedKeyPath); }
+    catch (InvalidDataException ex) { oversizedKeyRejected = ex.Message.Contains("oversized key", StringComparison.OrdinalIgnoreCase); }
+    Check("PS4 PARAM.SFO rejects oversized keys with a bounded terminator scan", oversizedKeyRejected);
+
     byte[] invalidUtf8KeySfo = (byte[])sfoFixture.Clone();
     invalidUtf8KeySfo[sfoKeyTable] = 0xFF;
     string invalidUtf8KeySfoPath = Path.Combine(temp, "PARAM-invalid-utf8-key.SFO");
