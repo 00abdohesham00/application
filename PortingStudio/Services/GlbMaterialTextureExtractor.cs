@@ -1,0 +1,251 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record GlbExtractedImage(int ImageIndex, string FileName, string MimeType, int ByteLength, string Sha256);
+public sealed record GlbMaterialTextureExtractionResult(
+    string SourcePath,
+    string OutputDirectory,
+    int MaterialsWritten,
+    IReadOnlyList<GlbExtractedImage> Images,
+    IReadOnlyList<string> Warnings,
+    string ManifestPath);
+
+/// <summary>
+/// Extracts embedded PNG/JPEG image bufferViews and a bounded glTF PBR material
+/// description. It does not decode image pixels or generate platform shaders.
+/// </summary>
+public sealed class GlbMaterialTextureExtractor
+{
+    private const long MaximumFileBytes = 512L * 1024 * 1024;
+    private const int MaximumImageBytes = 64 * 1024 * 1024;
+    private const uint JsonChunk = 0x4E4F534A;
+    private const uint BinaryChunk = 0x004E4942;
+
+    public GlbMaterialTextureExtractionResult Extract(
+        string glbPath, string outputDirectory, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(glbPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        string source = Path.GetFullPath(glbPath);
+        string destination = Path.GetFullPath(outputDirectory);
+        if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase) ||
+            destination.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("GLB extraction output cannot be the source file or a child of it.");
+        if (File.Exists(destination) || Directory.Exists(destination))
+            throw new IOException("GLB extraction output directory already exists.");
+        FileSystemPathSafety.RejectReparsePoints(source, "GLB material source");
+        FileSystemPathSafety.RejectReparsePoints(destination, "GLB material output");
+
+        var info = new FileInfo(source);
+        if (!info.Exists) throw new FileNotFoundException("GLB source was not found.", source);
+        if (info.Length is < 20 or > MaximumFileBytes)
+            throw new InvalidDataException("GLB source is outside the supported 20-byte to 512-MiB range.");
+        _ = new GlbStructuralInspector().Inspect(source, cancellationToken);
+        byte[] file = File.ReadAllBytes(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (file.LongLength != info.Length) throw new IOException("GLB source length changed while it was being read.");
+
+        ReadOnlyMemory<byte> jsonBytes = default;
+        ReadOnlyMemory<byte> binary = default;
+        int cursor = 12;
+        while (cursor <= file.Length - 8)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            uint length = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(cursor, 4));
+            uint type = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(cursor + 4, 4));
+            cursor += 8;
+            if (length > file.Length - cursor) throw new InvalidDataException("GLB chunk exceeds the source container.");
+            if (type == JsonChunk) jsonBytes = file.AsMemory(cursor, checked((int)length));
+            else if (type == BinaryChunk) binary = file.AsMemory(cursor, checked((int)length));
+            cursor = checked(cursor + (int)length);
+        }
+        using JsonDocument document = JsonDocument.Parse(jsonBytes, new JsonDocumentOptions { MaxDepth = 64 });
+        JsonElement root = document.RootElement;
+        JsonElement views = root.TryGetProperty("bufferViews", out JsonElement viewArray) && viewArray.ValueKind == JsonValueKind.Array
+            ? viewArray : default;
+        var warnings = new List<string>();
+        var images = new List<GlbExtractedImage>();
+        var textureFiles = new Dictionary<int, string>();
+        string? parent = Path.GetDirectoryName(destination);
+        if (string.IsNullOrWhiteSpace(parent)) throw new InvalidOperationException("Output parent directory could not be determined.");
+        Directory.CreateDirectory(parent);
+        string staging = Path.Combine(parent, ".glb-materials-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        try
+        {
+            if (root.TryGetProperty("images", out JsonElement imageArray))
+            {
+                if (imageArray.ValueKind != JsonValueKind.Array) throw new InvalidDataException("GLB images must be an array.");
+                if (imageArray.GetArrayLength() > 4096) throw new InvalidDataException("GLB image count exceeds the 4096-image extraction limit.");
+                for (int i = 0; i < imageArray.GetArrayLength(); i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    JsonElement image = imageArray[i];
+                    if (!image.TryGetProperty("bufferView", out JsonElement viewElement))
+                    {
+                        warnings.Add($"Image {i} is URI-backed or has no embedded bufferView; it was not extracted.");
+                        continue;
+                    }
+                    if (!viewElement.TryGetInt32(out int viewIndex) || views.ValueKind != JsonValueKind.Array ||
+                        viewIndex < 0 || viewIndex >= views.GetArrayLength())
+                        throw new InvalidDataException($"GLB image {i} references an invalid bufferView.");
+                    string mime = image.TryGetProperty("mimeType", out JsonElement mimeElement) ? mimeElement.GetString() ?? "" : "";
+                    string extension = mime switch
+                    {
+                        "image/png" => ".png",
+                        "image/jpeg" => ".jpg",
+                        _ => throw new InvalidDataException($"GLB image {i} uses unsupported or missing MIME type '{mime}'.")
+                    };
+                    JsonElement view = views[viewIndex];
+                    long offset = view.TryGetProperty("byteOffset", out JsonElement offsetElement) ? offsetElement.GetInt64() : 0;
+                    long length = view.GetProperty("byteLength").GetInt64();
+                    if (offset < 0 || length <= 0 || length > MaximumImageBytes ||
+                        offset > binary.Length || length > binary.Length - offset)
+                        throw new InvalidDataException($"GLB image {i} payload is outside the bounded embedded buffer or exceeds 64 MiB.");
+                    byte[] payload = binary.Slice(checked((int)offset), checked((int)length)).ToArray();
+                    ValidateImageSignature(payload, mime, i);
+                    string name = $"image_{i:D4}{extension}";
+                    File.WriteAllBytes(Path.Combine(staging, name), payload);
+                    images.Add(new GlbExtractedImage(i, name, mime, payload.Length, Convert.ToHexString(SHA256.HashData(payload))));
+                    textureFiles[i] = name;
+                }
+            }
+
+            var materials = new List<object>();
+            if (root.TryGetProperty("materials", out JsonElement materialArray))
+            {
+                if (materialArray.ValueKind != JsonValueKind.Array || materialArray.GetArrayLength() > 16384)
+                    throw new InvalidDataException("GLB materials must be an array containing no more than 16384 entries.");
+                for (int i = 0; i < materialArray.GetArrayLength(); i++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    JsonElement material = materialArray[i];
+                    JsonElement pbr = material.TryGetProperty("pbrMetallicRoughness", out JsonElement pbrElement) ? pbrElement : default;
+                    var slots = new Dictionary<string, object?>();
+                    AddTextureSlot(slots, "baseColor", pbr, "baseColorTexture", root, textureFiles, warnings, i);
+                    AddTextureSlot(slots, "metallicRoughness", pbr, "metallicRoughnessTexture", root, textureFiles, warnings, i);
+                    AddTextureSlot(slots, "normal", material, "normalTexture", root, textureFiles, warnings, i);
+                    AddTextureSlot(slots, "occlusion", material, "occlusionTexture", root, textureFiles, warnings, i);
+                    AddTextureSlot(slots, "emissive", material, "emissiveTexture", root, textureFiles, warnings, i);
+                    materials.Add(new
+                    {
+                        index = i,
+                        name = material.TryGetProperty("name", out JsonElement name) ? name.GetString() : null,
+                        baseColorFactor = ReadNumberArray(pbr, "baseColorFactor", 4, [1, 1, 1, 1]),
+                        metallicFactor = ReadNumber(pbr, "metallicFactor", 1),
+                        roughnessFactor = ReadNumber(pbr, "roughnessFactor", 1),
+                        emissiveFactor = ReadNumberArray(material, "emissiveFactor", 3, [0, 0, 0]),
+                        alphaMode = ReadString(material, "alphaMode", "OPAQUE"),
+                        alphaCutoff = ReadNumber(material, "alphaCutoff", 0.5),
+                        doubleSided = ReadBoolean(material, "doubleSided", false),
+                        textures = slots
+                    });
+                }
+            }
+
+            var manifest = new
+            {
+                schemaVersion = 1,
+                sourceFile = Path.GetFileName(source),
+                materialCount = materials.Count,
+                images,
+                materials,
+                limitations = new[]
+                {
+                    "Extracted images are copied byte-for-byte; pixel decoding and transcoding are not performed.",
+                    "External image URIs and data URIs are not extracted by this implementation.",
+                    "Texture sampler state, UV transforms, extensions, shader generation and Xbox 360 resource packing are not implemented."
+                },
+                warnings = warnings.Distinct(StringComparer.Ordinal).ToArray()
+            };
+            string manifestPath = Path.Combine(staging, "materials.json");
+            File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Directory.Exists(destination) || File.Exists(destination))
+                throw new IOException("GLB material output directory was created by another process during extraction.");
+            Directory.Move(staging, destination);
+            string finalManifest = Path.Combine(destination, "materials.json");
+            return new GlbMaterialTextureExtractionResult(source, destination, materials.Count,
+                images.AsReadOnly(), warnings.AsReadOnly(), finalManifest);
+        }
+        catch
+        {
+            if (Directory.Exists(staging)) Directory.Delete(staging, true);
+            throw;
+        }
+    }
+
+    private static void AddTextureSlot(Dictionary<string, object?> slots, string name, JsonElement owner,
+        string property, JsonElement root, Dictionary<int, string> imageFiles, List<string> warnings, int materialIndex)
+    {
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement slot)) return;
+        if (!slot.TryGetProperty("index", out JsonElement textureIndexElement) ||
+            !textureIndexElement.TryGetInt32(out int textureIndex))
+            throw new InvalidDataException($"GLB material {materialIndex} texture slot '{property}' has an invalid texture index.");
+        if (!root.TryGetProperty("textures", out JsonElement textures) || textures.ValueKind != JsonValueKind.Array ||
+            textureIndex < 0 || textureIndex >= textures.GetArrayLength())
+            throw new InvalidDataException($"GLB material {materialIndex} references missing texture {textureIndex}.");
+        JsonElement texture = textures[textureIndex];
+        if (!texture.TryGetProperty("source", out JsonElement sourceElement) || !sourceElement.TryGetInt32(out int imageIndex))
+        {
+            warnings.Add($"Material {materialIndex} texture '{name}' uses an extension or missing image source and was not linked.");
+            return;
+        }
+        if (!imageFiles.TryGetValue(imageIndex, out string? fileName))
+        {
+            warnings.Add($"Material {materialIndex} texture '{name}' references image {imageIndex}, which was not extracted.");
+            return;
+        }
+        int texCoord = slot.TryGetProperty("texCoord", out JsonElement coord) && coord.TryGetInt32(out int parsed) ? parsed : 0;
+        slots[name] = new { textureIndex, imageIndex, file = fileName, texCoord };
+    }
+
+    private static double ReadNumber(JsonElement owner, string property, double fallback)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        if (!value.TryGetDouble(out double number) || !double.IsFinite(number))
+            throw new InvalidDataException($"GLB material property '{property}' must be finite numeric data.");
+        return number;
+    }
+
+    private static double[] ReadNumberArray(JsonElement owner, string property, int count, double[] fallback)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != count)
+            throw new InvalidDataException($"GLB material property '{property}' must contain exactly {count} numbers.");
+        double[] numbers = value.EnumerateArray().Select(item =>
+        {
+            if (!item.TryGetDouble(out double number) || !double.IsFinite(number))
+                throw new InvalidDataException($"GLB material property '{property}' contains a non-finite or non-numeric value.");
+            return number;
+        }).ToArray();
+        return numbers;
+    }
+
+    private static string ReadString(JsonElement owner, string property, string fallback)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        return value.ValueKind == JsonValueKind.String ? value.GetString() ?? fallback :
+            throw new InvalidDataException($"GLB material property '{property}' must be a string.");
+    }
+
+    private static bool ReadBoolean(JsonElement owner, string property, bool fallback)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement value)) return fallback;
+        return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() :
+            throw new InvalidDataException($"GLB material property '{property}' must be boolean.");
+    }
+
+    private static void ValidateImageSignature(byte[] payload, string mime, int imageIndex)
+    {
+        bool valid = mime == "image/png"
+            ? payload.Length >= 8 && payload.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
+            : payload.Length >= 3 && payload[0] == 0xFF && payload[1] == 0xD8 && payload[2] == 0xFF;
+        if (!valid) throw new InvalidDataException($"GLB image {imageIndex} payload does not match its declared {mime} signature.");
+    }
+}
