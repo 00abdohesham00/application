@@ -341,3 +341,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added neutral skeletal animation clip/track/keyframe validation for timing, joint references and finite transforms.
 - Windows .NET 10 WPF Release build passed with 0 warnings/errors; regression suite: 543 passed, 0 failed.
 - These are neutral interchange foundations, not proprietary PS4 decoders or native Xbox 360 skinning/animation exporters.
+
+
+- Added a GLB material/texture extraction service and desktop action. It exports supported glTF PBR material properties to a JSON manifest and copies embedded PNG/JPEG image bufferViews into a staged output folder with signature checks, bounded payload sizes and SHA-256 records. External/data URI images, texture sampler transforms, shader generation and Xenos-native packing remain explicitly unsupported.
