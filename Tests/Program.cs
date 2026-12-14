@@ -5179,6 +5179,80 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         hierarchyAnimation.Tracks.Select(track => track.JointIndex)
             .SequenceEqual(new[] { 0, 2 }));
 
+    var coordinateSource = validSkin with
+    {
+        Joints = new[]
+        {
+            new SkeletonJoint("root", -1, Matrix4x4.CreateTranslation(1, 2, 3)),
+            new SkeletonJoint("arm", 0, Matrix4x4.Identity)
+        }
+    };
+    var coordinateAnimation = new SkeletalAnimationClip("axis-conversion", 1f, new[]
+    {
+        new JointAnimationTrack(0, new[]
+        {
+            new JointTransformKeyframe(0f, new Vector3(1, 2, 3),
+                Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2), Vector3.One)
+        })
+    });
+    var coordinateTransform = new MeshCoordinateTransform(Scale: 2, FlipX: true);
+    CoordinateSystemConversionResult coordinateResult =
+        new CoordinateSystemConversionService().Convert(
+            coordinateSource, coordinateTransform, coordinateAnimation);
+    Matrix4x4 coordinateBasis = Matrix4x4.CreateScale(-2, 2, 2);
+    Matrix4x4.Invert(coordinateBasis, out Matrix4x4 inverseCoordinateBasis);
+    Matrix4x4 expectedInverseBind =
+        inverseCoordinateBasis * coordinateSource.Joints[0].InverseBindMatrix * coordinateBasis;
+    Matrix4x4 expectedAnimationRotation =
+        inverseCoordinateBasis *
+        Matrix4x4.CreateFromQuaternion(coordinateAnimation.Tracks[0].Keyframes[0].Rotation) *
+        coordinateBasis;
+    Matrix4x4 actualAnimationRotation =
+        Matrix4x4.CreateFromQuaternion(coordinateResult.Animation!.Tracks[0].Keyframes[0].Rotation);
+    Check("Skeletal coordinate conversion applies uniform scale and axis reflection to positions",
+        coordinateResult.Mesh.Positions[1] == new Vector3(-2, 0, 0) &&
+        coordinateResult.Mesh.Positions[2] == new Vector3(0, 2, 0));
+    Check("Skeletal coordinate conversion conjugates inverse-bind matrices",
+        Matrix4x4.Equals(coordinateResult.Mesh.Joints[0].InverseBindMatrix, expectedInverseBind) &&
+        coordinateResult.Mesh.Joints[0].InverseBindMatrix.M41 == -2 &&
+        coordinateResult.Mesh.Joints[0].InverseBindMatrix.M42 == 4 &&
+        coordinateResult.Mesh.Joints[0].InverseBindMatrix.M43 == 6);
+    Check("Skeletal coordinate conversion transforms local animation translation and rotation",
+        coordinateResult.Animation.Tracks[0].Keyframes[0].Translation == new Vector3(-2, 4, 6) &&
+        Math.Abs(actualAnimationRotation.M11 - expectedAnimationRotation.M11) < 0.0001f &&
+        Math.Abs(actualAnimationRotation.M12 - expectedAnimationRotation.M12) < 0.0001f &&
+        Math.Abs(actualAnimationRotation.M21 - expectedAnimationRotation.M21) < 0.0001f &&
+        Math.Abs(actualAnimationRotation.M22 - expectedAnimationRotation.M22) < 0.0001f);
+    Check("Skeletal coordinate conversion reverses triangle winding for odd axis reflections",
+        coordinateResult.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 2, 1 }));
+    Check("Skeletal coordinate conversion preserves skin weights and leaves source data unchanged",
+        coordinateResult.Mesh.VertexWeights.SelectMany(value => value)
+            .SequenceEqual(coordinateSource.VertexWeights.SelectMany(value => value)) &&
+        coordinateSource.Positions[1] == Vector3.UnitX &&
+        coordinateSource.Joints[0].InverseBindMatrix.M41 == 1);
+    var evenReflectionResult = new CoordinateSystemConversionService().Convert(
+        validSkin, new MeshCoordinateTransform(Scale: 1, FlipX: true, FlipY: true));
+    Check("Two axis reflections preserve triangle winding",
+        evenReflectionResult.Mesh.TriangleIndices.SequenceEqual(validSkin.TriangleIndices));
+    bool invalidCoordinateScaleRejected = false;
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            validSkin, new MeshCoordinateTransform(Scale: 0));
+    }
+    catch (ArgumentOutOfRangeException) { invalidCoordinateScaleRejected = true; }
+    Check("Skeletal coordinate conversion rejects invalid unit scales",
+        invalidCoordinateScaleRejected);
+    bool textureFlipRejected = false;
+    try
+    {
+        new CoordinateSystemConversionService().Convert(
+            validSkin, new MeshCoordinateTransform(FlipTextureV: true));
+    }
+    catch (ArgumentException) { textureFlipRejected = true; }
+    Check("Skeletal coordinate conversion rejects unrelated texture-V options",
+        textureFlipRejected);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
