@@ -16,6 +16,7 @@ The current signature set identifies:
 - Ogg page signature.
 - ZIP local-file, empty-archive, and spanning signatures.
 - Binary glTF 2.0 magic/version/declared-length prefix.
+- PSMB intermediate mesh magic and supported version prefix. PSMB is an engine-neutral Porting Studio intermediate, not a native Xbox 360 mesh resource.
 
 A content signature identifies a format family only. It does not prove that the entire file is valid, uncorrupted, complete, decryptable, or supported by a downstream decoder. The format-specific inspector remains responsible for deeper validation.
 
