@@ -130,6 +130,10 @@ The DDS inspector recognizes legacy `BC4S` and `BC5S` FourCC identifiers as sign
 
 When a standalone `PARAM.SFO` file is already available, the game-folder analyzer reads its metadata without modifying it. It reports string, 32-bit integer and binary entries, highlights common title/build identity fields, and applies strict file/table/value bounds. Retail PKG/PFS decryption or extraction is not performed.
 
+### Plaintext PKG metadata extraction
+
+The **Extract PKG Metadata** header action copies only a fixed allowlist of known plaintext entries (for example `param.sfo`, PlayGo metadata, icons and change-info files) into a new or empty output folder. It records SHA-256 hashes and skipped-entry reasons in a portable JSON report. Encrypted entries are skipped; no key derivation, decryption, PFS mounting, PFSC parsing or game-content extraction is performed. See [the extraction boundary and format notes](docs/PS4-PKG-PLAINTEXT-METADATA-EXTRACTION.md).
+
 ### BC6H and BC7 support boundary
 
 DDS inspection recognizes BC6H and BC7 metadata and estimates their block payload sizes. The current CPU decoder supports BC1/2/3 and BC4/5 paths only; BC6H/BC7 decode and Xbox 360 Xenos resource conversion remain unimplemented.
