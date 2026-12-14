@@ -92,8 +92,8 @@ public sealed class GlbToPsmbConversionService
             string[] limitations =
             [
                 "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
-                "GLB scene-node transforms, materials, skins, morph targets and animations are not converted.",
-                "Only embedded non-sparse FLOAT POSITION/NORMAL/TEXCOORD_0 attributes and supported triangle indices are decoded."
+                "GLB materials, skins, morph targets and animations are not converted into the PSMB mesh payload; use the separate GLB material extraction workflow for PBR metadata and embedded images.",
+                "Only embedded FLOAT POSITION, supported FLOAT/normalized-integer NORMAL and TEXCOORD_0 attributes, and supported triangle indices are decoded; sparse attribute overrides are supported."
             ];
             var audit = new GlbToPsmbAuditManifest(
                 1, Path.GetFileName(source), sourceLength, sourceHashBefore,
