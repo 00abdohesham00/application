@@ -20,6 +20,56 @@ public sealed class SkeletonHierarchyConversionService
 
     public SkeletonHierarchyConversionResult Convert(
         SkeletalMeshData mesh,
+        CoordinateSystemDefinition sourceCoordinateSystem,
+        CoordinateSystemDefinition targetCoordinateSystem,
+        SkeletalAnimationClip? animation = null)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(sourceCoordinateSystem);
+        ArgumentNullException.ThrowIfNull(targetCoordinateSystem);
+        _meshValidator.Validate(mesh);
+        if (animation is not null)
+            _animationValidator.Validate(animation, mesh.Joints.Count);
+
+        var coordinates = new CoordinateSystemConversionService(
+            sourceCoordinateSystem, targetCoordinateSystem);
+        var convertedMesh = new SkeletalMeshData(
+            mesh.Positions.Select(coordinates.ConvertPosition).ToArray(),
+            mesh.Joints.Select(joint => joint with
+            {
+                InverseBindMatrix = coordinates.ConvertTransform(joint.InverseBindMatrix)
+            }).ToArray(),
+            mesh.VertexWeights.Select(weights => (IReadOnlyList<BoneWeight>)weights.ToArray()).ToArray(),
+            mesh.TriangleIndices.ToArray());
+
+        SkeletalAnimationClip? convertedAnimation = animation is null
+            ? null
+            : animation with
+            {
+                Tracks = animation.Tracks.Select(track => new JointAnimationTrack(
+                    track.JointIndex,
+                    track.Keyframes.Select(keyframe => keyframe with
+                    {
+                        Translation = coordinates.ConvertPosition(keyframe.Translation),
+                        Rotation = coordinates.ConvertRotation(keyframe.Rotation),
+                        Scale = coordinates.ConvertScale(keyframe.Scale)
+                    }).ToArray())).ToArray()
+            };
+
+        SkeletonHierarchyConversionResult hierarchy = Convert(
+            convertedMesh, convertedAnimation);
+        return hierarchy with
+        {
+            Warnings = hierarchy.Warnings.Concat(new[]
+            {
+                $"Converted mesh positions, inverse-bind matrices and local animation transforms from '{sourceCoordinateSystem.Name}' to '{targetCoordinateSystem.Name}' using explicit signed-axis and meter-per-unit definitions.",
+                "This is coordinate-convention conversion only; it does not retarget different skeletons, decode proprietary source data, or generate Xbox 360-native skinning resources."
+            }).ToArray()
+        };
+    }
+
+    public SkeletonHierarchyConversionResult Convert(
+        SkeletalMeshData mesh,
         SkeletalAnimationClip? animation = null)
     {
         ArgumentNullException.ThrowIfNull(mesh);
