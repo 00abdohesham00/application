@@ -4186,6 +4186,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xenos 2D export rejects mip metadata that disagrees with pixel dimensions",
         xenosExportRejectsWrongBlockDimensions && !File.Exists(rejectedXenosExportPath));
 
+    bool xenosExportRejectsExcessMipCount = false;
+    string excessMipExportPath = Path.Combine(xenosExportDirectory, "excess-mips.dds");
+    try
+    {
+        Xbox360TextureExportService.Export2DToDds(
+            excessMipExportPath, 1, 1, Xbox360DdsFormat.Bc1,
+            new Xbox360TextureMip2D[]
+            {
+                new(new byte[8], 1, 1, 32, 8),
+                new(new byte[8], 1, 1, 32, 8)
+            });
+    }
+    catch (InvalidDataException) { xenosExportRejectsExcessMipCount = true; }
+    Check("Xenos 2D export rejects repeated levels beyond the legal dimension-derived mip chain",
+        xenosExportRejectsExcessMipCount && !File.Exists(excessMipExportPath));
+
     bool xenosExportRejectsWrongBlockSize = false;
     try
     {
