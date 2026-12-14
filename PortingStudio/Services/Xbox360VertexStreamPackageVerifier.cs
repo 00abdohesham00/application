@@ -76,6 +76,7 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifest is null)
                 return Invalid(root, "Vertex-stream manifest is empty or invalid.");
 
+            var manifestSubmeshes = manifest.Submeshes;
             if (manifest.SchemaVersion != 1 ||
                 !string.Equals(manifest.PackageKind, "PortingStudio.Xbox360VertexStreamIntermediate", StringComparison.Ordinal))
                 AddIssue(issues, "Unsupported vertex-stream package schema or package kind.");
@@ -92,9 +93,9 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifest.Limitations is null || manifest.Limitations.Count == 0 ||
                 manifest.Limitations.Any(string.IsNullOrWhiteSpace))
                 AddIssue(issues, "Vertex-stream package must state its limitations.");
-            if (manifest.Submeshes is null ||
-                manifest.Submeshes.Count is < 1 or > MaximumSubmeshes ||
-                manifest.SubmeshCount != manifest.Submeshes.Count)
+            if (manifestSubmeshes is null ||
+                manifestSubmeshes.Count is < 1 or > MaximumSubmeshes ||
+                manifest.SubmeshCount != manifestSubmeshes.Count)
                 AddIssue(issues, "Vertex-stream submesh count is invalid.");
             if (issues.Count > 0)
                 return CreateReport(root, false, filesVerified, submeshesVerified,
@@ -104,10 +105,10 @@ public sealed class Xbox360VertexStreamPackageVerifier
             int aggregateVertices = 0;
             int aggregateTriangles = 0;
 
-            for (int i = 0; i < manifest.Submeshes.Count; i++)
+            for (int i = 0; i < manifestSubmeshes.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                Xbox360VertexStreamSubmesh submesh = manifest.Submeshes[i];
+                Xbox360VertexStreamSubmesh submesh = manifestSubmeshes[i];
                 if (submesh is null)
                 {
                     AddIssue(issues, $"Submesh record {i} is null.");
