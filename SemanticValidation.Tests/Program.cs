@@ -123,9 +123,9 @@ try
 
     string gateValid = NewPackage("gate-valid");
     File.WriteAllText(Path.Combine(gateValid, "Models", "mesh.obj"),
-        "mtllib mesh.mtl\\nusemtl Surface\\n");
+        "mtllib mesh.mtl\nusemtl Surface\n");
     File.WriteAllText(Path.Combine(gateValid, "Models", "mesh.mtl"),
-        "newmtl Surface\\nmap_Kd ../Textures/albedo.ppm\\n");
+        "newmtl Surface\nmap_Kd ../Textures/albedo.ppm\n");
     File.WriteAllText(Path.Combine(gateValid, "Textures", "albedo.ppm"), "synthetic texture");
     var gate = new PreparedPackageSemanticValidationGate();
     PreparedPackageSemanticValidationGateResult gateValidResult = gate.ValidateAndWrite(gateValid);
@@ -143,9 +143,9 @@ try
 
     string gateInvalid = NewPackage("gate-invalid");
     File.WriteAllText(Path.Combine(gateInvalid, "Models", "mesh.obj"),
-        "mtllib mesh.mtl\\nusemtl Surface\\n");
+        "mtllib mesh.mtl\nusemtl Surface\n");
     File.WriteAllText(Path.Combine(gateInvalid, "Models", "mesh.mtl"),
-        "newmtl Surface\\nmap_Kd absent.ppm\\n");
+        "newmtl Surface\nmap_Kd absent.ppm\n");
     PreparedPackageSemanticValidationGateResult gateInvalidResult = gate.ValidateAndWrite(gateInvalid);
     Check("package-build semantic gate retains an issue report and marks invalid packages",
         !gateInvalidResult.Validation.IsValid && gateInvalidResult.Validation.Issues.Count > 0 &&
