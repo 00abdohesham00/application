@@ -2063,7 +2063,7 @@ public partial class MainWindow : Window
                 string materialManifestPath = Path.Combine(
                     materialOutputRoot, Path.ChangeExtension(relativeMtl, ".material.json"));
                 MaterialConversionResult materialResult = materialConverter.Convert(
-                    materialLibrary, materialManifestPath, folderPicker.FolderName);
+                    materialLibrary, materialManifestPath, folderPicker.FolderName, cancellationToken);
                 if (materialResult.MaterialDescriptions is not null)
                     convertedMaterials.AddRange(materialResult.MaterialDescriptions);
                 foreach (string warning in materialResult.Warnings)
@@ -2073,15 +2073,18 @@ public partial class MainWindow : Window
                         Path.GetRelativePath(folderPicker.FolderName, materialLibrary) + ": " + warning);
                 }
             }
+            cancellationToken.ThrowIfCancellationRequested();
             MaterialShaderAnalysisReport shaderAnalysis =
-                new MaterialShaderFeatureAnalyzer().Analyze(convertedMaterials);
+                new MaterialShaderFeatureAnalyzer().Analyze(convertedMaterials, cancellationToken);
             Directory.CreateDirectory(materialOutputRoot);
             string shaderAnalysisPath = Path.Combine(materialOutputRoot, "shader-feature-analysis.json");
+            cancellationToken.ThrowIfCancellationRequested();
             File.WriteAllText(shaderAnalysisPath, System.Text.Json.JsonSerializer.Serialize(
                 shaderAnalysis, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             string shaderPlanPath = Path.Combine(materialOutputRoot, "shader-translation-plan.json");
             MaterialShaderTranslationPlanResult shaderPlan =
-                new MaterialShaderTranslationPlanner().CreateAndWrite(convertedMaterials, shaderPlanPath);
+                new MaterialShaderTranslationPlanner().CreateAndWrite(
+                    convertedMaterials, shaderPlanPath, cancellationToken);
 
             StatusText.Text = "Estimating prepared-package texture and mesh memory budgets...";
             PreparedPackageAssetBudgetResult assetBudget = await Task.Run(() =>
