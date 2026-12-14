@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `98da57483a8ffe5a1995bb1a5c67729e80d53782`
+- **Latest CI-verified code and workflow revision:** `89285cdb4c03d0f5dbe1975c6f9397513d345cd5`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1437](https://github.com/00abdohesham00/application/actions/runs/49186160333) built both Release projects successfully and reported **429 passed, 0 failed, 0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1441](https://github.com/00abdohesham00/application/actions/runs/49186808873) built both Release projects successfully and reported **432 passed, 0 failed, 0 warnings and 0 errors**.
 - The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
@@ -661,3 +661,10 @@ The following implementation work has been added after the last recorded Windows
 - **G:** Added regression cases for large translated coordinates, sub-micrometre duplicate detection at large offsets, tiny-scale valid triangles, and case-distinct package paths on case-sensitive systems.
 - Windows .NET 10 CI [#1437](https://github.com/00abdohesham00/application/actions/runs/49186160333) passed both Release builds with **0 warnings / 0 errors** and the regression runner with **429 passed / 0 failed**.
 - Scope: these improvements strengthen asset analysis and package inventory correctness; they do not add native XPR/XG output or console runtime validation.
+
+## Latest verified F/G increment — 14 December 2026
+
+- Prepared-package manifest verification now requires a non-default UTC creation timestamp and bounded descriptive metadata.
+- The manifest must include a non-empty, bounded limitations list; empty, missing, or oversized declarations are rejected instead of allowing an apparently valid package to omit its qualification scope.
+- Added regression checks for default timestamps, missing limitations and oversized limitation entries.
+- Windows .NET 10 CI [#1441](https://github.com/00abdohesham00/application/actions/runs/49186808873) passed both Release builds with **0 warnings / 0 errors** and the regression runner with **432 passed / 0 failed**.
