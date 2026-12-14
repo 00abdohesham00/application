@@ -1391,6 +1391,25 @@ string qualityTopologyLimitObj = Path.Combine(project, "Models", "quality-topolo
         largeCoordinateQuality.DegenerateTriangleCount == 0 &&
         largeCoordinateQuality.InvalidFaceCount == 0);
 
+    string translatedPrecisionQualityObj = Path.Combine(project, "Models", "quality-translated-precision.obj");
+    File.WriteAllText(translatedPrecisionQualityObj,
+        "v 100000000 0 0\nv 100000000.0000005 0 0\nv 100000001 0 0\nv 100000000 1 0\nf 1 3 4\n");
+    MeshQualityResult translatedPrecisionQuality =
+        new MeshQualityAnalyzer().Analyze(translatedPrecisionQualityObj);
+    Check("Mesh quality preserves double-precision vertex distinctions at large world offsets",
+        translatedPrecisionQuality.DuplicatePositionCount == 1 &&
+        translatedPrecisionQuality.UniquePositionCount == 3 &&
+        translatedPrecisionQuality.TriangleCount == 1 &&
+        translatedPrecisionQuality.DegenerateTriangleCount == 0);
+
+    string tinyScaleQualityObj = Path.Combine(project, "Models", "quality-tiny-scale.obj");
+    File.WriteAllText(tinyScaleQualityObj,
+        "v 0 0 0\nv 0.000000000001 0 0\nv 0 0.000000000001 0\nf 1 2 3\n");
+    MeshQualityResult tinyScaleQuality = new MeshQualityAnalyzer().Analyze(tinyScaleQualityObj);
+    Check("Mesh quality evaluates degeneracy relative to local edge scale",
+        tinyScaleQuality.TriangleCount == 1 &&
+        tinyScaleQuality.DegenerateTriangleCount == 0);
+
 // Additional mesh quality tolerance and winding regression tests.
 string toleranceObj = Path.Combine(project, "Models", "quality-tolerance.obj");
 File.WriteAllText(toleranceObj,
