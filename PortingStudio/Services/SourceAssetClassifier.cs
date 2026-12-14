@@ -135,23 +135,38 @@ public sealed class SourceAssetClassifier
         const long maximumAggregateBytes = 4L * 1024 * 1024 * 1024 * 1024;
         var results = new List<SourceAssetClassification>();
         var counts = new Dictionary<SourceAssetKind, int>();
+        var warnings = new List<string>();
         long totalBytes = 0;
+        int processedFiles = 0;
 
         foreach (string path in filePaths)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (results.Count >= maximumFiles)
+            if (processedFiles >= maximumFiles)
                 throw new InvalidDataException(
                     $"Source asset inventory exceeds the {maximumFiles:N0}-file limit.");
+            processedFiles++;
 
-            SourceAssetClassification result = Classify(path, cancellationToken);
-            totalBytes = checked(totalBytes + result.SizeBytes);
-            if (totalBytes > maximumAggregateBytes)
-                throw new InvalidDataException(
-                    $"Source asset inventory exceeds the {maximumAggregateBytes:N0}-byte aggregate size limit.");
+            try
+            {
+                SourceAssetClassification result = Classify(path, cancellationToken);
+                totalBytes = checked(totalBytes + result.SizeBytes);
+                if (totalBytes > maximumAggregateBytes)
+                    throw new InvalidDataException(
+                        $"Source asset inventory exceeds the {maximumAggregateBytes:N0}-byte aggregate size limit.");
 
-            results.Add(result);
-            counts[result.Kind] = counts.GetValueOrDefault(result.Kind) + 1;
+                results.Add(result);
+                counts[result.Kind] = counts.GetValueOrDefault(result.Kind) + 1;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                       System.Security.SecurityException or ArgumentException or NotSupportedException)
+            {
+                string displayName;
+                try { displayName = Path.GetFileName(path); }
+                catch (ArgumentException) { displayName = "<invalid path>"; }
+                warnings.Add($"Could not classify '{displayName}': {ex.Message}");
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -160,7 +175,8 @@ public sealed class SourceAssetClassifier
 
         return new SourceAssetInventoryReport(
             results.Count, totalBytes, results,
-            new System.Collections.ObjectModel.ReadOnlyDictionary<SourceAssetKind, int>(counts));
+            new System.Collections.ObjectModel.ReadOnlyDictionary<SourceAssetKind, int>(counts),
+            warnings);
     }
 
     private static SignatureMatch? MatchSignature(ReadOnlySpan<byte> data, long fileLength)
@@ -247,4 +263,5 @@ public sealed record SourceAssetInventoryReport(
     int FilesClassified,
     long TotalBytes,
     IReadOnlyList<SourceAssetClassification> Files,
-    IReadOnlyDictionary<SourceAssetKind, int> KindCounts);
+    IReadOnlyDictionary<SourceAssetKind, int> KindCounts,
+    IReadOnlyList<string> Warnings);
