@@ -221,6 +221,76 @@ public sealed class Ps4PkgHeaderInspector
             encryptedEntryCount, preview.AsReadOnly(), assessment, warnings.AsReadOnly());
     }
 
+    /// <summary>
+    /// Reads the complete bounded PKG entry table for extraction planning.
+    /// This does not decrypt entries or open the PFS image.
+    /// </summary>
+    public IReadOnlyList<Ps4PkgEntryReport> ReadEntries(
+        string pkgPath,
+        CancellationToken cancellationToken = default)
+    {
+        Ps4PkgHeaderReport report = Inspect(pkgPath, cancellationToken);
+        if (report.EntryCount > 100_000)
+            throw new InvalidDataException("PKG entry count exceeds the 100,000-entry extraction-planning limit.");
+        if (report.InvalidEntryRangeCount > 0)
+            throw new InvalidDataException("PKG contains invalid entry payload ranges; no entries were extracted.");
+        if (report.Warnings.Any(warning =>
+                warning.Contains("entry table overlaps", StringComparison.OrdinalIgnoreCase) ||
+                warning.Contains("entry table extends", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("PKG entry table range is invalid; no entries were extracted.");
+        if (report.EntryCount > 0 &&
+            report.EntryPreview.Count != Math.Min((int)report.EntryCount, MaximumPreviewEntries))
+            throw new InvalidDataException("PKG entry table could not be fully validated; no entries were extracted.");
+
+        var entries = new List<Ps4PkgEntryReport>(checked((int)report.EntryCount));
+        if (report.EntryCount == 0)
+            return entries.AsReadOnly();
+
+        string path = Path.GetFullPath(pkgPath);
+        FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length != report.ActualPackageSize)
+            throw new InvalidDataException("PKG file length changed between header inspection and entry enumeration.");
+        ulong tableBytes = checked((ulong)report.EntryCount * EntrySize);
+        if (report.EntryTableOffset > (ulong)stream.Length ||
+            tableBytes > (ulong)stream.Length - report.EntryTableOffset)
+            throw new InvalidDataException("PKG entry table changed or extends beyond the package file.");
+        stream.Position = checked((long)report.EntryTableOffset);
+        byte[] record = new byte[EntrySize];
+
+        for (uint index = 0; index < report.EntryCount; index++)
+        {
+            if ((index & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            stream.ReadExactly(record);
+
+            uint id = U32(record, 0x00);
+            uint nameTableOffset = U32(record, 0x04);
+            uint flags1 = U32(record, 0x08);
+            uint flags2 = U32(record, 0x0C);
+            uint dataOffset = U32(record, 0x10);
+            uint dataSize = U32(record, 0x14);
+            ulong dataEnd = (ulong)dataOffset + dataSize;
+            bool outsidePackage = (ulong)dataOffset > (ulong)stream.Length ||
+                (ulong)dataSize > (ulong)stream.Length - Math.Min((ulong)dataOffset, (ulong)stream.Length);
+            bool overlapsHeader = dataSize > 0 && dataOffset < HeaderSize;
+            bool overlapsTable = dataSize > 0 &&
+                (ulong)dataOffset < report.EntryTableOffset + tableBytes &&
+                report.EntryTableOffset < dataEnd;
+            if (outsidePackage || overlapsHeader || overlapsTable)
+                throw new InvalidDataException($"PKG entry 0x{id:X4} has an invalid or overlapping payload range.");
+            string name = KnownEntryNames.TryGetValue(id, out string? known)
+                ? known
+                : $"entry-id-0x{id:X4}";
+            entries.Add(new Ps4PkgEntryReport(
+                id, name, nameTableOffset, flags1, flags2, dataOffset, dataSize,
+                (flags1 & 0x80000000) != 0));
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return entries.AsReadOnly();
+    }
+
     private static ushort U16(byte[] data, int offset) =>
         BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(offset, sizeof(ushort)));
 
