@@ -57,6 +57,9 @@ public sealed class GlbAssetPackageBuilder
         try
         {
             string sourceHash = HashFile(source, cancellationToken);
+            long sourceLength = new FileInfo(source).Length;
+            if (sourceLength != sourceInfo.Length)
+                throw new IOException("GLB source length changed before package preparation began.");
             GlbToPsmbConversionResult geometry = new GlbToPsmbConversionService().Convert(
                 source, Path.Combine(staging, "geometry.psmb"), transform, meshOptions, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -66,14 +69,15 @@ public sealed class GlbAssetPackageBuilder
             cancellationToken.ThrowIfCancellationRequested();
 
             string sourceHashAfter = HashFile(source, cancellationToken);
-            if (!string.Equals(sourceHash, sourceHashAfter, StringComparison.Ordinal))
+            if (!string.Equals(sourceHash, sourceHashAfter, StringComparison.Ordinal) ||
+                new FileInfo(source).Length != sourceLength)
                 throw new IOException("GLB source changed while its asset package was being built.");
 
             var packageInfo = new
             {
                 schemaVersion = 1,
                 sourceFile = Path.GetFileName(source),
-                sourceLengthBytes = sourceInfo.Length,
+                sourceLengthBytes = sourceLength,
                 sourceSha256 = sourceHash,
                 geometry = new
                 {
