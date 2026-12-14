@@ -11,7 +11,8 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `PortingStudio/Services/PreparedPackageManifestService.cs` — bounded, reparse-point-safe package inventory and SHA-256 manifest verification (100,000-file and 250,000-entry traversal limits).
 - `PortingStudio/Services/PreparedAssetPackageBuilder.cs` — integrated multi-model preparation with dependency closure, shared-dependency deduplication, transactional staging, no-overwrite output and bounded package size/complexity.
 - `PortingStudio/Services/FileSystemPathSafety.cs` — shared guard that rejects reparse points in selected metadata files and every existing parent path component before DAT/HDR, SFO or PKG inspection.
-- `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — bounded, read-only PS4 PKG header, count-consistency, content/body/PFS range and entry-table metadata inspection; it does not decrypt or extract encrypted PFS game data.
+- `PortingStudio/Services/Ps4PkgHeaderInspector.cs` — bounded, read-only PS4 PKG header and complete validated entry-table enumeration; it does not decrypt or open encrypted PFS data.
+- `PortingStudio/Services/Ps4PkgUnencryptedMetadataExtractor.cs` — extracts only allowlisted plaintext PKG metadata entries, records skipped encrypted entries and SHA-256 hashes, and never opens the signed/encrypted PFS image.
 - `PortingStudio/Services/DdsLinearDecoder.cs` — bounded DX10 single-surface RGBA8/BGRA8 top-mip decoder with channel-order normalization, row-pitch support and alpha/resource metadata validation.
 - `PortingStudio/Services/ObjMeshLoader.cs` — bounded OBJ geometry import with generated normals, UVs and per-render-vertex tangent direction/handedness for downstream normal mapping. `IndexedMeshBufferExporter` writes those tangent frames in PSMB v2, while `IndexedMeshBufferReader` continues to accept v1.
 - PSMB v2 read-back validation checks finite vertex attributes, normalized vertex normals, normalized tangent directions, tangent/normal orthogonality, ±1 tangent handedness, and in-range 16-bit indices. The v1 reader path remains available for older intermediate files; v1 files do not contain tangent frames.
@@ -119,6 +120,10 @@ The DDS inspector recognizes legacy `BC4S` and `BC5S` FourCC identifiers as sign
 ### PARAM.SFO metadata analysis
 
 When a standalone `PARAM.SFO` file is already available, the game-folder analyzer reads its metadata without modifying it. It reports string, 32-bit integer and binary entries, highlights common title/build identity fields, and applies strict file/table/value bounds. Retail PKG/PFS decryption or extraction is not performed.
+
+### Plaintext PKG metadata extraction
+
+The **Extract PKG Metadata** toolbar action copies only a fixed allowlist of known plaintext entries (for example `param.sfo`, PlayGo metadata, icons and change-info files) into a new or empty output folder. It records SHA-256 hashes and skipped-entry reasons in a portable JSON report. Encrypted entries are skipped; no key derivation, decryption, PFS mounting, PFSC parsing or game-content extraction is performed. See [the extraction boundary and format notes](docs/PS4-PKG-PLAINTEXT-METADATA-EXTRACTION.md).
 
 ### BC6H and BC7 support boundary
 
