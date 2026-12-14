@@ -1512,6 +1512,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector reads bounded BMP dimensions",
         bmpHeaderResult.Format == "BMP" && bmpHeaderResult.Width == 320 && bmpHeaderResult.Height == 200);
 
+    byte[] tgaHeader = new byte[18];
+    tgaHeader[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaHeader.AsSpan(12, 2), 256);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaHeader.AsSpan(14, 2), 128);
+    tgaHeader[16] = 24;
+    string tgaHeaderPath = Path.Combine(temp, "header-only.tga");
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    RasterTextureHeader tgaHeaderResult = rasterHeaderInspector.Inspect(tgaHeaderPath);
+    Check("Raster header inspector reads bounded uncompressed true-color TGA dimensions",
+        tgaHeaderResult.Format == "TGA" && tgaHeaderResult.Width == 256 && tgaHeaderResult.Height == 128);
+
+    tgaHeader[1] = 1;
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    bool colorMappedTgaRejected = false;
+    try { rasterHeaderInspector.Inspect(tgaHeaderPath); }
+    catch (NotSupportedException) { colorMappedTgaRejected = true; }
+    Check("Raster header inspector rejects color-mapped TGA rather than guessing its storage",
+        colorMappedTgaRejected);
+
     byte[] jpegHeader = { 0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x01, 0x11, 0x00 };
     string jpegHeaderPath = Path.Combine(temp, "header-only.jpg");
     File.WriteAllBytes(jpegHeaderPath, jpegHeader);
