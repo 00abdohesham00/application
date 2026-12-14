@@ -275,6 +275,8 @@ public sealed class GlbStructuralInspector
                 if (view.ValueKind != JsonValueKind.Object || !TryNonNegativeInt64(view, "byteLength", out long length) || length == 0)
                     throw new InvalidDataException($"GLB bufferView {i} must declare a positive byteLength.");
                 long offset = view.TryGetProperty("byteOffset", out _) ? RequiredNonNegativeInt64(view, "byteOffset", i) : 0;
+                if ((offset & 3) != 0)
+                    throw new InvalidDataException($"GLB bufferView {i} byteOffset must be four-byte aligned.");
                 if (!view.TryGetProperty("buffer", out JsonElement bufferElement) ||
                     !bufferElement.TryGetInt32(out int bufferIndex) || bufferIndex != 0 || !bufferLength.HasValue)
                     throw new InvalidDataException($"GLB bufferView {i} must reference embedded buffer 0.");
@@ -321,21 +323,81 @@ public sealed class GlbStructuralInspector
             long accessorOffset = accessor.TryGetProperty("byteOffset", out _) ? RequiredNonNegativeInt64(accessor, "byteOffset", i) : 0;
             if (accessorOffset % componentBytes != 0)
                 throw new InvalidDataException($"GLB accessor {i} byteOffset is misaligned.");
-            if (!accessor.TryGetProperty("bufferView", out JsonElement viewElement))
+
+            if (accessor.TryGetProperty("bufferView", out JsonElement viewElement))
             {
-                if (!accessor.TryGetProperty("sparse", out _))
-                    throw new InvalidDataException($"GLB accessor {i} has no bufferView or sparse data.");
-                continue;
+                if (!viewElement.TryGetInt32(out int viewIndex) || !hasViews || viewIndex < 0 || viewIndex >= views.GetArrayLength())
+                    throw new InvalidDataException($"GLB accessor {i} references an invalid bufferView.");
+                JsonElement view = views[viewIndex];
+                long viewLength = view.GetProperty("byteLength").GetInt64();
+                long stride = view.TryGetProperty("byteStride", out JsonElement strideElement) ? strideElement.GetInt64() : elementBytes;
+                if (stride < elementBytes || stride % componentBytes != 0 || accessorOffset > viewLength ||
+                    checked(accessorOffset + checked((count - 1) * stride) + elementBytes) > viewLength)
+                    throw new InvalidDataException($"GLB accessor {i} exceeds its bufferView bounds or alignment.");
             }
-            if (!viewElement.TryGetInt32(out int viewIndex) || !hasViews || viewIndex < 0 || viewIndex >= views.GetArrayLength())
-                throw new InvalidDataException($"GLB accessor {i} references an invalid bufferView.");
-            JsonElement view = views[viewIndex];
-            long viewLength = view.GetProperty("byteLength").GetInt64();
-            long stride = view.TryGetProperty("byteStride", out JsonElement strideElement) ? strideElement.GetInt64() : elementBytes;
-            if (stride < elementBytes || accessorOffset > viewLength ||
-                checked(accessorOffset + checked((count - 1) * stride) + elementBytes) > viewLength)
-                throw new InvalidDataException($"GLB accessor {i} exceeds its bufferView bounds.");
+            else if (accessorOffset != 0)
+            {
+                throw new InvalidDataException($"GLB accessor {i} without a bufferView cannot declare byteOffset.");
+            }
+            else if (!accessor.TryGetProperty("sparse", out _))
+            {
+                throw new InvalidDataException($"GLB accessor {i} has no bufferView or sparse data.");
+            }
+
+            if (accessor.TryGetProperty("sparse", out JsonElement sparse))
+                ValidateSparseAccessor(sparse, i, count, componentBytes, elementBytes, views, hasViews);
         }
+    }
+
+    private static void ValidateSparseAccessor(
+        JsonElement sparse, int accessorIndex, long accessorCount, int componentBytes,
+        long elementBytes, JsonElement views, bool hasViews)
+    {
+        if (sparse.ValueKind != JsonValueKind.Object ||
+            !TryNonNegativeInt64(sparse, "count", out long sparseCount) ||
+            sparseCount == 0 || sparseCount > accessorCount ||
+            !sparse.TryGetProperty("indices", out JsonElement indices) ||
+            indices.ValueKind != JsonValueKind.Object ||
+            !indices.TryGetProperty("bufferView", out JsonElement indexViewElement) ||
+            !indexViewElement.TryGetInt32(out int indexViewIndex) ||
+            !sparse.TryGetProperty("values", out JsonElement values) ||
+            values.ValueKind != JsonValueKind.Object ||
+            !values.TryGetProperty("bufferView", out JsonElement valueViewElement) ||
+            !valueViewElement.TryGetInt32(out int valueViewIndex))
+            throw new InvalidDataException($"GLB accessor {accessorIndex} has invalid sparse metadata.");
+
+        int indexComponentBytes = indices.TryGetProperty("componentType", out JsonElement indexType) &&
+            indexType.TryGetInt32(out int indexComponentType)
+            ? indexComponentType switch
+            {
+                5121 => 1, 5123 => 2, 5125 => 4,
+                _ => throw new InvalidDataException($"GLB accessor {accessorIndex} has an invalid sparse index componentType.")
+            }
+            : throw new InvalidDataException($"GLB accessor {accessorIndex} has no valid sparse index componentType.");
+
+        if (!hasViews || indexViewIndex < 0 || indexViewIndex >= views.GetArrayLength() ||
+            valueViewIndex < 0 || valueViewIndex >= views.GetArrayLength())
+            throw new InvalidDataException($"GLB accessor {accessorIndex} sparse data references an invalid bufferView.");
+
+        JsonElement indexView = views[indexViewIndex];
+        JsonElement valueView = views[valueViewIndex];
+        if (indexView.TryGetProperty("byteStride", out _) || valueView.TryGetProperty("byteStride", out _))
+            throw new InvalidDataException($"GLB accessor {accessorIndex} sparse bufferViews must not define byteStride.");
+
+        long indexOffset = indices.TryGetProperty("byteOffset", out _)
+            ? RequiredNonNegativeInt64(indices, "byteOffset", accessorIndex) : 0;
+        long valueOffset = values.TryGetProperty("byteOffset", out _)
+            ? RequiredNonNegativeInt64(values, "byteOffset", accessorIndex) : 0;
+        if (indexOffset % indexComponentBytes != 0 || valueOffset % componentBytes != 0)
+            throw new InvalidDataException($"GLB accessor {accessorIndex} sparse data is misaligned.");
+
+        long indexBytes = checked(sparseCount * indexComponentBytes);
+        long valueBytes = checked(sparseCount * elementBytes);
+        long indexLength = indexView.GetProperty("byteLength").GetInt64();
+        long valueLength = valueView.GetProperty("byteLength").GetInt64();
+        if (indexOffset > indexLength || indexBytes > indexLength - indexOffset ||
+            valueOffset > valueLength || valueBytes > valueLength - valueOffset)
+            throw new InvalidDataException($"GLB accessor {accessorIndex} sparse data exceeds its bufferView bounds.");
     }
 
     private static long RequiredNonNegativeInt64(JsonElement element, string property, int index)
