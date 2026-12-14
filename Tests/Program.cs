@@ -5192,12 +5192,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pngClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
         pngClassification.HasVerifiedFormatSignature);
 
-    string ddsPath = Path.Combine(temp, "signature-test.dds");
+    string signatureDdsPath = Path.Combine(temp, "signature-test.dds");
     byte[] ddsHeader = new byte[128];
     "DDS "u8.CopyTo(ddsHeader);
     BinaryPrimitives.WriteUInt32LittleEndian(ddsHeader.AsSpan(4, 4), 124);
-    File.WriteAllBytes(ddsPath, ddsHeader);
-    SourceAssetClassification ddsClassification = sourceClassifier.Classify(ddsPath);
+    File.WriteAllBytes(signatureDdsPath, ddsHeader);
+    SourceAssetClassification ddsClassification = sourceClassifier.Classify(signatureDdsPath);
     Check("Source classifier verifies bounded DDS header signature and fixed header size",
         ddsClassification.Kind == SourceAssetKind.DdsTexture &&
         ddsClassification.Evidence == SourceAssetEvidence.SignatureVerified);
@@ -5233,12 +5233,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         datCandidate.Evidence == SourceAssetEvidence.ExtensionCandidate &&
         !datCandidate.HasVerifiedFormatSignature);
 
-    string truncatedDdsPath = Path.Combine(temp, "truncated.dds");
-    File.WriteAllBytes(truncatedDdsPath, "DDS "u8.ToArray());
-    SourceAssetClassification truncatedDds = sourceClassifier.Classify(truncatedDdsPath);
+    string signatureTruncatedDdsPath = Path.Combine(temp, "truncated.dds");
+    File.WriteAllBytes(signatureTruncatedDdsPath, "DDS "u8.ToArray());
+    SourceAssetClassification signatureTruncatedDds = sourceClassifier.Classify(signatureTruncatedDdsPath);
     Check("Source classifier rejects truncated DDS signature as malformed rather than verified",
-        truncatedDds.Kind == SourceAssetKind.Unknown &&
-        truncatedDds.Evidence == SourceAssetEvidence.MalformedSignature);
+        signatureTruncatedDds.Kind == SourceAssetKind.Unknown &&
+        signatureTruncatedDds.Evidence == SourceAssetEvidence.MalformedSignature);
 
     string unknownPath = Path.Combine(temp, "opaque.resource");
     File.WriteAllBytes(unknownPath, new byte[] { 0x13, 0x37, 0x00, 0x42 });
@@ -5257,11 +5257,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
 
     SourceAssetInventoryReport sourceInventory = sourceClassifier.ClassifyFiles(
-        new[] { pngPath, ddsPath, datCandidatePath, mismatchPath, unknownPath });
+        new[] { pngPath, signatureDdsPath, datCandidatePath, mismatchPath, unknownPath });
     Check("Source asset inventory aggregates classifications and byte counts deterministically",
         sourceInventory.FilesClassified == 5 &&
         sourceInventory.TotalBytes == new FileInfo(pngPath).Length +
-            new FileInfo(ddsPath).Length + new FileInfo(datCandidatePath).Length +
+            new FileInfo(signatureDdsPath).Length + new FileInfo(datCandidatePath).Length +
             new FileInfo(mismatchPath).Length + new FileInfo(unknownPath).Length &&
         sourceInventory.KindCounts[SourceAssetKind.PngTexture] == 1 &&
         sourceInventory.KindCounts[SourceAssetKind.DdsTexture] == 2 &&
