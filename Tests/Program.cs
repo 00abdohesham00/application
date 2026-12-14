@@ -5955,6 +5955,45 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         importedTriangle.Parts[0].Mesh.TextureCoordinates.Count == 3 &&
         File.ReadAllLines(triangleObjPath).Any(line => line == "f 1/1/1 2/2/2 3/3/3"));
 
+    byte[] sparseOnlyPositionData = new byte[39];
+    sparseOnlyPositionData[0] = 0;
+    sparseOnlyPositionData[1] = 1;
+    sparseOnlyPositionData[2] = 2;
+    float[] sparseOnlyPositions = [0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f];
+    for (int i = 0; i < sparseOnlyPositions.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(sparseOnlyPositionData.AsSpan(3 + i * 4, 4),
+            BitConverter.SingleToInt32Bits(sparseOnlyPositions[i]));
+    string sparseOnlyGlbPath = Path.Combine(temp, "sparse-only-position.glb");
+    File.WriteAllBytes(sparseOnlyGlbPath, CreateGlbFixture(
+        "{\\"asset\\":{\\"version\\":\\"2.0\\"},\\"buffers\\":[{\\"byteLength\\":39}],\\"bufferViews\\":[{\\"buffer\\":0,\\"byteLength\\":3},{\\"buffer\\":0,\\"byteOffset\\":3,\\"byteLength\\":36}],\\"accessors\\":[{\\"componentType\\":5126,\\"count\\":3,\\"type\\":\\"VEC3\\",\\"sparse\\":{\\"count\\":3,\\"indices\\":{\\"bufferView\\":0,\\"componentType\\":5121},\\"values\\":{\\"bufferView\\":1}}}],\\"meshes\\":[{\\"primitives\\":[{\\"attributes\\":{\\"POSITION\\":0}}]}]}",
+        sparseOnlyPositionData));
+    string sparseOnlyObjPath = Path.Combine(temp, "sparse-only-position.obj");
+    GlbGeometryImportResult sparseOnlyImport = new GlbGeometryImporter().ExportObj(
+        sparseOnlyGlbPath, sparseOnlyObjPath);
+    Check("GLB geometry importer decodes sparse-only FLOAT3 positions",
+        sparseOnlyImport.VerticesWritten == 3 && sparseOnlyImport.TrianglesWritten == 1 &&
+        File.ReadAllLines(sparseOnlyObjPath).Contains("v 1 0 0") &&
+        File.ReadAllLines(sparseOnlyObjPath).Contains("v 0 1 0"));
+
+    byte[] sparseOverlayData = new byte[64];
+    sparseOverlayData[36] = 0;
+    sparseOverlayData[37] = 2;
+    float[] sparseOverlayValues = [0f, 0f, 0f, 0f, 0f, 1f];
+    for (int i = 0; i < sparseOverlayValues.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(sparseOverlayData.AsSpan(40 + i * 4, 4),
+            BitConverter.SingleToInt32Bits(sparseOverlayValues[i]));
+    string sparseOverlayGlbPath = Path.Combine(temp, "sparse-overlay-position.glb");
+    File.WriteAllBytes(sparseOverlayGlbPath, CreateGlbFixture(
+        "{\\"asset\\":{\\"version\\":\\"2.0\\"},\\"buffers\\":[{\\"byteLength\\":64}],\\"bufferViews\\":[{\\"buffer\\":0,\\"byteLength\\":36},{\\"buffer\\":0,\\"byteOffset\\":36,\\"byteLength\\":2},{\\"buffer\\":0,\\"byteOffset\\":40,\\"byteLength\\":24}],\\"accessors\\":[{\\"bufferView\\":0,\\"componentType\\":5126,\\"count\\":3,\\"type\\":\\"VEC3\\",\\"sparse\\":{\\"count\\":2,\\"indices\\":{\\"bufferView\\":1,\\"componentType\\":5121},\\"values\\":{\\"bufferView\\":2}}}],\\"meshes\\":[{\\"primitives\\":[{\\"attributes\\":{\\"POSITION\\":0}}]}]}",
+        sparseOverlayData));
+    string sparseOverlayObjPath = Path.Combine(temp, "sparse-overlay-position.obj");
+    new GlbGeometryImporter().ExportObj(sparseOverlayGlbPath, sparseOverlayObjPath);
+    string[] sparseOverlayLines = File.ReadAllLines(sparseOverlayObjPath);
+    Check("GLB geometry importer applies sparse FLOAT3 overrides over a zero/base accessor",
+        sparseOverlayLines.Contains("v 0 0 0") &&
+        sparseOverlayLines.Contains("v 0 0 0") &&
+        sparseOverlayLines.Contains("v 0 0 1"));
+
     string trianglePsmbPath = Path.Combine(temp, "triangle-geometry.psmb");
     GlbToPsmbConversionResult glbPsmbConversion = new GlbToPsmbConversionService()
         .Convert(triangleGlbPath, trianglePsmbPath);
