@@ -2902,6 +2902,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         readOnlyMaterialInspection.Materials == 1 &&
         readOnlyMaterialInspection.MaterialDescriptions![0].Textures.Count == 2 &&
         readOnlyMaterialInspection.MaterialDescriptions[0].Textures.All(texture => texture.Exists));
+    string inspectedMaterialShaderPlanPath = Path.Combine(temp, "MaterialExport", "inspected-materials.shader-plan.json");
+    MaterialShaderTranslationPlanResult inspectedMaterialShaderPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            readOnlyMaterialInspection.MaterialDescriptions!, inspectedMaterialShaderPlanPath);
+    Check("MTL read-only inspection feeds the shader planner without an intermediate source rewrite",
+        inspectedMaterialShaderPlan.Plan.MaterialsPlanned == readOnlyMaterialInspection.Materials &&
+        inspectedMaterialShaderPlan.Plan.Materials[0].MaterialName == "Demo" &&
+        File.Exists(inspectedMaterialShaderPlanPath) &&
+        !File.Exists(Path.Combine(project, "Models", "Demo.shader-plan.json")));
     string textureOptionsMtl = Path.Combine(project, "Models", "texture-map-options.mtl");
     File.WriteAllText(textureOptionsMtl,
         "newmtl TextureOptions\nmap_Kd -s 2 2 1 -o 0.25 0.5 0 -clamp on -imfchan r ../Textures/tiny.ppm\n");
