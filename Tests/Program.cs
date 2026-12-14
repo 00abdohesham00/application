@@ -1627,7 +1627,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllBytes(tgaHeaderPath, tgaHeader.AsSpan(0, 17).ToArray());
     bool truncatedTgaRejected = false;
     try { rasterHeaderInspector.Inspect(tgaHeaderPath); }
-    catch (EndOfStreamException) { truncatedTgaRejected = true; }
+    catch (InvalidDataException) { truncatedTgaRejected = true; }
     Check("Raster header inspector rejects truncated TGA headers",
         truncatedTgaRejected);
 
