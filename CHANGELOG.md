@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Integrated bounded OBJ/MTL/texture semantic validation into prepared-package finalization before SHA-256 manifest creation. Invalid references stop finalization while preserving the semantic report and warning log; valid reports are included in the manifest. Added standalone validation UI, safe JSON report export, resource limits and an isolated regression harness.
+
 - Added bounded enumeration of validated PS4 PKG entry-table records and a fixed-allowlist extractor for plaintext metadata only. Encrypted entries and the signed/encrypted PFS image are skipped; copied files are staged, SHA-256 hashed, and reported without overwriting existing output. Added desktop action and regression fixtures.
 
 - Added a bounded, streaming SHA-256 duplicate audit for source assets, with cancellation, reparse-point protection, resource limits, and read-only reporting. Added a conservative readiness report that combines signature inventory and duplicate findings, assigns next steps to verified signatures, unverified candidates, malformed files and unknown formats, and states conversion/console-output limitations.
