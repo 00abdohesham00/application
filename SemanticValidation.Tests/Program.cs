@@ -1,0 +1,177 @@
+using System.Text.Json;
+using PortingStudio.Services;
+
+int passed = 0;
+int failed = 0;
+string root = Path.Combine(Path.GetTempPath(), "PortingStudioSemanticTests_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+
+void Check(string name, bool condition)
+{
+    if (condition) { passed++; Console.WriteLine("PASS " + name); }
+    else { failed++; Console.WriteLine("FAIL " + name); }
+}
+
+string NewPackage(string name)
+{
+    string path = Path.Combine(root, name);
+    Directory.CreateDirectory(Path.Combine(path, "Models"));
+    Directory.CreateDirectory(Path.Combine(path, "Textures"));
+    return path;
+}
+
+try
+{
+    var validator = new PreparedPackageSemanticValidator();
+
+    string valid = NewPackage("valid");
+    File.WriteAllText(Path.Combine(valid, "Models", "mesh.obj"),
+        "mtllib \"materials library.mtl\"\nusemtl \"Spaced Material\"\n");
+    File.WriteAllText(Path.Combine(valid, "Models", "materials library.mtl"),
+        "newmtl \"Spaced Material\"\nmap_Kd -clamp on \"../Textures/albedo map.ppm\"\n");
+    File.WriteAllText(Path.Combine(valid, "Textures", "albedo map.ppm"), "P3\n1 1\n255\n255 255 255\n");
+    var validResult = validator.Validate(valid);
+    Check("valid quoted OBJ/MTL/texture references pass", validResult.IsValid &&
+        validResult.ObjFilesChecked == 1 && validResult.MaterialLibrariesChecked == 1 &&
+        validResult.ReferencesChecked == 2);
+
+    string missing = NewPackage("missing");
+    File.WriteAllText(Path.Combine(missing, "Models", "mesh.obj"),
+        "mtllib absent.mtl\nusemtl MissingMaterial\n");
+    var missingResult = validator.Validate(missing);
+    Check("missing MTL and undefined material references are reported", !missingResult.IsValid &&
+        missingResult.Issues.Any(x => x.Contains("missing material library", StringComparison.OrdinalIgnoreCase)) &&
+        missingResult.Issues.Any(x => x.Contains("not defined", StringComparison.OrdinalIgnoreCase)));
+
+    string traversal = NewPackage("traversal");
+    File.WriteAllText(Path.Combine(traversal, "Models", "mesh.obj"), "mtllib ../../outside.mtl\n");
+    var traversalResult = validator.Validate(traversal);
+    Check("package path traversal is rejected", !traversalResult.IsValid &&
+        traversalResult.Issues.Any(x => x.Contains("unsafe material-library reference", StringComparison.OrdinalIgnoreCase)));
+
+    string missingTexture = NewPackage("missing-texture");
+    File.WriteAllText(Path.Combine(missingTexture, "Models", "mesh.obj"), "mtllib mesh.mtl\nusemtl Surface\n");
+    File.WriteAllText(Path.Combine(missingTexture, "Models", "mesh.mtl"), "newmtl Surface\nmap_Kd absent.png\n");
+    var textureResult = validator.Validate(missingTexture);
+    Check("missing texture references are reported", !textureResult.IsValid &&
+        textureResult.Issues.Any(x => x.Contains("missing texture", StringComparison.OrdinalIgnoreCase)));
+
+    string undefinedMaterial = NewPackage("undefined-material");
+    File.WriteAllText(Path.Combine(undefinedMaterial, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\nusemtl RequestedMaterial\n");
+    File.WriteAllText(Path.Combine(undefinedMaterial, "Models", "mesh.mtl"), "newmtl DifferentMaterial\n");
+    var undefinedMaterialResult = validator.Validate(undefinedMaterial);
+    Check("material names must be defined by the referenced MTL libraries", !undefinedMaterialResult.IsValid &&
+        undefinedMaterialResult.Issues.Any(x => x.Contains("not defined", StringComparison.OrdinalIgnoreCase)));
+
+    string unsafeTexture = NewPackage("unsafe-texture");
+    File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.obj"), "mtllib mesh.mtl\n");
+    File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.mtl"), "newmtl Surface\nmap_Kd ../../outside.png\n");
+    var unsafeTextureResult = validator.Validate(unsafeTexture);
+    Check("texture path traversal is rejected", !unsafeTextureResult.IsValid &&
+        unsafeTextureResult.Issues.Any(x => x.Contains("unsafe texture reference", StringComparison.OrdinalIgnoreCase)));
+
+    string noLibrary = NewPackage("no-library");
+    File.WriteAllText(Path.Combine(noLibrary, "Models", "mesh.obj"), "usemtl Surface\n");
+    var noLibraryResult = validator.Validate(noLibrary);
+    Check("usemtl without a material library is reported", !noLibraryResult.IsValid &&
+        noLibraryResult.Issues.Any(x => x.Contains("references no material library", StringComparison.OrdinalIgnoreCase)));
+
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        bool cancellationObserved = false;
+        try { validator.Validate(valid, cancelled.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("validation honors pre-cancelled tokens", cancellationObserved);
+    }
+
+    var exporter = new PreparedPackageSemanticValidationReportExporter();
+    string reportPath = exporter.Write(valid, validResult);
+    string reportText = File.ReadAllText(reportPath);
+    using JsonDocument reportJson = JsonDocument.Parse(reportText);
+    Check("semantic report exports schema, validity and counts without absolute paths",
+        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+        reportJson.RootElement.GetProperty("isValid").GetBoolean() &&
+        !reportText.Contains(root, StringComparison.OrdinalIgnoreCase));
+    string sourceProject = Path.Combine(root, "source-project");
+    Directory.CreateDirectory(sourceProject);
+    string manifestPath = Path.Combine(valid, "portingstudio-package-manifest.json");
+    PreparedPackageManifest manifest = new PreparedPackageManifestService()
+        .Create(valid, manifestPath, sourceProject, "Synthetic");
+    PreparedPackageVerificationResult manifestVerification =
+        new PreparedPackageManifestService().Verify(valid, manifestPath);
+    Check("semantic report is covered by the package hash manifest when written before it",
+        manifestVerification.IsValid && manifestVerification.VerifiedFileCount == manifest.FileCount);
+
+    bool packageLocalExportRejected = false;
+    try { exporter.Write(valid, validResult); }
+    catch (InvalidOperationException) { packageLocalExportRejected = true; }
+    Check("package-local report export is blocked after integrity manifest creation", packageLocalExportRejected);
+
+    string externalReports = Path.Combine(root, "external-reports");
+    Directory.CreateDirectory(externalReports);
+    string externalReportPath = Path.Combine(externalReports, "semantic.json");
+    string externalWritten = exporter.WriteToFile(externalReportPath, valid, validResult);
+    Check("external report export leaves the prepared package manifest valid",
+        File.Exists(externalWritten) && new PreparedPackageManifestService().Verify(valid, manifestPath).IsValid);
+
+    bool internalExternalExportRejected = false;
+    try { exporter.WriteToFile(Path.Combine(valid, "outside.json"), valid, validResult); }
+    catch (InvalidOperationException) { internalExternalExportRejected = true; }
+    Check("standalone report API rejects destinations inside the package", internalExternalExportRejected);
+
+    string gateValid = NewPackage("gate-valid");
+    File.WriteAllText(Path.Combine(gateValid, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\nusemtl Surface\n");
+    File.WriteAllText(Path.Combine(gateValid, "Models", "mesh.mtl"),
+        "newmtl Surface\nmap_Kd ../Textures/albedo.ppm\n");
+    File.WriteAllText(Path.Combine(gateValid, "Textures", "albedo.ppm"), "synthetic texture");
+    var gate = new PreparedPackageSemanticValidationGate();
+    PreparedPackageSemanticValidationGateResult gateValidResult = gate.ValidateAndWrite(gateValid);
+    Check("package-build semantic gate validates and writes its report before manifest creation",
+        gateValidResult.Validation.IsValid && File.Exists(gateValidResult.ReportPath));
+    string gateManifestPath = Path.Combine(gateValid, "portingstudio-package-manifest.json");
+    PreparedPackageManifest gateManifest = new PreparedPackageManifestService()
+        .Create(gateValid, gateManifestPath, sourceProject, "Synthetic");
+    PreparedPackageVerificationResult gateManifestVerification =
+        new PreparedPackageManifestService().Verify(gateValid, gateManifestPath);
+    Check("package integrity manifest includes and verifies the semantic validation report",
+        gateManifestVerification.IsValid &&
+        gateManifest.Files.Any(file => file.RelativePath == "portingstudio-semantic-validation.json") &&
+        gateManifestVerification.VerifiedFileCount == gateManifest.FileCount);
+
+    string gateInvalid = NewPackage("gate-invalid");
+    File.WriteAllText(Path.Combine(gateInvalid, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\nusemtl Surface\n");
+    File.WriteAllText(Path.Combine(gateInvalid, "Models", "mesh.mtl"),
+        "newmtl Surface\nmap_Kd absent.ppm\n");
+    PreparedPackageSemanticValidationGateResult gateInvalidResult = gate.ValidateAndWrite(gateInvalid);
+    Check("package-build semantic gate retains an issue report and marks invalid packages",
+        !gateInvalidResult.Validation.IsValid && gateInvalidResult.Validation.Issues.Count > 0 &&
+        File.Exists(gateInvalidResult.ReportPath) &&
+        !File.Exists(Path.Combine(gateInvalid, "portingstudio-package-manifest.json")));
+
+    using (var gateCancelled = new CancellationTokenSource())
+    {
+        gateCancelled.Cancel();
+        bool gateCancellationObserved = false;
+        try { gate.ValidateAndWrite(gateValid, gateCancelled.Token); }
+        catch (OperationCanceledException) { gateCancellationObserved = true; }
+        Check("package-build semantic gate honors cancellation before scanning", gateCancellationObserved);
+    }
+}
+catch (Exception ex)
+{
+    failed++;
+    Console.WriteLine("FAIL unexpected exception: " + ex);
+}
+finally
+{
+    try { Directory.Delete(root, recursive: true); }
+    catch (IOException) { }
+    catch (UnauthorizedAccessException) { }
+}
+
+Console.WriteLine($"Semantic validation tests: {passed} passed, {failed} failed.");
+return failed == 0 ? 0 : 1;
