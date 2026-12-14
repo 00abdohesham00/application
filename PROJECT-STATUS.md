@@ -26,7 +26,7 @@ The percentages below are engineering-completion estimates against the intended 
 | H | Regression coverage, verification, documentation and release readiness | **83%** |
 | **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **36%** |
 
-The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 35% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
+The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 36% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
 
 
 ## What is actually implemented
