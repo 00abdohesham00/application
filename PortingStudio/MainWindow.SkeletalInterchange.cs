@@ -83,7 +83,7 @@ public partial class MainWindow
         toolbar.Children.Add(_normalizeSkeletalInterchangeButton);
     }
 
-    private void NormalizeSkeletalInterchangeButton_Click(object sender, RoutedEventArgs e)
+    private async void NormalizeSkeletalInterchangeButton_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog openDialog = new()
         {
@@ -108,15 +108,24 @@ public partial class MainWindow
         if (saveDialog.ShowDialog(this) != true)
             return;
 
+        if (_normalizeSkeletalInterchangeButton is not null)
+            _normalizeSkeletalInterchangeButton.IsEnabled = false;
+        if (_skeletalInterchangeButton is not null)
+            _skeletalInterchangeButton.IsEnabled = false;
+        StatusText.Text = "Normalizing skeletal hierarchy…";
+
         try
         {
-            SkeletalInterchangeLoadResult loaded =
-                new SkeletalInterchangeFileService().Load(openDialog.FileName);
-            SkeletonHierarchyConversionResult converted =
-                new SkeletonHierarchyConversionService().Convert(
-                    loaded.Document.Mesh, loaded.Document.Animation);
-            new SkeletalInterchangeFileService().Save(
-                saveDialog.FileName, converted.Mesh, converted.Animation);
+            SkeletonHierarchyConversionResult converted = await Task.Run(() =>
+            {
+                SkeletalInterchangeFileService fileService = new();
+                SkeletalInterchangeLoadResult loaded = fileService.Load(openDialog.FileName);
+                SkeletonHierarchyConversionResult result =
+                    new SkeletonHierarchyConversionService().Convert(
+                        loaded.Document.Mesh, loaded.Document.Animation);
+                fileService.Save(saveDialog.FileName, result.Mesh, result.Animation);
+                return result;
+            });
 
             int reorderedJointCount = Enumerable.Range(
                 0, converted.HierarchyPlan.SourceToTargetJointMap.Count)
@@ -125,13 +134,13 @@ public partial class MainWindow
                 $"Skeletal hierarchy normalized: {converted.Mesh.Joints.Count:N0} joints";
             MessageBox.Show(
                 this,
-                $"NORMALIZATION COMPLETE\\n\\n" +
-                $"Joints: {converted.Mesh.Joints.Count:N0}\\n" +
-                $"Reordered joints: {reorderedJointCount:N0}\\n" +
-                $"Weighted vertices: {converted.Mesh.VertexWeights.Count(v => v.Count > 0):N0}\\n" +
-                $"Animation tracks remapped: {converted.Animation?.Tracks.Count ?? 0:N0}\\n\\n" +
-                string.Join("\\n\\n", converted.Warnings) +
-                "\\n\\nThe original file was not modified.",
+                $"NORMALIZATION COMPLETE\n\n" +
+                $"Joints: {converted.Mesh.Joints.Count:N0}\n" +
+                $"Reordered joints: {reorderedJointCount:N0}\n" +
+                $"Weighted vertices: {converted.Mesh.VertexWeights.Count(v => v.Count > 0):N0}\n" +
+                $"Animation tracks remapped: {converted.Animation?.Tracks.Count ?? 0:N0}\n\n" +
+                string.Join("\n\n", converted.Warnings) +
+                "\n\nThe original file was not modified.",
                 "Skeletal hierarchy normalization",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -141,14 +150,21 @@ public partial class MainWindow
             StatusText.Text = "Skeletal hierarchy normalization failed";
             MessageBox.Show(
                 this,
-                "The skeletal interchange file could not be normalized:\\n\\n" + ex.Message,
+                "The skeletal interchange file could not be normalized:\n\n" + ex.Message,
                 "Skeletal normalization error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
+        finally
+        {
+            if (_normalizeSkeletalInterchangeButton is not null)
+                _normalizeSkeletalInterchangeButton.IsEnabled = true;
+            if (_skeletalInterchangeButton is not null)
+                _skeletalInterchangeButton.IsEnabled = true;
+        }
     }
 
-    private void SkeletalInterchangeButton_Click(object sender, RoutedEventArgs e)
+    private async void SkeletalInterchangeButton_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog dialog = new()
         {
@@ -161,10 +177,16 @@ public partial class MainWindow
         if (dialog.ShowDialog(this) != true)
             return;
 
+        if (_skeletalInterchangeButton is not null)
+            _skeletalInterchangeButton.IsEnabled = false;
+        if (_normalizeSkeletalInterchangeButton is not null)
+            _normalizeSkeletalInterchangeButton.IsEnabled = false;
+        StatusText.Text = "Validating skeletal interchange…";
+
         try
         {
-            SkeletalInterchangeLoadResult result =
-                new SkeletalInterchangeFileService().Load(dialog.FileName);
+            SkeletalInterchangeLoadResult result = await Task.Run(
+                () => new SkeletalInterchangeFileService().Load(dialog.FileName));
             SkeletalMeshValidationReport mesh = result.MeshReport;
             string animationSummary = result.AnimationReport is null
                 ? "Animation: not included"
@@ -196,5 +218,13 @@ public partial class MainWindow
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
+        finally
+        {
+            if (_skeletalInterchangeButton is not null)
+                _skeletalInterchangeButton.IsEnabled = true;
+            if (_normalizeSkeletalInterchangeButton is not null)
+                _normalizeSkeletalInterchangeButton.IsEnabled = true;
+        }
     }
+}
 }
