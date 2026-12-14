@@ -1,5 +1,11 @@
 ## Unreleased
 
+- Hardened prepared-package semantic validation with aggregate package-byte, OBJ/MTL count and total-reference limits in addition to the existing traversal, text-file, line and issue limits.
+- Extended semantic regression coverage for undefined material names, texture path traversal and prepared-package manifest integrity.
+- Prevented semantic JSON report export from silently invalidating package manifests: package-local reports are only allowed before the manifest is created, and later standalone exports must be saved outside the package.
+- Cleared stale validation results when a new validation pass begins so a cancelled or failed run cannot leave an older result available for export.
+
+
 - Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.
 - Added mesh and animation validation on both save and load, a 64 MiB file limit, atomic output publication, cancellation checks and reparse-point protection.
 - Added a desktop action to load and validate skeletal interchange files and display geometry, influence and animation summaries.
