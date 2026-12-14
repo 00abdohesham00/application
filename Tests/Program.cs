@@ -584,7 +584,50 @@ try
     Check("Xenos 3D explicit mip-chain conversion rejects non-aligned storage pitch",
         invalidVolumeMipPitchRejected);
 
+    bool nullVolumeMipDescriptorRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(
+            volumeMipPayload, new Xbox360Texture3DMipLevelDescriptor[] { null! });
+    }
+    catch (ArgumentException) { nullVolumeMipDescriptorRejected = true; }
+    Check("Xenos 3D mip-chain conversion rejects null level descriptors",
+        nullVolumeMipDescriptorRejected);
 
+    bool oversizedVolumeMipOutputRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(
+            volumeMipPayload,
+            new[]
+            {
+                explicitVolumeMips[0] with
+                {
+                    WidthInBlocks = 2048,
+                    HeightInBlocks = 2048,
+                    DepthInBlocks = 1024,
+                    PitchInBlocks = 2048,
+                    BytesPerBlock = 16
+                }
+            });
+    }
+    catch (ArgumentOutOfRangeException) { oversizedVolumeMipOutputRejected = true; }
+    Check("Xenos 3D mip-chain conversion enforces the combined output allocation limit",
+        oversizedVolumeMipOutputRejected);
+
+    using (var canceledVolumeMipChain = new CancellationTokenSource())
+    {
+        canceledVolumeMipChain.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(
+                volumeMipPayload, explicitVolumeMips, canceledVolumeMipChain.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos 3D mip-chain conversion honors cancellation before processing",
+            cancellationObserved);
+    }
 
     bool truncatedVolumeRejected = false;
     try
