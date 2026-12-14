@@ -185,7 +185,7 @@ public sealed class PreparedPackageAssetBudgetService
             budget,
             skipped,
             [
-                "DDS, PPM, PNG, BMP, and JPEG dimensions are measured; TIFF, TGA, WebP, and other formats are listed as skipped.",
+                "DDS, PPM, PNG, BMP, JPEG, and supported uncompressed/RLE true-color or grayscale TGA dimensions are measured; TIFF, WebP, color-mapped TGA, and other unsupported formats are listed as skipped.",
                 "DDS arrays, cube maps, and 3D textures are listed as skipped rather than flattened into an inaccurate 2D estimate.",
                 "Texture memory is estimated as uncompressed RGBA8 mip payload, not source-format or native Xenos allocation.",
                 budget.Limitation,
