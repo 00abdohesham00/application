@@ -225,6 +225,33 @@ public sealed class Xbox360VertexStreamPackageVerifier
         }
     }
 
+
+    private static IEnumerable<string> EnumerateFilesWithoutReparsePoints(
+        string root,
+        CancellationToken cancellationToken)
+    {
+        var pending = new Stack<string>();
+        pending.Push(root);
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "Vertex-stream package directory");
+
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("Vertex-stream packages cannot contain reparse points.");
+                if ((attributes & FileAttributes.Directory) != 0)
+                    pending.Push(entry);
+                else
+                    yield return entry;
+            }
+        }
+    }
+
     private static bool AttributesMatch(
         IReadOnlyList<Xbox360VertexStreamAttribute>? attributes,
         bool hasTangents)
