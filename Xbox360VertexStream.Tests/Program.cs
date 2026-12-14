@@ -57,15 +57,15 @@ try
     Directory.CreateDirectory(sourceProject);
     string sourceObj = Path.Combine(sourceProject, "triangle.obj");
     File.WriteAllText(sourceObj,
-        "o triangle\\n" +
-        "v 0 0 0\\n" +
-        "v 1 0 0\\n" +
-        "v 0 1 0\\n" +
-        "vt 0 0\\n" +
-        "vt 1 0\\n" +
-        "vt 0 1\\n" +
-        "vn 0 0 1\\n" +
-        "f 1/1/1 2/2/1 3/3/1\\n");
+        "o triangle\n" +
+        "v 0 0 0\n" +
+        "v 1 0 0\n" +
+        "v 0 1 0\n" +
+        "vt 0 0\n" +
+        "vt 1 0\n" +
+        "vt 0 1\n" +
+        "vn 0 0 1\n" +
+        "f 1/1/1 2/2/1 3/3/1\n");
     string integratedPackage = Path.Combine(root, "integrated-prepared-package");
     PreparedAssetPackageResult prepared = await new PreparedAssetPackageBuilder().BuildAsync(
         [sourceObj], sourceProject, integratedPackage);
