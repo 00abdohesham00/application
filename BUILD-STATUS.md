@@ -676,3 +676,7 @@ The following implementation work has been added after the last recorded Windows
 - Regression fixtures cover missing terminators and embedded NUL bytes in addition to the existing malformed UTF-8 coverage.
 - This remains read-only metadata inspection; PKG/PFS decryption, archive extraction, SELF signature validation and executable conversion are not implemented.
 - Windows .NET 10 verification is being rerun on the rebased branch.
+
+## Rebased branch verification
+
+- Windows .NET 10 CI [#1444](https://github.com/00abdohesham00/application/actions/runs/49187854093) passed both Release builds with **0 warnings / 0 errors** and the regression suite with **434 passed / 0 failed**.
