@@ -1,0 +1,49 @@
+<Window x:Class="PortingStudio.SkeletalCoordinateConversionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Skeletal Coordinate Conversion"
+        Height="390" Width="470" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="#111827" Foreground="#F3F4F6">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" Text="SOURCE-TO-TARGET BASIS"
+                   FontSize="18" FontWeight="Bold" Margin="0,0,0,8"/>
+        <TextBlock Grid.Row="1" Text="Enter a positive uniform unit scale and explicitly select axis reflections. These settings are not inferred from the source file."
+                   Foreground="#AAB4C5" TextWrapping="Wrap" Margin="0,0,0,16"/>
+        <Grid Grid.Row="2" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="180"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Uniform unit scale" VerticalAlignment="Center"/>
+            <TextBox x:Name="ScaleTextBox" Grid.Column="1" Text="1"
+                     Padding="8,5" Background="#1F2937" Foreground="#F3F4F6"
+                     BorderBrush="#4B5563"/>
+        </Grid>
+        <StackPanel Grid.Row="3" Margin="0,0,0,12">
+            <CheckBox x:Name="FlipXCheckBox" Content="Reflect X axis" Margin="0,4"/>
+            <CheckBox x:Name="FlipYCheckBox" Content="Reflect Y axis" Margin="0,4"/>
+            <CheckBox x:Name="FlipZCheckBox" Content="Reflect Z axis" Margin="0,4"/>
+        </StackPanel>
+        <Border Grid.Row="4" Background="#1F2937" CornerRadius="6" Padding="10">
+            <TextBlock Text="Odd numbers of axis reflections reverse handedness and triangle winding. Skin weights and joint indices are preserved."
+                       TextWrapping="Wrap" Foreground="#D1D5DB"/>
+        </Border>
+        <TextBlock Grid.Row="5" Text="This converts neutral interchange data only; it does not identify a game's coordinate convention or create native Xbox 360 skinning resources."
+                   Foreground="#FBBF24" TextWrapping="Wrap" Margin="0,14,0,12"/>
+        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Convert" Click="Convert_Click" IsDefault="True"
+                    Padding="16,7" Margin="0,0,8,0" Background="#386B66" Foreground="White"/>
+            <Button Content="Cancel" IsCancel="True" Padding="16,7"/>
+        </StackPanel>
+    </Grid>
+</Window>
