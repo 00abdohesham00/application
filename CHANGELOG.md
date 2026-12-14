@@ -1,3 +1,7 @@
+## Unreleased
+
+- DDS DX10 inspection now reports premultiplied, opaque, and custom alpha semantics. The linear preview honors the declared opaque mode by forcing output alpha to 255; premultiplied and custom modes are explicitly disclosed rather than silently reinterpreted.
+
 ## 14 December 2026 — DXGI half-float DDS preview
 
 - Added metadata recognition for DXGI format 10 (`R16G16B16A16_FLOAT`) and top-mip linear preview decoding into RGBA8.
