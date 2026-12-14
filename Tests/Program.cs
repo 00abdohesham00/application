@@ -4737,12 +4737,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     {
         new JointAnimationTrack(0, new[]
         {
-            new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One),
-            new JointTransformKeyframe(1f, Vector3.UnitX, Quaternion.Identity, Vector3.One)
+            new JointTransformKeyframe(0f, Vector3.Zero, System.Numerics.Quaternion.Identity, Vector3.One),
+            new JointTransformKeyframe(1f, Vector3.UnitX, System.Numerics.Quaternion.Identity, Vector3.One)
         }),
         new JointAnimationTrack(2, new[]
         {
-            new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One)
+            new JointTransformKeyframe(0f, Vector3.Zero, System.Numerics.Quaternion.Identity, Vector3.One)
         })
     });
     SkeletonHierarchyConversionResult hierarchyConversion =
