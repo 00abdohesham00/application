@@ -5335,6 +5335,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         duplicateAudit.DuplicateGroups[0].SizeBytes == 5 &&
         duplicateAudit.Warnings.Count == 1 &&
         File.ReadAllBytes(duplicateA).SequenceEqual(new byte[] { 1, 3, 5, 7, 9 }));
+    string sameSizeUnique = Path.Combine(temp, "same-size-unique.bin");
+    File.WriteAllBytes(sameSizeUnique, new byte[] { 1, 3, 5, 7, 8 });
+    SourceAssetDuplicateAuditReport sameSizeAudit = new SourceAssetDuplicateAnalyzer().Analyze(
+        new[] { duplicateA, sameSizeUnique });
+    Check("Source duplicate audit does not group different same-size content",
+        sameSizeAudit.FilesHashed == 2 && sameSizeAudit.DuplicateGroups.Count == 0);
+
+    byte[] streamedPayload = new byte[1024 * 1024 + 17];
+    new Random(12345).NextBytes(streamedPayload);
+    string streamedA = Path.Combine(temp, "streamed-a.bin");
+    string streamedB = Path.Combine(temp, "streamed-b.bin");
+    File.WriteAllBytes(streamedA, streamedPayload);
+    File.WriteAllBytes(streamedB, streamedPayload);
+    SourceAssetDuplicateAuditReport streamedAudit = new SourceAssetDuplicateAnalyzer().Analyze(
+        new[] { streamedA, streamedB });
+    Check("Source duplicate audit hashes files larger than its streaming buffer",
+        streamedAudit.FilesHashed == 2 &&
+        streamedAudit.BytesHashed == streamedPayload.LongLength * 2 &&
+        streamedAudit.DuplicateGroups.Count == 1 &&
+        streamedAudit.DuplicateGroups[0].SizeBytes == streamedPayload.LongLength);
+
     using (var cancelledDuplicateAudit = new CancellationTokenSource())
     {
         cancelledDuplicateAudit.Cancel();
