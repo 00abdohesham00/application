@@ -72,15 +72,18 @@ public sealed class CoordinateSystemConversionService
             weights[i] = mesh.VertexWeights[i].ToArray();
         }
 
-        int[] indices = mesh.TriangleIndices.ToArray();
-        if (transform.ReversesHandedness)
+        int[] indices = new int[mesh.TriangleIndices.Count];
+        for (int i = 0; i < indices.Length; i += 3)
         {
-            for (int i = 0; i < indices.Length; i += 3)
-            {
-                if ((i & 3071) == 0)
-                    cancellationToken.ThrowIfCancellationRequested();
-                (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
-            }
+            if ((i & 3071) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            indices[i] = mesh.TriangleIndices[i];
+            indices[i + 1] = transform.ReversesHandedness
+                ? mesh.TriangleIndices[i + 2]
+                : mesh.TriangleIndices[i + 1];
+            indices[i + 2] = transform.ReversesHandedness
+                ? mesh.TriangleIndices[i + 1]
+                : mesh.TriangleIndices[i + 2];
         }
 
         var convertedMesh = new SkeletalMeshData(positions, joints, weights, indices);
