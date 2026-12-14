@@ -381,7 +381,7 @@ public sealed class Xbox360MaterialShaderGenerator
             bool validVertexName = name is "vs_basic.hlsl" or "vs_tangent.hlsl";
             if (string.IsNullOrWhiteSpace(name) || name is "." or ".." ||
                 name != Path.GetFileName(name) ||
-                name.IndexOfAny(['/', '\\\\', ':']) >= 0 ||
+                name.IndexOfAny(['/', '\\', ':']) >= 0 ||
                 (!validPixelName && !validVertexName) ||
                 !names.Add(name))
                 throw new InvalidDataException("Shader package contains an invalid or duplicate generated shader filename.");
@@ -412,7 +412,7 @@ public sealed class Xbox360MaterialShaderGenerator
                     !samplerRegisters.Add(sampler.Register) ||
                     string.IsNullOrWhiteSpace(sampler.Property) ||
                     string.IsNullOrWhiteSpace(sampler.RelativePath) || sampler.RelativePath.Length > 4096 ||
-                    sampler.RelativePath.Contains('\\\\') || sampler.RelativePath.Contains(':') ||
+                    sampler.RelativePath.Contains('\\') || sampler.RelativePath.Contains(':') ||
                     Path.IsPathRooted(sampler.RelativePath) ||
                     sampler.RelativePath.Split('/').Any(part => part is "." or ".."))
                     throw new InvalidDataException($"Material '{material.MaterialName}' contains an invalid sampler or unsafe texture binding path.");
