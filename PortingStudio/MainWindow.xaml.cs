@@ -335,12 +335,14 @@ public partial class MainWindow : Window
 
             string extractedSummary = result.Report.ExtractedEntries.Count == 0
                 ? "No allowlisted plaintext entries were found."
-                : string.Join(Environment.NewLine, result.Report.ExtractedEntries.Select(entry =>
-                    $"{entry.RelativePath} — {entry.SizeBytes:N0} bytes — SHA-256 {entry.Sha256}"));
+                : string.Join(Environment.NewLine, result.Report.ExtractedEntries.Take(20).Select(entry =>
+                    $"{entry.RelativePath} — {entry.SizeBytes:N0} bytes — SHA-256 {entry.Sha256}")) +
+                  (result.Report.ExtractedEntries.Count > 20 ? Environment.NewLine + "Additional extracted entries omitted from this dialog." : string.Empty);
             string skippedSummary = result.Report.SkippedEntries.Count == 0
                 ? "No entries were skipped."
-                : string.Join(Environment.NewLine, result.Report.SkippedEntries.Select(entry =>
-                    $"{entry.EntryName}: {entry.Reason}"));
+                : string.Join(Environment.NewLine, result.Report.SkippedEntries.Take(20).Select(entry =>
+                    $"{entry.EntryName}: {entry.Reason}")) +
+                  (result.Report.SkippedEntries.Count > 20 ? Environment.NewLine + "Additional skipped entries omitted from this dialog." : string.Empty);
 
             StatusText.Text =
                 $"PKG metadata extraction complete: {result.Report.ExtractedEntries.Count:N0} file(s)";
