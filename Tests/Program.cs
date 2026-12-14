@@ -5994,6 +5994,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         sparseOverlayLines.Contains("v 0 0 0") &&
         sparseOverlayLines.Contains("v 0 0 1"));
 
+    byte[] sparseIndexData = new byte[43];
+    float[] sparseIndexPositions = [0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f];
+    for (int i = 0; i < sparseIndexPositions.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(sparseIndexData.AsSpan(i * 4, 4),
+            BitConverter.SingleToInt32Bits(sparseIndexPositions[i]));
+    sparseIndexData[36] = 0;
+    sparseIndexData[37] = 1;
+    sparseIndexData[38] = 2;
+    sparseIndexData[40] = 0;
+    sparseIndexData[41] = 1;
+    sparseIndexData[42] = 2;
+    string sparseIndexGlbPath = Path.Combine(temp, "sparse-triangle-indices.glb");
+    File.WriteAllBytes(sparseIndexGlbPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":43}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":3},{\"buffer\":0,\"byteOffset\":40,\"byteLength\":3}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"componentType\":5121,\"count\":3,\"type\":\"SCALAR\",\"sparse\":{\"count\":3,\"indices\":{\"bufferView\":1,\"componentType\":5121},\"values\":{\"bufferView\":2}}}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]}",
+        sparseIndexData));
+    string sparseIndexObjPath = Path.Combine(temp, "sparse-triangle-indices.obj");
+    GlbGeometryImportResult sparseIndexImport = new GlbGeometryImporter().ExportObj(
+        sparseIndexGlbPath, sparseIndexObjPath);
+    Check("GLB geometry importer decodes sparse-only unsigned triangle indices",
+        sparseIndexImport.TrianglesWritten == 1 &&
+        File.ReadAllLines(sparseIndexObjPath).Contains("f 1 2 3"));
+
     string trianglePsmbPath = Path.Combine(temp, "triangle-geometry.psmb");
     GlbToPsmbConversionResult glbPsmbConversion = new GlbToPsmbConversionService()
         .Convert(triangleGlbPath, trianglePsmbPath);
