@@ -4298,6 +4298,34 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 planning estimator enforces a bounded texture inventory",
         excessiveBudgetTexturesRejected);
 
+    bool nullBudgetTextureRejected = false;
+    try
+    {
+        new Xbox360AssetBudgetEstimator().Estimate(
+            CompatibilityProfile.BuiltIns[0], 0, 0,
+            new Xbox360TextureBudgetInput[] { null! });
+    }
+    catch (InvalidDataException ex)
+    {
+        nullBudgetTextureRejected = ex.Message.Contains("null", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("Xbox 360 planning estimator rejects null texture inventory entries",
+        nullBudgetTextureRejected);
+
+    bool oversizedBudgetTextureNameRejected = false;
+    try
+    {
+        new Xbox360AssetBudgetEstimator().Estimate(
+            CompatibilityProfile.BuiltIns[0], 0, 0,
+            new[] { new Xbox360TextureBudgetInput(new string('N', 4_097), 1, 1) });
+    }
+    catch (InvalidDataException ex)
+    {
+        oversizedBudgetTextureNameRejected = ex.Message.Contains("4,096", StringComparison.Ordinal);
+    }
+    Check("Xbox 360 planning estimator bounds texture inventory names",
+        oversizedBudgetTextureNameRejected);
+
     bool impossibleBudgetMipChainRejected = false;
     try
     {
