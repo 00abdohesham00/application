@@ -353,15 +353,95 @@ public sealed class Xbox360MaterialShaderGenerator
     }
 
     /// <summary>Writes shaders and material bindings into a new directory, all or nothing.</summary>
-    public static void WritePackage(Xbox360ShaderPackage package, string outputDirectory, CancellationToken cancellationToken = default)
+    public static void WritePackage(
+        Xbox360ShaderPackage package,
+        string outputDirectory,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(package);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         cancellationToken.ThrowIfCancellationRequested();
+        if (package.Shaders is null || package.Materials is null || package.Limitations is null)
+            throw new InvalidDataException("Shader package collections cannot be null.");
+        if (package.Shaders.Count is < 1 or > 256 ||
+            package.Materials.Count > MaximumMaterials ||
+            package.Limitations.Count > 128)
+            throw new InvalidDataException("Shader package collection counts exceed the supported limits.");
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long totalShaderBytes = 0;
+        var utf8 = new UTF8Encoding(false, true);
+        foreach (var (name, source) in package.Shaders)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            bool validPixelName = name is { Length: 12 } &&
+                name.StartsWith("ps_", StringComparison.Ordinal) &&
+                name.EndsWith(".hlsl", StringComparison.Ordinal) &&
+                Uri.IsHexDigit(name[3]) && Uri.IsHexDigit(name[4]);
+            bool validVertexName = name is "vs_basic.hlsl" or "vs_tangent.hlsl";
+            if (string.IsNullOrWhiteSpace(name) || name is "." or ".." ||
+                name != Path.GetFileName(name) ||
+                name.IndexOfAny(['/', '\\\\', ':']) >= 0 ||
+                (!validPixelName && !validVertexName) ||
+                !names.Add(name))
+                throw new InvalidDataException("Shader package contains an invalid or duplicate generated shader filename.");
+            if (source is null || source.Length > 2 * 1024 * 1024)
+                throw new InvalidDataException($"Shader source '{name}' is null or exceeds the 2 MiB character limit.");
+            totalShaderBytes = checked(totalShaderBytes + utf8.GetByteCount(source));
+            if (totalShaderBytes > 32L * 1024 * 1024)
+                throw new InvalidDataException("Shader sources exceed the 32 MiB aggregate package limit.");
+        }
+
+        foreach (Xbox360MaterialBinding material in package.Materials)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (material is null || string.IsNullOrWhiteSpace(material.MaterialName) ||
+                material.MaterialName.Length > 1024 ||
+                material.Samplers is null || material.Samplers.Count > 16 ||
+                material.PixelConstants is null || material.PixelConstants.Count > 64 ||
+                material.ReviewItems is null || material.ReviewItems.Count > 1024)
+                throw new InvalidDataException("Shader package contains an invalid or oversized material binding.");
+            foreach (Xbox360SamplerBinding sampler in material.Samplers)
+            {
+                if (sampler is null || string.IsNullOrWhiteSpace(sampler.Property) ||
+                    string.IsNullOrWhiteSpace(sampler.RelativePath) || sampler.RelativePath.Length > 4096 ||
+                    sampler.RelativePath.Contains('\\\\') || Path.IsPathRooted(sampler.RelativePath) ||
+                    sampler.RelativePath.Split('/').Any(part => part is "." or ".."))
+                    throw new InvalidDataException($"Material '{material.MaterialName}' contains an unsafe texture binding path.");
+            }
+            foreach (Xbox360ShaderConstant constant in material.PixelConstants)
+            {
+                if (constant is null || string.IsNullOrWhiteSpace(constant.Name) ||
+                    constant.Value is null || constant.Value.Length != 4 ||
+                    constant.Value.Any(value => !float.IsFinite(value)))
+                    throw new InvalidDataException($"Material '{material.MaterialName}' contains an invalid shader constant.");
+            }
+            if (material.ReviewItems.Any(item => item is null || item.Length > 4096))
+                throw new InvalidDataException($"Material '{material.MaterialName}' contains an invalid review item.");
+        }
+        if (package.Limitations.Any(item => item is null || item.Length > 4096))
+            throw new InvalidDataException("Shader package contains an invalid limitation entry.");
+
+        byte[] manifestBytes = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            Schema = "PortingStudio.Xbox360MaterialBindings.v1",
+            package.Materials,
+            package.Limitations
+        }, new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter() },
+            MaxDepth = 32
+        });
+        if (manifestBytes.Length > 64 * 1024 * 1024)
+            throw new InvalidDataException("Shader bindings manifest exceeds the 64 MiB package limit.");
+
         string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
-        string parent = Path.GetDirectoryName(target) ?? throw new InvalidDataException("Output has no parent directory.");
+        string parent = Path.GetDirectoryName(target)
+            ?? throw new InvalidDataException("Output has no parent directory.");
+        FileSystemPathSafety.RejectReparsePoints(parent, "Shader package output parent");
         Directory.CreateDirectory(parent);
-        FileSystemPathSafety.RejectReparsePoints(parent, "Shader package output");
+        FileSystemPathSafety.RejectReparsePoints(parent, "Shader package output parent");
         if (Directory.Exists(target) || File.Exists(target))
             throw new IOException("Shader package output already exists; choose a new directory.");
 
@@ -369,25 +449,36 @@ public sealed class Xbox360MaterialShaderGenerator
         try
         {
             Directory.CreateDirectory(temporary);
+            FileSystemPathSafety.RejectReparsePoints(temporary, "Shader package staging directory");
             foreach (var (name, source) in package.Shaders)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (name != Path.GetFileName(name)) throw new InvalidDataException("Shader names must be plain file names.");
-                File.WriteAllText(Path.Combine(temporary, name), source, new UTF8Encoding(false));
+                string shaderPath = Path.Combine(temporary, name);
+                using var shaderStream = new FileStream(
+                    shaderPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                byte[] shaderBytes = utf8.GetBytes(source);
+                shaderStream.Write(shaderBytes);
+                shaderStream.Flush(flushToDisk: true);
             }
-            var json = new JsonSerializerOptions { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
-            File.WriteAllText(Path.Combine(temporary, "material-bindings.json"), JsonSerializer.Serialize(new
-            {
-                Schema = "PortingStudio.Xbox360MaterialBindings.v1",
-                package.Materials,
-                package.Limitations
-            }, json));
+
             cancellationToken.ThrowIfCancellationRequested();
+            string manifestPath = Path.Combine(temporary, "material-bindings.json");
+            using (var manifestStream = new FileStream(
+                       manifestPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                manifestStream.Write(manifestBytes);
+                manifestStream.Flush(flushToDisk: true);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            FileSystemPathSafety.RejectReparsePoints(parent, "Shader package output parent");
+            if (Directory.Exists(target) || File.Exists(target))
+                throw new IOException("Shader package output appeared during generation; refusing to overwrite it.");
             Directory.Move(temporary, target);
         }
         finally
         {
-            if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
+            if (Directory.Exists(temporary))
+                Directory.Delete(temporary, recursive: true);
         }
-    }
-}
+    }}
