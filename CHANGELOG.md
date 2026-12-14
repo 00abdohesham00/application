@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Integrated semantic validation into prepared-package finalization before SHA-256 manifest creation. Invalid OBJ/MTL/texture references now stop finalization while preserving the semantic report and warning log; successful reports are included in and verified by the package manifest.
+- Added regression coverage for valid and invalid finalization, report inclusion in the manifest, and cancellation.
 - Hardened prepared-package semantic validation with aggregate package-byte, OBJ/MTL count and total-reference limits in addition to the existing traversal, text-file, line and issue limits.
 - Extended semantic regression coverage for undefined material names, texture path traversal and prepared-package manifest integrity.
 - Prevented semantic JSON report export from silently invalidating package manifests: package-local reports are only allowed before the manifest is created, and later standalone exports must be saved outside the package.
