@@ -1,0 +1,45 @@
+# PS4 PKG plaintext metadata extraction
+
+## Purpose
+
+`Ps4PkgUnencryptedMetadataExtractor` reads the validated PKG entry table and copies only a conservative allowlist of known plaintext metadata files into a separate output directory. It does not decrypt PKG entries, open the signed/encrypted PFS image, or extract game assets.
+
+The entry-table reader reuses `Ps4PkgHeaderInspector` validation and rejects invalid entry-table ranges, out-of-package payloads and entries overlapping the fixed header or entry table before copying any payload.
+
+## Allowlisted entries
+
+The initial allowlist is limited to public plaintext metadata/file IDs:
+
+- `0x1000` — `param.sfo`
+- `0x1001`–`0x1005` — PlayGo chunk/manifest and pronunciation metadata
+- `0x1008`–`0x100A` — app PlayGo metadata
+- `0x1200`, `0x1220`, `0x1240` — icon, background image and sound metadata
+- `0x1260` — change-info XML
+- `0x1280`, `0x12A0` — DDS icon/background metadata
+- `0x1400` — trophy metadata
+
+This is a fixed ID-to-path map. The extractor does not trust filenames supplied by an unparsed entry-name table.
+
+## Safety and output
+
+- The PKG entry table is capped at 100,000 records for extraction planning.
+- Invalid payload ranges stop extraction before the output folder is created.
+- Encrypted entries are recorded as skipped; no key derivation or decryption is attempted.
+- Each copied entry is limited to 256 MiB and the aggregate copied payload is limited to 1 GiB.
+- Reparse points are rejected along source and destination paths.
+- Output must be a new or empty directory. Existing files are never overwritten.
+- Files are staged, copied with cancellation checks, SHA-256 hashed and then committed.
+- A portable JSON report records the source filename, content ID, extracted paths/sizes/hashes, skipped entries and limitations. It does not record an absolute source path.
+
+## Desktop workflow
+
+1. Select **Extract PKG Metadata** in the application header.
+2. Choose an authorized PS4 `.pkg` file.
+3. Choose a new or empty output folder.
+4. Review the copied plaintext entries, skipped-entry reasons and SHA-256 report.
+
+## Explicit limitations
+
+The signed/encrypted PFS image is not decrypted, mounted, parsed or extracted. The nested PFSC payload and game-content archive formats are not opened. This feature does not bypass DRM, derive entitlement keys, decode proprietary models/textures/materials/animations, or produce Xbox 360 resources.
+
+The documented PKG structure distinguishes ordinary plaintext metadata entries from the signed/encrypted PFS image. The plaintext allowlist follows public PKG entry tables and published entry-ID notes; individual packages can vary, so every source range is validated before copying.

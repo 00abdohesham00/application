@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added bounded enumeration of validated PS4 PKG entry-table records and a fixed-allowlist extractor for plaintext metadata only. Encrypted entries and the signed/encrypted PFS image are skipped; copied files are staged, SHA-256 hashed, and reported without overwriting existing output. Added desktop action and regression fixtures.
+
 - Added a bounded, streaming SHA-256 duplicate audit for source assets, with cancellation, reparse-point protection, resource limits, and read-only reporting. Added a conservative readiness report that combines signature inventory and duplicate findings, assigns next steps to verified signatures, unverified candidates, malformed files and unknown formats, and states conversion/console-output limitations.
 
 - Added bounded PNG chunk/CRC inspection with IHDR, palette, IDAT sequence, IEND, color-type/bit-depth, dimension and unknown-chunk validation. Added synthetic PNG regression fixtures for CRC corruption and malformed chunk ordering. This validates container integrity only; it does not decompress image data or decode pixels.

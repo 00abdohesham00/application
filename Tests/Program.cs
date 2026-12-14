@@ -5034,6 +5034,81 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         expandedKnownEntriesReport.EntryPreview.Count == 3 &&
         expandedKnownEntriesReport.EntryPreview[2].KnownName == "app/playgo-chunk.dat");
 
+    byte[] paramPayload = Enumerable.Range(0, 0x80).Select(value => (byte)(value * 3)).ToArray();
+    byte[] playGoPayload = Enumerable.Range(0, 0x20).Select(value => (byte)(255 - value)).ToArray();
+    paramPayload.CopyTo(expandedKnownEntriesPkg, 0x1200);
+    Enumerable.Range(0, 0x40).Select(value => (byte)(0xA0 + value))
+        .ToArray().CopyTo(expandedKnownEntriesPkg, 0x1300);
+    playGoPayload.CopyTo(expandedKnownEntriesPkg, 0x1400);
+    File.WriteAllBytes(expandedKnownEntriesPath, expandedKnownEntriesPkg);
+    IReadOnlyList<Ps4PkgEntryReport> enumeratedPkgEntries =
+        new Ps4PkgHeaderInspector().ReadEntries(expandedKnownEntriesPath);
+    Check("PS4 PKG entry enumeration returns every validated table record",
+        enumeratedPkgEntries.Count == 3 &&
+        enumeratedPkgEntries[2].KnownName == "app/playgo-chunk.dat");
+
+    string pkgMetadataOutput = Path.Combine(temp, "pkg-metadata-output");
+    Ps4PkgMetadataExtractionResult metadataExtraction =
+        new Ps4PkgUnencryptedMetadataExtractor().Extract(
+            expandedKnownEntriesPath, pkgMetadataOutput);
+    Check("PS4 PKG metadata extraction copies only allowlisted plaintext entries",
+        metadataExtraction.Report.ExtractedEntries.Count == 2 &&
+        metadataExtraction.Report.SkippedEntries.Count == 1 &&
+        metadataExtraction.Report.SkippedEntries[0].Reason.Contains("encrypted", StringComparison.OrdinalIgnoreCase) &&
+        File.ReadAllBytes(Path.Combine(pkgMetadataOutput, "param.sfo")).SequenceEqual(paramPayload) &&
+        File.ReadAllBytes(Path.Combine(pkgMetadataOutput, "app", "playgo-chunk.dat")).SequenceEqual(playGoPayload) &&
+        !File.Exists(Path.Combine(pkgMetadataOutput, "license.info")));
+    Check("PS4 PKG metadata extraction records SHA-256 and a portable extraction report",
+        metadataExtraction.Report.ExtractedEntries.Single(entry => entry.RelativePath == "param.sfo").Sha256 ==
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(paramPayload)) &&
+        File.Exists(metadataExtraction.ReportPath) &&
+        !File.ReadAllText(metadataExtraction.ReportPath).Contains(temp, StringComparison.OrdinalIgnoreCase) &&
+        metadataExtraction.Report.EntriesExamined == 3);
+
+    using (var cancelledPkgMetadata = new CancellationTokenSource())
+    {
+        cancelledPkgMetadata.Cancel();
+        string cancelledOutput = Path.Combine(temp, "cancelled-pkg-metadata");
+        bool cancellationObserved = false;
+        try
+        {
+            new Ps4PkgUnencryptedMetadataExtractor().Extract(
+                expandedKnownEntriesPath, cancelledOutput, cancelledPkgMetadata.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("PS4 PKG metadata extraction honors pre-cancelled tokens without creating output",
+            cancellationObserved && !Directory.Exists(cancelledOutput));
+    }
+
+    byte[] invalidExtractionPkg = (byte[])expandedKnownEntriesPkg.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(invalidExtractionPkg.AsSpan(0x1010), 0x2FF0);
+    string invalidExtractionPath = Path.Combine(temp, "invalid-extraction.pkg");
+    File.WriteAllBytes(invalidExtractionPath, invalidExtractionPkg);
+    string invalidExtractionOutput = Path.Combine(temp, "invalid-extraction-output");
+    bool invalidExtractionRejected = false;
+    try
+    {
+        new Ps4PkgUnencryptedMetadataExtractor().Extract(
+            invalidExtractionPath, invalidExtractionOutput);
+    }
+    catch (InvalidDataException) { invalidExtractionRejected = true; }
+    Check("PS4 PKG metadata extraction rejects invalid payload ranges before creating output",
+        invalidExtractionRejected && !Directory.Exists(invalidExtractionOutput));
+
+    string nonEmptyPkgOutput = Path.Combine(temp, "non-empty-pkg-output");
+    Directory.CreateDirectory(nonEmptyPkgOutput);
+    string preservedOutputFile = Path.Combine(nonEmptyPkgOutput, "keep.txt");
+    File.WriteAllText(preservedOutputFile, "preserve");
+    bool nonEmptyPkgOutputRejected = false;
+    try
+    {
+        new Ps4PkgUnencryptedMetadataExtractor().Extract(
+            expandedKnownEntriesPath, nonEmptyPkgOutput);
+    }
+    catch (IOException) { nonEmptyPkgOutputRejected = true; }
+    Check("PS4 PKG metadata extraction refuses to overwrite a non-empty output folder",
+        nonEmptyPkgOutputRejected && File.ReadAllText(preservedOutputFile) == "preserve");
+
     byte[] mismatchedEntryCountPkg = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt16BigEndian(mismatchedEntryCountPkg.AsSpan(0x16), 7);
     string mismatchedEntryCountPath = Path.Combine(temp, "mismatched-entry-count.pkg");

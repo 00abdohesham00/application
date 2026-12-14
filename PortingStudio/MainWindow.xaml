@@ -18,7 +18,7 @@
         </Grid.RowDefinitions>
 
         <!-- HEADER -->
-        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+        <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
             <StackPanel>
                 <TextBlock Text="PORTING STUDIO"
                            FontSize="12" FontWeight="Bold"
@@ -41,6 +41,14 @@
                            Foreground="#8BE0B0"
                            FontSize="10" FontWeight="Bold"/>
             </Border>
+            <Button DockPanel.Dock="Right"
+                    Content="Extract PKG Metadata"
+                    Click="ExtractPkgMetadata_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#526B82"
+                    ToolTip="Copy only allowlisted plaintext PKG metadata entries; encrypted entries and the PFS image are never decrypted or extracted"/>
         </DockPanel>
 
         <!-- TOOLBAR -->
