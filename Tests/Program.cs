@@ -5477,6 +5477,147 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         hierarchyAnimation.Tracks.Select(track => track.JointIndex)
             .SequenceEqual(new[] { 0, 2 }));
 
+    // Source asset classification is signature-led; extensions are candidate hints only.
+    var sourceClassifier = new SourceAssetClassifier();
+    string pngPath = Path.Combine(temp, "signature-test.png");
+    File.WriteAllBytes(pngPath, new byte[]
+    {
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0
+    });
+    SourceAssetClassification pngClassification = sourceClassifier.Classify(pngPath);
+    Check("Source classifier verifies PNG content signatures",
+        pngClassification.Kind == SourceAssetKind.PngTexture &&
+        pngClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
+        pngClassification.HasVerifiedFormatSignature);
+
+    string signatureDdsPath = Path.Combine(temp, "signature-test.dds");
+    byte[] ddsHeader = new byte[128];
+    "DDS "u8.CopyTo(ddsHeader);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsHeader.AsSpan(4, 4), 124);
+    File.WriteAllBytes(signatureDdsPath, ddsHeader);
+    SourceAssetClassification ddsClassification = sourceClassifier.Classify(signatureDdsPath);
+    Check("Source classifier verifies bounded DDS header signature and fixed header size",
+        ddsClassification.Kind == SourceAssetKind.DdsTexture &&
+        ddsClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string pkgPath = Path.Combine(temp, "signature-test.pkg");
+    File.WriteAllBytes(pkgPath, new byte[] { 0x7f, (byte)'C', (byte)'N', (byte)'T', 1, 2, 3, 4 });
+    SourceAssetClassification pkgClassification = sourceClassifier.Classify(pkgPath);
+    Check("Source classifier recognizes PS4 PKG header magic without claiming extraction",
+        pkgClassification.Kind == SourceAssetKind.Ps4Package &&
+        pkgClassification.HasVerifiedFormatSignature &&
+        pkgClassification.Assessment.Contains("signature", StringComparison.OrdinalIgnoreCase));
+
+    string sfoPath = Path.Combine(temp, "signature-test.sfo");
+    File.WriteAllBytes(sfoPath, new byte[] { 0, (byte)'P', (byte)'S', (byte)'F', 1, 0, 0, 0 });
+    SourceAssetClassification sfoClassification = sourceClassifier.Classify(sfoPath);
+    Check("Source classifier recognizes PARAM.SFO magic",
+        sfoClassification.Kind == SourceAssetKind.Ps4ParamSfo &&
+        sfoClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string mismatchPath = Path.Combine(temp, "dds-disguised-as-png.png");
+    File.WriteAllBytes(mismatchPath, ddsHeader);
+    SourceAssetClassification mismatchClassification = sourceClassifier.Classify(mismatchPath);
+    Check("Source classifier trusts a verified signature over a conflicting extension",
+        mismatchClassification.Kind == SourceAssetKind.DdsTexture &&
+        mismatchClassification.Evidence == SourceAssetEvidence.SignatureExtensionMismatch &&
+        mismatchClassification.Assessment.Contains("not one of its expected extensions", StringComparison.Ordinal));
+
+    string datCandidatePath = Path.Combine(temp, "unknown-layout.dat");
+    File.WriteAllBytes(datCandidatePath, new byte[] { 0x11, 0x22, 0x33, 0x44, 0x55 });
+    SourceAssetClassification datCandidate = sourceClassifier.Classify(datCandidatePath);
+    Check("Source classifier labels DAT by extension only and leaves its layout unverified",
+        datCandidate.Kind == SourceAssetKind.TtGamesDatCandidate &&
+        datCandidate.Evidence == SourceAssetEvidence.ExtensionCandidate &&
+        !datCandidate.HasVerifiedFormatSignature);
+
+    string signatureTruncatedDdsPath = Path.Combine(temp, "truncated.dds");
+    File.WriteAllBytes(signatureTruncatedDdsPath, "DDS "u8.ToArray());
+    SourceAssetClassification signatureTruncatedDds = sourceClassifier.Classify(signatureTruncatedDdsPath);
+    Check("Source classifier rejects truncated DDS signature as malformed rather than verified",
+        signatureTruncatedDds.Kind == SourceAssetKind.Unknown &&
+        signatureTruncatedDds.Evidence == SourceAssetEvidence.MalformedSignature);
+
+    string unknownPath = Path.Combine(temp, "opaque.resource");
+    File.WriteAllBytes(unknownPath, new byte[] { 0x13, 0x37, 0x00, 0x42 });
+    SourceAssetClassification unknownClassification = sourceClassifier.Classify(unknownPath);
+    Check("Source classifier keeps unknown binary formats explicitly unknown",
+        unknownClassification.Kind == SourceAssetKind.Unknown &&
+        unknownClassification.Evidence == SourceAssetEvidence.Unknown);
+
+    using (var preCancelledSourceClassification = new CancellationTokenSource())
+    {
+        preCancelledSourceClassification.Cancel();
+        bool observed = false;
+        try { sourceClassifier.Classify(Path.Combine(temp, "not-opened.pkg"), preCancelledSourceClassification.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Source asset classification observes cancellation before filesystem access", observed);
+    }
+
+    SourceAssetInventoryReport sourceInventory = sourceClassifier.ClassifyFiles(
+        new[] { pngPath, signatureDdsPath, datCandidatePath, mismatchPath, unknownPath });
+    Check("Source asset inventory aggregates classifications and byte counts deterministically",
+        sourceInventory.FilesClassified == 5 &&
+        sourceInventory.TotalBytes == new FileInfo(pngPath).Length +
+            new FileInfo(signatureDdsPath).Length + new FileInfo(datCandidatePath).Length +
+            new FileInfo(mismatchPath).Length + new FileInfo(unknownPath).Length &&
+        sourceInventory.KindCounts[SourceAssetKind.PngTexture] == 1 &&
+        sourceInventory.KindCounts[SourceAssetKind.DdsTexture] == 2 &&
+        sourceInventory.KindCounts[SourceAssetKind.TtGamesDatCandidate] == 1 &&
+        sourceInventory.KindCounts[SourceAssetKind.Unknown] == 1 &&
+        sourceInventory.Files.Select(item => item.FileName)
+            .SequenceEqual(sourceInventory.Files.Select(item => item.FileName)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)));
+
+    string sourceInventoryFixture = Path.Combine(temp, "source-inventory-game");
+    Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Textures"));
+    Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Archives"));
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "verified.png"),
+        new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a });
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "wrong-extension.png"), ddsHeader);
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Archives", "sample.dat"),
+        new byte[] { 0x10, 0x20, 0x30, 0x40 });
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "opaque.resource"),
+        new byte[] { 0x13, 0x37, 0x42, 0x00 });
+    TtGamesGameAnalysisReport sourceInventoryAnalysis =
+        await new TtGamesGameAnalyzer().AnalyzeAsync(sourceInventoryFixture);
+    Check("TT Games game analysis includes signature inventory for discovered files",
+        sourceInventoryAnalysis.SourceAssetInventory is { FilesClassified: 4 } integratedInventory &&
+        integratedInventory.KindCounts[SourceAssetKind.PngTexture] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.DdsTexture] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.TtGamesDatCandidate] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.Unknown] == 1 &&
+        integratedInventory.Files.Any(item =>
+            item.FileName == "wrong-extension.png" &&
+            item.Evidence == SourceAssetEvidence.SignatureExtensionMismatch) &&
+        sourceInventoryAnalysis.DatArchives.Count == 1 &&
+        sourceInventoryAnalysis.DatArchives[0].StructuralAssessment.Contains(
+            "rejected this candidate safely", StringComparison.OrdinalIgnoreCase) &&
+        TtGamesGameAnalyzer.BuildSummary(sourceInventoryAnalysis)
+            .Contains("Source signature inventory", StringComparison.Ordinal));
+
+    string psmbPath = Path.Combine(temp, "intermediate-mesh.psmb");
+    byte[] psmbHeader = new byte[12];
+    "PSMB"u8.CopyTo(psmbHeader);
+    BinaryPrimitives.WriteUInt16LittleEndian(psmbHeader.AsSpan(4, 2), 2);
+    File.WriteAllBytes(psmbPath, psmbHeader);
+    SourceAssetClassification psmbClassification = sourceClassifier.Classify(psmbPath);
+    Check("Source classifier recognizes PSMB as a Porting Studio intermediate, not a native console mesh",
+        psmbClassification.Kind == SourceAssetKind.PsmbIntermediateMesh &&
+        psmbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string glbPath = Path.Combine(temp, "binary-model.glb");
+    byte[] glbHeader = new byte[12];
+    "glTF"u8.CopyTo(glbHeader);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbHeader.AsSpan(4, 4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbHeader.AsSpan(8, 4), (uint)glbHeader.Length);
+    File.WriteAllBytes(glbPath, glbHeader);
+    SourceAssetClassification glbClassification = sourceClassifier.Classify(glbPath);
+    Check("Source classifier recognizes a GLB 2.0 prefix with a matching declared file length",
+        glbClassification.Kind == SourceAssetKind.GltfBinary &&
+        glbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
