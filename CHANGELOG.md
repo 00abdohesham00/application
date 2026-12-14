@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Added a verified PSMB-to-vertex-stream intermediate package writer and main-window export/cancel workflow. It emits per-submesh FLOAT3 positions, normalized SHORT4N normals/tangents when present, FLOAT16_2 UVs and UInt16 indices with SHA-256 manifests, staged publication and read-back validation. The format is explicitly an application-defined intermediate, not a native Xenos fetch declaration or XG/XPR resource.
+- Added a verified PSMB-to-vertex-stream intermediate package writer and main-window export/cancel workflow. It emits per-submesh FLOAT3 positions, normalized SHORT4N normals/tangents when present, FLOAT16_2 UVs and UInt16 indices with SHA-256 manifests, staged publication and read-back validation. The format is explicitly an application-defined intermediate, not a native Xenos fetch declaration or XG/XPR resource. Regression coverage now cancels during staged vertex serialization and verifies the temporary package is removed without publishing partial output.
 
 - Added a dedicated Windows regression harness for source-audit and plaintext PKG cancellation. It verifies cancellation between streamed files, pre-cancelled readiness/extraction, interruption after staged PKG payload writes begin, absence of partially published metadata, and temporary staging cleanup.
 
