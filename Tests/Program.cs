@@ -4283,6 +4283,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 budget warns when mesh vertices exceed 16-bit index addressing",
         oversizedIndexBudget.Warnings.Any(w => w.Contains("16-bit index", StringComparison.OrdinalIgnoreCase)));
 
+    Xbox360AssetBudgetReport aggregateOnlyIndexBudget = new Xbox360AssetBudgetEstimator().Estimate(
+        CompatibilityProfile.BuiltIns[0], 100_000, 20_000,
+        Array.Empty<Xbox360TextureBudgetInput>(), largestModelTriangleCount: 10_000,
+        largestModelVertexCount: 50_000);
+    Check("Xbox 360 budget does not mistake aggregate package vertices for one oversized mesh",
+        !aggregateOnlyIndexBudget.Warnings.Any(w => w.Contains("16-bit index", StringComparison.OrdinalIgnoreCase)));
+
+    Xbox360AssetBudgetReport oversizedSingleMeshBudget = new Xbox360AssetBudgetEstimator().Estimate(
+        CompatibilityProfile.BuiltIns[0], 100_000, 20_000,
+        Array.Empty<Xbox360TextureBudgetInput>(), largestModelTriangleCount: 10_000,
+        largestModelVertexCount: 70_000);
+    Check("Xbox 360 budget warns when an individual mesh exceeds 16-bit index addressing",
+        oversizedSingleMeshBudget.Warnings.Any(w => w.Contains("16-bit index", StringComparison.OrdinalIgnoreCase)));
+
     Xbox360AssetBudgetReport inconsistentGeometryBudget = new Xbox360AssetBudgetEstimator().Estimate(
         CompatibilityProfile.BuiltIns[0], 2, 1,
         Array.Empty<Xbox360TextureBudgetInput>());
