@@ -1,3 +1,9 @@
+## 14 December 2026 — DXGI half-float DDS preview
+
+- Added metadata recognition for DXGI format 10 (`R16G16B16A16_FLOAT`) and top-mip linear preview decoding into RGBA8.
+- Preview conversion clamps finite half-float channels to [0, 1] and maps NaN/infinity to zero; the inspector explicitly warns that HDR range is not preserved.
+- Added a synthetic fixture covering fractional values, over-range and negative values, NaN and alpha conversion. Windows CI verification is pending.
+
 ## 14 December 2026 — Cancellable skeletal coordinate conversion
 
 - Added a neutral skeletal coordinate conversion service for explicit uniform scale and axis reflections. It converts vertex positions, inverse-bind matrices, local animation translations/rotations and triangle winding while preserving skin weights and joint indices.
