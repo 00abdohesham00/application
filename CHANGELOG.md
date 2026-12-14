@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added bounded GLB 2.0 structural inspection for container length, chunk order/alignment/bounds, strict JSON parsing, embedded buffer/BIN consistency and basic scene resource counts. Added regression coverage for valid containers, malformed lengths/JSON, unsupported asset versions, invalid buffer declarations, duplicate JSON chunks, unknown chunks and cancellation. This is structural validation only; it does not decode GLB resources or produce Xbox 360-ready assets.
+
 - Added bounded source-asset signature classification and batch inventory to the TT Games game-analysis workflow. Known PKG/SFO, DDS, PNG, JPEG, WAVE, Ogg, ZIP, GLB and PSMB signatures are distinguished from extension-only candidates; mismatched extensions and malformed/truncated headers are reported explicitly. DAT/HDR and TT Games-specific resources remain unverified candidates. Added regression coverage for signature verification, mismatches, malformed headers, unknown resources, cancellation, inventory totals and analysis-workflow integration.
 
 - DDS DX10 inspection now reports premultiplied, opaque, and custom alpha semantics. The linear preview honors the declared opaque mode by forcing output alpha to 255; premultiplied and custom modes are explicitly disclosed rather than silently reinterpreted.
