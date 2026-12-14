@@ -6051,6 +6051,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("GLB scene importer rejects singular transforms when normals require inverse-transpose",
         singularNormalRejected && !File.Exists(singularNormalObj));
 
+
+    string missingNodeTableGlb = Path.Combine(temp, "missing-node-table.glb");
+    File.WriteAllBytes(missingNodeTableGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"bufferViews":[],"accessors":[],"meshes":[{"primitives":[]}],"scenes":[{"nodes":[0]}]}""", null));
+    string missingNodeTableObj = Path.Combine(temp, "missing-node-table.obj");
+    bool missingNodeTableRejected = false;
+    try { new GlbGeometryImporter().ExportObj(missingNodeTableGlb, missingNodeTableObj); }
+    catch (InvalidDataException) { missingNodeTableRejected = true; }
+    Check("GLB scene importer rejects scene roots without a node table",
+        missingNodeTableRejected && !File.Exists(missingNodeTableObj));
+
     byte[] sparseOnlyPositionData = new byte[40];
     sparseOnlyPositionData[0] = 0;
     sparseOnlyPositionData[1] = 1;
