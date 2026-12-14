@@ -4478,6 +4478,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         shaderReport.PlatformNote.Contains("No Xbox 360 shader bytecode is generated", StringComparison.Ordinal));
 
 
+    using (var preCancelledSfo = new CancellationTokenSource())
+    {
+        preCancelledSfo.Cancel();
+        bool observed = false;
+        try { _ = new Ps4SfoInspector().Inspect(Path.Combine(temp, "not-opened.SFO"), preCancelledSfo.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("PS4 PARAM.SFO inspection observes cancellation before opening the source", observed);
+    }
+
     // PARAM.SFO inspection uses a standalone synthetic metadata file; no encrypted PKG payload is needed.
     byte[] sfoKeys = Encoding.UTF8.GetBytes("TITLE\0TITLE_ID\0APP_VER\0");
     byte[] sfoTitle = Encoding.UTF8.GetBytes("LEGO Test\0");
@@ -4555,6 +4564,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException ex) { invalidUtf8SfoRejected = ex.Message.Contains("UTF-8", StringComparison.OrdinalIgnoreCase); }
     Check("PS4 PARAM.SFO rejects malformed UTF-8 string values instead of silently replacing bytes",
         invalidUtf8SfoRejected);
+
+    using (var preCancelledPkg = new CancellationTokenSource())
+    {
+        preCancelledPkg.Cancel();
+        bool observed = false;
+        try { _ = new Ps4PkgHeaderInspector().Inspect(Path.Combine(temp, "not-opened.pkg"), preCancelledPkg.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("PS4 PKG inspection observes cancellation before opening the source", observed);
+    }
 
     // PS4 PKG header inspection uses a synthetic package: no game content is needed.
     string syntheticPkg = Path.Combine(temp, "synthetic-ps4.pkg");
