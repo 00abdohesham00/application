@@ -32,6 +32,7 @@ public partial class SemanticValidationWindow : Window
     {
         _cancellation?.Cancel();
         _cancellation?.Dispose();
+        _lastResult = null;
         _cancellation = new CancellationTokenSource();
         CancellationToken token = _cancellation.Token;
         ValidateButton.IsEnabled = false;
@@ -78,11 +79,22 @@ public partial class SemanticValidationWindow : Window
     {
         if (_lastResult is null)
             return;
+
+        SaveFileDialog dialog = new()
+        {
+            Title = "Export semantic validation report outside the prepared package",
+            Filter = "JSON report (*.json)|*.json",
+            FileName = $"PortingStudio-Semantic-Validation-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            AddExtension = true,
+            DefaultExt = ".json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
         try
         {
-            string path = _exporter.Write(_packageRoot, _lastResult);
-            StatusText.Text = "Report exported: " + path;
-            ExportButton.IsEnabled = false;
+            string path = _exporter.WriteToFile(dialog.FileName, _packageRoot, _lastResult);
+            StatusText.Text = "Report exported outside the package: " + path;
         }
         catch (Exception ex)
         {
