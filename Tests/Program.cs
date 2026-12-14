@@ -5929,9 +5929,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     for (int i = 0; i < triangleValues.Length; i++)
         BinaryPrimitives.WriteInt32LittleEndian(trianglePositions.AsSpan(i * 4, 4),
             BitConverter.SingleToInt32Bits(triangleValues[i]));
+    byte[] triangleAttributeData = new byte[96];
+    trianglePositions.CopyTo(triangleAttributeData, 0);
+    float[] triangleNormals = [0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f];
+    float[] triangleUvs = [0f, 0f, 1f, 0f, 0f, 1f];
+    for (int i = 0; i < triangleNormals.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(triangleAttributeData.AsSpan(36 + i * 4, 4),
+            BitConverter.SingleToInt32Bits(triangleNormals[i]));
+    for (int i = 0; i < triangleUvs.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(triangleAttributeData.AsSpan(72 + i * 4, 4),
+            BitConverter.SingleToInt32Bits(triangleUvs[i]));
     File.WriteAllBytes(triangleGlbPath, CreateGlbFixture(
-        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]}",
-        trianglePositions));
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":96}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":72,\"byteLength\":24}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":2,\"componentType\":5126,\"count\":3,\"type\":\"VEC2\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2}}]}]}",
+        triangleAttributeData));
     string triangleObjPath = Path.Combine(temp, "triangle-geometry.obj");
     GlbGeometryImportResult triangleImport = new GlbGeometryImporter().ExportObj(
         triangleGlbPath, triangleObjPath);
@@ -5940,7 +5950,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         triangleImport.MeshesImported == 1 && triangleImport.PrimitivesImported == 1 &&
         triangleImport.VerticesWritten == 3 && triangleImport.TrianglesWritten == 1 &&
         importedTriangle.Parts.Count == 1 &&
-        importedTriangle.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1);
+        importedTriangle.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1 &&
+        importedTriangle.Parts[0].Mesh.Normals.Count == 3 &&
+        importedTriangle.Parts[0].Mesh.TextureCoordinates.Count == 3);
 
     string invalidTriangleGlbPath = Path.Combine(temp, "invalid-triangle-index.glb");
     byte[] invalidTriangleBinary = new byte[42];
