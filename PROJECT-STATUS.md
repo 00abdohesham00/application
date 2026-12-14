@@ -1,12 +1,12 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, 18:34 UTC  
+**Last consolidated:** 14 December 2026, 18:36 UTC  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
 **Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation; PR #30 added cancellation to source-asset audit and plaintext PKG metadata extraction; PR #31 added dedicated cancellation regression coverage.  
 **Last verified feature checkpoint:** PR #31 merge commit `d18165382fdfe3890465fef127d10a8617116c8b` on `part-a-development`.  
-**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #31 head run [#1611](https://github.com/00abdohesham00/application/actions/runs/49360989220) passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, and the new source-asset cancellation harness **7 passed**, all with 0 failures. PR #30's head and post-merge runs #1597/#1599 passed the four existing suites (678 / 17 / 33 / 71). Optional vkd3d shader compilation was skipped because no compiler path was configured.
+**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #31 head run [#1611](https://github.com/00abdohesham00/application/actions/runs/49360989220) and post-merge run [#1613](https://github.com/00abdohesham00/application/actions/runs/49361685234) both passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, and source-asset cancellation **7 passed**, all with 0 failures. Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -23,7 +23,7 @@ The percentages below are engineering-completion estimates against the intended 
 | E | Xbox 360 asset adaptation and target-format preparation | **25%** |
 | F | Runtime, executable generation and playable-port integration | **0%** |
 | G | Windows desktop application, workflows and integration | **80%** |
-| H | Regression coverage, verification, documentation and release readiness | **78%** |
+| H | Regression coverage, verification, documentation and release readiness | **80%** |
 | **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **35%** |
 
 The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 35% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
