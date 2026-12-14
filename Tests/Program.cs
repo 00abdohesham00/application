@@ -72,6 +72,7 @@ try
         (Format: 56u, Pitch: 4u, Payload: new byte[] { 0x00, 0x80, 0xFF, 0xFF }, Expected: new byte[] { 128, 128, 128, 255, 255, 255, 255, 255 }, Name: "R16_UNORM"),
         (Format: 35u, Pitch: 8u, Payload: new byte[] { 0x00, 0x80, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x40 }, Expected: new byte[] { 128, 255, 0, 255, 0, 64, 0, 255 }, Name: "R16G16_UNORM"),
         (Format: 11u, Pitch: 16u, Payload: new byte[] { 0x00, 0x80, 0xFF, 0xFF, 0x00, 0x40, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x20, 0x00, 0x80 }, Expected: new byte[] { 128, 255, 64, 255, 255, 0, 32, 128 }, Name: "R16G16B16A16_UNORM"),
+        (Format: 10u, Pitch: 16u, Payload: new byte[] { 0x00, 0x38, 0x00, 0x3C, 0x00, 0x34, 0x00, 0x3C, 0x00, 0x40, 0x00, 0xBC, 0x00, 0x7E, 0x00, 0x38 }, Expected: new byte[] { 128, 255, 64, 255, 255, 0, 0, 128 }, Name: "R16G16B16A16_FLOAT"),
         (Format: 49u, Pitch: 4u, Payload: new byte[] { 17, 83, 29, 101 }, Expected: new byte[] { 17, 83, 0, 255, 29, 101, 0, 255 }, Name: "R8G8_UNORM"),
         (Format: 85u, Pitch: 4u, Payload: new byte[] { 0x00, 0xF8, 0xE0, 0x07 }, Expected: new byte[] { 255, 0, 0, 255, 0, 255, 0, 255 }, Name: "B5G6R5_UNORM"),
         (Format: 86u, Pitch: 4u, Payload: new byte[] { 0x1F, 0x00, 0xFF, 0xFF }, Expected: new byte[] { 255, 0, 0, 0, 255, 255, 255, 255 }, Name: "B5G5R5A1_UNORM"),
