@@ -1,6 +1,7 @@
 ## Unreleased
 
 - DDS DX10 inspection now reports premultiplied, opaque, and custom alpha semantics. The linear preview honors the declared opaque mode by forcing output alpha to 255; premultiplied and custom modes are explicitly disclosed rather than silently reinterpreted.
+- Texture conversion now routes supported DXGI R16 formats, including R16G16B16A16_FLOAT, through the linear DDS decoder; half-float input can be exported to PNG with the documented SDR clamp behavior.
 
 ## 14 December 2026 — DXGI half-float DDS preview
 
