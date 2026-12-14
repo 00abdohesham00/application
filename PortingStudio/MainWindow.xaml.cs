@@ -323,7 +323,9 @@ public partial class MainWindow : Window
         if (outputDialog.ShowDialog(this) != true)
             return;
 
-        ExtractPkgMetadataButton.IsEnabled = false;
+        System.Windows.Controls.Button? extractionButton = sender as System.Windows.Controls.Button;
+        if (extractionButton is not null)
+            extractionButton.IsEnabled = false;
         StatusText.Text = "Reading PKG entry table and extracting allowlisted plaintext metadata...";
         FooterText.Text = "Encrypted entries and the PFS image are skipped. No decryption is attempted.";
 
@@ -378,7 +380,8 @@ public partial class MainWindow : Window
         }
         finally
         {
-            ExtractPkgMetadataButton.IsEnabled = true;
+            if (extractionButton is not null)
+                extractionButton.IsEnabled = true;
         }
     }
 
