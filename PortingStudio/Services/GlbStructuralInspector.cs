@@ -180,6 +180,9 @@ public sealed class GlbStructuralInspector
             int nodeCount = CountArray(root, "nodes");
             int materialCount = CountArray(root, "materials");
             int bufferCount = ValidateBuffers(root, binaryLength, warnings);
+            long? embeddedBufferLength = ReadEmbeddedBufferLength(root);
+            ValidateBufferViewsAndAccessors(root, embeddedBufferLength, cancellationToken);
+            ValidateNodeMeshReferences(root);
 
             return new GlbStructuralInspectionReport(
                 path,
@@ -246,6 +249,124 @@ public sealed class GlbStructuralInspector
                 "GLB BIN chunk length must cover buffer.byteLength with no more than three padding bytes.");
 
         return 1;
+    }
+
+
+    private static long? ReadEmbeddedBufferLength(JsonElement root)
+    {
+        if (!root.TryGetProperty("buffers", out JsonElement buffers) ||
+            buffers.ValueKind != JsonValueKind.Array || buffers.GetArrayLength() == 0)
+            return null;
+        return buffers[0].GetProperty("byteLength").GetInt64();
+    }
+
+    private static void ValidateBufferViewsAndAccessors(JsonElement root, long? bufferLength, CancellationToken cancellationToken)
+    {
+        JsonElement views = default;
+        bool hasViews = root.TryGetProperty("bufferViews", out views);
+        if (hasViews && views.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB bufferViews must be an array.");
+        if (hasViews)
+        {
+            for (int i = 0; i < views.GetArrayLength(); i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                JsonElement view = views[i];
+                if (view.ValueKind != JsonValueKind.Object || !TryNonNegativeInt64(view, "byteLength", out long length) || length == 0)
+                    throw new InvalidDataException($"GLB bufferView {i} must declare a positive byteLength.");
+                long offset = view.TryGetProperty("byteOffset", out _) ? RequiredNonNegativeInt64(view, "byteOffset", i) : 0;
+                if (!view.TryGetProperty("buffer", out JsonElement bufferElement) ||
+                    !bufferElement.TryGetInt32(out int bufferIndex) || bufferIndex != 0 || !bufferLength.HasValue)
+                    throw new InvalidDataException($"GLB bufferView {i} must reference embedded buffer 0.");
+                if (offset > bufferLength.Value || length > bufferLength.Value - offset)
+                    throw new InvalidDataException($"GLB bufferView {i} extends beyond the embedded buffer.");
+                if (view.TryGetProperty("byteStride", out JsonElement strideElement) &&
+                    (!strideElement.TryGetInt32(out int stride) || stride < 4 || stride > 252 || (stride & 3) != 0))
+                    throw new InvalidDataException($"GLB bufferView {i} has an invalid byteStride.");
+                if (view.TryGetProperty("target", out JsonElement targetElement) &&
+                    (!targetElement.TryGetInt32(out int target) || (target != 34962 && target != 34963)))
+                    throw new InvalidDataException($"GLB bufferView {i} has an invalid target.");
+            }
+        }
+
+        if (!root.TryGetProperty("accessors", out JsonElement accessors))
+            return;
+        if (accessors.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB accessors must be an array.");
+        for (int i = 0; i < accessors.GetArrayLength(); i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            JsonElement accessor = accessors[i];
+            if (accessor.ValueKind != JsonValueKind.Object ||
+                !TryNonNegativeInt64(accessor, "count", out long count) || count == 0 ||
+                !accessor.TryGetProperty("componentType", out JsonElement componentElement) ||
+                !componentElement.TryGetInt32(out int componentType) ||
+                !accessor.TryGetProperty("type", out JsonElement typeElement) ||
+                typeElement.ValueKind != JsonValueKind.String)
+                throw new InvalidDataException($"GLB accessor {i} has invalid required metadata.");
+            int componentBytes = componentType switch
+            {
+                5120 or 5121 => 1, 5122 or 5123 => 2, 5125 or 5126 => 4,
+                _ => throw new InvalidDataException($"GLB accessor {i} has an unsupported componentType.")
+            };
+            (int columns, int rows) = typeElement.GetString() switch
+            {
+                "SCALAR" => (1, 1), "VEC2" => (1, 2), "VEC3" => (1, 3), "VEC4" => (1, 4),
+                "MAT2" => (2, 2), "MAT3" => (3, 3), "MAT4" => (4, 4),
+                _ => throw new InvalidDataException($"GLB accessor {i} has an unsupported type.")
+            };
+            long columnBytes = (long)rows * componentBytes;
+            if (columns > 1 && componentBytes < 4) columnBytes = (columnBytes + 3) / 4 * 4;
+            long elementBytes = checked(columnBytes * columns);
+            long accessorOffset = accessor.TryGetProperty("byteOffset", out _) ? RequiredNonNegativeInt64(accessor, "byteOffset", i) : 0;
+            if (accessorOffset % componentBytes != 0)
+                throw new InvalidDataException($"GLB accessor {i} byteOffset is misaligned.");
+            if (!accessor.TryGetProperty("bufferView", out JsonElement viewElement))
+            {
+                if (!accessor.TryGetProperty("sparse", out _))
+                    throw new InvalidDataException($"GLB accessor {i} has no bufferView or sparse data.");
+                continue;
+            }
+            if (!viewElement.TryGetInt32(out int viewIndex) || !hasViews || viewIndex < 0 || viewIndex >= views.GetArrayLength())
+                throw new InvalidDataException($"GLB accessor {i} references an invalid bufferView.");
+            JsonElement view = views[viewIndex];
+            long viewLength = view.GetProperty("byteLength").GetInt64();
+            long stride = view.TryGetProperty("byteStride", out JsonElement strideElement) ? strideElement.GetInt64() : elementBytes;
+            if (stride < elementBytes || accessorOffset > viewLength ||
+                checked(accessorOffset + checked((count - 1) * stride) + elementBytes) > viewLength)
+                throw new InvalidDataException($"GLB accessor {i} exceeds its bufferView bounds.");
+        }
+    }
+
+    private static long RequiredNonNegativeInt64(JsonElement element, string property, int index)
+    {
+        if (!TryNonNegativeInt64(element, property, out long value))
+            throw new InvalidDataException($"GLB element {index} has an invalid {property}.");
+        return value;
+    }
+
+    private static bool TryNonNegativeInt64(JsonElement element, string property, out long value)
+    {
+        value = 0;
+        return element.TryGetProperty(property, out JsonElement number) && number.TryGetInt64(out value) && value >= 0;
+    }
+
+    private static void ValidateNodeMeshReferences(JsonElement root)
+    {
+        if (!root.TryGetProperty("nodes", out JsonElement nodes)) return;
+        if (nodes.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB nodes must be an array.");
+        int meshCount = root.TryGetProperty("meshes", out JsonElement meshes) && meshes.ValueKind == JsonValueKind.Array
+            ? meshes.GetArrayLength() : 0;
+        for (int i = 0; i < nodes.GetArrayLength(); i++)
+        {
+            JsonElement node = nodes[i];
+            if (node.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"GLB node {i} must be an object.");
+            if (node.TryGetProperty("mesh", out JsonElement mesh) &&
+                (!mesh.TryGetInt32(out int meshIndex) || meshIndex < 0 || meshIndex >= meshCount))
+                throw new InvalidDataException($"GLB node {i} references an invalid mesh.");
+        }
     }
 
     private static string ChunkTypeName(uint type)
