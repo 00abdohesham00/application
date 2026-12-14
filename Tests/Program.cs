@@ -5079,6 +5079,92 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { animationZeroScaleRejected = true; }
     Check("Neutral skeletal animation rejects zero scale components", animationZeroScaleRejected);
 
+    var coordinateConversion = new CoordinateSystemConversionService();
+    var identityCoordinateResult = coordinateConversion.Convert(
+        validSkin, new MeshCoordinateTransform());
+    Check("Skeletal coordinate conversion preserves data under the identity transform",
+        identityCoordinateResult.Mesh.Positions.SequenceEqual(validSkin.Positions) &&
+        identityCoordinateResult.Mesh.TriangleIndices.SequenceEqual(validSkin.TriangleIndices) &&
+        identityCoordinateResult.Mesh.VertexWeights.SelectMany(weights => weights)
+            .SequenceEqual(validSkin.VertexWeights.SelectMany(weights => weights)) &&
+        identityCoordinateResult.Mesh.Joints.Select(joint => joint.InverseBindMatrix)
+            .SequenceEqual(validSkin.Joints.Select(joint => joint.InverseBindMatrix)));
+
+    var reflectedCoordinateResult = coordinateConversion.Convert(
+        validSkin, new MeshCoordinateTransform(Scale: 2, FlipX: true));
+    Check("Skeletal coordinate conversion scales and reflects positions and reverses triangle winding",
+        reflectedCoordinateResult.Mesh.Positions[1] == new Vector3(-2, 0, 0) &&
+        reflectedCoordinateResult.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 2, 1 }) &&
+        reflectedCoordinateResult.Mesh.VertexWeights.SelectMany(weights => weights)
+            .SequenceEqual(validSkin.VertexWeights.SelectMany(weights => weights)));
+
+    var translatedBindSkin = validSkin with
+    {
+        Joints = new[]
+        {
+            validSkin.Joints[0] with { InverseBindMatrix = Matrix4x4.CreateTranslation(1, 2, 3) },
+            validSkin.Joints[1]
+        }
+    };
+    var convertedBindSkin = coordinateConversion.Convert(
+        translatedBindSkin, new MeshCoordinateTransform(Scale: 2));
+    Check("Skeletal coordinate conversion scales inverse-bind translation consistently",
+        convertedBindSkin.Mesh.Joints[0].InverseBindMatrix ==
+            Matrix4x4.CreateTranslation(2, 4, 6));
+
+    var rotationKey = new JointTransformKeyframe(
+        0f, Vector3.UnitX,
+        System.Numerics.Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2),
+        Vector3.One);
+    var coordinateAnimation = new SkeletalAnimationClip("coordinate-test", 1f, new[]
+    {
+        new JointAnimationTrack(0, new[] { rotationKey })
+    });
+    var convertedAnimationResult = coordinateConversion.Convert(
+        validSkin, new MeshCoordinateTransform(Scale: 2, FlipX: true),
+        coordinateAnimation);
+    JointTransformKeyframe convertedKey =
+        convertedAnimationResult.Animation!.Tracks[0].Keyframes[0];
+    Check("Skeletal coordinate conversion transforms animation translation and reflected rotation",
+        convertedKey.Translation == new Vector3(-2, 0, 0) &&
+        Math.Abs(convertedKey.Rotation.Z + rotationKey.Rotation.Z) < 0.001f &&
+        Math.Abs(convertedKey.Rotation.W - rotationKey.Rotation.W) < 0.001f);
+
+    bool skeletalTextureFlipRejected = false;
+    try
+    {
+        coordinateConversion.Convert(
+            validSkin, new MeshCoordinateTransform(FlipTextureV: true));
+    }
+    catch (ArgumentException) { skeletalTextureFlipRejected = true; }
+    Check("Skeletal coordinate conversion rejects texture-only V flipping",
+        skeletalTextureFlipRejected);
+
+    using (var preCancelledSkeletalConversion = new CancellationTokenSource())
+    {
+        preCancelledSkeletalConversion.Cancel();
+        bool observed = false;
+        try
+        {
+            coordinateConversion.Convert(
+                validSkin, new MeshCoordinateTransform(),
+                cancellationToken: preCancelledSkeletalConversion.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Skeletal coordinate conversion observes cancellation before processing",
+            observed);
+    }
+
+    bool underflowingCoordinateScaleRejected = false;
+    try
+    {
+        coordinateConversion.Convert(
+            validSkin, new MeshCoordinateTransform(Scale: 1e-50));
+    }
+    catch (InvalidOperationException) { underflowingCoordinateScaleRejected = true; }
+    Check("Skeletal coordinate conversion rejects scales that underflow at 32-bit precision",
+        underflowingCoordinateScaleRejected);
+
     var unorderedSkeleton = new[]
     {
         new SkeletonJoint("hand", 2, Matrix4x4.Identity),
