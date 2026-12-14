@@ -4,9 +4,9 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest implementation batch:** DXGI R16/RG16 half-float DDS padded-row, clamping and malformed-row regression coverage (CI pending)  
-**Last verified code checkpoint:** `fe206606260cc4439945b34f1142ab6820b4eceb`  
-**Verification:** Windows .NET 10 WPF Release build passed; regression suite **611 passed, 0 failed** in [GitHub Actions run 49341412234](https://github.com/00abdohesham00/application/actions/runs/49341412234). The user also confirmed a local Release build succeeded after pulling commit `aeb5246`. New padded-row and malformed-row fixtures are awaiting CI.
+**Latest implementation batch:** half-float DDS malformed-row coverage and Xenia-referenced Xenos 2D/3D address cross-checks (CI pending)  
+**Last verified code checkpoint:** `a2b4428a3d9fa4cc8d48a647ec111c3ae7208f9d`  
+**Verification:** Windows .NET 10 WPF Release build passed; regression suite **617 passed, 0 failed** in [GitHub Actions run 49342574989](https://github.com/00abdohesham00/application/actions/runs/49342574989). The user also confirmed a local Release build succeeded after pulling commit `aeb5246`. New malformed-row and Xenia-reference cross-check fixtures are awaiting CI.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -43,7 +43,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
-- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT, R16G16_FLOAT and R16_FLOAT preview with explicit finite-value clamping and non-finite handling. Supported DXGI R16-family formats route through texture conversion and can export validated PNG output; alpha metadata for premultiplied, opaque and custom modes is surfaced, with opaque mode applied to preview alpha. The newest R16/RG16 half-float additions have focused synthetic fixtures and are awaiting Windows CI.
+- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT, R16G16_FLOAT and R16_FLOAT preview with explicit finite-value clamping and non-finite handling. Supported DXGI R16-family formats route through texture conversion and can export validated PNG output; alpha metadata for premultiplied, opaque and custom modes is surfaced, with opaque mode applied to preview alpha. Added synthetic fixtures for padded rows, clamping, undersized pitch and truncation. Xenos 2D/3D tiled-address math now has test-only cross-checks against Xenia reference formulas; the latest additions are awaiting Windows CI.
 - Bounded Xenos 2D/3D address, untile, endian and explicit mip-chain primitives, plus descriptor validation and storage estimates.
 - **Not complete:** automatic PS4 texture-resource discovery, all platform-specific formats, packed mip tails, full cube/array resource handling and a complete Xbox 360-native texture writer. Linear estimates are not native tiled allocation sizes.
 
