@@ -84,6 +84,10 @@ The source-analysis workflow can inventory recognized file signatures, calculate
 
 The main window **Audit Source Assets** action runs the bounded duplicate audit after **Analyze Files**, then presents the readiness counts, byte-identical groups, warnings and explicit limitations. It runs asynchronously and never changes source files.
 
+### Prepared-package semantic validation
+
+The prepared-package workflow now validates OBJ `mtllib`, `usemtl`, MTL texture-map references, package-root containment, missing dependencies and reparse points before creating the SHA-256 manifest. Invalid packages retain a semantic report and warning log but are not finalized with a manifest. A separate **Validate Prepared Package** action can inspect an existing package and export a JSON report outside the package so the manifest remains valid. This is semantic dependency checking, not game-format conversion or Xbox 360 compatibility certification.
+
 ## Build and test on Windows
 
 Requirements: Windows 10/11, .NET 10 SDK and Windows Desktop Runtime.
