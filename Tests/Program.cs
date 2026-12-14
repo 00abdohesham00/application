@@ -5965,12 +5965,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbPsmbConversion.GeometryImport.TrianglesWritten == 1 &&
         glbPsmbReadBack.TriangleCount == 1 &&
         glbPsmbReadBack.VertexCount == 3 &&
-        glbPsmbConversion.Warnings.Any(warning => warning.Contains("not an Xbox 360-native", StringComparison.OrdinalIgnoreCase)));
+        glbPsmbConversion.Warnings.Any(warning => warning.Contains("not an Xbox 360-native", StringComparison.OrdinalIgnoreCase)) &&
+        File.Exists(glbPsmbConversion.AuditManifestPath) &&
+        glbPsmbConversion.AuditManifest.ProductionReaderValidationPassed &&
+        glbPsmbConversion.AuditManifest.SourceSha256.Length == 64 &&
+        glbPsmbConversion.AuditManifest.OutputSha256.Length == 64 &&
+        glbPsmbConversion.AuditManifest.OutputLengthBytes == new FileInfo(trianglePsmbPath).Length &&
+        glbPsmbConversion.AuditManifest.TrianglesWritten == 1);
 
     bool glbPsmbOverwriteRejected = false;
     try { new GlbToPsmbConversionService().Convert(triangleGlbPath, trianglePsmbPath); }
     catch (IOException) { glbPsmbOverwriteRejected = true; }
     Check("GLB to PSMB pipeline never overwrites an existing destination", glbPsmbOverwriteRejected);
+
+    string occupiedAuditTarget = Path.Combine(temp, "occupied-audit.psmb");
+    string occupiedAuditSidecar = occupiedAuditTarget + ".json";
+    File.WriteAllText(occupiedAuditSidecar, "preserve existing audit");
+    bool glbPsmbAuditOverwriteRejected = false;
+    try { new GlbToPsmbConversionService().Convert(triangleGlbPath, occupiedAuditTarget); }
+    catch (IOException) { glbPsmbAuditOverwriteRejected = true; }
+    Check("GLB to PSMB pipeline refuses an existing audit sidecar without publishing a mesh",
+        glbPsmbAuditOverwriteRejected && !File.Exists(occupiedAuditTarget) &&
+        File.ReadAllText(occupiedAuditSidecar) == "preserve existing audit");
 
     string cancelledGlbPsmbPath = Path.Combine(temp, "cancelled-glb-geometry.psmb");
     using (var cancelledGlbPsmb = new CancellationTokenSource())
