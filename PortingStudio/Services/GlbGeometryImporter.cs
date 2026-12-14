@@ -244,12 +244,12 @@ public sealed class GlbGeometryImporter
         ReadFloatAccessor(accessorIndex, accessors, views, binary, cancellationToken, 3, semantic);
 
     private static double[] ReadFloat2Accessor(
-        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        int accessorIndex, JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary,
         CancellationToken cancellationToken) =>
         ReadFloatAccessor(accessorIndex, accessors, views, binary, cancellationToken, 2, "TEXCOORD_0");
 
     private static double[] ReadFloatAccessor(
-        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        int accessorIndex, JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary,
         CancellationToken cancellationToken, int components, string semantic)
     {
         JsonElement accessor = GetAccessor(accessorIndex, accessors);
@@ -357,7 +357,7 @@ public sealed class GlbGeometryImporter
     }
 
     private static int[] ReadIndexAccessor(
-        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        int accessorIndex, JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary,
         CancellationToken cancellationToken)
     {
         JsonElement accessor = GetAccessor(accessorIndex, accessors);
@@ -488,7 +488,7 @@ public sealed class GlbGeometryImporter
         if (stride < elementBytes || accessorOffset < 0 || required > viewLength ||
             viewOffset < 0 || viewOffset + viewLength > binary.Length)
             throw new InvalidDataException("GLB geometry accessor exceeds its embedded bufferView.");
-        return binary.AsSpan(checked((int)viewOffset), checked((int)viewLength));
+        return binary.Span.Slice(checked((int)viewOffset), checked((int)viewLength));
     }
 
     private static void ReadContainer(byte[] file, out ReadOnlyMemory<byte> json, out ReadOnlyMemory<byte> binary)
