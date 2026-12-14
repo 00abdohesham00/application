@@ -64,6 +64,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -141,6 +142,12 @@
                         VerticalAlignment="Center"
                         Background="#76508A"
                         ToolTip="Create a documented per-material Xbox 360-oriented shader translation and manual-review plan from the selected MTL file; does not compile shader bytecode"/>
+                <Button Grid.Column="13"
+                        Content="Generate Xbox 360 Shader Source"
+                        Click="GenerateXbox360Shaders_Click"
+                        VerticalAlignment="Center"
+                        Background="#76508A"
+                        ToolTip="Generate Shader Model 3 HLSL source and material bindings; does not compile XDK bytecode or create native resources"/>
             </Grid>
         </Border>
 
