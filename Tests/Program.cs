@@ -5954,6 +5954,38 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         importedTriangle.Parts[0].Mesh.Normals.Count == 3 &&
         importedTriangle.Parts[0].Mesh.TextureCoordinates.Count == 3);
 
+    string trianglePsmbPath = Path.Combine(temp, "triangle-geometry.psmb");
+    GlbToPsmbConversionResult glbPsmbConversion = new GlbToPsmbConversionService()
+        .Convert(triangleGlbPath, trianglePsmbPath);
+    IndexedMeshBufferDocument glbPsmbReadBack = new IndexedMeshBufferReader().Read(trianglePsmbPath);
+    Check("GLB to PSMB pipeline publishes a production-reader-validated mesh intermediate",
+        File.Exists(trianglePsmbPath) &&
+        glbPsmbConversion.MeshExport.IsValid &&
+        glbPsmbConversion.GeometryImport.TrianglesWritten == 1 &&
+        glbPsmbReadBack.TriangleCount == 1 &&
+        glbPsmbReadBack.VertexCount == 3 &&
+        glbPsmbConversion.Warnings.Any(warning => warning.Contains("not an Xbox 360-native", StringComparison.OrdinalIgnoreCase)));
+
+    bool glbPsmbOverwriteRejected = false;
+    try { new GlbToPsmbConversionService().Convert(triangleGlbPath, trianglePsmbPath); }
+    catch (IOException) { glbPsmbOverwriteRejected = true; }
+    Check("GLB to PSMB pipeline never overwrites an existing destination", glbPsmbOverwriteRejected);
+
+    string cancelledGlbPsmbPath = Path.Combine(temp, "cancelled-glb-geometry.psmb");
+    using (var cancelledGlbPsmb = new CancellationTokenSource())
+    {
+        cancelledGlbPsmb.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            new GlbToPsmbConversionService().Convert(
+                triangleGlbPath, cancelledGlbPsmbPath, cancellationToken: cancelledGlbPsmb.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("GLB to PSMB pipeline observes pre-cancellation without publishing output",
+            cancellationObserved && !File.Exists(cancelledGlbPsmbPath));
+    }
+
     string invalidTriangleGlbPath = Path.Combine(temp, "invalid-triangle-index.glb");
     byte[] invalidTriangleBinary = new byte[42];
     trianglePositions.CopyTo(invalidTriangleBinary, 0);
