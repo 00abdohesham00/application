@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added a dedicated Windows regression harness for source-audit and plaintext PKG cancellation. It verifies cancellation between streamed files, pre-cancelled readiness/extraction, interruption after staged PKG payload writes begin, absence of partially published metadata, and temporary staging cleanup.
+
 - Added Cancel Audit and Cancel PKG controls. Source duplicate hashing and readiness analysis now receive cancellation tokens; plaintext PKG extraction passes cancellation through entry enumeration and staged file copying, cleaning partial output before reporting cancellation.
 
 - Added a cancellable desktop material-shader package workflow. Cancellation propagates through parsing, mesh validation, shader generation, source hashing, texture copying and staged publication; staged output is removed and partial packages are not published. Timestamped output directories retain the no-overwrite policy, with a regression for pre-cancelled pipeline execution.

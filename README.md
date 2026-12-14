@@ -170,3 +170,8 @@ Select a scanned single-surface 2D DDS or PPM file and choose **Estimate Texture
 The main-window **Generate Xbox 360 Shaders** workflow includes **Cancel Shader** during package generation. Cancellation propagates through parsing, mesh validation, shader generation, source hashing, texture copying and staged publication. The operation removes staged output and does not publish a partial package. Timestamped output names prevent accidental collisions, and existing output is never overwritten. The package remains HLSL source plus binding metadata and unchanged source textures, not XDK-compiled shader bytecode or a native Xbox 360 resource.
 
 The source-asset audit and plaintext PKG metadata extraction workflows also expose cancellation controls. Cancellation is propagated to the underlying bounded services; source files remain read-only and staged PKG output is cleaned before the UI reports cancellation.
+
+
+### Source audit and PKG extraction cancellation verification
+
+The Windows CI pipeline includes a focused cancellation regression harness for the source-asset audit and plaintext PKG metadata extractor. It exercises cancellation between streamed source files and during a large synthetic allowlisted PKG metadata copy, then checks that no partial metadata files are published and the temporary staging directory is removed. The fixture uses synthetic package metadata only; it does not access encrypted PFS content or decrypt game assets.
