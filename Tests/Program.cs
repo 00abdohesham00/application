@@ -5923,6 +5923,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { outOfRangeAccessorRejected = true; }
     Check("GLB inspector rejects accessors whose element range exceeds their bufferView", outOfRangeAccessorRejected);
 
+    string validSparseAccessorPath = Path.Combine(temp, "valid-sparse-accessor.glb");
+    File.WriteAllBytes(validSparseAccessorPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":16}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":4},{\"buffer\":0,\"byteOffset\":4,\"byteLength\":12}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"sparse\":{\"count\":1,\"indices\":{\"bufferView\":0,\"componentType\":5121},\"values\":{\"bufferView\":1}}}]}", new byte[16]));
+    Check("GLB inspector accepts a bounded sparse-only FLOAT3 accessor",
+        new GlbStructuralInspector().Inspect(validSparseAccessorPath).BufferCount == 1);
+
+    string oversizedSparseValuesPath = Path.Combine(temp, "oversized-sparse-values.glb");
+    File.WriteAllBytes(oversizedSparseValuesPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":16}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":4},{\"buffer\":0,\"byteOffset\":4,\"byteLength\":12}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"sparse\":{\"count\":2,\"indices\":{\"bufferView\":0,\"componentType\":5121},\"values\":{\"bufferView\":1}}}]}", new byte[16]));
+    bool oversizedSparseValuesRejected = false;
+    try { new GlbStructuralInspector().Inspect(oversizedSparseValuesPath); }
+    catch (InvalidDataException) { oversizedSparseValuesRejected = true; }
+    Check("GLB inspector rejects sparse values exceeding their bufferView", oversizedSparseValuesRejected);
+
+    string sparseStridePath = Path.Combine(temp, "sparse-buffer-view-stride.glb");
+    File.WriteAllBytes(sparseStridePath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":16}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":4,\"byteStride\":4},{\"buffer\":0,\"byteOffset\":4,\"byteLength\":12}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"sparse\":{\"count\":1,\"indices\":{\"bufferView\":0,\"componentType\":5121},\"values\":{\"bufferView\":1}}}]}", new byte[16]));
+    bool sparseStrideRejected = false;
+    try { new GlbStructuralInspector().Inspect(sparseStridePath); }
+    catch (InvalidDataException) { sparseStrideRejected = true; }
+    Check("GLB inspector rejects byteStride on sparse bufferViews", sparseStrideRejected);
+
     string invalidNodeMeshPath = Path.Combine(temp, "invalid-node-mesh.glb");
     File.WriteAllBytes(invalidNodeMeshPath, CreateGlbFixture(
         "{\"asset\":{\"version\":\"2.0\"},\"meshes\":[{}],\"nodes\":[{\"mesh\":1}]}", null));
