@@ -1,4 +1,9 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
 namespace PortingStudio.Services;
+
+public sealed record GlbToPsmbAuditManifest(int SchemaVersion, string SourceFileName, long SourceLengthBytes, string SourceSha256, string OutputFileName, long OutputLengthBytes, string OutputSha256, int MeshesImported, int PrimitivesImported, int VerticesWritten, int TrianglesWritten, bool ProductionReaderValidationPassed, IReadOnlyList<string> Limitations);
 
 public sealed record GlbGeometryImportSummary(
     int MeshesImported,
@@ -12,7 +17,9 @@ public sealed record GlbToPsmbConversionResult(
     string OutputPsmbPath,
     GlbGeometryImportSummary GeometryImport,
     IndexedMeshVerifiedExportResult MeshExport,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    string AuditManifestPath,
+    GlbToPsmbAuditManifest AuditManifest);
 
 /// <summary>
 /// Converts the supported embedded GLB triangle subset through OBJ into a
@@ -39,8 +46,9 @@ public sealed class GlbToPsmbConversionService
             throw new IOException("GLB conversion cannot overwrite its source file.");
         if (!File.Exists(source))
             throw new FileNotFoundException("The GLB source was not found.", source);
-        if (File.Exists(destination) || Directory.Exists(destination))
-            throw new IOException("The PSMB output already exists.");
+        string auditPath = destination + ".json";
+        if (File.Exists(destination) || Directory.Exists(destination) || File.Exists(auditPath) || Directory.Exists(auditPath))
+            throw new IOException("The PSMB output or its audit manifest already exists.");
 
         FileSystemPathSafety.RejectReparsePoints(source, "GLB conversion source");
         FileSystemPathSafety.RejectReparsePoints(destination, "GLB conversion output path");
@@ -51,10 +59,13 @@ public sealed class GlbToPsmbConversionService
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "GLB conversion output directory");
 
+        string sourceHashBefore = HashFile(source, cancellationToken);
+        long sourceLength = new FileInfo(source).Length;
         string staging = Path.Combine(parent, ".portingstudio-glb-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         string temporaryObj = Path.Combine(staging, "geometry.obj");
         string temporaryPsmb = Path.Combine(staging, "geometry.psmb");
+        string temporaryAudit = Path.Combine(staging, "geometry.psmb.json");
 
         try
         {
@@ -68,17 +79,51 @@ public sealed class GlbToPsmbConversionService
                     temporaryObj, temporaryPsmb, transform, options, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (File.Exists(destination) || Directory.Exists(destination))
-                throw new IOException("The PSMB output was created by another process during conversion.");
+            string sourceHashAfter = HashFile(source, cancellationToken);
+            if (!string.Equals(sourceHashBefore, sourceHashAfter, StringComparison.Ordinal))
+                throw new IOException("The GLB source changed during conversion; no output was published.");
 
-            // Same-directory rename publishes only the fully read-back-validated file.
-            File.Move(temporaryPsmb, destination);
+            string outputHash = HashFile(temporaryPsmb, cancellationToken);
+            long outputLength = new FileInfo(temporaryPsmb).Length;
+            string[] limitations =
+            [
+                "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
+                "GLB scene-node transforms, materials, skins, morph targets and animations are not converted.",
+                "Only embedded non-sparse FLOAT POSITION/NORMAL/TEXCOORD_0 attributes and supported triangle indices are decoded."
+            ];
+            var audit = new GlbToPsmbAuditManifest(
+                1, Path.GetFileName(source), sourceLength, sourceHashBefore,
+                Path.GetFileName(destination), outputLength, outputHash,
+                geometry.MeshesImported, geometry.PrimitivesImported,
+                geometry.VerticesWritten, geometry.TrianglesWritten,
+                mesh.IsValid, limitations);
+            string auditJson = JsonSerializer.Serialize(audit, new JsonSerializerOptions { WriteIndented = true });
+            await File.WriteAllTextAsync(temporaryAudit, auditJson, cancellationToken).ConfigureAwait(false);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (File.Exists(destination) || Directory.Exists(destination) ||
+                File.Exists(auditPath) || Directory.Exists(auditPath))
+                throw new IOException("The PSMB output or its audit manifest was created by another process during conversion.");
+
+            bool meshPublished = false;
+            try
+            {
+                File.Move(temporaryPsmb, destination);
+                meshPublished = true;
+                File.Move(temporaryAudit, auditPath);
+            }
+            catch
+            {
+                if (meshPublished && File.Exists(destination))
+                    File.Delete(destination);
+                throw;
+            }
+
             IndexedMeshExportResult published = mesh.Export with { OutputPath = destination };
             var publishedMesh = mesh with { Export = published };
             var warnings = geometry.Warnings
                 .Concat(mesh.ValidationIssues)
-                .Append("The PSMB output is an application-defined intermediate, not an Xbox 360-native mesh resource.")
-                .Append("GLB scene-node transforms, materials, skins, morph targets and animations are not converted.")
+                .Concat(limitations)
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
 
@@ -89,7 +134,7 @@ public sealed class GlbToPsmbConversionService
                 geometry.TrianglesWritten,
                 geometry.Warnings);
             return new GlbToPsmbConversionResult(
-                source, destination, geometrySummary, publishedMesh, warnings);
+                source, destination, geometrySummary, publishedMesh, warnings, auditPath, audit);
         }
         finally
         {
@@ -104,4 +149,20 @@ public sealed class GlbToPsmbConversionService
             }
         }
     }
+    
+    private static string HashFile(string path, CancellationToken cancellationToken)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan);
+        byte[] buffer = new byte[1024 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
 }
