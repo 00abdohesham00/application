@@ -23,6 +23,10 @@ Run `dotnet run --project ShaderGeneration.Tests`. Set `PORTINGSTUDIO_VKD3D_COMP
 - Not compiled with the Xbox 360 XDK and not run on hardware or an emulator. vkd3d checks SM3 only.
 - No XEX or native material resource is produced.
 - `bump`/`map_Bump` is treated as a height map unless `TreatBumpAsNormalMap` is set.
-- One directional light, no gamma conversion, uniform scale only.
+- One directional light and no gamma conversion. The vertex renderer must provide `WorldInverseTranspose` in `c8-c11`; tangent permutations also require `WorldTangentParams.x` in `c12` to contain the sign of the 3×3 world-transform determinant so mirrored transforms preserve tangent-frame handedness.
 - PBR, reflection, decal, displacement and ambient maps are reported, not converted.
 - Only MTL input; no PS4 shader binaries are read or translated.
+
+## World-transform contract
+
+Generated vertex shaders use the row-vector inverse-transpose matrix for normals, so non-uniform scale does not skew the normal direction. Tangent vectors use the linear world matrix and their handedness is multiplied by the sign of the world 3×3 determinant. The renderer is responsible for supplying the inverse-transpose matrix and determinant sign in the documented vertex constant registers; singular world transforms must be rejected or handled before drawing. This source-level contract still requires validation with the Xbox 360 XDK compiler and target renderer.
