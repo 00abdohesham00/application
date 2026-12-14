@@ -34,7 +34,7 @@ public sealed record CoordinateSystemDefinition(
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 128)
             throw new InvalidDataException("Coordinate-system name must contain 1–128 characters.");
-        if (!double.IsFinite(MetersPerUnit) || MetersPerUnit <= 0 || MetersPerUnit > 1_000_000)
+        if (!double.IsFinite(MetersPerUnit) || MetersPerUnit < 1e-9 || MetersPerUnit > 1_000_000)
             throw new InvalidDataException("Coordinate-system units must be finite and between 0 and 1,000,000 meters per unit.");
         if (!Enum.IsDefined(XAxis) || !Enum.IsDefined(YAxis) || !Enum.IsDefined(ZAxis) ||
             !Enum.IsDefined(Handedness))
@@ -82,9 +82,11 @@ public sealed class CoordinateSystemConversionService
 
         _source = source;
         _destination = destination;
+        double unitRatio = source.MetersPerUnit / destination.MetersPerUnit;
+        if (!double.IsFinite(unitRatio) || unitRatio < 1e-30 || unitRatio > 1e30)
+            throw new InvalidDataException("Coordinate-system unit ratio is outside the safe numeric range.");
         _positionConversion = CreateConversionMatrix(
-            source, destination,
-            (float)(source.MetersPerUnit / destination.MetersPerUnit));
+            source, destination, (float)unitRatio);
         _directionConversion = CreateConversionMatrix(source, destination, 1f);
         if (!Matrix4x4.Invert(_directionConversion, out Matrix4x4 inverseDirectionConversion))
             throw new InvalidDataException("Coordinate-system basis conversion is not invertible.");
@@ -97,13 +99,17 @@ public sealed class CoordinateSystemConversionService
     public Vector3 ConvertPosition(Vector3 position)
     {
         EnsureFinite(position, nameof(position));
-        return Vector3.Transform(position, _positionConversion);
+        Vector3 converted = Vector3.Transform(position, _positionConversion);
+        EnsureFinite(converted, "converted position");
+        return converted;
     }
 
     public Vector3 ConvertDirection(Vector3 direction)
     {
         EnsureFinite(direction, nameof(direction));
-        return Vector3.TransformNormal(direction, _directionConversion);
+        Vector3 converted = Vector3.TransformNormal(direction, _directionConversion);
+        EnsureFinite(converted, "converted direction");
+        return converted;
     }
 
     public Vector3 ConvertNormal(Vector3 normal)
@@ -112,7 +118,7 @@ public sealed class CoordinateSystemConversionService
         if (normal.LengthSquared() < 1e-12f)
             throw new ArgumentException("A zero-length normal cannot be converted.", nameof(normal));
         Vector3 converted = ConvertDirection(normal);
-        if (converted.LengthSquared() < 1e-12f)
+        if (!float.IsFinite(converted.LengthSquared()) || converted.LengthSquared() < 1e-12f)
             throw new InvalidDataException("Normal conversion produced a zero-length vector.");
         return Vector3.Normalize(converted);
     }
@@ -120,7 +126,7 @@ public sealed class CoordinateSystemConversionService
     public Quaternion ConvertRotation(Quaternion rotation)
     {
         EnsureFinite(rotation, nameof(rotation));
-        if (rotation.LengthSquared() < 1e-12f)
+        if (!float.IsFinite(rotation.LengthSquared()) || rotation.LengthSquared() < 1e-12f)
             throw new ArgumentException("A zero-length rotation quaternion cannot be converted.", nameof(rotation));
 
         Matrix4x4 sourceRotation = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(rotation));
@@ -142,10 +148,12 @@ public sealed class CoordinateSystemConversionService
         Matrix4x4 sourceScale = Matrix4x4.CreateScale(scale);
         Matrix4x4 destinationScale =
             _inverseDirectionConversion * sourceScale * _directionConversion;
-        return new Vector3(
+        Vector3 converted = new(
             destinationScale.M11,
             destinationScale.M22,
             destinationScale.M33);
+        EnsureFinite(converted, "converted scale");
+        return converted;
     }
 
     /// <summary>
