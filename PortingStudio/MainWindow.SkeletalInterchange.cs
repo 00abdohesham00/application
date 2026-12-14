@@ -10,6 +10,7 @@ namespace PortingStudio;
 public partial class MainWindow
 {
     private Button? _skeletalInterchangeButton;
+    private Button? _normalizeSkeletalInterchangeButton;
     private int _skeletalInterchangeInitializationAttempts;
 
     private void InitializeSkeletalInterchangeFeature()
@@ -37,6 +38,7 @@ public partial class MainWindow
                 _skeletalInterchangeButton = existing;
                 _skeletalInterchangeButton.Click -= SkeletalInterchangeButton_Click;
                 _skeletalInterchangeButton.Click += SkeletalInterchangeButton_Click;
+                AddNormalizeSkeletalInterchangeButton(toolbar);
                 return;
             }
         }
@@ -50,6 +52,96 @@ public partial class MainWindow
         };
         _skeletalInterchangeButton.Click += SkeletalInterchangeButton_Click;
         toolbar.Children.Add(_skeletalInterchangeButton);
+        AddNormalizeSkeletalInterchangeButton(toolbar);
+    }
+
+    private void AddNormalizeSkeletalInterchangeButton(WrapPanel toolbar)
+    {
+        if (_normalizeSkeletalInterchangeButton is not null)
+            return;
+
+        foreach (UIElement child in toolbar.Children)
+        {
+            if (child is Button existing &&
+                string.Equals(existing.Content?.ToString(), "Normalize Skeletal File", StringComparison.OrdinalIgnoreCase))
+            {
+                _normalizeSkeletalInterchangeButton = existing;
+                _normalizeSkeletalInterchangeButton.Click -= NormalizeSkeletalInterchangeButton_Click;
+                _normalizeSkeletalInterchangeButton.Click += NormalizeSkeletalInterchangeButton_Click;
+                return;
+            }
+        }
+
+        _normalizeSkeletalInterchangeButton = new Button
+        {
+            Content = "Normalize Skeletal File",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            ToolTip = "Reorder joints parent-first and remap skin weights and animation tracks into a new neutral interchange file."
+        };
+        _normalizeSkeletalInterchangeButton.Click += NormalizeSkeletalInterchangeButton_Click;
+        toolbar.Children.Add(_normalizeSkeletalInterchangeButton);
+    }
+
+    private void NormalizeSkeletalInterchangeButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog openDialog = new()
+        {
+            Title = "Select a skeletal interchange file to normalize",
+            Filter = "Skeletal interchange (*.psskel.json;*.json)|*.psskel.json;*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (openDialog.ShowDialog(this) != true)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save normalized skeletal interchange",
+            Filter = "Skeletal interchange (*.psskel.json)|*.psskel.json|JSON (*.json)|*.json",
+            DefaultExt = ".psskel.json",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(openDialog.FileName) + ".normalized.psskel.json"
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            SkeletalInterchangeLoadResult loaded =
+                new SkeletalInterchangeFileService().Load(openDialog.FileName);
+            SkeletonHierarchyConversionResult converted =
+                new SkeletonHierarchyConversionService().Convert(
+                    loaded.Document.Mesh, loaded.Document.Animation);
+            new SkeletalInterchangeFileService().Save(
+                saveDialog.FileName, converted.Mesh, converted.Animation);
+
+            StatusText.Text =
+                $"Skeletal hierarchy normalized: {converted.Mesh.Joints.Count:N0} joints";
+            MessageBox.Show(
+                this,
+                $"NORMALIZATION COMPLETE\\n\\n" +
+                $"Joints: {converted.Mesh.Joints.Count:N0}\\n" +
+                $"Weighted vertices: {converted.Mesh.VertexWeights.Count(v => v.Count > 0):N0}\\n" +
+                $"Animation tracks: {converted.Animation?.Tracks.Count ?? 0:N0}\\n\\n" +
+                string.Join("\\n\\n", converted.Warnings) +
+                "\\n\\nThe original file was not modified.",
+                "Skeletal hierarchy normalization",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            StatusText.Text = "Skeletal hierarchy normalization failed";
+            MessageBox.Show(
+                this,
+                "The skeletal interchange file could not be normalized:\\n\\n" + ex.Message,
+                "Skeletal normalization error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void SkeletalInterchangeButton_Click(object sender, RoutedEventArgs e)
