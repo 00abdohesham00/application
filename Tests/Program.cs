@@ -6176,7 +6176,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     byte[] embeddedPngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
     string materialTextureGlb = Path.Combine(temp, "material-texture.glb");
     File.WriteAllBytes(materialTextureGlb, CreateGlbFixture(
-        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"textures":[{"source":0}],"materials":[{"name":"TestPbr","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.6,0.7,1],"metallicFactor":0.25,"roughnessFactor":0.75,"baseColorTexture":{"index":0}},"alphaMode":"MASK","alphaCutoff":0.4,"doubleSided":true}]}""",
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33648}],"textures":[{"source":0,"sampler":0}],"materials":[{"name":"TestPbr","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.6,0.7,1],"metallicFactor":0.25,"roughnessFactor":0.75,"baseColorTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{"offset":[0.25,0.5],"rotation":0.75,"scale":[2,3],"texCoord":2}}}},"alphaMode":"MASK","alphaCutoff":0.4,"doubleSided":true}]}""",
         embeddedPngSignature));
     string materialTextureOutput = Path.Combine(temp, "material-texture-output");
     GlbMaterialTextureExtractionResult materialTextureResult =
@@ -6187,7 +6187,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         File.ReadAllBytes(Path.Combine(materialTextureOutput, "image_0000.png")).SequenceEqual(embeddedPngSignature) &&
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("metallicFactor").GetDouble() == 0.25 &&
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("file").GetString() == "image_0000.png" &&
-        materialTextureManifest.RootElement.GetProperty("sourceSha256").GetString()?.Length == 64);
+        materialTextureManifest.RootElement.GetProperty("sourceSha256").GetString()?.Length == 64 &&
+        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("sampler").GetProperty("wrapS").GetInt32() == 33071 &&
+        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("transform").GetProperty("texCoord").GetInt32() == 2);
 
     string externalImageFile = Path.Combine(temp, "external-image.png");
     File.WriteAllBytes(externalImageFile, embeddedPngSignature);
