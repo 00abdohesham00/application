@@ -39,11 +39,12 @@ Do not infer the resource layout from a DDS extension, DXT1, DXT5, or a file ext
 - Bounded Xenos address/untile primitives now exist for explicitly described 2D and 3D block surfaces. They separate tiled-address normalization from format decoding and apply an explicitly selected endian mode after untile.
 - Explicit 2D and 3D mip-chain conversion descriptors accept caller-supplied offsets, lengths, block dimensions, pitch, bytes-per-block and endian mode. The converter validates source ranges, rejects overlapping mip ranges, bounds output allocation and supports cancellation.
 - These primitives do **not** parse a game-specific resource descriptor, infer platform pitch or mip offsets, implement packed mip tails, handle arrays/cubemaps, create GPU resources, or emit a complete Xbox 360-native game resource. They are not proof of a playable target-game texture pipeline.
-- The next validation step is to add independently sourced, byte-for-byte reference fixtures for address/endian/mip behavior, then parse a documented target-game descriptor only when a legitimate sample and corroborating format evidence are available.
+- The regression suite now includes separate test-only implementations of Xenia's documented `Tiled2D` and `Tiled3D` address formulas and compares them across supported block sizes and tile/slice boundaries. This is an algorithm cross-check, not a byte-for-byte capture from a game resource. The next validation step remains independent byte fixtures for endian/mip behavior, then parsing a documented target-game descriptor only when a legitimate sample and corroborating format evidence are available.
 
 ## References
 
 - Xenia Xenos GPU source: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/xenos.h
+- Xenia tiled texture address reference (`Tiled2D` / `Tiled3D`): https://github.com/xenia-canary/xenia-canary/blob/canary_experimental/src/xenia/gpu/texture_address.h
 - TTGames-Workshop LIJ1 Xbox 360 prototype profile: https://github.com/Loomirr/TTGames-Workshop/blob/main/formats/nu20/lij1-xbox360/FORMAT.md
 - tex_codec platform texture layout and codec reference: https://github.com/hearhellacopters/tex_codec
 - Xenia GPU texture cache: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_cache.h
