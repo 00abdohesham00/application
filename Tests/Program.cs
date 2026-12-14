@@ -1523,6 +1523,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector reads bounded uncompressed true-color TGA dimensions",
         tgaHeaderResult.Format == "TGA" && tgaHeaderResult.Width == 256 && tgaHeaderResult.Height == 128);
 
+    tgaHeader[2] = 10;
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    RasterTextureHeader rleTgaResult = rasterHeaderInspector.Inspect(tgaHeaderPath);
+    Check("Raster header inspector accepts bounded RLE true-color TGA headers",
+        rleTgaResult.Format == "TGA" && rleTgaResult.Width == 256 && rleTgaResult.Height == 128);
+
+    tgaHeader[2] = 11;
+    tgaHeader[16] = 8;
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    RasterTextureHeader grayscaleTgaResult = rasterHeaderInspector.Inspect(tgaHeaderPath);
+    Check("Raster header inspector accepts bounded RLE grayscale TGA headers",
+        grayscaleTgaResult.Format == "TGA" && grayscaleTgaResult.Width == 256 && grayscaleTgaResult.Height == 128);
+
+    tgaHeader[2] = 2;
+    tgaHeader[16] = 24;
     tgaHeader[1] = 1;
     File.WriteAllBytes(tgaHeaderPath, tgaHeader);
     bool colorMappedTgaRejected = false;
