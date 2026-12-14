@@ -123,7 +123,7 @@ When a standalone `PARAM.SFO` file is already available, the game-folder analyze
 
 ### Plaintext PKG metadata extraction
 
-The **Extract PKG Metadata** toolbar action copies only a fixed allowlist of known plaintext entries (for example `param.sfo`, PlayGo metadata, icons and change-info files) into a new or empty output folder. It records SHA-256 hashes and skipped-entry reasons in a portable JSON report. Encrypted entries are skipped; no key derivation, decryption, PFS mounting, PFSC parsing or game-content extraction is performed. See [the extraction boundary and format notes](docs/PS4-PKG-PLAINTEXT-METADATA-EXTRACTION.md).
+The **Extract PKG Metadata** header action copies only a fixed allowlist of known plaintext entries (for example `param.sfo`, PlayGo metadata, icons and change-info files) into a new or empty output folder. It records SHA-256 hashes and skipped-entry reasons in a portable JSON report. Encrypted entries are skipped; no key derivation, decryption, PFS mounting, PFSC parsing or game-content extraction is performed. See [the extraction boundary and format notes](docs/PS4-PKG-PLAINTEXT-METADATA-EXTRACTION.md).
 
 ### BC6H and BC7 support boundary
 
