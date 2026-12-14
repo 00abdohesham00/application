@@ -2165,7 +2165,12 @@ public partial class MainWindow : Window
                 Directory.CreateDirectory(reportDirectory);
                 CompatibilityReportExporter.ExportJson(structuralValidation, validationJsonPath);
                 CompatibilityReportExporter.ExportHtml(structuralValidation, validationHtmlPath);
+                PreparedPackageSemanticValidationGateResult semanticValidation =
+                    new PreparedPackageSemanticValidationGate().ValidateAndWrite(
+                        folderPicker.FolderName, cancellationToken);
                 var detailedWarnings = new List<string>();
+                detailedWarnings.AddRange(semanticValidation.Validation.Issues
+                    .Select(issue => "SEMANTIC VALIDATION: " + issue));
                 detailedWarnings.AddRange(package.Warnings.Select(warning => "PACKAGE: " + warning));
                 detailedWarnings.AddRange(repairResults.SelectMany(repair =>
                     repair.Warnings.Select(warning =>
@@ -2186,6 +2191,16 @@ public partial class MainWindow : Window
                     detailedWarnings.Add("No package or material preparation warnings were reported.");
                 File.WriteAllLines(preparationWarningsPath, detailedWarnings);
 
+                if (!semanticValidation.Validation.IsValid)
+                {
+                    string reportRelativePath = Path.GetRelativePath(
+                        folderPicker.FolderName, semanticValidation.ReportPath);
+                    throw new InvalidDataException(
+                        $"Prepared-package semantic validation found {semanticValidation.Validation.Issues.Count:N0} issue(s). " +
+                        $"Review {reportRelativePath}, fix the OBJ/MTL/texture references, and rebuild. " +
+                        "No SHA-256 package manifest was created for an invalid package.");
+                }
+
                 var manifestService = new PreparedPackageManifestService();
                 cancellationToken.ThrowIfCancellationRequested();
                 PreparedPackageManifest createdManifest = manifestService.Create(
@@ -2196,10 +2211,13 @@ public partial class MainWindow : Window
                     cancellationToken);
                 PreparedPackageVerificationResult checkedPackage =
                     manifestService.Verify(folderPicker.FolderName, manifestPath, cancellationToken);
-                return (Manifest: createdManifest, Verification: checkedPackage);
+                return (Manifest: createdManifest, Verification: checkedPackage,
+                    SemanticValidation: semanticValidation);
             }, cancellationToken);
             PreparedPackageManifest manifest = packageMetadata.Manifest;
             PreparedPackageVerificationResult verification = packageMetadata.Verification;
+            PreparedPackageSemanticValidationGateResult semanticValidation =
+                packageMetadata.SemanticValidation;
             if (!verification.IsValid)
                 throw new InvalidDataException(
                     "The prepared package failed its SHA-256 integrity check: " +
@@ -2218,6 +2236,9 @@ public partial class MainWindow : Window
                 $"Independent mesh report verification: {meshVerification.FilesVerified} PSMB files verified. " +
                 $"Dependency graph: {dependencyGraph.EdgesAnalyzed} edges across {dependencyGraph.ModelsAnalyzed} models and {dependencyGraph.MaterialLibrariesAnalyzed} material libraries; " +
                 $"{dependencyGraph.UnresolvedReferences} unresolved references. " +
+                $"Semantic validation: {semanticValidation.Validation.ObjFilesChecked} OBJ, {semanticValidation.Validation.MaterialLibrariesChecked} MTL, " +
+                $"{semanticValidation.Validation.ReferencesChecked} references, {semanticValidation.Validation.Issues.Count} issues; " +
+                $"report: {Path.GetRelativePath(folderPicker.FolderName, semanticValidation.ReportPath)}. " +
                 $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
                 $"shader features identified: {shaderAnalysis.Features.Count}; unresolved material findings: {shaderAnalysis.BlockingUnknowns.Count}; " +
                 $"material warnings: {materialWarnings.Count}. " +
@@ -2245,6 +2266,8 @@ public partial class MainWindow : Window
                 $"{meshConversion.TotalTriangles:N0} triangles; read-back validated\n" +
                 $"Dependency graph: {dependencyGraph.EdgesAnalyzed} edges; unresolved references: {dependencyGraph.UnresolvedReferences}; " +
                 $"graph file: {Path.GetRelativePath(folderPicker.FolderName, dependencyGraph.OutputPath)}\n" +
+                $"Semantic validation: {semanticValidation.Validation.ObjFilesChecked} OBJ, {semanticValidation.Validation.MaterialLibrariesChecked} MTL, " +
+                $"{semanticValidation.Validation.ReferencesChecked} references; report: {Path.GetRelativePath(folderPicker.FolderName, semanticValidation.ReportPath)}\n" +
                 $"Material libraries analyzed: {materialLibraries.Length}; materials: {shaderAnalysis.MaterialsAnalyzed}; " +
                 $"features: {shaderAnalysis.Features.Count}; unresolved findings: {shaderAnalysis.BlockingUnknowns.Count}\n" +
                 $"Material analysis: {Path.GetRelativePath(folderPicker.FolderName, shaderAnalysisPath)}\n" +
