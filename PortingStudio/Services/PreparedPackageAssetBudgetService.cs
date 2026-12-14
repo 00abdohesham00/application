@@ -142,7 +142,8 @@ public sealed class PreparedPackageAssetBudgetService
                 else if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase) ||
                          extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase) ||
                          extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                         extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase))
+                         extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                         extension.Equals(".tga", StringComparison.OrdinalIgnoreCase))
                 {
                     RasterTextureHeader texture = rasterInspector.Inspect(path);
                     cancellationToken.ThrowIfCancellationRequested();
