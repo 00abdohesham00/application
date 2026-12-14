@@ -333,7 +333,49 @@ try
     Check("Xenos 2D mip-chain conversion rejects unknown endian modes",
         invalidMipEndianRejected);
 
+    bool nullMipDescriptorRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(
+            syntheticTiled, new Xbox360TextureMipLevelDescriptor[] { null! });
+    }
+    catch (ArgumentException) { nullMipDescriptorRejected = true; }
+    Check("Xenos 2D mip-chain conversion rejects null level descriptors",
+        nullMipDescriptorRejected);
 
+    bool oversizedMipOutputRejected = false;
+    try
+    {
+        Xbox360TextureSurfaceConverter.ConvertTiledMipChain(
+            syntheticTiled,
+            new[]
+            {
+                explicitMipChain[0] with
+                {
+                    WidthInBlocks = 8192,
+                    HeightInBlocks = 8192,
+                    PitchInBlocks = 8192,
+                    BytesPerBlock = 16
+                }
+            });
+    }
+    catch (ArgumentOutOfRangeException) { oversizedMipOutputRejected = true; }
+    Check("Xenos 2D mip-chain conversion enforces the combined output allocation limit",
+        oversizedMipOutputRejected);
+
+    using (var canceledMipChain = new CancellationTokenSource())
+    {
+        canceledMipChain.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360TextureSurfaceConverter.ConvertTiledMipChain(
+                twoMipPayload, explicitMipChain, canceledMipChain.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xenos 2D mip-chain conversion honors cancellation before processing",
+            cancellationObserved);
+    }
 
     bool invalidDescriptorRejectedBeforeUntile = false;
     try
