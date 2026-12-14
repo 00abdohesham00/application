@@ -2896,20 +2896,45 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         JsonSerializer.Deserialize<PreparedPackageManifest>(packageManifestText)!;
     PreparedPackageFile readmeEntry = parsedPackageManifest.Files.Single(
         item => item.RelativePath.Equals("readme.txt", StringComparison.OrdinalIgnoreCase));
+    string duplicateInventoryPath = OperatingSystem.IsWindows()
+        ? "README.TXT"
+        : "readme.txt";
     PreparedPackageManifest duplicatePathManifest = parsedPackageManifest with
     {
         FileCount = parsedPackageManifest.FileCount + 1,
         TotalBytes = parsedPackageManifest.TotalBytes + readmeEntry.SizeBytes,
         Files = parsedPackageManifest.Files.Append(
-            readmeEntry with { RelativePath = "README.TXT" }).ToArray()
+            readmeEntry with { RelativePath = duplicateInventoryPath }).ToArray()
     };
     File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(duplicatePathManifest));
     bool duplicateManifestPathRejected = false;
     try { packageVerifier.Verify(packageFolder, packageManifestPath); }
     catch (InvalidDataException) { duplicateManifestPathRejected = true; }
     File.WriteAllText(packageManifestPath, packageManifestText);
-    Check("Prepared package verifier rejects case-insensitive duplicate inventory paths",
+    Check("Prepared package verifier rejects duplicate inventory paths using filesystem path rules",
         duplicateManifestPathRejected);
+
+    if (!OperatingSystem.IsWindows())
+    {
+        string caseSensitivePackage = Path.Combine(temp, "CaseSensitivePreparedPackage");
+        string upperAssets = Path.Combine(caseSensitivePackage, "Assets");
+        string lowerAssets = Path.Combine(caseSensitivePackage, "assets");
+        Directory.CreateDirectory(upperAssets);
+        Directory.CreateDirectory(lowerAssets);
+        File.WriteAllText(Path.Combine(upperAssets, "mesh.obj"), "upper-case directory");
+        File.WriteAllText(Path.Combine(lowerAssets, "mesh.obj"), "lower-case directory");
+        string caseSensitiveManifestPath = Path.Combine(
+            caseSensitivePackage, "portingstudio-package-manifest.json");
+        PreparedPackageManifest caseSensitiveManifest = packageManifestService.Create(
+            caseSensitivePackage, caseSensitiveManifestPath, project,
+            CompatibilityProfile.BuiltIns[0].Name);
+        PreparedPackageVerificationResult caseSensitiveVerification =
+            packageVerifier.Verify(caseSensitivePackage, caseSensitiveManifestPath);
+        Check("Prepared package manifest preserves distinct case-sensitive directory paths",
+            caseSensitiveManifest.FileCount == 2 &&
+            caseSensitiveManifest.Files.Select(item => item.RelativePath).Distinct(StringComparer.Ordinal).Count() == 2 &&
+            caseSensitiveVerification.IsValid && caseSensitiveVerification.VerifiedFiles == 2);
+    }
 
     PreparedPackageManifest mismatchedExtensionManifest = parsedPackageManifest with
     {
