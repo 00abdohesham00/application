@@ -33,7 +33,7 @@ This is a fixed ID-to-path map. The extractor does not trust filenames supplied 
 
 ## Desktop workflow
 
-1. Select **Extract PKG Metadata** in the main toolbar.
+1. Select **Extract PKG Metadata** in the application header.
 2. Choose an authorized PS4 `.pkg` file.
 3. Choose a new or empty output folder.
 4. Review the copied plaintext entries, skipped-entry reasons and SHA-256 report.
