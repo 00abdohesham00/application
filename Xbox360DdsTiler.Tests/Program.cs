@@ -1,0 +1,363 @@
+using System.Buffers.Binary;
+using System.Text;
+using System.Security.Cryptography;
+using System.Text.Json;
+using PortingStudio.Services;
+
+int passed = 0;
+int failed = 0;
+void Check(string name, bool condition)
+{
+    if (condition) passed++; else failed++;
+    Console.WriteLine($"{(condition ? "PASS" : "FAIL")}  {name}");
+}
+
+byte[] MakeDds(string fourCc, int width, int height, int bytesPerBlock, int mipCount = 1,
+    uint dxgiFormat = 0, uint arraySize = 1, uint miscFlag = 0, uint caps2 = 0,
+    uint resourceDimension = 3)
+{
+    int offset = fourCc == "DX10" ? 148 : 128;
+    int blocksWide = Math.Max(1, (width + 3) / 4);
+    int blocksHigh = Math.Max(1, (height + 3) / 4);
+    var bytes = new byte[checked(offset + blocksWide * blocksHigh * bytesPerBlock)];
+    void Put(int position, uint value) =>
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(position, 4), value);
+
+    "DDS "u8.CopyTo(bytes);
+    Put(4, 124); Put(8, 0x0002100Fu); Put(12, (uint)height); Put(16, (uint)width);
+    Put(28, (uint)mipCount); Put(76, 32); Put(80, 4);
+    Encoding.ASCII.GetBytes(fourCc).CopyTo(bytes, 84);
+    Put(112, caps2);
+    if (fourCc == "DX10")
+    {
+        Put(128, dxgiFormat); Put(132, resourceDimension); Put(136, miscFlag); Put(140, arraySize);
+    }
+    new Random(width * 31 + height * 17 + bytesPerBlock).NextBytes(bytes.AsSpan(offset));
+    return bytes;
+}
+
+byte[] MakeDdsChain(string fourCc, int width, int height, int bytesPerBlock, int mipCount,
+    uint dxgiFormat = 0)
+{
+    byte[] baseLevel = MakeDds(fourCc, width, height, bytesPerBlock, mipCount: 1, dxgiFormat: dxgiFormat);
+    int dataOffset = fourCc == "DX10" ? 148 : 128;
+    long total = baseLevel.Length;
+    int mipWidth = width, mipHeight = height;
+    for (int level = 1; level < mipCount; level++)
+    {
+        mipWidth = Math.Max(1, mipWidth / 2);
+        mipHeight = Math.Max(1, mipHeight / 2);
+        total = checked(total + (long)Math.Max(1, (mipWidth + 3) / 4) *
+            Math.Max(1, (mipHeight + 3) / 4) * bytesPerBlock);
+    }
+    var result = new byte[checked((int)total)];
+    baseLevel.AsSpan(0, dataOffset).CopyTo(result);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(28, 4), (uint)mipCount);
+    baseLevel.AsSpan(dataOffset).CopyTo(result.AsSpan(dataOffset));
+    new Random(width * 19 + height * 23 + mipCount).NextBytes(result.AsSpan(baseLevel.Length));
+    return result;
+}
+
+bool Rejects(byte[] input)
+{
+    try { Xbox360DdsBaseLevelTiler.ConvertDdsBaseLevel(input); return false; }
+    catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or ArgumentOutOfRangeException)
+    { return true; }
+}
+
+foreach (var (fourCc, blockBytes) in new[] {
+    ("DXT1", 8), ("DXT3", 16), ("DXT5", 16), ("ATI2", 16), ("BC5U", 16)
+})
+foreach (var (width, height) in new[] {
+    (1, 1), (4, 4), (132, 68), (256, 256), (640, 360), (1024, 32), (32, 1024)
+})
+{
+    byte[] input = MakeDds(fourCc, width, height, blockBytes, mipCount: 5);
+    var tiled = Xbox360DdsBaseLevelTiler.ConvertDdsBaseLevel(input);
+    byte[] restored = Xbox360TextureUntiler.Untile2D(
+        tiled.Data, tiled.WidthInBlocks, tiled.HeightInBlocks,
+        tiled.PitchInBlocks, tiled.BytesPerBlock, tiled.EndianMode);
+    Check($"{fourCc} {width}x{height} round-trips base mip",
+        restored.AsSpan().SequenceEqual(input.AsSpan(128)) &&
+        tiled.Data.Length % 4096 == 0 && tiled.SourceMipCount == 5);
+}
+
+foreach (var (dxgi, blockBytes, name) in new[] {
+    (71u, 8, "DX10 BC1"), (74u, 16, "DX10 BC2"),
+    (77u, 16, "DX10 BC3"), (83u, 16, "DX10 BC5")
+})
+{
+    byte[] input = MakeDds("DX10", 132, 68, blockBytes, dxgiFormat: dxgi);
+    var tiled = Xbox360DdsBaseLevelTiler.ConvertDdsBaseLevel(input);
+    byte[] restored = Xbox360TextureUntiler.Untile2D(
+        tiled.Data, tiled.WidthInBlocks, tiled.HeightInBlocks,
+        tiled.PitchInBlocks, tiled.BytesPerBlock, tiled.EndianMode);
+    Check($"{name} round-trips base mip", restored.AsSpan().SequenceEqual(input.AsSpan(148)));
+}
+
+
+foreach (var (fourCc, blockBytes, dxgi) in new[] {
+    ("DXT1", 8, 0u), ("DXT5", 16, 0u), ("ATI2", 16, 0u),
+    ("DX10", 16, 83u)
+})
+{
+    const int mipCount = 5;
+    byte[] input = MakeDdsChain(fourCc, 256, 128, blockBytes, mipCount, dxgi);
+    var mips = Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(input);
+    int dataOffset = fourCc == "DX10" ? 148 : 128;
+    int width = 256, height = 128, sourceOffset = dataOffset;
+    bool allRoundTrip = mips.Count == mipCount;
+    for (int level = 0; level < mipCount; level++)
+    {
+        var mip = mips[level];
+        int widthBlocks = Math.Max(1, (width + 3) / 4);
+        int heightBlocks = Math.Max(1, (height + 3) / 4);
+        int levelBytes = checked(widthBlocks * heightBlocks * blockBytes);
+        byte[] restored = Xbox360TextureUntiler.Untile2D(
+            mip.Data, mip.WidthInBlocks, mip.HeightInBlocks,
+            mip.PitchInBlocks, mip.BytesPerBlock, mip.EndianMode);
+        allRoundTrip &= mip.Width == width && mip.Height == height &&
+            mip.SourceMipCount == mipCount &&
+            restored.AsSpan().SequenceEqual(input.AsSpan(sourceOffset, levelBytes));
+        sourceOffset += levelBytes;
+        width = Math.Max(1, width / 2);
+        height = Math.Max(1, height / 2);
+    }
+    Check($"{fourCc} complete mip chain converts and round-trips", allRoundTrip);
+}
+
+byte[] truncatedChain = MakeDdsChain("DXT5", 128, 64, 16, 5)[..^1];
+bool truncatedRejected = false;
+try { _ = Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(truncatedChain); }
+catch (InvalidDataException) { truncatedRejected = true; }
+Check("Truncated lower DDS mip is rejected", truncatedRejected);
+
+bool aggregateBudgetRejected = false;
+try
+{
+    _ = Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(
+        MakeDdsChain("DXT1", 256, 256, 8, 6), maximumTotalOutputBytes: 1);
+}
+catch (InvalidDataException) { aggregateBudgetRejected = true; }
+Check("DDS mip-chain aggregate output budget is enforced", aggregateBudgetRejected);
+
+bool cancelledChainRejected = false;
+using (var cancelled = new CancellationTokenSource())
+{
+    cancelled.Cancel();
+    try { _ = Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(
+        MakeDdsChain("DXT1", 64, 64, 8, 4), cancellationToken: cancelled.Token); }
+    catch (OperationCanceledException) { cancelledChainRejected = true; }
+}
+Check("DDS mip-chain conversion honors cancellation", cancelledChainRejected);
+
+
+var packageMips = Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(
+    MakeDdsChain("DXT5", 128, 64, 16, 4));
+string packageRoot = Path.Combine(Path.GetTempPath(), "PortingStudio-TiledMipTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(packageRoot);
+try
+{
+    string packagePath = Path.Combine(packageRoot, "tiled-output");
+    Xbox360TiledDdsMipPackageManifest manifest =
+        Xbox360TiledDdsMipPackageWriter.WriteNew(packageMips, packagePath);
+    Check("Tiled mip package writes every mip and its manifest",
+        manifest.MipCount == packageMips.Count &&
+        Directory.Exists(packagePath) &&
+        File.Exists(Path.Combine(packagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName)) &&
+        manifest.Mips.All(entry => File.Exists(Path.Combine(packagePath, entry.RelativePath))));
+
+    bool hashesMatch = manifest.Mips.All(entry =>
+    {
+        byte[] payload = File.ReadAllBytes(Path.Combine(packagePath, entry.RelativePath));
+        return payload.LongLength == entry.SizeBytes &&
+            Convert.ToHexString(SHA256.HashData(payload)) == entry.Sha256;
+    });
+    Check("Tiled mip package manifest SHA-256 hashes match written payloads", hashesMatch);
+
+    bool verifierAcceptsValidPackage = false;
+    try
+    {
+        Xbox360TiledDdsMipPackageManifest verified =
+            Xbox360TiledDdsMipPackageVerifier.Verify(packagePath);
+        verifierAcceptsValidPackage = verified.MipCount == packageMips.Count &&
+            verified.TotalBytes == manifest.TotalBytes;
+    }
+    catch { verifierAcceptsValidPackage = false; }
+    Check("Tiled mip package verifier accepts a valid package", verifierAcceptsValidPackage);
+
+    string firstPayloadPath = Path.Combine(packagePath, manifest.Mips[0].RelativePath);
+    byte[] originalFirstPayload = File.ReadAllBytes(firstPayloadPath);
+    byte[] tamperedFirstPayload = (byte[])originalFirstPayload.Clone();
+    tamperedFirstPayload[0] ^= 0x5A;
+    File.WriteAllBytes(firstPayloadPath, tamperedFirstPayload);
+    bool verifierRejectsTamperedPayload = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsTamperedPayload = true; }
+    File.WriteAllBytes(firstPayloadPath, originalFirstPayload);
+    Check("Tiled mip package verifier rejects tampered payload bytes", verifierRejectsTamperedPayload);
+
+    string manifestPath = Path.Combine(packagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
+    string originalManifestJson = File.ReadAllText(manifestPath);
+
+    var manifestWithoutTimestamp = System.Text.Json.Nodes.JsonNode.Parse(originalManifestJson)!.AsObject();
+    manifestWithoutTimestamp.Remove("CreatedUtc");
+    File.WriteAllText(manifestPath, manifestWithoutTimestamp.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    bool verifierRejectsMissingTimestamp = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsMissingTimestamp = true; }
+    File.WriteAllText(manifestPath, originalManifestJson);
+    Check("Tiled mip package verifier rejects a missing creation timestamp", verifierRejectsMissingTimestamp);
+
+    const string firstLimitation = "This is an application-defined intermediate package, not an Xbox 360 XPR/XG resource.";
+    File.WriteAllText(manifestPath, originalManifestJson.Replace(
+        JsonSerializer.Serialize(firstLimitation), "\"\"", StringComparison.Ordinal));
+    bool verifierRejectsEmptyLimitation = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsEmptyLimitation = true; }
+    File.WriteAllText(manifestPath, originalManifestJson);
+    Check("Tiled mip package verifier rejects empty limitation entries", verifierRejectsEmptyLimitation);
+
+    File.WriteAllText(manifestPath, originalManifestJson.Replace(
+        "\"RelativePath\": \"mip-00.bin\"",
+        "\"RelativePath\": \"../escape.bin\"",
+        StringComparison.Ordinal));
+    bool verifierRejectsTraversalPath = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsTraversalPath = true; }
+    File.WriteAllText(manifestPath, originalManifestJson);
+    Check("Tiled mip package verifier rejects manifest path traversal", verifierRejectsTraversalPath);
+
+    string endianToken = "\"EndianMode\": \"Swap8In16\"";
+    int firstEndian = originalManifestJson.IndexOf(endianToken, StringComparison.Ordinal);
+    int secondEndian = firstEndian < 0 ? -1 :
+        originalManifestJson.IndexOf(endianToken, firstEndian + endianToken.Length, StringComparison.Ordinal);
+    bool verifierRejectsMixedEndianModes = false;
+    if (secondEndian >= 0)
+    {
+        string mixedEndianJson = originalManifestJson.Remove(secondEndian, endianToken.Length)
+            .Insert(secondEndian, "\"EndianMode\": \"None\"");
+        File.WriteAllText(manifestPath, mixedEndianJson);
+        try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+        catch (InvalidDataException) { verifierRejectsMixedEndianModes = true; }
+        File.WriteAllText(manifestPath, originalManifestJson);
+    }
+    Check("Tiled mip package verifier rejects inconsistent per-mip endian modes", verifierRejectsMixedEndianModes);
+
+    bool verifierHonorsCancellation = false;
+    using (var verifierCancellation = new CancellationTokenSource())
+    {
+        verifierCancellation.Cancel();
+        try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath, verifierCancellation.Token); }
+        catch (OperationCanceledException) { verifierHonorsCancellation = true; }
+    }
+    Check("Tiled mip package verifier honors cancellation", verifierHonorsCancellation);
+
+    bool overwriteRejected = false;
+    try { _ = Xbox360TiledDdsMipPackageWriter.WriteNew(packageMips, packagePath); }
+    catch (IOException) { overwriteRejected = true; }
+    Check("Tiled mip package refuses to overwrite an existing destination", overwriteRejected);
+
+    bool invalidLayoutRejected = false;
+    try
+    {
+        var invalid = packageMips.ToArray();
+        invalid[0] = invalid[0] with { PitchInBlocks = 1 };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            invalid, Path.Combine(packageRoot, "invalid-output"));
+    }
+    catch (InvalidDataException) { invalidLayoutRejected = true; }
+    Check("Tiled mip package rejects inconsistent layout metadata", invalidLayoutRejected);
+
+    bool irregularMipChainRejected = false;
+    try
+    {
+        var irregular = packageMips.ToArray();
+        irregular[1] = irregular[1] with { Width = 60, WidthInBlocks = 15 };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            irregular, Path.Combine(packageRoot, "irregular-mip-chain"));
+    }
+    catch (InvalidDataException) { irregularMipChainRejected = true; }
+    Check("Tiled mip package rejects non-halving mip dimensions", irregularMipChainRejected);
+
+    bool unsupportedPackageFormatRejected = false;
+    try
+    {
+        var unsupported = packageMips.ToArray();
+        unsupported[0] = unsupported[0] with { Format = "BC7" };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            unsupported, Path.Combine(packageRoot, "unsupported-format"));
+    }
+    catch (InvalidDataException) { unsupportedPackageFormatRejected = true; }
+    Check("Tiled mip package rejects unsupported compression formats", unsupportedPackageFormatRejected);
+
+    bool mismatchedBlockSizeRejected = false;
+    try
+    {
+        var mismatched = packageMips.ToArray();
+        mismatched[0] = mismatched[0] with { BytesPerBlock = 8 };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            mismatched, Path.Combine(packageRoot, "mismatched-block-size"));
+    }
+    catch (InvalidDataException) { mismatchedBlockSizeRejected = true; }
+    Check("Tiled mip package rejects format and block-size mismatches", mismatchedBlockSizeRejected);
+
+    bool invalidEndianModeRejected = false;
+    try
+    {
+        var invalidEndian = packageMips.ToArray();
+        invalidEndian[0] = invalidEndian[0] with { EndianMode = (Xbox360TextureEndianMode)999 };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            invalidEndian, Path.Combine(packageRoot, "invalid-endian-mode"));
+    }
+    catch (InvalidDataException) { invalidEndianModeRejected = true; }
+    Check("Tiled mip package rejects undefined endian modes", invalidEndianModeRejected);
+
+    bool excessiveMipCountRejected = false;
+    try
+    {
+        var onePixel = packageMips[0] with
+        {
+            Width = 1,
+            Height = 1,
+            WidthInBlocks = 1,
+            HeightInBlocks = 1
+        };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            new[] { onePixel, onePixel }, Path.Combine(packageRoot, "excessive-mips"));
+    }
+    catch (InvalidDataException) { excessiveMipCountRejected = true; }
+    Check("Tiled mip package rejects more levels than base dimensions allow", excessiveMipCountRejected);
+
+    bool cancellationLeavesNoOutput = false;
+    string cancelledPath = Path.Combine(packageRoot, "cancelled-output");
+    using var packageCancellation = new CancellationTokenSource();
+    packageCancellation.Cancel();
+    try
+    {
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            packageMips, cancelledPath, packageCancellation.Token);
+    }
+    catch (OperationCanceledException) { cancellationLeavesNoOutput = !Directory.Exists(cancelledPath); }
+    Check("Cancelled tiled mip package does not publish partial output", cancellationLeavesNoOutput);
+}
+finally
+{
+    if (Directory.Exists(packageRoot))
+        Directory.Delete(packageRoot, recursive: true);
+}
+
+Check("Truncated DDS base payload is rejected", Rejects(MakeDds("DXT5", 64, 64, 16)[..^1]));
+Check("Unknown FourCC is rejected", Rejects(MakeDds("ABCD", 16, 16, 16)));
+Check("Cubemap DDS is rejected", Rejects(MakeDds("DXT1", 16, 16, 8, caps2: 0x200)));
+Check("Volume DDS is rejected", Rejects(MakeDds("DXT1", 16, 16, 8, caps2: 0x200000)));
+Check("DX10 arrays are rejected", Rejects(MakeDds("DX10", 16, 16, 8, dxgiFormat: 71, arraySize: 2)));
+Check("DX10 cubemaps are rejected", Rejects(MakeDds("DX10", 16, 16, 8, dxgiFormat: 71, miscFlag: 4)));
+Check("DX10 non-2D resources are rejected",
+    Rejects(MakeDds("DX10", 16, 16, 8, dxgiFormat: 71, resourceDimension: 4)));
+byte[] oversized = MakeDds("DXT1", 16, 16, 8);
+BinaryPrimitives.WriteUInt32LittleEndian(oversized.AsSpan(16, 4), uint.MaxValue);
+Check("Oversized DDS dimensions are rejected", Rejects(oversized));
+
+Console.WriteLine($"{passed} passed, {failed} failed");
+return failed == 0 ? 0 : 1;
