@@ -1,12 +1,12 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, 18:46 UTC  
+**Last consolidated:** 14 December 2026, 18:50 UTC  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation; PR #30 added cancellation to source-asset audit and plaintext PKG metadata extraction; PR #31 added dedicated cancellation regression coverage; PR #32 added a verified PSMB-to-vertex-stream intermediate and desktop workflow.  
-**Last verified feature checkpoint:** PR #32 merge commit `d59a2b63bfa7907d97ee57f39d14b697199e559c` on `part-a-development`.  
-**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #32 head run [#1634](https://github.com/00abdohesham00/application/actions/runs/49363337765) passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, source-asset cancellation **7 passed**, and vertex-stream package tests **10 passed**, all with 0 failures. PR #31 head and post-merge runs #1611/#1613 passed the five earlier suites. Optional vkd3d shader compilation was skipped because no compiler path was configured.
+**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation; PR #30 added cancellation to source-asset audit and plaintext PKG metadata extraction; PR #31 added dedicated cancellation regression coverage; PR #32 added a verified PSMB-to-vertex-stream intermediate and desktop workflow; PR #33 added mid-write cancellation/cleanup regression coverage.  
+**Last verified feature checkpoint:** PR #33 merge commit `1e499104fcd543c5caf3793412e96baac2e2dcd1` on `part-a-development`.  
+**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #33 head run [#1648](https://github.com/00abdohesham00/application/actions/runs/49364641664) passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, source-asset cancellation **7 passed**, and vertex-stream package tests **12 passed**, all with 0 failures. PR #32's head run #1634 passed the initial 10 vertex-stream checks. PR #31 head and post-merge runs #1611/#1613 passed the five earlier suites. Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -23,7 +23,7 @@ The percentages below are engineering-completion estimates against the intended 
 | E | Xbox 360 asset adaptation and target-format preparation | **28%** |
 | F | Runtime, executable generation and playable-port integration | **0%** |
 | G | Windows desktop application, workflows and integration | **81%** |
-| H | Regression coverage, verification, documentation and release readiness | **82%** |
+| H | Regression coverage, verification, documentation and release readiness | **83%** |
 | **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **36%** |
 
 The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 35% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
@@ -77,7 +77,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 
 ### H — Verification and release readiness
 - Latest verified Windows .NET 10 CI run #1634: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**; source-asset cancellation harness **7 passed / 0 failed**; vertex-stream package harness **10 passed / 0 failed**. PR #32's tested head was merged to `part-a-development` as `d59a2b6`.
-- Regression coverage includes synthetic mesh, texture, package, validation, skeletal interchange, shader package cancellation, Xenos tiled-mip package integrity, source-audit/PKG extraction cancellation including mid-copy cleanup, and PSMB v1/v2 vertex-stream layout, integrity and index-bound validation.
+- Regression coverage includes synthetic mesh, texture, package, validation, skeletal interchange, shader package cancellation, Xenos tiled-mip package integrity, source-audit/PKG extraction cancellation including mid-copy cleanup, and PSMB v1/v2 vertex-stream layout, integrity, index-bound validation, and mid-write cancellation with staging cleanup.
 - **Not complete:** testing against authorized real PS4/Xbox 360 game assets, visual UI walkthrough, target SDK/emulator/hardware validation, packaging/signing and final release acceptance.
 
 ## Verification rules
@@ -86,7 +86,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests, HLSL shader source and tiled-mip packages are neutral or application-defined intermediates, not Xbox 360-native game resources.
 4. The source-asset cancellation harness uses a synthetic PKG fixture; its pass result proves cancellation and staging cleanup only, not encrypted PFS extraction or proprietary game-content decoding.
-5. The vertex-stream package harness validates the application-defined intermediate only; it does not prove XDK declaration acceptance, native Xenos fetch behavior or hardware rendering.
+5. The vertex-stream package harness validates the application-defined intermediate and cancellation cleanup only; it does not prove XDK declaration acceptance, native Xenos fetch behavior or hardware rendering.
 6. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
 
 ## Next implementation priorities
