@@ -126,6 +126,43 @@ public sealed class SourceAssetClassifier
             "No supported content signature or recognized candidate extension was found. The format remains unknown.");
     }
 
+    public SourceAssetInventoryReport ClassifyFiles(
+        IEnumerable<string> filePaths,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filePaths);
+        const int maximumFiles = 100_000;
+        const long maximumAggregateBytes = 4L * 1024 * 1024 * 1024 * 1024;
+        var results = new List<SourceAssetClassification>();
+        var counts = new Dictionary<SourceAssetKind, int>();
+        long totalBytes = 0;
+
+        foreach (string path in filePaths)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (results.Count >= maximumFiles)
+                throw new InvalidDataException(
+                    $"Source asset inventory exceeds the {maximumFiles:N0}-file limit.");
+
+            SourceAssetClassification result = Classify(path, cancellationToken);
+            totalBytes = checked(totalBytes + result.SizeBytes);
+            if (totalBytes > maximumAggregateBytes)
+                throw new InvalidDataException(
+                    $"Source asset inventory exceeds the {maximumAggregateBytes:N0}-byte aggregate size limit.");
+
+            results.Add(result);
+            counts[result.Kind] = counts.GetValueOrDefault(result.Kind) + 1;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        results.Sort((left, right) =>
+            StringComparer.OrdinalIgnoreCase.Compare(left.FileName, right.FileName));
+
+        return new SourceAssetInventoryReport(
+            results.Count, totalBytes, results,
+            new System.Collections.ObjectModel.ReadOnlyDictionary<SourceAssetKind, int>(counts));
+    }
+
     private static SignatureMatch? MatchSignature(ReadOnlySpan<byte> data, long fileLength)
     {
         if (data.Length >= 4 && data[..4].SequenceEqual(new byte[] { 0x7f, (byte)'C', (byte)'N', (byte)'T' }))
@@ -205,3 +242,9 @@ public sealed class SourceAssetClassifier
         string FormatId,
         IReadOnlyList<string> Extensions);
 }
+
+public sealed record SourceAssetInventoryReport(
+    int FilesClassified,
+    long TotalBytes,
+    IReadOnlyList<SourceAssetClassification> Files,
+    IReadOnlyDictionary<SourceAssetKind, int> KindCounts);
