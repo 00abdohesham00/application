@@ -32,6 +32,7 @@ public partial class MainWindow : Window
 
     private string? _selectedPath;
     private ScanReport? _lastReport;
+    private TtGamesGameAnalysisReport? _lastTtGamesReport;
     private ICollectionView? _filesView;
     private ObjMeshData? _currentObjMesh;
     private CancellationTokenSource? _preparedPackageCancellation;
@@ -262,7 +263,7 @@ public partial class MainWindow : Window
             ScanReport report = _lastReport =
                 await _analyzer.AnalyzeAsync(_selectedPath);
 
-            TtGamesGameAnalysisReport ttGamesReport =
+            TtGamesGameAnalysisReport ttGamesReport = _lastTtGamesReport =
                 await new TtGamesGameAnalyzer().AnalyzeAsync(_selectedPath);
 
             _filesView = CollectionViewSource.GetDefaultView(report.Files);
