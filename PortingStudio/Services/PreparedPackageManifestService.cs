@@ -86,6 +86,7 @@ public sealed class PreparedPackageManifestService
             throw new InvalidOperationException("Package manifest must be inside the prepared package folder.");
         if (!File.Exists(manifestFile))
             throw new FileNotFoundException("Package manifest was not found.", manifestFile);
+        FileSystemPathSafety.RejectReparsePoints(manifestFile, "Package manifest");
         string[] actualPackageFiles = EnumeratePackageFiles(root, cancellationToken);
 
         const int maximumFiles = MaximumPackageFiles;
@@ -96,8 +97,11 @@ public sealed class PreparedPackageManifestService
         {
             if (new FileInfo(manifestFile).Length > MaximumManifestBytes)
                 return new PreparedPackageVerificationResult(false, 0, ["Manifest exceeds the 64 MiB safety limit."]);
-            string json = File.ReadAllText(manifestFile);
-            manifest = JsonSerializer.Deserialize<PreparedPackageManifest>(json);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var manifestStream = new FileStream(
+                manifestFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+            manifest = JsonSerializer.Deserialize<PreparedPackageManifest>(manifestStream);
+            cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
