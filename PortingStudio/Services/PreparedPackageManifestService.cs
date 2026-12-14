@@ -15,19 +15,26 @@ public sealed class PreparedPackageManifestService
     private const long MaximumManifestBytes = 64L * 1024 * 1024;
     private const int MaximumScannedEntries = 250_000;
 
-    public PreparedPackageManifest Create(string preparedRoot, string outputJson, string sourceProject, string profileName)
+    public PreparedPackageManifest Create(
+        string preparedRoot,
+        string outputJson,
+        string sourceProject,
+        string profileName,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(preparedRoot)) throw new DirectoryNotFoundException(preparedRoot);
         string root = Path.GetFullPath(preparedRoot), output = Path.GetFullPath(outputJson);
         string source = Path.GetFullPath(sourceProject);
         if (PathsOverlap(root, source)) throw new InvalidOperationException("Prepared package folder must be separate from the original source project.");
         if (File.Exists(output)) throw new IOException("Manifest output already exists; choose a new filename.");
         if (!IsWithin(root, output)) throw new InvalidOperationException("Package manifest must be written inside the prepared package folder.");
-        string[] packageFiles = EnumeratePackageFiles(root);
+        string[] packageFiles = EnumeratePackageFiles(root, cancellationToken);
         var files = new List<PreparedPackageFile>();
         long totalBytes = 0;
         foreach (string file in packageFiles)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.Equals(Path.GetFullPath(file), output, StringComparison.OrdinalIgnoreCase)) continue;
             if (files.Count >= MaximumPackageFiles)
                 throw new InvalidDataException($"Package manifest exceeds the {MaximumPackageFiles:N0}-file safety limit.");
@@ -37,7 +44,7 @@ public sealed class PreparedPackageManifestService
             if (totalBytes > MaximumPackageBytes)
                 throw new InvalidDataException("Package manifest exceeds the 4 GiB safety limit.");
             using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-            string hash = Convert.ToHexString(SHA256.HashData(stream));
+            string hash = ComputeSha256(stream, cancellationToken);
             files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),info.Length,hash,info.Extension.ToLowerInvariant()));
         }
         var manifest = new PreparedPackageManifest(
@@ -64,8 +71,12 @@ public sealed class PreparedPackageManifestService
         return manifest;
     }
 
-    public PreparedPackageVerificationResult Verify(string preparedRoot, string manifestPath)
+    public PreparedPackageVerificationResult Verify(
+        string preparedRoot,
+        string manifestPath,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!Directory.Exists(preparedRoot))
             throw new DirectoryNotFoundException(preparedRoot);
 
@@ -75,7 +86,7 @@ public sealed class PreparedPackageManifestService
             throw new InvalidOperationException("Package manifest must be inside the prepared package folder.");
         if (!File.Exists(manifestFile))
             throw new FileNotFoundException("Package manifest was not found.", manifestFile);
-        string[] actualPackageFiles = EnumeratePackageFiles(root);
+        string[] actualPackageFiles = EnumeratePackageFiles(root, cancellationToken);
 
         const int maximumFiles = MaximumPackageFiles;
         const long maximumBytes = MaximumPackageBytes;
@@ -106,6 +117,7 @@ public sealed class PreparedPackageManifestService
 
         foreach (PreparedPackageFile? entry in manifest.Files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (entry is null || string.IsNullOrWhiteSpace(entry.RelativePath) ||
                 Path.IsPathRooted(entry.RelativePath) ||
                 entry.RelativePath.Contains('\\') ||
@@ -163,7 +175,7 @@ public sealed class PreparedPackageManifestService
                 }
 
                 using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                string actualHash = Convert.ToHexString(SHA256.HashData(stream));
+                string actualHash = ComputeSha256(stream, cancellationToken);
                 if (!string.Equals(actualHash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     issues.Add($"SHA-256 mismatch: {entry.RelativePath}");
@@ -183,6 +195,7 @@ public sealed class PreparedPackageManifestService
         var actualPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string path in actualPackageFiles)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.Equals(Path.GetFullPath(path), manifestFile, StringComparison.OrdinalIgnoreCase))
                 continue;
             if (actualPaths.Count >= maximumFiles)
@@ -193,9 +206,13 @@ public sealed class PreparedPackageManifestService
             actualPaths.Add(Path.GetRelativePath(root, path).Replace('\\', '/'));
         }
         foreach (string unexpected in actualPaths.Except(expectedPaths, StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
             issues.Add($"Unexpected package file not listed in manifest: {unexpected}");
+        }
         foreach (string missing in expectedPaths.Except(actualPaths, StringComparer.OrdinalIgnoreCase))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!issues.Any(issue => issue.Contains(missing, StringComparison.OrdinalIgnoreCase)))
                 issues.Add($"Manifest entry is not present in package: {missing}");
         }
@@ -210,7 +227,21 @@ public sealed class PreparedPackageManifestService
         return string.Equals(x,y,StringComparison.OrdinalIgnoreCase) || x.StartsWith(y+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase) || y.StartsWith(x+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
     }
     private static bool IsWithin(string root,string path){string rel=Path.GetRelativePath(root,path);return !Path.IsPathRooted(rel)&&rel!=".."&&!rel.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal);}
-    private static string[] EnumeratePackageFiles(string root)
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static string[] EnumeratePackageFiles(string root, CancellationToken cancellationToken)
     {
         FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
         var pendingDirectories = new Stack<string>();
@@ -220,9 +251,11 @@ public sealed class PreparedPackageManifestService
 
         while (pendingDirectories.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string directory = pendingDirectories.Pop();
             foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 scannedEntries++;
                 if (scannedEntries > MaximumScannedEntries)
                     throw new InvalidDataException(
