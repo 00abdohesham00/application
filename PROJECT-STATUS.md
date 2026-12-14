@@ -43,7 +43,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
-- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats.
+- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT preview with explicit finite-value clamping and non-finite handling.
 - Bounded Xenos 2D/3D address, untile, endian and explicit mip-chain primitives, plus descriptor validation and storage estimates.
 - **Not complete:** automatic PS4 texture-resource discovery, all platform-specific formats, packed mip tails, full cube/array resource handling and a complete Xbox 360-native texture writer. Linear estimates are not native tiled allocation sizes.
 
@@ -75,19 +75,20 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 
 ## Verification rules
 
-1. The 596-pass result applies to commit `3890da3` only. The later WPF coordinate-conversion workflow at `84a10e9` is not yet verified until its Windows run succeeds.
+1. The 598-pass result applies to commit `5b23e24` and is verified by Windows .NET 10 CI run `49337161168`. The subsequent DXGI half-float DDS preview implementation at `3fe4dc8` requires its own CI result.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests and prepared asset folders are neutral intermediates, not Xbox 360-native game resources.
 4. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
 
 ## Next implementation priorities
 
-1. Complete CI verification of the latest toolbar-initialization hardening; then add visible progress reporting and workflow-level UI regression coverage.
-2. Connect texture metadata/layout stages to a documented resource descriptor and make unsupported layouts fail explicitly.
-3. Define and document the target asset contract before emitting any native Xbox 360 resource bytes.
-4. Integrate shader work only from a retrievable, reviewable source branch/bundle; then add CI and reproducible shader fixtures.
-5. Improve long-running WPF workflows with consistent asynchronous execution, cancellation and determinate progress.
-6. Keep building regression fixtures and run real-asset validation only when authorized sample assets and the relevant formats are available.
+1. Complete CI verification of the DXGI half-float DDS preview addition; fix any build or regression failures before extending the format matrix.
+2. Add visible progress reporting and workflow-level UI regression coverage for cancellable skeletal conversion.
+3. Connect texture metadata/layout stages to a documented resource descriptor and make unsupported layouts fail explicitly.
+4. Define and document the target asset contract before emitting any native Xbox 360 resource bytes.
+5. Integrate shader work only from a retrievable, reviewable source branch/bundle; then add CI and reproducible shader fixtures.
+6. Improve long-running WPF workflows with consistent asynchronous execution, cancellation and determinate progress.
+7. Keep building regression fixtures and run real-asset validation only when authorized sample assets and the relevant formats are available.
 
 ## Local pull and verification
 
