@@ -4,9 +4,9 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest verified implementation commit:** `98d0dd6857f89bc6c9d4c8ed025d0573724d78e0` (DXGI half-float DDS preview and PNG export integration)  
-**Last verified code checkpoint:** `98d0dd6857f89bc6c9d4c8ed025d0573724d78e0`  
-**Verification:** Windows .NET 10 WPF Release build passed; regression suite **604 passed, 0 failed** in [GitHub Actions run 49339287758](https://github.com/00abdohesham00/application/actions/runs/49339287758). The user also confirmed a local Release build succeeded after pulling commit `98d0dd6`. The follow-up alpha-metadata edge-case tests committed after that checkpoint are awaiting CI.
+**Latest verified implementation commit:** `b8d0a9ee24040c5b4f1faf24b8150f749971c5c8` (DDS alpha-mode regression coverage)  
+**Last verified code checkpoint:** `b8d0a9ee24040c5b4f1faf24b8150f749971c5c8`  
+**Verification:** Windows .NET 10 WPF Release build passed; regression suite **607 passed, 0 failed** in [GitHub Actions run 49339941365](https://github.com/00abdohesham00/application/actions/runs/49339941365). The user also confirmed a local Release build succeeded after pulling commit `98d0dd6`. The follow-up research-note refresh is documentation-only.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -69,13 +69,13 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** full end-to-end guided workflow, consistent progress/cancellation across every long-running operation, comprehensive UI walkthrough and usability polish.
 
 ### H — Verification and release readiness
-- Windows CI Windows .NET 10 WPF Release build and 604 regression checks passed at commit `98d0dd6`; the next alpha-metadata edge-case test addition is pending its own run.
+- Windows CI .NET 10 WPF Release build and 607 regression checks passed at commit `b8d0a9e`; the regression suite includes DX10 premultiplied, opaque, custom and invalid alpha-mode cases.
 - Regression coverage includes synthetic mesh, texture, package, validation and skeletal interchange cases.
 - **Not complete:** testing against authorized real PS4/Xbox 360 game assets, visual UI walkthrough, target SDK/emulator/hardware validation, packaging/signing and final release acceptance.
 
 ## Verification rules
 
-1. The 604-pass result applies to commit `98d0dd6` and is verified by Windows .NET 10 CI run `49339287758`. Subsequent test-only additions for premultiplied/custom/invalid alpha metadata are pending CI.
+1. The 607-pass result applies to commit `b8d0a9e` and is verified by Windows .NET 10 CI run `49339941365`. The later Xenos research-note refresh changes documentation only.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests and prepared asset folders are neutral intermediates, not Xbox 360-native game resources.
 4. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
