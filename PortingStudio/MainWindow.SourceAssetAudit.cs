@@ -1,0 +1,106 @@
+using System;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using PortingStudio.Services;
+
+namespace PortingStudio;
+
+public partial class MainWindow
+{
+    private async void AuditSourceAssets_Click(object sender, RoutedEventArgs e)
+    {
+        if (_lastReport is null || _lastTtGamesReport?.SourceAssetInventory is null ||
+            string.IsNullOrWhiteSpace(_selectedPath))
+        {
+            MessageBox.Show(
+                this,
+                "Choose a game folder and run Analyze Files before auditing source assets.",
+                "Source analysis required",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        if (sender is Button button)
+            button.IsEnabled = false;
+
+        try
+        {
+            StatusText.Text = "Auditing source assets...";
+            FooterText.Text =
+                "Computing bounded streaming SHA-256 hashes and building a conservative readiness report. Source files remain unchanged.";
+
+            string root = _lastReport.RootPath;
+            string[] paths = _lastReport.Files
+                .Select(file => System.IO.Path.Combine(root, file.RelativePath))
+                .ToArray();
+            SourceAssetInventoryReport inventory = _lastTtGamesReport.SourceAssetInventory;
+
+            SourceAssetReadinessReport report = await Task.Run(() =>
+            {
+                SourceAssetDuplicateAuditReport duplicates =
+                    new SourceAssetDuplicateAnalyzer().Analyze(paths);
+                return new SourceAssetReadinessReportBuilder().Build(inventory, duplicates);
+            });
+
+            var summary = new StringBuilder();
+            summary.AppendLine("SOURCE ASSET READINESS AUDIT");
+            summary.AppendLine($"Files reviewed: {report.FilesReviewed:N0}");
+            summary.AppendLine($"Inventory size: {FormatBytes(report.InventoryBytes)}");
+            summary.AppendLine($"Signature verified; needs structural inspector: {report.SignatureVerifiedCount:N0}");
+            summary.AppendLine($"Extension-only candidates: {report.CandidateCount:N0}");
+            summary.AppendLine($"Malformed or truncated: {report.MalformedCount:N0}");
+            summary.AppendLine($"Unknown formats: {report.UnknownCount:N0}");
+            summary.AppendLine($"Byte-identical duplicate groups: {report.DuplicateGroupCount:N0}");
+            summary.AppendLine($"Files in duplicate groups: {report.FilesInDuplicateGroups:N0}");
+            summary.AppendLine();
+
+            foreach (SourceAssetDuplicateGroup group in report.DuplicateGroups.Take(20))
+            {
+                summary.AppendLine($"{group.Files.Count:N0} identical file(s), {FormatBytes(group.SizeBytes)}, SHA-256 {group.Sha256}");
+                foreach (SourceAssetDuplicateFile file in group.Files.Take(8))
+                    summary.AppendLine($"  {System.IO.Path.GetRelativePath(root, file.Path)}");
+                if (group.Files.Count > 8)
+                    summary.AppendLine($"  ... and {group.Files.Count - 8:N0} more");
+            }
+
+            if (report.DuplicateGroupCount > 20)
+                summary.AppendLine($"Only the first 20 of {report.DuplicateGroupCount:N0} duplicate groups are shown.");
+
+            if (report.Warnings.Count > 0)
+            {
+                summary.AppendLine();
+                summary.AppendLine($"Warnings: {report.Warnings.Count:N0}");
+                foreach (string warning in report.Warnings.Take(20))
+                    summary.AppendLine($"  WARNING: {warning}");
+                if (report.Warnings.Count > 20)
+                    summary.AppendLine($"  ... and {report.Warnings.Count - 20:N0} more");
+            }
+
+            summary.AppendLine();
+            summary.AppendLine("Limitations:");
+            foreach (string limitation in report.Limitations)
+                summary.AppendLine($"  - {limitation}");
+
+            InspectionText.Text = summary.ToString();
+            StatusText.Text = "Source asset audit complete";
+            FooterText.Text =
+                "Audit is read-only. Matching hashes mean byte-identical content, not semantic equivalence or Xbox 360 compatibility.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Source asset audit failed";
+            FooterText.Text = "Source files were not modified.";
+            MessageBox.Show(this, ex.Message, "Source asset audit error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (sender is Button actionButton)
+                actionButton.IsEnabled = true;
+        }
+    }
+}
