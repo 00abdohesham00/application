@@ -37,3 +37,5 @@ jobs:
         run: dotnet run --project ShaderGeneration.Tests/ShaderGeneration.Tests.csproj --configuration Release
       - name: Run Xenos DDS tiler tests
         run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release
+      - name: Run source asset cancellation tests
+        run: dotnet run --project SourceAssetCancellation.Tests/SourceAssetCancellation.Tests.csproj --configuration Release
