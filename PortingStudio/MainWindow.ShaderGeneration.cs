@@ -1,4 +1,6 @@
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using Microsoft.Win32;
 using PortingStudio.Services;
@@ -7,8 +9,13 @@ namespace PortingStudio;
 
 public partial class MainWindow
 {
+    private CancellationTokenSource? _shaderGenerationCancellation;
+
     private async void GenerateXbox360Shaders_Click(object sender, RoutedEventArgs e)
     {
+        if (_shaderGenerationCancellation is not null)
+            return;
+
         OpenFileDialog materialDialog = new()
         {
             Title = "Select the OBJ material library",
@@ -35,7 +42,7 @@ public partial class MainWindow
         if (outputDialog.ShowDialog(this) != true) return;
 
         string packageName = Path.GetFileNameWithoutExtension(materialDialog.FileName) +
-            "_Xbox360ShaderPackage";
+            "_Xbox360ShaderPackage-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff");
         string outputDirectory = Path.Combine(outputDialog.FolderName, packageName);
         string? assetRoot = Path.GetDirectoryName(materialDialog.FileName);
         if (!string.IsNullOrWhiteSpace(_selectedPath) && Directory.Exists(_selectedPath))
@@ -47,17 +54,24 @@ public partial class MainWindow
                 assetRoot = _selectedPath;
         }
 
+        using var cancellation = new CancellationTokenSource();
+        _shaderGenerationCancellation = cancellation;
+        CancelShaderGenerationButton.IsEnabled = true;
         try
         {
             StatusText.Text = "Validating material and PSMB tangent bindings...";
-            FooterText.Text = "Generating Shader Model 3 source and per-material binding metadata.";
+            FooterText.Text =
+                "Generating Shader Model 3 HLSL source, per-material binding metadata and unchanged source texture copies. Cancellation removes staged output.";
             var pipeline = new Xbox360MaterialAssetPipeline();
             Xbox360MaterialAssetPipelineResult result = await Task.Run(() =>
                 pipeline.GenerateAndWrite(
                     materialDialog.FileName,
                     meshDialog.FileName,
                     outputDirectory,
-                    assetRoot));
+                    assetRoot,
+                    new Xbox360ShaderGenerationOptions(),
+                    cancellation.Token),
+                cancellation.Token);
 
             string summary =
                 "XBOX 360 SHADER SOURCE PACKAGE CREATED\n" +
@@ -78,9 +92,14 @@ public partial class MainWindow
 
             InspectionText.Text = summary;
             StatusText.Text = "Shader source package generated";
-            FooterText.Text = "Review the generated material-bindings.json and asset-pipeline-manifest.json before target integration.";
+            FooterText.Text = "Review generated material-bindings.json and asset-pipeline-manifest.json before target integration.";
             MessageBox.Show(summary, "Shader source generation complete",
                 MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Shader source generation cancelled";
+            FooterText.Text = "The pipeline stopped and removed its staged output. No partial shader package was published.";
         }
         catch (Exception ex)
         {
@@ -89,5 +108,18 @@ public partial class MainWindow
             MessageBox.Show(ex.Message, "Shader source generation error",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally
+        {
+            _shaderGenerationCancellation = null;
+            CancelShaderGenerationButton.IsEnabled = false;
+        }
+    }
+
+    private void CancelShaderGeneration_Click(object sender, RoutedEventArgs e)
+    {
+        _shaderGenerationCancellation?.Cancel();
+        CancelShaderGenerationButton.IsEnabled = false;
+        StatusText.Text = "Cancelling shader generation...";
+        FooterText.Text = "Waiting for the bounded package operation to stop and clean its staging directory.";
     }
 }
