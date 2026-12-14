@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added `CoordinateSystemConversionService` for neutral skeletal positions, inverse-bind matrices and local animation transforms using the existing PSMB uniform-scale/axis-reflection contract. Odd reflections reverse triangle winding; skin weights and joint indices are preserved.
+- Added regression checks for scaled/reflected positions, inverse-bind and quaternion basis conversion, winding, input immutability, invalid options and transform boundaries. This does not infer proprietary source conventions or produce target-native skinning resources.
 - Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.
 - Added mesh and animation validation on both save and load, a 64 MiB file limit, atomic output publication, cancellation checks and reparse-point protection.
 - Added a desktop action to load and validate skeletal interchange files and display geometry, influence and animation summaries.
