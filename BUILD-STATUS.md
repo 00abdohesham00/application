@@ -688,3 +688,7 @@ The following implementation work has been added after the last recorded Windows
 - Cancellation is honored during source read, tiling and staged publication; after atomic publication, verification completes and the UI reports the actual published folder if verification fails.
 - The full DDS source path is checked for symbolic links/reparse points. The package verifier checks format, exact mip progression, pitch/allocation coverage, endian consistency, bounded manifest metadata, safe payload paths, sizes and SHA-256 hashes.
 - The latest rebased code is undergoing Windows .NET 10 CI verification.
+
+## Rebased branch verification
+
+- Windows .NET 10 CI [#1452](https://github.com/00abdohesham00/application/actions/runs/49188268781) passed both Release builds with **0 warnings / 0 errors**, existing regression suite **432 passed / 0 failed**, and Xenos tiler/package/verifier harness **71 passed / 0 failed**.
