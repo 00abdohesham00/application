@@ -164,6 +164,8 @@ public sealed class DdsTextureInspector
             warnings.Add($"Legacy DDS cube map declares only {cubeFaceCount} of 6 faces; payload estimate includes only the declared faces.");
         if (format.Contains("_TYPELESS", StringComparison.Ordinal))
             warnings.Add("The DXGI format is typeless; a concrete resource/view interpretation is required before decoding or conversion.");
+        if (format.Contains("FLOAT", StringComparison.Ordinal))
+            warnings.Add("Floating-point DDS values are recognized for metadata and preview; the built-in RGBA preview clamps finite channel values to [0, 1] and maps non-finite values to zero. HDR range is not preserved.");
         if (format.Contains("BC6H", StringComparison.Ordinal) || format.Contains("BC7", StringComparison.Ordinal))
             warnings.Add("BC6H/BC7 metadata and payload sizing are recognized, but pixel decoding is not currently supported by the built-in DDS preview converter.");
         if (payload < 0)
@@ -210,6 +212,7 @@ public sealed class DdsTextureInspector
 
     private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapDxgiFormat(uint format) => format switch
     {
+        10 => ("DXGI R16G16B16A16_FLOAT", false, 0, 8),
         11 => ("DXGI R16G16B16A16_UNORM", false, 0, 8),
         24 => ("DXGI R10G10B10A2_UNORM", false, 0, 4),
         28 => ("DXGI R8G8B8A8_UNORM", false, 0, 4),
