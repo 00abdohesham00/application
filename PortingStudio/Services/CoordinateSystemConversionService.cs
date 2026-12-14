@@ -86,8 +86,9 @@ public sealed class CoordinateSystemConversionService
             source, destination,
             (float)(source.MetersPerUnit / destination.MetersPerUnit));
         _directionConversion = CreateConversionMatrix(source, destination, 1f);
-        if (!Matrix4x4.Invert(_directionConversion, out _inverseDirectionConversion))
+        if (!Matrix4x4.Invert(_directionConversion, out Matrix4x4 inverseDirectionConversion))
             throw new InvalidDataException("Coordinate-system basis conversion is not invertible.");
+        _inverseDirectionConversion = inverseDirectionConversion;
     }
 
     public CoordinateSystemDefinition Source => _source;
