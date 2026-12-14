@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added bounded GLB 2.0 structural inspection for container length, chunk order/alignment/bounds, strict JSON parsing, embedded buffer/BIN consistency and basic scene resource counts. Added regression coverage for valid containers, malformed lengths/JSON, unsupported asset versions, invalid buffer declarations, duplicate JSON chunks, unknown chunks and cancellation. This is structural validation only; it does not decode GLB resources or produce Xbox 360-ready assets.
+
 - Added bounded source-asset signature classification and batch inventory to the TT Games game-analysis workflow. Known PKG/SFO, DDS, PNG, JPEG, WAVE, Ogg, ZIP, GLB and PSMB signatures are distinguished from extension-only candidates; mismatched extensions and malformed/truncated headers are reported explicitly. DAT/HDR and TT Games-specific resources remain unverified candidates. Added regression coverage for signature verification, mismatches, malformed headers, unknown resources, cancellation, inventory totals and analysis-workflow integration.
 
 - Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.

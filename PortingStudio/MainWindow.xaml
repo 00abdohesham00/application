@@ -135,6 +135,12 @@
                         VerticalAlignment="Center"
                         Background="#8A3F3F"
                         ToolTip="Request cancellation of the active prepared-package workflow"/>
+                <Button Grid.Column="13"
+                        Content="Inspect GLB"
+                        Click="InspectGlb_Click"
+                        VerticalAlignment="Center"
+                        Background="#386A78"
+                        ToolTip="Validate GLB 2.0 container structure and embedded JSON without modifying the source file"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
