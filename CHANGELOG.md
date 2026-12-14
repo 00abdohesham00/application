@@ -1,5 +1,7 @@
 ## Unreleased
 
+- GLB 2.0 inspection now validates sparse accessors, including sparse-only accessors, sparse count limits, index component types, index/value bufferView references, alignment, byte ranges and the prohibition on byteStride for sparse views. BufferView offsets are checked for four-byte alignment. Added regression fixtures for valid sparse-only data, truncated sparse values and invalid sparse byteStride. Also removed a nullable-flow warning in vertex-stream package verification.
+
 - Integrated optional vertex-stream package generation into the dependency-closed prepared-package workflow. The pipeline now stages OBJ preparation, PSMB conversion, optional verified vertex/index streams and final package-manifest hashing together, then atomically publishes the completed directory. Added a package cancellation control that discards the unique staged output on cancellation or failure.
 
 - Added a verified PSMB-to-vertex-stream intermediate package writer and main-window export/cancel workflow. It emits per-submesh FLOAT3 positions, normalized SHORT4N normals/tangents when present, FLOAT16_2 UVs and UInt16 indices with SHA-256 manifests, staged publication and read-back validation. The format is explicitly an application-defined intermediate, not a native Xenos fetch declaration or XG/XPR resource. Regression coverage now cancels during staged vertex serialization and verifies the temporary package is removed without publishing partial output.
