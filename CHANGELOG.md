@@ -3,6 +3,7 @@
 - DDS DX10 inspection now reports premultiplied, opaque, and custom alpha semantics. The linear preview honors the declared opaque mode by forcing output alpha to 255; premultiplied and custom modes are explicitly disclosed rather than silently reinterpreted.
 - Texture conversion now routes supported DXGI R16 formats, including R16G16B16A16_FLOAT, through the linear DDS decoder; half-float input can be exported to PNG with the documented SDR clamp behavior.
 - Added DXGI R16_FLOAT and R16G16_FLOAT metadata recognition and top-mip preview decoding. Single-channel values are expanded to grayscale RGBA; two-channel values populate red/green with blue set to zero. Both use the documented half-float SDR clamp behavior. Added padded-row, out-of-range/NaN clamp, undersized-pitch and truncated-row regression coverage for both formats.
+- Added test-only cross-checks of the 2D and 3D Xenos tiled-address calculations against the corresponding Xenia `Tiled2D` and `Tiled3D` reference formulas across supported block sizes and tile/slice boundaries. This verifies the address math only; it does not validate a game-specific resource descriptor or native resource writer.
 
 ## 14 December 2026 — DXGI half-float DDS preview
 
