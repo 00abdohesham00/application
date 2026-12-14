@@ -1,0 +1,51 @@
+# Xenos DDS tiling
+
+`Xbox360DdsBaseLevelTiler` is the forward counterpart to the repository's bounded
+`Xbox360TextureUntiler` for plain 2D block-compressed DDS textures.
+
+## Supported input
+
+- Legacy DXT1, DXT3, DXT5, ATI2 and BC5U FourCCs.
+- DX10 BC1, BC2, BC3 and BC5 formats (including typeless variants with identical block layouts).
+- One 2D surface only: arrays, cubemaps and volume resources are rejected.
+- Xenos 2D block addressing with 32-block pitch alignment, 4 KiB output allocation rounding and explicit `Swap8In16` element byte order.
+
+## Conversion operations
+
+- `ConvertDdsBaseLevel` converts mip zero and reports the source-declared mip count. It does not require or convert the lower source mip payloads.
+- `ConvertDdsMipChain` requires the complete standard linear DDS BC mip chain and converts each mip into a separately allocated tiled buffer. It validates the maximum legal mip count, every level's source extent, per-level output limits and a configurable aggregate output budget (512 MiB by default), and honors cancellation.
+- The returned mip list is ordered from largest to smallest. Each result contains its visible dimensions, block dimensions, aligned pitch, endian mode and page-rounded data.
+
+## Explicit limits
+
+- No BC4, BC6H, BC7, uncompressed formats, arrays, cubemaps or volumes.
+- No packed Xenos mip-tail reconstruction: every returned level is an independent allocation. The source layout is standard linear DDS, not a proprietary Xbox 360 container.
+- No XPR/XG container, GPU fetch constants, XEX generation, SDK build or hardware validation.
+- The caller must still provide and validate the remaining resource metadata required by a real Xbox 360 runtime.
+- The 4 KiB rounded output is a bounded buffer representation, not proof of a complete hardware allocation descriptor.
+
+## Verification
+
+Run the platform-neutral harness:
+
+```powershell
+dotnet run --project Xbox360DdsTiler.Tests -c Release
+```
+
+It checks base-level and complete mip-chain round trips using the repository's own untile/endian implementation, malformed/truncated input, aggregate limits and cancellation. This is an internal consistency test, not independent validation against XDK output or physical hardware.
+
+## Intermediate package output
+
+`Xbox360TiledDdsMipPackageWriter.WriteNew` writes a new, separate directory containing
+`mip-00.bin`, `mip-01.bin`, and so on, plus
+`xenos-tiled-mip-manifest.json`. The manifest records the format, visible dimensions,
+block dimensions, pitch, endian mode, file length and SHA-256 digest for each mip.
+
+The writer snapshots the input descriptor list, validates the layout and aggregate
+512 MiB payload limit, hashes while writing, honors cancellation, stages the complete
+directory beside the destination and publishes it with a no-overwrite directory move.
+It rejects symbolic-link/reparse-point parent paths. A failed or cancelled operation
+cleans its staging directory.
+
+This is a reproducible intermediate asset folder defined by Porting Studio. It is
+not an official Xbox 360 resource container and does not replace XPR/XG generation.

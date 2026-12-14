@@ -668,3 +668,11 @@ The following implementation work has been added after the last recorded Windows
 - The manifest must include a non-empty, bounded limitations list; empty, missing, or oversized declarations are rejected instead of allowing an apparently valid package to omit its qualification scope.
 - Added regression checks for default timestamps, missing limitations and oversized limitation entries.
 - Windows .NET 10 CI [#1441](https://github.com/00abdohesham00/application/actions/runs/49186808873) passed both Release builds with **0 warnings / 0 errors** and the regression runner with **432 passed / 0 failed**.
+
+## E/F/G — bounded Xenos DDS mip-chain package
+
+- Added bounded forward tiling for plain 2D legacy/DX10 BC1, BC2, BC3 and BC5 DDS resources, for both base levels and complete standard linear mip chains. Cubemaps, arrays, volumes and unsupported formats remain explicitly rejected.
+- Added staged no-overwrite publication of an application-defined package with one binary payload per independently tiled mip and a versioned JSON manifest containing layout metadata and SHA-256 hashes.
+- Uses Xenos 2D tiled addressing, 32-block pitch alignment, explicit byte-order transform and page-rounded allocation. This does not create packed Xenos mip tails, GPU fetch constants, XPR/XG resources or XEX output.
+- Added a platform-neutral test harness for legacy and DX10 formats, odd/non-square dimensions, round trips, invalid DDS metadata, truncation, unsupported resource types, cancellation and package integrity.
+- The Windows CI workflow now includes this stacked branch as a pull-request target. Verification is being rerun after rebasing onto the latest A-D development head.
