@@ -32,6 +32,13 @@
                            Margin="0,3,0,0"/>
             </StackPanel>
 
+            <Button DockPanel.Dock="Right"
+                    Content="Xenos DDS Mip Export"
+                    Click="OpenXenosDdsTiling_Click"
+                    VerticalAlignment="Center"
+                    Margin="0,0,10,0"
+                    Background="#28634F"
+                    ToolTip="Convert a supported standard DDS mip chain into a SHA-256-described Xenos tiled intermediate package."/>
             <Border DockPanel.Dock="Right"
                     Background="#20352D"
                     CornerRadius="14"

@@ -1,0 +1,228 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+/// <summary>
+/// Performs bounded structural and integrity verification of a Porting Studio
+/// tiled-mip intermediate package. This does not certify Xenos hardware metadata.
+/// </summary>
+public static class Xbox360TiledDdsMipPackageVerifier
+{
+    private const long MaximumManifestBytes = 1024 * 1024;
+
+    public static Xbox360TiledDdsMipPackageManifest Verify(
+        string packageDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string root = Path.GetFullPath(packageDirectory);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("Tiled mip package directory does not exist.");
+        if (HasReparsePointInPath(root))
+            throw new InvalidDataException("Package directory path cannot contain symbolic links or reparse points.");
+
+        string manifestPath = Path.Combine(root, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
+        if (!File.Exists(manifestPath) ||
+            (File.GetAttributes(manifestPath) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Package manifest is missing or is a reparse point.");
+
+        var manifestInfo = new FileInfo(manifestPath);
+        if (manifestInfo.Length is <= 0 or > MaximumManifestBytes)
+            throw new InvalidDataException("Package manifest is empty or exceeds the 1 MiB verification limit.");
+
+        Xbox360TiledDdsMipPackageManifest manifest;
+        try
+        {
+            using var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            manifest = JsonSerializer.Deserialize<Xbox360TiledDdsMipPackageManifest>(
+                stream, new JsonSerializerOptions { MaxDepth = 16 })
+                ?? throw new InvalidDataException("Package manifest contains no JSON object.");
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("Package manifest JSON is malformed.", ex);
+        }
+
+        if (manifest.Schema != "PortingStudio.XenosTiledDdsMipPackage.v1" ||
+            manifest.PackageStatus != "INTERMEDIATE_ASSET_DATA_ONLY")
+            throw new InvalidDataException("Package manifest schema or package status is unsupported.");
+        if (manifest.Format is not ("BC1" or "BC2" or "BC3" or "BC5"))
+            throw new InvalidDataException("Package manifest declares an unsupported BC format.");
+        if (manifest.CreatedUtc == default)
+            throw new InvalidDataException("Package manifest creation timestamp is missing or invalid.");
+        if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 32 ||
+            manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 1024))
+            throw new InvalidDataException("Package manifest limitations are missing or exceed the supported bounds.");
+        if (manifest.Mips is null || manifest.MipCount is < 1 or > Xbox360TiledDdsMipPackageWriter.MaximumMipCount ||
+            manifest.Mips.Count != manifest.MipCount)
+            throw new InvalidDataException("Package manifest mip count is invalid.");
+
+        int expectedBytesPerBlock = manifest.Format == "BC1" ? 8 : 16;
+        int baseWidth = manifest.Mips[0]?.Width ?? 0;
+        int baseHeight = manifest.Mips[0]?.Height ?? 0;
+        if (manifest.MipCount > MaximumMipLevels(baseWidth, baseHeight))
+            throw new InvalidDataException("Manifest mip count exceeds the maximum legal chain for its base dimensions.");
+
+        int expectedWidth = 0;
+        int expectedHeight = 0;
+        string? expectedEndianMode = null;
+        long totalBytes = 0;
+
+        for (int level = 0; level < manifest.Mips.Count; level++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TiledDdsMipPackageEntry entry = manifest.Mips[level]
+                ?? throw new InvalidDataException($"Manifest mip {level} is null.");
+
+            if (entry.MipLevel != level ||
+                entry.RelativePath != $"mip-{level:D2}.bin" ||
+                Path.GetFileName(entry.RelativePath) != entry.RelativePath)
+                throw new InvalidDataException($"Manifest mip {level} has an invalid index or payload path.");
+
+            if (level == 0)
+            {
+                expectedWidth = entry.Width;
+                expectedHeight = entry.Height;
+            }
+            else
+            {
+                expectedWidth = Math.Max(1, expectedWidth / 2);
+                expectedHeight = Math.Max(1, expectedHeight / 2);
+            }
+
+            if (entry.Width != expectedWidth || entry.Height != expectedHeight ||
+                entry.Width is < 1 or > Xbox360DdsBaseLevelTiler.MaximumDimensionTexels ||
+                entry.Height is < 1 or > Xbox360DdsBaseLevelTiler.MaximumDimensionTexels)
+                throw new InvalidDataException($"Manifest mip {level} dimensions do not form a legal DDS mip chain.");
+
+            int widthBlocks = Math.Max(1, checked((entry.Width + 3) / 4));
+            int heightBlocks = Math.Max(1, checked((entry.Height + 3) / 4));
+            if (level == 0)
+                expectedEndianMode = entry.EndianMode;
+            else if (!string.Equals(expectedEndianMode, entry.EndianMode, StringComparison.Ordinal))
+                throw new InvalidDataException("All package mips must use the same endian mode.");
+
+            if (entry.WidthInBlocks != widthBlocks ||
+                entry.HeightInBlocks != heightBlocks ||
+                entry.PitchInBlocks < Math.Max(widthBlocks, Xbox360TextureUntiler.StorageAlignmentBlocks) ||
+                entry.PitchInBlocks > Xbox360TextureUntiler.MaximumDimensionBlocks ||
+                entry.PitchInBlocks % Xbox360TextureUntiler.StorageAlignmentBlocks != 0 ||
+                entry.BytesPerBlock != expectedBytesPerBlock ||
+                !Enum.TryParse(entry.EndianMode, ignoreCase: false, out Xbox360TextureEndianMode endianMode) ||
+                !Enum.IsDefined(typeof(Xbox360TextureEndianMode), endianMode) ||
+                entry.SizeBytes is <= 0 or > Xbox360DdsBaseLevelTiler.MaximumOutputBytes ||
+                entry.SizeBytes % 4096 != 0 ||
+                entry.Sha256 is null || entry.Sha256.Length != 64 ||
+                !entry.Sha256.All(Uri.IsHexDigit))
+                throw new InvalidDataException($"Manifest mip {level} has invalid layout, size, endian or hash metadata.");
+
+            long highestAddressedByte = 0;
+            for (int y = 0; y < heightBlocks; y++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (int x = 0; x < widthBlocks; x++)
+                {
+                    int offset = Xbox360TextureUntiler.CalculateTiledBlockOffset(
+                        x, y, entry.PitchInBlocks, entry.BytesPerBlock);
+                    highestAddressedByte = Math.Max(
+                        highestAddressedByte, (long)offset + entry.BytesPerBlock);
+                }
+            }
+            if (highestAddressedByte > entry.SizeBytes)
+                throw new InvalidDataException($"Manifest mip {level} payload size does not cover its visible tiled region.");
+
+            string payloadPath = Path.Combine(root, entry.RelativePath);
+            if (!File.Exists(payloadPath) ||
+                (File.GetAttributes(payloadPath) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException($"Manifest mip {level} payload is missing or is a reparse point.");
+
+            var payloadInfo = new FileInfo(payloadPath);
+            if (payloadInfo.Length != entry.SizeBytes)
+                throw new InvalidDataException($"Manifest mip {level} payload length does not match its declared size.");
+
+            string actualHash = HashFile(payloadPath, cancellationToken);
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Convert.FromHexString(actualHash), Convert.FromHexString(entry.Sha256)))
+                throw new InvalidDataException($"Manifest mip {level} SHA-256 digest does not match its payload.");
+
+            totalBytes = checked(totalBytes + entry.SizeBytes);
+            if (totalBytes > Xbox360TiledDdsMipPackageWriter.MaximumPackageBytes)
+                throw new InvalidDataException("Verified mip payloads exceed the package size limit.");
+        }
+
+        if (manifest.TotalBytes != totalBytes)
+            throw new InvalidDataException("Manifest aggregate byte count does not match the verified payloads.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (HasReparsePointInPath(root))
+            throw new InvalidDataException("Package directory path changed during verification.");
+
+        return manifest;
+    }
+
+    private static int MaximumMipLevels(int width, int height)
+    {
+        int levels = 1;
+        int dimension = Math.Max(width, height);
+        while (dimension > 1)
+        {
+            dimension >>= 1;
+            levels++;
+        }
+        return levels;
+    }
+
+    private static string HashFile(string path, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static bool HasReparsePointInPath(string path)
+    {
+        string fullPath = Path.GetFullPath(path);
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+            return true;
+
+        string current = root;
+        if (PathExists(current) && IsReparsePoint(current))
+            return true;
+
+        foreach (string segment in fullPath[root.Length..].Split(
+                     new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (PathExists(current) && IsReparsePoint(current))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool PathExists(string path)
+    {
+        try { _ = File.GetAttributes(path); return true; }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
+        catch { return true; }
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; }
+    }
+}

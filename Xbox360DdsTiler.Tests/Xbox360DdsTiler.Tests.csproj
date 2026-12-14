@@ -9,5 +9,6 @@
     <Compile Include="../PortingStudio/Services/Xbox360DdsBaseLevelTiler.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureUntiler.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TiledDdsMipPackageWriter.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TiledDdsMipPackageVerifier.cs" />
   </ItemGroup>
 </Project>

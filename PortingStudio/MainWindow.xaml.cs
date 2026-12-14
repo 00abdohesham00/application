@@ -81,6 +81,15 @@ public partial class MainWindow : Window
         };
     }
 
+    private void OpenXenosDdsTiling_Click(object sender, RoutedEventArgs e)
+    {
+        Xbox360DdsTilingWindow window = new()
+        {
+            Owner = this
+        };
+        window.ShowDialog();
+    }
+
     // ============================================================
     // PROJECT FOLDER
     // ============================================================

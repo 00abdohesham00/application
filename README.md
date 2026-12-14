@@ -15,6 +15,7 @@ Incremental .NET 10 WPF application for inspecting, validating and preparing aut
 - `PortingStudio/Services/Xbox360TextureExportService.cs` and `Xbox360DdsWriter.cs` — caller-described Xenos 2D mip untile/endian conversion to standard BC1–BC5 DDS output.
 - `PortingStudio/Services/Xbox360DdsBaseLevelTiler.cs` — bounded forward tiling of plain 2D BC1/BC2/BC3/BC5 DDS base levels or complete standard linear mip chains. Each converted mip is a separate allocation.
 - `PortingStudio/Services/Xbox360TiledDdsMipPackageWriter.cs` — writes those independent mip buffers into a new SHA-256-described intermediate folder with a versioned JSON manifest; this is not an XPR/XG resource.
+- `PortingStudio/Xbox360DdsTilingWindow.xaml` — desktop workflow for selecting a DDS, choosing an output parent, converting the complete supported mip chain, cancelling work and publishing the intermediate package.
 - `Tests/` — custom console regression runner; execute it directly with `dotnet run`, not `dotnet test` alone.
 - `DemoAssets/PortingStudioDemoGame/` — supplied small OBJ/MTL/PPM test project.
 - `REQUIREMENTS-COVERAGE.md` — comparison against the original development assignment/SRS.

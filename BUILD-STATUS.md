@@ -680,3 +680,11 @@ The following implementation work has been added after the last recorded Windows
 ## Rebased branch verification
 
 - Windows .NET 10 CI [#1445](https://github.com/00abdohesham00/application/actions/runs/49187961460) passed both Release builds with **0 warnings / 0 errors** and the regression suite with **432 passed / 0 failed**, and Xenos tiler/package harness **59 passed / 0 failed**.
+
+## H/F — verified desktop Xenos DDS export workflow
+
+- Added a dedicated WPF window for selecting a standard DDS source and output folder, showing conversion, publication and verification stages.
+- Converts supported BC1/BC2/BC3/BC5 standard mip chains, publishes the staged SHA-256 package and reopens it with the strict verifier before reporting success.
+- Cancellation is honored during source read, tiling and staged publication; after atomic publication, verification completes and the UI reports the actual published folder if verification fails.
+- The full DDS source path is checked for symbolic links/reparse points. The package verifier checks format, exact mip progression, pitch/allocation coverage, endian consistency, bounded manifest metadata, safe payload paths, sizes and SHA-256 hashes.
+- The latest rebased code is undergoing Windows .NET 10 CI verification.

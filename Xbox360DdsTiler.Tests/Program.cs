@@ -175,6 +175,84 @@ try
     });
     Check("Tiled mip package manifest SHA-256 hashes match written payloads", hashesMatch);
 
+    bool verifierAcceptsValidPackage = false;
+    try
+    {
+        Xbox360TiledDdsMipPackageManifest verified =
+            Xbox360TiledDdsMipPackageVerifier.Verify(packagePath);
+        verifierAcceptsValidPackage = verified.MipCount == packageMips.Count &&
+            verified.TotalBytes == manifest.TotalBytes;
+    }
+    catch { verifierAcceptsValidPackage = false; }
+    Check("Tiled mip package verifier accepts a valid package", verifierAcceptsValidPackage);
+
+    string firstPayloadPath = Path.Combine(packagePath, manifest.Mips[0].RelativePath);
+    byte[] originalFirstPayload = File.ReadAllBytes(firstPayloadPath);
+    byte[] tamperedFirstPayload = (byte[])originalFirstPayload.Clone();
+    tamperedFirstPayload[0] ^= 0x5A;
+    File.WriteAllBytes(firstPayloadPath, tamperedFirstPayload);
+    bool verifierRejectsTamperedPayload = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsTamperedPayload = true; }
+    File.WriteAllBytes(firstPayloadPath, originalFirstPayload);
+    Check("Tiled mip package verifier rejects tampered payload bytes", verifierRejectsTamperedPayload);
+
+    string manifestPath = Path.Combine(packagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
+    string originalManifestJson = File.ReadAllText(manifestPath);
+
+    var manifestWithoutTimestamp = System.Text.Json.Nodes.JsonNode.Parse(originalManifestJson)!.AsObject();
+    manifestWithoutTimestamp.Remove("CreatedUtc");
+    File.WriteAllText(manifestPath, manifestWithoutTimestamp.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    bool verifierRejectsMissingTimestamp = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsMissingTimestamp = true; }
+    File.WriteAllText(manifestPath, originalManifestJson);
+    Check("Tiled mip package verifier rejects a missing creation timestamp", verifierRejectsMissingTimestamp);
+
+    const string firstLimitation = "This is an application-defined intermediate package, not an Xbox 360 XPR/XG resource.";
+    File.WriteAllText(manifestPath, originalManifestJson.Replace(
+        JsonSerializer.Serialize(firstLimitation), "\"\"", StringComparison.Ordinal));
+    bool verifierRejectsEmptyLimitation = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsEmptyLimitation = true; }
+    File.WriteAllText(manifestPath, originalManifestJson);
+    Check("Tiled mip package verifier rejects empty limitation entries", verifierRejectsEmptyLimitation);
+
+    File.WriteAllText(manifestPath, originalManifestJson.Replace(
+        "\"RelativePath\": \"mip-00.bin\"",
+        "\"RelativePath\": \"../escape.bin\"",
+        StringComparison.Ordinal));
+    bool verifierRejectsTraversalPath = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsTraversalPath = true; }
+    File.WriteAllText(manifestPath, originalManifestJson);
+    Check("Tiled mip package verifier rejects manifest path traversal", verifierRejectsTraversalPath);
+
+    string endianToken = "\"EndianMode\": \"Swap8In16\"";
+    int firstEndian = originalManifestJson.IndexOf(endianToken, StringComparison.Ordinal);
+    int secondEndian = firstEndian < 0 ? -1 :
+        originalManifestJson.IndexOf(endianToken, firstEndian + endianToken.Length, StringComparison.Ordinal);
+    bool verifierRejectsMixedEndianModes = false;
+    if (secondEndian >= 0)
+    {
+        string mixedEndianJson = originalManifestJson.Remove(secondEndian, endianToken.Length)
+            .Insert(secondEndian, "\"EndianMode\": \"None\"");
+        File.WriteAllText(manifestPath, mixedEndianJson);
+        try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+        catch (InvalidDataException) { verifierRejectsMixedEndianModes = true; }
+        File.WriteAllText(manifestPath, originalManifestJson);
+    }
+    Check("Tiled mip package verifier rejects inconsistent per-mip endian modes", verifierRejectsMixedEndianModes);
+
+    bool verifierHonorsCancellation = false;
+    using (var verifierCancellation = new CancellationTokenSource())
+    {
+        verifierCancellation.Cancel();
+        try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath, verifierCancellation.Token); }
+        catch (OperationCanceledException) { verifierHonorsCancellation = true; }
+    }
+    Check("Tiled mip package verifier honors cancellation", verifierHonorsCancellation);
+
     bool overwriteRejected = false;
     try { _ = Xbox360TiledDdsMipPackageWriter.WriteNew(packageMips, packagePath); }
     catch (IOException) { overwriteRejected = true; }
@@ -190,6 +268,66 @@ try
     }
     catch (InvalidDataException) { invalidLayoutRejected = true; }
     Check("Tiled mip package rejects inconsistent layout metadata", invalidLayoutRejected);
+
+    bool irregularMipChainRejected = false;
+    try
+    {
+        var irregular = packageMips.ToArray();
+        irregular[1] = irregular[1] with { Width = 60, WidthInBlocks = 15 };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            irregular, Path.Combine(packageRoot, "irregular-mip-chain"));
+    }
+    catch (InvalidDataException) { irregularMipChainRejected = true; }
+    Check("Tiled mip package rejects non-halving mip dimensions", irregularMipChainRejected);
+
+    bool unsupportedPackageFormatRejected = false;
+    try
+    {
+        var unsupported = packageMips.ToArray();
+        unsupported[0] = unsupported[0] with { Format = "BC7" };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            unsupported, Path.Combine(packageRoot, "unsupported-format"));
+    }
+    catch (InvalidDataException) { unsupportedPackageFormatRejected = true; }
+    Check("Tiled mip package rejects unsupported compression formats", unsupportedPackageFormatRejected);
+
+    bool mismatchedBlockSizeRejected = false;
+    try
+    {
+        var mismatched = packageMips.ToArray();
+        mismatched[0] = mismatched[0] with { BytesPerBlock = 8 };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            mismatched, Path.Combine(packageRoot, "mismatched-block-size"));
+    }
+    catch (InvalidDataException) { mismatchedBlockSizeRejected = true; }
+    Check("Tiled mip package rejects format and block-size mismatches", mismatchedBlockSizeRejected);
+
+    bool invalidEndianModeRejected = false;
+    try
+    {
+        var invalidEndian = packageMips.ToArray();
+        invalidEndian[0] = invalidEndian[0] with { EndianMode = (Xbox360TextureEndianMode)999 };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            invalidEndian, Path.Combine(packageRoot, "invalid-endian-mode"));
+    }
+    catch (InvalidDataException) { invalidEndianModeRejected = true; }
+    Check("Tiled mip package rejects undefined endian modes", invalidEndianModeRejected);
+
+    bool excessiveMipCountRejected = false;
+    try
+    {
+        var onePixel = packageMips[0] with
+        {
+            Width = 1,
+            Height = 1,
+            WidthInBlocks = 1,
+            HeightInBlocks = 1
+        };
+        _ = Xbox360TiledDdsMipPackageWriter.WriteNew(
+            new[] { onePixel, onePixel }, Path.Combine(packageRoot, "excessive-mips"));
+    }
+    catch (InvalidDataException) { excessiveMipCountRejected = true; }
+    Check("Tiled mip package rejects more levels than base dimensions allow", excessiveMipCountRejected);
 
     bool cancellationLeavesNoOutput = false;
     string cancelledPath = Path.Combine(packageRoot, "cancelled-output");
