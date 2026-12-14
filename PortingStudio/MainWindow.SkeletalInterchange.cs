@@ -131,6 +131,13 @@ public partial class MainWindow
             transformDialog.SelectedTransform is not MeshCoordinateTransform transform)
             return;
 
+        string sourceName = Path.GetFileName(openDialog.FileName);
+        const string interchangeSuffix = ".psskel.json";
+        if (sourceName.EndsWith(interchangeSuffix, StringComparison.OrdinalIgnoreCase))
+            sourceName = sourceName[..^interchangeSuffix.Length];
+        else
+            sourceName = Path.GetFileNameWithoutExtension(sourceName);
+
         SaveFileDialog saveDialog = new()
         {
             Title = "Save converted skeletal interchange",
@@ -138,7 +145,7 @@ public partial class MainWindow
             DefaultExt = ".psskel.json",
             AddExtension = true,
             OverwritePrompt = true,
-            FileName = Path.GetFileNameWithoutExtension(openDialog.FileName) + ".coordinates.psskel.json"
+            FileName = sourceName + ".coordinates.psskel.json"
         };
         if (saveDialog.ShowDialog(this) != true)
             return;
