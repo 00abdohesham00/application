@@ -4536,6 +4536,34 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { malformedSfoRejected = true; }
     Check("PS4 PARAM.SFO rejects value offsets outside the file", malformedSfoRejected);
 
+    byte[] invalidKeyOffsetSfo = (byte[])sfoFixture.Clone();
+    BinaryPrimitives.WriteUInt16LittleEndian(invalidKeyOffsetSfo.AsSpan(sfoIndexStart), ushort.MaxValue);
+    string invalidKeyOffsetPath = Path.Combine(temp, "PARAM-invalid-key-offset.SFO");
+    File.WriteAllBytes(invalidKeyOffsetPath, invalidKeyOffsetSfo);
+    bool invalidKeyOffsetRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(invalidKeyOffsetPath); }
+    catch (InvalidDataException ex) { invalidKeyOffsetRejected = ex.Message.Contains("key offset", StringComparison.OrdinalIgnoreCase); }
+    Check("PS4 PARAM.SFO rejects key offsets outside the key table", invalidKeyOffsetRejected);
+
+    byte[] invalidLengthSfo = (byte[])sfoFixture.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidLengthSfo.AsSpan(sfoIndexStart + 4), (uint)sfoTitle.Length + 1);
+    string invalidLengthPath = Path.Combine(temp, "PARAM-invalid-length.SFO");
+    File.WriteAllBytes(invalidLengthPath, invalidLengthSfo);
+    bool invalidLengthRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(invalidLengthPath); }
+    catch (InvalidDataException ex) { invalidLengthRejected = ex.Message.Contains("length", StringComparison.OrdinalIgnoreCase); }
+    Check("PS4 PARAM.SFO rejects value lengths larger than their declared capacity", invalidLengthRejected);
+
+    byte[] unknownFormatSfo = (byte[])sfoFixture.Clone();
+    BinaryPrimitives.WriteUInt16LittleEndian(unknownFormatSfo.AsSpan(sfoIndexStart + 2), 0x7777);
+    string unknownFormatPath = Path.Combine(temp, "PARAM-unknown-format.SFO");
+    File.WriteAllBytes(unknownFormatPath, unknownFormatSfo);
+    Ps4SfoReport unknownFormatReport = new Ps4SfoInspector().Inspect(unknownFormatPath);
+    Check("PS4 PARAM.SFO preserves unknown entry formats as raw bytes with a warning",
+        unknownFormatReport.Entries[0].Type == "unknown-0x7777" &&
+        unknownFormatReport.Entries[0].Value == Convert.ToHexString(sfoTitle) &&
+        unknownFormatReport.Warnings.Any(w => w.Contains("unrecognized format", StringComparison.OrdinalIgnoreCase)));
+
     byte[] invalidUtf8KeySfo = (byte[])sfoFixture.Clone();
     invalidUtf8KeySfo[sfoKeyTable] = 0xFF;
     string invalidUtf8KeySfoPath = Path.Combine(temp, "PARAM-invalid-utf8-key.SFO");
