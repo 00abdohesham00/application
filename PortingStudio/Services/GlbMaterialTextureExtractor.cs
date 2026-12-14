@@ -50,6 +50,13 @@ public sealed class GlbMaterialTextureExtractor
         byte[] file = File.ReadAllBytes(source);
         cancellationToken.ThrowIfCancellationRequested();
         if (file.LongLength != info.Length) throw new IOException("GLB source length changed while it was being read.");
+        byte[] sourceHash = SHA256.HashData(file);
+        using (var verificationStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!SHA256.HashData(verificationStream).AsSpan().SequenceEqual(sourceHash))
+                throw new IOException("GLB source content changed during material extraction.");
+        }
 
         ReadOnlyMemory<byte> jsonBytes = default;
         ReadOnlyMemory<byte> binary = default;
@@ -164,6 +171,7 @@ public sealed class GlbMaterialTextureExtractor
             {
                 schemaVersion = 1,
                 sourceFile = Path.GetFileName(source),
+                sourceSha256 = Convert.ToHexString(sourceHash),
                 materialCount = materials.Count,
                 images,
                 materials,
