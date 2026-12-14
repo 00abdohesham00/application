@@ -5295,6 +5295,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         TtGamesGameAnalyzer.BuildSummary(sourceInventoryAnalysis)
             .Contains("Source signature inventory", StringComparison.Ordinal));
 
+    string psmbPath = Path.Combine(temp, "intermediate-mesh.psmb");
+    byte[] psmbHeader = new byte[12];
+    "PSMB"u8.CopyTo(psmbHeader);
+    BinaryPrimitives.WriteUInt16LittleEndian(psmbHeader.AsSpan(4, 2), 2);
+    File.WriteAllBytes(psmbPath, psmbHeader);
+    SourceAssetClassification psmbClassification = sourceClassifier.Classify(psmbPath);
+    Check("Source classifier recognizes PSMB as a Porting Studio intermediate, not a native console mesh",
+        psmbClassification.Kind == SourceAssetKind.PsmbIntermediateMesh &&
+        psmbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string glbPath = Path.Combine(temp, "binary-model.glb");
+    byte[] glbHeader = new byte[12];
+    "glTF"u8.CopyTo(glbHeader);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbHeader.AsSpan(4, 4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbHeader.AsSpan(8, 4), (uint)glbHeader.Length);
+    File.WriteAllBytes(glbPath, glbHeader);
+    SourceAssetClassification glbClassification = sourceClassifier.Classify(glbPath);
+    Check("Source classifier recognizes a GLB 2.0 prefix with a matching declared file length",
+        glbClassification.Kind == SourceAssetKind.GltfBinary &&
+        glbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
