@@ -35,3 +35,5 @@ jobs:
         run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
       - name: Run shader generation tests
         run: dotnet run --project ShaderGeneration.Tests/ShaderGeneration.Tests.csproj --configuration Release
+      - name: Run Xenos DDS tiler tests
+        run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release
