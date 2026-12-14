@@ -1,0 +1,304 @@
+using System.Buffers.Binary;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record GlbGeometryImportResult(
+    string SourcePath,
+    string OutputObjPath,
+    int MeshesImported,
+    int PrimitivesImported,
+    int VerticesWritten,
+    int TrianglesWritten,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Extracts bounded triangle POSITION geometry from embedded-buffer GLB 2.0 files
+/// into a portable OBJ intermediate. This first geometry path intentionally does
+/// not apply scene-node transforms or decode normals, UVs, materials, skins or animation.
+/// </summary>
+public sealed class GlbGeometryImporter
+{
+    private const long MaximumFileBytes = 512L * 1024 * 1024;
+    private const int MaximumJsonBytes = 32 * 1024 * 1024;
+    private const int MaximumVertices = 10_000_000;
+    private const int MaximumTriangles = 20_000_000;
+
+    public GlbGeometryImportResult ExportObj(
+        string glbPath,
+        string outputObjPath,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(glbPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputObjPath);
+
+        string source = Path.GetFullPath(glbPath);
+        string output = Path.GetFullPath(outputObjPath);
+        if (string.Equals(source, output, PathComparison()))
+            throw new IOException("GLB geometry export cannot overwrite its source.");
+        if (File.Exists(output) || Directory.Exists(output))
+            throw new IOException("GLB geometry export output already exists.");
+        FileSystemPathSafety.RejectReparsePoints(source, "GLB geometry source");
+
+        var info = new FileInfo(source);
+        if (!info.Exists)
+            throw new FileNotFoundException("GLB source was not found.", source);
+        if (info.Length is < 20 or > MaximumFileBytes)
+            throw new InvalidDataException("GLB source is outside the supported 20-byte to 512-MiB range.");
+
+        _ = new GlbStructuralInspector().Inspect(source, cancellationToken);
+        byte[] file = File.ReadAllBytes(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        ReadContainer(file, out byte[] jsonBytes, out byte[] binary);
+        using JsonDocument document = JsonDocument.Parse(jsonBytes, new JsonDocumentOptions { MaxDepth = 64 });
+        JsonElement root = document.RootElement;
+        if (!root.TryGetProperty("meshes", out JsonElement meshes) || meshes.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB contains no mesh array to import.");
+        if (!root.TryGetProperty("bufferViews", out JsonElement views) || views.ValueKind != JsonValueKind.Array ||
+            !root.TryGetProperty("accessors", out JsonElement accessors) || accessors.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB geometry requires bufferViews and accessors.");
+
+        string? directory = Path.GetDirectoryName(output);
+        if (string.IsNullOrWhiteSpace(directory))
+            throw new InvalidOperationException("The output directory could not be determined.");
+        Directory.CreateDirectory(directory);
+        string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var warnings = new List<string>
+        {
+            "Scene-node transforms are not applied; mesh-local coordinates are exported once per mesh definition.",
+            "Normals, texture coordinates, materials, skins, morph targets and animations are not exported.",
+            "Only triangle-list primitives with FLOAT VEC3 POSITION and embedded buffer data are supported."
+        };
+        int verticesWritten = 0;
+        int trianglesWritten = 0;
+        int primitivesWritten = 0;
+
+        try
+        {
+            using (var writer = new StreamWriter(temporary, false, new UTF8Encoding(false)))
+            {
+                writer.WriteLine("# Porting Studio GLB geometry extraction");
+                writer.WriteLine("# Mesh-local positions; scene transforms and non-position attributes are not applied.");
+                for (int meshIndex = 0; meshIndex < meshes.GetArrayLength(); meshIndex++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    JsonElement mesh = meshes[meshIndex];
+                    if (!mesh.TryGetProperty("primitives", out JsonElement primitives) ||
+                        primitives.ValueKind != JsonValueKind.Array)
+                        throw new InvalidDataException($"GLB mesh {meshIndex} has no valid primitives array.");
+
+                    for (int primitiveIndex = 0; primitiveIndex < primitives.GetArrayLength(); primitiveIndex++)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        JsonElement primitive = primitives[primitiveIndex];
+                        int mode = primitive.TryGetProperty("mode", out JsonElement modeElement) &&
+                            modeElement.TryGetInt32(out int parsedMode) ? parsedMode : 4;
+                        if (mode != 4)
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} is not a triangle list (mode 4).");
+                        if (!primitive.TryGetProperty("attributes", out JsonElement attributes) ||
+                            attributes.ValueKind != JsonValueKind.Object ||
+                            !attributes.TryGetProperty("POSITION", out JsonElement positionElement) ||
+                            !positionElement.TryGetInt32(out int positionAccessor))
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has no POSITION accessor.");
+
+                        double[] positions = ReadFloat3Accessor(
+                            positionAccessor, accessors, views, binary, cancellationToken);
+                        int vertexCount = positions.Length / 3;
+                        if (vertexCount < 3 || verticesWritten > MaximumVertices - vertexCount)
+                            throw new InvalidDataException("GLB geometry exceeds the 10-million-vertex import limit.");
+
+                        int[] indices;
+                        if (primitive.TryGetProperty("indices", out JsonElement indexElement))
+                        {
+                            if (!indexElement.TryGetInt32(out int indexAccessor))
+                                throw new InvalidDataException("GLB primitive indices must reference an accessor.");
+                            indices = ReadIndexAccessor(indexAccessor, accessors, views, binary, cancellationToken);
+                        }
+                        else
+                        {
+                            indices = Enumerable.Range(0, vertexCount).ToArray();
+                        }
+
+                        if (indices.Length == 0 || indices.Length % 3 != 0)
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid triangle index count.");
+                        if (trianglesWritten > MaximumTriangles - indices.Length / 3)
+                            throw new InvalidDataException("GLB geometry exceeds the 20-million-triangle import limit.");
+                        for (int i = 0; i < indices.Length; i++)
+                        {
+                            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+                            if ((uint)indices[i] >= (uint)vertexCount)
+                                throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} index {i} is outside its POSITION accessor.");
+                        }
+
+                        writer.WriteLine();
+                        writer.WriteLine($"o glb_mesh_{meshIndex}_primitive_{primitiveIndex}");
+                        int firstObjIndex = checked(verticesWritten + 1);
+                        for (int i = 0; i < vertexCount; i++)
+                        {
+                            if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
+                            writer.Write("v ");
+                            writer.Write(positions[i * 3].ToString("R", CultureInfo.InvariantCulture));
+                            writer.Write(' ');
+                            writer.Write(positions[i * 3 + 1].ToString("R", CultureInfo.InvariantCulture));
+                            writer.Write(' ');
+                            writer.WriteLine(positions[i * 3 + 2].ToString("R", CultureInfo.InvariantCulture));
+                        }
+                        for (int i = 0; i < indices.Length; i += 3)
+                        {
+                            writer.Write("f ");
+                            writer.Write((firstObjIndex + indices[i]).ToString(CultureInfo.InvariantCulture));
+                            writer.Write(' ');
+                            writer.Write((firstObjIndex + indices[i + 1]).ToString(CultureInfo.InvariantCulture));
+                            writer.Write(' ');
+                            writer.WriteLine((firstObjIndex + indices[i + 2]).ToString(CultureInfo.InvariantCulture));
+                        }
+
+                        verticesWritten = checked(verticesWritten + vertexCount);
+                        trianglesWritten = checked(trianglesWritten + indices.Length / 3);
+                        primitivesWritten++;
+                    }
+                }
+                writer.Flush();
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, output);
+        }
+        catch
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+            throw;
+        }
+
+        return new GlbGeometryImportResult(
+            source, output, meshes.GetArrayLength(), primitivesWritten,
+            verticesWritten, trianglesWritten, warnings.AsReadOnly());
+    }
+
+    private static double[] ReadFloat3Accessor(
+        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        CancellationToken cancellationToken)
+    {
+        JsonElement accessor = GetAccessor(accessorIndex, accessors);
+        if (accessor.GetProperty("componentType").GetInt32() != 5126 ||
+            accessor.GetProperty("type").GetString() != "VEC3" ||
+            accessor.TryGetProperty("sparse", out _))
+            throw new InvalidDataException("POSITION must use a non-sparse FLOAT VEC3 accessor in this importer version.");
+        int count = BoundedCount(accessor, MaximumVertices, "POSITION");
+        ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, 12, out int stride);
+        long start = accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0;
+        var result = new double[checked(count * 3)];
+        for (int i = 0; i < count; i++)
+        {
+            if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
+            int at = checked((int)(start + (long)i * stride));
+            for (int c = 0; c < 3; c++)
+            {
+                float value = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + c * 4, 4)));
+                if (!float.IsFinite(value))
+                    throw new InvalidDataException($"POSITION accessor {accessorIndex} contains a non-finite coordinate.");
+                result[i * 3 + c] = value;
+            }
+        }
+        return result;
+    }
+
+    private static int[] ReadIndexAccessor(
+        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        CancellationToken cancellationToken)
+    {
+        JsonElement accessor = GetAccessor(accessorIndex, accessors);
+        if (accessor.GetProperty("type").GetString() != "SCALAR" ||
+            accessor.TryGetProperty("sparse", out _))
+            throw new InvalidDataException("Triangle indices must use a non-sparse SCALAR accessor.");
+        int componentType = accessor.GetProperty("componentType").GetInt32();
+        int width = componentType switch
+        {
+            5121 => 1, 5123 => 2, 5125 => 4,
+            _ => throw new InvalidDataException("Triangle indices must use unsigned byte, unsigned short or unsigned int components.")
+        };
+        int count = BoundedCount(accessor, MaximumTriangles * 3, "index");
+        ReadOnlySpan<byte> data = GetAccessorData(accessor, views, binary, width, out int stride);
+        long start = accessor.TryGetProperty("byteOffset", out JsonElement offset) ? offset.GetInt64() : 0;
+        var result = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            int at = checked((int)(start + (long)i * stride));
+            uint value = width switch
+            {
+                1 => data[at],
+                2 => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(at, 2)),
+                _ => BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(at, 4))
+            };
+            if (value > int.MaxValue)
+                throw new InvalidDataException("A GLB index exceeds the supported signed 32-bit range.");
+            result[i] = (int)value;
+        }
+        return result;
+    }
+
+    private static JsonElement GetAccessor(int index, JsonElement accessors)
+    {
+        if (index < 0 || index >= accessors.GetArrayLength())
+            throw new InvalidDataException("A GLB primitive references an invalid accessor.");
+        return accessors[index];
+    }
+
+    private static int BoundedCount(JsonElement accessor, int maximum, string label)
+    {
+        if (!accessor.GetProperty("count").TryGetInt32(out int count) || count < 1 || count > maximum)
+            throw new InvalidDataException($"GLB {label} accessor count is outside the supported limit.");
+        return count;
+    }
+
+    private static ReadOnlySpan<byte> GetAccessorData(
+        JsonElement accessor, JsonElement views, byte[] binary, int elementBytes, out int stride)
+    {
+        if (!accessor.TryGetProperty("bufferView", out JsonElement viewElement) ||
+            !viewElement.TryGetInt32(out int viewIndex) || viewIndex < 0 || viewIndex >= views.GetArrayLength())
+            throw new InvalidDataException("GLB geometry accessor has no supported bufferView.");
+        JsonElement view = views[viewIndex];
+        long viewOffset = view.TryGetProperty("byteOffset", out JsonElement offsetElement) ? offsetElement.GetInt64() : 0;
+        long viewLength = view.GetProperty("byteLength").GetInt64();
+        long accessorOffset = accessor.TryGetProperty("byteOffset", out JsonElement accessorOffsetElement)
+            ? accessorOffsetElement.GetInt64() : 0;
+        stride = view.TryGetProperty("byteStride", out JsonElement strideElement)
+            ? strideElement.GetInt32() : elementBytes;
+        long count = accessor.GetProperty("count").GetInt64();
+        long required = checked(accessorOffset + checked((count - 1) * stride) + elementBytes);
+        if (stride < elementBytes || accessorOffset < 0 || required > viewLength ||
+            viewOffset < 0 || viewOffset + viewLength > binary.Length)
+            throw new InvalidDataException("GLB geometry accessor exceeds its embedded bufferView.");
+        return binary.AsSpan(checked((int)viewOffset), checked((int)viewLength));
+    }
+
+    private static void ReadContainer(byte[] file, out byte[] json, out byte[] binary)
+    {
+        json = [];
+        binary = [];
+        int position = 12;
+        while (position <= file.Length - 8)
+        {
+            int length = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(position, 4)));
+            uint type = BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(position + 4, 4));
+            position += 8;
+            if (length < 0 || length > file.Length - position)
+                throw new InvalidDataException("GLB chunk range is invalid.");
+            if (type == 0x4E4F534A) json = file.AsSpan(position, length).ToArray();
+            else if (type == 0x004E4942) binary = file.AsSpan(position, length).ToArray();
+            position += length;
+        }
+        if (json.Length == 0)
+            throw new InvalidDataException("GLB JSON chunk is missing.");
+        while (json.Length > 0 && json[^1] == 0x20)
+            Array.Resize(ref json, json.Length - 1);
+    }
+
+    private static StringComparison PathComparison() =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+}
