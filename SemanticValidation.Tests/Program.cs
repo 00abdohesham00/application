@@ -120,6 +120,46 @@ try
     try { exporter.WriteToFile(Path.Combine(valid, "outside.json"), valid, validResult); }
     catch (InvalidOperationException) { internalExternalExportRejected = true; }
     Check("standalone report API rejects destinations inside the package", internalExternalExportRejected);
+
+    string gateValid = NewPackage("gate-valid");
+    File.WriteAllText(Path.Combine(gateValid, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\\nusemtl Surface\\n");
+    File.WriteAllText(Path.Combine(gateValid, "Models", "mesh.mtl"),
+        "newmtl Surface\\nmap_Kd ../Textures/albedo.ppm\\n");
+    File.WriteAllText(Path.Combine(gateValid, "Textures", "albedo.ppm"), "synthetic texture");
+    var gate = new PreparedPackageSemanticValidationGate();
+    PreparedPackageSemanticValidationGateResult gateValidResult = gate.ValidateAndWrite(gateValid);
+    Check("package-build semantic gate validates and writes its report before manifest creation",
+        gateValidResult.Validation.IsValid && File.Exists(gateValidResult.ReportPath));
+    string gateManifestPath = Path.Combine(gateValid, "portingstudio-package-manifest.json");
+    PreparedPackageManifest gateManifest = new PreparedPackageManifestService()
+        .Create(gateValid, gateManifestPath, sourceProject, "Synthetic");
+    PreparedPackageVerificationResult gateManifestVerification =
+        new PreparedPackageManifestService().Verify(gateValid, gateManifestPath);
+    Check("package integrity manifest includes and verifies the semantic validation report",
+        gateManifestVerification.IsValid &&
+        gateManifest.Files.Any(file => file.RelativePath == "portingstudio-semantic-validation.json") &&
+        gateManifestVerification.VerifiedFileCount == gateManifest.FileCount);
+
+    string gateInvalid = NewPackage("gate-invalid");
+    File.WriteAllText(Path.Combine(gateInvalid, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\\nusemtl Surface\\n");
+    File.WriteAllText(Path.Combine(gateInvalid, "Models", "mesh.mtl"),
+        "newmtl Surface\\nmap_Kd absent.ppm\\n");
+    PreparedPackageSemanticValidationGateResult gateInvalidResult = gate.ValidateAndWrite(gateInvalid);
+    Check("package-build semantic gate retains an issue report and marks invalid packages",
+        !gateInvalidResult.Validation.IsValid && gateInvalidResult.Validation.Issues.Count > 0 &&
+        File.Exists(gateInvalidResult.ReportPath) &&
+        !File.Exists(Path.Combine(gateInvalid, "portingstudio-package-manifest.json")));
+
+    using (var gateCancelled = new CancellationTokenSource())
+    {
+        gateCancelled.Cancel();
+        bool gateCancellationObserved = false;
+        try { gate.ValidateAndWrite(gateValid, gateCancelled.Token); }
+        catch (OperationCanceledException) { gateCancellationObserved = true; }
+        Check("package-build semantic gate honors cancellation before scanning", gateCancellationObserved);
+    }
 }
 catch (Exception ex)
 {
