@@ -133,6 +133,13 @@ try
         Throws<InvalidDataException>(() => Xbox360MaterialShaderGenerator.WritePackage(duplicateNamePackage, duplicateNameOutput)) &&
         !Directory.Exists(duplicateNameOutput));
 
+    string missingShaderOutput = Path.Combine(root, "missing-shader-package");
+    var missingShaderMaterial = all.Materials[0] with { PixelShader = "ps_missing.hlsl" };
+    var missingShaderPackage = all with { Materials = [missingShaderMaterial] };
+    Check("Shader package writer rejects bindings to absent shader source files",
+        Throws<InvalidDataException>(() => Xbox360MaterialShaderGenerator.WritePackage(missingShaderPackage, missingShaderOutput)) &&
+        !Directory.Exists(missingShaderOutput));
+
     File.WriteAllText(Path.Combine(root, "d.dds"), "fixture");
     File.WriteAllText(Path.Combine(root, "m.mtl"), "newmtl Brick\nKd 1 1 1\nmap_Kd -s 2 2 1 d.dds\n");
     var parsed = new MtlMaterialConversionService().Inspect(Path.Combine(root, "m.mtl"));
