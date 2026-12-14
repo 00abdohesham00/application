@@ -15,7 +15,11 @@ public sealed record PreparedPackageSemanticValidationResult(
 /// </summary>
 public sealed class PreparedPackageSemanticValidator
 {
-    private const int MaximumEntries = 1_000_000;
+    private const int MaximumEntries = 100_000;
+    private const long MaximumPackageBytes = 4L * 1024 * 1024 * 1024;
+    private const int MaximumObjFiles = 256;
+    private const int MaximumMaterialLibraries = 256;
+    private const int MaximumReferences = 1_000_000;
     private const int MaximumIssues = 10_000;
     private const long MaximumTextFileBytes = 256L * 1024 * 1024;
     private const int MaximumLines = 5_000_000;
@@ -34,8 +38,21 @@ public sealed class PreparedPackageSemanticValidator
             throw new InvalidOperationException("Package root cannot pass through a symbolic link or reparse point.");
 
         var files = EnumerateFiles(root, cancellationToken).ToArray();
+        long packageBytes = 0;
+        foreach (string file in files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            packageBytes = checked(packageBytes + new FileInfo(file).Length);
+            if (packageBytes > MaximumPackageBytes)
+                throw new InvalidDataException($"Package exceeds the {MaximumPackageBytes / (1024 * 1024 * 1024)} GiB semantic-validation limit.");
+        }
+
         var objFiles = files.Where(path => Path.GetExtension(path).Equals(".obj", StringComparison.OrdinalIgnoreCase)).ToArray();
         var materialFiles = files.Where(path => Path.GetExtension(path).Equals(".mtl", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (objFiles.Length > MaximumObjFiles)
+            throw new InvalidDataException($"Package exceeds the {MaximumObjFiles} OBJ semantic-validation limit.");
+        if (materialFiles.Length > MaximumMaterialLibraries)
+            throw new InvalidDataException($"Package exceeds the {MaximumMaterialLibraries} MTL semantic-validation limit.");
         var librariesByObj = new Dictionary<string, HashSet<string>>(PathComparer());
         var usedMaterials = new Dictionary<string, HashSet<string>>(PathComparer());
         var issues = new List<string>();
@@ -46,6 +63,13 @@ public sealed class PreparedPackageSemanticValidator
         {
             if (issues.Count < MaximumIssues - 1) issues.Add(message);
             else omittedIssues++;
+        }
+
+        void CountReference()
+        {
+            references = checked(references + 1);
+            if (references > MaximumReferences)
+                throw new InvalidDataException($"Package exceeds the {MaximumReferences:N0} semantic-reference limit.");
         }
 
         foreach (string objPath in objFiles)
@@ -73,7 +97,7 @@ public sealed class PreparedPackageSemanticValidator
                     }
                     foreach (string name in tokens.Skip(1))
                     {
-                        references++;
+                        CountReference();
                         if (!TryResolve(root, Path.GetDirectoryName(objPath)!, name, out string resolved, out string reason))
                         {
                             AddIssue($"{Relative(root, objPath)}: unsafe material-library reference '{name}' ({reason}).");
@@ -126,7 +150,7 @@ public sealed class PreparedPackageSemanticValidator
                 }
 
                 if (!IsTextureMapCommand(command)) continue;
-                references++;
+                CountReference();
                 if (!TryGetMapFilename(tokens, out string? textureName))
                 {
                     AddIssue($"{Relative(root, materialPath)}: malformed or empty texture-map declaration '{command}'.");
