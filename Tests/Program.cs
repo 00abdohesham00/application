@@ -259,6 +259,22 @@ try
         int expectedBlocks = tileGranularity * tileGranularity;
         Check($"Xenos 2D tiling maps its {tileGranularity}x{tileGranularity} block period bijectively ({bytesPerBlock} B/block)",
             addresses.Count == expectedBlocks && inBounds);
+
+}
+
+bool xenia2DReferenceMatches = true;
+foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
+{
+    for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 64; x++)
+    {
+        long actual = Xbox360TextureTiling.GetTiled2DOffset(x, y, 64, bytesPerBlock);
+        long reference = ReferenceXeniaTiled2DOffset(x, y, 64, bytesPerBlock);
+        xenia2DReferenceMatches &= actual == reference;
+    }
+}
+Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference across block sizes and tile boundaries",
+    xenia2DReferenceMatches);
     }
 
     bool largeSurfacePeriodsValid = true;
@@ -5482,6 +5498,36 @@ void Check(string name, bool condition)
 {
     if (condition) { passed++; Console.WriteLine($"PASS  {name}"); }
     else { failed++; Console.WriteLine($"FAIL  {name}"); }
+}
+
+static long ReferenceXeniaTiled2DOffset(int x, int y, int pitchInBlocks, int bytesPerBlock)
+{
+    int bytesPerBlockLog2 = bytesPerBlock switch
+    {
+        1 => 0,
+        2 => 1,
+        4 => 2,
+        8 => 3,
+        16 => 4,
+        _ => throw new ArgumentOutOfRangeException(nameof(bytesPerBlock))
+    };
+
+    ulong outerBlocks =
+        (((ulong)(y >> 5) * (uint)(pitchInBlocks >> 5)) + (uint)(x >> 5)) << 6;
+    ulong innerBlocks = (((ulong)(y >> 1) & 0b111UL) << 3) | (uint)(x & 0b111);
+    ulong outerInnerBytes = (outerBlocks | innerBlocks) << bytesPerBlockLog2;
+    ulong bank = (uint)((y >> 4) & 1);
+    ulong pipe = (uint)(((x >> 3) & 0b11) ^ (((y >> 3) & 1) << 1));
+    ulong yLsb = (uint)(y & 1);
+
+    return checked((long)(
+        (yLsb << 4) |
+        (pipe << 6) |
+        (bank << 11) |
+        (outerInnerBytes & 0b1111UL) |
+        (((outerInnerBytes >> 4) & 1UL) << 5) |
+        (((outerInnerBytes >> 5) & 0b111UL) << 8) |
+        ((outerInnerBytes >> 8) << 12)));
 }
 
 
