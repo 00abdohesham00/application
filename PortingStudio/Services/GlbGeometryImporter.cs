@@ -53,7 +53,9 @@ public sealed class GlbGeometryImporter
         _ = new GlbStructuralInspector().Inspect(source, cancellationToken);
         byte[] file = File.ReadAllBytes(source);
         cancellationToken.ThrowIfCancellationRequested();
-        ReadContainer(file, out byte[] jsonBytes, out byte[] binary);
+        if (file.LongLength != info.Length)
+            throw new IOException("GLB source length changed while it was being read.");
+        ReadContainer(file, out ReadOnlyMemory<byte> jsonBytes, out ReadOnlyMemory<byte> binary);
         using JsonDocument document = JsonDocument.Parse(jsonBytes, new JsonDocumentOptions { MaxDepth = 64 });
         JsonElement root = document.RootElement;
         if (!root.TryGetProperty("meshes", out JsonElement meshes) || meshes.ValueKind != JsonValueKind.Array)
@@ -237,7 +239,7 @@ public sealed class GlbGeometryImporter
     }
 
     private static double[] ReadFloat3Accessor(
-        int accessorIndex, JsonElement accessors, JsonElement views, byte[] binary,
+        int accessorIndex, JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary,
         CancellationToken cancellationToken, string semantic = "POSITION") =>
         ReadFloatAccessor(accessorIndex, accessors, views, binary, cancellationToken, 3, semantic);
 
@@ -432,7 +434,7 @@ public sealed class GlbGeometryImporter
     };
 
     private static ReadOnlySpan<byte> GetSparsePayload(
-        JsonElement sparsePart, JsonElement views, byte[] binary,
+        JsonElement sparsePart, JsonElement views, ReadOnlyMemory<byte> binary,
         int elementBytes, int count, string label)
     {
         if (!sparsePart.TryGetProperty("bufferView", out JsonElement viewElement) ||
@@ -451,7 +453,7 @@ public sealed class GlbGeometryImporter
         if (viewOffset < 0 || viewLength < 0 || payloadOffset < 0 ||
             required > viewLength || viewOffset + viewLength > binary.Length)
             throw new InvalidDataException($"GLB sparse {label} payload exceeds its embedded bufferView.");
-        return binary.AsSpan(checked((int)viewOffset), checked((int)viewLength));
+        return binary.Span.Slice(checked((int)viewOffset), checked((int)viewLength));
     }
 
     private static JsonElement GetAccessor(int index, JsonElement accessors)
@@ -469,7 +471,7 @@ public sealed class GlbGeometryImporter
     }
 
     private static ReadOnlySpan<byte> GetAccessorData(
-        JsonElement accessor, JsonElement views, byte[] binary, int elementBytes, out int stride)
+        JsonElement accessor, JsonElement views, ReadOnlyMemory<byte> binary, int elementBytes, out int stride)
     {
         if (!accessor.TryGetProperty("bufferView", out JsonElement viewElement) ||
             !viewElement.TryGetInt32(out int viewIndex) || viewIndex < 0 || viewIndex >= views.GetArrayLength())
@@ -489,10 +491,10 @@ public sealed class GlbGeometryImporter
         return binary.AsSpan(checked((int)viewOffset), checked((int)viewLength));
     }
 
-    private static void ReadContainer(byte[] file, out byte[] json, out byte[] binary)
+    private static void ReadContainer(byte[] file, out ReadOnlyMemory<byte> json, out ReadOnlyMemory<byte> binary)
     {
-        json = [];
-        binary = [];
+        json = ReadOnlyMemory<byte>.Empty;
+        binary = ReadOnlyMemory<byte>.Empty;
         int position = 12;
         while (position <= file.Length - 8)
         {
@@ -501,14 +503,14 @@ public sealed class GlbGeometryImporter
             position += 8;
             if (length < 0 || length > file.Length - position)
                 throw new InvalidDataException("GLB chunk range is invalid.");
-            if (type == 0x4E4F534A) json = file.AsSpan(position, length).ToArray();
-            else if (type == 0x004E4942) binary = file.AsSpan(position, length).ToArray();
+            if (type == 0x4E4F534A) json = file.AsMemory(position, length);
+            else if (type == 0x004E4942) binary = file.AsMemory(position, length);
             position += length;
         }
         if (json.Length == 0)
             throw new InvalidDataException("GLB JSON chunk is missing.");
-        while (json.Length > 0 && json[^1] == 0x20)
-            Array.Resize(ref json, json.Length - 1);
+        while (json.Length > 0 && json.Span[^1] == 0x20)
+            json = json[..^1];
     }
 
     private static StringComparison PathComparison() =>
