@@ -6297,9 +6297,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbAuditJson.RootElement.GetProperty("SourceSha256").GetString() == glbPsmbConversion.AuditManifest.SourceSha256 &&
         glbAuditJson.RootElement.GetProperty("OutputSha256").GetString() == glbPsmbConversion.AuditManifest.OutputSha256);
 
+    byte[] combinedPackageBinary = new byte[52];
+    trianglePositions.CopyTo(combinedPackageBinary, 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(combinedPackageBinary.AsSpan(36, 2), 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(combinedPackageBinary.AsSpan(38, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(combinedPackageBinary.AsSpan(40, 2), 2);
+    byte[] packagePngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+    packagePngSignature.CopyTo(combinedPackageBinary, 44);
+    string combinedPackageGlb = Path.Combine(temp, "combined-geometry-material.glb");
+    File.WriteAllBytes(combinedPackageGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":52}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6},{"buffer":0,"byteOffset":44,"byteLength":8}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],"images":[{"bufferView":2,"mimeType":"image/png"}],"textures":[{"source":0}],"materials":[{"name":"PackageMaterial","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}]}""",
+        combinedPackageBinary));
     string glbAssetPackagePath = Path.Combine(temp, "triangle-glb-asset-package");
     GlbAssetPackageBuildResult glbAssetPackage = new GlbAssetPackageBuilder().Build(
-        triangleGlbPath, glbAssetPackagePath);
+        combinedPackageGlb, glbAssetPackagePath);
     PreparedPackageVerificationResult glbAssetPackageVerification =
         new PreparedPackageManifestService().Verify(
             glbAssetPackagePath, glbAssetPackage.PackageManifestPath);
@@ -6311,6 +6322,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         File.Exists(Path.Combine(glbAssetPackage.PackageDirectory, "geometry.psmb.json")) &&
         glbAssetPackage.MeshInstances == 1 &&
         glbAssetPackage.Triangles == 1 &&
+        glbAssetPackage.Materials == 1 &&
+        glbAssetPackage.Images == 1 &&
+        File.ReadAllBytes(Path.Combine(glbAssetPackage.MaterialsDirectory, "image_0000.png")).SequenceEqual(packagePngSignature) &&
         packageMeshReadBack.TriangleCount == 1 &&
         glbAssetPackageVerification.IsValid &&
         glbAssetPackage.PackageFiles == glbAssetPackageVerification.VerifiedFileCount);
