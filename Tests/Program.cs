@@ -5956,6 +5956,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         File.ReadAllLines(triangleObjPath).Any(line => line == "f 1/1/1 2/2/2 3/3/3"));
 
 
+
+    byte[] normalizedAttributeData = new byte[56];
+    trianglePositions.CopyTo(normalizedAttributeData, 0);
+    for (int i = 0; i < 3; i++)
+    {
+        normalizedAttributeData[36 + i * 3] = 0;
+        normalizedAttributeData[37 + i * 3] = 0;
+        normalizedAttributeData[38 + i * 3] = 127;
+    }
+    byte[] normalizedUvs = [0, 0, 255, 0, 0, 255];
+    normalizedUvs.CopyTo(normalizedAttributeData, 48);
+    string normalizedAttributeGlb = Path.Combine(temp, "normalized-integer-attributes.glb");
+    File.WriteAllBytes(normalizedAttributeGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":54}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":9},{"buffer":0,"byteOffset":48,"byteLength":6}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5120,"normalized":true,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5121,"normalized":true,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}]}""",
+        normalizedAttributeData));
+    string normalizedAttributeObj = Path.Combine(temp, "normalized-integer-attributes.obj");
+    new GlbGeometryImporter().ExportObj(normalizedAttributeGlb, normalizedAttributeObj);
+    string[] normalizedAttributeLines = File.ReadAllLines(normalizedAttributeObj);
+    Check("GLB geometry importer decodes normalized signed-byte normals and unsigned-byte UVs",
+        normalizedAttributeLines.Contains("vn 0 0 1") &&
+        normalizedAttributeLines.Contains("vt 1 0") &&
+        normalizedAttributeLines.Contains("vt 0 1"));
+
     string translatedSceneGlb = Path.Combine(temp, "translated-scene.glb");
     File.WriteAllBytes(translatedSceneGlb, CreateGlbFixture(
         """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"translation":[2,3,4],"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}""",
