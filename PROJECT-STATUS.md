@@ -36,8 +36,10 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - Engine-neutral skeletal mesh/skin-weight and optional local-space animation JSON interchange, strict validation, bounded file size, atomic publication and cancellation checks.
 - Deterministic parent-before-child skeleton reordering with remapping of skin weights and animation tracks.
 - Added a neutral coordinate-conversion service for uniform scale and explicit axis reflections; it converts positions, inverse-bind matrices, local animation translations/rotations and triangle winding while preserving weights and joint indices. It explicitly rejects texture-V flips and does not infer proprietary game conventions.
-- Added seven regression cases covering identity preservation, scale/reflection/winding, inverse-bind translation scaling, animation translation/rotation, texture-V rejection, pre-cancellation and float32 scale underflow. Windows CI verified **596 passed, 0 failed** at `3890da32`.
-- Added a WPF toolbar workflow with scale and axis-reflection options, background execution, separate output selection, source-file preservation, and clear neutral-interchange limitations. Its first Windows CI run is pending; do not call the UI increment verified until that run passes.
+- Added seven regression cases covering identity preservation, scale/reflection/winding, inverse-bind translation scaling, animation translation/rotation, texture-V rejection, pre-cancellation and float32 scale underflow.
+- Added a WPF toolbar workflow with scale and axis-reflection options, background execution, separate output selection, source-file preservation, and clear neutral-interchange limitations.
+- Added a cancellation button wired through file loading, coordinate conversion and atomic save. Added regression checks for pre-cancelled skeletal file loading and saving; Windows CI verified **598 passed, 0 failed** at `2ebb38e`.
+- Hardened toolbar initialization so the cancel control is wired whether the conversion button is newly created or already present. The latest initialization-only fix at `189cd54` is pending its own CI run.
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
@@ -80,7 +82,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 
 ## Next implementation priorities
 
-1. Complete Windows CI verification of the new WPF coordinate-conversion workflow, fix any failures, then add user-cancellable progress and workflow-level regression coverage.
+1. Complete CI verification of the latest toolbar-initialization hardening; then add visible progress reporting and workflow-level UI regression coverage.
 2. Connect texture metadata/layout stages to a documented resource descriptor and make unsupported layouts fail explicitly.
 3. Define and document the target asset contract before emitting any native Xbox 360 resource bytes.
 4. Integrate shader work only from a retrievable, reviewable source branch/bundle; then add CI and reproducible shader fixtures.
