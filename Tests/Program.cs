@@ -5952,11 +5952,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":42}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":6}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":3,\"type\":\"SCALAR\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]}",
         invalidTriangleBinary));
     string invalidTriangleObjPath = Path.Combine(temp, "invalid-triangle.obj");
-    bool invalidTriangleRejected = false;
+    bool invalidGlbTriangleIndexRejected = false;
     try { new GlbGeometryImporter().ExportObj(invalidTriangleGlbPath, invalidTriangleObjPath); }
-    catch (InvalidDataException) { invalidTriangleRejected = true; }
+    catch (InvalidDataException) { invalidGlbTriangleIndexRejected = true; }
     Check("GLB geometry importer rejects out-of-range triangle indices without publishing OBJ",
-        invalidTriangleRejected && !File.Exists(invalidTriangleObjPath));
+        invalidGlbTriangleIndexRejected && !File.Exists(invalidTriangleObjPath));
 
     string validSparseAccessorPath = Path.Combine(temp, "valid-sparse-accessor.glb");
     File.WriteAllBytes(validSparseAccessorPath, CreateGlbFixture(
