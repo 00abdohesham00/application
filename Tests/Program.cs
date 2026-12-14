@@ -5231,16 +5231,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             convertedCoordinateTransform.M43),
             new Vector3(1, 2, -3)) < 0.0001f);
 
-    Quaternion sourceCoordinateRotation =
-        Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.75f);
-    Quaternion convertedCoordinateRotation =
+    System.Numerics.Quaternion sourceCoordinateRotation =
+        System.Numerics.Quaternion.CreateFromAxisAngle(Vector3.UnitY, 0.75f);
+    System.Numerics.Quaternion convertedCoordinateRotation =
         coordinateConverter.ConvertRotation(sourceCoordinateRotation);
     var reverseCoordinateConverter = new CoordinateSystemConversionService(
         targetRightHandedMeters, sourceLeftHandedCentimeters);
-    Quaternion restoredCoordinateRotation =
+    System.Numerics.Quaternion restoredCoordinateRotation =
         reverseCoordinateConverter.ConvertRotation(convertedCoordinateRotation);
     Check("Coordinate rotation conversion round-trips across a handedness change",
-        Math.Abs(Quaternion.Dot(sourceCoordinateRotation, restoredCoordinateRotation)) > 0.9999f);
+        Math.Abs(System.Numerics.Quaternion.Dot(sourceCoordinateRotation, restoredCoordinateRotation)) > 0.9999f);
 
     Vector3 convertedCoordinateScale =
         coordinateConverter.ConvertScale(new Vector3(1, 2, 3));
@@ -5293,7 +5293,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             new JointAnimationTrack(0, new[]
             {
                 new JointTransformKeyframe(0f, new Vector3(100, 200, 300),
-                    Quaternion.Identity, Vector3.One)
+                    System.Numerics.Quaternion.Identity, Vector3.One)
             })
         });
     SkeletonHierarchyConversionResult coordinateSkeletonResult =
