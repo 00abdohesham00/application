@@ -60,6 +60,10 @@ public sealed class Xbox360AssetBudgetEstimator
         var textureBreakdown = new List<Xbox360TextureBudgetItem>();
 
         int thresholdTriangleCount = largestModelTriangleCount ?? triangleCount;
+        if (vertexCount > ushort.MaxValue + 1)
+            warnings.Add($"Vertex count ({vertexCount:N0}) exceeds the 16-bit index addressable range (65,536 vertices); split the mesh or use a separately validated 32-bit index path.");
+        if (triangleCount > 0 && vertexCount < 3)
+            warnings.Add("Triangle count is non-zero but fewer than three vertices were supplied; the geometry inventory is inconsistent.");
         if (thresholdTriangleCount > profile.RecommendedMaxTrianglesPerModel)
             warnings.Add($"Largest model triangle count ({thresholdTriangleCount:N0}) exceeds the profile planning threshold ({profile.RecommendedMaxTrianglesPerModel:N0}).");
 
