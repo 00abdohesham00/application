@@ -26,6 +26,12 @@ The service uses the row-vector convention used by `System.Numerics`. If `B` is 
 
 Positions and local animation translations are transformed by `B`. Uniform scale cancels from the rotational part of the conjugation; axis reflections change the basis while preserving a valid rotation representation.
 
+## Desktop workflow
+
+The **Convert Skeletal Coordinates** action is available beside the existing skeletal interchange validation and hierarchy-normalization actions. Select a neutral interchange JSON file, enter a positive uniform scale, choose any axis reflections explicitly, and save to a new interchange file. The source file is never overwritten by the workflow.
+
+The UI does not guess whether the source is Y-up, Z-up, left-handed, right-handed, meters, or centimeters. Choose the settings only when the source and destination conventions are known from reliable format evidence.
+
 ## Validation and limits
 
 Input and output skeletal meshes are checked by `SkeletalMeshDataValidator`. Optional animation is checked by `SkeletalAnimationDataValidator` before and after conversion. The service returns warnings stating that proprietary source decoding, target-game skeleton mapping, animation retargeting/compression and Xbox 360-native skinning layout remain out of scope.
