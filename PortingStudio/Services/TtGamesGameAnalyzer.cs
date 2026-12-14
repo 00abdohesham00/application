@@ -356,8 +356,6 @@ public sealed class TtGamesGameAnalyzer
             sourceInventory);
     }
 
-    }
-
     public static TtGamesPortingAssessment AssessPorting(string sourceProfileId, string targetProfileId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourceProfileId);
