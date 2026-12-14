@@ -5207,8 +5207,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         inverseCoordinateBasis *
         Matrix4x4.CreateFromQuaternion(coordinateAnimation.Tracks[0].Keyframes[0].Rotation) *
         coordinateBasis;
+    SkeletalAnimationClip convertedCoordinateAnimation = coordinateResult.Animation
+        ?? throw new InvalidOperationException("Coordinate conversion unexpectedly omitted the supplied animation.");
     Matrix4x4 actualAnimationRotation =
-        Matrix4x4.CreateFromQuaternion(coordinateResult.Animation!.Tracks[0].Keyframes[0].Rotation);
+        Matrix4x4.CreateFromQuaternion(convertedCoordinateAnimation.Tracks[0].Keyframes[0].Rotation);
     Check("Skeletal coordinate conversion applies uniform scale and axis reflection to positions",
         coordinateResult.Mesh.Positions[1] == new Vector3(-2, 0, 0) &&
         coordinateResult.Mesh.Positions[2] == new Vector3(0, 2, 0));
@@ -5218,7 +5220,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         coordinateResult.Mesh.Joints[0].InverseBindMatrix.M42 == 4 &&
         coordinateResult.Mesh.Joints[0].InverseBindMatrix.M43 == 6);
     Check("Skeletal coordinate conversion transforms local animation translation and rotation",
-        coordinateResult.Animation.Tracks[0].Keyframes[0].Translation == new Vector3(-2, 4, 6) &&
+        convertedCoordinateAnimation.Tracks[0].Keyframes[0].Translation == new Vector3(-2, 4, 6) &&
         Math.Abs(actualAnimationRotation.M11 - expectedAnimationRotation.M11) < 0.0001f &&
         Math.Abs(actualAnimationRotation.M12 - expectedAnimationRotation.M12) < 0.0001f &&
         Math.Abs(actualAnimationRotation.M21 - expectedAnimationRotation.M21) < 0.0001f &&
