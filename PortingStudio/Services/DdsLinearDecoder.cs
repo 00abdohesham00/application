@@ -56,8 +56,8 @@ public sealed class DdsLinearDecoder
         int sourceBytesPerPixel = dxgiFormat switch
         {
             61 => 1,
-            49 or 56 or 85 or 86 => 2,
-            35 or 24 or 28 or 29 or 87 or 88 or 91 or 93 => 4,
+            34 or 49 or 54 or 56 or 85 or 86 => 2,
+            35 or 24 or 28 or 29 or 34 or 87 or 88 or 91 or 93 => 4,
             10 or 11 => 8,
             _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear R8/RG8/packed-RGB/RGBA8/BGRA8 format.")
         };
@@ -67,6 +67,8 @@ public sealed class DdsLinearDecoder
             29 => "DXGI R8G8B8A8_UNORM_SRGB",
             24 => "DXGI R10G10B10A2_UNORM",
             10 => "DXGI R16G16B16A16_FLOAT",
+            34 => "DXGI R16G16_FLOAT",
+            54 => "DXGI R16_FLOAT",
             11 => "DXGI R16G16B16A16_UNORM",
             35 => "DXGI R16G16_UNORM",
             49 => "DXGI R8G8_UNORM",
@@ -132,6 +134,21 @@ public sealed class DdsLinearDecoder
                     rgba[target + 1] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 2, 2)));
                     rgba[target + 2] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 4, 2)));
                     rgba[target + 3] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 6, 2)));
+                }
+                else if (dxgiFormat == 34)
+                {
+                    rgba[target] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2)));
+                    rgba[target + 1] = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source + 2, 2)));
+                    rgba[target + 2] = 0;
+                    rgba[target + 3] = 255;
+                }
+                else if (dxgiFormat == 54)
+                {
+                    byte value = ScaleHalfToByte(BinaryPrimitives.ReadUInt16LittleEndian(row.AsSpan(source, 2)));
+                    rgba[target] = value;
+                    rgba[target + 1] = value;
+                    rgba[target + 2] = value;
+                    rgba[target + 3] = 255;
                 }
                 else if (dxgiFormat == 11)
                 {
