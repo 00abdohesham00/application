@@ -199,7 +199,7 @@ public sealed class SourceAssetClassifier
         if (data.Length >= 4 && data[..4].SequenceEqual(new byte[] { 0, (byte)'P', (byte)'S', (byte)'F' }))
             return new(SourceAssetKind.Ps4ParamSfo, "param-sfo", new[] { ".sfo" });
 
-        if (data.Length >= 128 && data[..4].SequenceEqual("DDS "u8) &&
+        if (data.Length >= 8 && data[..4].SequenceEqual("DDS "u8) &&
             BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) == 124 &&
             fileLength >= 128)
             return new(SourceAssetKind.DdsTexture, "dds", new[] { ".dds" });
@@ -239,8 +239,8 @@ public sealed class SourceAssetClassifier
     private static bool LooksLikeTruncatedKnownSignature(ReadOnlySpan<byte> data, long fileLength)
     {
         if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
-            return data.Length < 128 || fileLength < 128 ||
-                BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) != 124;
+            return data.Length < 8 || fileLength < 128 ||
+                (data.Length >= 8 && BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) != 124);
         if (data.Length >= 4 && data[..4].SequenceEqual("glTF"u8))
             return data.Length < 12 || fileLength < 12;
         if (data.Length >= 4 && data[..4].SequenceEqual("RIFF"u8))
