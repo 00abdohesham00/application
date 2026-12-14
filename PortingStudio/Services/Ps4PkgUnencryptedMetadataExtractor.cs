@@ -125,19 +125,19 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (!PlaintextFileEntries.TryGetValue(entry.Id, out string? relativePath))
-                {
-                    skipped.Add(new Ps4PkgSkippedMetadataEntry(
-                        entry.Id, entry.KnownName,
-                        "Entry is not in the conservative plaintext metadata allowlist."));
-                    continue;
-                }
-
                 if (entry.IsEncrypted)
                 {
                     skipped.Add(new Ps4PkgSkippedMetadataEntry(
                         entry.Id, entry.KnownName,
                         "Entry is marked encrypted. Decryption is not attempted."));
+                    continue;
+                }
+
+                if (!PlaintextFileEntries.TryGetValue(entry.Id, out string? relativePath))
+                {
+                    skipped.Add(new Ps4PkgSkippedMetadataEntry(
+                        entry.Id, entry.KnownName,
+                        "Entry is not in the conservative plaintext metadata allowlist."));
                     continue;
                 }
 
