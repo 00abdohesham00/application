@@ -5,9 +5,11 @@ on:
     branches:
       - main
       - part-a-development
+      - 'integration/**'
   pull_request:
     branches:
       - main
+      - part-a-development
 
 # Avoid spending Windows runner time on superseded commits from the same branch.
 concurrency:
@@ -28,3 +30,5 @@ jobs:
         run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
       - name: Run regression tests
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
+      - name: Run semantic validation tests
+        run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
