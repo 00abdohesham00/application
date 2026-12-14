@@ -4277,6 +4277,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             budgetReport.EstimatedTextureRgbaBytes -
             budgetReport.EstimatedTextureRgbaBytesAtRecommendedSizes);
 
+    Xbox360AssetBudgetReport oversizedIndexBudget = new Xbox360AssetBudgetEstimator().Estimate(
+        CompatibilityProfile.BuiltIns[0], 65_537, 10,
+        Array.Empty<Xbox360TextureBudgetInput>());
+    Check("Xbox 360 budget warns when mesh vertices exceed 16-bit index addressing",
+        oversizedIndexBudget.Warnings.Any(w => w.Contains("16-bit index", StringComparison.OrdinalIgnoreCase)));
+
+    Xbox360AssetBudgetReport inconsistentGeometryBudget = new Xbox360AssetBudgetEstimator().Estimate(
+        CompatibilityProfile.BuiltIns[0], 2, 1,
+        Array.Empty<Xbox360TextureBudgetInput>());
+    Check("Xbox 360 budget flags triangle inventories with fewer than three vertices",
+        inconsistentGeometryBudget.Warnings.Any(w => w.Contains("inconsistent", StringComparison.OrdinalIgnoreCase)));
+
     bool invalidBudgetProfileRejected = false;
     try
     {
