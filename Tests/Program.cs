@@ -1835,6 +1835,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             floatConverted.Count == 1 && floatConverted[0].Success &&
             File.Exists(floatConverted[0].Output) &&
             floatConverted[0].Width == 1 && floatConverted[0].Height == 1);
+
+        foreach ((uint format, byte[] payload, byte[] expected, string label) in new[]
+        {
+            (54u, new byte[] { 0x00, 0x38 }, new byte[] { 128, 128, 128, 255 }, "R16_FLOAT"),
+            (34u, new byte[] { 0x00, 0x38, 0x00, 0x34 }, new byte[] { 128, 64, 0, 255 }, "R16G16_FLOAT")
+        })
+        {
+            byte[] halfDds = new byte[148 + payload.Length];
+            "DDS "u8.CopyTo(halfDds);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(4), 124);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(8), 0x000A1007);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(12), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(16), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(20), (uint)payload.Length);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(76), 32);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(80), 4);
+            "DX10"u8.CopyTo(halfDds.AsSpan(84, 4));
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(128), format);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(132), 3);
+            BinaryPrimitives.WriteUInt32LittleEndian(halfDds.AsSpan(140), 1);
+            payload.CopyTo(halfDds, 148);
+            string halfPath = Path.Combine(project, $"linear-dxgi-{label}.dds");
+            File.WriteAllBytes(halfPath, halfDds);
+            DdsTextureInspectionReport halfInspection = new DdsTextureInspector().Inspect(halfPath);
+            DdsLinearDecodedTexture halfDecoded = new DdsLinearDecoder().DecodeTopMip(halfPath);
+            Check($"DXGI {label} metadata and half-float preview decode",
+                halfInspection.PixelFormat == $"DXGI {label}" &&
+                halfDecoded.RgbaPixels.SequenceEqual(expected));
+        }
     }
 
     foreach (uint linearFormat in new uint[] { 28, 87 })
