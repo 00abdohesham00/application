@@ -56,6 +56,21 @@ try
     Check("missing texture references are reported", !textureResult.IsValid &&
         textureResult.Issues.Any(x => x.Contains("missing texture", StringComparison.OrdinalIgnoreCase)));
 
+    string undefinedMaterial = NewPackage("undefined-material");
+    File.WriteAllText(Path.Combine(undefinedMaterial, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\nusemtl RequestedMaterial\n");
+    File.WriteAllText(Path.Combine(undefinedMaterial, "Models", "mesh.mtl"), "newmtl DifferentMaterial\n");
+    var undefinedMaterialResult = validator.Validate(undefinedMaterial);
+    Check("material names must be defined by the referenced MTL libraries", !undefinedMaterialResult.IsValid &&
+        undefinedMaterialResult.Issues.Any(x => x.Contains("not defined", StringComparison.OrdinalIgnoreCase)));
+
+    string unsafeTexture = NewPackage("unsafe-texture");
+    File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.obj"), "mtllib mesh.mtl\n");
+    File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.mtl"), "newmtl Surface\nmap_Kd ../../outside.png\n");
+    var unsafeTextureResult = validator.Validate(unsafeTexture);
+    Check("texture path traversal is rejected", !unsafeTextureResult.IsValid &&
+        unsafeTextureResult.Issues.Any(x => x.Contains("unsafe texture reference", StringComparison.OrdinalIgnoreCase)));
+
     string noLibrary = NewPackage("no-library");
     File.WriteAllText(Path.Combine(noLibrary, "Models", "mesh.obj"), "usemtl Surface\n");
     var noLibraryResult = validator.Validate(noLibrary);
@@ -79,10 +94,32 @@ try
         reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
         reportJson.RootElement.GetProperty("isValid").GetBoolean() &&
         !reportText.Contains(root, StringComparison.OrdinalIgnoreCase));
-    bool overwriteRejected = false;
+    string sourceProject = Path.Combine(root, "source-project");
+    Directory.CreateDirectory(sourceProject);
+    string manifestPath = Path.Combine(valid, "portingstudio-package-manifest.json");
+    PreparedPackageManifest manifest = new PreparedPackageManifestService()
+        .Create(valid, manifestPath, sourceProject, "Synthetic");
+    PreparedPackageVerificationResult manifestVerification =
+        new PreparedPackageManifestService().Verify(valid, manifestPath);
+    Check("semantic report is covered by the package hash manifest when written before it",
+        manifestVerification.IsValid && manifestVerification.VerifiedFileCount == manifest.FileCount);
+
+    bool packageLocalExportRejected = false;
     try { exporter.Write(valid, validResult); }
-    catch (IOException) { overwriteRejected = true; }
-    Check("semantic report exporter refuses to overwrite an existing report", overwriteRejected);
+    catch (InvalidOperationException) { packageLocalExportRejected = true; }
+    Check("package-local report export is blocked after integrity manifest creation", packageLocalExportRejected);
+
+    string externalReports = Path.Combine(root, "external-reports");
+    Directory.CreateDirectory(externalReports);
+    string externalReportPath = Path.Combine(externalReports, "semantic.json");
+    string externalWritten = exporter.WriteToFile(externalReportPath, valid, validResult);
+    Check("external report export leaves the prepared package manifest valid",
+        File.Exists(externalWritten) && new PreparedPackageManifestService().Verify(valid, manifestPath).IsValid);
+
+    bool internalExternalExportRejected = false;
+    try { exporter.WriteToFile(Path.Combine(valid, "outside.json"), valid, validResult); }
+    catch (InvalidOperationException) { internalExternalExportRejected = true; }
+    Check("standalone report API rejects destinations inside the package", internalExternalExportRejected);
 }
 catch (Exception ex)
 {
