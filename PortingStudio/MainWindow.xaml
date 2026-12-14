@@ -141,6 +141,12 @@
                         VerticalAlignment="Center"
                         Background="#386A78"
                         ToolTip="Validate GLB 2.0 container structure and embedded JSON without modifying the source file"/>
+                <Button Grid.Column="14"
+                        Content="Audit Source Assets"
+                        Click="AuditSourceAssets_Click"
+                        VerticalAlignment="Center"
+                        Background="#476A4A"
+                        ToolTip="Hash source files for byte-identical duplicates and summarize conservative inspection readiness without modifying them"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
