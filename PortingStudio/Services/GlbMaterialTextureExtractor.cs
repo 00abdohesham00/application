@@ -244,7 +244,67 @@ public sealed class GlbMaterialTextureExtractor
             ? coord.TryGetInt32(out int parsed) ? parsed : throw new InvalidDataException("GLB texture texCoord must be an integer.")
             : 0;
         if (texCoord < 0) throw new InvalidDataException("GLB texture texCoord cannot be negative.");
-        slots[name] = new { textureIndex, imageIndex, file = fileName, texCoord };
+        slots[name] = new
+        {
+            textureIndex,
+            imageIndex,
+            file = fileName,
+            texCoord,
+            sampler = ReadSampler(root, texture),
+            transform = ReadTextureTransform(slot, texCoord)
+        };
+    }
+
+    private static object? ReadSampler(JsonElement root, JsonElement texture)
+    {
+        if (!texture.TryGetProperty("sampler", out JsonElement samplerIndexElement)) return null;
+        if (!samplerIndexElement.TryGetInt32(out int samplerIndex) ||
+            !root.TryGetProperty("samplers", out JsonElement samplers) ||
+            samplers.ValueKind != JsonValueKind.Array ||
+            samplerIndex < 0 || samplerIndex >= samplers.GetArrayLength())
+            throw new InvalidDataException("GLB texture references an invalid sampler.");
+        JsonElement sampler = samplers[samplerIndex];
+        if (sampler.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("GLB texture sampler must be an object.");
+        int? magFilter = ReadOptionalInt(sampler, "magFilter");
+        int? minFilter = ReadOptionalInt(sampler, "minFilter");
+        int wrapS = ReadOptionalInt(sampler, "wrapS") ?? 10497;
+        int wrapT = ReadOptionalInt(sampler, "wrapT") ?? 10497;
+        if (magFilter is not (null or 9728 or 9729) ||
+            minFilter is not (null or 9728 or 9729 or 9984 or 9985 or 9986 or 9987) ||
+            wrapS is not (33071 or 33648 or 10497) ||
+            wrapT is not (33071 or 33648 or 10497))
+            throw new InvalidDataException("GLB texture sampler contains an unsupported filter or wrap enum.");
+        return new { index = samplerIndex, magFilter, minFilter, wrapS, wrapT };
+    }
+
+    private static int? ReadOptionalInt(JsonElement owner, string property)
+    {
+        if (!owner.TryGetProperty(property, out JsonElement value)) return null;
+        if (!value.TryGetInt32(out int parsed))
+            throw new InvalidDataException($"GLB sampler property '{property}' must be an integer.");
+        return parsed;
+    }
+
+    private static object? ReadTextureTransform(JsonElement slot, int defaultTexCoord)
+    {
+        if (!slot.TryGetProperty("extensions", out JsonElement extensions) ||
+            extensions.ValueKind != JsonValueKind.Object ||
+            !extensions.TryGetProperty("KHR_texture_transform", out JsonElement transform))
+            return null;
+        if (transform.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("KHR_texture_transform must be an object.");
+        int texCoord = transform.TryGetProperty("texCoord", out JsonElement coord)
+            ? coord.TryGetInt32(out int parsed) ? parsed : throw new InvalidDataException("KHR_texture_transform texCoord must be an integer.")
+            : defaultTexCoord;
+        if (texCoord < 0) throw new InvalidDataException("KHR_texture_transform texCoord cannot be negative.");
+        return new
+        {
+            offset = ReadNumberArray(transform, "offset", 2, [0, 0]),
+            rotation = ReadNumber(transform, "rotation", 0),
+            scale = ReadNumberArray(transform, "scale", 2, [1, 1]),
+            texCoord
+        };
     }
 
     private static double ReadNumber(JsonElement owner, string property, double fallback)
