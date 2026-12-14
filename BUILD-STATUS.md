@@ -687,3 +687,7 @@ The following implementation work has been added after the last recorded Windows
 - It rejects malformed/oversized manifests, missing or reparse-point payloads, path traversal, missing/default timestamps, empty or oversized limitation entries, and modified payload bytes. Hashing is streamed in bounded chunks and honors cancellation.
 - The writer applies matching format, pitch, endian, mip-count and allocation checks before publication. This is an integrity check, not a digital signature or Xenos hardware certification.
 - The latest rebased code is undergoing Windows .NET 10 CI verification.
+
+## Rebased branch verification
+
+- Windows .NET 10 CI [#1453](https://github.com/00abdohesham00/application/actions/runs/49188304089) passed both Release builds with **0 warnings / 0 errors**, existing regression suite **432 passed / 0 failed**, and Xenos tiler/package/verifier harness **71 passed / 0 failed**.
