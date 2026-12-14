@@ -676,3 +676,7 @@ The following implementation work has been added after the last recorded Windows
 - Uses Xenos 2D tiled addressing, 32-block pitch alignment, explicit byte-order transform and page-rounded allocation. This does not create packed Xenos mip tails, GPU fetch constants, XPR/XG resources or XEX output.
 - Added a platform-neutral test harness for legacy and DX10 formats, odd/non-square dimensions, round trips, invalid DDS metadata, truncation, unsupported resource types, cancellation and package integrity.
 - The Windows CI workflow now includes this stacked branch as a pull-request target. Verification is being rerun after rebasing onto the latest A-D development head.
+
+## Rebased branch verification
+
+- Windows .NET 10 CI [#1445](https://github.com/00abdohesham00/application/actions/runs/49187961460) passed both Release builds with **0 warnings / 0 errors** and the regression suite with **432 passed / 0 failed**, and Xenos tiler/package harness **59 passed / 0 failed**.
