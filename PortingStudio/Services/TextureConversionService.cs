@@ -354,7 +354,8 @@ public sealed class TextureConversionService
                 dds.PixelFormat.StartsWith("DXGI B8G8R8A8", StringComparison.OrdinalIgnoreCase) ||
                 dds.PixelFormat.StartsWith("DXGI R10G10B10A2", StringComparison.OrdinalIgnoreCase) ||
                 dds.PixelFormat.StartsWith("DXGI B5G6R5", StringComparison.OrdinalIgnoreCase) ||
-                dds.PixelFormat.StartsWith("DXGI B5G5R5A1", StringComparison.OrdinalIgnoreCase))
+                dds.PixelFormat.StartsWith("DXGI B5G5R5A1", StringComparison.OrdinalIgnoreCase) ||
+                dds.PixelFormat.StartsWith("DXGI R16", StringComparison.OrdinalIgnoreCase))
             {
                 DdsLinearDecodedTexture decoded = new DdsLinearDecoder().DecodeTopMip(path, cancellationToken);
                 rgba = decoded.RgbaPixels;
@@ -386,7 +387,7 @@ public sealed class TextureConversionService
             }
             else
             {
-                throw new NotSupportedException("DDS image conversion currently supports BC1, BC2, BC3, BC4/BC5 UNORM or SNORM, and selected linear DXGI R8/RG8/RGB565/RGB5551/R10G10B10A2/RGBA8/BGRA8 formats for a single 2D surface. BC6H/BC7, floating-point DDS formats, arrays, cube maps, volumes, and Xbox 360 Xenos-native layouts are not supported by this decoder.");
+                throw new NotSupportedException("DDS image conversion currently supports BC1, BC2, BC3, BC4/BC5 UNORM or SNORM, and selected linear DXGI R8/RG8/R16/packed-RGB/RGBA8/BGRA8 formats for a single 2D surface. BC6H/BC7, arrays, cube maps, volumes, and Xbox 360 Xenos-native layouts are not supported by this decoder.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
