@@ -2656,6 +2656,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Mesh-conversion report verifier checks hashes and PSMB geometry totals",
         meshReportVerified.IsValid && meshReportVerified.FilesVerified == 2 &&
         meshReportVerified.Issues.Count == 0);
+    using (var preCancelledMeshReportVerification = new CancellationTokenSource())
+    {
+        preCancelledMeshReportVerification.Cancel();
+        bool observed = false;
+        try
+        {
+            new PreparedPackageMeshConversionReportVerifier().Verify(
+                sharedPackageOutput, preCancelledMeshReportVerification.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Mesh-conversion report verification observes cancellation before hashing files", observed);
+    }
     string auditedMeshPath = Path.Combine(sharedPackageOutput,
         batchMeshConversion.Items[0].OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
     byte[] auditedMeshBytes = File.ReadAllBytes(auditedMeshPath);
