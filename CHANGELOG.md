@@ -1,7 +1,5 @@
 ## Unreleased
 
-- Added bounded enumeration of validated PS4 PKG entry-table records and a conservative plaintext metadata extractor for PARAM.SFO, PlayGo metadata, icons, change-info and trophy entries. Encrypted entries are skipped; invalid ranges fail before output creation; copied files are staged, SHA-256 hashed and described in a portable report.
-- Added a WPF **Extract PKG Metadata** action and synthetic-package regression coverage. The signed/encrypted PFS image and nested game-content payload are not opened, decrypted or extracted.
 - Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.
 - Added mesh and animation validation on both save and load, a 64 MiB file limit, atomic output publication, cancellation checks and reparse-point protection.
 - Added a desktop action to load and validate skeletal interchange files and display geometry, influence and animation summaries.
