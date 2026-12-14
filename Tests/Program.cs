@@ -4515,6 +4515,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             item.Contains("UV/sampler translation", StringComparison.OrdinalIgnoreCase)) &&
         File.Exists(shaderPlanOutput));
 
+    bool oversizedShaderMapOptionRejected = false;
+    try
+    {
+        ConvertedMaterialDescription oversizedMapOptionFixture = shaderFixture with
+        {
+            Textures = [shaderFixture.Textures[0] with
+            {
+                MapOptions = new Dictionary<string, string>
+                {
+                    [new string('K', 257)] = "value"
+                }
+            }]
+        };
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            [oversizedMapOptionFixture], Path.Combine(temp, "oversized-map-options.json"));
+    }
+    catch (InvalidDataException) { oversizedShaderMapOptionRejected = true; }
+    Check("Material shader planner rejects oversized MTL map-option keys",
+        oversizedShaderMapOptionRejected);
+
     bool excessiveShaderMaterialSequenceRejected = false;
     try
     {
