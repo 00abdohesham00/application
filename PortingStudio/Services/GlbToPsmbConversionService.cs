@@ -163,7 +163,7 @@ public sealed class GlbToPsmbConversionService
             hash.AppendData(buffer, 0, read);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return Convert.ToHexString(hash.GetHashAndReset());
+        return System.Convert.ToHexString(hash.GetHashAndReset());
     }
 
 }
