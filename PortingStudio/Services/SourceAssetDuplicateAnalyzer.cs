@@ -34,15 +34,16 @@ public sealed class SourceAssetDuplicateAnalyzer
         var byHash = new Dictionary<string, List<SourceAssetDuplicateFile>>(
             StringComparer.OrdinalIgnoreCase);
         var warnings = new List<string>();
+        int processedFiles = 0;
         int filesHashed = 0;
         long bytesHashed = 0;
 
         foreach (string path in filePaths)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (filesHashed >= MaximumFiles)
+            if (processedFiles >= MaximumFiles)
                 throw new InvalidDataException($"Duplicate audit exceeds the {MaximumFiles:N0}-file limit.");
-            filesHashed++;
+            processedFiles++;
 
             try
             {
@@ -82,6 +83,7 @@ public sealed class SourceAssetDuplicateAnalyzer
                 }
 
                 bytesHashed = nextTotal;
+                filesHashed++;
                 if (!byHash.TryGetValue(hash, out List<SourceAssetDuplicateFile>? group))
                 {
                     group = new List<SourceAssetDuplicateFile>();
