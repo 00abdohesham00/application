@@ -4278,7 +4278,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             budgetReport.EstimatedTextureRgbaBytesAtRecommendedSizes);
 
     Xbox360AssetBudgetReport oversizedIndexBudget = new Xbox360AssetBudgetEstimator().Estimate(
-        CompatibilityProfile.BuiltIns[0], 65_537, 10,
+        CompatibilityProfile.BuiltIns[0], 65_536, 10,
         Array.Empty<Xbox360TextureBudgetInput>());
     Check("Xbox 360 budget warns when mesh vertices exceed 16-bit index addressing",
         oversizedIndexBudget.Warnings.Any(w => w.Contains("16-bit index", StringComparison.OrdinalIgnoreCase)));
