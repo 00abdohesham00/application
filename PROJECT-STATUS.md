@@ -1,11 +1,11 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, 19:01 UTC  
+**Last consolidated:** 14 December 2026, 21:05 UTC  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation; PR #30 added cancellation to source-asset audit and plaintext PKG metadata extraction; PR #31 added dedicated cancellation regression coverage; PR #32 added a verified PSMB-to-vertex-stream intermediate and desktop workflow; PR #33 added mid-write cancellation/cleanup regression coverage; PR #34 integrated optional vertex streams into the atomic dependency-closed package workflow.  
-**Last verified feature checkpoint:** PR #34 merge commit `e514edc57e532b37ba359eba75fad8aff099dce9` on `part-a-development`.  
+**Latest integrated batch:** In addition to PRs #27–#34, the current branch adds bounded GLB bufferView/accessor metadata and range validation, node-to-mesh reference validation, three new GLB regression cases, and updated GLB inspection documentation. This work is committed on `part-a-development`; its CI run is pending.  
+**Last verified feature checkpoint:** PR #34 merge commit `e514edc57e532b37ba359eba75fad8aff099dce9`. New GLB validation checkpoint: `67a8a76da1eaf736270bf357ccd1a97eb82ba9d5` (CI run #1669 pending).  
 **Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #34 head run [#1664](https://github.com/00abdohesham00/application/actions/runs/49366494479) passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, source-asset cancellation **7 passed**, and vertex-stream package tests **13 passed**, all with 0 failures. PR #33's head run #1648 passed the 12-check vertex-stream suite including mid-write cancellation. PR #32's head run #1634 passed the initial 10 vertex-stream checks. PR #31 head and post-merge runs #1611/#1613 passed the five earlier suites. Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
@@ -41,6 +41,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 - Added a WPF toolbar workflow with scale and axis-reflection options, background execution, separate output selection, source-file preservation, and clear neutral-interchange limitations.
 - Added a cancellation button wired through file loading, coordinate conversion and atomic save. Added regression checks for pre-cancelled skeletal file loading and saving; Windows CI verified **598 passed, 0 failed** at `2ebb38e`.
 - Hardened toolbar initialization so the cancel control is wired whether the conversion button is newly created or already present. The latest initialization-only fix at `189cd54` is pending its own CI run.
+- GLB 2.0 structural inspection now validates bufferView ranges/references, stride and target metadata, accessor component/type/count/alignment and byte ranges, and node-to-mesh references. Three regression cases cover a valid FLOAT3 accessor, out-of-range accessor data and invalid node mesh references. It still does not decode GLB geometry or convert it into PSMB.
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
