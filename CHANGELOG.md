@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added a bounded BC1/BC2/BC3/BC5 DDS base-level and full-mip-chain tiler, per-mip Xenos tiled intermediate packages, integrity manifest/verifier and round-trip untile checks. Added a desktop workflow and dedicated regression harness. Packed mip tails, XPR/XG headers, GPU fetch constants and console-ready native resources remain out of scope.
+
 - Added an MTL/PSMB v2 material asset pipeline that generates Shader Model 3 HLSL source, per-material shader/sampler/constant bindings, source integrity records and unchanged texture bundles. Normal-mapped submeshes require validated tangent frames. The output is source/intermediate material data only, not compiled XDK bytecode or native Xenos resources.
 
 - PARAM.SFO string values now require a non-empty payload, exactly one terminal NUL byte and no embedded NUL bytes before strict UTF-8 decoding. Added regression cases for unterminated and embedded-NUL string values.
