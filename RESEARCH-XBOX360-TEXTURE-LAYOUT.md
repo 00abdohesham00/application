@@ -33,7 +33,7 @@ Do not infer the resource layout from a DDS extension, DXT1, DXT5, or a file ext
 
 ## Current project status (updated 14 December 2026)
 
-- Conventional DDS top-mip decoding includes BC1/BC2/BC3 and selected linear DXGI formats. The linear path includes R8/RG8, packed RGB, RGBA8/BGRA8 and R16-family formats, including R16G16B16A16_FLOAT for SDR preview/export. Half-float preview clamps finite values to [0, 1] and maps non-finite values to zero; it does not preserve HDR range.
+- Conventional DDS top-mip decoding includes BC1/BC2/BC3 and selected linear DXGI formats. The linear path includes R8/RG8, packed RGB, RGBA8/BGRA8 and R16-family formats, including R16_FLOAT, R16G16_FLOAT and R16G16B16A16_FLOAT for SDR preview/export. Half-float preview clamps finite values to [0, 1] and maps non-finite values to zero; it does not preserve HDR range.
 - The DDS inspector reports DX10 premultiplied, opaque and custom alpha semantics. The linear preview applies opaque mode; it does not unpremultiply premultiplied RGB or interpret custom alpha semantics.
 - The batch converter can export supported DDS top mips to validated PNG output. Unsupported formats, resource dimensions and container layouts are rejected rather than silently guessed.
 - Bounded Xenos address/untile primitives now exist for explicitly described 2D and 3D block surfaces. They separate tiled-address normalization from format decoding and apply an explicitly selected endian mode after untile.
