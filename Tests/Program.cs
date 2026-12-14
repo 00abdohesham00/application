@@ -6186,7 +6186,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialTextureResult.MaterialsWritten == 1 && materialTextureResult.Images.Count == 1 &&
         File.ReadAllBytes(Path.Combine(materialTextureOutput, "image_0000.png")).SequenceEqual(embeddedPngSignature) &&
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("metallicFactor").GetDouble() == 0.25 &&
-        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("file").GetString() == "image_0000.png");
+        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("file").GetString() == "image_0000.png" &&
+        materialTextureManifest.RootElement.GetProperty("sourceSha256").GetString()?.Length == 64);
 
     string invalidEmbeddedImageGlb = Path.Combine(temp, "invalid-embedded-image.glb");
     File.WriteAllBytes(invalidEmbeddedImageGlb, CreateGlbFixture(
