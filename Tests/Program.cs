@@ -2774,6 +2774,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     PreparedPackageDependencyGraphResult dependencyGraph =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(sharedPackageOutput);
     string dependencyGraphJson = File.ReadAllText(dependencyGraph.OutputPath);
+    string materialShaderPlanPath = Path.Combine(
+        sharedPackageOutput, "Xbox360-Preparation", "Dependencies",
+        "material-shader-translation-plan.json");
+    string materialShaderPlanJson = File.ReadAllText(materialShaderPlanPath);
     Check("Prepared package dependency graph validates OBJ-to-MTL and MTL-to-texture closure",
         dependencyGraph.ModelsAnalyzed == 2 &&
         dependencyGraph.MaterialLibrariesAnalyzed == 1 &&
@@ -2782,6 +2786,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         dependencyGraphJson.Contains("PortingStudio.PreparedPackageDependencyGraph.v1") &&
         dependencyGraphJson.Contains("IsDependencyClosed") &&
         dependencyGraphJson.Contains("tiny.ppm"));
+    Check("Prepared package dependency analysis emits a material shader plan from resolved MTL data",
+        materialShaderPlanJson.Contains("PortingStudio.MaterialShaderTranslationPlan.v1") &&
+        materialShaderPlanJson.Contains("MaterialsPlanned") &&
+        materialShaderPlanJson.Contains("Material"));
 
     string brokenDependencyRoot = Path.Combine(temp, "BrokenDependencyPackage");
     Directory.CreateDirectory(Path.Combine(brokenDependencyRoot, "Models"));
@@ -2789,10 +2797,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         "mtllib missing.mtl\nmtllib ../../outside.mtl\n");
     PreparedPackageDependencyGraphResult brokenDependencyGraph =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(brokenDependencyRoot);
+    string brokenShaderPlanPath = Path.Combine(
+        brokenDependencyRoot, "Xbox360-Preparation", "Dependencies",
+        "material-shader-translation-plan.json");
     Check("Prepared package dependency graph reports missing and escaping MTL references",
         brokenDependencyGraph.UnresolvedReferences == 2 &&
         brokenDependencyGraph.Warnings.Count >= 2 &&
-        File.Exists(brokenDependencyGraph.OutputPath));
+        File.Exists(brokenDependencyGraph.OutputPath) &&
+        File.Exists(brokenShaderPlanPath));
 
     ScanReport preparedMeshScan = await new DirectoryAnalyzer().AnalyzeAsync(sharedPackageOutput);
     CompatibilityReport preparedMeshReport = new CompatibilityAnalyzer().Analyze(preparedMeshScan);
