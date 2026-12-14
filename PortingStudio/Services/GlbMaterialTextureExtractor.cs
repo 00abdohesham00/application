@@ -120,6 +120,10 @@ public sealed class GlbMaterialTextureExtractor
                     {
                         string uri = uriElement.GetString() ?? "";
                         (payload, mime) = ReadUriImage(uri, source, i, cancellationToken);
+                        if (image.TryGetProperty("mimeType", out JsonElement declaredMime) &&
+                            (declaredMime.ValueKind != JsonValueKind.String ||
+                             !string.Equals(declaredMime.GetString(), mime, StringComparison.Ordinal)))
+                            throw new InvalidDataException($"GLB image {i} declared MIME type does not match its URI payload.");
                         if (payload.LongLength > MaximumImageBytes ||
                             payload.LongLength > MaximumTotalImageBytes - totalImageBytes)
                             throw new InvalidDataException($"GLB image {i} exceeds the per-image or aggregate 512-MiB extraction limit.");
