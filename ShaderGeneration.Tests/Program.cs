@@ -105,6 +105,34 @@ try
     Check("Package contains every shader and the bindings", Directory.GetFiles(output).Length == all.Shaders.Count + 1);
     Check("Existing output is never overwritten", Throws<IOException>(() => Xbox360MaterialShaderGenerator.WritePackage(all, output)));
 
+    string traversalOutput = Path.Combine(root, "unsafe-shader-package");
+    var traversalPackage = new Xbox360ShaderPackage(
+        new Dictionary<string, string> { [".."] = "outside" }, all.Materials, all.Limitations);
+    Check("Shader package writer rejects traversal-like shader filenames before publication",
+        Throws<InvalidDataException>(() => Xbox360MaterialShaderGenerator.WritePackage(traversalPackage, traversalOutput)) &&
+        !Directory.Exists(traversalOutput) && !File.Exists(Path.Combine(root, "outside")));
+
+    string unsafeBindingOutput = Path.Combine(root, "unsafe-binding-package");
+    var unsafeBinding = all.Materials[0] with
+    {
+        Samplers = [new Xbox360SamplerBinding(0, "map_Kd", "../outside.dds", "Wrap", "Color")]
+    };
+    var unsafeBindingPackage = all with { Materials = [unsafeBinding] };
+    Check("Shader package writer rejects parent-traversal texture bindings",
+        Throws<InvalidDataException>(() => Xbox360MaterialShaderGenerator.WritePackage(unsafeBindingPackage, unsafeBindingOutput)) &&
+        !Directory.Exists(unsafeBindingOutput));
+
+    string duplicateNameOutput = Path.Combine(root, "duplicate-name-package");
+    var duplicateNamePackage = new Xbox360ShaderPackage(
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["ps_00.hlsl"] = "float4 main() : COLOR0 { return 1; }",
+            ["PS_00.hlsl"] = "float4 main() : COLOR0 { return 1; }"
+        }, all.Materials, all.Limitations);
+    Check("Shader package writer rejects case-insensitive filename collisions",
+        Throws<InvalidDataException>(() => Xbox360MaterialShaderGenerator.WritePackage(duplicateNamePackage, duplicateNameOutput)) &&
+        !Directory.Exists(duplicateNameOutput));
+
     File.WriteAllText(Path.Combine(root, "d.dds"), "fixture");
     File.WriteAllText(Path.Combine(root, "m.mtl"), "newmtl Brick\nKd 1 1 1\nmap_Kd -s 2 2 1 d.dds\n");
     var parsed = new MtlMaterialConversionService().Inspect(Path.Combine(root, "m.mtl"));
