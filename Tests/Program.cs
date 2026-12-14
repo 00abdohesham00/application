@@ -11,6 +11,67 @@ string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid
 Directory.CreateDirectory(temp);
 try
 {
+
+    // Source-asset readiness report combines the signature inventory and duplicate audit.
+    string readinessRoot = Path.Combine(temp, "SourceAssetReadinessFixture");
+    Directory.CreateDirectory(readinessRoot);
+    byte[] readinessPng = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0 };
+    string readinessPngA = Path.Combine(readinessRoot, "verified-a.png");
+    string readinessPngB = Path.Combine(readinessRoot, "verified-b.png");
+    string readinessCandidate = Path.Combine(readinessRoot, "candidate.obj");
+    string readinessMalformed = Path.Combine(readinessRoot, "truncated.dds");
+    string readinessUnknown = Path.Combine(readinessRoot, "unknown.bin");
+    File.WriteAllBytes(readinessPngA, readinessPng);
+    File.WriteAllBytes(readinessPngB, readinessPng);
+    File.WriteAllText(readinessCandidate, "not parsed as OBJ");
+    File.WriteAllBytes(readinessMalformed, Encoding.ASCII.GetBytes("DDS "));
+    File.WriteAllBytes(readinessUnknown, new byte[] { 1, 2, 3, 4, 5 });
+    SourceAssetInventoryReport readinessInventory =
+        new SourceAssetClassifier().ClassifyFiles([
+            readinessPngA, readinessPngB, readinessCandidate,
+            readinessMalformed, readinessUnknown]);
+    SourceAssetDuplicateAuditReport readinessDuplicates =
+        new SourceAssetDuplicateAnalyzer().Analyze([
+            readinessPngA, readinessPngB]);
+    SourceAssetReadinessReport readiness =
+        new SourceAssetReadinessReportBuilder().Build(
+            readinessInventory, readinessDuplicates);
+    Check("Source asset readiness report classifies verified, candidate, malformed and unknown files",
+        readiness.FilesReviewed == 5 &&
+        readiness.SignatureVerifiedCount == 2 &&
+        readiness.CandidateCount == 1 &&
+        readiness.MalformedCount == 1 &&
+        readiness.UnknownCount == 1);
+    Check("Source asset readiness report carries byte-identical duplicate groups without guessing filename identity",
+        readiness.DuplicateGroupCount == 1 &&
+        readiness.FilesInDuplicateGroups == 2 &&
+        readiness.DuplicateGroups[0].Files.Count == 2);
+    Check("Source asset readiness report explains next steps and non-conversion limitations",
+        readiness.Items.All(item => !string.IsNullOrWhiteSpace(item.NextStep)) &&
+        readiness.Limitations.Any(item => item.Contains("not a conversion approval", StringComparison.OrdinalIgnoreCase)) &&
+        readiness.Limitations.Any(item => item.Contains("XEX", StringComparison.OrdinalIgnoreCase)));
+    using (var preCancelledReadinessBuild = new CancellationTokenSource())
+    {
+        preCancelledReadinessBuild.Cancel();
+        bool observed = false;
+        try
+        {
+            new SourceAssetReadinessReportBuilder().Build(
+                readinessInventory, readinessDuplicates, preCancelledReadinessBuild.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Source asset readiness report observes cancellation before processing", observed);
+    }
+    bool inconsistentReadinessInventoryRejected = false;
+    try
+    {
+        new SourceAssetReadinessReportBuilder().Build(
+            readinessInventory with { FilesClassified = readinessInventory.FilesClassified + 1 },
+            readinessDuplicates);
+    }
+    catch (InvalidDataException) { inconsistentReadinessInventoryRejected = true; }
+    Check("Source asset readiness report rejects inconsistent inventory totals",
+        inconsistentReadinessInventoryRejected);
     using (var preCancelledObjLoad = new CancellationTokenSource())
     {
         preCancelledObjLoad.Cancel();
