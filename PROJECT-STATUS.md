@@ -6,7 +6,7 @@
 **Protected baseline:** `main` remains untouched  
 **Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation in the desktop UI.  
 **Last verified feature checkpoint:** `303851722c7d4cdf9cd65e75f711262d21869542` (merged to `part-a-development` as `62ede18626e67218644744786c00e6483bdb87b3`).  
-**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #29 run [#1584](https://github.com/00abdohesham00/application/actions/runs/49357967689): main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, and Xenos DDS tiler **71 passed**, all with 0 failures. Post-merge run #1585 is pending. PR #27's post-merge run #1569 also passed all four suites (678 / 17 / 32 / 71). Optional vkd3d shader compilation was skipped because no compiler path was configured.
+**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #29 run [#1584](https://github.com/00abdohesham00/application/actions/runs/49357967689) and post-merge run [#1585](https://github.com/00abdohesham00/application/actions/runs/49358340359) both passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, and Xenos DDS tiler **71 passed**, all with 0 failures. PR #27's post-merge run #1569 also passed all four suites (678 / 17 / 32 / 71). Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -77,7 +77,7 @@ The overall estimate is a rounded engineering-completion estimate, not a measura
 
 ## Verification rules
 
-1. The 678/17/33/71 pass counts apply to PR #29 head `3038517` and are verified by Windows .NET 10 CI run `49357967689` (#1584). Run #1569 verified the preceding PR #27 merge checkpoint with 678/17/32/71. Post-merge run #1585 is pending.
+1. The 678/17/33/71 pass counts apply to PR #29 head `3038517` and are verified by Windows .NET 10 CI run `49357967689` (#1584) and post-merge run `49358340359` (#1585). Run #1569 verified the preceding PR #27 merge checkpoint with 678/17/32/71.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests, HLSL shader source and tiled-mip packages are neutral or application-defined intermediates, not Xbox 360-native game resources.
 4. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
