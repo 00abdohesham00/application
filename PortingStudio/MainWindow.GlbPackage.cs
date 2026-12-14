@@ -1,0 +1,105 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using Microsoft.Win32;
+using PortingStudio.Services;
+
+namespace PortingStudio;
+
+public partial class MainWindow
+{
+    private CancellationTokenSource? _glbPackageCancellation;
+
+    private async void BuildGlbPackage_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog sourceDialog = new()
+        {
+            Title = "Select a binary glTF 2.0 source",
+            Filter = "Binary glTF (*.glb)|*.glb",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (sourceDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFolderDialog parentDialog = new()
+        {
+            Title = "Select the parent folder for the combined GLB asset package",
+            Multiselect = false
+        };
+        if (parentDialog.ShowDialog(this) != true)
+            return;
+
+        string packageDirectory = Path.Combine(
+            parentDialog.FolderName,
+            Path.GetFileNameWithoutExtension(sourceDialog.FileName) + "_asset_package");
+        if (Directory.Exists(packageDirectory) || File.Exists(packageDirectory))
+        {
+            MessageBox.Show(this,
+                $"The package already exists:\n{packageDirectory}\n\nChoose another parent folder or rename the existing package.",
+                "GLB package already exists", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        _glbPackageCancellation = cancellation;
+        BuildGlbPackageButton.IsEnabled = false;
+        CancelGlbPackageButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Building combined GLB asset package...";
+            FooterText.Text = "Extracting scene geometry, validating the PSMB intermediate, collecting PBR images and creating a package hash inventory.";
+            GlbAssetPackageBuildResult result = await Task.Run(
+                () => new GlbAssetPackageBuilder().Build(
+                    sourceDialog.FileName, packageDirectory, cancellationToken: cancellation.Token),
+                cancellation.Token);
+
+            string summary =
+                "GLB ASSET PACKAGE COMPLETE\n" +
+                $"Package: {result.PackageDirectory}\n" +
+                $"Mesh: {result.MeshPath}\n" +
+                $"Materials: {result.MaterialsDirectory}\n" +
+                $"Meshes / instances: {result.MeshInstances:N0}\n" +
+                $"Primitives: {result.Primitives:N0}\n" +
+                $"Vertices / triangles: {result.Vertices:N0} / {result.Triangles:N0}\n" +
+                $"Materials / images: {result.Materials:N0} / {result.Images:N0}\n" +
+                $"Inventoried files: {result.PackageFiles:N0}\n" +
+                $"Package payload: {result.PackageBytes:N0} bytes\n" +
+                $"Source SHA-256: {result.SourceSha256}\n" +
+                $"Package manifest: {result.PackageManifestPath}\n\n" +
+                "This is a verified Porting Studio interchange package. PSMB is not an Xbox 360-native resource; shader generation, Xenos packing, PS4 encrypted extraction and executable conversion are not performed.";
+
+            InspectionText.Text = summary;
+            StatusText.Text = "GLB asset package complete";
+            FooterText.Text = $"Published {result.PackageFiles:N0} hash-inventoried files into the package folder.";
+            MessageBox.Show(this, summary, "GLB asset package complete", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            StatusText.Text = "GLB asset package cancelled";
+            FooterText.Text = "The staging folder was discarded; no partial package was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "GLB asset package failed";
+            FooterText.Text = "The source GLB was not modified; incomplete staging output was discarded.";
+            MessageBox.Show(this, ex.Message, "GLB asset package error", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _glbPackageCancellation = null;
+            CancelGlbPackageButton.IsEnabled = false;
+            BuildGlbPackageButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelGlbPackage_Click(object sender, RoutedEventArgs e)
+    {
+        _glbPackageCancellation?.Cancel();
+        CancelGlbPackageButton.IsEnabled = false;
+        StatusText.Text = "Cancelling GLB asset package...";
+        FooterText.Text = "Waiting for extraction, validation and staging cleanup.";
+    }
+}
