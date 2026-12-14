@@ -41,6 +41,25 @@
                            Foreground="#8BE0B0"
                            FontSize="10" FontWeight="Bold"/>
             </Border>
+            <Button x:Name="CancelGlbToPsmbButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel GLB Conversion"
+                    Click="CancelGlbToPsmb_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel GLB geometry extraction and discard staged PSMB output."/>
+            <Button x:Name="ConvertGlbToPsmbButton"
+                    DockPanel.Dock="Right"
+                    Content="Convert GLB to PSMB"
+                    Click="ConvertGlbToPsmb_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#426B64"
+                    ToolTip="Convert supported embedded GLB triangle geometry to an application-defined PSMB intermediate with production-reader validation; not a native Xbox 360 resource."/>
             <Button DockPanel.Dock="Right"
                     Content="Extract PKG Metadata"
                     Click="ExtractPkgMetadata_Click"
