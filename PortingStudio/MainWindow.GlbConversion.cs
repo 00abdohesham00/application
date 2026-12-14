@@ -57,6 +57,9 @@ public partial class MainWindow
                 $"Vertices: {result.MeshExport.Export.VertexCount:N0}{Environment.NewLine}" +
                 $"Triangles: {result.MeshExport.Export.TriangleCount:N0}{Environment.NewLine}" +
                 $"PSMB read-back: {(result.MeshExport.IsValid ? "Passed" : "Failed")}{Environment.NewLine}" +
+                $"Audit manifest: {result.AuditManifestPath}{Environment.NewLine}" +
+                $"Source SHA-256: {result.AuditManifest.SourceSha256}{Environment.NewLine}" +
+                $"Output SHA-256: {result.AuditManifest.OutputSha256}{Environment.NewLine}" +
                 $"Warnings: {result.Warnings.Count:N0}";
             if (result.Warnings.Count > 0)
                 summary += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, result.Warnings);
