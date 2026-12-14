@@ -5213,7 +5213,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         coordinateResult.Mesh.Positions[1] == new Vector3(-2, 0, 0) &&
         coordinateResult.Mesh.Positions[2] == new Vector3(0, 2, 0));
     Check("Skeletal coordinate conversion conjugates inverse-bind matrices",
-        Matrix4x4.Equals(coordinateResult.Mesh.Joints[0].InverseBindMatrix, expectedInverseBind) &&
+        coordinateResult.Mesh.Joints[0].InverseBindMatrix.Equals(expectedInverseBind) &&
         coordinateResult.Mesh.Joints[0].InverseBindMatrix.M41 == -2 &&
         coordinateResult.Mesh.Joints[0].InverseBindMatrix.M42 == 4 &&
         coordinateResult.Mesh.Joints[0].InverseBindMatrix.M43 == 6);
