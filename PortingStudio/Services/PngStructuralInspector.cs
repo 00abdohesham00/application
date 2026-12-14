@@ -66,6 +66,8 @@ public sealed class PngStructuralInspector
         var chunks = new List<string>();
         var warnings = new List<string>();
         byte[] buffer = new byte[64 * 1024];
+        Span<byte> chunkHeader = stackalloc byte[8];
+        Span<byte> crcBytes = stackalloc byte[4];
 
         while (stream.Position < stream.Length)
         {
@@ -77,7 +79,6 @@ public sealed class PngStructuralInspector
             if (stream.Length - stream.Position < 12)
                 throw new InvalidDataException("PNG ends with a truncated chunk header or CRC.");
 
-            Span<byte> chunkHeader = stackalloc byte[8];
             stream.ReadExactly(chunkHeader);
             uint length = BinaryPrimitives.ReadUInt32BigEndian(chunkHeader);
             ReadOnlySpan<byte> typeBytes = chunkHeader[4..8];
@@ -156,7 +157,6 @@ public sealed class PngStructuralInspector
                 remaining -= (uint)count;
             }
 
-            Span<byte> crcBytes = stackalloc byte[4];
             stream.ReadExactly(crcBytes);
             uint storedCrc = BinaryPrimitives.ReadUInt32BigEndian(crcBytes);
             uint computedCrc = crc ^ 0xffffffffu;
@@ -165,13 +165,14 @@ public sealed class PngStructuralInspector
 
             if (type == "IHDR")
             {
-                width = BinaryPrimitives.ReadUInt32BigEndian(captured!.AsSpan(0, 4));
-                height = BinaryPrimitives.ReadUInt32BigEndian(captured.AsSpan(4, 4));
-                bitDepth = captured[8];
-                colorType = captured[9];
-                byte compression = captured[10];
-                byte filter = captured[11];
-                interlace = captured[12];
+                byte[] headerData = captured ?? throw new InvalidDataException("PNG IHDR payload capture is unavailable.");
+                width = BinaryPrimitives.ReadUInt32BigEndian(headerData.AsSpan(0, 4));
+                height = BinaryPrimitives.ReadUInt32BigEndian(headerData.AsSpan(4, 4));
+                bitDepth = headerData[8];
+                colorType = headerData[9];
+                byte compression = headerData[10];
+                byte filter = headerData[11];
+                interlace = headerData[12];
 
                 if (width == 0 || height == 0 || width > MaximumDimension || height > MaximumDimension ||
                     (ulong)width * height > MaximumPixels)
