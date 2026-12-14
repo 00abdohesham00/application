@@ -4,9 +4,9 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest implementation commit:** `3890da32c38c42f863de1c300bf37529a048c2c5` (neutral skeletal coordinate conversion plus regression cases; verification pending)  
-**Last verified code checkpoint:** `b2657b484caed92105e23b59202a1fca148d1005`  
-**Verification:** Windows .NET 10 WPF Release build passed with 0 warnings/errors; regression suite **550 passed, 0 failed** in [GitHub Actions run 49164595407](https://github.com/00abdohesham00/application/actions/runs/49164595407).
+**Latest implementation commit:** `84a10e98c1632d784a2cb582ead3e4fbf0e0eb61` (WPF skeletal coordinate conversion workflow; CI verification pending)  
+**Last verified code checkpoint:** `3890da32c38c42f863de1c300bf37529a048c2c5`  
+**Verification:** Windows .NET 10 WPF Release build passed; regression suite **596 passed, 0 failed** in [GitHub Actions run 49333967727](https://github.com/00abdohesham00/application/actions/runs/49333967727). The subsequent WPF conversion UI is awaiting its own build/test run.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -36,7 +36,8 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - Engine-neutral skeletal mesh/skin-weight and optional local-space animation JSON interchange, strict validation, bounded file size, atomic publication and cancellation checks.
 - Deterministic parent-before-child skeleton reordering with remapping of skin weights and animation tracks.
 - Added a neutral coordinate-conversion service for uniform scale and explicit axis reflections; it converts positions, inverse-bind matrices, local animation translations/rotations and triangle winding while preserving weights and joint indices. It explicitly rejects texture-V flips and does not infer proprietary game conventions.
-- Added seven regression cases covering identity preservation, scale/reflection/winding, inverse-bind translation scaling, animation translation/rotation, texture-V rejection, pre-cancellation and float32 scale underflow. These new cases are **not yet executed in CI**, and the service is not yet exposed as a WPF workflow.
+- Added seven regression cases covering identity preservation, scale/reflection/winding, inverse-bind translation scaling, animation translation/rotation, texture-V rejection, pre-cancellation and float32 scale underflow. Windows CI verified **596 passed, 0 failed** at `3890da32`.
+- Added a WPF toolbar workflow with scale and axis-reflection options, background execution, separate output selection, source-file preservation, and clear neutral-interchange limitations. Its first Windows CI run is pending; do not call the UI increment verified until that run passes.
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
@@ -72,14 +73,14 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 
 ## Verification rules
 
-1. The 550-pass result applies to commit `b2657b4` only. Later skeletal UI and coordinate-conversion changes have not yet produced a verified CI result and must not be called tested until a new successful Windows run is available.
+1. The 596-pass result applies to commit `3890da3` only. The later WPF coordinate-conversion workflow at `84a10e9` is not yet verified until its Windows run succeeds.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests and prepared asset folders are neutral intermediates, not Xbox 360-native game resources.
 4. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
 
 ## Next implementation priorities
 
-1. Run the new skeletal coordinate-conversion regression cases in Windows CI, fix any failures, then expose the service through a guarded WPF workflow.
+1. Complete Windows CI verification of the new WPF coordinate-conversion workflow, fix any failures, then add user-cancellable progress and workflow-level regression coverage.
 2. Connect texture metadata/layout stages to a documented resource descriptor and make unsupported layouts fail explicitly.
 3. Define and document the target asset contract before emitting any native Xbox 360 resource bytes.
 4. Integrate shader work only from a retrievable, reviewable source branch/bundle; then add CI and reproducible shader fixtures.
