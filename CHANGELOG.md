@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added explicit coordinate-system definitions for signed axis mapping, handedness and meters-per-unit, plus conversion for positions, directions, normals, quaternions, scale and affine transforms. Added a coordinate-aware skeletal conversion overload that transforms mesh positions, inverse-bind matrices and local animation TRS values before the existing hierarchy reorder. Added synthetic regression coverage for unit scaling, handedness reflection, transform/rotation round-trips and invalid conventions. This remains neutral interchange conversion, not proprietary decoding, retargeting or Xbox 360-native skinning output.
+
 - Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.
 - Added mesh and animation validation on both save and load, a 64 MiB file limit, atomic output publication, cancellation checks and reparse-point protection.
 - Added a desktop action to load and validate skeletal interchange files and display geometry, influence and animation summaries.
