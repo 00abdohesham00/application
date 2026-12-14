@@ -136,6 +136,8 @@ public sealed class GlbMaterialTextureExtractor
                     if (material.ValueKind != JsonValueKind.Object)
                         throw new InvalidDataException($"GLB material {i} must be an object.");
                     JsonElement pbr = material.TryGetProperty("pbrMetallicRoughness", out JsonElement pbrElement) ? pbrElement : default;
+                    if (pbr.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
+                        throw new InvalidDataException("GLB pbrMetallicRoughness must be an object.");
                     var slots = new Dictionary<string, object?>();
                     AddTextureSlot(slots, "baseColor", pbr, "baseColorTexture", root, textureFiles, warnings, i);
                     AddTextureSlot(slots, "metallicRoughness", pbr, "metallicRoughnessTexture", root, textureFiles, warnings, i);
@@ -185,7 +187,8 @@ public sealed class GlbMaterialTextureExtractor
         }
         catch
         {
-            if (Directory.Exists(staging)) Directory.Delete(staging, true);
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
+            catch { /* Preserve the original extraction failure. */ }
             throw;
         }
     }
@@ -194,6 +197,7 @@ public sealed class GlbMaterialTextureExtractor
         string property, JsonElement root, Dictionary<int, string> imageFiles, List<string> warnings, int materialIndex)
     {
         if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement slot)) return;
+        if (slot.ValueKind != JsonValueKind.Object) throw new InvalidDataException("GLB material texture slot must be an object.");
         if (!slot.TryGetProperty("index", out JsonElement textureIndexElement) ||
             !textureIndexElement.TryGetInt32(out int textureIndex))
             throw new InvalidDataException($"GLB material {materialIndex} texture slot '{property}' has an invalid texture index.");
@@ -201,17 +205,24 @@ public sealed class GlbMaterialTextureExtractor
             textureIndex < 0 || textureIndex >= textures.GetArrayLength())
             throw new InvalidDataException($"GLB material {materialIndex} references missing texture {textureIndex}.");
         JsonElement texture = textures[textureIndex];
+        if (texture.ValueKind != JsonValueKind.Object) throw new InvalidDataException("GLB texture must be an object.");
         if (!texture.TryGetProperty("source", out JsonElement sourceElement) || !sourceElement.TryGetInt32(out int imageIndex))
         {
             warnings.Add($"Material {materialIndex} texture '{name}' uses an extension or missing image source and was not linked.");
             return;
         }
+        if (!root.TryGetProperty("images", out JsonElement imageArray) || imageArray.ValueKind != JsonValueKind.Array ||
+            imageIndex < 0 || imageIndex >= imageArray.GetArrayLength())
+            throw new InvalidDataException("GLB texture references an out-of-range image.");
         if (!imageFiles.TryGetValue(imageIndex, out string? fileName))
         {
             warnings.Add($"Material {materialIndex} texture '{name}' references image {imageIndex}, which was not extracted.");
             return;
         }
-        int texCoord = slot.TryGetProperty("texCoord", out JsonElement coord) && coord.TryGetInt32(out int parsed) ? parsed : 0;
+        int texCoord = slot.TryGetProperty("texCoord", out JsonElement coord)
+            ? coord.TryGetInt32(out int parsed) ? parsed : throw new InvalidDataException("GLB texture texCoord must be an integer.")
+            : 0;
+        if (texCoord < 0) throw new InvalidDataException("GLB texture texCoord cannot be negative.");
         slots[name] = new { textureIndex, imageIndex, file = fileName, texCoord };
     }
 
