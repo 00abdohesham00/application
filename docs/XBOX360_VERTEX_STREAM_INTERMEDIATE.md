@@ -2,7 +2,7 @@
 
 ## Scope
 
-The writer converts a validated Porting Studio Mesh Buffer (PSMB v1 or v2) into an application-defined vertex/index stream package. It is a deterministic geometry interchange step between the PSMB mesh-preparation pipeline and future target-specific resource generation.
+The writer converts a validated Porting Studio Mesh Buffer (PSMB v1 or v2) into an application-defined vertex/index stream package. It is a deterministic geometry interchange step between the PSMB mesh-preparation pipeline and future target-specific resource generation. The main window exposes **Export Vertex Streams** and **Cancel Vertex Streams**; the export creates a new timestamped package folder under the selected parent.
 
 It is **not** a native Xbox 360 GPU resource, XG/XPR container, XDK vertex declaration, or hardware compatibility claim. The format names below describe the intermediate payload and must be mapped to an authoritative target declaration only when the required XDK/toolchain evidence is available.
 
