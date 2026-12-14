@@ -3360,6 +3360,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verification rejects incorrect file-extension metadata",
         !badExtensionPackage.IsValid &&
         badExtensionPackage.Issues.Any(i => i.Contains("extension metadata", StringComparison.OrdinalIgnoreCase)));
+    PreparedPackageManifest duplicatePathManifest = packageManifest with
+    {
+        Files = [packageManifest.Files[0], packageManifest.Files[0]],
+        FileCount = 2,
+        TotalBytes = packageManifest.Files[0].SizeBytes * 2
+    };
+    File.WriteAllText(packageManifestPath,
+        System.Text.Json.JsonSerializer.Serialize(duplicatePathManifest));
+    PreparedPackageVerificationResult duplicatePathPackage =
+        new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification rejects duplicate manifest paths",
+        !duplicatePathPackage.IsValid &&
+        duplicatePathPackage.Issues.Any(i => i.Contains("Duplicate or escaping manifest path", StringComparison.Ordinal)));
+
+    PreparedPackageManifest malformedHashManifest = packageManifest with
+    {
+        Files = packageManifest.Files.Select((entry, index) =>
+            index == 0 ? entry with { Sha256 = "not-a-sha256" } : entry).ToArray()
+    };
+    File.WriteAllText(packageManifestPath,
+        System.Text.Json.JsonSerializer.Serialize(malformedHashManifest));
+    PreparedPackageVerificationResult malformedHashPackage =
+        new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification rejects malformed SHA-256 metadata",
+        !malformedHashPackage.IsValid &&
+        malformedHashPackage.Issues.Any(i => i.Contains("Invalid SHA-256 value", StringComparison.Ordinal)));
+
     File.WriteAllText(packageManifestPath, packageManifestText);
     string unsafeManifestText = packageManifestText.Replace(
         "model.obj", "../escape.obj", StringComparison.Ordinal);
