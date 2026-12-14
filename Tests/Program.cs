@@ -5256,6 +5256,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Check("Source asset classification observes cancellation before filesystem access", observed);
     }
 
+    SourceAssetInventoryReport sourceInventory = sourceClassifier.ClassifyFiles(
+        new[] { pngPath, ddsPath, datCandidatePath, mismatchPath, unknownPath });
+    Check("Source asset inventory aggregates classifications and byte counts deterministically",
+        sourceInventory.FilesClassified == 5 &&
+        sourceInventory.TotalBytes == new FileInfo(pngPath).Length +
+            new FileInfo(ddsPath).Length + new FileInfo(datCandidatePath).Length +
+            new FileInfo(mismatchPath).Length + new FileInfo(unknownPath).Length &&
+        sourceInventory.KindCounts[SourceAssetKind.PngTexture] == 1 &&
+        sourceInventory.KindCounts[SourceAssetKind.DdsTexture] == 2 &&
+        sourceInventory.KindCounts[SourceAssetKind.TtGamesDatCandidate] == 1 &&
+        sourceInventory.KindCounts[SourceAssetKind.Unknown] == 1 &&
+        sourceInventory.Files.Select(item => item.FileName)
+            .SequenceEqual(sourceInventory.Files.Select(item => item.FileName)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)));
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
