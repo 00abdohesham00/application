@@ -6022,7 +6022,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     BinaryPrimitives.WriteUInt16LittleEndian(stridedIndexBinary.AsSpan(44, 2), 2);
     string stridedIndexGlbPath = Path.Combine(temp, "strided-triangle-indices.glb");
     File.WriteAllBytes(stridedIndexGlbPath, CreateGlbFixture(
-        "{\\"asset\\":{\\"version\\":\\"2.0\\"},\\"buffers\\":[{\\"byteLength\\":48}],\\"bufferViews\\":[{\\"buffer\\":0,\\"byteLength\\":36},{\\"buffer\\":0,\\"byteOffset\\":36,\\"byteLength\\":12,\\"byteStride\\":4}],\\"accessors\\":[{\\"bufferView\\":0,\\"componentType\\":5126,\\"count\\":3,\\"type\\":\\"VEC3\\"},{\\"bufferView\\":1,\\"componentType\\":5123,\\"count\\":3,\\"type\\":\\"SCALAR\\"}],\\"meshes\\":[{\\"primitives\\":[{\\"attributes\\":{\\"POSITION\\":0},\\"indices\\":1}]}]}",
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":48}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":12,"byteStride":4}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]}""",
         stridedIndexBinary));
     string stridedIndexObjPath = Path.Combine(temp, "strided-triangle-indices.obj");
     bool stridedIndexRejected = false;
