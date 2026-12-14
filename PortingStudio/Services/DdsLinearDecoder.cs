@@ -58,7 +58,7 @@ public sealed class DdsLinearDecoder
             61 => 1,
             49 or 56 or 85 or 86 => 2,
             35 or 24 or 28 or 29 or 87 or 88 or 91 or 93 => 4,
-            11 => 8,
+            10 or 11 => 8,
             _ => throw new NotSupportedException($"DXGI format {dxgiFormat} is not a supported linear R8/RG8/packed-RGB/RGBA8/BGRA8 format.")
         };
         string format = dxgiFormat switch
