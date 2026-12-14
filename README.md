@@ -74,6 +74,10 @@ The compatibility workspace can also create `portingstudio-package-manifest.json
 
 The main-window **Build Prepared Package** workflow also writes `Xbox360-Preparation/IntermediateMeshes/mesh-conversion-report.json`, independently verifies each PSMB hash and geometry count, and generates `Xbox360-Preparation/MeshQuality/mesh-quality-report.json`, `Xbox360-Preparation/AssetBudget/asset-budget-report.json`, and `Xbox360-Preparation/Materials/shader-translation-plan.json`. These reports distinguish static intermediate validation from native target compatibility. It also writes `Xbox360-Preparation/Dependencies/dependency-graph.json`. It inventories package files and records semantic edges from each OBJ `mtllib` declaration to its MTL file, then from each MTL texture-map property to its resolved texture. References that are missing, malformed, absolute or outside the prepared package are recorded as unresolved instead of being silently accepted. The graph is included in the final SHA-256 package manifest. MTL inspection has a read-only API so dependency analysis does not need to create throwaway material manifests. This validates reference closure only; it does not prove that the target engine can load the assets.
 
+## Source asset triage and readiness
+
+The TT Games source-analysis workflow includes a bounded signature inventory. A separate read-only readiness report can combine that inventory with the streaming SHA-256 duplicate audit. It separates signature-verified files that still need structural inspection, extension-only candidates, malformed/truncated files and unknown formats; duplicate groups are reported independently to avoid confusing same-named files from different folders. The report provides a next step and explicit limitations. It does not decrypt PS4 packages, decode proprietary assets, approve conversion, or produce native Xbox 360 resources.
+
 ## Build and test on Windows
 
 Requirements: Windows 10/11, .NET 10 SDK and Windows Desktop Runtime.
