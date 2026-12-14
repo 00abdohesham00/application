@@ -1,5 +1,7 @@
 ## Unreleased
 
+- GLB geometry import now resolves the active scene, traverses node hierarchies, composes matrix/TRS transforms, transforms positions and inverse-transpose normals, expands repeated mesh instances, and reverses triangle winding under mirrored transforms. Added synthetic coverage for translation, nested transforms, shared-mesh instancing, matrix translation, mirrored winding and malformed cyclic graphs. Proprietary material, skin, morph and animation decoding remains out of scope.
+
 - Reduced GLB geometry-import peak memory by retaining JSON/BIN chunk views over the bounded source buffer instead of allocating separate full-size copies. Added a source-length consistency check between inspection and import read. The importer now rejects strided index bufferViews, with a regression ensuring malformed index layouts never publish an OBJ.
 
 - GLB-to-PSMB conversion now emits a sibling `.psmb.json` audit manifest with source/output SHA-256 hashes, byte lengths, geometry totals, production-reader validation status and explicit limitations. The source is re-hashed after conversion to detect mutation; existing sidecars are protected from overwrite, and mesh publication is rolled back if the audit sidecar cannot be published. The desktop result displays both hashes and the audit path. Regression coverage verifies the audit metadata and sidecar no-overwrite behavior.
