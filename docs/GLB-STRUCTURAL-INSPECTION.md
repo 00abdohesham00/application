@@ -1,6 +1,6 @@
 # GLB 2.0 structural inspection
 
-`GlbStructuralInspector` performs bounded, read-only validation of a binary glTF (GLB) 2.0 container. `GlbGeometryImporter` adds a first geometry-extraction path for supported embedded-buffer triangle meshes.
+`GlbStructuralInspector` performs bounded, read-only validation of a binary glTF (GLB) 2.0 container. `GlbGeometryImporter` extracts supported embedded-buffer triangle meshes to OBJ. `GlbToPsmbConversionService` then runs that OBJ through the existing tangent-generation and PSMB exporter/read-back validator; the WPF workspace exposes this bridge as **Convert GLB to PSMB**.
 
 ## Checks performed
 
@@ -17,14 +17,14 @@
 
 ## Initial geometry extraction
 
-`GlbGeometryImporter.ExportObj(glbPath, outputObjPath, cancellationToken)` extracts triangle-list primitives from embedded buffer data. It supports non-sparse FLOAT VEC3 POSITION accessors, optional FLOAT VEC3 NORMAL and FLOAT VEC2 TEXCOORD_0 accessors, and optional unsigned scalar indices (UNSIGNED_BYTE, UNSIGNED_SHORT or UNSIGNED_INT). Accessor strides are honored. It validates finite attribute values, matching attribute counts, index bounds and aggregate geometry limits, then writes to a temporary sibling file before publishing the OBJ. If a primitive has no index accessor, sequential vertex indices are used. The OBJ can then enter the existing OBJ preparation and PSMB read-back pipeline.
+`GlbGeometryImporter.ExportObj(glbPath, outputObjPath, cancellationToken)` extracts triangle-list primitives from embedded buffer data. It supports non-sparse FLOAT VEC3 POSITION accessors, optional FLOAT VEC3 NORMAL and FLOAT VEC2 TEXCOORD_0 accessors, and optional unsigned scalar indices (UNSIGNED_BYTE, UNSIGNED_SHORT or UNSIGNED_INT). Accessor strides are honored. It validates finite attribute values, matching attribute counts, index bounds and aggregate geometry limits, then writes to a temporary sibling file before publishing the OBJ. If a primitive has no index accessor, sequential vertex indices are used. The OBJ can enter the existing OBJ preparation pipeline. For a direct single-file bridge, `GlbToPsmbConversionService.Convert(glbPath, outputPsmbPath, transform, options, cancellationToken)` stages the temporary OBJ and PSMB beside the requested destination, validates the PSMB through `IndexedMeshBufferReader`, and publishes the final `.psmb` only after successful read-back. Existing destinations are never overwritten, and cancellation/failure removes the private staging directory. The desktop workflow provides source/output dialogs and a cancellation control.
 
 This is an initial mesh-local geometry path, not a complete glTF importer. It does not apply node transforms, decode sparse attributes or non-FLOAT attribute encodings, import materials, skins, morph targets or animations, or expand scene instancing. Non-triangle primitive modes are rejected rather than guessed. Geometry limits align with the existing OBJ reader.
 
 ## Deliberate limitations
 
-The structural inspector validates accessor metadata and sparse payload ranges but does not read sparse index values. The geometry importer decodes only the non-sparse attributes described above; it does not yet convert GLB directly into PSMB. A structurally valid GLB is not proof of correct geometry, material fidelity, source-game compatibility, Xbox 360 resource compatibility, or a playable port.
+The structural inspector validates accessor metadata and sparse payload ranges but does not read sparse index values. The geometry importer decodes only the non-sparse attributes described above. The direct PSMB bridge composes this supported subset with the existing OBJ-to-PSMB conversion; it does not broaden the GLB decoder's attribute coverage. A structurally valid GLB is not proof of correct geometry, material fidelity, source-game compatibility, Xbox 360 resource compatibility, or a playable port.
 
 ## Use
 
-The service is available to other workflows through `GlbStructuralInspector.Inspect(path, cancellationToken)`. It currently provides a structural report and does not change the source file.
+The structural inspector is available through `GlbStructuralInspector.Inspect(path, cancellationToken)`. The geometry bridge and WPF workflow write only a separate output file and never modify the source GLB.
