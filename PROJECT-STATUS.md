@@ -29,8 +29,6 @@ The percentages below are engineering-completion estimates against the intended 
 The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 35% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
 
 
-- Added cancellation controls for the source-asset duplicate/readiness audit and plaintext PKG metadata extraction. Cancellation is passed into the bounded hash/read/parse services, and staged PKG output is cleaned before the UI reports completion.
-
 ## What is actually implemented
 
 ### A — Models and skeletal preparation
@@ -72,6 +70,9 @@ The overall estimate is intentionally lower than a simple average of the tooling
 ### G — Desktop application
 - Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions. Skeletal validation and hierarchy normalization execute off the WPF UI thread. The Xenos DDS tiled-mip export and material-shader generation workflows are accessible from the desktop; shader generation includes a Cancel Shader control and staged cleanup.
 - **Not complete:** full end-to-end guided workflow, consistent determinate progress/cancellation across every long-running operation, comprehensive UI walkthrough and usability polish.
+
+
+- Added Cancel Audit and Cancel PKG controls. Source duplicate hashing and readiness analysis receive cancellation tokens; plaintext PKG extraction passes cancellation through entry enumeration and staged file copying, cleaning partial output before reporting cancellation.
 
 ### H — Verification and release readiness
 - Latest verified Windows .NET 10 CI run #1584: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**. The corresponding feature commits have been merged to `part-a-development`; post-merge CI #1585 is pending.
