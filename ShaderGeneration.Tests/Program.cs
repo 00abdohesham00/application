@@ -126,8 +126,8 @@ try
     var duplicateNamePackage = new Xbox360ShaderPackage(
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["ps_00.hlsl"] = "float4 main() : COLOR0 { return 1; }",
-            ["PS_00.hlsl"] = "float4 main() : COLOR0 { return 1; }"
+            ["ps_0a.hlsl"] = "float4 main() : COLOR0 { return 1; }",
+            ["ps_0A.hlsl"] = "float4 main() : COLOR0 { return 1; }"
         }, all.Materials, all.Limitations);
     Check("Shader package writer rejects case-insensitive filename collisions",
         Throws<InvalidDataException>(() => Xbox360MaterialShaderGenerator.WritePackage(duplicateNamePackage, duplicateNameOutput)) &&
