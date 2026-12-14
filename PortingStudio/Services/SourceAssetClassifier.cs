@@ -147,16 +147,10 @@ public sealed class SourceAssetClassifier
                     $"Source asset inventory exceeds the {maximumFiles:N0}-file limit.");
             processedFiles++;
 
+            SourceAssetClassification? result = null;
             try
             {
-                SourceAssetClassification result = Classify(path, cancellationToken);
-                totalBytes = checked(totalBytes + result.SizeBytes);
-                if (totalBytes > maximumAggregateBytes)
-                    throw new InvalidDataException(
-                        $"Source asset inventory exceeds the {maximumAggregateBytes:N0}-byte aggregate size limit.");
-
-                results.Add(result);
-                counts[result.Kind] = counts.GetValueOrDefault(result.Kind) + 1;
+                result = Classify(path, cancellationToken);
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
@@ -167,6 +161,17 @@ public sealed class SourceAssetClassifier
                 catch (ArgumentException) { displayName = "<invalid path>"; }
                 warnings.Add($"Could not classify '{displayName}': {ex.Message}");
             }
+
+            if (result is null)
+                continue;
+
+            totalBytes = checked(totalBytes + result.SizeBytes);
+            if (totalBytes > maximumAggregateBytes)
+                throw new InvalidDataException(
+                    $"Source asset inventory exceeds the {maximumAggregateBytes:N0}-byte aggregate size limit.");
+
+            results.Add(result);
+            counts[result.Kind] = counts.GetValueOrDefault(result.Kind) + 1;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
