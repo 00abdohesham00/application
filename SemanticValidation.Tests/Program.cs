@@ -28,7 +28,7 @@ try
     File.WriteAllText(Path.Combine(valid, "Models", "mesh.obj"),
         "mtllib \"materials library.mtl\"\nusemtl \"Spaced Material\"\n");
     File.WriteAllText(Path.Combine(valid, "Models", "materials library.mtl"),
-        "newmtl \"Spaced Material\"\nmap_Kd -clamp on \"../../Textures/albedo map.ppm\"\n");
+        "newmtl \"Spaced Material\"\nmap_Kd -clamp on \"../Textures/albedo map.ppm\"\n");
     File.WriteAllText(Path.Combine(valid, "Textures", "albedo map.ppm"), "P3\n1 1\n255\n255 255 255\n");
     var validResult = validator.Validate(valid);
     Check("valid quoted OBJ/MTL/texture references pass", validResult.IsValid &&
