@@ -33,7 +33,8 @@ public sealed class RasterTextureHeaderInspector
             return InspectBmp(stream);
         if (signature[0] == 0xff && signature[1] == 0xd8)
             return InspectJpeg(stream);
-        if (stream.Length >= 18)
+        if (string.Equals(Path.GetExtension(path), ".tga", StringComparison.OrdinalIgnoreCase) &&
+            stream.Length >= 18)
             return InspectTga(stream);
 
         throw new NotSupportedException("Supported header-only raster formats are PNG, BMP, JPEG, and supported TGA variants.");
