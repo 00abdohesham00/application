@@ -53,6 +53,45 @@ try
         v1.Manifest.Submeshes[0].Attributes.Select(a => a.Semantic)
             .SequenceEqual(["POSITION", "NORMAL", "TEXCOORD0"]));
 
+    string sourceProject = Path.Combine(root, "integrated-source");
+    Directory.CreateDirectory(sourceProject);
+    string sourceObj = Path.Combine(sourceProject, "triangle.obj");
+    File.WriteAllText(sourceObj,
+        "o triangle\n" +
+        "v 0 0 0\n" +
+        "v 1 0 0\n" +
+        "v 0 1 0\n" +
+        "vt 0 0\n" +
+        "vt 1 0\n" +
+        "vt 0 1\n" +
+        "vn 0 0 1\n" +
+        "f 1/1/1 2/2/1 3/3/1\n");
+    string integratedPackage = Path.Combine(root, "integrated-prepared-package");
+    PreparedAssetPackageResult prepared = await new PreparedAssetPackageBuilder().BuildAsync(
+        [sourceObj], sourceProject, integratedPackage);
+    PreparedPackageMeshConversionResult converted =
+        await new PreparedPackageMeshConversionService().ConvertAsync(integratedPackage);
+    string[] integratedPsmbs = Directory.GetFiles(converted.OutputRoot, "*.psmb", SearchOption.AllDirectories);
+    int integratedVertexPackages = 0;
+    foreach (string psmb in integratedPsmbs)
+    {
+        string vertexPackage = Path.Combine(Path.GetDirectoryName(psmb)!,
+            Path.GetFileNameWithoutExtension(psmb) + ".vertex-streams");
+        new Xbox360VertexStreamPackageWriter().Write(psmb, vertexPackage);
+        integratedVertexPackages++;
+    }
+    string integratedManifestPath = Path.Combine(integratedPackage, "portingstudio-package-manifest.json");
+    PreparedPackageManifest integratedManifest = new PreparedPackageManifestService().Create(
+        integratedPackage, integratedManifestPath, sourceProject, "Synthetic integration profile");
+    PreparedPackageVerificationResult integratedVerification =
+        new PreparedPackageManifestService().Verify(integratedPackage, integratedManifestPath);
+    Check("Prepared package pipeline can add verified vertex-stream packages before final manifest hashing",
+        prepared.ModelsPrepared == 1 &&
+        converted.ModelsConverted == 1 &&
+        integratedVertexPackages == 1 &&
+        integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
+        integratedVerification.IsValid);
+
     string tamperedOutput = Path.Combine(root, "tampered-index");
     DirectoryCopy(outputV2, tamperedOutput);
     string tamperedManifestPath = Path.Combine(tamperedOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);

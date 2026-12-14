@@ -355,7 +355,18 @@
                                         Content="Build dependency-closed package"
                                         Click="BuildPreparedPackage_Click"
                                         Background="#35634D" VerticalAlignment="Top"/>
+                                <Button x:Name="CancelPreparedPackageButton"
+                                        Content="Cancel package"
+                                        Click="CancelPreparedPackage_Click"
+                                        IsEnabled="False"
+                                        Background="#713C43" VerticalAlignment="Top"/>
                             </WrapPanel>
+                            <CheckBox x:Name="IncludeVertexStreamsCheckBox"
+                                      Content="Include verified Xbox 360-oriented vertex-stream intermediates"
+                                      IsChecked="False"
+                                      Foreground="#D5DFED"
+                                      Margin="0,7,0,0"
+                                      ToolTip="After PSMB generation, create per-submesh vertex/index stream packages with integrity manifests. These remain application-defined intermediates, not native XG/XPR resources."/>
                         </StackPanel>
                         <WrapPanel Margin="0,8,0,0">
                             <Button Content="Create prepared-package manifest" Click="CreatePackageManifest_Click" Background="#405B82"/>

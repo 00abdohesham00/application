@@ -1,0 +1,23 @@
+# Prepared package workflow with optional vertex streams
+
+## Workflow
+
+The Xbox 360 Compatibility Engine's dependency-closed package action now offers an optional **Include verified Xbox 360-oriented vertex-stream intermediates** checkbox.
+
+1. Selected OBJ files and their referenced dependencies are prepared into a unique sibling staging directory.
+2. Prepared OBJ files are converted into validated PSMB v2 engine-neutral mesh intermediates.
+3. When the checkbox is selected, every generated PSMB is converted into a sibling `.vertex-streams` package using the Xbox 360 Vertex Stream Intermediate writer and read-back verifier.
+4. The outer prepared-package manifest is generated after all outputs exist, so it inventories and hashes the PSMB files, vertex/index payloads, nested manifests and other package dependencies.
+5. The complete staging directory is moved to its final unique package path only after all stages succeed.
+
+The checkbox is off by default. Without it, the existing prepared OBJ + PSMB workflow remains unchanged.
+
+## Cancellation and publication
+
+The **Cancel package** control passes one cancellation token through OBJ preparation, PSMB conversion, optional vertex-stream conversion and outer manifest generation. Each sub-operation cleans its own temporary stage. The compatibility engine owns a unique sibling staging root and deletes it on cancellation or failure. The final output directory is not created until the full package is complete and the outer directory move succeeds.
+
+## Verification boundary
+
+The outer manifest verifies file inventory and SHA-256 identity. Nested vertex-stream manifests independently verify vertex/index layout, payload integrity, finite values and index bounds.
+
+This still does not produce native XG/XPR resources, XDK-validated vertex declarations, Xenos fetch constants, a native XEX or a playable Xbox 360 game. The package is a dependency-prepared collection of intermediate assets only.
