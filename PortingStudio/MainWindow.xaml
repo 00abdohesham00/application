@@ -64,6 +64,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -141,6 +142,13 @@
                         VerticalAlignment="Center"
                         Background="#76508A"
                         ToolTip="Create a documented per-material Xbox 360-oriented shader translation and manual-review plan from the selected MTL file; does not compile shader bytecode"/>
+                <Button x:Name="ExtractPkgMetadataButton"
+                        Grid.Column="13"
+                        Content="Extract PKG Metadata"
+                        Click="ExtractPkgMetadata_Click"
+                        VerticalAlignment="Center"
+                        Background="#526B82"
+                        ToolTip="Copy only allowlisted plaintext PKG metadata entries; encrypted entries and the PFS image are never decrypted or extracted"/>
             </Grid>
         </Border>
 
