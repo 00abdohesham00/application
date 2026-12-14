@@ -57,7 +57,8 @@ public sealed record TtGamesGameAnalysisReport(
     IReadOnlyList<TtGamesDatArchiveCandidate> DatArchives,
     IReadOnlyList<Ps4PkgHeaderReport>? Ps4Packages = null,
     IReadOnlyList<Ps4SfoReport>? Ps4Metadata = null,
-    IReadOnlyList<Ps4MetadataCorrelation>? Ps4MetadataCorrelations = null)
+    IReadOnlyList<Ps4MetadataCorrelation>? Ps4MetadataCorrelations = null,
+    SourceAssetInventoryReport? SourceAssetInventory = null)
 {
     public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
 }
@@ -126,6 +127,7 @@ public sealed class TtGamesGameAnalyzer
         var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
         var pkgPaths = new List<(string FullPath, string RelativePath)>();
         var sfoPaths = new List<(string FullPath, string RelativePath)>();
+        var sourceAssetPaths = new List<string>(MaximumFiles);
         bool pkgLimitWarningAdded = false;
         bool sfoLimitWarningAdded = false;
         var pending = new Stack<string>();
@@ -181,6 +183,7 @@ public sealed class TtGamesGameAnalyzer
                 }
 
                 totalBytes = checked(totalBytes + length);
+                sourceAssetPaths.Add(entry);
                 if (totalBytes > MaximumTotalBytes)
                     throw new InvalidDataException("Game analysis stopped: total scanned file size exceeds 2 TiB.");
 
@@ -343,9 +346,14 @@ public sealed class TtGamesGameAnalyzer
             }
         }
 
+        SourceAssetInventoryReport sourceInventory =
+            new SourceAssetClassifier().ClassifyFiles(sourceAssetPaths, cancellationToken);
+        warnings.AddRange(sourceInventory.Warnings.Select(warning => "Source asset inventory: " + warning));
+
         return new TtGamesGameAnalysisReport(
             root, files, totalBytes, recognized, unknown.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
-            warnings, KnownProfiles, datCandidates, pkgReports, sfoReports, metadataCorrelations);
+            warnings, KnownProfiles, datCandidates, pkgReports, sfoReports, metadataCorrelations,
+            sourceInventory);
     }
 
     public static TtGamesPortingAssessment AssessPorting(string sourceProfileId, string targetProfileId)
@@ -437,6 +445,28 @@ public sealed class TtGamesGameAnalyzer
             text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], prefix SHA-256 (first up to 64 KiB): {dat.PrefixSha256}, HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
             text.AppendLine($"    Structure: {dat.StructuralAssessment}");
+        if (report.SourceAssetInventory is { } sourceInventory)
+        {
+            int verified = sourceInventory.Files.Count(item =>
+                item.Evidence == SourceAssetEvidence.SignatureVerified);
+            int mismatched = sourceInventory.Files.Count(item =>
+                item.Evidence == SourceAssetEvidence.SignatureExtensionMismatch);
+            int candidates = sourceInventory.Files.Count(item =>
+                item.Evidence == SourceAssetEvidence.ExtensionCandidate);
+            int malformed = sourceInventory.Files.Count(item =>
+                item.Evidence == SourceAssetEvidence.MalformedSignature);
+            int unknownFormats = sourceInventory.Files.Count(item =>
+                item.Evidence == SourceAssetEvidence.Unknown);
+            text.AppendLine($"Source signature inventory: {sourceInventory.FilesClassified:N0} files, {FormatBytes(sourceInventory.TotalBytes)} declared size.");
+            text.AppendLine($"  Verified signatures: {verified:N0}; extension mismatches: {mismatched:N0}; extension-only candidates: {candidates:N0}; malformed signatures: {malformed:N0}; unknown: {unknownFormats:N0}.");
+            foreach (var group in sourceInventory.Files
+                         .Where(item => item.HasVerifiedFormatSignature)
+                         .GroupBy(item => item.FormatId)
+                         .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
+                text.AppendLine($"  {group.Key}: {group.Count():N0} signature-identified file(s).");
+            foreach (string warning in sourceInventory.Warnings)
+                text.AppendLine($"  WARNING: {warning}");
+        }
         text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
         text.AppendLine();
         text.AppendLine("IMPORTANT: DAT/HDR inspection is bounded metadata triage only. It does not parse/decrypt archives or their payloads, prove a game identity, or establish platform compatibility.");
