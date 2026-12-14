@@ -4,7 +4,7 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest implementation commit:** `b38f4dfb0193aff6d0d328a3ca7fcbc0d722a6b0` (neutral skeletal coordinate conversion service; verification pending)  
+**Latest implementation commit:** `3890da32c38c42f863de1c300bf37529a048c2c5` (neutral skeletal coordinate conversion plus regression cases; verification pending)  
 **Last verified code checkpoint:** `b2657b484caed92105e23b59202a1fca148d1005`  
 **Verification:** Windows .NET 10 WPF Release build passed with 0 warnings/errors; regression suite **550 passed, 0 failed** in [GitHub Actions run 49164595407](https://github.com/00abdohesham00/application/actions/runs/49164595407).
 
@@ -35,7 +35,8 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - Indexed PSMB v1 intermediate export/read-back validation, 16-bit partitioning, transforms and winding correction.
 - Engine-neutral skeletal mesh/skin-weight and optional local-space animation JSON interchange, strict validation, bounded file size, atomic publication and cancellation checks.
 - Deterministic parent-before-child skeleton reordering with remapping of skin weights and animation tracks.
-- Added a neutral coordinate-conversion service for uniform scale and explicit axis reflections; it converts positions, inverse-bind matrices, local animation translations/rotations and triangle winding while preserving weights and joint indices. It explicitly rejects texture-V flips and does not infer proprietary game conventions. This increment is **not yet CI-verified or exposed as a WPF workflow**.
+- Added a neutral coordinate-conversion service for uniform scale and explicit axis reflections; it converts positions, inverse-bind matrices, local animation translations/rotations and triangle winding while preserving weights and joint indices. It explicitly rejects texture-V flips and does not infer proprietary game conventions.
+- Added seven regression cases covering identity preservation, scale/reflection/winding, inverse-bind translation scaling, animation translation/rotation, texture-V rejection, pre-cancellation and float32 scale underflow. These new cases are **not yet executed in CI**, and the service is not yet exposed as a WPF workflow.
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
@@ -78,7 +79,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 
 ## Next implementation priorities
 
-1. Add regression tests for the new neutral skeletal coordinate-conversion service (identity, scale, handedness/winding, animation transforms, unsupported texture-V mode and cancellation), then expose it through a guarded WPF workflow.
+1. Run the new skeletal coordinate-conversion regression cases in Windows CI, fix any failures, then expose the service through a guarded WPF workflow.
 2. Connect texture metadata/layout stages to a documented resource descriptor and make unsupported layouts fail explicitly.
 3. Define and document the target asset contract before emitting any native Xbox 360 resource bytes.
 4. Integrate shader work only from a retrievable, reviewable source branch/bundle; then add CI and reproducible shader fixtures.
