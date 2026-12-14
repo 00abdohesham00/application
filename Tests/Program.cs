@@ -5923,6 +5923,40 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { outOfRangeAccessorRejected = true; }
     Check("GLB inspector rejects accessors whose element range exceeds their bufferView", outOfRangeAccessorRejected);
 
+    string triangleGlbPath = Path.Combine(temp, "triangle-geometry.glb");
+    byte[] trianglePositions = new byte[36];
+    float[] triangleValues = [0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f];
+    for (int i = 0; i < triangleValues.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(trianglePositions.AsSpan(i * 4, 4),
+            BitConverter.SingleToInt32Bits(triangleValues[i]));
+    File.WriteAllBytes(triangleGlbPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":36}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}]}",
+        trianglePositions));
+    string triangleObjPath = Path.Combine(temp, "triangle-geometry.obj");
+    GlbGeometryImportResult triangleImport = new GlbGeometryImporter().ExportObj(
+        triangleGlbPath, triangleObjPath);
+    ObjMeshData importedTriangle = new ObjMeshLoader().Load(triangleObjPath);
+    Check("GLB geometry importer exports embedded FLOAT3 triangle positions into a readable OBJ",
+        triangleImport.MeshesImported == 1 && triangleImport.PrimitivesImported == 1 &&
+        triangleImport.VerticesWritten == 3 && triangleImport.TrianglesWritten == 1 &&
+        importedTriangle.Parts.Count == 1 &&
+        importedTriangle.Parts.Sum(part => part.Mesh.TriangleIndices.Count / 3) == 1);
+
+    string invalidTriangleGlbPath = Path.Combine(temp, "invalid-triangle-index.glb");
+    byte[] invalidTriangleBinary = new byte[40];
+    trianglePositions.CopyTo(invalidTriangleBinary, 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(invalidTriangleBinary.AsSpan(36, 2), 0);
+    BinaryPrimitives.WriteUInt16LittleEndian(invalidTriangleBinary.AsSpan(38, 2), 9);
+    File.WriteAllBytes(invalidTriangleGlbPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":40}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":36},{\"buffer\":0,\"byteOffset\":36,\"byteLength\":4}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"},{\"bufferView\":1,\"componentType\":5123,\"count\":2,\"type\":\"SCALAR\"}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0},\"indices\":1}]}]}",
+        invalidTriangleBinary));
+    string invalidTriangleObjPath = Path.Combine(temp, "invalid-triangle.obj");
+    bool invalidTriangleRejected = false;
+    try { new GlbGeometryImporter().ExportObj(invalidTriangleGlbPath, invalidTriangleObjPath); }
+    catch (InvalidDataException) { invalidTriangleRejected = true; }
+    Check("GLB geometry importer rejects out-of-range triangle indices without publishing OBJ",
+        invalidTriangleRejected && !File.Exists(invalidTriangleObjPath));
+
     string validSparseAccessorPath = Path.Combine(temp, "valid-sparse-accessor.glb");
     File.WriteAllBytes(validSparseAccessorPath, CreateGlbFixture(
         "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":16}],\"bufferViews\":[{\"buffer\":0,\"byteLength\":4},{\"buffer\":0,\"byteOffset\":4,\"byteLength\":12}],\"accessors\":[{\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"sparse\":{\"count\":1,\"indices\":{\"bufferView\":0,\"componentType\":5121},\"values\":{\"bufferView\":1}}}]}", new byte[16]));
