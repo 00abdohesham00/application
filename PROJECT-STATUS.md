@@ -1,12 +1,12 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, 18:50 UTC  
+**Last consolidated:** 14 December 2026, 19:01 UTC  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation; PR #30 added cancellation to source-asset audit and plaintext PKG metadata extraction; PR #31 added dedicated cancellation regression coverage; PR #32 added a verified PSMB-to-vertex-stream intermediate and desktop workflow; PR #33 added mid-write cancellation/cleanup regression coverage.  
-**Last verified feature checkpoint:** PR #33 merge commit `1e499104fcd543c5caf3793412e96baac2e2dcd1` on `part-a-development`.  
-**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #33 head run [#1648](https://github.com/00abdohesham00/application/actions/runs/49364641664) passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, source-asset cancellation **7 passed**, and vertex-stream package tests **12 passed**, all with 0 failures. PR #32's head run #1634 passed the initial 10 vertex-stream checks. PR #31 head and post-merge runs #1611/#1613 passed the five earlier suites. Optional vkd3d shader compilation was skipped because no compiler path was configured.
+**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation; PR #30 added cancellation to source-asset audit and plaintext PKG metadata extraction; PR #31 added dedicated cancellation regression coverage; PR #32 added a verified PSMB-to-vertex-stream intermediate and desktop workflow; PR #33 added mid-write cancellation/cleanup regression coverage; PR #34 integrated optional vertex streams into the atomic dependency-closed package workflow.  
+**Last verified feature checkpoint:** PR #34 merge commit `e514edc57e532b37ba359eba75fad8aff099dce9` on `part-a-development`.  
+**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #34 head run [#1664](https://github.com/00abdohesham00/application/actions/runs/49366494479) passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, source-asset cancellation **7 passed**, and vertex-stream package tests **13 passed**, all with 0 failures. PR #33's head run #1648 passed the 12-check vertex-stream suite including mid-write cancellation. PR #32's head run #1634 passed the initial 10 vertex-stream checks. PR #31 head and post-merge runs #1611/#1613 passed the five earlier suites. Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -20,13 +20,13 @@ The percentages below are engineering-completion estimates against the intended 
 | B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **55%** |
 | C | Materials, shader analysis and target shader pipeline | **35%** |
 | D | PS4 package/archive metadata and structural analysis | **35%** |
-| E | Xbox 360 asset adaptation and target-format preparation | **28%** |
+| E | Xbox 360 asset adaptation and target-format preparation | **30%** |
 | F | Runtime, executable generation and playable-port integration | **0%** |
-| G | Windows desktop application, workflows and integration | **81%** |
-| H | Regression coverage, verification, documentation and release readiness | **83%** |
-| **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **36%** |
+| G | Windows desktop application, workflows and integration | **82%** |
+| H | Regression coverage, verification, documentation and release readiness | **84%** |
+| **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **37%** |
 
-The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 36% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
+The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 37% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
 
 
 ## What is actually implemented
@@ -62,6 +62,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 - Engine-neutral prepared packages, mesh intermediates, compatibility reports, resource estimates and Xenos texture-layout primitives.
 - Merged PR #27 adds a bounded DDS-to-Xenos tiled-mip intermediate package workflow for BC1/BC2/BC3/BC5, with per-level dimensions/pitch/endian metadata, integrity hashes, strict package verification and untile round-trip checks.
 - Merged PR #32 adds a PSMB v1/v2-to-vertex-stream intermediate: per-submesh FLOAT3 positions, normalized SHORT4N normals and optional tangents, FLOAT16_2 UVs, UInt16 indices, SHA-256 manifests, staged publication and read-back validation. The WPF main window exposes Export Vertex Streams and Cancel Vertex Streams.
+- Merged PR #34 integrates optional vertex-stream generation into the dependency-closed package workflow. The user can prepare selected OBJ files/dependencies, generate PSMB v2 meshes, optionally create a verified vertex-stream package for each PSMB, and hash the complete output with the outer package manifest. The entire workflow uses one cancellation token and a unique sibling staging directory; the final package folder is published only after all stages succeed.
 - **Not complete:** authoritative per-game target asset specifications, packed mip tails, native XPR/XG resource headers, GPU fetch constants, XDK-validated native vertex declarations, SDK packaging and target-engine integration. The vertex-stream package remains application-defined and is not a native console resource.
 
 ### F — Runtime and executable
@@ -69,35 +70,35 @@ The overall estimate is intentionally lower than a simple average of the tooling
 - **Not complete:** a playable port, native XEX, game executable rebuild, complete runtime integration or verified target launch. No percentage in this report should be read as evidence that a playable build exists.
 
 ### G — Desktop application
-- Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions. Skeletal validation and hierarchy normalization execute off the WPF UI thread. Xenos DDS tiled-mip export, material-shader generation, source audit, plaintext PKG metadata extraction and PSMB vertex-stream package generation are accessible from the desktop with cancellation/staged cleanup for the supported long-running operations.
+- Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions. Skeletal validation and hierarchy normalization execute off the WPF UI thread. Xenos DDS tiled-mip export, material-shader generation, source audit, plaintext PKG metadata extraction and PSMB vertex-stream package generation are accessible from the desktop.
+- The dependency-closed package workflow now has an optional vertex-stream checkbox and Cancel package button. It passes one cancellation token through OBJ preparation, PSMB conversion, optional vertex-stream generation and outer manifest hashing. It builds under a unique sibling staging directory and publishes the final directory atomically only after the complete package is ready. Cancel Audit and Cancel PKG controls also pass cancellation through duplicate hashing/readiness analysis and plaintext PKG entry copying, with staged cleanup.
 - **Not complete:** full end-to-end guided workflow, consistent determinate progress across every long-running operation, comprehensive UI walkthrough and usability polish.
 
-
-- Added Cancel Audit and Cancel PKG controls. Source duplicate hashing and readiness analysis receive cancellation tokens; plaintext PKG extraction passes cancellation through entry enumeration and staged file copying, cleaning partial output before reporting cancellation.
-
 ### H — Verification and release readiness
-- Latest verified Windows .NET 10 CI run #1634: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**; source-asset cancellation harness **7 passed / 0 failed**; vertex-stream package harness **10 passed / 0 failed**. PR #32's tested head was merged to `part-a-development` as `d59a2b6`.
-- Regression coverage includes synthetic mesh, texture, package, validation, skeletal interchange, shader package cancellation, Xenos tiled-mip package integrity, source-audit/PKG extraction cancellation including mid-copy cleanup, and PSMB v1/v2 vertex-stream layout, integrity, index-bound validation, and mid-write cancellation with staging cleanup.
+- Latest verified Windows .NET 10 CI run #1664: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**; source-asset cancellation harness **7 passed / 0 failed**; vertex-stream package harness **13 passed / 0 failed**. PR #34's tested head was merged to `part-a-development` as `e514edc`.
+- Regression coverage includes synthetic mesh, texture, package, validation, skeletal interchange, shader package cancellation, Xenos tiled-mip package integrity, source-audit/PKG extraction cancellation including mid-copy cleanup, PSMB v1/v2 vertex-stream layout, integrity, index-bound validation, mid-write cancellation/staging cleanup, and the integrated OBJ -> prepared package -> PSMB -> vertex-stream -> outer manifest workflow.
 - **Not complete:** testing against authorized real PS4/Xbox 360 game assets, visual UI walkthrough, target SDK/emulator/hardware validation, packaging/signing and final release acceptance.
 
 ## Verification rules
 
-1. The 678/17/33/71 pass counts apply to PR #29 head `3038517` and are verified by Windows .NET 10 CI run `49357967689` (#1584) and post-merge run `49358340359` (#1585). Run #1569 verified the preceding PR #27 merge checkpoint with 678/17/32/71.
+1. The latest 678/17/33/71/7/13 pass counts apply to PR #34 head `c7c7cd4` and are verified by Windows .NET 10 CI run `49366494479` (#1664). Earlier checkpoints remain in the GitHub Actions history.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests, HLSL shader source and tiled-mip packages are neutral or application-defined intermediates, not Xbox 360-native game resources.
 4. The source-asset cancellation harness uses a synthetic PKG fixture; its pass result proves cancellation and staging cleanup only, not encrypted PFS extraction or proprietary game-content decoding.
 5. The vertex-stream package harness validates the application-defined intermediate and cancellation cleanup only; it does not prove XDK declaration acceptance, native Xenos fetch behavior or hardware rendering.
-6. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
+6. The integrated prepared-package test uses a synthetic OBJ fixture; it proves the supported pipeline stages compose and that the outer manifest includes the vertex-stream outputs, not that a proprietary game asset can be rendered.
+7. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
 
 ## Next implementation priorities
 
-1. Continue cross-checking the supported Xenos address/layout paths against independent reference implementations and expand adversarial DDS/mip-chain fixtures.
-2. Define the target texture resource descriptor, including verified format, pitch, endian, mip and allocation rules; do not guess packed mip tails or native XPR/XG headers.
-3. Research and implement a documented native-resource contract only where authoritative format evidence and a legitimate toolchain are available.
-4. Add determinate progress and cancellation consistently to remaining long-running WPF operations, with cleanup and no-partial-output regression coverage.
+1. Continue cross-checking the supported Xenos texture and vertex-layout primitives against independent references; expand adversarial DDS, mip-chain, vertex-layout and package fixtures.
+2. Define authoritative native vertex declarations and GPU fetch constants, then map the current application-defined vertex streams only when XDK/toolchain evidence is available.
+3. Define the target texture resource descriptor, including verified format, pitch, endian, mip and allocation rules; do not guess packed mip tails or native XPR/XG headers.
+4. Research and implement native resource contracts only where authoritative format evidence and a legitimate toolchain are available.
 5. Improve the material pipeline toward renderer-facing binding contracts, then validate generated source with an available SM3 compiler and ultimately the target toolchain.
 6. Continue bounded PS4 metadata and proprietary-container research without claiming encrypted PFS extraction or game-specific decoding prematurely.
-7. Run real-asset validation only when authorized sample assets and the relevant formats are available; target-game tests remain separate from synthetic CI.
+7. Add determinate progress and cancellation consistently to remaining long-running WPF operations, with cleanup and no-partial-output regression coverage.
+8. Run real-asset validation only when authorized sample assets and the relevant formats are available; target-game tests remain separate from synthetic CI.
 
 ## Local pull and verification
 
