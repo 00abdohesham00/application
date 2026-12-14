@@ -75,7 +75,7 @@ public sealed class GlbGeometryImporter
         var warnings = new List<string>
         {
             "Materials, skins, morph targets and animations are not exported.",
-            "POSITION, NORMAL and TEXCOORD_0 support is limited to FLOAT accessors and embedded buffer data; sparse overrides are applied when present."
+            "POSITION supports FLOAT VEC3; NORMAL supports FLOAT or normalized signed BYTE/SHORT VEC3; TEXCOORD_0 supports FLOAT or normalized unsigned BYTE/SHORT VEC2. Only embedded buffer data is read."
         };
         int verticesWritten = 0;
         int textureCoordinatesWritten = 0;
