@@ -11,6 +11,66 @@ string temp = Path.Combine(Path.GetTempPath(), "PortingStudioRegression_" + Guid
 Directory.CreateDirectory(temp);
 try
 {
+    // Source-asset readiness report combines the signature inventory and duplicate audit.
+    string readinessRoot = Path.Combine(temp, "SourceAssetReadinessFixture");
+    Directory.CreateDirectory(readinessRoot);
+    byte[] readinessPng = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0 };
+    string readinessPngA = Path.Combine(readinessRoot, "verified-a.png");
+    string readinessPngB = Path.Combine(readinessRoot, "verified-b.png");
+    string readinessCandidate = Path.Combine(readinessRoot, "candidate.obj");
+    string readinessMalformed = Path.Combine(readinessRoot, "truncated.dds");
+    string readinessUnknown = Path.Combine(readinessRoot, "unknown.bin");
+    File.WriteAllBytes(readinessPngA, readinessPng);
+    File.WriteAllBytes(readinessPngB, readinessPng);
+    File.WriteAllText(readinessCandidate, "not parsed as OBJ");
+    File.WriteAllBytes(readinessMalformed, Encoding.ASCII.GetBytes("DDS "));
+    File.WriteAllBytes(readinessUnknown, new byte[] { 1, 2, 3, 4, 5 });
+    SourceAssetInventoryReport readinessInventory =
+        new SourceAssetClassifier().ClassifyFiles([
+            readinessPngA, readinessPngB, readinessCandidate,
+            readinessMalformed, readinessUnknown]);
+    SourceAssetDuplicateAuditReport readinessDuplicates =
+        new SourceAssetDuplicateAnalyzer().Analyze([
+            readinessPngA, readinessPngB]);
+    SourceAssetReadinessReport readiness =
+        new SourceAssetReadinessReportBuilder().Build(
+            readinessInventory, readinessDuplicates);
+    Check("Source asset readiness report classifies verified, candidate, malformed and unknown files",
+        readiness.FilesReviewed == 5 &&
+        readiness.SignatureVerifiedCount == 2 &&
+        readiness.CandidateCount == 1 &&
+        readiness.MalformedCount == 1 &&
+        readiness.UnknownCount == 1);
+    Check("Source asset readiness report carries byte-identical duplicate groups without guessing filename identity",
+        readiness.DuplicateGroupCount == 1 &&
+        readiness.FilesInDuplicateGroups == 2 &&
+        readiness.DuplicateGroups[0].Files.Count == 2);
+    Check("Source asset readiness report explains next steps and non-conversion limitations",
+        readiness.Items.All(item => !string.IsNullOrWhiteSpace(item.NextStep)) &&
+        readiness.Limitations.Any(item => item.Contains("not a conversion approval", StringComparison.OrdinalIgnoreCase)) &&
+        readiness.Limitations.Any(item => item.Contains("XEX", StringComparison.OrdinalIgnoreCase)));
+    using (var preCancelledReadinessBuild = new CancellationTokenSource())
+    {
+        preCancelledReadinessBuild.Cancel();
+        bool observed = false;
+        try
+        {
+            new SourceAssetReadinessReportBuilder().Build(
+                readinessInventory, readinessDuplicates, preCancelledReadinessBuild.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Source asset readiness report observes cancellation before processing", observed);
+    }
+    bool inconsistentReadinessInventoryRejected = false;
+    try
+    {
+        new SourceAssetReadinessReportBuilder().Build(
+            readinessInventory with { FilesClassified = readinessInventory.FilesClassified + 1 },
+            readinessDuplicates);
+    }
+    catch (InvalidDataException) { inconsistentReadinessInventoryRejected = true; }
+    Check("Source asset readiness report rejects inconsistent inventory totals",
+        inconsistentReadinessInventoryRejected);
     using (var preCancelledObjLoad = new CancellationTokenSource())
     {
         preCancelledObjLoad.Cancel();
@@ -5880,6 +5940,53 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Check("PNG structural inspection observes cancellation before opening the source", observed);
     }
 
+
+
+    string duplicateA = Path.Combine(temp, "duplicate-a.bin");
+    string duplicateB = Path.Combine(temp, "nested", "duplicate-b.bin");
+    string uniqueAsset = Path.Combine(temp, "unique-asset.bin");
+    Directory.CreateDirectory(Path.GetDirectoryName(duplicateB)!);
+    File.WriteAllBytes(duplicateA, new byte[] { 1, 3, 5, 7, 9 });
+    File.WriteAllBytes(duplicateB, new byte[] { 1, 3, 5, 7, 9 });
+    File.WriteAllBytes(uniqueAsset, new byte[] { 2, 4, 6, 8 });
+    SourceAssetDuplicateAuditReport duplicateAudit = new SourceAssetDuplicateAnalyzer().Analyze(
+        new[] { duplicateA, duplicateB, uniqueAsset, Path.Combine(temp, "missing-duplicate.bin") });
+    Check("Source duplicate audit groups byte-identical assets by SHA-256 without modifying them",
+        duplicateAudit.FilesHashed == 3 &&
+        duplicateAudit.DuplicateGroups.Count == 1 &&
+        duplicateAudit.DuplicateGroups[0].Files.Count == 2 &&
+        duplicateAudit.DuplicateGroups[0].SizeBytes == 5 &&
+        duplicateAudit.Warnings.Count == 1 &&
+        File.ReadAllBytes(duplicateA).SequenceEqual(new byte[] { 1, 3, 5, 7, 9 }));
+    string sameSizeUnique = Path.Combine(temp, "same-size-unique.bin");
+    File.WriteAllBytes(sameSizeUnique, new byte[] { 1, 3, 5, 7, 8 });
+    SourceAssetDuplicateAuditReport sameSizeAudit = new SourceAssetDuplicateAnalyzer().Analyze(
+        new[] { duplicateA, sameSizeUnique });
+    Check("Source duplicate audit does not group different same-size content",
+        sameSizeAudit.FilesHashed == 2 && sameSizeAudit.DuplicateGroups.Count == 0);
+
+    byte[] streamedPayload = new byte[1024 * 1024 + 17];
+    new Random(12345).NextBytes(streamedPayload);
+    string streamedA = Path.Combine(temp, "streamed-a.bin");
+    string streamedB = Path.Combine(temp, "streamed-b.bin");
+    File.WriteAllBytes(streamedA, streamedPayload);
+    File.WriteAllBytes(streamedB, streamedPayload);
+    SourceAssetDuplicateAuditReport streamedAudit = new SourceAssetDuplicateAnalyzer().Analyze(
+        new[] { streamedA, streamedB });
+    Check("Source duplicate audit hashes files larger than its streaming buffer",
+        streamedAudit.FilesHashed == 2 &&
+        streamedAudit.BytesHashed == streamedPayload.LongLength * 2 &&
+        streamedAudit.DuplicateGroups.Count == 1 &&
+        streamedAudit.DuplicateGroups[0].SizeBytes == streamedPayload.LongLength);
+
+    using (var cancelledDuplicateAudit = new CancellationTokenSource())
+    {
+        cancelledDuplicateAudit.Cancel();
+        bool observed = false;
+        try { new SourceAssetDuplicateAnalyzer().Analyze(new[] { duplicateA }, cancelledDuplicateAudit.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Source duplicate audit observes cancellation before hashing", observed);
+    }
 
 
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");

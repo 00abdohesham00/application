@@ -78,6 +78,12 @@ The compatibility workspace can also create `portingstudio-package-manifest.json
 
 The main-window **Build Prepared Package** workflow also writes `Xbox360-Preparation/IntermediateMeshes/mesh-conversion-report.json`, independently verifies each PSMB hash and geometry count, and generates `Xbox360-Preparation/MeshQuality/mesh-quality-report.json`, `Xbox360-Preparation/AssetBudget/asset-budget-report.json`, and `Xbox360-Preparation/Materials/shader-translation-plan.json`. These reports distinguish static intermediate validation from native target compatibility. It also writes `Xbox360-Preparation/Dependencies/dependency-graph.json`. It inventories package files and records semantic edges from each OBJ `mtllib` declaration to its MTL file, then from each MTL texture-map property to its resolved texture. References that are missing, malformed, absolute or outside the prepared package are recorded as unresolved instead of being silently accepted. The graph is included in the final SHA-256 package manifest. MTL inspection has a read-only API so dependency analysis does not need to create throwaway material manifests. This validates reference closure only; it does not prove that the target engine can load the assets.
 
+## Source asset triage and readiness
+
+The source-analysis workflow can inventory recognized file signatures, calculate streaming SHA-256 hashes to find byte-identical duplicates, and build a conservative readiness report. The readiness report separates files that have verified signatures but still need structural inspection, extension-only candidates, malformed/truncated files and unknown formats. Duplicate groups are listed separately from per-file states. The duplicate audit is read-only, bounded and cancellation-aware; it never deletes or rewrites source assets. Neither report decrypts packages, decodes proprietary resources, approves conversion or creates native Xbox 360 assets.
+
+The main window **Audit Source Assets** action runs the bounded duplicate audit after **Analyze Files**, then presents the readiness counts, byte-identical groups, warnings and explicit limitations. It runs asynchronously and never changes source files.
+
 ## Build and test on Windows
 
 Requirements: Windows 10/11, .NET 10 SDK and Windows Desktop Runtime.
