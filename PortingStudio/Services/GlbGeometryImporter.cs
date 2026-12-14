@@ -426,9 +426,10 @@ public sealed class GlbGeometryImporter
             5126 => 4,
             _ => throw new InvalidDataException($"GLB {semantic} uses an unsupported component type.")
         };
-        bool validEncoding = componentType == 5126 && !normalized ||
-            semantic == "NORMAL" && normalized && componentType is 5120 or 5122 ||
-            semantic == "TEXCOORD_0" && normalized && componentType is 5121 or 5123;
+        bool validEncoding =
+            (componentType == 5126 && !normalized) ||
+            (semantic == "NORMAL" && normalized && (componentType == 5120 || componentType == 5122)) ||
+            (semantic == "TEXCOORD_0" && normalized && (componentType == 5121 || componentType == 5123));
         if (semantic == "POSITION" && (componentType != 5126 || normalized))
             validEncoding = false;
         if (!validEncoding)
@@ -498,7 +499,7 @@ public sealed class GlbGeometryImporter
     {
         double value = componentType switch
         {
-            5120 => normalized ? Math.Max((sbyte)data[offset] / 127d, -1d) : (sbyte)data[offset],
+            5120 => normalized ? Math.Max(unchecked((sbyte)data[offset]) / 127d, -1d) : unchecked((sbyte)data[offset]),
             5121 => normalized ? data[offset] / 255d : data[offset],
             5122 => normalized ? Math.Max(BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2)) / 32767d, -1d) :
                 BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2)),
