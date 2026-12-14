@@ -6297,6 +6297,46 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbAuditJson.RootElement.GetProperty("SourceSha256").GetString() == glbPsmbConversion.AuditManifest.SourceSha256 &&
         glbAuditJson.RootElement.GetProperty("OutputSha256").GetString() == glbPsmbConversion.AuditManifest.OutputSha256);
 
+    string glbAssetPackagePath = Path.Combine(temp, "triangle-glb-asset-package");
+    GlbAssetPackageBuildResult glbAssetPackage = new GlbAssetPackageBuilder().Build(
+        triangleGlbPath, glbAssetPackagePath);
+    PreparedPackageVerificationResult glbAssetPackageVerification =
+        new PreparedPackageManifestService().Verify(
+            glbAssetPackagePath, glbAssetPackage.PackageManifestPath);
+    IndexedMeshBufferDocument packageMeshReadBack =
+        new IndexedMeshBufferReader().Read(glbAssetPackage.MeshPath);
+    Check("GLB asset package combines read-back-validated geometry, material manifest and package hashes",
+        File.Exists(glbAssetPackage.MeshPath) &&
+        File.Exists(Path.Combine(glbAssetPackage.MaterialsDirectory, "materials.json")) &&
+        File.Exists(Path.Combine(glbAssetPackage.PackageDirectory, "geometry.psmb.json")) &&
+        glbAssetPackage.MeshInstances == 1 &&
+        glbAssetPackage.Triangles == 1 &&
+        packageMeshReadBack.TriangleCount == 1 &&
+        glbAssetPackageVerification.IsValid &&
+        glbAssetPackage.PackageFiles == glbAssetPackageVerification.VerifiedFileCount);
+
+    string cancelledGlbPackagePath = Path.Combine(temp, "cancelled-glb-asset-package");
+    using (var cancelledPackageToken = new CancellationTokenSource())
+    {
+        cancelledPackageToken.Cancel();
+        bool cancelledPackageRejected = false;
+        try
+        {
+            new GlbAssetPackageBuilder().Build(
+                triangleGlbPath, cancelledGlbPackagePath,
+                cancellationToken: cancelledPackageToken.Token);
+        }
+        catch (OperationCanceledException) { cancelledPackageRejected = true; }
+        Check("GLB asset package builder observes pre-cancellation without publishing output",
+            cancelledPackageRejected && !Directory.Exists(cancelledGlbPackagePath));
+    }
+
+    bool glbAssetPackageOverwriteRejected = false;
+    try { new GlbAssetPackageBuilder().Build(triangleGlbPath, glbAssetPackagePath); }
+    catch (IOException) { glbAssetPackageOverwriteRejected = true; }
+    Check("GLB asset package builder refuses to overwrite an existing package",
+        glbAssetPackageOverwriteRejected && File.Exists(glbAssetPackage.MeshPath));
+
     bool glbPsmbOverwriteRejected = false;
     try { new GlbToPsmbConversionService().Convert(triangleGlbPath, trianglePsmbPath); }
     catch (IOException) { glbPsmbOverwriteRejected = true; }
