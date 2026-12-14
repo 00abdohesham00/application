@@ -475,7 +475,6 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         string? parent = ChooseOutputFolder("Choose a parent folder for a new prepared asset package");
         if (parent == null) return;
 
-        FileSystemPathSafety.RejectReparsePoints(parent, "Prepared package output parent");
         string projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(_scan.RootPath));
         if (string.IsNullOrWhiteSpace(projectName))
             projectName = "PreparedAssetPackage";
@@ -496,6 +495,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
 
         try
         {
+            FileSystemPathSafety.RejectReparsePoints(parent, "Prepared package output parent");
             string[] sources = selectedModels
                 .Select(model => Path.GetFullPath(Path.Combine(_scan.RootPath, model.RelativePath)))
                 .ToArray();
