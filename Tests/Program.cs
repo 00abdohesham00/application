@@ -286,26 +286,6 @@ try
         catch (OperationCanceledException) { observed = true; }
         Check("TT Games analysis observes cancellation before checking the selected folder", observed);
     }
-    byte[] unterminatedStringSfo = (byte[])sfoFixture.Clone();
-    unterminatedStringSfo[sfoDataTable + sfoTitle.Length - 1] = (byte)'!';
-    string unterminatedStringSfoPath = Path.Combine(temp, "PARAM-unterminated-string.SFO");
-    File.WriteAllBytes(unterminatedStringSfoPath, unterminatedStringSfo);
-    bool unterminatedStringRejected = false;
-    try { _ = new Ps4SfoInspector().Inspect(unterminatedStringSfoPath); }
-    catch (InvalidDataException ex) { unterminatedStringRejected = ex.Message.Contains("terminal NUL", StringComparison.OrdinalIgnoreCase); }
-    Check("PS4 PARAM.SFO rejects string values without a terminal NUL byte",
-        unterminatedStringRejected);
-
-    byte[] embeddedNullStringSfo = (byte[])sfoFixture.Clone();
-    embeddedNullStringSfo[sfoDataTable + 2] = 0;
-    string embeddedNullStringSfoPath = Path.Combine(temp, "PARAM-embedded-null-string.SFO");
-    File.WriteAllBytes(embeddedNullStringSfoPath, embeddedNullStringSfo);
-    bool embeddedNullStringRejected = false;
-    try { _ = new Ps4SfoInspector().Inspect(embeddedNullStringSfoPath); }
-    catch (InvalidDataException ex) { embeddedNullStringRejected = ex.Message.Contains("embedded NUL", StringComparison.OrdinalIgnoreCase); }
-    Check("PS4 PARAM.SFO rejects embedded NUL bytes before the terminal byte",
-        embeddedNullStringRejected);
-
     using (var preCancelledPkgInspection = new CancellationTokenSource())
     {
         preCancelledPkgInspection.Cancel();
@@ -4980,6 +4960,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException ex) { invalidUtf8SfoRejected = ex.Message.Contains("UTF-8", StringComparison.OrdinalIgnoreCase); }
     Check("PS4 PARAM.SFO rejects malformed UTF-8 string values instead of silently replacing bytes",
         invalidUtf8SfoRejected);
+
+    byte[] unterminatedStringSfo = (byte[])sfoFixture.Clone();
+    unterminatedStringSfo[sfoDataTable + sfoTitle.Length - 1] = (byte)'!';
+    string unterminatedStringSfoPath = Path.Combine(temp, "PARAM-unterminated-string.SFO");
+    File.WriteAllBytes(unterminatedStringSfoPath, unterminatedStringSfo);
+    bool unterminatedStringRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(unterminatedStringSfoPath); }
+    catch (InvalidDataException ex) { unterminatedStringRejected = ex.Message.Contains("terminal NUL", StringComparison.OrdinalIgnoreCase); }
+    Check("PS4 PARAM.SFO rejects string values without a terminal NUL byte",
+        unterminatedStringRejected);
+
+    byte[] embeddedNullStringSfo = (byte[])sfoFixture.Clone();
+    embeddedNullStringSfo[sfoDataTable + 2] = 0;
+    string embeddedNullStringSfoPath = Path.Combine(temp, "PARAM-embedded-null-string.SFO");
+    File.WriteAllBytes(embeddedNullStringSfoPath, embeddedNullStringSfo);
+    bool embeddedNullStringRejected = false;
+    try { _ = new Ps4SfoInspector().Inspect(embeddedNullStringSfoPath); }
+    catch (InvalidDataException ex) { embeddedNullStringRejected = ex.Message.Contains("embedded NUL", StringComparison.OrdinalIgnoreCase); }
+    Check("PS4 PARAM.SFO rejects embedded NUL bytes before the terminal byte",
+        embeddedNullStringRejected);
 
     using (var preCancelledPkg = new CancellationTokenSource())
     {
