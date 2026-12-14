@@ -16,3 +16,8 @@ The report includes counts for each state, inventory byte totals, duplicate grou
 This is a read-only triage report. It does not modify source assets, infer semantic equivalence, decrypt packages, extract encrypted payloads, decode proprietary resources, or create target-console assets. Signature recognition is not full structural validation. A readiness state is not a conversion approval or Xbox 360 compatibility certification.
 
 The report explicitly does not claim native XPR/XG texture output, compiled Xbox 360 shader bytecode, XEX generation, or a playable port.
+
+
+## Desktop workflow
+
+After choosing a source folder and running **Analyze Files**, use the main-window **Audit Source Assets** action. The audit hashes the scanned file list asynchronously, then displays readiness counts, byte-identical duplicate groups, warnings and the report limitations. The source files are never modified.
