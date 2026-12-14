@@ -39,3 +39,5 @@ jobs:
         run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release
       - name: Run source asset cancellation tests
         run: dotnet run --project SourceAssetCancellation.Tests/SourceAssetCancellation.Tests.csproj --configuration Release
+      - name: Run Xbox 360 vertex-stream tests
+        run: dotnet run --project Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
