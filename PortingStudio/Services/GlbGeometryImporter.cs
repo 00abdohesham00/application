@@ -113,7 +113,7 @@ public sealed class GlbGeometryImporter
                             positionAccessor, accessors, views, binary, cancellationToken);
                         int vertexCount = positions.Length / 3;
                         if (vertexCount < 3 || verticesWritten > MaximumVertices - vertexCount)
-                            throw new InvalidDataException("GLB geometry exceeds the 10-million-vertex import limit.");
+                            throw new InvalidDataException("GLB geometry exceeds the 2-million-vertex import limit.");
 
                         double[]? normals = null;
                         if (attributes.TryGetProperty("NORMAL", out JsonElement normalElement))
@@ -150,7 +150,7 @@ public sealed class GlbGeometryImporter
                         if (indices.Length == 0 || indices.Length % 3 != 0)
                             throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid triangle index count.");
                         if (trianglesWritten > MaximumTriangles - indices.Length / 3)
-                            throw new InvalidDataException("GLB geometry exceeds the 20-million-triangle import limit.");
+                            throw new InvalidDataException("GLB geometry exceeds the 10-million-triangle import limit.");
                         for (int i = 0; i < indices.Length; i++)
                         {
                             if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
@@ -297,18 +297,20 @@ public sealed class GlbGeometryImporter
         int localIndex, bool hasUv, bool hasNormal)
     {
         writer.Write((firstPosition + localIndex).ToString(CultureInfo.InvariantCulture));
-        if (hasUv || hasNormal)
+        if (hasUv)
         {
             writer.Write('/');
-            if (hasUv)
-                writer.Write((firstUv + localIndex).ToString(CultureInfo.InvariantCulture));
+            writer.Write((firstUv + localIndex).ToString(CultureInfo.InvariantCulture));
             if (hasNormal)
             {
-                if (!hasUv)
-                    writer.Write('/');
                 writer.Write('/');
                 writer.Write((firstNormal + localIndex).ToString(CultureInfo.InvariantCulture));
             }
+        }
+        else if (hasNormal)
+        {
+            writer.Write("//");
+            writer.Write((firstNormal + localIndex).ToString(CultureInfo.InvariantCulture));
         }
     }
 
