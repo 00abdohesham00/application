@@ -5955,6 +5955,68 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         importedTriangle.Parts[0].Mesh.TextureCoordinates.Count == 3 &&
         File.ReadAllLines(triangleObjPath).Any(line => line == "f 1/1/1 2/2/2 3/3/3"));
 
+
+    string translatedSceneGlb = Path.Combine(temp, "translated-scene.glb");
+    File.WriteAllBytes(translatedSceneGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"translation":[2,3,4],"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0}""",
+        triangleAttributeData));
+    string translatedSceneObj = Path.Combine(temp, "translated-scene.obj");
+    GlbGeometryImportResult translatedScene = new GlbGeometryImporter().ExportObj(translatedSceneGlb, translatedSceneObj);
+    string[] translatedLines = File.ReadAllLines(translatedSceneObj);
+    Check("GLB scene importer applies node translation to positions",
+        translatedScene.MeshesImported == 1 && translatedLines.Contains("v 2 3 4") &&
+        translatedLines.Contains("v 3 3 4") && translatedLines.Contains("v 2 4 4"));
+
+    string nestedSceneGlb = Path.Combine(temp, "nested-scene.glb");
+    File.WriteAllBytes(nestedSceneGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"translation":[1,0,0],"children":[1]},{"translation":[0,2,0],"mesh":0}],"scenes":[{"nodes":[0]}]}""",
+        triangleAttributeData));
+    string nestedSceneObj = Path.Combine(temp, "nested-scene.obj");
+    new GlbGeometryImporter().ExportObj(nestedSceneGlb, nestedSceneObj);
+    Check("GLB scene importer composes nested parent and child transforms",
+        File.ReadAllLines(nestedSceneObj).Contains("v 1 2 0") &&
+        File.ReadAllLines(nestedSceneObj).Contains("v 2 2 0") &&
+        File.ReadAllLines(nestedSceneObj).Contains("v 1 3 0"));
+
+    string instancedSceneGlb = Path.Combine(temp, "instanced-scene.glb");
+    File.WriteAllBytes(instancedSceneGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"mesh":0},{"mesh":0,"translation":[5,0,0]}],"scenes":[{"nodes":[0,1]}]}""",
+        triangleAttributeData));
+    string instancedSceneObj = Path.Combine(temp, "instanced-scene.obj");
+    GlbGeometryImportResult instancedScene = new GlbGeometryImporter().ExportObj(instancedSceneGlb, instancedSceneObj);
+    string[] instancedLines = File.ReadAllLines(instancedSceneObj);
+    Check("GLB scene importer exports each node instance of a shared mesh",
+        instancedScene.MeshesImported == 2 && instancedScene.PrimitivesImported == 2 &&
+        instancedLines.Contains("v 0 0 0") && instancedLines.Contains("v 5 0 0"));
+
+    string mirroredSceneGlb = Path.Combine(temp, "mirrored-scene.glb");
+    File.WriteAllBytes(mirroredSceneGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"scale":[-1,1,1],"mesh":0}],"scenes":[{"nodes":[0]}]}""",
+        triangleAttributeData));
+    string mirroredSceneObj = Path.Combine(temp, "mirrored-scene.obj");
+    new GlbGeometryImporter().ExportObj(mirroredSceneGlb, mirroredSceneObj);
+    Check("GLB scene importer reverses triangle winding for mirrored transforms",
+        File.ReadAllLines(mirroredSceneObj).Any(line => line == "f 1/1/1 3/3/3 2/2/2"));
+
+    string matrixSceneGlb = Path.Combine(temp, "matrix-scene.glb");
+    File.WriteAllBytes(matrixSceneGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":96}],"bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},{"buffer":0,"byteOffset":72,"byteLength":24}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}}]}],"nodes":[{"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,7,8,9,1],"mesh":0}],"scenes":[{"nodes":[0]}]}""",
+        triangleAttributeData));
+    string matrixSceneObj = Path.Combine(temp, "matrix-scene.obj");
+    new GlbGeometryImporter().ExportObj(matrixSceneGlb, matrixSceneObj);
+    Check("GLB scene importer reads column-major node matrix translation",
+        File.ReadAllLines(matrixSceneObj).Contains("v 7 8 9"));
+
+    string cyclicSceneGlb = Path.Combine(temp, "cyclic-scene.glb");
+    File.WriteAllBytes(cyclicSceneGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"meshes":[{}],"nodes":[{"children":[1]},{"children":[0],"mesh":0}],"scenes":[{"nodes":[0]}]}""", null));
+    string cyclicSceneObj = Path.Combine(temp, "cyclic-scene.obj");
+    bool cyclicSceneRejected = false;
+    try { new GlbGeometryImporter().ExportObj(cyclicSceneGlb, cyclicSceneObj); }
+    catch (InvalidDataException) { cyclicSceneRejected = true; }
+    Check("GLB scene importer rejects cyclic node hierarchies without publishing output",
+        cyclicSceneRejected && !File.Exists(cyclicSceneObj));
+
     byte[] sparseOnlyPositionData = new byte[40];
     sparseOnlyPositionData[0] = 0;
     sparseOnlyPositionData[1] = 1;
