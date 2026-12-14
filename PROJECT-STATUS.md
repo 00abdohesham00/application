@@ -1,6 +1,6 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, GLB sparse-geometry verification and lower-memory importer follow-up (latest optimization pending local verification)  
+**Last consolidated:** 14 December 2026, GLB sparse-geometry verification, lower-memory chunk access and index-layout hardening (latest follow-up pending local verification)  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
@@ -32,6 +32,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 ## What is actually implemented
 
 ### A — Models and skeletal preparation
+- Hardened the GLB geometry importer after the 693-test checkpoint: JSON/BIN chunks now use zero-copy read-only memory slices over the bounded source buffer, a source-length consistency guard detects changes between inspection and import, and strided index bufferViews are rejected with a no-partial-output regression. These newest changes are pending local verification.
 - Added `GlbGeometryImporter` as the first geometry-decoding bridge from GLB into the existing OBJ preparation/PSMB workflow. It exports mesh-local triangle geometry from embedded FLOAT VEC3 POSITION, optional FLOAT VEC3 NORMAL and FLOAT VEC2 TEXCOORD_0 accessors, plus optional unsigned scalar indices. Base accessors may be bufferView-backed or sparse-only; sparse overrides are applied to float attributes and scalar indices after validating unique, increasing in-range sparse positions and bounded tightly packed payloads. It validates finite attributes and final index bounds, aligns geometry limits with the downstream OBJ loader, and stages the OBJ before publication. Synthetic regressions cover an attribute-preserving triangle OBJ reload, invalid-index rejection, sparse-only positions, sparse overlays and sparse triangle indices. It exports mesh definitions once without scene-node transforms and omits materials, skinning, morphs and animation.
 - OBJ import, bounded parsing, validated concave-polygon triangulation, material-separated mesh parts, topology diagnostics and non-destructive repair.
 - Indexed PSMB v1 intermediate export/read-back validation, 16-bit partitioning, transforms and winding correction.
@@ -83,7 +84,7 @@ The overall estimate is intentionally lower than a simple average of the tooling
 
 ## Verification rules
 
-1. The 678/17/33/71/7/13 pass counts apply to PR #34 head `c7c7cd4` and are verified by Windows .NET 10 CI run `49366494479` (#1664). The user subsequently verified the sparse-accessor batch locally with 684 passed / 0 failed, but their build reported one nullable warning. The user's first build of the GLB importer passed with 0 warnings / 0 errors, but the regression project then failed to compile because the new test reused a local variable name already declared by the skeletal tests. That duplicate name was fixed in `9922fdb`. The follow-up adds normals/UV support and a richer round-trip fixture; those changes still require a fresh local build/test run or CI.
+1. The 678/17/33/71/7/13 pass counts apply to PR #34 head `c7c7cd4` and are verified by Windows .NET 10 CI run `49366494479` (#1664). The user subsequently verified commit `0ebeb3c` locally with **693 passed / 0 failed** and a Release build with **0 warnings / 0 errors**. After that checkpoint, the importer was changed to use read-only memory slices over the single bounded GLB file buffer rather than copying JSON and BIN chunks into separate arrays, and it now checks source length consistency between inspection and import. A new regression rejects strided index bufferViews and verifies no OBJ is published. These follow-up changes are pending a fresh local build/test run.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
 3. PSMB, JSON material/skeletal manifests, HLSL shader source and tiled-mip packages are neutral or application-defined intermediates, not Xbox 360-native game resources.
 4. The source-asset cancellation harness uses a synthetic PKG fixture; its pass result proves cancellation and staging cleanup only, not encrypted PFS extraction or proprietary game-content decoding.
