@@ -39,12 +39,19 @@ public sealed class CoordinateSystemConversionService
             _animationValidator.Validate(animation, mesh.Joints.Count);
 
         float scale = checked((float)transform.Scale);
+        if (!float.IsFinite(scale) || scale <= 0)
+            throw new ArgumentOutOfRangeException(
+                nameof(transform), "Uniform scale must remain finite and positive when represented as a 32-bit float.");
+
         Matrix4x4 basis = Matrix4x4.CreateScale(
             scale * (transform.FlipX ? -1f : 1f),
             scale * (transform.FlipY ? -1f : 1f),
             scale * (transform.FlipZ ? -1f : 1f));
-        if (!Matrix4x4.Invert(basis, out Matrix4x4 inverseBasis))
-            throw new InvalidOperationException("The requested coordinate basis is not invertible.");
+        if (!Matrix4x4.Invert(basis, out Matrix4x4 inverseBasis) ||
+            !IsFinite(inverseBasis) ||
+            !IsApproximatelyIdentity(inverseBasis * basis))
+            throw new ArgumentOutOfRangeException(
+                nameof(transform), "The requested coordinate scale is numerically unstable or not safely invertible.");
 
         var positions = new Vector3[mesh.Positions.Count];
         for (int i = 0; i < positions.Length; i++)
@@ -136,5 +143,36 @@ public sealed class CoordinateSystemConversionService
 
         return new CoordinateSystemConversionResult(
             convertedMesh, convertedAnimation, warnings.AsReadOnly());
+    }
+
+    private static bool IsFinite(Matrix4x4 value) =>
+        float.IsFinite(value.M11) && float.IsFinite(value.M12) &&
+        float.IsFinite(value.M13) && float.IsFinite(value.M14) &&
+        float.IsFinite(value.M21) && float.IsFinite(value.M22) &&
+        float.IsFinite(value.M23) && float.IsFinite(value.M24) &&
+        float.IsFinite(value.M31) && float.IsFinite(value.M32) &&
+        float.IsFinite(value.M33) && float.IsFinite(value.M34) &&
+        float.IsFinite(value.M41) && float.IsFinite(value.M42) &&
+        float.IsFinite(value.M43) && float.IsFinite(value.M44);
+
+    private static bool IsApproximatelyIdentity(Matrix4x4 value)
+    {
+        const float tolerance = 0.001f;
+        return MathF.Abs(value.M11 - 1f) <= tolerance &&
+            MathF.Abs(value.M22 - 1f) <= tolerance &&
+            MathF.Abs(value.M33 - 1f) <= tolerance &&
+            MathF.Abs(value.M44 - 1f) <= tolerance &&
+            MathF.Abs(value.M12) <= tolerance &&
+            MathF.Abs(value.M13) <= tolerance &&
+            MathF.Abs(value.M14) <= tolerance &&
+            MathF.Abs(value.M21) <= tolerance &&
+            MathF.Abs(value.M23) <= tolerance &&
+            MathF.Abs(value.M24) <= tolerance &&
+            MathF.Abs(value.M31) <= tolerance &&
+            MathF.Abs(value.M32) <= tolerance &&
+            MathF.Abs(value.M34) <= tolerance &&
+            MathF.Abs(value.M41) <= tolerance &&
+            MathF.Abs(value.M42) <= tolerance &&
+            MathF.Abs(value.M43) <= tolerance;
     }
 }
