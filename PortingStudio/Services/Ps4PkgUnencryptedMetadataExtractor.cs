@@ -208,8 +208,9 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (string stagedFile in Directory.EnumerateFiles(
-                         stagingRoot, "*", SearchOption.AllDirectories))
+            string[] stagedFiles = Directory.EnumerateFiles(
+                stagingRoot, "*", SearchOption.AllDirectories).ToArray();
+            foreach (string stagedFile in stagedFiles)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string relative = Path.GetRelativePath(stagingRoot, stagedFile);
