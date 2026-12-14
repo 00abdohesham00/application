@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Added an initial bounded GLB 2.0 triangle-geometry extraction path to OBJ. It decodes embedded non-sparse FLOAT VEC3 POSITION accessors and optional unsigned scalar triangle indices, validates finite coordinates and index ranges, enforces aggregate geometry limits, honors cancellation and publishes output atomically. Added regressions for a GLB triangle that re-imports through the OBJ loader and for out-of-range indices. Scene transforms and non-position attributes remain explicit limitations.
+
+
 - GLB 2.0 inspection now validates sparse accessors, including sparse-only accessors, sparse count limits, index component types, index/value bufferView references, alignment, byte ranges and the prohibition on byteStride for sparse views. BufferView offsets are checked for four-byte alignment. Added regression fixtures for valid sparse-only data, truncated sparse values and invalid sparse byteStride. Also removed a nullable-flow warning in vertex-stream package verification.
 
 - Integrated optional vertex-stream package generation into the dependency-closed prepared-package workflow. The pipeline now stages OBJ preparation, PSMB conversion, optional verified vertex/index streams and final package-manifest hashing together, then atomically publishes the completed directory. Added a package cancellation control that discards the unique staged output on cancellation or failure.
