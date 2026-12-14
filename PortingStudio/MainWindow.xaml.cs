@@ -2022,7 +2022,7 @@ public partial class MainWindow : Window
 
             StatusText.Text = "Independently verifying mesh report hashes and PSMB geometry...";
             PreparedPackageMeshConversionVerificationResult meshVerification = await Task.Run(() =>
-                new PreparedPackageMeshConversionService().Verify(folderPicker.FolderName, cancellationToken),
+                new PreparedPackageMeshConversionReportVerifier().Verify(folderPicker.FolderName, cancellationToken),
                 cancellationToken);
             if (!meshVerification.IsValid)
                 throw new InvalidDataException(
