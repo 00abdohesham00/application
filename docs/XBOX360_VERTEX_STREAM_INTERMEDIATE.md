@@ -12,7 +12,7 @@ It is **not** a native Xbox 360 GPU resource, XG/XPR container, XDK vertex decla
 - `submeshes/NNNN.vertices.bin`: one interleaved vertex stream per PSMB submesh.
 - `submeshes/NNNN.indices.bin`: one UInt16 index stream per PSMB submesh.
 
-The writer builds in a sibling staging directory, verifies the complete package by reading it back, and publishes the destination with a directory move. Existing destinations are never overwritten. Cancellation is checked during source reading, hashing and payload conversion; staging is removed on failure.
+The writer builds in a sibling staging directory, verifies the complete package by reading it back, and publishes the destination with a directory move. Existing destinations are never overwritten. Cancellation is checked during source reading, hashing and payload conversion; staging is removed on failure. The regression harness cancels after staged vertex bytes begin to be written and verifies that the package destination remains unpublished and the staging directory is removed.
 
 ## Vertex layouts
 
