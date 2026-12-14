@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -29,6 +30,7 @@ public partial class MainWindow : Window
     private readonly ObjMeshLoader _objMeshLoader = new();
     private readonly PpmTextureInspector _ppmInspector = new();
 
+    private CancellationTokenSource? _packageBuildCancellation;
     private string? _selectedPath;
     private ScanReport? _lastReport;
     private ICollectionView? _filesView;
@@ -148,6 +150,116 @@ public partial class MainWindow : Window
             FooterText.Text =
                 "The selected project will be inspected without modifying its source files.";
         }
+    }
+
+
+    private async void PrepareSelectedPackage_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedPath) || _lastReport is null)
+        {
+            MessageBox.Show(
+                "Choose a project folder and analyze it before preparing a package.",
+                "No analyzed project",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        FileRecord[] selectedModels = FilesGrid.SelectedItems
+            .Cast<object>()
+            .OfType<FileRecord>()
+            .Where(file => file.Extension.Equals(".obj", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (selectedModels.Length == 0)
+        {
+            MessageBox.Show(
+                "Select one or more OBJ rows in the asset browser first. Use Ctrl or Shift to select multiple models.",
+                "No OBJ models selected",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        OpenFolderDialog outputParentDialog = new()
+        {
+            Title = "Choose a parent folder for the new prepared OBJ package",
+            Multiselect = false
+        };
+        if (outputParentDialog.ShowDialog(this) != true)
+            return;
+
+        string outputRoot = Path.Combine(
+            outputParentDialog.FolderName,
+            $"PreparedPackage-{DateTime.Now:yyyyMMdd-HHmmss-fff}");
+
+        PreparePackageButton.IsEnabled = false;
+        using var buildCancellation = new CancellationTokenSource();
+        _packageBuildCancellation = buildCancellation;
+        CancelPackageButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = $"Preparing {selectedModels.Length:N0} OBJ model(s)...";
+            InspectionText.Text =
+                "Preparing selected OBJ models, resolving material/texture dependencies, and validating the output package. Source files remain unchanged.";
+            var packageProgress = new Progress<(int Completed, int Total, string Current)>(value =>
+            {
+                StatusText.Text = $"Package {value.Completed:N0}/{value.Total:N0} models · {value.Current}";
+            });
+            PreparedAssetPackageResult result = await new PreparedAssetPackageBuilder().BuildAsync(
+                selectedModels.Select(file => Path.Combine(_selectedPath, file.RelativePath)),
+                _selectedPath,
+                outputRoot,
+                buildCancellation.Token,
+                packageProgress);
+
+            string warningSummary = result.Warnings.Count == 0
+                ? "No preparation warnings."
+                : $"Warnings: {result.Warnings.Count:N0}.";
+            InspectionText.Text =
+                $"Prepared {result.ModelsPrepared:N0} model(s), wrote {result.FilesWritten:N0} files, " +
+                $"deduplicated {result.SharedDependenciesDeduplicated:N0} shared dependencies, " +
+                $"and wrote {result.TrianglesWritten:N0} triangles. {warningSummary}{Environment.NewLine}" +
+                $"Output: {result.OutputRoot}";
+            FooterText.Text =
+                "Prepared package created in a separate folder. Original project files were not modified.";
+            StatusText.Text = "Prepared OBJ package created";
+            MessageBox.Show(
+                $"Prepared {result.ModelsPrepared:N0} model(s) and {result.FilesWritten:N0} dependency file(s).\n\n" +
+                $"Output folder:\n{result.OutputRoot}\n\n{warningSummary}",
+                "Prepared package complete",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Package preparation cancelled";
+            InspectionText.Text =
+                "Package preparation was cancelled. Temporary files and any partially committed output were cleaned up.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                   InvalidOperationException or ArgumentException or InvalidDataException)
+        {
+            StatusText.Text = "Package preparation failed";
+            InspectionText.Text = ex.Message;
+            MessageBox.Show(
+                ex.Message,
+                "Could not prepare OBJ package",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _packageBuildCancellation = null;
+            CancelPackageButton.IsEnabled = false;
+            PreparePackageButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelPackage_Click(object sender, RoutedEventArgs e)
+    {
+        _packageBuildCancellation?.Cancel();
+        CancelPackageButton.IsEnabled = false;
+        StatusText.Text = "Cancelling package preparation...";
     }
 
     // ============================================================

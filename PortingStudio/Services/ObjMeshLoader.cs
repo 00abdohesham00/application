@@ -1,6 +1,7 @@
 
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media.Media3D;
@@ -26,6 +27,9 @@ public sealed class ObjMeshLoader
     private const int MaxFaceVertices = 100_000;
     private const int MaxMaterialLibraries = 256;
     private const int MaxWarnings = 10_000;
+    private const long MaxObjBytes = 256L * 1024 * 1024;
+    private const int MaxLineLength = 1_000_000;
+    private const int MaxLines = 5_000_000;
 
     private readonly ObjMaterialLoader _materialLoader = new();
 
@@ -52,7 +56,7 @@ public sealed class ObjMeshLoader
         public List<bool> HasExplicitNormal { get; } = new();
     }
 
-    public ObjMeshData Load(string filePath)
+    public ObjMeshData Load(string filePath, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -61,6 +65,7 @@ public sealed class ObjMeshLoader
                 nameof(filePath));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         string fullObjPath = Path.GetFullPath(filePath);
 
         if (!File.Exists(fullObjPath))
@@ -76,12 +81,22 @@ public sealed class ObjMeshLoader
                 "The OBJ file cannot be a symbolic link or reparse point.");
         }
 
+        // Validate and parse the same read-shared file handle so the source cannot
+        // grow or be replaced between a separate size check and the preview read.
+        using var sourceStream = new FileStream(
+            fullObjPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (sourceStream.Length > MaxObjBytes)
+            throw new InvalidDataException("OBJ file exceeds the 256 MB preview limit.");
+        using var reader = new StreamReader(
+            sourceStream, detectEncodingFromByteOrderMarks: true);
+
         string objDirectory =
             Path.GetDirectoryName(fullObjPath)
             ?? throw new InvalidDataException(
                 "The OBJ file directory could not be determined.");
 
         var vertices = new List<Point3D>();
+        var triangulationVertices = new List<(double X, double Y, double Z)>();
         var textureCoordinates = new List<Point>();
         var sourceNormals = new List<Vector3D>();
         var materialLibraries = new List<string>();
@@ -99,12 +114,20 @@ public sealed class ObjMeshLoader
         int faceCount = 0;
         int missingUvFaces = 0;
         int missingNormalFaces = 0;
+        int degenerateTrianglesSkipped = 0;
+        int vertexColorVertices = 0;
         int invalidFaces = 0;
         int lineNumber = 0;
 
-        foreach (string rawLine in File.ReadLines(fullObjPath))
+        string? rawLine;
+        while ((rawLine = reader.ReadLine()) is not null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
+            if (lineNumber > MaxLines)
+                throw new InvalidDataException("OBJ file exceeds the 5,000,000-line preview limit.");
+            if (rawLine.Length > MaxLineLength)
+                throw new InvalidDataException($"OBJ line {lineNumber} exceeds the 1,000,000-character preview limit.");
 
             string line = rawLine.Trim();
 
@@ -146,6 +169,11 @@ public sealed class ObjMeshLoader
                     }
 
                     vertices.Add(new Point3D(x, y, z));
+                    triangulationVertices.Add((x, y, z));
+                    // Common OBJ vertex-color extensions append RGB (or RGBA) values
+                    // after XYZ. The preview currently consumes position only.
+                    if (parts.Length >= 7)
+                        vertexColorVertices++;
                     break;
                 }
 
@@ -356,11 +384,36 @@ public sealed class ObjMeshLoader
 
                     int flatFaceId = faceCount;
 
-                    for (int i = 1; i < corners.Count - 1; i++)
+                    List<(int A, int B, int C)> faceTriangles;
+                    if (corners.Count == 3)
                     {
-                        FaceCorner c0 = corners[0];
-                        FaceCorner c1 = corners[i];
-                        FaceCorner c2 = corners[i + 1];
+                        faceTriangles = [(0, 1, 2)];
+                    }
+                    else
+                    {
+                        string[] triangulationCorners = corners
+                            .Select(corner => (corner.VertexIndex + 1).ToString(CultureInfo.InvariantCulture))
+                            .ToArray();
+
+                        if (!ObjPreparationService.TryTriangulateFace(
+                                triangulationCorners,
+                                triangulationVertices,
+                                out faceTriangles,
+                                out _))
+                        {
+                            invalidFaces++;
+                            AddWarning(
+                                warnings,
+                                $"Line {lineNumber}: Concave, non-planar, self-intersecting, or degenerate polygon could not be safely triangulated and was skipped.");
+                            break;
+                        }
+                    }
+
+                    foreach ((int A, int B, int C) triangle in faceTriangles)
+                    {
+                        FaceCorner c0 = corners[triangle.A];
+                        FaceCorner c1 = corners[triangle.B];
+                        FaceCorner c2 = corners[triangle.C];
 
                         Point3D p0 = vertices[c0.VertexIndex];
                         Point3D p1 = vertices[c1.VertexIndex];
@@ -371,7 +424,10 @@ public sealed class ObjMeshLoader
                             p2 - p0);
 
                         if (faceNormal.Length < 0.0000001)
+                        {
+                            degenerateTrianglesSkipped++;
                             continue;
+                        }
 
                         int i0 = GetOrCreateVertex(
                             builder,
@@ -554,6 +610,20 @@ public sealed class ObjMeshLoader
                 warnings,
                 $"Automatic UV mapping generated for {missingUvFaces:N0} face(s) " +
                 "using box projection. Original valid UV coordinates were preserved.");
+        }
+
+        if (degenerateTrianglesSkipped > 0)
+        {
+            AddWarning(
+                warnings,
+                $"Skipped {degenerateTrianglesSkipped:N0} zero-area triangle(s) while building the preview mesh.");
+        }
+
+        if (vertexColorVertices > 0)
+        {
+            AddWarning(
+                warnings,
+                $"Detected color data on {vertexColorVertices:N0} OBJ vertex/vertices. Vertex RGB/RGBA extensions are not yet preserved by the preview or preparation pipeline.");
         }
 
         if (missingNormalFaces > 0)

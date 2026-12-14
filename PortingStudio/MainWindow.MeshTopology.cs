@@ -3,12 +3,15 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Threading;
 
 namespace PortingStudio;
 
 public partial class MainWindow
 {
     private Button? _meshTopologyButton;
+    private Button? _meshTopologyCancelButton;
+    private CancellationTokenSource? _meshTopologyCancellation;
     private string? _currentTopologyObjPath;
     private int _meshTopologyInitializationAttempts;
 
@@ -19,7 +22,8 @@ public partial class MainWindow
 
     private void InitializeMeshTopologyFeature()
     {
-        if (_meshTopologyButton != null || !IsLoaded)
+        if (!IsLoaded ||
+            (_meshTopologyButton != null && _meshTopologyCancelButton != null))
             return;
 
         WrapPanel? toolbar = FindVisualChild<WrapPanel>(ModelPreviewPanel);
@@ -38,29 +42,50 @@ public partial class MainWindow
 
         foreach (UIElement child in toolbar.Children)
         {
-            if (child is Button existing &&
-                string.Equals(
-                    existing.Content?.ToString(),
-                    "Mesh Topology",
-                    StringComparison.OrdinalIgnoreCase))
+            if (child is not Button existing)
+                continue;
+
+            string label = existing.Content?.ToString() ?? string.Empty;
+            if (string.Equals(label, "Mesh Topology", StringComparison.OrdinalIgnoreCase))
             {
                 _meshTopologyButton = existing;
                 _meshTopologyButton.Click -= MeshTopologyButton_Click;
                 _meshTopologyButton.Click += MeshTopologyButton_Click;
-                return;
+            }
+            else if (string.Equals(label, "Cancel Topology", StringComparison.OrdinalIgnoreCase))
+            {
+                _meshTopologyCancelButton = existing;
+                _meshTopologyCancelButton.Click -= MeshTopologyCancelButton_Click;
+                _meshTopologyCancelButton.Click += MeshTopologyCancelButton_Click;
             }
         }
 
-        _meshTopologyButton = new Button
+        if (_meshTopologyButton == null)
         {
-            Content = "Mesh Topology",
-            Padding = new Thickness(10, 5, 10, 5),
-            Margin = new Thickness(3),
-            ToolTip = "Analyze OBJ mesh connectivity, boundary edges, non-manifold edges, duplicate faces, isolated vertices, and zero-length edges."
-        };
+            _meshTopologyButton = new Button
+            {
+                Content = "Mesh Topology",
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(3),
+                ToolTip = "Analyze OBJ mesh connectivity, boundary edges, non-manifold edges, duplicate faces, isolated vertices, and zero-length edges."
+            };
+            _meshTopologyButton.Click += MeshTopologyButton_Click;
+            toolbar.Children.Add(_meshTopologyButton);
+        }
 
-        _meshTopologyButton.Click += MeshTopologyButton_Click;
-        toolbar.Children.Add(_meshTopologyButton);
+        if (_meshTopologyCancelButton == null)
+        {
+            _meshTopologyCancelButton = new Button
+            {
+                Content = "Cancel Topology",
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(3),
+                IsEnabled = false,
+                ToolTip = "Cancel the current mesh topology analysis."
+            };
+            _meshTopologyCancelButton.Click += MeshTopologyCancelButton_Click;
+            toolbar.Children.Add(_meshTopologyCancelButton);
+        }
     }
 
     private async void MeshTopologyButton_Click(object sender, RoutedEventArgs e)
@@ -80,6 +105,11 @@ public partial class MainWindow
 
         if (_meshTopologyButton != null)
             _meshTopologyButton.IsEnabled = false;
+        if (_meshTopologyCancelButton != null)
+            _meshTopologyCancelButton.IsEnabled = true;
+
+        using var cancellation = new CancellationTokenSource();
+        _meshTopologyCancellation = cancellation;
 
         try
         {
@@ -87,12 +117,17 @@ public partial class MainWindow
 
             string path = _currentTopologyObjPath;
             MeshTopologyResult result = await Task.Run(
-                () => new MeshTopologyAnalyzer().Analyze(path));
+                () => new MeshTopologyAnalyzer().Analyze(path, cancellation.Token),
+                cancellation.Token);
 
             ShowMeshTopologyReport(result, path);
 
             StatusText.Text =
                 $"Topology analysis complete: {result.Issues.Count} issue category/categories reported.";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            StatusText.Text = "Mesh topology analysis cancelled.";
         }
         catch (Exception ex)
         {
@@ -107,8 +142,23 @@ public partial class MainWindow
         }
         finally
         {
+            if (ReferenceEquals(_meshTopologyCancellation, cancellation))
+                _meshTopologyCancellation = null;
+            if (_meshTopologyCancelButton != null)
+                _meshTopologyCancelButton.IsEnabled = false;
             if (_meshTopologyButton != null)
                 _meshTopologyButton.IsEnabled = true;
+        }
+    }
+
+    private void MeshTopologyCancelButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_meshTopologyCancellation is { IsCancellationRequested: false } cancellation)
+        {
+            cancellation.Cancel();
+            if (_meshTopologyCancelButton != null)
+                _meshTopologyCancelButton.IsEnabled = false;
+            StatusText.Text = "Cancelling mesh topology analysis...";
         }
     }
 

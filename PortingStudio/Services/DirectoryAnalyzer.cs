@@ -18,6 +18,9 @@ namespace PortingStudio.Services;
 /// </summary>
 public sealed class DirectoryAnalyzer
 {
+    private const int MaximumDirectories = 250_000;
+    private const int MaximumFiles = 1_000_000;
+    private const int MaximumWarnings = 10_000;
     private static readonly HashSet<string> TextureExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -50,14 +53,14 @@ public sealed class DirectoryAnalyzer
         new(StringComparer.OrdinalIgnoreCase)
         {
             ".zip", ".7z", ".rar", ".pak",
-            ".bundle", ".arc"
+            ".bundle", ".arc", ".pkg", ".psarc", ".pfs", ".sdat"
         };
 
     private static readonly HashSet<string> ExecutableExtensions =
         new(StringComparer.OrdinalIgnoreCase)
         {
             ".exe", ".dll", ".elf", ".self",
-            ".sprx", ".xex", ".bin"
+            ".sprx", ".prx", ".xex", ".bin"
         };
 
     public Task<ScanReport> AnalyzeAsync(
@@ -119,9 +122,26 @@ public sealed class DirectoryAnalyzer
             RootPath = normalizedRoot
         };
 
+        void AddWarning(string message)
+        {
+            if (report.Warnings.Count < MaximumWarnings - 1)
+            {
+                report.Warnings.Add(message);
+            }
+            else if (report.Warnings.Count == MaximumWarnings - 1)
+            {
+                report.Warnings.Add(
+                    $"Additional scan warnings were omitted after the {MaximumWarnings:N0}-warning safety limit.");
+            }
+        }
+
         var pending = new Stack<string>();
         var visitedDirectories = new HashSet<string>(
-            StringComparer.OrdinalIgnoreCase);
+            OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase
+                : StringComparer.Ordinal);
+        bool directoryLimitReported = false;
+        bool fileLimitReached = false;
 
         pending.Push(normalizedRoot);
         visitedDirectories.Add(normalizedRoot);
@@ -144,7 +164,7 @@ public sealed class DirectoryAnalyzer
 
                         if ((attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped symbolic link or reparse-point directory: {directory}");
                             continue;
                         }
@@ -156,9 +176,20 @@ public sealed class DirectoryAnalyzer
 
                         string normalizedDirectory = Path.GetFullPath(directory);
 
+                        if (visitedDirectories.Count >= MaximumDirectories)
+                        {
+                            if (!directoryLimitReported)
+                            {
+                                AddWarning(
+                                    $"Directory scan stopped discovering folders after the {MaximumDirectories:N0}-directory safety limit.");
+                                directoryLimitReported = true;
+                            }
+                            break;
+                        }
+
                         if (!visitedDirectories.Add(normalizedDirectory))
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped duplicate directory entry: {directory}");
                             continue;
                         }
@@ -170,7 +201,7 @@ public sealed class DirectoryAnalyzer
                         UnauthorizedAccessException or
                         SecurityException)
                     {
-                        report.Warnings.Add(
+                        AddWarning(
                             $"Could not inspect directory '{directory}': {ex.Message}");
                     }
                 }
@@ -179,17 +210,17 @@ public sealed class DirectoryAnalyzer
             }
             catch (UnauthorizedAccessException)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Access denied while listing directories: {current}");
             }
             catch (IOException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Could not read directory '{current}': {ex.Message}");
             }
             catch (SecurityException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Security restriction while reading directory '{current}': {ex.Message}");
             }
 
@@ -207,7 +238,7 @@ public sealed class DirectoryAnalyzer
 
                         if ((attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped symbolic link or reparse-point file: {path}");
                             continue;
                         }
@@ -222,22 +253,32 @@ public sealed class DirectoryAnalyzer
 
                         if (!info.Exists)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"File disappeared before it could be inspected: {path}");
                             continue;
                         }
 
                         if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                         {
-                            report.Warnings.Add(
+                            AddWarning(
                                 $"Skipped symbolic link or reparse-point file: {path}");
                             continue;
                         }
 
+                        if (report.Files.Count >= MaximumFiles)
+                        {
+                            AddWarning(
+                                $"Directory scan stopped collecting files after the {MaximumFiles:N0}-file safety limit.");
+                            fileLimitReached = true;
+                            break;
+                        }
+
                         string extension = info.Extension.ToLowerInvariant();
                         string relativePath = Path.GetRelativePath(
-                            normalizedRoot,
-                            info.FullName);
+                                normalizedRoot,
+                                info.FullName)
+                            .Replace(Path.DirectorySeparatorChar, '/')
+                            .Replace(Path.AltDirectorySeparatorChar, '/');
 
                         report.Files.Add(new FileRecord(
                             RelativePath: relativePath,
@@ -250,34 +291,41 @@ public sealed class DirectoryAnalyzer
                         UnauthorizedAccessException or
                         SecurityException)
                     {
-                        report.Warnings.Add(
+                        AddWarning(
                             $"Could not inspect file '{path}': {ex.Message}");
                     }
                 }
             }
             catch (UnauthorizedAccessException)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Access denied while listing files: {current}");
             }
             catch (IOException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Could not list files in '{current}': {ex.Message}");
             }
             catch (SecurityException ex)
             {
-                report.Warnings.Add(
+                AddWarning(
                     $"Security restriction while listing files in '{current}': {ex.Message}");
             }
+
+            if (fileLimitReached)
+                break;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        report.Files.Sort(
-            (first, second) => StringComparer.OrdinalIgnoreCase.Compare(
-                first.RelativePath,
-                second.RelativePath));
+        report.Files.Sort((first, second) =>
+        {
+            int insensitive = StringComparer.OrdinalIgnoreCase.Compare(
+                first.RelativePath, second.RelativePath);
+            return insensitive != 0
+                ? insensitive
+                : StringComparer.Ordinal.Compare(first.RelativePath, second.RelativePath);
+        });
 
         return report;
     }
@@ -301,6 +349,9 @@ public sealed class DirectoryAnalyzer
 
         if (ExecutableExtensions.Contains(extension))
             return "Executable / Binary";
+
+        if (extension == ".sfo")
+            return "Console Metadata";
 
         if (extension is
             ".json" or ".xml" or ".yaml" or ".yml" or

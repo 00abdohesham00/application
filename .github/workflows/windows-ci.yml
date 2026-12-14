@@ -1,0 +1,60 @@
+name: Windows .NET 10 build and regression checks
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - main
+      - codex/a-d-mesh-winding-validation
+  workflow_dispatch:
+
+concurrency:
+  # Pull-request commits are tested by the PR event only; main pushes and
+  # manually dispatched runs use their own ref-based concurrency group.
+  group: windows-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-regress:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Reject tracked build artifacts
+        shell: pwsh
+        run: |
+          $generated = git ls-files | Where-Object { $_ -match '(^|/)(bin|obj)/' }
+          if ($generated) {
+            Write-Error ('Generated build output must not be committed:' + [Environment]::NewLine + ($generated -join [Environment]::NewLine))
+            exit 1
+          }
+          Write-Host 'No tracked bin/obj build output found.'
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore regression project
+        run: dotnet restore Tests/PortingStudio.RegressionTests.csproj
+
+      - name: Build WPF application
+        run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release --no-restore
+
+      - name: Build regression runner
+        run: dotnet build Tests/PortingStudio.RegressionTests.csproj --configuration Release --no-restore
+
+      - name: Run regression checks
+        run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release --no-build
+
+      - name: Run optional Xenos DDS tiler tests
+        if: ${{ hashFiles('Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj') != '' }}
+        run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release

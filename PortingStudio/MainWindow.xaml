@@ -58,6 +58,8 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -96,6 +98,20 @@
                         Click="OpenXbox360Engine_Click"
                         VerticalAlignment="Center"
                         Background="#3D668B"/>
+                <Button Grid.Column="7"
+                        x:Name="PreparePackageButton"
+                        Content="Prepare OBJ Package"
+                        Click="PrepareSelectedPackage_Click"
+                        VerticalAlignment="Center"
+                        Background="#28634F"
+                        ToolTip="Prepare all selected OBJ models and collect their MTL/texture dependencies into a new output folder."/>
+                <Button Grid.Column="8"
+                        x:Name="CancelPackageButton"
+                        Content="Cancel Package"
+                        Click="CancelPackage_Click"
+                        VerticalAlignment="Center"
+                        IsEnabled="False"
+                        Background="#713C43"/>
             </Grid>
         </Border>
 
