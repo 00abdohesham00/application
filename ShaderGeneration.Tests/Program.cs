@@ -76,6 +76,17 @@ Check("Flipped-V offset is re-expressed", Constant(One(tiled, new(TextureVWasFli
 Check("Black Ks disables specular", !One(Material("s", ks: [0, 0, 0])).PixelShader.Equals(One(Material("s", ks: [1, 1, 1])).PixelShader));
 var unlit = One(Material("u", illum: 0, ks: [1, 1, 1], maps: [Map("norm"), Map("map_Ks")]));
 Check("Unlit materials bind no lighting maps", unlit.Samplers.Count == 0 && !unlit.RequiresTangents);
+var basicVertexShader = generator.Generate([Material("basic-transform")]).Shaders["vs_basic.hlsl"];
+var tangentVertexShader = generator.Generate([
+    Material("tangent-transform", maps: Map("norm"))
+]).Shaders["vs_tangent.hlsl"];
+Check("Generated vertex shaders use inverse-transpose normals for non-uniform world transforms",
+    basicVertexShader.Contains("WorldInverseTranspose : register(c8)", StringComparison.Ordinal) &&
+    basicVertexShader.Contains("mul(input.normal, (float3x3)WorldInverseTranspose)", StringComparison.Ordinal) &&
+    !basicVertexShader.Contains("mul(input.normal, (float3x3)World)", StringComparison.Ordinal));
+Check("Tangent shader corrects handedness for mirrored world transforms",
+    tangentVertexShader.Contains("WorldTangentParams : register(c12)", StringComparison.Ordinal) &&
+    tangentVertexShader.Contains("input.tangent.w * WorldTangentParams.x", StringComparison.Ordinal));
 var hostile = generator.Generate([Material("\"; #include <evil>\n", maps: Map("map_Kd", "x\"*/ evil.dds"))]);
 Check("Untrusted names and paths never reach HLSL", hostile.Shaders.Values.All(v => !v.Contains("evil")));
 Check("Identical feature sets share shaders", generator.Generate([Material("a"), Material("b")]).Shaders.Count == 2);
