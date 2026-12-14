@@ -17,6 +17,41 @@ public partial class Xbox360DdsTilingWindow : Window
         InitializeComponent();
     }
 
+    private static void VerifyMipRoundTrips(
+        byte[] sourceDds,
+        IReadOnlyList<Xbox360TiledDdsBaseLevel> mips,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sourceDds);
+        ArgumentNullException.ThrowIfNull(mips);
+        if (mips.Count == 0)
+            throw new InvalidDataException("No mip levels were produced for round-trip verification.");
+
+        int sourceOffset = sourceDds.AsSpan(84, 4).SequenceEqual("DX10"u8) ? 148 : 128;
+        for (int level = 0; level < mips.Count; level++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TiledDdsBaseLevel mip = mips[level];
+            int linearBytes = checked(mip.WidthInBlocks * mip.HeightInBlocks * mip.BytesPerBlock);
+            if (sourceOffset < 0 || sourceOffset > sourceDds.Length - linearBytes)
+                throw new InvalidDataException($"Original DDS mip {level} payload is truncated.");
+
+            byte[] untiled = Xbox360TextureUntiler.Untile2D(
+                mip.Data,
+                mip.WidthInBlocks,
+                mip.HeightInBlocks,
+                mip.PitchInBlocks,
+                mip.BytesPerBlock,
+                mip.EndianMode,
+                cancellationToken);
+            if (untiled.Length != linearBytes ||
+                !untiled.AsSpan().SequenceEqual(sourceDds.AsSpan(sourceOffset, linearBytes)))
+                throw new InvalidDataException(
+                    $"Xenos tiled mip {level} failed its endian/untile round-trip comparison.");
+            sourceOffset = checked(sourceOffset + linearBytes);
+        }
+    }
+
     private void BrowseSource_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog dialog = new()
@@ -109,6 +144,9 @@ public partial class Xbox360DdsTilingWindow : Window
                 () => Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(
                     dds, cancellationToken: cancellation.Token),
                 cancellation.Token);
+
+            StatusText.Text = "Round-trip checking every tiled mip against its original linear DDS payload...";
+            await Task.Run(() => VerifyMipRoundTrips(dds, mips, cancellation.Token), cancellation.Token);
 
             StatusText.Text = $"Writing {mips.Count:N0} mip payloads and SHA-256 manifest...";
             Xbox360TiledDdsMipPackageManifest manifest = await Task.Run(
