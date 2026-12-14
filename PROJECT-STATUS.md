@@ -16,17 +16,18 @@ The percentages below are engineering-completion estimates against the intended 
 
 | Part | Scope | Completion |
 |---|---|---:|
-| A | 3D models, mesh repair, skeletal interchange and hierarchy preparation | **71%** |
-| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **81%** |
-| C | Materials, shader analysis and target shader pipeline | **61%** |
-| D | PS4 package/archive metadata and structural analysis | **68%** |
-| E | Xbox 360 asset adaptation and target-format preparation | **46%** |
-| F | Runtime, executable generation and playable-port integration | **31%** |
-| G | Windows desktop application, workflows and integration | **67%** |
-| H | Regression coverage, verification, documentation and release readiness | **77%** |
-| **Overall** | **Weighted engineering estimate across A–H** | **63%** |
+| A | 3D models, mesh repair, skeletal interchange and hierarchy preparation | **70%** |
+| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **55%** |
+| C | Materials, shader analysis and target shader pipeline | **35%** |
+| D | PS4 package/archive metadata and structural analysis | **35%** |
+| E | Xbox 360 asset adaptation and target-format preparation | **25%** |
+| F | Runtime, executable generation and playable-port integration | **0%** |
+| G | Windows desktop application, workflows and integration | **80%** |
+| H | Regression coverage, verification, documentation and release readiness | **78%** |
+| **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **35%** |
 
-The overall estimate is a rounded engineering-completion estimate, not a measurable percentage of a game ported or proof of a playable build. Part F remains the largest constraint because native executable generation, complete runtime integration and game-specific target validation are not implemented.
+The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 35% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
+
 
 ## What is actually implemented
 
@@ -69,6 +70,9 @@ The overall estimate is a rounded engineering-completion estimate, not a measura
 ### G — Desktop application
 - Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions. Skeletal validation and hierarchy normalization execute off the WPF UI thread. The Xenos DDS tiled-mip export and material-shader generation workflows are accessible from the desktop; shader generation includes a Cancel Shader control and staged cleanup.
 - **Not complete:** full end-to-end guided workflow, consistent determinate progress/cancellation across every long-running operation, comprehensive UI walkthrough and usability polish.
+
+
+- Added Cancel Audit and Cancel PKG controls. Source duplicate hashing and readiness analysis receive cancellation tokens; plaintext PKG extraction passes cancellation through entry enumeration and staged file copying, cleaning partial output before reporting cancellation.
 
 ### H — Verification and release readiness
 - Latest verified Windows .NET 10 CI run #1584: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**. The corresponding feature commits have been merged to `part-a-development`; post-merge CI #1585 is pending.

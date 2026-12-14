@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added Cancel Audit and Cancel PKG controls. Source duplicate hashing and readiness analysis now receive cancellation tokens; plaintext PKG extraction passes cancellation through entry enumeration and staged file copying, cleaning partial output before reporting cancellation.
+
 - Added a cancellable desktop material-shader package workflow. Cancellation propagates through parsing, mesh validation, shader generation, source hashing, texture copying and staged publication; staged output is removed and partial packages are not published. Timestamped output directories retain the no-overwrite policy, with a regression for pre-cancelled pipeline execution.
 
 - Added a bounded BC1/BC2/BC3/BC5 DDS base-level and full-mip-chain tiler, per-mip Xenos tiled intermediate packages, integrity manifest/verifier and round-trip untile checks. Added a desktop workflow and dedicated regression harness. Packed mip tails, XPR/XG headers, GPU fetch constants and console-ready native resources remain out of scope.

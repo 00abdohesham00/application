@@ -36,6 +36,7 @@ public partial class MainWindow : Window
     private ICollectionView? _filesView;
     private ObjMeshData? _currentObjMesh;
     private CancellationTokenSource? _preparedPackageCancellation;
+    private CancellationTokenSource? _pkgMetadataExtractionCancellation;
 
     private readonly List<GeometryModel3D> _currentGeometryModels = new();
     private readonly Dictionary<GeometryModel3D, Material> _originalMaterials = new();
@@ -324,6 +325,12 @@ public partial class MainWindow : Window
         if (outputDialog.ShowDialog(this) != true)
             return;
 
+        if (_pkgMetadataExtractionCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgMetadataExtractionCancellation = cancellation;
+        CancelPkgMetadataButton.IsEnabled = true;
         System.Windows.Controls.Button? extractionButton = sender as System.Windows.Controls.Button;
         if (extractionButton is not null)
             extractionButton.IsEnabled = false;
@@ -334,7 +341,8 @@ public partial class MainWindow : Window
         {
             Ps4PkgMetadataExtractionResult result = await Task.Run(() =>
                 new Ps4PkgUnencryptedMetadataExtractor().Extract(
-                    pkgDialog.FileName, outputDialog.FolderName));
+                    pkgDialog.FileName, outputDialog.FolderName, cancellation.Token),
+                cancellation.Token);
 
             string extractedSummary = result.Report.ExtractedEntries.Count == 0
                 ? "No allowlisted plaintext entries were found."
@@ -369,6 +377,11 @@ public partial class MainWindow : Window
                     ? MessageBoxImage.Information
                     : MessageBoxImage.Warning);
         }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PKG metadata extraction cancelled";
+            FooterText.Text = "Extraction cancelled and staged output was cleaned. No partial metadata package was published.";
+        }
         catch (Exception ex)
         {
             StatusText.Text = "PKG metadata extraction failed";
@@ -381,6 +394,8 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _pkgMetadataExtractionCancellation = null;
+            CancelPkgMetadataButton.IsEnabled = false;
             if (extractionButton is not null)
                 extractionButton.IsEnabled = true;
         }
