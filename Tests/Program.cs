@@ -559,6 +559,24 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos 3D address mapping is bijective and bounded for every supported block size",
         xenos3DAddressPeriodsValid);
 
+    bool xenia3DReferenceMatches = true;
+    foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
+    {
+        int tileWidth = bytesPerBlock == 1 ? 64 : 32;
+        for (int z = 0; z < 8; z++)
+        for (int y = 0; y < 32; y++)
+        for (int x = 0; x < tileWidth; x++)
+        {
+            long actual = Xbox360Texture3DTiling.GetTiled3DOffset(
+                x, y, z, tileWidth, 32, bytesPerBlock);
+            long reference = ReferenceXeniaTiled3DOffset(
+                x, y, z, tileWidth, 32, bytesPerBlock);
+            xenia3DReferenceMatches &= actual == reference;
+        }
+    }
+    Check("Xenos 3D address mapping matches an independent Xenia Tiled3D reference across block sizes and slice boundaries",
+        xenia3DReferenceMatches);
+
     const int volumeWidth = 40, volumeHeight = 20, volumeDepth = 9;
     const int volumePitch = 64, volumePaddedHeight = 32, volumePaddedDepth = 12;
     byte[] syntheticVolume = new byte[volumePitch * volumePaddedHeight * volumePaddedDepth * 4];
@@ -5497,6 +5515,42 @@ void Check(string name, bool condition)
 {
     if (condition) { passed++; Console.WriteLine($"PASS  {name}"); }
     else { failed++; Console.WriteLine($"FAIL  {name}"); }
+}
+
+static long ReferenceXeniaTiled3DOffset(
+    int x, int y, int z, int pitchInBlocks, int paddedHeightInBlocks, int bytesPerBlock)
+{
+    int bytesPerBlockLog2 = bytesPerBlock switch
+    {
+        1 => 0,
+        2 => 1,
+        4 => 2,
+        8 => 3,
+        16 => 4,
+        _ => throw new ArgumentOutOfRangeException(nameof(bytesPerBlock))
+    };
+
+    ulong outerBlocks =
+        (((((ulong)(z >> 2) * (uint)(paddedHeightInBlocks >> 4)) +
+            (uint)(y >> 4)) * (uint)(pitchInBlocks >> 5)) +
+            (uint)(x >> 5)) << 7;
+    ulong innerBlocks =
+        (((ulong)(z & 0b11) << 5) |
+         ((ulong)((y >> 1) & 0b11) << 3) |
+         (uint)(x & 0b111));
+    ulong outerInnerBytes = (outerBlocks | innerBlocks) << bytesPerBlockLog2;
+    ulong bank = (uint)(((y >> 3) ^ (z >> 2)) & 1);
+    ulong pipe = (uint)(((x >> 3) & 0b11) ^ (bank << 1));
+    ulong yLsb = (uint)(y & 1);
+
+    return checked((long)(
+        (yLsb << 4) |
+        (pipe << 6) |
+        (bank << 11) |
+        (outerInnerBytes & 0b1111UL) |
+        (((outerInnerBytes >> 4) & 1UL) << 5) |
+        (((outerInnerBytes >> 5) & 0b111UL) << 8) |
+        ((outerInnerBytes >> 8) << 12)));
 }
 
 static long ReferenceXeniaTiled2DOffset(int x, int y, int pitchInBlocks, int bytesPerBlock)
