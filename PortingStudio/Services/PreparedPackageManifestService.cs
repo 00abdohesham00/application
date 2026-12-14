@@ -114,6 +114,15 @@ public sealed class PreparedPackageManifestService
             string.IsNullOrWhiteSpace(data.PackageStatus))
             throw new InvalidDataException("Package manifest is missing required descriptive metadata.");
 
+        if (data.CreatedUtc == default || data.CreatedUtc.Offset != TimeSpan.Zero)
+            throw new InvalidDataException("Package manifest creation timestamp is missing, invalid or not UTC.");
+        if (data.PackageName.Length > 1024 || data.SourceProject.Length > 4096 ||
+            data.ValidationProfile.Length > 1024 || data.PackageStatus.Length > 2048)
+            throw new InvalidDataException("Package manifest descriptive metadata exceeds the supported bounds.");
+        if (data.Limitations is null || data.Limitations.Count is < 1 or > 32 ||
+            data.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 1024))
+            throw new InvalidDataException("Package manifest limitations are missing or exceed the supported bounds.");
+
         var issues = new List<string>();
         int omittedIssues = 0;
         var expected = new Dictionary<string, PreparedPackageFile>(PathComparer);
