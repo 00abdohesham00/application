@@ -275,7 +275,6 @@ foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
 }
 Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference across block sizes and tile boundaries",
     xenia2DReferenceMatches);
-    }
 
     bool largeSurfacePeriodsValid = true;
     foreach (int bytesPerBlock in new[] { 1, 2, 4, 8, 16 })
