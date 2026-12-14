@@ -42,6 +42,7 @@ public sealed class GlbGeometryImporter
         if (File.Exists(output) || Directory.Exists(output))
             throw new IOException("GLB geometry export output already exists.");
         FileSystemPathSafety.RejectReparsePoints(source, "GLB geometry source");
+        FileSystemPathSafety.RejectReparsePoints(output, "GLB geometry output path");
 
         var info = new FileInfo(source);
         if (!info.Exists)
@@ -94,8 +95,10 @@ public sealed class GlbGeometryImporter
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         JsonElement primitive = primitives[primitiveIndex];
-                        int mode = primitive.TryGetProperty("mode", out JsonElement modeElement) &&
-                            modeElement.TryGetInt32(out int parsedMode) ? parsedMode : 4;
+                        int mode = 4;
+                        if (primitive.TryGetProperty("mode", out JsonElement modeElement) &&
+                            !modeElement.TryGetInt32(out mode))
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid mode.");
                         if (mode != 4)
                             throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} is not a triangle list (mode 4).");
                         if (!primitive.TryGetProperty("attributes", out JsonElement attributes) ||
