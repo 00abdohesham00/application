@@ -1869,6 +1869,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
                 halfConverted.Count == 1 && halfConverted[0].Success &&
                 File.Exists(halfConverted[0].Output) &&
                 halfConverted[0].Width == 1 && halfConverted[0].Height == 1);
+
+            int halfBytesPerPixel = format == 54 ? 2 : 4;
+            int halfRowBytes = halfBytesPerPixel * 2;
+            int halfPitch = halfRowBytes + 4;
+            byte[] paddedHalfDds = new byte[148 + halfPitch];
+            halfDds.AsSpan(0, 148).CopyTo(paddedHalfDds);
+            BinaryPrimitives.WriteUInt32LittleEndian(paddedHalfDds.AsSpan(12), 1);
+            BinaryPrimitives.WriteUInt32LittleEndian(paddedHalfDds.AsSpan(16), 2);
+            BinaryPrimitives.WriteUInt32LittleEndian(paddedHalfDds.AsSpan(20), (uint)halfPitch);
+            byte[] paddedHalfPayload = format == 54
+                ? new byte[] { 0x00, 0x40, 0x00, 0x7E, 0, 0, 0, 0 }
+                : new byte[] { 0x00, 0x40, 0x00, 0xBC, 0x00, 0x7E, 0x00, 0x38, 0, 0, 0, 0 };
+            paddedHalfPayload.CopyTo(paddedHalfDds, 148);
+            string paddedHalfPath = Path.Combine(project, $"linear-padded-{label}.dds");
+            File.WriteAllBytes(paddedHalfPath, paddedHalfDds);
+            DdsLinearDecodedTexture paddedHalfDecoded = new DdsLinearDecoder().DecodeTopMip(paddedHalfPath);
+            byte[] paddedHalfExpected = format == 54
+                ? new byte[] { 255, 255, 255, 255, 0, 0, 0, 255 }
+                : new byte[] { 255, 0, 0, 255, 0, 128, 0, 255 };
+            Check($"DXGI {label} honors padded pitch and clamps non-finite/out-of-range channels",
+                paddedHalfDecoded.Width == 2 && paddedHalfDecoded.Height == 1 &&
+                paddedHalfDecoded.RgbaPixels.SequenceEqual(paddedHalfExpected));
         }
     }
 
