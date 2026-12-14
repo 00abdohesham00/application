@@ -92,6 +92,10 @@ The prepared-package workflow now validates OBJ `mtllib`, `usemtl`, MTL texture-
 
 The **Generate Xbox 360 Shader Source** action pairs an MTL library with its matching PSMB v2 mesh export, generates Shader Model 3 HLSL source and per-material sampler/constant bindings, verifies material-to-submesh matches and bundles referenced source textures unchanged. The package includes source SHA-256 records and a pipeline manifest. It does not compile XDK shader bytecode, perform Xenos texture tiling/endian conversion, create XPR/XG resources, or produce a game executable. See [the shader-generation boundary and format notes](docs/XBOX360_SHADER_GENERATION.md).
 
+### Xenos-oriented tiled DDS mip packages
+
+The **Export Xenos DDS Mips** action accepts supported single-surface BC-compressed DDS textures and writes each mip as a separately allocated, Xenos 2D-tiled intermediate payload with explicit pitch, endian mode, dimensions and SHA-256 metadata. The package verifier checks layout metadata, file lengths, hashes and round-trip untile integrity. It does not infer packed mip tails, create XPR/XG resource headers, establish GPU fetch constants, or produce console-ready native resources. See [the Xenos tiled-mip package boundary](docs/XENOS_DDS_BASELEVEL_TILING.md).
+
 ## Build and test on Windows
 
 Requirements: Windows 10/11, .NET 10 SDK and Windows Desktop Runtime.
