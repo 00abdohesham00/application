@@ -367,3 +367,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - Added engine-neutral skeletal animation clip, joint-track and transform-keyframe records. Validation checks clip duration, track/joint references, duplicate tracks, strictly increasing keyframe times, finite translation/rotation/scale, normalized quaternions and nonzero scale components.
 - Regression suite now verifies valid and malformed skeleton/skin-weight and animation data. Windows .NET 10 WPF Release build passed with 0 warnings/errors; regression suite passed **543 checks, 0 failed** (CI run 49163582406).
 - Explicit boundary: this is an interchange/validation foundation only. Proprietary PS4 skeleton/animation decoding, bind-pose and coordinate convention conversion, animation interpolation/compression, retargeting and Xbox 360 vertex/palette/animation packing remain unimplemented.
+
+
+## Shader package publication hardening — 14 December 2026
+
+- **C/F:** Shader package output now validates generated HLSL filenames against the supported vertex/pixel naming scheme, rejects traversal and case-insensitive filename collisions, and bounds shader count, per-file source size, aggregate HLSL bytes and serialized bindings-manifest size.
+- **C:** Material bindings must reference shader files actually present in the package. Sampler paths are required to be relative and traversal-free; sampler and constant registers must be unique and bounded; constant vectors must contain four finite values; alpha-blended materials cannot claim depth writes.
+- **F/G:** Parent/staging paths are checked for reparse points, shader and manifest files use create-new semantics, data is flushed before publication, and output is published only from a staging directory without overwriting an existing package.
+- **G:** Added regressions for traversal-like filenames, unsafe texture references, case-insensitive shader filename collisions and missing shader-source references.
+- Windows .NET 10 CI [#102](https://github.com/00abdohesham00/application/actions/runs/49183214244) passed: WPF Release build **0 warnings / 0 errors**, existing regression suite **560 passed / 0 failed**, shader generation harness **30 passed / 0 failed**. External HLSL compilation was skipped because PORTINGSTUDIO_VKD3D_COMPILER was not configured.
