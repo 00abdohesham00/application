@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `827a922d70130bf2fcae0e2443b3f76786cf9bed`
+- **Latest CI-verified code and workflow revision:** `0938186808bb23241cfd991ccc8929f152775b67`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1316](https://github.com/00abdohesham00/application/actions/runs/49036206667) built both Release projects successfully and reported **413 passed, 0 failed, 0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1401](https://github.com/00abdohesham00/application/actions/runs/49183068750) built both Release projects successfully and reported **427 passed, 0 failed, 0 warnings and 0 errors**.
 - The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
@@ -15,14 +15,14 @@
 | Section | Area | Progress |
 |---|---|---:|
 | A | Models and geometry | **97%** |
-| B | Textures | **94%** |
-| C | Materials and shaders | **92%** |
-| D | PS4 analysis | **96%** |
-| E | Xbox 360 adaptation | **82%** |
-| F | Build and output | **65%** |
+| B | Textures | **95%** |
+| C | Materials and shaders | **94%** |
+| D | PS4 analysis | **97%** |
+| E | Xbox 360 adaptation | **89%** |
+| F | Build and output | **77%** |
 | G | Testing and automation | **99%** |
-| H | UI and integration | **96%** |
-|  | **Overall application development** | **94%** |
+| H | UI and integration | **98%** |
+|  | **Overall application development** | **95%** |
 
 These are engineering estimates, not test-pass percentages, completed feature coverage, or a claim of end-to-end console compatibility.
 
@@ -260,7 +260,7 @@ The following implementation work has been added after the last recorded Windows
 - **C — materials:** MTL conversion now preserves `Tf` transmission-filter vectors and `sharpness`, supports `d -halo`, and validates common texture-map option arguments before retaining the options in the material manifest.
 - **D — PS4 inspection:** PKG entry payloads are checked against the declared body, and plaintext PARAM.SFO metadata can be inspected directly from a PKG entry. PSARC inspection uses the documented 16-bit block-size table and verifies complete, non-overlapping block references. PFS superblock reporting includes mode/backup metadata. SELF/SPRX inspection validates metadata and segment ranges plus embedded ELF headers; ELF inspection checks program-header file ranges, alignment and architecture.
 
-**Verification status:** the full final Windows .NET 10 build and regression run has deliberately not been started for this implementation batch. It remains pending until the A-D implementation pass is closer to the requested 90% threshold. Do not interpret the 188 source call sites as executed tests or as a pass count.
+**Historical verification note (superseded):** the earlier implementation batch deferred its final Windows .NET 10 run. Subsequent CI runs have since built the application and executed the regression suites; see the latest run at the top of this file.
 
 - **D follow-up:** PKG analysis now inventories plaintext versus encrypted table entries and key slots, validates the duplicated entry-count field, and inspects plaintext PARAM.SFO directly from its bounded package entry. Selected embedded metadata (including TITLE and CONTENT_ID) is surfaced without extracting the package.
 - **B follow-up:** BC5 support includes both unsigned ATI2/BC5U and signed BC5S channels; DXT2/DXT4 premultiplied alpha is unpremultiplied for raster export.
@@ -644,3 +644,11 @@ The following implementation work has been added after the last recorded Windows
 - E/B/D/G: Typed 2D/3D texture and geometry planner estimates are validated entry-by-entry before memory aggregation; reserved DX10 DDS resource miscFlag bits are rejected consistently by conversion and compatibility inspection.
 - Windows .NET 10 CI run #1334 verified head b2fbd0a16e313f24307654927615b66fe2fc6c1a: both Release builds succeeded with 0 warnings / 0 errors; 426 passed / 0 failed.
 - The workflow still creates prepared asset folders and standard DDS outputs only. It does not claim native XPR/XG packaging, Xenos runtime allocation, shader compilation or XEX generation.
+
+
+## Latest cross-section validation update — 14 December 2026
+
+- **A/B/E/G:** Xenos DDS export now calculates legal mip-chain length using exact integer dimension reduction, with a regression test rejecting repeated levels beyond the dimension-derived chain. Windows .NET 10 CI [#1401](https://github.com/00abdohesham00/application/actions/runs/49183068750) passed both Release builds with **0 warnings / 0 errors** and the existing suite with **427 passed / 0 failed**.
+- **C/F/G:** the separate shader-generation branch now validates shader filenames, output size bounds, material shader references, sampler paths/registers, constant vectors and alpha/depth state before publishing a package. Its Windows CI [#102](https://github.com/00abdohesham00/application/actions/runs/49183214244) passed **560 existing regression checks** and **30 shader-package checks**.
+- **E/F/G/H:** the separate Xenos desktop-export branch now reopens and verifies every published mip package before reporting success. Its Windows CI [#1402](https://github.com/00abdohesham00/application/actions/runs/49183109181) passed **426 existing regression checks** and **69 Xenos package/verifier checks**.
+- These branches remain separate draft pull requests. Their capabilities must be integrated and reviewed before they represent one releasable application. No XPR/XG, XEX, SDK-compiled shader bytecode, protected PS4 decryption or console hardware certification is claimed.
