@@ -6172,6 +6172,33 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("GLB geometry importer rejects byteStride on triangle index bufferViews",
         stridedIndexRejected && !File.Exists(stridedIndexObjPath));
 
+
+    byte[] embeddedPngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+    string materialTextureGlb = Path.Combine(temp, "material-texture.glb");
+    File.WriteAllBytes(materialTextureGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"textures":[{"source":0}],"materials":[{"name":"TestPbr","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.6,0.7,1],"metallicFactor":0.25,"roughnessFactor":0.75,"baseColorTexture":{"index":0}},"alphaMode":"MASK","alphaCutoff":0.4,"doubleSided":true}]}""",
+        embeddedPngSignature));
+    string materialTextureOutput = Path.Combine(temp, "material-texture-output");
+    GlbMaterialTextureExtractionResult materialTextureResult =
+        new GlbMaterialTextureExtractor().Extract(materialTextureGlb, materialTextureOutput);
+    using var materialTextureManifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(materialTextureResult.ManifestPath));
+    Check("GLB material extractor exports embedded PNG and PBR material bindings",
+        materialTextureResult.MaterialsWritten == 1 && materialTextureResult.Images.Count == 1 &&
+        File.ReadAllBytes(Path.Combine(materialTextureOutput, "image_0000.png")).SequenceEqual(embeddedPngSignature) &&
+        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("metallicFactor").GetDouble() == 0.25 &&
+        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("file").GetString() == "image_0000.png");
+
+    string invalidEmbeddedImageGlb = Path.Combine(temp, "invalid-embedded-image.glb");
+    File.WriteAllBytes(invalidEmbeddedImageGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}]}""",
+        new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
+    string invalidEmbeddedImageOutput = Path.Combine(temp, "invalid-embedded-image-output");
+    bool invalidEmbeddedImageRejected = false;
+    try { new GlbMaterialTextureExtractor().Extract(invalidEmbeddedImageGlb, invalidEmbeddedImageOutput); }
+    catch (InvalidDataException) { invalidEmbeddedImageRejected = true; }
+    Check("GLB material extractor rejects image bytes that do not match the declared MIME type without publishing output",
+        invalidEmbeddedImageRejected && !Directory.Exists(invalidEmbeddedImageOutput));
+
     string trianglePsmbPath = Path.Combine(temp, "triangle-geometry.psmb");
     GlbToPsmbConversionResult glbPsmbConversion = new GlbToPsmbConversionService()
         .Convert(triangleGlbPath, trianglePsmbPath);
