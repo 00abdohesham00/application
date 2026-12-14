@@ -5990,8 +5990,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     new GlbGeometryImporter().ExportObj(sparseOverlayGlbPath, sparseOverlayObjPath);
     string[] sparseOverlayLines = File.ReadAllLines(sparseOverlayObjPath);
     Check("GLB geometry importer applies sparse FLOAT3 overrides over a zero/base accessor",
-        sparseOverlayLines.Contains("v 0 0 0") &&
-        sparseOverlayLines.Contains("v 0 0 0") &&
+        sparseOverlayLines.Count(line => line == "v 0 0 0") == 2 &&
         sparseOverlayLines.Contains("v 0 0 1"));
 
     byte[] sparseIndexData = new byte[43];
