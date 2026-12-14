@@ -4,10 +4,10 @@
 
 - **Repository:** `00abdohesham00/application`
 - **Development branch:** `codex/a-d-mesh-winding-validation`
-- **Latest CI-verified code and workflow revision:** `0938186808bb23241cfd991ccc8929f152775b67`
+- **Latest CI-verified code and workflow revision:** `98da57483a8ffe5a1995bb1a5c67729e80d53782`
 - **Pull request:** [Draft PR #1](https://github.com/00abdohesham00/application/pull/1)
 - PR #1 remains open and in draft. No merge was performed; `main` remains untouched.
-- **Latest completed Windows .NET 10 CI:** [run #1401](https://github.com/00abdohesham00/application/actions/runs/49183068750) built both Release projects successfully and reported **427 passed, 0 failed, 0 warnings and 0 errors**.
+- **Latest completed Windows .NET 10 CI:** [run #1437](https://github.com/00abdohesham00/application/actions/runs/49186160333) built both Release projects successfully and reported **429 passed, 0 failed, 0 warnings and 0 errors**.
 - The run also confirmed that no generated `bin/` or `obj/` build artifacts are tracked. CI tests pull-request branch commits through the pull-request event; main-branch pushes and manual dispatch remain supported.
 
 ## Estimated implementation progress
@@ -652,3 +652,12 @@ The following implementation work has been added after the last recorded Windows
 - **C/F/G:** the separate shader-generation branch now validates shader filenames, output size bounds, material shader references, sampler paths/registers, constant vectors and alpha/depth state before publishing a package. Its Windows CI [#102](https://github.com/00abdohesham00/application/actions/runs/49183214244) passed **560 existing regression checks** and **30 shader-package checks**.
 - **E/F/G/H:** the separate Xenos desktop-export branch now reopens and verifies every published mip package before reporting success. Its Windows CI [#1402](https://github.com/00abdohesham00/application/actions/runs/49183109181) passed **426 existing regression checks** and **69 Xenos package/verifier checks**.
 - These branches remain separate draft pull requests. Their capabilities must be integrated and reviewed before they represent one releasable application. No XPR/XG, XEX, SDK-compiled shader bytecode, protected PS4 decryption or console hardware certification is claimed.
+
+## Latest verified A/F increment — 14 December 2026
+
+- **A:** Mesh quality analysis now parses and retains OBJ vertex positions in double precision end-to-end. This prevents distinct coordinates at large world offsets from collapsing through an intermediate float representation.
+- **A:** Degenerate-triangle classification now compares squared area against the square of the largest local edge length, so valid tiny-scale geometry is not rejected merely because its world-unit dimensions are small.
+- **F/G:** Prepared-package manifest creation and verification now use filesystem-aware path identity. Case-distinct directories/files remain distinct on case-sensitive filesystems; path overlap checks and self-manifest comparisons use the same host path rules. Manifest ordering uses an ordinal tie-breaker for deterministic output.
+- **G:** Added regression cases for large translated coordinates, sub-micrometre duplicate detection at large offsets, tiny-scale valid triangles, and case-distinct package paths on case-sensitive systems.
+- Windows .NET 10 CI [#1437](https://github.com/00abdohesham00/application/actions/runs/49186160333) passed both Release builds with **0 warnings / 0 errors** and the regression runner with **429 passed / 0 failed**.
+- Scope: these improvements strengthen asset analysis and package inventory correctness; they do not add native XPR/XG output or console runtime validation.
