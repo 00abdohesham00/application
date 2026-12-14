@@ -393,3 +393,8 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - This branch uses the latest transform-aware shader generator and regression checks for inverse-transpose normals and mirrored tangent handedness.
 - The shader-generation workflow now runs pull requests targeting this shader branch, allowing the stacked desktop workflow to receive its own Windows CI verification.
 - External vkd3d bytecode compilation remains optional and was not configured.
+
+## Verification — cancellable shader workflow
+
+- Windows .NET 10 CI [#117](https://github.com/00abdohesham00/application/actions/runs/49187326248) passed on the rebased branch: WPF Release build **0 warnings / 0 errors**, existing regression suite **560 passed / 0 failed**, and shader-generation harness **32 passed / 0 failed**.
+- External vkd3d HLSL compilation was skipped because PORTINGSTUDIO_VKD3D_COMPILER was not configured.
