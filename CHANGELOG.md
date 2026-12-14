@@ -1,6 +1,6 @@
 ## Unreleased
 
-- GLB geometry import now resolves the active scene, traverses node hierarchies, composes matrix/TRS transforms, transforms positions and inverse-transpose normals, expands repeated mesh instances, and reverses triangle winding under mirrored transforms. Added synthetic coverage for translation, nested transforms, shared-mesh instancing, matrix translation, mirrored winding and malformed cyclic graphs. Proprietary material, skin, morph and animation decoding remains out of scope.
+- GLB geometry import now resolves the active scene, traverses node hierarchies, composes matrix/TRS transforms, transforms positions and inverse-transpose normals, expands repeated mesh instances, and reverses triangle winding under mirrored transforms. Added synthetic coverage for translation, quaternion rotation, nested transforms, shared-mesh instancing, matrix translation, mirrored winding, conflicting transform declarations, missing node tables, multiple parents, singular normal transforms and malformed cyclic graphs. Proprietary material, skin, morph and animation decoding remains out of scope.
 
 - Reduced GLB geometry-import peak memory by retaining JSON/BIN chunk views over the bounded source buffer instead of allocating separate full-size copies. Added a source-length consistency check between inspection and import read. The importer now rejects strided index bufferViews, with a regression ensuring malformed index layouts never publish an OBJ.
 
