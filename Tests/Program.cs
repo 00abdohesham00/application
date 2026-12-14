@@ -5196,6 +5196,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     var coordinateConverter = new CoordinateSystemConversionService(
         sourceLeftHandedCentimeters, targetRightHandedMeters);
 
+    var sourceRightHandedZUp = new CoordinateSystemDefinition(
+        "Synthetic right-handed Z-up meters",
+        CoordinateAxisDirection.PositiveX,
+        CoordinateAxisDirection.PositiveZ,
+        CoordinateAxisDirection.NegativeY,
+        1.0,
+        CoordinateHandedness.RightHanded);
+    var zUpConverter = new CoordinateSystemConversionService(
+        sourceRightHandedZUp, targetRightHandedMeters);
+    Check("Coordinate conversion supports explicit Z-up to Y-up axis permutation",
+        Vector3.Distance(zUpConverter.ConvertPosition(new Vector3(1, 2, 3)),
+            new Vector3(1, -3, 2)) < 0.0001f);
+
     Vector3 convertedCoordinatePosition =
         coordinateConverter.ConvertPosition(new Vector3(100, 200, 300));
     Check("Coordinate conversion applies explicit unit scaling and handedness reflection",
