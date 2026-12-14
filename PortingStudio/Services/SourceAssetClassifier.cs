@@ -14,6 +14,7 @@ public enum SourceAssetKind
     OggAudio,
     ZipArchive,
     GltfBinary,
+    PsmbIntermediateMesh,
     ObjMeshCandidate,
     MtlMaterialCandidate,
     TtGamesDatCandidate,
@@ -79,7 +80,13 @@ public sealed class SourceAssetClassifier
             fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
             MaximumSignatureBytes, FileOptions.SequentialScan))
         {
-            bytesRead = stream.Read(prefix, 0, prefix.Length);
+            bytesRead = 0;
+            while (bytesRead < prefix.Length)
+            {
+                int read = stream.Read(prefix, bytesRead, prefix.Length - bytesRead);
+                if (read == 0) break;
+                bytesRead += read;
+            }
         }
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -219,8 +226,12 @@ public sealed class SourceAssetClassifier
 
         if (data.Length >= 12 && data[..4].SequenceEqual("glTF"u8) &&
             BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) == 2 &&
-            BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(8, 4)) <= fileLength)
+            BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(8, 4)) == fileLength)
             return new(SourceAssetKind.GltfBinary, "glb-2", new[] { ".glb" });
+
+        if (data.Length >= 12 && data[..4].SequenceEqual("PSMB"u8) &&
+            BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(4, 2)) is 1 or 2)
+            return new(SourceAssetKind.PsmbIntermediateMesh, "porting-studio-psmb", new[] { ".psmb" });
 
         return null;
     }
@@ -255,6 +266,7 @@ public sealed class SourceAssetClassifier
             ".ogg" => (SourceAssetKind.OggAudio, "ogg-candidate", "Ogg audio"),
             ".zip" => (SourceAssetKind.ZipArchive, "zip-candidate", "ZIP archive"),
             ".glb" => (SourceAssetKind.GltfBinary, "glb-candidate", "binary glTF model"),
+            ".psmb" => (SourceAssetKind.PsmbIntermediateMesh, "psmb-candidate", "Porting Studio intermediate mesh buffer"),
             _ => null
         };
 
