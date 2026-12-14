@@ -7,7 +7,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using System.Threading;\nusing System.Threading.Tasks;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -32,7 +33,8 @@ public partial class MainWindow : Window
     private string? _selectedPath;
     private ScanReport? _lastReport;
     private ICollectionView? _filesView;
-    private ObjMeshData? _currentObjMesh;\n    private CancellationTokenSource? _preparedPackageCancellation;
+    private ObjMeshData? _currentObjMesh;
+    private CancellationTokenSource? _preparedPackageCancellation;
 
     private readonly List<GeometryModel3D> _currentGeometryModels = new();
     private readonly Dictionary<GeometryModel3D, Material> _originalMaterials = new();
@@ -2016,7 +2018,7 @@ public partial class MainWindow : Window
 
             StatusText.Text = "Converting prepared OBJ models to validated intermediate mesh buffers...";
             PreparedPackageMeshConversionResult meshConversion =
-                await new PreparedPackageMeshConversionService().ConvertAsync(folderPicker.FolderName);
+                await new PreparedPackageMeshConversionService().ConvertAsync(folderPicker.FolderName, cancellationToken);
 
             StatusText.Text = "Independently verifying mesh report hashes and PSMB geometry...";
             PreparedPackageMeshConversionVerificationResult meshVerification = await Task.Run(() =>
