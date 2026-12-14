@@ -399,19 +399,31 @@ public sealed class Xbox360MaterialShaderGenerator
                 material.MaterialName.Length > 1024 ||
                 material.Samplers is null || material.Samplers.Count > 16 ||
                 material.PixelConstants is null || material.PixelConstants.Count > 64 ||
-                material.ReviewItems is null || material.ReviewItems.Count > 1024)
+                material.ReviewItems is null || material.ReviewItems.Count > 1024 ||
+                !names.Contains(material.PixelShader) || !names.Contains(material.VertexShader) ||
+                !Enum.IsDefined(typeof(Xbox360AlphaMode), material.AlphaMode) ||
+                (material.AlphaMode == Xbox360AlphaMode.AlphaBlend && material.DepthWrite))
                 throw new InvalidDataException("Shader package contains an invalid or oversized material binding.");
+
+            var samplerRegisters = new HashSet<int>();
             foreach (Xbox360SamplerBinding sampler in material.Samplers)
             {
-                if (sampler is null || string.IsNullOrWhiteSpace(sampler.Property) ||
+                if (sampler is null || sampler.Register is < 0 or > 15 ||
+                    !samplerRegisters.Add(sampler.Register) ||
+                    string.IsNullOrWhiteSpace(sampler.Property) ||
                     string.IsNullOrWhiteSpace(sampler.RelativePath) || sampler.RelativePath.Length > 4096 ||
-                    sampler.RelativePath.Contains('\\\\') || Path.IsPathRooted(sampler.RelativePath) ||
+                    sampler.RelativePath.Contains('\\\\') || sampler.RelativePath.Contains(':') ||
+                    Path.IsPathRooted(sampler.RelativePath) ||
                     sampler.RelativePath.Split('/').Any(part => part is "." or ".."))
-                    throw new InvalidDataException($"Material '{material.MaterialName}' contains an unsafe texture binding path.");
+                    throw new InvalidDataException($"Material '{material.MaterialName}' contains an invalid sampler or unsafe texture binding path.");
             }
+
+            var constantRegisters = new HashSet<int>();
             foreach (Xbox360ShaderConstant constant in material.PixelConstants)
             {
-                if (constant is null || string.IsNullOrWhiteSpace(constant.Name) ||
+                if (constant is null || constant.Register is < 0 or > 31 ||
+                    !constantRegisters.Add(constant.Register) ||
+                    string.IsNullOrWhiteSpace(constant.Name) ||
                     constant.Value is null || constant.Value.Length != 4 ||
                     constant.Value.Any(value => !float.IsFinite(value)))
                     throw new InvalidDataException($"Material '{material.MaterialName}' contains an invalid shader constant.");
