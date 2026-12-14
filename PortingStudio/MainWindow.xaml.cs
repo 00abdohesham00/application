@@ -2044,13 +2044,13 @@ public partial class MainWindow : Window
             StatusText.Text = "Converting package materials and analyzing shader feature requirements...";
             string materialOutputRoot = Path.Combine(
                 folderPicker.FolderName, "Xbox360-Preparation", "Materials");
-            string[] materialLibraries = Directory.EnumerateFiles(
+            string[] materialLibraries = await Task.Run(() => Directory.EnumerateFiles(
                     folderPicker.FolderName, "*.mtl", SearchOption.AllDirectories)
                 .Where(path => !Path.GetRelativePath(folderPicker.FolderName, path)
                     .StartsWith("Xbox360-Preparation" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
                 .Take(257)
-                .ToArray();
+                .ToArray(), cancellationToken);
             if (materialLibraries.Length > 256)
                 throw new InvalidDataException("Prepared package contains more than 256 MTL libraries; material analysis was stopped.");
             var convertedMaterials = new List<ConvertedMaterialDescription>();
@@ -2062,8 +2062,10 @@ public partial class MainWindow : Window
                 string relativeMtl = Path.GetRelativePath(folderPicker.FolderName, materialLibrary);
                 string materialManifestPath = Path.Combine(
                     materialOutputRoot, Path.ChangeExtension(relativeMtl, ".material.json"));
-                MaterialConversionResult materialResult = materialConverter.Convert(
-                    materialLibrary, materialManifestPath, folderPicker.FolderName, cancellationToken);
+                MaterialConversionResult materialResult = await Task.Run(() =>
+                    materialConverter.Convert(
+                        materialLibrary, materialManifestPath, folderPicker.FolderName, cancellationToken),
+                    cancellationToken);
                 if (materialResult.MaterialDescriptions is not null)
                     convertedMaterials.AddRange(materialResult.MaterialDescriptions);
                 foreach (string warning in materialResult.Warnings)
@@ -2074,17 +2076,19 @@ public partial class MainWindow : Window
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();
-            MaterialShaderAnalysisReport shaderAnalysis =
-                new MaterialShaderFeatureAnalyzer().Analyze(convertedMaterials, cancellationToken);
+            MaterialShaderAnalysisReport shaderAnalysis = await Task.Run(() =>
+                new MaterialShaderFeatureAnalyzer().Analyze(convertedMaterials, cancellationToken),
+                cancellationToken);
             Directory.CreateDirectory(materialOutputRoot);
             string shaderAnalysisPath = Path.Combine(materialOutputRoot, "shader-feature-analysis.json");
             cancellationToken.ThrowIfCancellationRequested();
             File.WriteAllText(shaderAnalysisPath, System.Text.Json.JsonSerializer.Serialize(
                 shaderAnalysis, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
             string shaderPlanPath = Path.Combine(materialOutputRoot, "shader-translation-plan.json");
-            MaterialShaderTranslationPlanResult shaderPlan =
+            MaterialShaderTranslationPlanResult shaderPlan = await Task.Run(() =>
                 new MaterialShaderTranslationPlanner().CreateAndWrite(
-                    convertedMaterials, shaderPlanPath, cancellationToken);
+                    convertedMaterials, shaderPlanPath, cancellationToken),
+                cancellationToken);
 
             StatusText.Text = "Estimating prepared-package texture and mesh memory budgets...";
             PreparedPackageAssetBudgetResult assetBudget = await Task.Run(() =>
