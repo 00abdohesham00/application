@@ -119,6 +119,48 @@ try
     try { new Xbox360VertexStreamPackageWriter().Write(psmbV2, outputV2); }
     catch (IOException) { overwriteRejected = true; }
     Check("Vertex-stream writer refuses to overwrite an existing package", overwriteRejected);
+
+    string largePsmb = Path.Combine(root, "large-mesh.psmb");
+    string cancelledStreamOutput = Path.Combine(root, "cancelled-stream-output");
+    CreatePsmbFixture(largePsmb, version: 2, vertexCount: 65_000);
+    using (var cancellation = new CancellationTokenSource())
+    {
+        Task<Xbox360VertexStreamPackageResult> writeTask = Task.Run(() =>
+            new Xbox360VertexStreamPackageWriter().Write(
+                largePsmb, cancelledStreamOutput, cancellation.Token));
+
+        string[] stagingDirectories = [];
+        string stagedVertices = string.Empty;
+        bool stagedPayloadStarted = false;
+        DateTime deadline = DateTime.UtcNow.AddSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            stagingDirectories = Directory.GetDirectories(root, ".PortingStudio-VertexStreams-*");
+            if (stagingDirectories.Length > 0)
+            {
+                stagedVertices = Path.Combine(stagingDirectories[0], "submeshes", "0000.vertices.bin");
+                if (File.Exists(stagedVertices) && new FileInfo(stagedVertices).Length > 0)
+                {
+                    stagedPayloadStarted = true;
+                    break;
+                }
+            }
+            if (writeTask.IsCompleted)
+                break;
+            await Task.Delay(2);
+        }
+
+                cancellation.Cancel();
+
+        bool cancellationObserved = false;
+        try { await writeTask; }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        bool stagingCleaned = !Directory.GetDirectories(root, ".PortingStudio-VertexStreams-*").Any();
+        Check("Vertex-stream writer cancels during staged vertex serialization",
+            stagedPayloadStarted && cancellationObserved);
+        Check("Cancelled vertex-stream conversion publishes no partial package and removes staging",
+            !Directory.Exists(cancelledStreamOutput) && stagingCleaned);
+    }
 }
 catch (Exception ex)
 {
@@ -148,8 +190,11 @@ void Check(string name, bool condition)
     }
 }
 
-static void CreatePsmbFixture(string path, ushort version)
+static void CreatePsmbFixture(string path, ushort version, int vertexCount = 3)
 {
+    if (vertexCount is < 3 or > ushort.MaxValue)
+        throw new ArgumentOutOfRangeException(nameof(vertexCount));
+
     using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
     using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: false);
     writer.Write(Encoding.ASCII.GetBytes("PSMB"));
@@ -157,29 +202,26 @@ static void CreatePsmbFixture(string path, ushort version)
     writer.Write((ushort)0);
     writer.Write(1);
     writer.Write("fixture-material");
-    writer.Write(3);
+    writer.Write(vertexCount);
     writer.Write(3);
     writer.Write((byte)2);
     writer.Write((byte)0);
     writer.Write((ushort)0);
 
-    (float X, float Y, float Z, float U, float V)[] vertices =
-    [
-        (0, 0, 0, 0, 0),
-        (1, 0, 0, 1, 0),
-        (0, 1, 0, 0, 1)
-    ];
-
-    foreach (var vertex in vertices)
+    for (int i = 0; i < vertexCount; i++)
     {
-        writer.Write(vertex.X);
-        writer.Write(vertex.Y);
-        writer.Write(vertex.Z);
+        float x = i switch { 0 => 0f, 1 => 1f, 2 => 0f, _ => i };
+        float y = i == 2 ? 1f : 0f;
+        float u = i % 2;
+        float v = (i / 2) % 2;
+        writer.Write(x);
+        writer.Write(y);
+        writer.Write(0f);
         writer.Write(0f);
         writer.Write(0f);
         writer.Write(1f);
-        writer.Write(vertex.U);
-        writer.Write(vertex.V);
+        writer.Write(u);
+        writer.Write(v);
         if (version >= 2)
         {
             writer.Write(1f);
