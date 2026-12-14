@@ -98,17 +98,21 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
         cancellationToken.ThrowIfCancellationRequested();
 
         Directory.CreateDirectory(output);
+        FileSystemPathSafety.RejectReparsePoints(outputParent, "PKG metadata output parent");
         FileSystemPathSafety.RejectReparsePoints(output, "PKG metadata output directory");
         if (Directory.EnumerateFileSystemEntries(output).Any())
             throw new IOException("Choose a new or empty output folder. Existing files will never be overwritten.");
 
+        // Stage beside the destination so publication never crosses volumes.
         string stagingRoot = Path.Combine(
-            Path.GetTempPath(), "PortingStudio-PkgMetadata-" + Guid.NewGuid().ToString("N"));
+            outputParent, ".PortingStudio-PkgMetadata-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stagingRoot);
+        FileSystemPathSafety.RejectReparsePoints(stagingRoot, "PKG metadata staging directory");
         var extracted = new List<Ps4PkgExtractedMetadataEntry>();
         var skipped = new List<Ps4PkgSkippedMetadataEntry>();
         var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var committed = new List<string>();
+        var createdOutputDirectories = new List<string>();
         long totalBytes = 0;
 
         try
@@ -213,7 +217,11 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
                 string? destinationDirectory = Path.GetDirectoryName(destination);
                 if (string.IsNullOrEmpty(destinationDirectory))
                     throw new InvalidDataException("A staged metadata file has no valid destination directory.");
-                Directory.CreateDirectory(destinationDirectory);
+                if (!Directory.Exists(destinationDirectory))
+                {
+                    Directory.CreateDirectory(destinationDirectory);
+                    createdOutputDirectories.Add(destinationDirectory);
+                }
                 FileSystemPathSafety.RejectReparsePoints(destinationDirectory, "PKG metadata destination directory");
                 if (File.Exists(destination) || Directory.Exists(destination))
                     throw new IOException($"Refusing to overwrite PKG metadata output: {relative}");
@@ -229,6 +237,15 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
             foreach (string file in committed.AsEnumerable().Reverse())
             {
                 try { if (File.Exists(file)) File.Delete(file); }
+                catch { /* preserve the original extraction failure */ }
+            }
+            foreach (string directory in createdOutputDirectories.AsEnumerable().Reverse())
+            {
+                try
+                {
+                    if (Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
+                        Directory.Delete(directory, false);
+                }
                 catch { /* preserve the original extraction failure */ }
             }
             throw;
