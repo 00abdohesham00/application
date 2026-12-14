@@ -2308,9 +2308,10 @@ public partial class MainWindow : Window
 
         string extension = selectedFile.Extension ?? string.Empty;
         if (!extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase) &&
-            !extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
+            !extension.Equals(".dds", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show("Select a .ppm or .dds texture file.");
+            MessageBox.Show("Select a .ppm, .dds, or .png texture file.");
             return;
         }
 
@@ -2326,7 +2327,9 @@ public partial class MainWindow : Window
         {
             StatusText.Text = extension.Equals(".dds", StringComparison.OrdinalIgnoreCase)
                 ? "Inspecting DDS texture..."
-                : "Inspecting PPM texture...";
+                : extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
+                    ? "Validating PNG chunks and CRCs..."
+                    : "Inspecting PPM texture...";
             TextureDetailsText.Text = "Reading texture data...";
 
             if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
@@ -2416,6 +2419,34 @@ public partial class MainWindow : Window
                     previewStatus + Environment.NewLine + dds.CompatibilityAssessment;
                 InspectionText.Text = previewStatus;
                 StatusText.Text = "DDS inspection complete";
+                return;
+            }
+
+            if (extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                PngStructuralInspectionReport png =
+                    await Task.Run(() => new PngStructuralInspector().Inspect(fullPath));
+
+                TexturePreviewImage.Source = null;
+                TexturePreviewPanel.Visibility = Visibility.Visible;
+                ModelPreviewPanel.Visibility = Visibility.Collapsed;
+                MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+
+                TextureDetailsText.Text =
+                    $"PNG TEXTURE: {Path.GetFileName(fullPath)}{Environment.NewLine}" +
+                    $"Dimensions: {png.Width} × {png.Height}{Environment.NewLine}" +
+                    $"Bit depth: {png.BitDepth}{Environment.NewLine}" +
+                    $"Color type: {png.ColorType}{Environment.NewLine}" +
+                    $"Interlace method: {png.InterlaceMethod}{Environment.NewLine}" +
+                    $"Chunks: {string.Join(", ", png.ChunkTypes)}{Environment.NewLine}" +
+                    $"IDAT payload: {FormatBytes(png.IdatPayloadBytes)}{Environment.NewLine}" +
+                    $"Warnings: {png.Warnings.Count}{Environment.NewLine}" +
+                    string.Join(Environment.NewLine, png.Warnings) + Environment.NewLine + Environment.NewLine +
+                    "Chunk CRCs and container structure passed. Compressed image data was not inflated and pixels were not decoded.";
+
+                InspectionText.Text =
+                    $"PNG structural inspection complete: {png.Width} × {png.Height}, {png.ChunkCount} chunks, {png.Warnings.Count} warning(s).";
+                StatusText.Text = "PNG structural inspection complete";
                 return;
             }
 

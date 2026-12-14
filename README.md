@@ -1,5 +1,9 @@
 # PS4-to-Xbox 360 Porting Studio — Advanced
 
+- `PortingStudio/Services/PngStructuralInspector.cs` — bounded, read-only PNG chunk and CRC validation for signature, IHDR, PLTE, consecutive IDAT, IEND, dimensions and color-type/bit-depth rules. It does not inflate IDAT or decode pixels.
+
+- `PortingStudio/Services/GlbStructuralInspector.cs` — bounded, read-only GLB 2.0 container validation: exact file length, chunk ordering/alignment/bounds, strict UTF-8/JSON parsing, embedded-buffer/BIN consistency, and mesh/node/material counts. It does not decode geometry, images or animation and does not establish Xbox 360 compatibility.
+
 Incremental .NET 10 WPF application for inspecting, validating and preparing authorized game assets. This package continues the supplied Advanced project; it is not a rewrite.
 
 ## Structure
@@ -132,3 +136,8 @@ The format-aware storage estimator reports per-mip linear payload sizes for RGB8
 ### Main-window texture storage estimator
 
 Select a scanned single-surface 2D DDS or PPM file and choose **Estimate Texture Storage**. The view lists every mip's linear payload and the total. DDS BC1–BC5 formats use 4×4 block rounding; PPM uses RGB8 (three bytes per pixel). Arrays, cube maps, 3D textures and unsupported DDS formats are rejected rather than silently undercounted. The result explicitly excludes Xbox 360 Xenos tiling, pitch/alignment, endian conversion, packed mip tails and native headers; it is not a console allocation size.
+
+
+### Source asset signature inventory
+
+`SourceAssetClassifier` performs a bounded, read-only prefix inspection of individual extracted files and can build a batch inventory from an existing file list. Recognized signatures include PS4 PKG and PARAM.SFO prefixes, DDS, PNG, JPEG, RIFF/WAVE, Ogg, ZIP, binary glTF 2.0 and PSMB intermediate mesh containers. A verified signature is reported separately from an extension-only candidate; signature/extension disagreements are surfaced instead of silently trusting the filename. DAT/HDR and title-specific TT Games extensions remain unverified candidates until a format-specific inspector validates them. The batch API caps input at 100,000 files and 4 TiB aggregate declared size, checks cancellation between files, and reads only a 32-byte prefix per file. The existing TT Games game-analysis workflow now includes this inventory in its summary, including verified signatures, extension mismatches, extension-only candidates, malformed signatures and unknown formats. This is inventory triage, not extraction, decryption, archive decompression or proprietary payload decoding.

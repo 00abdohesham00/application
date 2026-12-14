@@ -5,9 +5,11 @@ on:
     branches:
       - main
       - part-a-development
+      - 'integration/**'
   pull_request:
     branches:
       - main
+      - part-a-development
 
 # Keep branch verification runs queued instead of cancelling an in-flight build/test job.
 # This ensures each pushed checkpoint can finish and report a durable result.

@@ -5477,6 +5477,411 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         hierarchyAnimation.Tracks.Select(track => track.JointIndex)
             .SequenceEqual(new[] { 0, 2 }));
 
+    // Source asset classification is signature-led; extensions are candidate hints only.
+    var sourceClassifier = new SourceAssetClassifier();
+    string pngPath = Path.Combine(temp, "signature-test.png");
+    File.WriteAllBytes(pngPath, new byte[]
+    {
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0
+    });
+    SourceAssetClassification pngClassification = sourceClassifier.Classify(pngPath);
+    Check("Source classifier verifies PNG content signatures",
+        pngClassification.Kind == SourceAssetKind.PngTexture &&
+        pngClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
+        pngClassification.HasVerifiedFormatSignature);
+
+    string signatureDdsPath = Path.Combine(temp, "signature-test.dds");
+    byte[] ddsHeader = new byte[128];
+    "DDS "u8.CopyTo(ddsHeader);
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsHeader.AsSpan(4, 4), 124);
+    File.WriteAllBytes(signatureDdsPath, ddsHeader);
+    SourceAssetClassification ddsClassification = sourceClassifier.Classify(signatureDdsPath);
+    Check("Source classifier verifies bounded DDS header signature and fixed header size",
+        ddsClassification.Kind == SourceAssetKind.DdsTexture &&
+        ddsClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string pkgPath = Path.Combine(temp, "signature-test.pkg");
+    File.WriteAllBytes(pkgPath, new byte[] { 0x7f, (byte)'C', (byte)'N', (byte)'T', 1, 2, 3, 4 });
+    SourceAssetClassification pkgClassification = sourceClassifier.Classify(pkgPath);
+    Check("Source classifier recognizes PS4 PKG header magic without claiming extraction",
+        pkgClassification.Kind == SourceAssetKind.Ps4Package &&
+        pkgClassification.HasVerifiedFormatSignature &&
+        pkgClassification.Assessment.Contains("signature", StringComparison.OrdinalIgnoreCase));
+
+    string sfoPath = Path.Combine(temp, "signature-test.sfo");
+    File.WriteAllBytes(sfoPath, new byte[] { 0, (byte)'P', (byte)'S', (byte)'F', 1, 0, 0, 0 });
+    SourceAssetClassification sfoClassification = sourceClassifier.Classify(sfoPath);
+    Check("Source classifier recognizes PARAM.SFO magic",
+        sfoClassification.Kind == SourceAssetKind.Ps4ParamSfo &&
+        sfoClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string mismatchPath = Path.Combine(temp, "dds-disguised-as-png.png");
+    File.WriteAllBytes(mismatchPath, ddsHeader);
+    SourceAssetClassification mismatchClassification = sourceClassifier.Classify(mismatchPath);
+    Check("Source classifier trusts a verified signature over a conflicting extension",
+        mismatchClassification.Kind == SourceAssetKind.DdsTexture &&
+        mismatchClassification.Evidence == SourceAssetEvidence.SignatureExtensionMismatch &&
+        mismatchClassification.Assessment.Contains("not one of its expected extensions", StringComparison.Ordinal));
+
+    string datCandidatePath = Path.Combine(temp, "unknown-layout.dat");
+    File.WriteAllBytes(datCandidatePath, new byte[] { 0x11, 0x22, 0x33, 0x44, 0x55 });
+    SourceAssetClassification datCandidate = sourceClassifier.Classify(datCandidatePath);
+    Check("Source classifier labels DAT by extension only and leaves its layout unverified",
+        datCandidate.Kind == SourceAssetKind.TtGamesDatCandidate &&
+        datCandidate.Evidence == SourceAssetEvidence.ExtensionCandidate &&
+        !datCandidate.HasVerifiedFormatSignature);
+
+    string signatureTruncatedDdsPath = Path.Combine(temp, "truncated.dds");
+    File.WriteAllBytes(signatureTruncatedDdsPath, "DDS "u8.ToArray());
+    SourceAssetClassification signatureTruncatedDds = sourceClassifier.Classify(signatureTruncatedDdsPath);
+    Check("Source classifier rejects truncated DDS signature as malformed rather than verified",
+        signatureTruncatedDds.Kind == SourceAssetKind.Unknown &&
+        signatureTruncatedDds.Evidence == SourceAssetEvidence.MalformedSignature);
+
+    string unknownPath = Path.Combine(temp, "opaque.resource");
+    File.WriteAllBytes(unknownPath, new byte[] { 0x13, 0x37, 0x00, 0x42 });
+    SourceAssetClassification unknownClassification = sourceClassifier.Classify(unknownPath);
+    Check("Source classifier keeps unknown binary formats explicitly unknown",
+        unknownClassification.Kind == SourceAssetKind.Unknown &&
+        unknownClassification.Evidence == SourceAssetEvidence.Unknown);
+
+    using (var preCancelledSourceClassification = new CancellationTokenSource())
+    {
+        preCancelledSourceClassification.Cancel();
+        bool observed = false;
+        try { sourceClassifier.Classify(Path.Combine(temp, "not-opened.pkg"), preCancelledSourceClassification.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Source asset classification observes cancellation before filesystem access", observed);
+    }
+
+    SourceAssetInventoryReport sourceInventory = sourceClassifier.ClassifyFiles(
+        new[] { pngPath, signatureDdsPath, datCandidatePath, mismatchPath, unknownPath });
+    Check("Source asset inventory aggregates classifications and byte counts deterministically",
+        sourceInventory.FilesClassified == 5 &&
+        sourceInventory.TotalBytes == new FileInfo(pngPath).Length +
+            new FileInfo(signatureDdsPath).Length + new FileInfo(datCandidatePath).Length +
+            new FileInfo(mismatchPath).Length + new FileInfo(unknownPath).Length &&
+        sourceInventory.KindCounts[SourceAssetKind.PngTexture] == 1 &&
+        sourceInventory.KindCounts[SourceAssetKind.DdsTexture] == 2 &&
+        sourceInventory.KindCounts[SourceAssetKind.TtGamesDatCandidate] == 1 &&
+        sourceInventory.KindCounts[SourceAssetKind.Unknown] == 1 &&
+        sourceInventory.Files.Select(item => item.FileName)
+            .SequenceEqual(sourceInventory.Files.Select(item => item.FileName)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)));
+
+    string sourceInventoryFixture = Path.Combine(temp, "source-inventory-game");
+    Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Textures"));
+    Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Archives"));
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "verified.png"),
+        new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a });
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "wrong-extension.png"), ddsHeader);
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Archives", "sample.dat"),
+        new byte[] { 0x10, 0x20, 0x30, 0x40 });
+    File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "opaque.resource"),
+        new byte[] { 0x13, 0x37, 0x42, 0x00 });
+    TtGamesGameAnalysisReport sourceInventoryAnalysis =
+        await new TtGamesGameAnalyzer().AnalyzeAsync(sourceInventoryFixture);
+    Check("TT Games game analysis includes signature inventory for discovered files",
+        sourceInventoryAnalysis.SourceAssetInventory is { FilesClassified: 4 } integratedInventory &&
+        integratedInventory.KindCounts[SourceAssetKind.PngTexture] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.DdsTexture] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.TtGamesDatCandidate] == 1 &&
+        integratedInventory.KindCounts[SourceAssetKind.Unknown] == 1 &&
+        integratedInventory.Files.Any(item =>
+            item.FileName == "wrong-extension.png" &&
+            item.Evidence == SourceAssetEvidence.SignatureExtensionMismatch) &&
+        sourceInventoryAnalysis.DatArchives.Count == 1 &&
+        sourceInventoryAnalysis.DatArchives[0].StructuralAssessment.Contains(
+            "rejected this candidate safely", StringComparison.OrdinalIgnoreCase) &&
+        TtGamesGameAnalyzer.BuildSummary(sourceInventoryAnalysis)
+            .Contains("Source signature inventory", StringComparison.Ordinal));
+
+    string psmbPath = Path.Combine(temp, "intermediate-mesh.psmb");
+    byte[] psmbHeader = new byte[12];
+    "PSMB"u8.CopyTo(psmbHeader);
+    BinaryPrimitives.WriteUInt16LittleEndian(psmbHeader.AsSpan(4, 2), 2);
+    File.WriteAllBytes(psmbPath, psmbHeader);
+    SourceAssetClassification psmbClassification = sourceClassifier.Classify(psmbPath);
+    Check("Source classifier recognizes PSMB as a Porting Studio intermediate, not a native console mesh",
+        psmbClassification.Kind == SourceAssetKind.PsmbIntermediateMesh &&
+        psmbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string glbPath = Path.Combine(temp, "binary-model.glb");
+    byte[] glbHeader = new byte[12];
+    "glTF"u8.CopyTo(glbHeader);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbHeader.AsSpan(4, 4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbHeader.AsSpan(8, 4), (uint)glbHeader.Length);
+    File.WriteAllBytes(glbPath, glbHeader);
+    SourceAssetClassification glbClassification = sourceClassifier.Classify(glbPath);
+    Check("Source classifier recognizes a GLB 2.0 prefix with a matching declared file length",
+        glbClassification.Kind == SourceAssetKind.GltfBinary &&
+        glbClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+
+    string validGlbPath = Path.Combine(temp, "valid-minimal.glb");
+    File.WriteAllBytes(validGlbPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}],\"meshes\":[{}],\"nodes\":[{}],\"materials\":[{}]}",
+        new byte[] { 1, 2, 3, 4 }));
+    GlbStructuralInspectionReport validGlb = new GlbStructuralInspector().Inspect(validGlbPath);
+    Check("GLB inspector validates a minimal version-2 container and embedded buffer",
+        validGlb.MeshCount == 1 && validGlb.NodeCount == 1 && validGlb.MaterialCount == 1 &&
+        validGlb.BufferCount == 1 && validGlb.BinaryChunkLength == 4 &&
+        validGlb.ChunkTypes.SequenceEqual(new[] { "JSON", "BIN" }));
+
+    string jsonOnlyGlbPath = Path.Combine(temp, "json-only.glb");
+    File.WriteAllBytes(jsonOnlyGlbPath, CreateGlbFixture("{\"asset\":{\"version\":\"2.0\"}}", null));
+    Check("GLB inspector accepts a JSON-only container without an embedded buffer",
+        new GlbStructuralInspector().Inspect(jsonOnlyGlbPath).BufferCount == 0);
+
+    string unknownChunkPath = Path.Combine(temp, "unknown-chunk.glb");
+    File.WriteAllBytes(unknownChunkPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"}}", null, ("TEST", new byte[] { 1, 2, 3, 4 })));
+    GlbStructuralInspectionReport unknownChunk = new GlbStructuralInspector().Inspect(unknownChunkPath);
+    Check("GLB inspector skips and warns about unknown chunks without losing container validation",
+        unknownChunk.Warnings.Any(w => w.Contains("Unrecognized GLB chunk", StringComparison.Ordinal)) &&
+        unknownChunk.ChunkTypes.Count == 2);
+
+    string badLengthPath = Path.Combine(temp, "bad-declared-length.glb");
+    byte[] badLength = File.ReadAllBytes(jsonOnlyGlbPath);
+    BinaryPrimitives.WriteUInt32LittleEndian(badLength.AsSpan(8), checked((uint)(badLength.Length + 4)));
+    File.WriteAllBytes(badLengthPath, badLength);
+    bool badGlbLengthRejected = false;
+    try { new GlbStructuralInspector().Inspect(badLengthPath); }
+    catch (InvalidDataException) { badGlbLengthRejected = true; }
+    Check("GLB inspector rejects a declared container length that differs from the file", badGlbLengthRejected);
+
+    string invalidJsonPath = Path.Combine(temp, "invalid-json.glb");
+    File.WriteAllBytes(invalidJsonPath, CreateGlbFixture("{not-json}", null));
+    bool invalidGlbJsonRejected = false;
+    try { new GlbStructuralInspector().Inspect(invalidJsonPath); }
+    catch (InvalidDataException) { invalidGlbJsonRejected = true; }
+    Check("GLB inspector rejects malformed JSON chunks", invalidGlbJsonRejected);
+
+    string wrongVersionPath = Path.Combine(temp, "wrong-asset-version.glb");
+    File.WriteAllBytes(wrongVersionPath, CreateGlbFixture("{\"asset\":{\"version\":\"1.0\"}}", null));
+    bool wrongGlbAssetVersionRejected = false;
+    try { new GlbStructuralInspector().Inspect(wrongVersionPath); }
+    catch (InvalidDataException) { wrongGlbAssetVersionRejected = true; }
+    Check("GLB inspector rejects JSON asset versions other than 2.0", wrongGlbAssetVersionRejected);
+
+    string missingBinPath = Path.Combine(temp, "missing-bin.glb");
+    File.WriteAllBytes(missingBinPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}", null));
+    bool missingGlbBinRejected = false;
+    try { new GlbStructuralInspector().Inspect(missingBinPath); }
+    catch (InvalidDataException) { missingGlbBinRejected = true; }
+    Check("GLB inspector rejects an embedded buffer without a BIN chunk", missingGlbBinRejected);
+
+    string oversizedBinPaddingPath = Path.Combine(temp, "oversized-bin-padding.glb");
+    File.WriteAllBytes(oversizedBinPaddingPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}",
+        new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }));
+    bool oversizedGlbPaddingRejected = false;
+    try { new GlbStructuralInspector().Inspect(oversizedBinPaddingPath); }
+    catch (InvalidDataException) { oversizedGlbPaddingRejected = true; }
+    Check("GLB inspector rejects BIN padding greater than three bytes", oversizedGlbPaddingRejected);
+
+    string externalBufferPath = Path.Combine(temp, "external-buffer-in-glb.glb");
+    File.WriteAllBytes(externalBufferPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4,\"uri\":\"external.bin\"}]}", null));
+    bool externalGlbBufferRejected = false;
+    try { new GlbStructuralInspector().Inspect(externalBufferPath); }
+    catch (InvalidDataException) { externalGlbBufferRejected = true; }
+    Check("GLB inspector rejects external URI on the embedded GLB buffer", externalGlbBufferRejected);
+
+    string duplicateJsonPath = Path.Combine(temp, "duplicate-json.glb");
+    File.WriteAllBytes(duplicateJsonPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"}}", null, ("JSON", new byte[] { 0x7B, 0x7D, 0x20, 0x20 })));
+    bool duplicateGlbJsonRejected = false;
+    try { new GlbStructuralInspector().Inspect(duplicateJsonPath); }
+    catch (InvalidDataException) { duplicateGlbJsonRejected = true; }
+    Check("GLB inspector rejects duplicate JSON chunks", duplicateGlbJsonRejected);
+
+
+    string badChunkAlignmentPath = Path.Combine(temp, "bad-chunk-alignment.glb");
+    byte[] badChunkAlignment = File.ReadAllBytes(jsonOnlyGlbPath);
+    uint originalJsonChunkLength = BinaryPrimitives.ReadUInt32LittleEndian(badChunkAlignment.AsSpan(12));
+    BinaryPrimitives.WriteUInt32LittleEndian(badChunkAlignment.AsSpan(12), originalJsonChunkLength - 1);
+    File.WriteAllBytes(badChunkAlignmentPath, badChunkAlignment);
+    bool badChunkAlignmentRejected = false;
+    try { new GlbStructuralInspector().Inspect(badChunkAlignmentPath); }
+    catch (InvalidDataException) { badChunkAlignmentRejected = true; }
+    Check("GLB inspector rejects chunk lengths that are not four-byte aligned", badChunkAlignmentRejected);
+
+    string wrongFirstChunkPath = Path.Combine(temp, "wrong-first-chunk.glb");
+    byte[] wrongFirstChunk = File.ReadAllBytes(jsonOnlyGlbPath);
+    new byte[] { (byte)'B', (byte)'I', (byte)'N', 0 }.CopyTo(wrongFirstChunk, 16);
+    File.WriteAllBytes(wrongFirstChunkPath, wrongFirstChunk);
+    bool wrongFirstChunkRejected = false;
+    try { new GlbStructuralInspector().Inspect(wrongFirstChunkPath); }
+    catch (InvalidDataException) { wrongFirstChunkRejected = true; }
+    Check("GLB inspector requires the JSON chunk to be first", wrongFirstChunkRejected);
+
+    string duplicateBinPath = Path.Combine(temp, "duplicate-bin.glb");
+    File.WriteAllBytes(duplicateBinPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4}]}",
+        new byte[] { 1, 2, 3, 4 },
+        ("BIN\0", new byte[] { 5, 6, 7, 8 })));
+    bool duplicateBinRejected = false;
+    try { new GlbStructuralInspector().Inspect(duplicateBinPath); }
+    catch (InvalidDataException) { duplicateBinRejected = true; }
+    Check("GLB inspector rejects duplicate BIN chunks", duplicateBinRejected);
+
+    string bufferExceedsBinPath = Path.Combine(temp, "buffer-exceeds-bin.glb");
+    File.WriteAllBytes(bufferExceedsBinPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":8}]}",
+        new byte[] { 1, 2, 3, 4 }));
+    bool bufferExceedsBinRejected = false;
+    try { new GlbStructuralInspector().Inspect(bufferExceedsBinPath); }
+    catch (InvalidDataException) { bufferExceedsBinRejected = true; }
+    Check("GLB inspector rejects an embedded buffer larger than its BIN chunk", bufferExceedsBinRejected);
+
+    string multipleBuffersPath = Path.Combine(temp, "multiple-embedded-buffers.glb");
+    File.WriteAllBytes(multipleBuffersPath, CreateGlbFixture(
+        "{\"asset\":{\"version\":\"2.0\"},\"buffers\":[{\"byteLength\":4},{\"byteLength\":4}]}",
+        new byte[] { 1, 2, 3, 4 }));
+    bool multipleBuffersRejected = false;
+    try { new GlbStructuralInspector().Inspect(multipleBuffersPath); }
+    catch (InvalidDataException) { multipleBuffersRejected = true; }
+    Check("GLB inspector rejects more than one embedded buffer declaration", multipleBuffersRejected);
+
+    string unsupportedContainerVersionPath = Path.Combine(temp, "unsupported-glb-version.glb");
+    byte[] unsupportedContainerVersion = File.ReadAllBytes(jsonOnlyGlbPath);
+    BinaryPrimitives.WriteUInt32LittleEndian(unsupportedContainerVersion.AsSpan(4), 1);
+    File.WriteAllBytes(unsupportedContainerVersionPath, unsupportedContainerVersion);
+    bool unsupportedContainerVersionRejected = false;
+    try { new GlbStructuralInspector().Inspect(unsupportedContainerVersionPath); }
+    catch (InvalidDataException) { unsupportedContainerVersionRejected = true; }
+    Check("GLB inspector rejects container versions other than 2", unsupportedContainerVersionRejected);
+
+    using (var preCancelledGlb = new CancellationTokenSource())
+    {
+        preCancelledGlb.Cancel();
+        bool observed = false;
+        try { new GlbStructuralInspector().Inspect(Path.Combine(temp, "not-opened.glb"), preCancelledGlb.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("GLB structural inspection observes cancellation before opening the source", observed);
+    }
+
+
+
+    string validPngPath = Path.Combine(temp, "valid-rgba.png");
+    File.WriteAllBytes(validPngPath, CreatePngFixture(8, 6,
+        ("IDAT", new byte[] { 1, 2, 3, 4 }),
+        ("IEND", Array.Empty<byte>())));
+    PngStructuralInspectionReport validPng = new PngStructuralInspector().Inspect(validPngPath);
+    Check("PNG inspector validates IHDR, IDAT and IEND chunks with correct CRCs",
+        validPng.Width == 2 && validPng.Height == 1 && validPng.BitDepth == 8 &&
+        validPng.ColorType == 6 && validPng.IdatPayloadBytes == 4 &&
+        validPng.ChunkTypes.SequenceEqual(new[] { "IHDR", "IDAT", "IEND" }));
+
+    string indexedPngPath = Path.Combine(temp, "valid-indexed.png");
+    File.WriteAllBytes(indexedPngPath, CreatePngFixture(2, 3,
+        ("PLTE", new byte[] { 255, 0, 0, 0, 255, 0 }),
+        ("IDAT", new byte[] { 1, 2, 3 }),
+        ("IEND", Array.Empty<byte>())));
+    PngStructuralInspectionReport indexedPng = new PngStructuralInspector().Inspect(indexedPngPath);
+    Check("PNG inspector accepts indexed images with a palette sized for their bit depth",
+        indexedPng.ColorType == 3 && indexedPng.BitDepth == 2 && indexedPng.ChunkTypes.Contains("PLTE"));
+
+    string badPngCrcPath = Path.Combine(temp, "bad-crc.png");
+    byte[] badPngCrc = File.ReadAllBytes(validPngPath);
+    badPngCrc[badPngCrc.Length - 1] ^= 0x01;
+    File.WriteAllBytes(badPngCrcPath, badPngCrc);
+    bool badPngCrcRejected = false;
+    try { new PngStructuralInspector().Inspect(badPngCrcPath); }
+    catch (InvalidDataException) { badPngCrcRejected = true; }
+    Check("PNG inspector rejects a chunk with an invalid CRC", badPngCrcRejected);
+
+    string invalidPngBitDepthPath = Path.Combine(temp, "invalid-bit-depth.png");
+    File.WriteAllBytes(invalidPngBitDepthPath, CreatePngFixture(4, 6,
+        ("IDAT", new byte[] { 1 }),
+        ("IEND", Array.Empty<byte>())));
+    bool invalidPngBitDepthRejected = false;
+    try { new PngStructuralInspector().Inspect(invalidPngBitDepthPath); }
+    catch (InvalidDataException) { invalidPngBitDepthRejected = true; }
+    Check("PNG inspector rejects bit depths invalid for the declared color type", invalidPngBitDepthRejected);
+
+    string missingPngEndPath = Path.Combine(temp, "missing-iend.png");
+    File.WriteAllBytes(missingPngEndPath, CreatePngFixture(8, 6,
+        ("IDAT", new byte[] { 1, 2, 3 })));
+    bool missingPngEndRejected = false;
+    try { new PngStructuralInspector().Inspect(missingPngEndPath); }
+    catch (InvalidDataException) { missingPngEndRejected = true; }
+    Check("PNG inspector rejects files without a final IEND chunk", missingPngEndRejected);
+
+    string duplicatePngHeaderPath = Path.Combine(temp, "duplicate-ihdr.png");
+    byte[] repeatedHeader = new byte[13];
+    BinaryPrimitives.WriteUInt32BigEndian(repeatedHeader, 2);
+    BinaryPrimitives.WriteUInt32BigEndian(repeatedHeader.AsSpan(4), 1);
+    repeatedHeader[8] = 8;
+    repeatedHeader[9] = 6;
+    File.WriteAllBytes(duplicatePngHeaderPath, CreatePngFixture(8, 6,
+        ("IHDR", repeatedHeader),
+        ("IDAT", new byte[] { 1 }),
+        ("IEND", Array.Empty<byte>())));
+    bool duplicatePngHeaderRejected = false;
+    try { new PngStructuralInspector().Inspect(duplicatePngHeaderPath); }
+    catch (InvalidDataException) { duplicatePngHeaderRejected = true; }
+    Check("PNG inspector rejects duplicate IHDR chunks", duplicatePngHeaderRejected);
+
+    string nonconsecutiveIdatPath = Path.Combine(temp, "nonconsecutive-idat.png");
+    File.WriteAllBytes(nonconsecutiveIdatPath, CreatePngFixture(8, 6,
+        ("IDAT", new byte[] { 1 }),
+        ("tEXt", Encoding.ASCII.GetBytes("key\0value")),
+        ("IDAT", new byte[] { 2 }),
+        ("IEND", Array.Empty<byte>())));
+    bool nonconsecutiveIdatRejected = false;
+    try { new PngStructuralInspector().Inspect(nonconsecutiveIdatPath); }
+    catch (InvalidDataException) { nonconsecutiveIdatRejected = true; }
+    Check("PNG inspector rejects IDAT chunks separated by ancillary chunks", nonconsecutiveIdatRejected);
+
+    string unknownCriticalPngPath = Path.Combine(temp, "unknown-critical.png");
+    File.WriteAllBytes(unknownCriticalPngPath, CreatePngFixture(8, 6,
+        ("ABCD", new byte[] { 1 }),
+        ("IDAT", new byte[] { 2 }),
+        ("IEND", Array.Empty<byte>())));
+    bool unknownCriticalPngRejected = false;
+    try { new PngStructuralInspector().Inspect(unknownCriticalPngPath); }
+    catch (InvalidDataException) { unknownCriticalPngRejected = true; }
+    Check("PNG inspector rejects unknown critical chunks", unknownCriticalPngRejected);
+
+    string unknownAncillaryPngPath = Path.Combine(temp, "unknown-ancillary.png");
+    File.WriteAllBytes(unknownAncillaryPngPath, CreatePngFixture(8, 6,
+        ("vpAg", new byte[] { 1, 2 }),
+        ("IDAT", new byte[] { 3 }),
+        ("IEND", Array.Empty<byte>())));
+    PngStructuralInspectionReport unknownAncillaryPng = new PngStructuralInspector().Inspect(unknownAncillaryPngPath);
+    Check("PNG inspector CRC-checks and warns about unknown ancillary chunks",
+        unknownAncillaryPng.Warnings.Any(w => w.Contains("vpAg", StringComparison.Ordinal)));
+
+    string trailingPngPath = Path.Combine(temp, "trailing-after-iend.png");
+    File.WriteAllBytes(trailingPngPath, File.ReadAllBytes(validPngPath).Concat(new byte[] { 0x7f }).ToArray());
+    bool trailingPngRejected = false;
+    try { new PngStructuralInspector().Inspect(trailingPngPath); }
+    catch (InvalidDataException) { trailingPngRejected = true; }
+    Check("PNG inspector rejects trailing bytes after IEND", trailingPngRejected);
+
+    string missingPalettePath = Path.Combine(temp, "missing-palette.png");
+    File.WriteAllBytes(missingPalettePath, CreatePngFixture(2, 3,
+        ("IDAT", new byte[] { 1 }),
+        ("IEND", Array.Empty<byte>())));
+    bool missingPaletteRejected = false;
+    try { new PngStructuralInspector().Inspect(missingPalettePath); }
+    catch (InvalidDataException) { missingPaletteRejected = true; }
+    Check("PNG inspector requires PLTE for indexed color type 3", missingPaletteRejected);
+
+    using (var preCancelledPng = new CancellationTokenSource())
+    {
+        preCancelledPng.Cancel();
+        bool observed = false;
+        try { new PngStructuralInspector().Inspect(Path.Combine(temp, "not-opened.png"), preCancelledPng.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("PNG structural inspection observes cancellation before opening the source", observed);
+    }
+
+
+
     Console.WriteLine($"\nRESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
@@ -5540,7 +5945,7 @@ static long ReferenceXeniaTiled3DOffset(
          (uint)(x & 0b111));
     ulong outerInnerBytes = (outerBlocks | innerBlocks) << bytesPerBlockLog2;
     ulong bank = (uint)(((y >> 3) ^ (z >> 2)) & 1);
-    ulong pipe = (uint)(((x >> 3) & 0b11) ^ (bank << 1));
+    ulong pipe = (uint)(((ulong)(x >> 3) & 0b11UL) ^ (bank << 1));
     ulong yLsb = (uint)(y & 1);
 
     return checked((long)(
@@ -5585,3 +5990,80 @@ static long ReferenceXeniaTiled2DOffset(int x, int y, int pitchInBlocks, int byt
 
 
 
+
+byte[] CreateGlbFixture(
+    string json,
+    byte[]? binary,
+    params (string Type, byte[] Payload)[] extraChunks)
+{
+    byte[] jsonPayload = Encoding.UTF8.GetBytes(json);
+    int jsonPaddedLength = (jsonPayload.Length + 3) & ~3;
+    int binaryPaddedLength = binary is null ? 0 : (binary.Length + 3) & ~3;
+    int totalLength = checked(12 + 8 + jsonPaddedLength +
+        (binary is null ? 0 : 8 + binaryPaddedLength) +
+        extraChunks.Sum(chunk => 8 + ((chunk.Payload.Length + 3) & ~3)));
+    byte[] result = new byte[totalLength];
+    Encoding.ASCII.GetBytes("glTF").CopyTo(result, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), checked((uint)totalLength));
+    int offset = 12;
+
+    void AddChunk(string type, byte[] payload)
+    {
+        int paddedLength = (payload.Length + 3) & ~3;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset), checked((uint)paddedLength));
+        Encoding.ASCII.GetBytes(type).CopyTo(result, offset + 4);
+        payload.CopyTo(result, offset + 8);
+        if (paddedLength > payload.Length)
+            Array.Fill(result, (byte)0x20, offset + 8 + payload.Length, paddedLength - payload.Length);
+        offset += 8 + paddedLength;
+    }
+
+    AddChunk("JSON", jsonPayload);
+    if (binary is not null)
+    {
+        int paddedLength = (binary.Length + 3) & ~3;
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset), checked((uint)paddedLength));
+        new byte[] { (byte)'B', (byte)'I', (byte)'N', 0 }.CopyTo(result, offset + 4);
+        binary.CopyTo(result, offset + 8);
+        offset += 8 + paddedLength;
+    }
+    foreach (var chunk in extraChunks)
+        AddChunk(chunk.Type, chunk.Payload);
+    return result;
+}
+
+byte[] CreatePngFixture(byte bitDepth, byte colorType, params (string Type, byte[] Data)[] chunks)
+{
+    using var output = new MemoryStream();
+    output.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+    byte[] header = new byte[13];
+    BinaryPrimitives.WriteUInt32BigEndian(header, 2);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 1);
+    header[8] = bitDepth;
+    header[9] = colorType;
+    AddChunk("IHDR", header);
+    foreach (var chunk in chunks)
+        AddChunk(chunk.Type, chunk.Data);
+    return output.ToArray();
+
+    void AddChunk(string type, byte[] data)
+    {
+        byte[] typeBytes = Encoding.ASCII.GetBytes(type);
+        byte[] lengthBytes = new byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(lengthBytes, checked((uint)data.Length));
+        output.Write(lengthBytes);
+        output.Write(typeBytes);
+        output.Write(data);
+        uint crc = 0xffffffffu;
+        foreach (byte value in typeBytes.Concat(data))
+        {
+            crc ^= value;
+            for (int bit = 0; bit < 8; bit++)
+                crc = (crc & 1) != 0 ? 0xedb88320u ^ (crc >> 1) : crc >> 1;
+        }
+        Span<byte> crcBytes = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt32BigEndian(crcBytes, crc ^ 0xffffffffu);
+        output.Write(crcBytes);
+    }
+}

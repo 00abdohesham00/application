@@ -92,7 +92,7 @@
                         Click="InspectPpm_Click"
                         VerticalAlignment="Center"
                         Background="#66502E"
-                        ToolTip="Inspect PPM textures, DDS metadata, and supported BC1/BC2/BC3/BC4/BC5 UNORM/SNORM previews"/>
+                        ToolTip="Inspect PPM pixels, validate PNG chunk CRCs, inspect DDS metadata, and preview supported BC-compressed DDS formats"/>
                 <Button Grid.Column="5"
                         Content="Compatibility Dashboard"
                         Click="OpenCompatibilityDashboard_Click"
@@ -135,6 +135,12 @@
                         VerticalAlignment="Center"
                         Background="#8A3F3F"
                         ToolTip="Request cancellation of the active prepared-package workflow"/>
+                <Button Grid.Column="13"
+                        Content="Inspect GLB"
+                        Click="InspectGlb_Click"
+                        VerticalAlignment="Center"
+                        Background="#386A78"
+                        ToolTip="Validate GLB 2.0 container structure and embedded JSON without modifying the source file"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
