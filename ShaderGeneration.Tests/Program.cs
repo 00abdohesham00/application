@@ -200,6 +200,17 @@ try
         textureFileRecord.GetProperty("PackagePath").GetString() == "textures/texture_0000.dds" &&
         textureFileRecord.GetProperty("Bytes").GetInt64() == new FileInfo(bundledTexturePath).Length &&
         textureFileRecord.GetProperty("Sha256").GetString() == expectedTextureHash);
+    string cancelledOutput = Path.Combine(root, "cancelled-package");
+    using (var pipelineCancellation = new CancellationTokenSource())
+    {
+        pipelineCancellation.Cancel();
+        Check("Cancelled material asset pipeline stops before publishing package output",
+            Throws<OperationCanceledException>(() => new Xbox360MaterialAssetPipeline().GenerateAndWrite(
+                Path.Combine(root, "normal.mtl"), psmbV2, cancelledOutput, root,
+                null, pipelineCancellation.Token)) &&
+            !Directory.Exists(cancelledOutput) && !File.Exists(cancelledOutput));
+    }
+
     string psmbV1 = Path.Combine(root, "no-tangent-v1.psmb");
     WritePsmbFixture(psmbV1, 1);
     Check("Normal-mapped PSMB v1 is rejected before package output",
