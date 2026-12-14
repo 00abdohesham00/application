@@ -376,3 +376,12 @@ A Windows CI run exposed stale PPM-only report fields in the new multi-format 3D
 - **F/G:** Parent/staging paths are checked for reparse points, shader and manifest files use create-new semantics, data is flushed before publication, and output is published only from a staging directory without overwriting an existing package.
 - **G:** Added regressions for traversal-like filenames, unsafe texture references, case-insensitive shader filename collisions and missing shader-source references.
 - Windows .NET 10 CI [#102](https://github.com/00abdohesham00/application/actions/runs/49183214244) passed: WPF Release build **0 warnings / 0 errors**, existing regression suite **560 passed / 0 failed**, shader generation harness **30 passed / 0 failed**. External HLSL compilation was skipped because PORTINGSTUDIO_VKD3D_COMPILER was not configured.
+
+## Latest verified C increment — 14 December 2026
+
+- Generated vertex shaders now transform normals with the row-vector inverse-transpose world matrix, supporting non-uniform scale without skewing the normal direction.
+- Tangent permutations transform tangent directions with the world linear matrix and multiply tangent handedness by the supplied sign of the world 3×3 determinant, preserving mirrored-transform orientation.
+- The renderer contract is explicit: WorldInverseTranspose occupies vertex constants c8-c11; tangent permutations require WorldTangentParams.x at c12. Singular transforms must be handled before drawing.
+- Added source regression checks for both vertex shader variants and their constant-register contracts.
+- Windows .NET 10 CI [#112](https://github.com/00abdohesham00/application/actions/runs/49186284995) passed: both Release builds **0 warnings / 0 errors**, existing regression suite **560 passed / 0 failed**, and shader-generation harness **32 passed / 0 failed**. External vkd3d compilation was skipped because PORTINGSTUDIO_VKD3D_COMPILER was not configured.
+- This remains SM3 HLSL source generation, not XDK-compiled bytecode or proof of target renderer correctness.
