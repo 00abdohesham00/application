@@ -132,3 +132,8 @@ The format-aware storage estimator reports per-mip linear payload sizes for RGB8
 ### Main-window texture storage estimator
 
 Select a scanned single-surface 2D DDS or PPM file and choose **Estimate Texture Storage**. The view lists every mip's linear payload and the total. DDS BC1–BC5 formats use 4×4 block rounding; PPM uses RGB8 (three bytes per pixel). Arrays, cube maps, 3D textures and unsupported DDS formats are rejected rather than silently undercounted. The result explicitly excludes Xbox 360 Xenos tiling, pitch/alignment, endian conversion, packed mip tails and native headers; it is not a console allocation size.
+
+
+### Prepared-package semantic validation
+
+The **Validate Prepared Package** toolbar action checks the internal OBJ -> MTL -> texture relationships in an already prepared folder. It verifies that OBJ `mtllib` references resolve inside the package, that `usemtl` names are defined by the referenced libraries, and that MTL texture-map references resolve to existing package files. Rooted or traversing paths and reparse points are rejected; traversal, text-file, line, and issue limits bound processing. The validation window runs asynchronously and supports cancellation. It exports a portable JSON report outside the package after a save-location prompt; this avoids invalidating an existing SHA-256 package manifest. The validator complements the dependency graph with material-name checks, but does not extract PS4 containers, decode proprietary assets, create XPR/XG resources, compile Xbox 360 shader bytecode, or certify hardware compatibility.
