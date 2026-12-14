@@ -4,7 +4,7 @@
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest verified implementation commit:** `b8d0a9ee24040c5b4f1faf24b8150f749971c5c8` (DDS alpha-mode regression coverage)  
+**Latest implementation batch:** DXGI R16/RG16 half-float DDS preview support and regression fixtures (CI pending)  
 **Last verified code checkpoint:** `b8d0a9ee24040c5b4f1faf24b8150f749971c5c8`  
 **Verification:** Windows .NET 10 WPF Release build passed; regression suite **607 passed, 0 failed** in [GitHub Actions run 49339941365](https://github.com/00abdohesham00/application/actions/runs/49339941365). The user also confirmed a local Release build succeeded after pulling commit `98d0dd6`. The follow-up research-note refresh is documentation-only.
 
@@ -43,7 +43,7 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
-- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT preview with explicit finite-value clamping and non-finite handling. Supported DXGI R16-family formats route through texture conversion and can export validated PNG output; alpha metadata for premultiplied, opaque and custom modes is surfaced, with opaque mode applied to preview alpha.
+- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT, R16G16_FLOAT and R16_FLOAT preview with explicit finite-value clamping and non-finite handling. Supported DXGI R16-family formats route through texture conversion and can export validated PNG output; alpha metadata for premultiplied, opaque and custom modes is surfaced, with opaque mode applied to preview alpha. The newest R16/RG16 half-float additions have focused synthetic fixtures and are awaiting Windows CI.
 - Bounded Xenos 2D/3D address, untile, endian and explicit mip-chain primitives, plus descriptor validation and storage estimates.
 - **Not complete:** automatic PS4 texture-resource discovery, all platform-specific formats, packed mip tails, full cube/array resource handling and a complete Xbox 360-native texture writer. Linear estimates are not native tiled allocation sizes.
 
