@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added a conservative source-asset readiness report that combines signature inventory and SHA-256 duplicate findings, assigns next steps to verified signatures, unverified candidates, malformed files and unknown formats, and states conversion/console-output limitations. Added regression coverage for all readiness states, duplicate groups, cancellation and inconsistent input reports.
+
 - Added bounded source-asset signature classification and batch inventory to the TT Games game-analysis workflow. Known PKG/SFO, DDS, PNG, JPEG, WAVE, Ogg, ZIP, GLB and PSMB signatures are distinguished from extension-only candidates; mismatched extensions and malformed/truncated headers are reported explicitly. DAT/HDR and TT Games-specific resources remain unverified candidates. Added regression coverage for signature verification, mismatches, malformed headers, unknown resources, cancellation, inventory totals and analysis-workflow integration.
 
 - Added a bounded engine-neutral skeletal interchange JSON format for skeleton joints, inverse-bind matrices, per-vertex skin weights and optional local-space animation clips.
