@@ -2864,6 +2864,42 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         validPackage.IsValid && validPackage.VerifiedFiles == 2 &&
         validPackage.MissingFiles == 0 && validPackage.UnexpectedFiles == 0 && validPackage.ModifiedFiles == 0);
 
+    PreparedPackageManifest missingTimestampManifest = packageManifest with
+    {
+        CreatedUtc = default
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(missingTimestampManifest));
+    bool missingTimestampRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { missingTimestampRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects a missing/default creation timestamp",
+        missingTimestampRejected);
+
+    PreparedPackageManifest missingLimitationsManifest = packageManifest with
+    {
+        Limitations = []
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(missingLimitationsManifest));
+    bool missingLimitationsRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { missingLimitationsRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier rejects a missing package limitations declaration",
+        missingLimitationsRejected);
+
+    PreparedPackageManifest oversizedLimitationManifest = packageManifest with
+    {
+        Limitations = [new string('x', 1025)]
+    };
+    File.WriteAllText(packageManifestPath, JsonSerializer.Serialize(oversizedLimitationManifest));
+    bool oversizedLimitationRejected = false;
+    try { packageVerifier.Verify(packageFolder, packageManifestPath); }
+    catch (InvalidDataException) { oversizedLimitationRejected = true; }
+    File.WriteAllText(packageManifestPath, packageManifestText);
+    Check("Prepared package verifier bounds individual limitation declarations",
+        oversizedLimitationRejected);
+
     string unsafeManifestText = packageManifestText.Replace(
         "\"RelativePath\": \"readme.txt\"",
         "\"RelativePath\": \"../outside.txt\"",
