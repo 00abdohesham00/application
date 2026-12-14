@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 
@@ -17,7 +18,7 @@ public sealed record GlbGeometryImportResult(
 /// <summary>
 /// Extracts bounded triangle POSITION geometry and optional NORMAL/TEXCOORD_0
 /// attributes from embedded-buffer GLB 2.0 files into a portable OBJ intermediate.
-/// Scene-node transforms, materials, skins, morph targets and animation are not decoded.
+/// Active-scene node transforms and mesh instances are applied; materials, skins, morph targets and animation are not decoded.
 /// </summary>
 public sealed class GlbGeometryImporter
 {
@@ -64,6 +65,8 @@ public sealed class GlbGeometryImporter
             !root.TryGetProperty("accessors", out JsonElement accessors) || accessors.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("GLB geometry requires bufferViews and accessors.");
 
+        List<MeshInstance> meshInstances = ResolveMeshInstances(root, meshes, cancellationToken);
+
         string? directory = Path.GetDirectoryName(output);
         if (string.IsNullOrWhiteSpace(directory))
             throw new InvalidOperationException("The output directory could not be determined.");
@@ -71,7 +74,6 @@ public sealed class GlbGeometryImporter
         string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var warnings = new List<string>
         {
-            "Scene-node transforms are not applied; mesh-local coordinates are exported once per mesh definition.",
             "Materials, skins, morph targets and animations are not exported.",
             "POSITION, NORMAL and TEXCOORD_0 support is limited to FLOAT accessors and embedded buffer data; sparse overrides are applied when present."
         };
@@ -86,10 +88,12 @@ public sealed class GlbGeometryImporter
             using (var writer = new StreamWriter(temporary, false, new UTF8Encoding(false)))
             {
                 writer.WriteLine("# Porting Studio GLB geometry extraction");
-                writer.WriteLine("# Mesh-local attributes; scene-node transforms are not applied.");
-                for (int meshIndex = 0; meshIndex < meshes.GetArrayLength(); meshIndex++)
+                writer.WriteLine("# Active-scene node transforms are applied to mesh instances.");
+                for (int instanceIndex = 0; instanceIndex < meshInstances.Count; instanceIndex++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    MeshInstance instance = meshInstances[instanceIndex];
+                    int meshIndex = instance.MeshIndex;
                     JsonElement mesh = meshes[meshIndex];
                     if (!mesh.TryGetProperty("primitives", out JsonElement primitives) ||
                         primitives.ValueKind != JsonValueKind.Array)
@@ -114,6 +118,7 @@ public sealed class GlbGeometryImporter
                         double[] positions = ReadFloat3Accessor(
                             positionAccessor, accessors, views, binary, cancellationToken);
                         int vertexCount = positions.Length / 3;
+                        ApplyPositionTransform(positions, instance.WorldTransform, cancellationToken);
                         if (vertexCount < 3 || verticesWritten > MaximumVertices - vertexCount)
                             throw new InvalidDataException("GLB geometry exceeds the 2-million-vertex import limit.");
 
@@ -125,6 +130,7 @@ public sealed class GlbGeometryImporter
                             normals = ReadFloat3Accessor(normalAccessor, accessors, views, binary, cancellationToken, "NORMAL");
                             if (normals.Length != positions.Length)
                                 throw new InvalidDataException("GLB NORMAL count must match POSITION count.");
+                            ApplyNormalTransform(normals, instance.WorldTransform, cancellationToken);
                         }
 
                         double[]? textureCoordinates = null;
@@ -161,7 +167,7 @@ public sealed class GlbGeometryImporter
                         }
 
                         writer.WriteLine();
-                        writer.WriteLine($"o glb_mesh_{meshIndex}_primitive_{primitiveIndex}");
+                        writer.WriteLine($"o glb_node_{instance.NodeIndex}_mesh_{meshIndex}_primitive_{primitiveIndex}");
                         int firstObjIndex = checked(verticesWritten + 1);
                         int firstObjUvIndex = checked(textureCoordinatesWritten + 1);
                         int firstObjNormalIndex = checked(normalsWritten + 1);
@@ -199,15 +205,16 @@ public sealed class GlbGeometryImporter
                                 writer.WriteLine(normals[i * 3 + 2].ToString("R", CultureInfo.InvariantCulture));
                             }
                         }
+                        bool reverseWinding = instance.WorldTransform.GetDeterminant() < 0;
                         for (int i = 0; i < indices.Length; i += 3)
                         {
                             if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
                             writer.Write("f ");
                             WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[i], textureCoordinates is not null, normals is not null);
                             writer.Write(' ');
-                            WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[i + 1], textureCoordinates is not null, normals is not null);
+                            WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[reverseWinding ? i + 2 : i + 1], textureCoordinates is not null, normals is not null);
                             writer.Write(' ');
-                            WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[i + 2], textureCoordinates is not null, normals is not null);
+                            WriteObjFaceCorner(writer, firstObjIndex, firstObjUvIndex, firstObjNormalIndex, indices[reverseWinding ? i + 1 : i + 2], textureCoordinates is not null, normals is not null);
                             writer.WriteLine();
                         }
 
@@ -234,8 +241,143 @@ public sealed class GlbGeometryImporter
         }
 
         return new GlbGeometryImportResult(
-            source, output, meshes.GetArrayLength(), primitivesWritten,
+            source, output, meshInstances.Count, primitivesWritten,
             verticesWritten, trianglesWritten, warnings.AsReadOnly());
+    }
+
+
+    private sealed record MeshInstance(int NodeIndex, int MeshIndex, Matrix4x4 WorldTransform);
+
+    private static List<MeshInstance> ResolveMeshInstances(JsonElement root, JsonElement meshes, CancellationToken cancellationToken)
+    {
+        var result = new List<MeshInstance>();
+        if (!root.TryGetProperty("nodes", out JsonElement nodes) || nodes.ValueKind != JsonValueKind.Array || nodes.GetArrayLength() == 0)
+        {
+            for (int i = 0; i < meshes.GetArrayLength(); i++) result.Add(new MeshInstance(-1, i, Matrix4x4.Identity));
+            return result;
+        }
+        if (!root.TryGetProperty("scenes", out JsonElement scenes) || scenes.ValueKind != JsonValueKind.Array || scenes.GetArrayLength() == 0)
+            throw new InvalidDataException("GLB contains nodes but no active scene; scene-less node graphs are not imported.");
+        int sceneIndex = 0;
+        if (root.TryGetProperty("scene", out JsonElement defaultScene) &&
+            (!defaultScene.TryGetInt32(out sceneIndex) || sceneIndex < 0 || sceneIndex >= scenes.GetArrayLength()))
+            throw new InvalidDataException("GLB default scene index is outside the scenes array.");
+        JsonElement scene = scenes[sceneIndex];
+        if (!scene.TryGetProperty("nodes", out JsonElement roots) || roots.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("GLB active scene has no valid root-node array.");
+
+        var parentCounts = new int[nodes.GetArrayLength()];
+        for (int i = 0; i < nodes.GetArrayLength(); i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            JsonElement node = nodes[i];
+            if (node.TryGetProperty("children", out JsonElement children))
+            {
+                if (children.ValueKind != JsonValueKind.Array) throw new InvalidDataException($"GLB node {i} children must be an array.");
+                foreach (JsonElement childElement in children.EnumerateArray())
+                {
+                    if (!childElement.TryGetInt32(out int child) || child < 0 || child >= nodes.GetArrayLength())
+                        throw new InvalidDataException($"GLB node {i} references an out-of-range child node.");
+                    if (++parentCounts[child] > 1) throw new InvalidDataException($"GLB node {child} has multiple parents.");
+                }
+            }
+            if (node.TryGetProperty("mesh", out JsonElement meshElement) &&
+                (!meshElement.TryGetInt32(out int meshIndex) || meshIndex < 0 || meshIndex >= meshes.GetArrayLength()))
+                throw new InvalidDataException($"GLB node {i} references an out-of-range mesh.");
+        }
+
+        var state = new byte[nodes.GetArrayLength()];
+        void Visit(int nodeIndex, Matrix4x4 parentWorld)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (nodeIndex < 0 || nodeIndex >= nodes.GetArrayLength()) throw new InvalidDataException("GLB scene references an out-of-range root node.");
+            if (state[nodeIndex] == 1) throw new InvalidDataException($"GLB node hierarchy contains a cycle at node {nodeIndex}.");
+            if (state[nodeIndex] == 2) throw new InvalidDataException($"GLB node {nodeIndex} is reachable more than once in the active scene.");
+            state[nodeIndex] = 1;
+            JsonElement node = nodes[nodeIndex];
+            Matrix4x4 world = ReadNodeTransform(node, nodeIndex) * parentWorld;
+            if (!IsFinite(world)) throw new InvalidDataException($"GLB node {nodeIndex} produces a non-finite world transform.");
+            if (node.TryGetProperty("mesh", out JsonElement meshElement)) result.Add(new MeshInstance(nodeIndex, meshElement.GetInt32(), world));
+            if (node.TryGetProperty("children", out JsonElement children))
+                foreach (JsonElement child in children.EnumerateArray()) Visit(child.GetInt32(), world);
+            state[nodeIndex] = 2;
+        }
+        foreach (JsonElement rootNode in roots.EnumerateArray())
+        {
+            if (!rootNode.TryGetInt32(out int rootIndex)) throw new InvalidDataException("GLB scene root node indices must be integers.");
+            if (rootIndex < 0 || rootIndex >= nodes.GetArrayLength()) throw new InvalidDataException("GLB scene references an out-of-range root node.");
+            if (parentCounts[rootIndex] != 0) throw new InvalidDataException($"GLB scene root node {rootIndex} is also a child.");
+            Visit(rootIndex, Matrix4x4.Identity);
+        }
+        if (result.Count == 0) throw new InvalidDataException("The active GLB scene contains no mesh instances.");
+        return result;
+    }
+
+    private static Matrix4x4 ReadNodeTransform(JsonElement node, int nodeIndex)
+    {
+        bool hasMatrix = node.TryGetProperty("matrix", out JsonElement matrixElement);
+        bool hasTrs = node.TryGetProperty("translation", out _) || node.TryGetProperty("rotation", out _) || node.TryGetProperty("scale", out _);
+        if (hasMatrix && hasTrs) throw new InvalidDataException($"GLB node {nodeIndex} cannot define both matrix and TRS transforms.");
+        if (hasMatrix)
+        {
+            if (matrixElement.ValueKind != JsonValueKind.Array || matrixElement.GetArrayLength() != 16)
+                throw new InvalidDataException($"GLB node {nodeIndex} matrix must contain 16 numbers.");
+            float[] m = matrixElement.EnumerateArray().Select(ReadFiniteSingle).ToArray();
+            return new Matrix4x4(m[0],m[4],m[8],m[12], m[1],m[5],m[9],m[13], m[2],m[6],m[10],m[14], m[3],m[7],m[11],m[15]);
+        }
+        Vector3 translation = node.TryGetProperty("translation", out JsonElement t) ? ReadVector3(t, $"GLB node {nodeIndex} translation") : Vector3.Zero;
+        Vector3 scale = node.TryGetProperty("scale", out JsonElement sc) ? ReadVector3(sc, $"GLB node {nodeIndex} scale") : Vector3.One;
+        Quaternion rotation = Quaternion.Identity;
+        if (node.TryGetProperty("rotation", out JsonElement r))
+        {
+            if (r.ValueKind != JsonValueKind.Array || r.GetArrayLength() != 4) throw new InvalidDataException($"GLB node {nodeIndex} rotation must contain four numbers.");
+            float[] q = r.EnumerateArray().Select(ReadFiniteSingle).ToArray();
+            rotation = new Quaternion(q[0],q[1],q[2],q[3]);
+            if (!float.IsFinite(rotation.LengthSquared()) || MathF.Abs(rotation.LengthSquared() - 1f) > 0.001f)
+                throw new InvalidDataException($"GLB node {nodeIndex} rotation quaternion must be normalized.");
+        }
+        return Matrix4x4.CreateScale(scale) * Matrix4x4.CreateFromQuaternion(rotation) * Matrix4x4.CreateTranslation(translation);
+    }
+
+    private static Vector3 ReadVector3(JsonElement value, string label)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3) throw new InvalidDataException($"{label} must contain three numbers.");
+        float[] v = value.EnumerateArray().Select(ReadFiniteSingle).ToArray();
+        return new Vector3(v[0],v[1],v[2]);
+    }
+    private static float ReadFiniteSingle(JsonElement value)
+    {
+        if (!value.TryGetSingle(out float number) || !float.IsFinite(number)) throw new InvalidDataException("GLB node transforms must contain finite 32-bit numbers.");
+        return number;
+    }
+    private static bool IsFinite(Matrix4x4 m) =>
+        float.IsFinite(m.M11)&&float.IsFinite(m.M12)&&float.IsFinite(m.M13)&&float.IsFinite(m.M14)&&
+        float.IsFinite(m.M21)&&float.IsFinite(m.M22)&&float.IsFinite(m.M23)&&float.IsFinite(m.M24)&&
+        float.IsFinite(m.M31)&&float.IsFinite(m.M32)&&float.IsFinite(m.M33)&&float.IsFinite(m.M34)&&
+        float.IsFinite(m.M41)&&float.IsFinite(m.M42)&&float.IsFinite(m.M43)&&float.IsFinite(m.M44);
+
+    private static void ApplyPositionTransform(double[] values, Matrix4x4 transform, CancellationToken token)
+    {
+        for (int i=0;i<values.Length;i+=3)
+        {
+            if ((i&6143)==0) token.ThrowIfCancellationRequested();
+            Vector3 p=Vector3.Transform(new Vector3((float)values[i],(float)values[i+1],(float)values[i+2]),transform);
+            if (!float.IsFinite(p.X)||!float.IsFinite(p.Y)||!float.IsFinite(p.Z)) throw new InvalidDataException("GLB transformed POSITION contains a non-finite component.");
+            values[i]=p.X; values[i+1]=p.Y; values[i+2]=p.Z;
+        }
+    }
+    private static void ApplyNormalTransform(double[] values, Matrix4x4 transform, CancellationToken token)
+    {
+        if (!Matrix4x4.Invert(transform,out Matrix4x4 inverse)) throw new InvalidDataException("GLB node transform is singular and cannot transform NORMAL attributes.");
+        Matrix4x4 normalMatrix=Matrix4x4.Transpose(inverse);
+        for (int i=0;i<values.Length;i+=3)
+        {
+            if ((i&6143)==0) token.ThrowIfCancellationRequested();
+            Vector3 n=Vector3.TransformNormal(new Vector3((float)values[i],(float)values[i+1],(float)values[i+2]),normalMatrix);
+            float lengthSquared=n.LengthSquared();
+            if (!float.IsFinite(lengthSquared)||lengthSquared<=1e-20f) throw new InvalidDataException("GLB transformed NORMAL is zero-length or non-finite.");
+            n/=MathF.Sqrt(lengthSquared); values[i]=n.X; values[i+1]=n.Y; values[i+2]=n.Z;
+        }
     }
 
     private static double[] ReadFloat3Accessor(
