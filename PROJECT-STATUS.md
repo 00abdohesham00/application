@@ -1,12 +1,12 @@
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026  
+**Last consolidated:** 14 December 2026, 18:18 UTC  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `part-a-development`  
 **Protected baseline:** `main` remains untouched  
-**Latest implementation batch:** half-float DDS malformed-row coverage and Xenia-referenced Xenos 2D/3D address cross-checks (CI pending)  
-**Last verified code checkpoint:** `a2b4428a3d9fa4cc8d48a647ec111c3ae7208f9d`  
-**Verification:** Windows .NET 10 WPF Release build passed; regression suite **617 passed, 0 failed** in [GitHub Actions run 49342574989](https://github.com/00abdohesham00/application/actions/runs/49342574989). The user also confirmed a local Release build succeeded after pulling commit `aeb5246`. New malformed-row and Xenia-reference cross-check fixtures are awaiting CI.
+**Latest integrated batch:** PR #27 added verified BC1/BC2/BC3/BC5 DDS tiled-mip intermediate packages; PR #29 added cancellable material-shader package generation in the desktop UI.  
+**Last verified feature checkpoint:** `303851722c7d4cdf9cd65e75f711262d21869542` (merged to `part-a-development` as `62ede18626e67218644744786c00e6483bdb87b3`).  
+**Verification:** Windows .NET 10 WPF Release build passed with **0 warnings / 0 errors**. PR #29 run [#1584](https://github.com/00abdohesham00/application/actions/runs/49357967689): main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, and Xenos DDS tiler **71 passed**, all with 0 failures. Post-merge run #1585 is pending. PR #27's post-merge run #1569 also passed all four suites (678 / 17 / 32 / 71). Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
@@ -17,16 +17,16 @@ The percentages below are engineering-completion estimates against the intended 
 | Part | Scope | Completion |
 |---|---|---:|
 | A | 3D models, mesh repair, skeletal interchange and hierarchy preparation | **71%** |
-| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **79%** |
-| C | Materials, shader analysis and target shader pipeline | **60%** |
+| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **81%** |
+| C | Materials, shader analysis and target shader pipeline | **61%** |
 | D | PS4 package/archive metadata and structural analysis | **68%** |
-| E | Xbox 360 asset adaptation and target-format preparation | **43%** |
+| E | Xbox 360 asset adaptation and target-format preparation | **46%** |
 | F | Runtime, executable generation and playable-port integration | **31%** |
-| G | Windows desktop application, workflows and integration | **66%** |
-| H | Regression coverage, verification, documentation and release readiness | **76%** |
-| **Overall** | **Weighted engineering estimate across A–H** | **62%** |
+| G | Windows desktop application, workflows and integration | **67%** |
+| H | Regression coverage, verification, documentation and release readiness | **77%** |
+| **Overall** | **Weighted engineering estimate across A–H** | **63%** |
 
-The overall estimate is a rounded planning measure, not a claim that 61% of a game has been ported. Part F is especially constrained by the absence of a complete legitimate target runtime/toolchain and game-specific integration.
+The overall estimate is a rounded engineering-completion estimate, not a measurable percentage of a game ported or proof of a playable build. Part F remains the largest constraint because native executable generation, complete runtime integration and game-specific target validation are not implemented.
 
 ## What is actually implemented
 
@@ -43,52 +43,54 @@ The overall estimate is a rounded planning measure, not a claim that 61% of a ga
 - **Not complete:** proprietary PS4 model/skeleton/animation decoding, game-specific bind-pose conversion, retargeting, LOD/collision conventions and Xbox-native skinning output.
 
 ### B — Textures
-- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT, R16G16_FLOAT and R16_FLOAT preview with explicit finite-value clamping and non-finite handling. Supported DXGI R16-family formats route through texture conversion and can export validated PNG output; alpha metadata for premultiplied, opaque and custom modes is surfaced, with opaque mode applied to preview alpha. Added synthetic fixtures for padded rows, clamping, undersized pitch and truncation. Xenos 2D/3D tiled-address math now has test-only cross-checks against Xenia reference formulas; the latest additions are awaiting Windows CI.
-- Bounded Xenos 2D/3D address, untile, endian and explicit mip-chain primitives, plus descriptor validation and storage estimates.
-- **Not complete:** automatic PS4 texture-resource discovery, all platform-specific formats, packed mip tails, full cube/array resource handling and a complete Xbox 360-native texture writer. Linear estimates are not native tiled allocation sizes.
+- PPM and common raster inspection/conversion; DDS metadata and top-mip decoding for supported linear and BC formats, including DXGI R16G16B16A16_FLOAT, R16G16_FLOAT and R16_FLOAT preview with explicit finite-value clamping and non-finite handling. Supported DXGI R16-family formats route through texture conversion and can export validated PNG output; alpha metadata for premultiplied, opaque and custom modes is surfaced, with opaque mode applied to preview alpha. Added synthetic fixtures for padded rows, clamping, undersized pitch and truncation.
+- Bounded Xenos 2D/3D address, untile, endian and explicit mip-chain primitives, descriptor validation and storage estimates. Merged PR #27 adds BC1/BC2/BC3/BC5 DDS conversion into independently allocated 2D-tiled intermediate mip payloads, a SHA-256 manifest/verifier and per-mip untile round-trip checks. The feature is explicitly not a packed-mip-tail or native XPR/XG writer.
+- **Not complete:** automatic PS4 texture-resource discovery, all platform-specific formats, packed mip tails, full cube/array resource handling, authoritative native resource headers/fetch constants and hardware validation. The current package is an application-defined intermediate, not a console-ready texture resource.
 
 ### C — Materials and shaders
-- MTL conversion to engine-neutral material manifests, including legacy and selected PBR properties and texture references.
-- Shader feature analysis/planning and bounded translation groundwork.
-- **Not complete:** verified Xbox 360 shader generation, compilation, binding, runtime material mapping and visual validation. A separate shader-work bundle/branch mentioned in prior work is not part of this verified GitHub checkpoint until it is integrated and its commit appears on this branch.
+- MTL conversion to material manifests, including legacy and selected PBR properties and texture references.
+- Generates Shader Model 3 HLSL source and per-material shader/sampler/constant bindings from matching MTL + PSMB v2 inputs. Normal-mapped submeshes require validated tangent frames; the package records source and bundled-texture SHA-256 hashes and copies referenced textures unchanged.
+- The desktop workflow now supports cancellation through parsing, mesh validation, shader generation, hashing, texture copying and staged publication. Timestamped output directories and no-overwrite publication are retained; a pre-cancelled pipeline regression verifies no output is published.
+- **Not complete:** Xbox 360 XDK shader-bytecode compilation, verified binding against the actual target renderer, runtime material mapping and visual/hardware validation. HLSL source generation is not proof of XDK acceptance.
 
 ### D — PS4/archive analysis
 - Bounded, read-only PS4 PKG/SFO metadata inspection and structural inspection of supported DAT/HDR/CC4 data, including range/overlap checks and cautious wrapper-signature triage.
 - **Not complete:** encrypted PFS extraction, proprietary member decompression and game-specific archive interpretation. Candidate signatures are not proof of a decoder.
 
 ### E — Xbox 360 adaptation
-- Engine-neutral prepared packages, mesh intermediates, compatibility reports, resource estimates and early Xenos conversion primitives.
-- **Not complete:** authoritative per-game target asset specifications, native GPU resource/vertex declaration output, SDK packaging and target-engine integration.
+- Engine-neutral prepared packages, mesh intermediates, compatibility reports, resource estimates and Xenos texture-layout primitives.
+- Merged PR #27 adds a bounded DDS-to-Xenos tiled-mip intermediate package workflow for BC1/BC2/BC3/BC5, with per-level dimensions/pitch/endian metadata, integrity hashes, strict package verification and untile round-trip checks.
+- **Not complete:** authoritative per-game target asset specifications, packed mip tails, native XPR/XG resource headers, GPU fetch constants, native vertex declarations, SDK packaging and target-engine integration.
 
 ### F — Runtime and executable
 - Runtime planning and compatibility groundwork only.
 - **Not complete:** a playable port, native XEX, game executable rebuild, complete runtime integration or verified target launch. No percentage in this report should be read as evidence that a playable build exists.
 
 ### G — Desktop application
-- Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions. Skeletal validation and hierarchy normalization now execute off the WPF UI thread, disable the paired actions while running, and restore them in `finally` so large interchange files do not block the window.
-- **Not complete:** full end-to-end guided workflow, consistent progress/cancellation across every long-running operation, comprehensive UI walkthrough and usability polish.
+- Existing WPF application, asset browsing/analysis, compatibility dashboard, mesh diagnostics/repair, texture conversion/preview, prepared-package workflow, reports and skeletal validation/normalization actions. Skeletal validation and hierarchy normalization execute off the WPF UI thread. The Xenos DDS tiled-mip export and material-shader generation workflows are accessible from the desktop; shader generation includes a Cancel Shader control and staged cleanup.
+- **Not complete:** full end-to-end guided workflow, consistent determinate progress/cancellation across every long-running operation, comprehensive UI walkthrough and usability polish.
 
 ### H — Verification and release readiness
-- Windows CI .NET 10 WPF Release build and 607 regression checks passed at commit `b8d0a9e`; the regression suite includes DX10 premultiplied, opaque, custom and invalid alpha-mode cases.
-- Regression coverage includes synthetic mesh, texture, package, validation and skeletal interchange cases.
+- Latest verified Windows .NET 10 CI run #1584: WPF Release build **0 warnings / 0 errors**; main regression suite **678 passed / 0 failed**; semantic validation **17 passed / 0 failed**; shader generation **33 passed / 0 failed**; Xenos DDS tiler **71 passed / 0 failed**. The corresponding feature commits have been merged to `part-a-development`; post-merge CI #1585 is pending.
+- Regression coverage includes synthetic mesh, texture, package, validation, skeletal interchange, shader package cancellation and Xenos tiled-mip package integrity cases.
 - **Not complete:** testing against authorized real PS4/Xbox 360 game assets, visual UI walkthrough, target SDK/emulator/hardware validation, packaging/signing and final release acceptance.
 
 ## Verification rules
 
-1. The 607-pass result applies to commit `b8d0a9e` and is verified by Windows .NET 10 CI run `49339941365`. The later Xenos research-note refresh changes documentation only.
+1. The 678/17/33/71 pass counts apply to PR #29 head `3038517` and are verified by Windows .NET 10 CI run `49357967689` (#1584). Run #1569 verified the preceding PR #27 merge checkpoint with 678/17/32/71. Post-merge run #1585 is pending.
 2. Synthetic fixtures validate implemented algorithms and input handling; they do not prove compatibility with LEGO Batman 3 or another commercial game's proprietary assets.
-3. PSMB, JSON material/skeletal manifests and prepared asset folders are neutral intermediates, not Xbox 360-native game resources.
+3. PSMB, JSON material/skeletal manifests, HLSL shader source and tiled-mip packages are neutral or application-defined intermediates, not Xbox 360-native game resources.
 4. Do not claim a playable port, native XEX, PS4 decryption, DRM bypass or Xbox hardware certification unless those capabilities are implemented and independently verified.
 
 ## Next implementation priorities
 
-1. Complete CI verification of the latest alpha-metadata edge-case regression additions; fix any failures before extending the format matrix.
-2. Add visible progress reporting and workflow-level UI regression coverage for cancellable skeletal conversion.
-3. Connect texture metadata/layout stages to a documented resource descriptor and make unsupported layouts fail explicitly.
-4. Define and document the target asset contract before emitting any native Xbox 360 resource bytes.
-5. Integrate shader work only from a retrievable, reviewable source branch/bundle; then add CI and reproducible shader fixtures.
-6. Improve long-running WPF workflows with consistent asynchronous execution, cancellation and determinate progress.
-7. Keep building regression fixtures and run real-asset validation only when authorized sample assets and the relevant formats are available.
+1. Continue cross-checking the supported Xenos address/layout paths against independent reference implementations and expand adversarial DDS/mip-chain fixtures.
+2. Define the target texture resource descriptor, including verified format, pitch, endian, mip and allocation rules; do not guess packed mip tails or native XPR/XG headers.
+3. Research and implement a documented native-resource contract only where authoritative format evidence and a legitimate toolchain are available.
+4. Add determinate progress and cancellation consistently to remaining long-running WPF operations, with cleanup and no-partial-output regression coverage.
+5. Improve the material pipeline toward renderer-facing binding contracts, then validate generated source with an available SM3 compiler and ultimately the target toolchain.
+6. Continue bounded PS4 metadata and proprietary-container research without claiming encrypted PFS extraction or game-specific decoding prematurely.
+7. Run real-asset validation only when authorized sample assets and the relevant formats are available; target-game tests remain separate from synthetic CI.
 
 ## Local pull and verification
 
