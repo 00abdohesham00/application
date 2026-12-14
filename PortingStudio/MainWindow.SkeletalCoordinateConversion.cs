@@ -9,6 +9,8 @@ namespace PortingStudio;
 public partial class MainWindow
 {
     private Button? _skeletalCoordinateConversionButton;
+    private Button? _cancelSkeletalCoordinateConversionButton;
+    private CancellationTokenSource? _activeSkeletalCoordinateConversion;
 
     private void AddSkeletalCoordinateConversionButton(WrapPanel toolbar)
     {
@@ -36,6 +38,22 @@ public partial class MainWindow
         };
         _skeletalCoordinateConversionButton.Click += SkeletalCoordinateConversionButton_Click;
         toolbar.Children.Add(_skeletalCoordinateConversionButton);
+
+        _cancelSkeletalCoordinateConversionButton = new Button
+        {
+            Content = "Cancel Coordinate Conversion",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            IsEnabled = false,
+            ToolTip = "Request cancellation of the active skeletal coordinate conversion."
+        };
+        _cancelSkeletalCoordinateConversionButton.Click += (_, _) =>
+        {
+            _cancelSkeletalCoordinateConversionButton.IsEnabled = false;
+            StatusText.Text = "Cancelling skeletal coordinate conversion…";
+            _activeSkeletalCoordinateConversion?.Cancel();
+        };
+        toolbar.Children.Add(_cancelSkeletalCoordinateConversionButton);
     }
 
     private async void SkeletalCoordinateConversionButton_Click(object sender, RoutedEventArgs e)
@@ -80,6 +98,10 @@ public partial class MainWindow
             return;
         }
 
+        using var cancellationSource = new CancellationTokenSource();
+        _activeSkeletalCoordinateConversion = cancellationSource;
+        if (_cancelSkeletalCoordinateConversionButton is not null)
+            _cancelSkeletalCoordinateConversionButton.IsEnabled = true;
         if (_skeletalCoordinateConversionButton is not null)
             _skeletalCoordinateConversionButton.IsEnabled = false;
         if (_skeletalInterchangeButton is not null)
@@ -93,16 +115,20 @@ public partial class MainWindow
             SkeletalCoordinateConversionUiResult result = await Task.Run(() =>
             {
                 var fileService = new SkeletalInterchangeFileService();
-                SkeletalInterchangeLoadResult loaded = fileService.Load(openDialog.FileName);
+                CancellationToken token = cancellationSource.Token;
+                SkeletalInterchangeLoadResult loaded = fileService.Load(openDialog.FileName, token);
+                token.ThrowIfCancellationRequested();
                 CoordinateSystemConversionResult converted =
                     new CoordinateSystemConversionService().Convert(
                         loaded.Document.Mesh,
                         optionsDialog.Transform,
-                        loaded.Document.Animation);
+                        loaded.Document.Animation,
+                        token);
                 fileService.Save(
                     saveDialog.FileName,
                     converted.Mesh,
-                    converted.Animation);
+                    converted.Animation,
+                    token);
                 return new SkeletalCoordinateConversionUiResult(
                     converted.Mesh.Positions.Count,
                     converted.Mesh.Joints.Count,
@@ -130,6 +156,17 @@ public partial class MainWindow
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
+        catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
+        {
+            StatusText.Text = "Skeletal coordinate conversion cancelled";
+            FooterText.Text = "The source file was not modified. Any incomplete temporary output was cleaned up.";
+            MessageBox.Show(
+                this,
+                "Coordinate conversion was cancelled. The source file was not modified.",
+                "Skeletal coordinate conversion cancelled",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
         catch (Exception ex) when (
             ex is IOException or UnauthorizedAccessException or InvalidDataException or
             ArgumentException or InvalidOperationException or OverflowException)
@@ -144,6 +181,9 @@ public partial class MainWindow
         }
         finally
         {
+            _activeSkeletalCoordinateConversion = null;
+            if (_cancelSkeletalCoordinateConversionButton is not null)
+                _cancelSkeletalCoordinateConversionButton.IsEnabled = false;
             if (_skeletalCoordinateConversionButton is not null)
                 _skeletalCoordinateConversionButton.IsEnabled = true;
             if (_skeletalInterchangeButton is not null)
