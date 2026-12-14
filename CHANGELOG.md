@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Added a bounded, streaming SHA-256 duplicate audit for source assets, with cancellation, reparse-point protection, resource limits, and read-only reporting. Added a conservative readiness report that combines signature inventory and duplicate findings, assigns next steps to verified signatures, unverified candidates, malformed files and unknown formats, and states conversion/console-output limitations.
+
 - Added bounded PNG chunk/CRC inspection with IHDR, palette, IDAT sequence, IEND, color-type/bit-depth, dimension and unknown-chunk validation. Added synthetic PNG regression fixtures for CRC corruption and malformed chunk ordering. This validates container integrity only; it does not decompress image data or decode pixels.
 
 - Added bounded GLB 2.0 structural inspection for container length, chunk order/alignment/bounds, strict JSON parsing, embedded buffer/BIN consistency and basic scene resource counts. Added regression coverage for valid containers, malformed lengths/JSON, unsupported asset versions, invalid buffer declarations, duplicate JSON chunks, unknown chunks and cancellation. This is structural validation only; it does not decode GLB resources or produce Xbox 360-ready assets.
