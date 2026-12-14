@@ -28,7 +28,11 @@
 - Added cancellation-aware prepared-package texture budget inventory: directory traversal and per-file inspection now observe cancellation, and cancellation is checked before report creation and finalization.
 - Added regression coverage confirming a pre-cancelled budget scan exits without creating its report directory.
 
-# Changelog — Advanced development increment
+# Changelog
+
+## Unreleased
+- Add a bounded, streaming SHA-256 duplicate audit for source assets, with cancellation, reparse-point protection, resource limits, and read-only reporting.
+ — Advanced development increment
 
 ## Mesh repair, material conversion and package preparation
 
