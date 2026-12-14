@@ -134,6 +134,31 @@ try
             opaqueInspection.Warnings.Any(w => w.Contains("opaque alpha", StringComparison.OrdinalIgnoreCase)));
         Check("DDS opaque alpha mode forces decoded preview alpha to 255",
             opaqueDecoded.RgbaPixels.SequenceEqual(new byte[] { 10, 20, 30, 255 }));
+
+        byte[] premultipliedAlphaDds = opaqueAlphaDds.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(premultipliedAlphaDds.AsSpan(144), 2);
+        string premultipliedAlphaPath = Path.Combine(temp, "dx10-premultiplied-alpha.dds");
+        File.WriteAllBytes(premultipliedAlphaPath, premultipliedAlphaDds);
+        DdsTextureInspectionReport premultipliedInspection = new DdsTextureInspector().Inspect(premultipliedAlphaPath);
+        Check("DDS premultiplied alpha metadata is explicitly disclosed",
+            premultipliedInspection.Warnings.Any(w => w.Contains("premultiplied", StringComparison.OrdinalIgnoreCase)));
+
+        byte[] customAlphaDds = opaqueAlphaDds.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(customAlphaDds.AsSpan(144), 4);
+        string customAlphaPath = Path.Combine(temp, "dx10-custom-alpha.dds");
+        File.WriteAllBytes(customAlphaPath, customAlphaDds);
+        DdsTextureInspectionReport customInspection = new DdsTextureInspector().Inspect(customAlphaPath);
+        Check("DDS custom alpha metadata is explicitly disclosed",
+            customInspection.Warnings.Any(w => w.Contains("custom alpha", StringComparison.OrdinalIgnoreCase)));
+
+        byte[] invalidAlphaDds = opaqueAlphaDds.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(invalidAlphaDds.AsSpan(144), 8);
+        string invalidAlphaPath = Path.Combine(temp, "dx10-invalid-alpha.dds");
+        File.WriteAllBytes(invalidAlphaPath, invalidAlphaDds);
+        bool invalidAlphaRejected = false;
+        try { _ = new DdsTextureInspector().Inspect(invalidAlphaPath); }
+        catch (InvalidDataException) { invalidAlphaRejected = true; }
+        Check("DDS inspector rejects reserved DX10 alpha-mode bits", invalidAlphaRejected);
     }
 
     foreach (var compressedFormat in new[]
