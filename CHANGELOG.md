@@ -1,5 +1,6 @@
 ## Unreleased
 
+- GLB-to-PSMB conversion now emits a sibling `.psmb.json` audit manifest with source/output SHA-256 hashes, byte lengths, geometry totals, production-reader validation status and explicit limitations. The source is re-hashed after conversion to detect mutation; existing sidecars are protected from overwrite, and mesh publication is rolled back if the audit sidecar cannot be published. The desktop result displays both hashes and the audit path. Regression coverage verifies the audit metadata and sidecar no-overwrite behavior.
 - Added a direct GLB-to-PSMB conversion service and WPF workflow. Supported GLB triangle geometry is extracted to a staged OBJ, passed through the existing tangent-generation and PSMB exporter, read back with the production PSMB reader, and only then published to the requested output path. Added cancellation and no-overwrite behavior plus regressions for successful read-back, pre-cancellation and destination protection. PSMB remains an application-defined intermediate, not an Xbox 360-native mesh resource; GLB scene transforms, materials, skins, morph targets and animation remain unsupported.
 - Corrected OBJ face-corner serialization for GLB primitives with UVs and normals, aligned geometry-limit error messages with enforced limits, and propagated cancellation into the indexed-mesh OBJ loader.
 
