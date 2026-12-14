@@ -1,0 +1,43 @@
+# Source asset signature inventory
+
+## Purpose
+
+`SourceAssetClassifier` is a bounded first-pass triage service for files that have already been obtained through an authorized workflow. It helps the application avoid treating a filename extension as proof of the underlying format.
+
+## Supported signature checks
+
+The current signature set identifies:
+- PS4 PKG header magic (signature recognition only; not package validation or extraction).
+- PARAM.SFO magic (signature recognition only; not metadata parsing).
+- DDS fixed header signature and header-size field.
+- PNG signature.
+- JPEG start-of-image signature.
+- RIFF/WAVE container signature.
+- Ogg page signature.
+- ZIP local-file, empty-archive, and spanning signatures.
+- Binary glTF 2.0 magic/version/declared-length prefix.
+
+A content signature identifies a format family only. It does not prove that the entire file is valid, uncorrupted, complete, decryptable, or supported by a downstream decoder. The format-specific inspector remains responsible for deeper validation.
+
+## Extension-only candidates
+
+OBJ, MTL, DAT, HDR and selected TT Games resource extensions are reported as candidates when no supported signature exists. Their extensions do not establish that the bytes use the expected layout. In particular, DAT/HDR candidates still require title/build-specific structural inspection against authorized samples.
+
+## Batch inventory
+
+Call `ClassifyFiles` with a list of file paths, such as the paths returned by an existing directory scan. The batch operation:
+- Stops after 100,000 files.
+- Stops if aggregate declared file size exceeds 4 TiB.
+- Checks cancellation between files.
+- Reads at most 32 prefix bytes per file.
+- Returns deterministic filename ordering, per-kind counts, and aggregate declared bytes.
+
+A missing or inaccessible file is reported as an error rather than silently omitted. Callers can preserve their original scan warnings separately.
+
+## Boundaries
+
+This service does not extract PS4 PFS filesystems, decrypt package contents, decompress DAT archives, parse proprietary model/texture formats, or emit native Xbox 360 resources. It is an inventory and routing aid for later format-specific inspectors and decoders.
+
+## Regression tests
+
+The existing Windows regression harness covers verified signatures, extension mismatch, extension-only DAT candidates, malformed DDS headers, unknown binary data, cancellation and aggregate inventory results.
