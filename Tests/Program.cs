@@ -3300,6 +3300,31 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     PreparedPackageVerificationResult packageVerified = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
     Check("Prepared package verification accepts unchanged files and hashes",
         packageVerified.IsValid && packageVerified.VerifiedFileCount == 2 && packageVerified.Issues.Count == 0);
+    using (var canceledManifestOperation = new CancellationTokenSource())
+    {
+        canceledManifestOperation.Cancel();
+        bool createCancellationObserved = false;
+        try
+        {
+            new PreparedPackageManifestService().Create(
+                packageFolder, Path.Combine(packageFolder, "canceled-manifest.json"),
+                project, CompatibilityProfile.BuiltIns[0].Name, canceledManifestOperation.Token);
+        }
+        catch (OperationCanceledException) { createCancellationObserved = true; }
+        Check("Prepared package manifest creation honors cancellation before scanning files",
+            createCancellationObserved &&
+            !File.Exists(Path.Combine(packageFolder, "canceled-manifest.json")));
+
+        bool verifyCancellationObserved = false;
+        try
+        {
+            new PreparedPackageManifestService().Verify(
+                packageFolder, packageManifestPath, canceledManifestOperation.Token);
+        }
+        catch (OperationCanceledException) { verifyCancellationObserved = true; }
+        Check("Prepared package manifest verification honors cancellation before scanning files",
+            verifyCancellationObserved);
+    }
     string packageReadme = Path.Combine(packageFolder, "readme.txt");
     File.WriteAllText(packageReadme, "modified fixture");
     PreparedPackageVerificationResult tamperedPackage = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
