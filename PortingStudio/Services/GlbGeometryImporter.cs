@@ -409,11 +409,32 @@ public sealed class GlbGeometryImporter
         CancellationToken cancellationToken, int components, string semantic)
     {
         JsonElement accessor = GetAccessor(accessorIndex, accessors);
-        if (accessor.GetProperty("componentType").GetInt32() != 5126 ||
-            accessor.GetProperty("type").GetString() != (components == 3 ? "VEC3" : "VEC2"))
-            throw new InvalidDataException($"GLB {semantic} must use a FLOAT {(components == 3 ? "VEC3" : "VEC2")} accessor.");
+        if (accessor.GetProperty("type").GetString() != (components == 3 ? "VEC3" : "VEC2"))
+            throw new InvalidDataException($"GLB {semantic} must use a {(components == 3 ? "VEC3" : "VEC2")} accessor.");
+        int componentType = accessor.GetProperty("componentType").GetInt32();
+        bool normalized = false;
+        if (accessor.TryGetProperty("normalized", out JsonElement normalizedElement))
+        {
+            if (normalizedElement.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidDataException($"GLB {semantic} normalized metadata must be boolean.");
+            normalized = normalizedElement.GetBoolean();
+        }
+        int componentBytes = componentType switch
+        {
+            5120 or 5121 => 1,
+            5122 or 5123 => 2,
+            5126 => 4,
+            _ => throw new InvalidDataException($"GLB {semantic} uses an unsupported component type.")
+        };
+        bool validEncoding = componentType == 5126 && !normalized ||
+            semantic == "NORMAL" && normalized && componentType is 5120 or 5122 ||
+            semantic == "TEXCOORD_0" && normalized && componentType is 5121 or 5123;
+        if (semantic == "POSITION" && (componentType != 5126 || normalized))
+            validEncoding = false;
+        if (!validEncoding)
+            throw new InvalidDataException($"GLB {semantic} uses an unsupported componentType/normalized combination.");
         int count = BoundedCount(accessor, MaximumVertices, semantic);
-        int elementBytes = checked(components * 4);
+        int elementBytes = checked(components * componentBytes);
         var result = new double[checked(count * components)];
 
         if (accessor.TryGetProperty("bufferView", out _))
@@ -425,13 +446,8 @@ public sealed class GlbGeometryImporter
                 if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
                 int at = checked(start + i * stride);
                 for (int component = 0; component < components; component++)
-                {
-                    float value = BitConverter.Int32BitsToSingle(
-                        BinaryPrimitives.ReadInt32LittleEndian(data.Slice(at + component * 4, 4)));
-                    if (!float.IsFinite(value))
-                        throw new InvalidDataException($"GLB {semantic} accessor {accessorIndex} contains a non-finite component.");
-                    result[i * components + component] = value;
-                }
+                    result[i * components + component] = ReadAttributeComponent(
+                        data, at + component * componentBytes, componentType, normalized, semantic, accessorIndex);
             }
         }
         else if (!accessor.TryGetProperty("sparse", out _))
@@ -446,21 +462,14 @@ public sealed class GlbGeometryImporter
             int indexComponentType = sparseIndices.GetProperty("componentType").GetInt32();
             int indexWidth = indexComponentType switch
             {
-                5121 => 1,
-                5123 => 2,
-                5125 => 4,
+                5121 => 1, 5123 => 2, 5125 => 4,
                 _ => throw new InvalidDataException("GLB sparse accessor indices must use unsigned integer components.")
             };
-            ReadOnlySpan<byte> indexData = GetSparsePayload(
-                sparseIndices, views, binary, indexWidth, sparseCount, "indices");
-            ReadOnlySpan<byte> valueData = GetSparsePayload(
-                sparse.GetProperty("values"), views, binary, elementBytes, sparseCount, "values");
-            long indexOffset = sparseIndices.TryGetProperty("byteOffset", out JsonElement indexOffsetElement)
-                ? indexOffsetElement.GetInt64() : 0;
-            long valueOffset = sparse.GetProperty("values").TryGetProperty("byteOffset", out JsonElement valueOffsetElement)
-                ? valueOffsetElement.GetInt64() : 0;
+            ReadOnlySpan<byte> indexData = GetSparsePayload(sparseIndices, views, binary, indexWidth, sparseCount, "indices");
+            ReadOnlySpan<byte> valueData = GetSparsePayload(sparse.GetProperty("values"), views, binary, elementBytes, sparseCount, "values");
+            long indexOffset = sparseIndices.TryGetProperty("byteOffset", out JsonElement indexOffsetElement) ? indexOffsetElement.GetInt64() : 0;
+            long valueOffset = sparse.GetProperty("values").TryGetProperty("byteOffset", out JsonElement valueOffsetElement) ? valueOffsetElement.GetInt64() : 0;
             int previousIndex = -1;
-
             for (int i = 0; i < sparseCount; i++)
             {
                 if ((i & 2047) == 0) cancellationToken.ThrowIfCancellationRequested();
@@ -476,18 +485,31 @@ public sealed class GlbGeometryImporter
                 int targetIndex = checked((int)rawIndex);
                 int valueAt = checked((int)(valueOffset + (long)i * elementBytes));
                 for (int component = 0; component < components; component++)
-                {
-                    float value = BitConverter.Int32BitsToSingle(
-                        BinaryPrimitives.ReadInt32LittleEndian(valueData.Slice(valueAt + component * 4, 4)));
-                    if (!float.IsFinite(value))
-                        throw new InvalidDataException($"GLB {semantic} sparse values contain a non-finite component.");
-                    result[targetIndex * components + component] = value;
-                }
+                    result[targetIndex * components + component] = ReadAttributeComponent(
+                        valueData, valueAt + component * componentBytes, componentType, normalized, semantic, accessorIndex);
                 previousIndex = targetIndex;
             }
         }
-
         return result;
+    }
+
+    private static double ReadAttributeComponent(
+        ReadOnlySpan<byte> data, int offset, int componentType, bool normalized, string semantic, int accessorIndex)
+    {
+        double value = componentType switch
+        {
+            5120 => normalized ? Math.Max((sbyte)data[offset] / 127d, -1d) : (sbyte)data[offset],
+            5121 => normalized ? data[offset] / 255d : data[offset],
+            5122 => normalized ? Math.Max(BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2)) / 32767d, -1d) :
+                BinaryPrimitives.ReadInt16LittleEndian(data.Slice(offset, 2)),
+            5123 => normalized ? BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2)) / 65535d :
+                BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2)),
+            5126 => BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4))),
+            _ => throw new InvalidDataException($"GLB {semantic} accessor {accessorIndex} has an unsupported component type.")
+        };
+        if (!double.IsFinite(value))
+            throw new InvalidDataException($"GLB {semantic} accessor {accessorIndex} contains a non-finite component.");
+        return value;
     }
 
     private static void WriteObjFaceCorner(
