@@ -5959,6 +5959,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     GlbToPsmbConversionResult glbPsmbConversion = new GlbToPsmbConversionService()
         .Convert(triangleGlbPath, trianglePsmbPath);
     IndexedMeshBufferDocument glbPsmbReadBack = new IndexedMeshBufferReader().Read(trianglePsmbPath);
+    using var glbAuditJson = System.Text.Json.JsonDocument.Parse(File.ReadAllText(glbPsmbConversion.AuditManifestPath));
     Check("GLB to PSMB pipeline publishes a production-reader-validated mesh intermediate",
         File.Exists(trianglePsmbPath) &&
         glbPsmbConversion.MeshExport.IsValid &&
@@ -5971,7 +5972,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbPsmbConversion.AuditManifest.SourceSha256.Length == 64 &&
         glbPsmbConversion.AuditManifest.OutputSha256.Length == 64 &&
         glbPsmbConversion.AuditManifest.OutputLengthBytes == new FileInfo(trianglePsmbPath).Length &&
-        glbPsmbConversion.AuditManifest.TrianglesWritten == 1);
+        glbPsmbConversion.AuditManifest.TrianglesWritten == 1 &&
+        glbAuditJson.RootElement.GetProperty("SourceSha256").GetString() == glbPsmbConversion.AuditManifest.SourceSha256 &&
+        glbAuditJson.RootElement.GetProperty("OutputSha256").GetString() == glbPsmbConversion.AuditManifest.OutputSha256);
 
     bool glbPsmbOverwriteRejected = false;
     try { new GlbToPsmbConversionService().Convert(triangleGlbPath, trianglePsmbPath); }
