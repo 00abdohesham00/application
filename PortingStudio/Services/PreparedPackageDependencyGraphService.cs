@@ -23,7 +23,10 @@ public sealed record PreparedPackageDependencyGraph(
     int UnresolvedReferenceCount,
     IReadOnlyList<PreparedPackageDependencyNode> Nodes,
     IReadOnlyList<PreparedPackageDependencyEdge> Edges,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    string? MaterialShaderPlanRelativePath = null,
+    int MaterialsPlanned = 0,
+    int MaterialsRequiringManualReview = 0);
 
 public sealed record PreparedPackageDependencyGraphResult(
     string OutputPath,
@@ -217,7 +220,10 @@ public sealed class PreparedPackageDependencyGraphService
             unresolved,
             nodes,
             edges,
-            warnings);
+            warnings,
+            Path.GetRelativePath(root, shaderPlan.OutputPath).Replace('\\', '/'),
+            shaderPlan.Plan.MaterialsPlanned,
+            shaderPlan.Plan.MaterialsRequiringManualReview);
 
         string temporaryPath = outputPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
@@ -228,6 +234,11 @@ public sealed class PreparedPackageDependencyGraphService
                 stream.Flush(flushToDisk: true);
             }
             File.Move(temporaryPath, outputPath, overwrite: false);
+        }
+        catch
+        {
+            try { if (File.Exists(shaderPlan.OutputPath)) File.Delete(shaderPlan.OutputPath); } catch { }
+            throw;
         }
         finally
         {
