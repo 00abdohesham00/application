@@ -6199,6 +6199,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("GLB material extractor rejects image bytes that do not match the declared MIME type without publishing output",
         invalidEmbeddedImageRejected && !Directory.Exists(invalidEmbeddedImageOutput));
 
+
+    string cancelledMaterialOutput = Path.Combine(temp, "cancelled-glb-material-output");
+    using (var cancelledMaterialToken = new CancellationTokenSource())
+    {
+        cancelledMaterialToken.Cancel();
+        bool cancelledMaterialRejected = false;
+        try
+        {
+            new GlbMaterialTextureExtractor().Extract(
+                materialTextureGlb, cancelledMaterialOutput, cancelledMaterialToken.Token);
+        }
+        catch (OperationCanceledException) { cancelledMaterialRejected = true; }
+        Check("GLB material extraction observes pre-cancellation without publishing output",
+            cancelledMaterialRejected && !Directory.Exists(cancelledMaterialOutput));
+    }
+
     string trianglePsmbPath = Path.Combine(temp, "triangle-geometry.psmb");
     GlbToPsmbConversionResult glbPsmbConversion = new GlbToPsmbConversionService()
         .Convert(triangleGlbPath, trianglePsmbPath);
