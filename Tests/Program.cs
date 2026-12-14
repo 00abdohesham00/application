@@ -1891,6 +1891,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             Check($"DXGI {label} honors padded pitch and clamps non-finite/out-of-range channels",
                 paddedHalfDecoded.Width == 2 && paddedHalfDecoded.Height == 1 &&
                 paddedHalfDecoded.RgbaPixels.SequenceEqual(paddedHalfExpected));
+
+            byte[] shortPitchHalfDds = paddedHalfDds.ToArray();
+            BinaryPrimitives.WriteUInt32LittleEndian(shortPitchHalfDds.AsSpan(20), (uint)(halfRowBytes - 1));
+            string shortPitchHalfPath = Path.Combine(project, $"linear-short-pitch-{label}.dds");
+            File.WriteAllBytes(shortPitchHalfPath, shortPitchHalfDds);
+            bool shortPitchRejected = false;
+            try { _ = new DdsLinearDecoder().DecodeTopMip(shortPitchHalfPath); }
+            catch (InvalidDataException) { shortPitchRejected = true; }
+            Check($"DXGI {label} rejects a row pitch shorter than its pixel row", shortPitchRejected);
+
+            byte[] truncatedHalfDds = paddedHalfDds.AsSpan(0, 148 + halfRowBytes - 1).ToArray();
+            BinaryPrimitives.WriteUInt32LittleEndian(truncatedHalfDds.AsSpan(20), (uint)halfRowBytes);
+            string truncatedHalfPath = Path.Combine(project, $"linear-truncated-{label}.dds");
+            File.WriteAllBytes(truncatedHalfPath, truncatedHalfDds);
+            bool truncatedHalfRejected = false;
+            try { _ = new DdsLinearDecoder().DecodeTopMip(truncatedHalfPath); }
+            catch (InvalidDataException) { truncatedHalfRejected = true; }
+            Check($"DXGI {label} rejects a truncated top-mip row", truncatedHalfRejected);
         }
     }
 
