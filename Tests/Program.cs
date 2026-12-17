@@ -142,6 +142,15 @@ try
     Check("Source asset classifier recognizes little-endian TIFF identifier",
         tiffClassification.Kind == SourceAssetKind.TiffTexture &&
         tiffClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string classicTiffWrongVariantExtension = Path.Combine(readinessRoot, "classic-tiff.btf");
+    File.WriteAllBytes(classicTiffWrongVariantExtension,
+        new byte[] { 0x49, 0x49, 42, 0, 8, 0, 0, 0, 0, 0 });
+    SourceAssetClassification classicTiffWrongVariantClassification =
+        new SourceAssetClassifier().Classify(classicTiffWrongVariantExtension);
+    Check("Source asset classifier flags classic TIFF content using a BigTIFF-only extension",
+        classicTiffWrongVariantClassification.FormatId == "tiff" &&
+        classicTiffWrongVariantClassification.Evidence == SourceAssetEvidence.SignatureExtensionMismatch);
+
     string verifiedBigEndianTiff = Path.Combine(readinessRoot, "verified-big-endian.tiff");
     File.WriteAllBytes(verifiedBigEndianTiff,
         new byte[] { 0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 0 });
