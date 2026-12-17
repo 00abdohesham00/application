@@ -2217,6 +2217,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         rleColorMappedTgaResult.Format == "TGA" &&
         rleColorMappedTgaResult.Width == 256 && rleColorMappedTgaResult.Height == 128);
 
+    colorMappedTgaHeader[17] = 1;
+    File.WriteAllBytes(colorMappedTgaPath, colorMappedTgaHeader.Concat(new byte[6]).ToArray());
+    bool invalidColorMapAttributesRejected = false;
+    try { rasterHeaderInspector.Inspect(colorMappedTgaPath); }
+    catch (InvalidDataException) { invalidColorMapAttributesRejected = true; }
+    Check("Raster header inspector rejects attribute bits unsupported by 24-bit TGA palette entries",
+        invalidColorMapAttributesRejected);
+    colorMappedTgaHeader[17] = 0;
+
     colorMappedTgaHeader[7] = 8;
     File.WriteAllBytes(colorMappedTgaPath, colorMappedTgaHeader.Concat(new byte[6]).ToArray());
     bool invalidColorMapDepthRejected = false;
