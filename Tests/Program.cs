@@ -4936,6 +4936,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         separatePbrMapBinding.ReviewItems.Any(item => item.Contains("map_Pr", StringComparison.Ordinal)) &&
         separatePbrMapBinding.ReviewItems.Any(item => item.Contains("map_Pm", StringComparison.Ordinal)));
 
+    ConvertedMaterialDescription specularPowerMapFixture = pbrMapOnlyFixture with
+    {
+        Name = "SpecularPowerMap",
+        Textures =
+        [
+            new MaterialTextureReference("map_Ns", "specular-power.png", true, "specular-power.png")
+        ]
+    };
+    Xbox360MaterialBinding specularPowerMapBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { specularPowerMapFixture }).Materials.Single();
+    Check("Xbox 360 shader generator explains unsupported per-pixel map_Ns sampling",
+        specularPowerMapBinding.Samplers.Count == 0 &&
+        specularPowerMapBinding.ReviewItems.Any(item =>
+            item.Contains("per-pixel specular-power map", StringComparison.OrdinalIgnoreCase)));
+
     var maskedFactorOnlyFixture = new ConvertedMaterialDescription(
         "MaskedFactorOnly", null, new[] { 1.0, 1.0, 1.0 }, null, null, 0.8, 0, 1.0, null, 0, null, null, 2,
         Array.Empty<MaterialTextureReference>(), Array.Empty<string>(),
