@@ -323,28 +323,54 @@ public sealed class TtGamesGameAnalyzer
         var metadataCorrelations = new List<Ps4MetadataCorrelation>();
         foreach (Ps4PkgHeaderReport pkg in pkgReports)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             string? packageDirectory = Path.GetDirectoryName(pkg.SourcePath);
-            foreach (Ps4SfoReport sfo in sfoReports.Where(item =>
-                         string.Equals(Path.GetDirectoryName(item.SourcePath), packageDirectory,
-                             StringComparison.OrdinalIgnoreCase)))
+            Ps4SfoReport[] adjacentMetadata = sfoReports.Where(item =>
+                    string.Equals(Path.GetDirectoryName(item.SourcePath), packageDirectory,
+                        StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (adjacentMetadata.Length == 0)
+                continue;
+
+            // A directory can contain several packages and several SFO files.
+            // Correlating every SFO with every PKG creates misleading mismatch
+            // warnings. Prefer a unique CONTENT_ID match; fall back to proximity
+            // only when there is exactly one adjacent SFO.
+            Ps4SfoReport[] identityMatches = adjacentMetadata.Where(item =>
             {
-                string? metadataContentId = sfo.GetValue("CONTENT_ID");
-                bool? matches = string.IsNullOrWhiteSpace(metadataContentId)
-                    ? null
-                    : string.Equals(pkg.ContentId, metadataContentId, StringComparison.OrdinalIgnoreCase);
-                string assessment = matches switch
-                {
-                    true => "SFO CONTENT_ID matches the adjacent PKG public-header content ID.",
-                    false => "SFO CONTENT_ID does not match the adjacent PKG public-header content ID.",
-                    _ => "Adjacent SFO does not expose CONTENT_ID; direct identity comparison is unavailable."
-                };
-                metadataCorrelations.Add(new Ps4MetadataCorrelation(
-                    Path.GetRelativePath(root, pkg.SourcePath).Replace('\\', '/'),
-                    Path.GetRelativePath(root, sfo.SourcePath).Replace('\\', '/'),
-                    pkg.ContentId, metadataContentId, matches, assessment));
-                if (matches == false)
-                    warnings.Add($"PS4 metadata mismatch: adjacent SFO '{Path.GetRelativePath(root, sfo.SourcePath)}' CONTENT_ID does not match PKG '{Path.GetRelativePath(root, pkg.SourcePath)}'.");
+                string? id = item.GetValue("CONTENT_ID");
+                return !string.IsNullOrWhiteSpace(pkg.ContentId) &&
+                    !string.IsNullOrWhiteSpace(id) &&
+                    string.Equals(pkg.ContentId, id, StringComparison.OrdinalIgnoreCase);
+            }).ToArray();
+
+            Ps4SfoReport? selectedSfo = identityMatches.Length == 1
+                ? identityMatches[0]
+                : identityMatches.Length == 0 && adjacentMetadata.Length == 1
+                    ? adjacentMetadata[0]
+                    : null;
+            if (selectedSfo is null)
+            {
+                warnings.Add($"PS4 metadata correlation for PKG '{Path.GetRelativePath(root, pkg.SourcePath)}' is ambiguous: {adjacentMetadata.Length} adjacent SFO file(s), {identityMatches.Length} unique CONTENT_ID match(es). No arbitrary pairing was made.");
+                continue;
             }
+
+            string? metadataContentId = selectedSfo.GetValue("CONTENT_ID");
+            bool? matches = string.IsNullOrWhiteSpace(metadataContentId)
+                ? null
+                : string.Equals(pkg.ContentId, metadataContentId, StringComparison.OrdinalIgnoreCase);
+            string assessment = matches switch
+            {
+                true => "SFO CONTENT_ID matches the PKG public-header content ID.",
+                false => "The only adjacent SFO CONTENT_ID does not match the PKG public-header content ID.",
+                _ => "Adjacent SFO does not expose CONTENT_ID; direct identity comparison is unavailable."
+            };
+            metadataCorrelations.Add(new Ps4MetadataCorrelation(
+                Path.GetRelativePath(root, pkg.SourcePath).Replace('\\', '/'),
+                Path.GetRelativePath(root, selectedSfo.SourcePath).Replace('\\', '/'),
+                pkg.ContentId, metadataContentId, matches, assessment));
+            if (matches == false)
+                warnings.Add($"PS4 metadata mismatch: adjacent SFO '{Path.GetRelativePath(root, selectedSfo.SourcePath)}' CONTENT_ID does not match PKG '{Path.GetRelativePath(root, pkg.SourcePath)}'.");
         }
 
         SourceAssetInventoryReport sourceInventory =
