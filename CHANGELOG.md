@@ -1,3 +1,6 @@
+# Unreleased
+- Expanded source-asset signature triage to recognize KTX2, BMP and TIFF headers, preserve extension-mismatch evidence, and flag truncated KTX2 containers; added focused regression fixtures. Recognition is identification only, not full decoding or conversion.
+
 - Hardened Xbox 360 material package verification: the verifier now requires explicit SHA-256 declarations for source and texture integrity, calculates each bundled texture's digest and byte count from the same opened read-only stream, rejects growth/truncation during hashing, and enforces a one-million-submesh inspection ceiling. Added focused regressions for unsupported integrity algorithms and pre-cancelled verification. The complete Windows regression suite was intentionally not run in this implementation batch; verification remains pending.
 
 - Hardened the MTL-to-shader planning handoff: resolved texture paths are normalized to portable package-relative paths against an explicit allowed root, files that disappear or resolve outside that root are rejected, reparse points are refused, and unsafe unresolved references are represented without preserving traversal paths. The dependency-graph workflow now passes its selected asset root into the planner.
