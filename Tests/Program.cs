@@ -4569,6 +4569,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !malformedHashPackage.IsValid &&
         malformedHashPackage.Issues.Any(i => i.Contains("Invalid SHA-256 value", StringComparison.Ordinal)));
 
+    string duplicatePreparedManifestText = packageManifestText.Replace(
+        "\"Schema\": \"PortingStudio.PreparedAssetPackage.v1\"",
+        "\"Schema\": \"PortingStudio.PreparedAssetPackage.v1\", \"schema\": \"PortingStudio.PreparedAssetPackage.v1\"",
+        StringComparison.Ordinal);
+    File.WriteAllText(packageManifestPath, duplicatePreparedManifestText);
+    PreparedPackageVerificationResult duplicatePreparedManifest =
+        new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification rejects case-variant duplicate JSON properties",
+        !duplicatePreparedManifest.IsValid &&
+        duplicatePreparedManifest.Issues.Any(i => i.Contains("duplicate property", StringComparison.OrdinalIgnoreCase)));
+
     File.WriteAllText(packageManifestPath, packageManifestText);
     string unsafeManifestText = packageManifestText.Replace(
         "model.obj", "../escape.obj", StringComparison.Ordinal);

@@ -100,12 +100,17 @@ public sealed class PreparedPackageManifestService
         PreparedPackageManifest? manifest;
         try
         {
-            if (new FileInfo(manifestFile).Length > MaximumManifestBytes)
-                return new PreparedPackageVerificationResult(false, 0, ["Manifest exceeds the 64 MiB safety limit."]);
             cancellationToken.ThrowIfCancellationRequested();
             using var manifestStream = new FileStream(
-                manifestFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-            manifest = JsonSerializer.Deserialize<PreparedPackageManifest>(manifestStream);
+                manifestFile, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 64 * 1024, FileOptions.SequentialScan);
+            if (manifestStream.Length > MaximumManifestBytes)
+                return new PreparedPackageVerificationResult(false, 0, ["Manifest exceeds the 64 MiB safety limit."]);
+            using JsonDocument manifestDocument = JsonDocument.Parse(
+                manifestStream, new JsonDocumentOptions { MaxDepth = 64 });
+            RejectDuplicateProperties(manifestDocument.RootElement, "$");
+            cancellationToken.ThrowIfCancellationRequested();
+            manifest = manifestDocument.RootElement.Deserialize<PreparedPackageManifest>();
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -227,6 +232,27 @@ public sealed class PreparedPackageManifestService
         }
 
         return new PreparedPackageVerificationResult(issues.Count == 0 && verified == manifest.Files.Count, verified, issues);
+    }
+
+    private static void RejectDuplicateProperties(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new JsonException(
+                        $"Prepared package manifest contains duplicate property '{property.Name}' at {path}.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, $"{path}[{index++}]");
+        }
     }
 
     private static bool PathsOverlap(string a, string b)
