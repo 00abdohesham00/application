@@ -1,3 +1,10 @@
+## 2026-12-17 — TGA parser boundary and alpha validation
+
+- Added bounds checks for the optional TGA image-ID field in both header inspection and pixel decoding.
+- Aligned malformed true-color attribute-bit declarations with invalid-data error classification.
+- Added regressions for truncated image IDs, 16-bit one-bit alpha, grayscale-plus-alpha, 32-bit indexed-palette alpha, and malformed true-color attribute declarations.
+- Windows build/compile verification is pending for these final follow-up changes.
+
 ## 2026-12-17 — TGA image-ID bounds and alpha regression coverage
 
 - TGA decoder and header inspector now reject image-ID lengths that extend past the available source bytes before advancing to palette/pixel data.
