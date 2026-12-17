@@ -495,3 +495,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Tightened the sampler estimate to count only actual supported texture bindings (a constant base color is not a texture sampler); the stage estimate remains a separate shader-work estimate. Updated expected counts accordingly.
 
 - Fixed whitespace-only alpha-mode metadata handling so it is treated as absent consistently and does not suppress the required manual-review warning for an opacity map. Added a regression case.
+
+- Hardened the translation planner's texture-reference boundary to reject rooted paths, traversal segments, backslash/drive-qualified paths, empty path segments and embedded NUL characters before writing plan JSON. Added a traversal-path regression.

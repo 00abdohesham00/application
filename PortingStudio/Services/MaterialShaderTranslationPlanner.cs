@@ -96,8 +96,9 @@ public sealed class MaterialShaderTranslationPlanner
                 cancellationToken.ThrowIfCancellationRequested();
                 if (texture is null || string.IsNullOrWhiteSpace(texture.Property) ||
                     string.IsNullOrWhiteSpace(texture.RelativePath) ||
-                    texture.Property.Length > 256 || texture.RelativePath.Length > MaximumTexturePathLength)
-                    throw new InvalidDataException($"Material '{material.Name}' contains an invalid or oversized texture reference.");
+                    texture.Property.Length > 256 || texture.RelativePath.Length > MaximumTexturePathLength ||
+                    !IsSafeRelativeTexturePath(texture.RelativePath))
+                    throw new InvalidDataException($"Material '{material.Name}' contains an invalid, unsafe or oversized texture reference.");
                 if (texture.MapOptions is { } mapOptions)
                 {
                     if (mapOptions.Count > 64)
@@ -302,6 +303,11 @@ public sealed class MaterialShaderTranslationPlanner
         if (material.UnsupportedProperties.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException($"Material '{name}' contains an empty unsupported-property entry.");
     }
+
+    private static bool IsSafeRelativeTexturePath(string path) =>
+        !path.Contains('\\') && !path.Contains(':') && !Path.IsPathRooted(path) &&
+        !path.Contains('\0') &&
+        !path.Split('/').Any(part => part is "" or "." or "..");
 
     private static string? MapSlot(string property) => property.ToLowerInvariant() switch
     {

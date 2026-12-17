@@ -4846,6 +4846,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         factorOnlyAlphaReport.Features.Any(feature =>
             feature.Feature == "Transparency/alpha test" &&
             feature.SourceEvidence.Contains("ps_alpha_mode", StringComparison.Ordinal)));
+    bool unsafePlannerTexturePathRejected = false;
+    try
+    {
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[]
+            {
+                maskedFactorOnlyFixture with
+                {
+                    Textures = [new MaterialTextureReference("map_Kd", "../outside.png", true, "C:/outside.png")]
+                }
+            },
+            Path.Combine(temp, "unsafe-planner-texture.json"));
+    }
+    catch (InvalidDataException) { unsafePlannerTexturePathRejected = true; }
+    Check("Material translation planner rejects traversal texture paths before writing a plan",
+        unsafePlannerTexturePathRejected);
+
     var unlitIgnoredSamplerFixture = glbUnlitPlannerFixture with
     {
         Name = "UnlitIgnoredMaps",
