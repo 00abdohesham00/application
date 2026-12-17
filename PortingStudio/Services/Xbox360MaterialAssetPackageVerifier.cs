@@ -104,18 +104,34 @@ public static class Xbox360MaterialAssetPackageVerifier
             throw new InvalidDataException("Pipeline and shader bindings manifests disagree on material count.");
 
         var shaderFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (JsonElement binding in bindings.EnumerateArray())
+        var materialBindings = new Dictionary<string, (string Pixel, string Vertex)>(
+            StringComparer.OrdinalIgnoreCase);
+        JsonElement.ArrayEnumerator manifestMaterialItems = manifestMaterials.EnumerateArray();
+        JsonElement.ArrayEnumerator bindingItems = bindings.EnumerateArray();
+        int materialIndex = 0;
+        while (manifestMaterialItems.MoveNext() && bindingItems.MoveNext())
         {
             cancellationToken.ThrowIfCancellationRequested();
+            JsonElement manifestMaterial = manifestMaterialItems.Current;
+            JsonElement binding = bindingItems.Current;
+            string materialName = ReadString(binding, "MaterialName");
+            string manifestMaterialName = ReadString(manifestMaterial, "MaterialName");
             string pixelShader = ReadString(binding, "PixelShader");
             string vertexShader = ReadString(binding, "VertexShader");
-            foreach (string shader in new[] { pixelShader, vertexShader })
-            {
-                if (!IsSafeShaderFileName(shader))
-                    throw new InvalidDataException("Shader bindings contain an unsafe shader filename.");
-                shaderFiles.Add(shader);
-            }
+            if (!string.Equals(materialName, manifestMaterialName, StringComparison.Ordinal) ||
+                !string.Equals(pixelShader, ReadString(manifestMaterial, "PixelShader"), StringComparison.Ordinal) ||
+                !string.Equals(vertexShader, ReadString(manifestMaterial, "VertexShader"), StringComparison.Ordinal) ||
+                !materialBindings.TryAdd(materialName, (pixelShader, vertexShader)))
+                throw new InvalidDataException("Pipeline and shader manifests disagree on a material name or shader assignment.");
+            if (!IsSafeShaderFileName(pixelShader) || !IsSafeShaderFileName(vertexShader))
+                throw new InvalidDataException("Shader bindings contain an unsafe shader filename.");
+            shaderFiles.Add(pixelShader);
+            shaderFiles.Add(vertexShader);
+            materialIndex++;
         }
+        if (materialIndex != manifestMaterials.GetArrayLength() ||
+            materialIndex != bindings.GetArrayLength())
+            throw new InvalidDataException("Material binding manifests have inconsistent material inventories.");
 
         foreach (string shader in shaderFiles)
         {
@@ -137,10 +153,26 @@ public static class Xbox360MaterialAssetPackageVerifier
         int matchedSubmeshes = 0;
         foreach (JsonElement submesh in submeshes.EnumerateArray())
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            string materialName = ReadString(submesh, "MaterialName");
             if (!submesh.TryGetProperty("HasMaterialBinding", out JsonElement hasBinding) ||
                 hasBinding.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 throw new InvalidDataException("Material package contains an invalid submesh binding record.");
-            if (hasBinding.GetBoolean()) matchedSubmeshes++;
+            if (hasBinding.GetBoolean())
+            {
+                matchedSubmeshes++;
+                if (!materialBindings.TryGetValue(materialName, out var materialShaders) ||
+                    !string.Equals(ReadString(submesh, "PixelShader"), materialShaders.Pixel, StringComparison.Ordinal) ||
+                    !string.Equals(ReadString(submesh, "VertexShader"), materialShaders.Vertex, StringComparison.Ordinal))
+                    throw new InvalidDataException($"Submesh '{materialName}' does not reference its declared material shader binding.");
+            }
+            else if (submesh.TryGetProperty("PixelShader", out JsonElement pixel) &&
+                         pixel.ValueKind != JsonValueKind.Null ||
+                     submesh.TryGetProperty("VertexShader", out JsonElement vertex) &&
+                         vertex.ValueKind != JsonValueKind.Null)
+            {
+                throw new InvalidDataException("An unbound submesh unexpectedly references a generated shader.");
+            }
         }
         if (ReadInt32(manifest, "MatchedSubmeshes") != matchedSubmeshes || matchedSubmeshes == 0)
             throw new InvalidDataException("Material package matched-submesh total is inconsistent or empty.");
