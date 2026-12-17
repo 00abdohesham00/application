@@ -27,9 +27,13 @@ public sealed class TtGamesDatHeaderInspector
     private const long MaximumHeaderBytes = 64L * 1024 * 1024;
     private const uint MaximumEntries = 2_000_000;
 
-    public TtGamesDatHeaderReport Inspect(string datPath, string? hdrPath = null)
+    public TtGamesDatHeaderReport Inspect(
+        string datPath,
+        string? hdrPath = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(datPath);
+        cancellationToken.ThrowIfCancellationRequested();
         string dat = Path.GetFullPath(datPath);
         if (!File.Exists(dat)) throw new FileNotFoundException("DAT file not found.", dat);
         RejectReparse(dat);
@@ -63,6 +67,7 @@ public sealed class TtGamesDatHeaderInspector
                 throw new InvalidDataException("HDR companion is shorter than its prefix and common header.");
 
             bytes = File.ReadAllBytes(hdr);
+            cancellationToken.ThrowIfCancellationRequested();
             baseOffset = 4; // documented HDR prefix/DUMMY word
             metadataEnd = bytes.Length;
             reportOffset = baseOffset;
@@ -78,6 +83,7 @@ public sealed class TtGamesDatHeaderInspector
             Span<byte> prefix = stackalloc byte[16];
             int prefixLength = (int)Math.Min(prefix.Length, stream.Length);
             stream.ReadExactly(prefix[..prefixLength]);
+            cancellationToken.ThrowIfCancellationRequested();
             if (prefixLength == prefix.Length && prefix.SequenceEqual("CMP2CMP2CMP2CMP2"u8))
                 return Unknown(source, false, 0, "Whole-DAT CMP2 compression is present; decompression is not performed by this inspector.");
 
@@ -102,6 +108,7 @@ public sealed class TtGamesDatHeaderInspector
             bytes = new byte[checked((int)infoSize)];
             stream.Position = checked((long)decodedOffset);
             stream.ReadExactly(bytes);
+            cancellationToken.ThrowIfCancellationRequested();
             baseOffset = 0;
             metadataEnd = bytes.Length;
             reportOffset = checked((long)decodedOffset);
@@ -116,13 +123,17 @@ public sealed class TtGamesDatHeaderInspector
             bytes.AsSpan((int)baseOffset + 8, 4).SequenceEqual("0TAD"u8))
         {
             return InspectCc4(source, bytes, baseOffset, metadataEnd, hdr is not null,
-                datLength, warnings, reportOffset);
+                datLength, warnings, reportOffset, cancellationToken);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return InspectLegacy(source, bytes, baseOffset, metadataEnd, hdr is not null, reportOffset);
     }
 
-    private static TtGamesDatHeaderReport InspectCc4(string source, byte[] data, long start, long metadataEnd, bool separate, long datLength, List<string> warnings, long reportOffset)
+    private static TtGamesDatHeaderReport InspectCc4(
+        string source, byte[] data, long start, long metadataEnd, bool separate,
+        long datLength, List<string> warnings, long reportOffset,
+        CancellationToken cancellationToken)
     {
         long remaining = metadataEnd - start;
         if (remaining < 32) throw new InvalidDataException("CC4 header prefix is truncated.");
@@ -167,6 +178,8 @@ public sealed class TtGamesDatHeaderInspector
         var validPayloadRanges = new List<(ulong Start, ulong End)>();
         for (uint i = 0; i < tableFiles; i++)
         {
+            if ((i & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             int entry = checked(recordOffset + checked((int)(i * (uint)physicalRecordSize)));
             ulong payloadOffset;
             uint compressedSize;
@@ -240,6 +253,8 @@ public sealed class TtGamesDatHeaderInspector
         var seenPayloadRanges = new HashSet<(ulong Start, ulong End)>();
         foreach (var range in validPayloadRanges)
         {
+            if ((overlappingRecords & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             bool exactAlias = !seenPayloadRanges.Add((range.Start, range.End));
             if (hasPreviousRange && range.Start < furthestEnd)
             {
