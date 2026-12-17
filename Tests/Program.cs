@@ -3372,6 +3372,46 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         inspectedMaterialShaderPlan.Plan.Materials[0].MaterialName == "Demo" &&
         File.Exists(inspectedMaterialShaderPlanPath) &&
         !File.Exists(Path.Combine(project, "Models", "Demo.shader-plan.json")));
+
+    string outsideShaderTexturePath = Path.Combine(temp, "outside-shader-texture.png");
+    File.WriteAllBytes(outsideShaderTexturePath, [1, 2, 3]);
+    ConvertedMaterialDescription escapingShaderTextureFixture =
+        readOnlyMaterialInspection.MaterialDescriptions![0] with
+        {
+            Textures =
+            [
+                new MaterialTextureReference("map_Kd", "../outside-shader-texture.png", true, outsideShaderTexturePath)
+            ]
+        };
+    bool escapingShaderTextureRejected = false;
+    try
+    {
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { escapingShaderTextureFixture },
+            Path.Combine(temp, "escaping-shader-texture-plan.json"),
+            allowedTextureRootDirectory: project);
+    }
+    catch (InvalidDataException) { escapingShaderTextureRejected = true; }
+    Check("Material shader planner rejects resolved textures outside the allowed project root",
+        escapingShaderTextureRejected);
+
+    ConvertedMaterialDescription unresolvedTraversalTextureFixture =
+        readOnlyMaterialInspection.MaterialDescriptions![0] with
+        {
+            Textures =
+            [
+                new MaterialTextureReference("map_Kd", "../../outside.png", false, null)
+            ]
+        };
+    MaterialShaderTranslationPlanResult unresolvedTraversalTexturePlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { unresolvedTraversalTextureFixture },
+            Path.Combine(temp, "unresolved-traversal-shader-plan.json"),
+            allowedTextureRootDirectory: project);
+    Check("Material shader planner safely labels unresolved traversal references without preserving unsafe paths",
+        unresolvedTraversalTexturePlan.Plan.Materials.Single().TextureBindings.Single().RelativePath ==
+            "__unresolved__/texture_0000" &&
+        !unresolvedTraversalTexturePlan.Plan.Materials.Single().TextureBindings.Single().Exists);
     string textureOptionsMtl = Path.Combine(project, "Models", "texture-map-options.mtl");
     File.WriteAllText(textureOptionsMtl,
         "newmtl TextureOptions\nmap_Kd -s 2 2 1 -o 0.25 0.5 0 -clamp on -imfchan r ../Textures/tiny.ppm\n");
