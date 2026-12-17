@@ -25,6 +25,9 @@ public sealed class DdsBc45Decoder
         bool isBc5 = report.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase);
         if (!report.IsBlockCompressed || (!isBc4 && !isBc5))
             throw new NotSupportedException("The BC4/BC5 decoder accepts only BC4 or BC5 DDS textures.");
+        if (report.PixelFormat.Contains("TYPELESS", StringComparison.OrdinalIgnoreCase))
+            throw new NotSupportedException(
+                "Typeless BC4/BC5 DDS data requires an explicit concrete UNORM or SNORM view format before decoding.");
         bool isSigned = report.PixelFormat.Contains("SNORM", StringComparison.OrdinalIgnoreCase);
         if (report.ArraySize != 1 || report.IsCubeMap || report.ResourceDimension == "Texture3D")
             throw new NotSupportedException("The BC4/BC5 decoder currently accepts only a single 2D texture surface.");
