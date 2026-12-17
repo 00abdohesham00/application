@@ -61,6 +61,11 @@ public sealed class GlbGeometryImporter
         JsonElement root = document.RootElement;
         if (!root.TryGetProperty("meshes", out JsonElement meshes) || meshes.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("GLB contains no mesh array to import.");
+        JsonElement materials = root.TryGetProperty("materials", out JsonElement materialArray)
+            ? materialArray : default;
+        if (materials.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Array) ||
+            (materials.ValueKind == JsonValueKind.Array && materials.GetArrayLength() > 16_384))
+            throw new InvalidDataException("GLB materials must be an array containing no more than 16384 entries.");
         if (!root.TryGetProperty("bufferViews", out JsonElement views) || views.ValueKind != JsonValueKind.Array ||
             !root.TryGetProperty("accessors", out JsonElement accessors) || accessors.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("GLB geometry requires bufferViews and accessors.");
@@ -78,7 +83,7 @@ public sealed class GlbGeometryImporter
         string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var warnings = new List<string>
         {
-            "Materials, skins, morph targets and animations are not exported.",
+            "GLB primitive material indices are preserved as stable usemtl labels; run GLB material extraction to generate the matching materials.mtl and image assets. Material properties are not embedded in the PSMB mesh payload.",
             "COLOR_0 vertex colors, TANGENT frames, TEXCOORD_1 and higher UV sets, and custom vertex attributes are not exported by the OBJ intermediate.",
             "POSITION supports FLOAT VEC3; NORMAL supports FLOAT or normalized signed BYTE/SHORT VEC3; TEXCOORD_0 supports FLOAT or normalized unsigned BYTE/SHORT VEC2. Only embedded buffer data is read."
         };
@@ -87,6 +92,7 @@ public sealed class GlbGeometryImporter
         int normalsWritten = 0;
         int trianglesWritten = 0;
         int primitivesWritten = 0;
+        int primitivesWithoutMaterial = 0;
 
         try
         {
@@ -114,6 +120,15 @@ public sealed class GlbGeometryImporter
                             throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid mode.");
                         if (mode != 4)
                             throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} is not a triangle list (mode 4).");
+                        int? materialIndex = null;
+                        if (primitive.TryGetProperty("material", out JsonElement materialElement))
+                        {
+                            if (!materialElement.TryGetInt32(out int parsedMaterial) ||
+                                materials.ValueKind != JsonValueKind.Array ||
+                                parsedMaterial < 0 || parsedMaterial >= materials.GetArrayLength())
+                                throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} references an invalid material index.");
+                            materialIndex = parsedMaterial;
+                        }
                         if (!primitive.TryGetProperty("attributes", out JsonElement attributes) ||
                             attributes.ValueKind != JsonValueKind.Object ||
                             !attributes.TryGetProperty("POSITION", out JsonElement positionElement) ||
@@ -173,6 +188,10 @@ public sealed class GlbGeometryImporter
 
                         writer.WriteLine();
                         writer.WriteLine($"o glb_node_{instance.NodeIndex}_mesh_{meshIndex}_primitive_{primitiveIndex}");
+                        if (materialIndex.HasValue)
+                            writer.WriteLine($"usemtl glb_material_{materialIndex.Value:D4}");
+                        else
+                            primitivesWithoutMaterial++;
                         int firstObjIndex = checked(verticesWritten + 1);
                         int firstObjUvIndex = checked(textureCoordinatesWritten + 1);
                         int firstObjNormalIndex = checked(normalsWritten + 1);
@@ -232,6 +251,8 @@ public sealed class GlbGeometryImporter
                         primitivesWritten++;
                     }
                 }
+                if (primitivesWithoutMaterial > 0)
+                    warnings.Add($"{primitivesWithoutMaterial:N0} GLB primitive(s) have no explicit material and will use the downstream default material.");
                 writer.Flush();
             }
 

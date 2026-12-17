@@ -59,7 +59,6 @@ public sealed class GlbMaterialMtlExporter
 
         var output = new StringBuilder(Math.Min(4 * 1024 * 1024, Math.Max(1024, checked((int)Math.Min(info.Length, int.MaxValue)))));
         var warnings = new List<string>();
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int textureCount = 0;
 
         for (int i = 0; i < materials.GetArrayLength(); i++)
@@ -69,8 +68,8 @@ public sealed class GlbMaterialMtlExporter
             if (material.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"GLB material {i} must be an object.");
 
-            string originalName = ReadString(material, "name", $"glb_material_{i:D4}");
-            string name = MakeUniqueName(originalName, i, names);
+            // The GLB geometry importer uses the same stable index-based label.
+            string name = $"glb_material_{i:D4}";
             JsonElement pbr = material.TryGetProperty("pbrMetallicRoughness", out JsonElement pbrElement)
                 ? pbrElement : default;
             if (pbr.ValueKind is not (JsonValueKind.Object or JsonValueKind.Undefined))
@@ -216,23 +215,6 @@ public sealed class GlbMaterialMtlExporter
             return string.Empty;
         return FormattableString.Invariant(
             $"-s {scale[0]:R} {scale[1]:R} 1 -o {offset[0]:R} {offset[1]:R} 0 ");
-    }
-
-    private static string MakeUniqueName(string value, int index, HashSet<string> names)
-    {
-        var builder = new StringBuilder(Math.Min(value.Length, 80));
-        foreach (char ch in value)
-        {
-            if (builder.Length >= 64) break;
-            builder.Append(char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-' or '.' ? ch : '_');
-        }
-        string stem = builder.ToString().Trim('_', '.', '-');
-        if (stem.Length == 0) stem = $"glb_material_{index:D4}";
-        string candidate = stem;
-        int suffix = 1;
-        while (!names.Add(candidate))
-            candidate = $"{stem}_{suffix++}";
-        return candidate;
     }
 
     private static double ReadNumber(JsonElement owner, string property, double fallback)

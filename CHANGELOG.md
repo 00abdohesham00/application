@@ -377,3 +377,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Regression tests have been deferred as requested and this increment is pending the final test pass.
 
 - GLB-to-MTL export now carries representable KHR_texture_transform scale/offset values into MTL map options, retains the complete transform in the JSON manifest, and warns when rotation or a non-zero UV set cannot be represented by the MTL bridge. Non-default glTF normal scale and occlusion strength are also called out for manual material tuning.
+
+- GLB geometry import now preserves each primitive's material index as a stable `usemtl glb_material_####` label in the OBJ intermediate. The GLB material-to-MTL bridge emits the same index-based `newmtl` names, allowing generated PSMB submesh material labels to match the extracted MTL library for the existing material/shader package workflow. Primitives without an explicit material are counted and reported; out-of-range material indices are rejected.
