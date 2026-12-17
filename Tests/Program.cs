@@ -3435,7 +3435,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     MaterialConversionResult alphaMetadataConversion =
         new MtlMaterialConversionService().Inspect(alphaMetadataMtl, project);
     Check("MTL conversion reads Porting Studio alpha mode and cutoff for factor-only materials",
-        alphaMetadataConversion.MaterialDescriptions is { Count: 2 } &&
+        alphaMetadataConversion.MaterialDescriptions is { Count: 3 } &&
         alphaMetadataConversion.MaterialDescriptions[0].PortingStudioAlphaMode == "mask" &&
         alphaMetadataConversion.MaterialDescriptions[0].PortingStudioAlphaCutoff == 0.42 &&
         alphaMetadataConversion.MaterialDescriptions[1].PortingStudioAlphaMode == "blend" &&
@@ -5168,6 +5168,47 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         blendedAlphaBinding.AlphaMode == Xbox360AlphaMode.AlphaBlend &&
         !blendedAlphaBinding.DepthWrite &&
         !blendedAlphaShader.Contains("clip(alpha - EmissiveCutoff.a)", StringComparison.Ordinal));
+
+    var overridingAlphaFixture = maskedAlphaFixture with
+    {
+        Name = "MapOptionOverridesMaterialAlpha",
+        PortingStudioAlphaMode = "mask",
+        PortingStudioAlphaCutoff = 0.82,
+        Textures =
+        [
+            maskedAlphaFixture.Textures[0] with
+            {
+                MapOptions = new Dictionary<string, string>
+                {
+                    ["-ps-alpha-mode"] = "blend",
+                    ["-ps-alpha-cutoff"] = "0.13",
+                    ["-imfchan"] = "m"
+                }
+            }
+        ]
+    };
+    Xbox360MaterialBinding overridingAlphaBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { overridingAlphaFixture }).Materials[0];
+    Check("Xbox 360 shader generator applies map_d alpha extensions before selecting blend permutation",
+        overridingAlphaBinding.AlphaMode == Xbox360AlphaMode.AlphaBlend &&
+        !overridingAlphaBinding.DepthWrite &&
+        overridingAlphaBinding.PixelConstants.Single(constant =>
+            constant.Name == "EmissiveCutoff").Value[3] == 0.13f);
+
+    var missingOpacityAlphaFixture = maskedAlphaFixture with
+    {
+        Name = "MissingOpacityStillPreservesMode",
+        Textures =
+        [
+            maskedAlphaFixture.Textures[0] with { Exists = false, ResolvedPath = null }
+        ]
+    };
+    Xbox360MaterialBinding missingOpacityAlphaBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { missingOpacityAlphaFixture }).Materials[0];
+    Check("Xbox 360 shader generator preserves map_d alpha policy when its texture is unresolved",
+        missingOpacityAlphaBinding.AlphaMode == Xbox360AlphaMode.AlphaTest &&
+        missingOpacityAlphaBinding.PixelConstants.Single(constant =>
+            constant.Name == "EmissiveCutoff").Value[3] == 0.27f);
 
     var scaledNormalFixture = new ConvertedMaterialDescription(
         "ScaledNormal", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
