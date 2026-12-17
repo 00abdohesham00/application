@@ -81,6 +81,7 @@ public sealed class MaterialShaderTranslationPlanner
                 throw new InvalidDataException("Shader planning received a material with a missing or oversized name.");
             if (material.Textures is null || material.UnsupportedProperties is null)
                 throw new InvalidDataException($"Material '{material.Name}' contains missing feature collections.");
+            ValidateMaterialValues(material);
             if (material.Textures.Count > MaximumTextureBindingsPerMaterial)
                 throw new InvalidDataException($"Material '{material.Name}' exceeds the {MaximumTextureBindingsPerMaterial} texture-binding limit.");
             totalTextureBindings = checked(totalTextureBindings + material.Textures.Count);
@@ -253,6 +254,43 @@ public sealed class MaterialShaderTranslationPlanner
         }
 
         return new MaterialShaderTranslationPlanResult(fullOutput, plan);
+    }
+
+    private static void ValidateMaterialValues(ConvertedMaterialDescription material)
+    {
+        static bool IsFinite(double value) => double.IsFinite(value);
+        static void ValidateColor(double[]? color, string property, string materialName)
+        {
+            if (color is null) return;
+            if (color.Length != 3 || color.Any(value => !double.IsFinite(value)))
+                throw new InvalidDataException($"Material '{materialName}' has an invalid {property} color; expected three finite components.");
+        }
+        static void ValidateUnit(double? value, string property, string materialName)
+        {
+            if (value.HasValue && (!double.IsFinite(value.Value) || value.Value is < 0 or > 1))
+                throw new InvalidDataException($"Material '{materialName}' has an invalid {property}; expected a finite value between 0 and 1.");
+        }
+
+        string name = material.Name;
+        if (!IsFinite(material.Opacity) || material.Opacity is < 0 or > 1)
+            throw new InvalidDataException($"Material '{name}' opacity must be finite and between 0 and 1.");
+        if (!IsFinite(material.Shininess) || material.Shininess < 0)
+            throw new InvalidDataException($"Material '{name}' shininess must be finite and non-negative.");
+        if (!IsFinite(material.OpticalDensity) || !IsFinite(material.Sharpness))
+            throw new InvalidDataException($"Material '{name}' contains a non-finite optical-density or sharpness value.");
+        if (material.Sharpness is < 0 or > 1000)
+            throw new InvalidDataException($"Material '{name}' sharpness must be between 0 and 1000.");
+        ValidateUnit(material.Roughness, "roughness", name);
+        ValidateUnit(material.Metallic, "metallic", name);
+        ValidateUnit(material.HaloDissolveFactor, "halo dissolve factor", name);
+        ValidateUnit(material.PortingStudioAlphaCutoff, "alpha cutoff", name);
+        ValidateColor(material.Ambient, "ambient", name);
+        ValidateColor(material.Diffuse, "diffuse", name);
+        ValidateColor(material.Specular, "specular", name);
+        ValidateColor(material.Emissive, "emissive", name);
+        ValidateColor(material.TransmissionFilter, "transmission filter", name);
+        if (material.UnsupportedProperties.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException($"Material '{name}' contains an empty unsupported-property entry.");
     }
 
     private static string? MapSlot(string property) => property.ToLowerInvariant() switch

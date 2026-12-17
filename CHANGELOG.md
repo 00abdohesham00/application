@@ -482,3 +482,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Refined translation planning for unlit materials: preserved PBR roughness/metallic data is now reported as source metadata that does not affect unlit shading, rather than incorrectly recommending a legacy-lighting approximation.
 
 - Alpha-mode metadata in translation planning is now normalized for casing and surrounding whitespace, with regression coverage for non-canonical but valid values.
+
+
+## Material translation input validation — 17 December 2026
+
+- Added a validation boundary to the public material translation planner so directly supplied material descriptions cannot serialize NaN/infinite color or scalar data, out-of-range opacity/roughness/metallic/alpha cutoff values, negative shininess, invalid sharpness, malformed color vectors or empty unsupported-property entries.
+- Added regression cases for invalid alpha cutoff, non-finite diffuse color and out-of-range opacity. These checks happen before a plan is written.
+- Parser-originated material data remains compatible with its existing clamping and validation rules. Full build and regression execution remain deferred.

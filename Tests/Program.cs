@@ -4846,6 +4846,39 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         factorOnlyAlphaReport.Features.Any(feature =>
             feature.Feature == "Transparency/alpha test" &&
             feature.SourceEvidence.Contains("ps_alpha_mode", StringComparison.Ordinal)));
+    bool invalidPlannerCutoffRejected = false;
+    try
+    {
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { maskedFactorOnlyFixture with { PortingStudioAlphaCutoff = 1.5 } },
+            Path.Combine(temp, "invalid-planner-cutoff.json"));
+    }
+    catch (InvalidDataException) { invalidPlannerCutoffRejected = true; }
+    Check("Material translation planner rejects out-of-range alpha cutoffs before writing a plan",
+        invalidPlannerCutoffRejected);
+
+    bool nonFinitePlannerColorRejected = false;
+    try
+    {
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { maskedFactorOnlyFixture with { Diffuse = [1.0, double.NaN, 1.0] } },
+            Path.Combine(temp, "non-finite-planner-color.json"));
+    }
+    catch (InvalidDataException) { nonFinitePlannerColorRejected = true; }
+    Check("Material translation planner rejects non-finite color components before writing a plan",
+        nonFinitePlannerColorRejected);
+
+    bool invalidPlannerOpacityRejected = false;
+    try
+    {
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { maskedFactorOnlyFixture with { Opacity = -0.1 } },
+            Path.Combine(temp, "invalid-planner-opacity.json"));
+    }
+    catch (InvalidDataException) { invalidPlannerOpacityRejected = true; }
+    Check("Material translation planner rejects out-of-range opacity before writing a plan",
+        invalidPlannerOpacityRejected);
+
     var glbPlannerFixture = maskedFactorOnlyFixture with
     {
         Name = "GlbMaskedDoubleSided",
