@@ -404,7 +404,7 @@ public sealed class PreparedPackageDependencyGraphService
             }
             else
             {
-                string normalized = texture.RelativePath.Replace('\\\\', '/');
+                string normalized = texture.RelativePath.Replace('\\', '/');
                 bool safe = !string.IsNullOrWhiteSpace(normalized) &&
                     !normalized.StartsWith('/', StringComparison.Ordinal) &&
                     !normalized.Contains(':') && !normalized.Contains('\\0') &&
