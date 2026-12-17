@@ -9,7 +9,7 @@ The readiness report combines the read-only signature inventory with the bounded
 - **MalformedOrTruncated** — a known signature prefix has invalid fixed fields or insufficient length. Do not send it into automated conversion.
 - **UnknownFormat** — no supported signature or recognized candidate extension was found. Preserve it and research its format.
 
-The report includes counts for each state, inventory byte totals, duplicate group counts, warnings from both input reports, and explicit limitations. Duplicate groups are kept separate from file classifications because the signature inventory stores display filenames rather than canonical full paths; this avoids incorrectly attaching duplicate status to two same-named files in different directories.
+The report includes counts for each state, inventory byte totals, duplicate group counts, warnings from both input reports, and explicit limitations. Each readiness item also retains its root-relative path when the inventory was built with a selected root, so same-named files in different directories remain distinguishable. Duplicate groups remain separate hash-based findings rather than being attached to a filename; this avoids incorrectly assigning duplicate status to a same-named file with different content.
 
 ## Safety and scope
 
@@ -20,4 +20,4 @@ The report explicitly does not claim native XPR/XG texture output, compiled Xbox
 
 ## Desktop workflow
 
-After choosing a source folder and running **Analyze Files**, use the main-window **Audit Source Assets** action. The audit hashes the scanned file list asynchronously, then displays readiness counts, byte-identical duplicate groups, warnings and the report limitations. The source files are never modified.
+After choosing a source folder and running **Analyze Files**, use the main-window **Audit Source Assets** action. The audit hashes the scanned file list asynchronously, then displays readiness counts, up to 20 byte-identical duplicate groups, the first 50 per-file readiness findings with their next steps, warnings and report limitations. The source files are never modified.
