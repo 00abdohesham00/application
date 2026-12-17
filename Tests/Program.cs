@@ -151,6 +151,13 @@ try
         bigEndianTiffClassification.Kind == SourceAssetKind.TiffTexture &&
         bigEndianTiffClassification.FormatId == "tiff" &&
         bigEndianTiffClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string truncatedTiff = Path.Combine(readinessRoot, "truncated-tiff.tif");
+    File.WriteAllBytes(truncatedTiff, new byte[] { 0x49, 0x49, 42 });
+    SourceAssetClassification truncatedTiffClassification =
+        new SourceAssetClassifier().Classify(truncatedTiff);
+    Check("Source asset classifier flags truncated TIFF byte-order/magic prefixes",
+        truncatedTiffClassification.Evidence == SourceAssetEvidence.MalformedSignature);
+
 
     string malformedClassicTiff = Path.Combine(readinessRoot, "malformed-classic-ifd.tif");
     byte[] malformedClassicTiffHeader =
