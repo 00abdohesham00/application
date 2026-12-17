@@ -403,6 +403,35 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         convertedMipChain[0].SequenceEqual(expectedXenosSurface) &&
         convertedMipChain[1].Length == 2 * 3 * untileBytesPerBlock);
 
+    string mipPlanPath = Path.Combine(temp, "xenos-mip-layout.json");
+    File.WriteAllText(mipPlanPath, """
+        {
+          "schemaVersion": 1,
+          "levels": [
+            { "dataOffset": 0, "dataLength":  + syntheticTiled.Length + , "widthInBlocks":  + untileWidth + , "heightInBlocks":  + untileHeight + , "pitchInBlocks": 32, "bytesPerBlock":  + untileBytesPerBlock + , "endianMode": "Swap8In16" },
+            { "dataOffset":  + syntheticTiled.Length + , "dataLength":  + syntheticTiled.Length + , "widthInBlocks": 2, "heightInBlocks": 3, "pitchInBlocks": 32, "bytesPerBlock":  + untileBytesPerBlock + , "endianMode": "Swap8In16" }
+          ]
+        }
+        """);
+    IReadOnlyList<Xbox360TextureMipLevelDescriptor> loadedMipPlan =
+        new Xbox360TextureMipPackagePlanReader().Read(mipPlanPath);
+    Check("Xenos mip plan reader loads bounded explicit JSON descriptors",
+        loadedMipPlan.Count == explicitMipChain.Length &&
+        loadedMipPlan[0] == explicitMipChain[0] &&
+        loadedMipPlan[1] == explicitMipChain[1]);
+
+    string invalidMipPlanPath = Path.Combine(temp, "xenos-mip-layout-invalid.json");
+    File.WriteAllText(invalidMipPlanPath, """
+        { "schemaVersion": 1, "levels": [
+          { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" },
+          { "dataOffset": 64, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" }
+        ] }
+        """);
+    bool overlappingPlanRejected = false;
+    try { _ = new Xbox360TextureMipPackagePlanReader().Read(invalidMipPlanPath); }
+    catch (InvalidDataException) { overlappingPlanRejected = true; }
+    Check("Xenos mip plan reader rejects overlapping source ranges", overlappingPlanRejected);
+
     string mipPackageSource = Path.Combine(temp, "xenos-mip-source.bin");
     string mipPackageOutput = Path.Combine(temp, "xenos-mip-package");
     File.WriteAllBytes(mipPackageSource, twoMipPayload);
