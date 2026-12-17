@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.ComponentModel;
 using PortingStudio.Services;
 using System.IO;
 using System.Windows;
@@ -95,6 +96,30 @@ public partial class Xbox360ExplicitMipPackageWindow : Window
         }
     }
 
-    private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
-    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        _cancellation?.Cancel();
+        CancelButton.IsEnabled = false;
+        StatusText.Text = "Cancelling. Waiting for the current bounded operation to stop...";
+    }
+
+    private void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_cancellation is null) return;
+        e.Cancel = true;
+        MessageBox.Show(
+            "The package operation is still active. Cancel it and wait for the operation to stop before closing this window.",
+            "Operation is running", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void Close_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cancellation is not null)
+        {
+            MessageBox.Show("Cancel the active operation before closing this window.",
+                "Operation is running", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        Close();
+    }
 }
