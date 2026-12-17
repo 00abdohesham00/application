@@ -172,7 +172,7 @@ public static class Xbox360MaterialAssetPackageVerifier
         long bytes = ReadInt64(record, "Bytes");
         string hash = ReadString(record, "Sha256");
         if (string.IsNullOrWhiteSpace(fileName) || fileName != Path.GetFileName(fileName) ||
-            fileName.IndexOfAny(['/', '\\\\', ':']) >= 0 ||
+            fileName.IndexOfAny(['/', '\\', ':']) >= 0 ||
             bytes is < 0 or > MaximumTextureBytes || !IsSha256(hash))
             throw new InvalidDataException($"Material package {label} source integrity record is invalid.");
     }
@@ -180,7 +180,7 @@ public static class Xbox360MaterialAssetPackageVerifier
     private static string ResolvePackageFile(string root, string relativePath, string label)
     {
         if (string.IsNullOrWhiteSpace(relativePath) || Path.IsPathRooted(relativePath) ||
-            relativePath.Contains('\\\\') || relativePath.Contains(':') ||
+            relativePath.Contains('\\') || relativePath.Contains(':') ||
             relativePath.Split('/').Any(segment => segment is "" or "." or ".."))
             throw new InvalidDataException($"Material package {label} path is unsafe.");
         string path = Path.GetFullPath(Path.Combine(root,
@@ -201,7 +201,7 @@ public static class Xbox360MaterialAssetPackageVerifier
         return parts.Length == 2 && parts[0] == "textures" &&
             parts[1].StartsWith("texture_", StringComparison.Ordinal) &&
             parts[1].Length <= 64 && parts[1] == Path.GetFileName(parts[1]) &&
-            parts[1].IndexOfAny(['\\\\', ':']) < 0;
+            parts[1].IndexOfAny(['\\', ':']) < 0;
     }
 
     private static bool IsSafeShaderFileName(string name) =>
