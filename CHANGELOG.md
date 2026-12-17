@@ -524,3 +524,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The application now exports a separate detailed TT Games JSON report alongside the general asset inventory report.
 - Regression coverage includes overlapping PKG payload rejection, duplicate PKG metadata destination rejection, and pre-cancelled DAT inspection.
 - Windows .NET 10 verification at commit e00ac32: WPF Release build succeeded; main regression suite 778 passed / 0 failed; semantic validation 17 passed / 0 failed; shader generation 33 passed / 0 failed; Xenos DDS tiler 71 passed / 0 failed; source-asset cancellation 7 passed / 0 failed; Xbox 360 vertex-stream 13 passed / 0 failed.
+
+## CC4 metadata overlap memory optimization — 17 December 2026
+
+- Replaced the additional hash-set used to count exact CC4 payload aliases with adjacent-range comparison after sorting. Exact aliases remain distinguished from partial overlaps, while the large-table validation avoids a second high-overhead collection.
+- Added cancellation checks immediately before and after range sorting and at bounded intervals during the overlap pass.
+- Windows .NET 10 CI at commit 8488f84 passed: WPF Release build; main regression 778/0; semantic validation 17/0; shader generation 33/0; Xenos DDS tiler 71/0; source-asset cancellation 7/0; Xbox 360 vertex-stream 13/0.
