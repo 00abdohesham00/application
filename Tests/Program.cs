@@ -283,6 +283,12 @@ try
         readiness.CandidateCount == 1 &&
         readiness.MalformedCount == 1 &&
         readiness.UnknownCount == 1);
+    Check("Source asset readiness report recommends the integrated PNG structural inspector",
+        readiness.Items.Where(item => item.Kind == SourceAssetKind.PngTexture)
+            .All(item => item.NextStep.Contains("PngStructuralInspector", StringComparison.Ordinal)));
+    Check("Source asset readiness report recommends the integrated OBJ structural inspector for extension candidates",
+        readiness.Items.Where(item => item.Kind == SourceAssetKind.ObjMeshCandidate)
+            .All(item => item.NextStep.Contains("ObjModelInspector", StringComparison.Ordinal)));
     Check("Source asset readiness report carries byte-identical duplicate groups without guessing filename identity",
         readiness.DuplicateGroupCount == 1 &&
         readiness.FilesInDuplicateGroups == 2 &&
