@@ -259,7 +259,7 @@ public sealed class SourceAssetClassifier
 
         if (IsTiffByteOrderAndMagic(data) && IsValidTiffHeader(data, fileLength))
             return new(SourceAssetKind.TiffTexture,
-                IsBigTiff(data) ? "bigtiff" : "tiff", new[] { ".tif", ".tiff" });
+                IsBigTiff(data) ? "bigtiff" : "tiff", new[] { ".tif", ".tiff", ".btf", ".tf8" });
 
         ReadOnlySpan<byte> png = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
         if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
@@ -473,7 +473,7 @@ public sealed class SourceAssetClassifier
             ".dds" => (SourceAssetKind.DdsTexture, "dds-candidate", "DDS texture"),
             ".ktx2" => (SourceAssetKind.Ktx2Texture, "ktx2-candidate", "KTX2 texture"),
             ".bmp" => (SourceAssetKind.BmpTexture, "bmp-candidate", "BMP image"),
-            ".tif" or ".tiff" => (SourceAssetKind.TiffTexture, "tiff-candidate", "TIFF image"),
+            ".tif" or ".tiff" or ".btf" or ".tf8" => (SourceAssetKind.TiffTexture, "tiff-candidate", "TIFF or BigTIFF image"),
             ".png" => (SourceAssetKind.PngTexture, "png-candidate", "PNG image"),
             ".jpg" or ".jpeg" => (SourceAssetKind.JpegTexture, "jpeg-candidate", "JPEG image"),
             ".wav" => (SourceAssetKind.WaveAudio, "wave-candidate", "WAVE audio"),
