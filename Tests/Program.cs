@@ -2141,6 +2141,52 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector accepts bounded RLE grayscale TGA headers",
         grayscaleTgaResult.Format == "TGA" && grayscaleTgaResult.Width == 256 && grayscaleTgaResult.Height == 128);
 
+    byte[] colorMappedTgaHeader = (byte[])tgaHeader.Clone();
+    colorMappedTgaHeader[1] = 1;
+    colorMappedTgaHeader[2] = 1;
+    BinaryPrimitives.WriteUInt16LittleEndian(colorMappedTgaHeader.AsSpan(3, 2), 5);
+    BinaryPrimitives.WriteUInt16LittleEndian(colorMappedTgaHeader.AsSpan(5, 2), 2);
+    colorMappedTgaHeader[7] = 24;
+    colorMappedTgaHeader[16] = 8;
+    string colorMappedTgaPath = Path.Combine(temp, "color-mapped.tga");
+    File.WriteAllBytes(colorMappedTgaPath, colorMappedTgaHeader.Concat(new byte[6]).ToArray());
+    RasterTextureHeader colorMappedTgaResult = rasterHeaderInspector.Inspect(colorMappedTgaPath);
+    Check("Raster header inspector accepts structurally bounded uncompressed color-mapped TGA",
+        colorMappedTgaResult.Format == "TGA" &&
+        colorMappedTgaResult.Width == 256 && colorMappedTgaResult.Height == 128);
+
+    colorMappedTgaHeader[2] = 9;
+    File.WriteAllBytes(colorMappedTgaPath, colorMappedTgaHeader.Concat(new byte[6]).ToArray());
+    RasterTextureHeader rleColorMappedTgaResult = rasterHeaderInspector.Inspect(colorMappedTgaPath);
+    Check("Raster header inspector accepts structurally bounded RLE color-mapped TGA",
+        rleColorMappedTgaResult.Format == "TGA" &&
+        rleColorMappedTgaResult.Width == 256 && rleColorMappedTgaResult.Height == 128);
+
+    colorMappedTgaHeader[7] = 8;
+    File.WriteAllBytes(colorMappedTgaPath, colorMappedTgaHeader.Concat(new byte[6]).ToArray());
+    bool invalidColorMapDepthRejected = false;
+    try { rasterHeaderInspector.Inspect(colorMappedTgaPath); }
+    catch (InvalidDataException) { invalidColorMapDepthRejected = true; }
+    Check("Raster header inspector rejects invalid color-mapped TGA palette depths",
+        invalidColorMapDepthRejected);
+
+    colorMappedTgaHeader[7] = 24;
+    File.WriteAllBytes(colorMappedTgaPath, colorMappedTgaHeader.Concat(new byte[5]).ToArray());
+    bool truncatedColorMapRejected = false;
+    try { rasterHeaderInspector.Inspect(colorMappedTgaPath); }
+    catch (InvalidDataException) { truncatedColorMapRejected = true; }
+    Check("Raster header inspector rejects truncated TGA palette payloads",
+        truncatedColorMapRejected);
+
+    colorMappedTgaHeader[2] = 2;
+    colorMappedTgaHeader[1] = 1;
+    File.WriteAllBytes(colorMappedTgaPath, colorMappedTgaHeader.Concat(new byte[6]).ToArray());
+    bool unexpectedColorMapRejected = false;
+    try { rasterHeaderInspector.Inspect(colorMappedTgaPath); }
+    catch (NotSupportedException) { unexpectedColorMapRejected = true; }
+    Check("Raster header inspector rejects palette declarations on non-indexed TGA variants",
+        unexpectedColorMapRejected);
+
     tgaHeader[2] = 2;
     tgaHeader[16] = 24;
     tgaHeader[1] = 1;
