@@ -272,15 +272,28 @@ public sealed class Xbox360MaterialShaderGenerator
             string[] parts = value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             switch (key.ToLowerInvariant())
             {
-                case "-s" when parts.Length > 0:
+                case "-s":
+                    if (parts.Length is < 1 or > 3)
+                        throw new InvalidDataException($"Map option {key} must contain one to three numeric components.");
                     su = (float)Number(parts[0], key);
                     if (parts.Length > 1) sv = (float)Number(parts[1], key);
+                    if (parts.Length > 2 && Number(parts[2], key) != 1)
+                        review.Add($"{texture.Property} third -s component is ignored for 2D texture coordinates.");
                     break;
-                case "-o" when parts.Length > 0:
+                case "-o":
+                    if (parts.Length is < 1 or > 3)
+                        throw new InvalidDataException($"Map option {key} must contain one to three numeric components.");
                     ou = (float)Number(parts[0], key);
                     if (parts.Length > 1) ov = (float)Number(parts[1], key);
+                    if (parts.Length > 2 && Number(parts[2], key) != 0)
+                        review.Add($"{texture.Property} third -o component is ignored for 2D texture coordinates.");
                     break;
-                case "-clamp": clamp = value.Equals("on", StringComparison.OrdinalIgnoreCase); break;
+                case "-clamp":
+                    if (!value.Equals("on", StringComparison.OrdinalIgnoreCase) &&
+                        !value.Equals("off", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Map option {key} must be 'on' or 'off'.");
+                    clamp = value.Equals("on", StringComparison.OrdinalIgnoreCase);
+                    break;
                 case "-bm" or "-imfchan": break;
                 default: review.Add($"{texture.Property} option {key} is not applied."); break;
             }

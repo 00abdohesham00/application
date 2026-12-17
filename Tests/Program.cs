@@ -4830,6 +4830,46 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             constant.Register == 14 && constant.Name == "AmbientOcclusionUv") &&
         ambientOcclusionShader.Contains("AmbientOcclusionMap : register(s6)", StringComparison.Ordinal) &&
         ambientOcclusionShader.Contains("AmbientColor.rgb * ambientOcclusion", StringComparison.Ordinal));
+    var transformedAmbientOcclusionFixture = ambientOcclusionFixture with
+    {
+        Textures = [ambientOcclusionFixture.Textures[0] with
+        {
+            MapOptions = new Dictionary<string, string>
+            {
+                ["-s"] = "2 3 0.5",
+                ["-o"] = "0.25 0.5 0.2",
+                ["-clamp"] = "on"
+            }
+        }]
+    };
+    Xbox360MaterialBinding transformedAmbientOcclusionBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { transformedAmbientOcclusionFixture }).Materials[0];
+    float[] transformedAmbientUv = transformedAmbientOcclusionBinding.PixelConstants
+        .Single(constant => constant.Name == "AmbientOcclusionUv").Value;
+    Check("Xbox 360 map_Ka preserves 2D UV scale, offset and clamp sampler state",
+        transformedAmbientUv.SequenceEqual(new[] { 2f, 3f, 0.25f, 0.5f }) &&
+        transformedAmbientOcclusionBinding.Samplers.Single().AddressMode == "Clamp" &&
+        transformedAmbientOcclusionBinding.ReviewItems.Any(item =>
+            item.Contains("third -s component is ignored", StringComparison.Ordinal)) &&
+        transformedAmbientOcclusionBinding.ReviewItems.Any(item =>
+            item.Contains("third -o component is ignored", StringComparison.Ordinal)));
+
+    bool invalidClampOptionRejected = false;
+    try
+    {
+        var invalidClampFixture = ambientOcclusionFixture with
+        {
+            Textures = [ambientOcclusionFixture.Textures[0] with
+            {
+                MapOptions = new Dictionary<string, string> { ["-clamp"] = "sometimes" }
+            }]
+        };
+        new Xbox360MaterialShaderGenerator().Generate(new[] { invalidClampFixture });
+    }
+    catch (InvalidDataException) { invalidClampOptionRejected = true; }
+    Check("Xbox 360 shader generator rejects malformed MTL clamp values",
+        invalidClampOptionRejected);
+
     MaterialShaderAnalysisReport ambientOcclusionReport =
         new MaterialShaderFeatureAnalyzer().Analyze(new[] { ambientOcclusionFixture });
     Check("Material feature analysis distinguishes map_Ka occlusion from unsupported ambient color",
