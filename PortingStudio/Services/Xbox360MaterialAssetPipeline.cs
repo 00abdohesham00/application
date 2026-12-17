@@ -217,6 +217,12 @@ public sealed class Xbox360MaterialAssetPipeline
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryManifest, stagedManifest, false);
             cancellationToken.ThrowIfCancellationRequested();
+
+            // Verify every referenced shader and every bundled texture hash while
+            // the package is still isolated in staging; publish only a verified tree.
+            _ = Xbox360MaterialAssetPackageVerifier.Verify(stagingDirectory, cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(fullOutput) || File.Exists(fullOutput))
                 throw new IOException("Shader package output appeared during generation; refusing to overwrite it.");
             Directory.Move(stagingDirectory, fullOutput);
