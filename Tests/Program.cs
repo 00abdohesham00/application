@@ -4830,6 +4830,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             constant.Register == 14 && constant.Name == "AmbientOcclusionUv") &&
         ambientOcclusionShader.Contains("AmbientOcclusionMap : register(s6)", StringComparison.Ordinal) &&
         ambientOcclusionShader.Contains("AmbientColor.rgb * ambientOcclusion", StringComparison.Ordinal));
+    MaterialShaderAnalysisReport ambientOcclusionReport =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { ambientOcclusionFixture });
+    Check("Material feature analysis distinguishes map_Ka occlusion from unsupported ambient color",
+        ambientOcclusionReport.Features.Any(feature =>
+            feature.Feature == "Ambient term" &&
+            feature.TranslationStatus.Contains("map_Ka is sampled", StringComparison.OrdinalIgnoreCase)));
+
+    var unlitAmbientOcclusionFixture = ambientOcclusionFixture with { IlluminationModel = 0 };
+    Xbox360ShaderPackage unlitAmbientOcclusionPackage =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { unlitAmbientOcclusionFixture });
+    Check("Unlit Xbox 360 shader generation explicitly omits map_Ka ambient occlusion",
+        unlitAmbientOcclusionPackage.Materials[0].Samplers.Count == 0 &&
+        unlitAmbientOcclusionPackage.Materials[0].ReviewItems.Any(item =>
+            item.Contains("ignored because the material is unlit", StringComparison.OrdinalIgnoreCase)));
+
     string ambientOcclusionPackagePath = Path.Combine(temp, "ambient-occlusion-shader-package");
     Xbox360MaterialShaderGenerator.WritePackage(
         ambientOcclusionPackage, ambientOcclusionPackagePath);

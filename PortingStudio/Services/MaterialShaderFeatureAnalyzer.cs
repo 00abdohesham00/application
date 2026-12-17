@@ -61,9 +61,9 @@ public sealed class MaterialShaderFeatureAnalyzer
             if (hasPbrProperties) pbr++;
 
             AddIf(material.Ambient is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ka")),
-                "Ambient term", "Ka or map_Ka",
-                "Requires a target ambient/indirect-lighting policy; ambient material values are not a substitute for scene lighting.",
-                "Fold the ambient contribution into a calibrated diffuse or baked-lighting term.");
+                "Ambient term", "Ka ambient color or map_Ka occlusion texture",
+                "map_Ka is sampled as an ambient-only occlusion mask by the generated HLSL; Ka ambient color and scene-wide indirect lighting still require an explicit renderer policy.",
+                "Preserve Ka through a calibrated ambient constant, and use map_Ka only after validating the target ambient-light response.");
             AddIf(material.Diffuse is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Kd")), "Diffuse/albedo", "Kd color or map_Kd",
                 "Supported conceptually; bind the diffuse texture and preserve color.", "Use a basic diffuse texture/color stage.");
             AddIf(material.Specular is not null || material.Shininess > 0 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ks", "map_Ns")),
