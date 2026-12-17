@@ -4190,6 +4190,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     cc4Header.CopyTo(embeddedDat, 64);
     string embeddedDatPath = Path.Combine(ttGameFixture, "EMBEDDED.DAT");
     File.WriteAllBytes(embeddedDatPath, embeddedDat);
+    using (var cancelledDatInspection = new CancellationTokenSource())
+    {
+        cancelledDatInspection.Cancel();
+        bool datCancellationObserved = false;
+        try
+        {
+            _ = new TtGamesDatHeaderInspector().Inspect(
+                embeddedDatPath, cancellationToken: cancelledDatInspection.Token);
+        }
+        catch (OperationCanceledException) { datCancellationObserved = true; }
+        Check("TT Games DAT inspection observes cancellation before reading metadata",
+            datCancellationObserved);
+    }
     TtGamesDatHeaderReport embeddedReport = new TtGamesDatHeaderInspector().Inspect(embeddedDatPath);
     Check("TT Games DAT inspector locates bounded embedded metadata blocks",
         embeddedReport.Format == "CC4/0TAD" && !embeddedReport.IsSeparateHeader &&
