@@ -2457,6 +2457,59 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TGA decoder preserves declared 8-bit alpha in 32-bit true-color pixels",
         alphaTgaDecoded.BgraPixels.SequenceEqual(new byte[] { 10, 20, 30, 64 }));
 
+    byte[] sixteenBitAlphaTga = new byte[20];
+    sixteenBitAlphaTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(sixteenBitAlphaTga.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(sixteenBitAlphaTga.AsSpan(14, 2), 1);
+    sixteenBitAlphaTga[16] = 16;
+    sixteenBitAlphaTga[17] = 0x21;
+    BinaryPrimitives.WriteUInt16LittleEndian(sixteenBitAlphaTga.AsSpan(18, 2), 0xfc00);
+    string sixteenBitAlphaPath = Path.Combine(temp, "true-color-16-bit-alpha.tga");
+    File.WriteAllBytes(sixteenBitAlphaPath, sixteenBitAlphaTga);
+    TgaDecodedTexture sixteenBitAlphaDecoded = new TgaTextureDecoder().Decode(sixteenBitAlphaPath);
+    Check("TGA decoder preserves the set one-bit alpha flag in 16-bit true-color pixels",
+        sixteenBitAlphaDecoded.BgraPixels.SequenceEqual(new byte[] { 0, 0, 255, 255 }));
+    BinaryPrimitives.WriteUInt16LittleEndian(sixteenBitAlphaTga.AsSpan(18, 2), 0x7c00);
+    File.WriteAllBytes(sixteenBitAlphaPath, sixteenBitAlphaTga);
+    TgaDecodedTexture sixteenBitTransparentDecoded = new TgaTextureDecoder().Decode(sixteenBitAlphaPath);
+    Check("TGA decoder maps a cleared one-bit alpha flag to transparency",
+        sixteenBitTransparentDecoded.BgraPixels.SequenceEqual(new byte[] { 0, 0, 255, 0 }));
+
+    byte[] grayscaleAlphaTga = new byte[20];
+    grayscaleAlphaTga[2] = 3;
+    BinaryPrimitives.WriteUInt16LittleEndian(grayscaleAlphaTga.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(grayscaleAlphaTga.AsSpan(14, 2), 1);
+    grayscaleAlphaTga[16] = 16;
+    grayscaleAlphaTga[17] = 0x28;
+    grayscaleAlphaTga[18] = 91;
+    grayscaleAlphaTga[19] = 37;
+    string grayscaleAlphaPath = Path.Combine(temp, "grayscale-alpha.tga");
+    File.WriteAllBytes(grayscaleAlphaPath, grayscaleAlphaTga);
+    TgaDecodedTexture grayscaleAlphaDecoded = new TgaTextureDecoder().Decode(grayscaleAlphaPath);
+    Check("TGA decoder expands 16-bit grayscale-plus-alpha pixels to BGRA",
+        grayscaleAlphaDecoded.BgraPixels.SequenceEqual(new byte[] { 91, 91, 91, 37 }));
+
+    byte[] paletteAlphaTga = new byte[24];
+    paletteAlphaTga[1] = 1;
+    paletteAlphaTga[2] = 1;
+    BinaryPrimitives.WriteUInt16LittleEndian(paletteAlphaTga.AsSpan(3, 2), 9);
+    BinaryPrimitives.WriteUInt16LittleEndian(paletteAlphaTga.AsSpan(5, 2), 1);
+    paletteAlphaTga[7] = 32;
+    BinaryPrimitives.WriteUInt16LittleEndian(paletteAlphaTga.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(paletteAlphaTga.AsSpan(14, 2), 1);
+    paletteAlphaTga[16] = 8;
+    paletteAlphaTga[17] = 0x28;
+    paletteAlphaTga[18] = 11;
+    paletteAlphaTga[19] = 22;
+    paletteAlphaTga[20] = 33;
+    paletteAlphaTga[21] = 44;
+    paletteAlphaTga[22] = 9;
+    string paletteAlphaPath = Path.Combine(temp, "palette-alpha.tga");
+    File.WriteAllBytes(paletteAlphaPath, paletteAlphaTga);
+    TgaDecodedTexture paletteAlphaDecoded = new TgaTextureDecoder().Decode(paletteAlphaPath);
+    Check("TGA decoder preserves 8-bit alpha from 32-bit indexed palette entries",
+        paletteAlphaDecoded.BgraPixels.SequenceEqual(new byte[] { 11, 22, 33, 44 }));
+
     byte[] bottomOriginTga = new byte[30];
     bottomOriginTga[2] = 2;
     BinaryPrimitives.WriteUInt16LittleEndian(bottomOriginTga.AsSpan(12, 2), 2);
