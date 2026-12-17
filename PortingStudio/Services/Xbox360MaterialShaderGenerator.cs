@@ -176,7 +176,20 @@ public sealed class Xbox360MaterialShaderGenerator
         float[] emissive = Color(material.Emissive, maps.ContainsKey("emissive") ? 1f : null, 0f, "Ke", review);
         float opacity = (float)Math.Clamp(Finite(material.Opacity, "d"), 0, 1);
         float materialAlphaTestCutoff = (float)options.AlphaTestCutoff;
-        Xbox360AlphaMode? explicitAlphaMode = null;
+        Xbox360AlphaMode? explicitAlphaMode = material.PortingStudioAlphaMode?.ToLowerInvariant() switch
+        {
+            null => null,
+            "mask" => Xbox360AlphaMode.AlphaTest,
+            "blend" => Xbox360AlphaMode.AlphaBlend,
+            _ => throw new InvalidDataException("Material has an invalid Porting Studio alpha mode.")
+        };
+        if (material.PortingStudioAlphaCutoff.HasValue)
+        {
+            double parsedCutoff = Finite(material.PortingStudioAlphaCutoff.Value, "PortingStudioAlphaCutoff");
+            if (parsedCutoff is < 0 or > 1)
+                throw new InvalidDataException("Porting Studio alpha cutoff must be between 0 and 1.");
+            materialAlphaTestCutoff = (float)parsedCutoff;
+        }
 
         var features = Xbox360ShaderFeatures.None;
         if (unlit) features |= Xbox360ShaderFeatures.Unlit;
@@ -206,6 +219,7 @@ public sealed class Xbox360MaterialShaderGenerator
                 ? $"The Porting Studio MTL extension preserves the source alpha mode as {alpha}."
                 : $"map_d was mapped to {alpha}; confirm against the source renderer.");
         }
+        else if (explicitAlphaMode.HasValue) alpha = explicitAlphaMode.Value;
         else if (opacity < 0.999f) alpha = Xbox360AlphaMode.AlphaBlend;
         if (alpha == Xbox360AlphaMode.AlphaTest) features |= Xbox360ShaderFeatures.AlphaTest;
 

@@ -101,6 +101,10 @@ public sealed class GlbMaterialMtlExporter
             output.AppendLine(FormattableString.Invariant($"Pm {metallic:R}"));
             output.AppendLine(FormattableString.Invariant($"Ke {emissive[0]:R} {emissive[1]:R} {emissive[2]:R}"));
             output.AppendLine("illum 2");
+            if (alphaMode == "MASK")
+                output.AppendLine("ps_alpha_mode mask " + alphaCutoff.ToString("R", CultureInfo.InvariantCulture));
+            else if (alphaMode == "BLEND")
+                output.AppendLine("ps_alpha_mode blend");
 
             JsonElement textures = material.TryGetProperty("textures", out JsonElement textureElement)
                 ? textureElement : default;
@@ -125,10 +129,7 @@ public sealed class GlbMaterialMtlExporter
                     TryGetTextureFile(textures, "baseColor", directory, i, out string? alphaTexture, out JsonElement alphaSlot))
                 {
                     string transformOptions = ReadMtlTransformOptions(alphaSlot, name, warnings);
-                    string alphaOptions = alphaMode == "BLEND"
-                        ? "-ps-alpha-mode blend"
-                        : "-ps-alpha-mode mask -ps-alpha-cutoff " + alphaCutoff.ToString("R", CultureInfo.InvariantCulture);
-                    output.AppendLine($"map_d -imfchan m {transformOptions}{alphaOptions} {alphaTexture}");
+                    output.AppendLine($"map_d -imfchan m {transformOptions}{alphaTexture}");
                     textureCount++;
                 }
             }

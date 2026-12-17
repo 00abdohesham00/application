@@ -432,3 +432,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The MTL parser validates and retains these namespaced options. Shader generation uses the per-material cutoff for alpha-test materials and preserves BLEND as alpha blending with depth writes disabled, rather than relying solely on a global blend toggle.
 - These are Porting Studio extensions, not Wavefront-standard MTL options. Other MTL tools may ignore or reject them. BLEND still requires renderer-side sorting and blend-state integration; XDK compilation and console rendering are not verified.
 - Added regression cases for MASK cutoff, BLEND state and depth-write behavior. Tests remain deferred pending final validation.
+
+
+## GLB alpha metadata without texture dependency — 17 December 2026
+
+- GLB MASK/BLEND mode is now also written as a Porting Studio material-level `ps_alpha_mode` declaration, with MASK cutoff stored alongside it. This preserves alpha behavior even when a material has no base-color image and therefore no generated `map_d` reference.
+- The MTL conversion model carries the namespaced mode/cutoff into shader generation. MASK creates an alpha-test permutation using the material's cutoff; BLEND selects blending and disables depth writes even for factor-only materials.
+- The existing map-level namespaced alpha options remain accepted for hand-authored compatibility. These declarations are Porting Studio extensions, not Wavefront-standard MTL properties.
+- Added regression cases for MASK and BLEND materials without alpha textures. Tests remain deferred pending final validation.

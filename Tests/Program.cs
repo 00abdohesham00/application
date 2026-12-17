@@ -4814,6 +4814,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
         pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
 
+    var maskedFactorOnlyFixture = new ConvertedMaterialDescription(
+        "MaskedFactorOnly", null, new[] { 1.0, 1.0, 1.0 }, null, null, 0.8, 0, 1.0, null, 0, null, null, 2,
+        Array.Empty<MaterialTextureReference>(), Array.Empty<string>(),
+        PortingStudioAlphaMode: "mask", PortingStudioAlphaCutoff: 0.42);
+    Xbox360MaterialBinding maskedFactorOnlyBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { maskedFactorOnlyFixture }).Materials[0];
+    Check("Xbox 360 shader generator preserves GLB MASK mode without an alpha texture",
+        maskedFactorOnlyBinding.AlphaMode == Xbox360AlphaMode.AlphaTest &&
+        maskedFactorOnlyBinding.PixelConstants.Single(constant => constant.Name == "EmissiveCutoff").Value[3] == 0.42f);
+
+    var blendedFactorOnlyFixture = maskedFactorOnlyFixture with
+    {
+        Name = "BlendedFactorOnly",
+        PortingStudioAlphaMode = "blend",
+        PortingStudioAlphaCutoff = null
+    };
+    Xbox360MaterialBinding blendedFactorOnlyBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { blendedFactorOnlyFixture }).Materials[0];
+    Check("Xbox 360 shader generator preserves GLB BLEND mode without an alpha texture",
+        blendedFactorOnlyBinding.AlphaMode == Xbox360AlphaMode.AlphaBlend &&
+        !blendedFactorOnlyBinding.DepthWrite);
+
     var maskedAlphaFixture = new ConvertedMaterialDescription(
         "MaskedAlpha", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
         new[] { new MaterialTextureReference("map_d", "alpha.png", true, "alpha.png",
