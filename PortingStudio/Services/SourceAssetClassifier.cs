@@ -140,7 +140,7 @@ public sealed class SourceAssetClassifier
     public SourceAssetInventoryReport ClassifyFiles(
         IEnumerable<string> filePaths,
         CancellationToken cancellationToken = default) =>
-        ClassifyFiles(filePaths, rootPath: null, cancellationToken);
+        ClassifyFiles(filePaths, rootPath: null, cancellationToken: cancellationToken);
 
     public SourceAssetInventoryReport ClassifyFiles(
         IEnumerable<string> filePaths,
@@ -172,10 +172,10 @@ public sealed class SourceAssetClassifier
             SourceAssetClassification? result = null;
             try
             {
-                result = Classify(path, cancellationToken);
+                string? relativePath = null;
                 if (normalizedRoot is not null)
                 {
-                    string relativePath = Path.GetRelativePath(normalizedRoot, Path.GetFullPath(path));
+                    relativePath = Path.GetRelativePath(normalizedRoot, Path.GetFullPath(path));
                     if (Path.IsPathRooted(relativePath) ||
                         relativePath.Equals("..", StringComparison.Ordinal) ||
                         relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
@@ -184,6 +184,11 @@ public sealed class SourceAssetClassifier
                         warnings.Add($"Skipped source asset outside the selected inventory root: {Path.GetFileName(path)}");
                         continue;
                     }
+                }
+
+                result = Classify(path, cancellationToken);
+                if (relativePath is not null)
+                {
                     result = result with
                     {
                         RelativePath = relativePath.Replace(Path.DirectorySeparatorChar, '/')
