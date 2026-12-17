@@ -2265,6 +2265,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Xbox360MaterialAssetPipelineResult xboxMaterialPackage =
         new Xbox360MaterialAssetPipeline().GenerateAndWrite(
             mtl, indexedMeshPath, xboxMaterialPackagePath, project);
+    Xbox360MaterialAssetPackageVerificationResult verifiedXboxMaterialPackage =
+        Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath);
+    Check("Xbox 360 material package verifier validates the published package and all referenced files",
+        verifiedXboxMaterialPackage.MaterialsVerified == 1 &&
+        verifiedXboxMaterialPackage.TexturesVerified == 1 &&
+        verifiedXboxMaterialPackage.TextureBytesVerified == new FileInfo(
+            Path.Combine(xboxMaterialPackagePath, "textures", "texture_0000.ppm")).Length &&
+        verifiedXboxMaterialPackage.ShaderFilesVerified > 0 &&
+        verifiedXboxMaterialPackage.SubmeshesVerified == 1);
     using (System.Text.Json.JsonDocument xboxMaterialManifest =
         System.Text.Json.JsonDocument.Parse(File.ReadAllText(xboxMaterialPackage.ManifestPath)))
     {
