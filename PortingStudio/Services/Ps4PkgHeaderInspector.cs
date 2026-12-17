@@ -227,7 +227,7 @@ public sealed class Ps4PkgHeaderInspector
         }
 
         if (invalidEntryRangeCount > 0)
-            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap package metadata/another payload.");
+            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap fixed header/entry-table metadata or another payload.");
 
         cancellationToken.ThrowIfCancellationRequested();
         string assessment = pfsImageCount > 0
