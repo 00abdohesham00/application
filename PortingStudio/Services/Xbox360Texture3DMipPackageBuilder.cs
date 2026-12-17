@@ -90,7 +90,10 @@ public sealed class Xbox360Texture3DMipPackageBuilder
             records.Add(new Xbox360TextureMipPackageLevel(
                 index, level.WidthInBlocks, level.HeightInBlocks, level.PitchInBlocks,
                 level.BytesPerBlock, level.EndianMode, level.DataOffset, level.DataLength,
-                outputLength, payload.Length, level.DepthInBlocks));
+                outputLength, payload.Length)
+            {
+                DepthInBlocks = level.DepthInBlocks
+            });
             outputLength = checked(outputLength + payload.Length);
         }
         if (outputLength <= 0 || outputLength > MaximumSourceBytes)
