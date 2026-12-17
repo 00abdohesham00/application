@@ -73,30 +73,31 @@ public sealed class SourceAssetClassifier
 
         FileSystemPathSafety.RejectReparsePoints(fullPath, "Source asset");
 
-        var info = new FileInfo(fullPath);
-        info.Refresh();
-        if (!info.Exists)
-            throw new FileNotFoundException("Source asset disappeared before inspection.", fullPath);
-
-        string extension = info.Extension.ToLowerInvariant();
+        string extension = Path.GetExtension(fullPath).ToLowerInvariant();
         byte[] prefix = new byte[MaximumSignatureBytes];
-        int bytesRead;
+        int bytesRead = 0;
+        long fileLength;
+        // Use the opened read-locked handle for both signature bytes and reported
+        // size. A separate FileInfo lookup could describe another file version.
         using (var stream = new FileStream(
             fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
             MaximumSignatureBytes, FileOptions.SequentialScan))
         {
-            bytesRead = 0;
+            fileLength = stream.Length;
             while (bytesRead < prefix.Length)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int read = stream.Read(prefix, bytesRead, prefix.Length - bytesRead);
                 if (read == 0) break;
                 bytesRead += read;
             }
+            if (stream.Length != fileLength)
+                throw new IOException("Source asset length changed during signature inspection.");
         }
         cancellationToken.ThrowIfCancellationRequested();
 
         ReadOnlySpan<byte> header = prefix.AsSpan(0, bytesRead);
-        SignatureMatch? signature = MatchSignature(header, info.Length);
+        SignatureMatch? signature = MatchSignature(header, fileLength);
         if (signature is not null)
         {
             bool extensionMatches = signature.Extensions.Contains(extension,
@@ -108,14 +109,14 @@ public sealed class SourceAssetClassifier
                 ? $"Content signature identifies {signature.FormatId}. The extension is consistent with the detected format."
                 : $"Content signature identifies {signature.FormatId}, but extension '{extension}' is not one of its expected extensions ({string.Join(", ", signature.Extensions)}). Trust the signature for triage; do not rename or decode automatically.";
             return new SourceAssetClassification(
-                Path.GetFileName(fullPath), extension, info.Length,
+                Path.GetFileName(fullPath), extension, fileLength,
                 signature.Kind, signature.FormatId, evidence, assessment);
         }
 
-        if (LooksLikeTruncatedKnownSignature(header, info.Length))
+        if (LooksLikeTruncatedKnownSignature(header, fileLength))
         {
             return new SourceAssetClassification(
-                Path.GetFileName(fullPath), extension, info.Length,
+                Path.GetFileName(fullPath), extension, fileLength,
                 SourceAssetKind.Unknown, "malformed-or-truncated",
                 SourceAssetEvidence.MalformedSignature,
                 "The file begins with a known format signature but is too short or has invalid fixed header fields. It is not accepted as a valid instance of that format.");
@@ -126,13 +127,13 @@ public sealed class SourceAssetClassifier
         if (candidate is { } value)
         {
             return new SourceAssetClassification(
-                Path.GetFileName(fullPath), extension, info.Length,
+                Path.GetFileName(fullPath), extension, fileLength,
                 value.Kind, value.FormatId, SourceAssetEvidence.ExtensionCandidate,
                 $"Extension suggests {value.Description}, but no identifying content signature was verified. Treat this as an unverified candidate and run a format-specific inspector before decoding.");
         }
 
         return new SourceAssetClassification(
-            Path.GetFileName(fullPath), extension, info.Length,
+            Path.GetFileName(fullPath), extension, fileLength,
             SourceAssetKind.Unknown, "unknown",
             SourceAssetEvidence.Unknown,
             "No supported content signature or recognized candidate extension was found. The format remains unknown.");
