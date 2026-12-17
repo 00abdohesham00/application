@@ -699,6 +699,18 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     catch (System.Text.Json.JsonException) { unknownFieldRejected = true; }
     Check("Xenos mip plan reader rejects unknown top-level JSON fields", unknownFieldRejected);
 
+    string duplicatePlanPath = Path.Combine(temp, "xenos-mip-layout-duplicate-property.json");
+    File.WriteAllText(duplicatePlanPath, """
+        { "schemaVersion": 1, "levels": [
+          { "dataOffset": 0, "dataOffset": 32, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" }
+        ] }
+        """);
+    bool duplicatePlanPropertyRejected = false;
+    try { _ = new Xbox360TextureMipPackagePlanReader().Read(duplicatePlanPath); }
+    catch (InvalidDataException) { duplicatePlanPropertyRejected = true; }
+    Check("Xenos mip plan reader rejects duplicate JSON properties",
+        duplicatePlanPropertyRejected);
+
     string malformedPlanPath = Path.Combine(temp, "xenos-mip-layout-malformed.json");
     File.WriteAllText(malformedPlanPath, "{ this is not valid JSON");
     bool malformedJsonRejected = false;
@@ -728,6 +740,20 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         mipPackageVerification.IsValid &&
         mipPackageVerification.ActualOutputBytes == mipPackage.Manifest.OutputBytes &&
         mipPackageVerification.ActualOutputSha256 == mipPackage.Manifest.OutputSha256);
+
+    string duplicateManifestPath = Path.Combine(mipPackageOutput, "duplicate-property.manifest.json");
+    string duplicateManifest = File.ReadAllText(mipPackage.ManifestPath);
+    int schemaPropertyIndex = duplicateManifest.IndexOf("\"schemaVersion\": 1", StringComparison.Ordinal);
+    if (schemaPropertyIndex < 0)
+        throw new InvalidOperationException("Could not locate schema version in generated manifest fixture.");
+    duplicateManifest = duplicateManifest.Insert(
+        schemaPropertyIndex + "\"schemaVersion\": 1".Length, ", \"schemaVersion\": 1");
+    File.WriteAllText(duplicateManifestPath, duplicateManifest);
+    bool duplicateManifestPropertyRejected = false;
+    try { _ = new Xbox360TextureMipPackageVerifier().Verify(duplicateManifestPath); }
+    catch (InvalidDataException) { duplicateManifestPropertyRejected = true; }
+    Check("Xenos mip package verifier rejects duplicate JSON properties",
+        duplicateManifestPropertyRejected);
 
     string invalidHeightManifestPath = Path.Combine(mipPackageOutput, "invalid-height.manifest.json");
     string invalidHeightManifest = File.ReadAllText(mipPackage.ManifestPath);
