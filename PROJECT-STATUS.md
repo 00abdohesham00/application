@@ -54,6 +54,9 @@ KTX2 checks now also reject non-square cubemaps and 3D textures with array layer
 
 **TGA inventory integration (not yet Windows-verified):** `.tga` files are now represented as `TgaTexture` extension candidates in source-asset inventory. Because TGA has no reliable fixed file signature, inventory does not label it signature-verified; the format-specific bounded TGA inspector/decoder performs the structural validation instead. A focused regression protects this distinction.
 
+
+**TGA workflow integration (not yet Windows-verified):** the main window now includes `.tga` in supported texture selection, the batch-conversion picker, material texture previews and the selected-texture inspection action. TGA previews use the new decoder and display normalized BGRA32 pixels; the UI explicitly avoids implying that this is native Xenos conversion. Additional decoder regressions cover raw 24-bit true-color, 8-bit grayscale and bottom-origin row normalization.
+
 ## Consolidated progress
 
 The percentages below are engineering-completion estimates against the intended end-to-end porting goal, not percentages of code written or proof of a playable port. They are intentionally held stable until a meaningful capability is completed and verified.
