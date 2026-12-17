@@ -55,6 +55,15 @@ try
     BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(2, 4), 14);
     File.WriteAllBytes(verifiedBmp, bmpHeader);
     SourceAssetClassification bmpClassification = new SourceAssetClassifier().Classify(verifiedBmp);
+    string invalidBmp = Path.Combine(readinessRoot, "invalid.bmp");
+    byte[] invalidBmpHeader = new byte[26];
+    invalidBmpHeader[0] = 0x42; invalidBmpHeader[1] = 0x4D;
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidBmpHeader.AsSpan(2, 4), 10);
+    File.WriteAllBytes(invalidBmp, invalidBmpHeader);
+    SourceAssetClassification invalidBmpClassification = new SourceAssetClassifier().Classify(invalidBmp);
+    Check("Source asset classifier rejects impossible BMP declared length",
+        invalidBmpClassification.Evidence == SourceAssetEvidence.MalformedSignature);
+
     Check("Source asset classifier recognizes BMP file header",
         bmpClassification.Kind == SourceAssetKind.BmpTexture &&
         bmpClassification.Evidence == SourceAssetEvidence.SignatureVerified);
