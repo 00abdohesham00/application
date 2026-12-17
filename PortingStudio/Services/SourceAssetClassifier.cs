@@ -56,7 +56,7 @@ public sealed record SourceAssetClassification(
 /// </summary>
 public sealed class SourceAssetClassifier
 {
-    private const int MaximumSignatureBytes = 80;
+    private const int MaximumSignatureBytes = 80 + (32 * 24);
 
     public SourceAssetClassification Classify(
         string filePath,
@@ -263,12 +263,16 @@ public sealed class SourceAssetClassifier
 
     private static bool IsValidKtx2Header(ReadOnlySpan<byte> data, long fileLength)
     {
-        if (data.Length < 80 || fileLength < 80)
+        const int headerLength = 80;
+        const int levelIndexEntryLength = 24;
+        if (data.Length < headerLength || fileLength < headerLength)
             return false;
 
         uint typeSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(16, 4));
         uint pixelWidth = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(20, 4));
         uint pixelHeight = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(24, 4));
+        uint pixelDepth = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(28, 4));
+        uint layerCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(32, 4));
         uint faceCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(36, 4));
         uint levelCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(40, 4));
         uint dfdOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(48, 4));
@@ -279,16 +283,57 @@ public sealed class SourceAssetClassifier
         ulong sgdLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(72, 8));
 
         if (typeSize is not (1 or 2 or 4) || pixelWidth == 0 ||
-            faceCount is not (1 or 6) || levelCount == 0 || dfdLength == 0)
+            faceCount is not (1 or 6) || levelCount is 0 or > 32 || dfdLength == 0 ||
+            (pixelDepth != 0 && pixelHeight == 0))
+            return false;
+
+        ulong levelIndexEnd = (ulong)headerLength + ((ulong)levelCount * levelIndexEntryLength);
+        if (levelIndexEnd > (ulong)fileLength || data.Length < (int)levelIndexEnd)
             return false;
 
         static bool RangeFits(ulong offset, ulong length, long total) =>
             offset <= (ulong)total && length <= (ulong)total - offset;
 
-        return RangeFits(dfdOffset, dfdLength, fileLength) &&
-            (kvdLength == 0 || RangeFits(kvdOffset, kvdLength, fileLength)) &&
-            (sgdLength == 0 || RangeFits(sgdOffset, sgdLength, fileLength)) &&
-            (pixelHeight != 0 || faceCount == 1);
+        static bool Overlaps(ulong aOffset, ulong aLength, ulong bOffset, ulong bLength) =>
+            aLength != 0 && bLength != 0 && aOffset < bOffset + bLength && bOffset < aOffset + aLength;
+
+        if ((dfdOffset & 3) != 0 || dfdOffset < levelIndexEnd ||
+            !RangeFits(dfdOffset, dfdLength, fileLength))
+            return false;
+        if (kvdLength != 0 && ((kvdOffset & 3) != 0 || kvdOffset < levelIndexEnd ||
+            !RangeFits(kvdOffset, kvdLength, fileLength)))
+            return false;
+        if (sgdLength != 0 && ((sgdOffset & 7) != 0 || sgdOffset < levelIndexEnd ||
+            !RangeFits(sgdOffset, sgdLength, fileLength)))
+            return false;
+        if (Overlaps(dfdOffset, dfdLength, kvdOffset, kvdLength) ||
+            Overlaps(dfdOffset, dfdLength, sgdOffset, sgdLength) ||
+            Overlaps(kvdOffset, kvdLength, sgdOffset, sgdLength))
+            return false;
+
+        for (int level = 0; level < (int)levelCount; level++)
+        {
+            int entryOffset = headerLength + (level * levelIndexEntryLength);
+            ulong byteOffset = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset, 8));
+            ulong byteLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset + 8, 8));
+            ulong uncompressedLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset + 16, 8));
+            if (byteLength == 0 || uncompressedLength == 0 || (byteOffset & 7) != 0 ||
+                byteOffset < levelIndexEnd || !RangeFits(byteOffset, byteLength, fileLength) ||
+                Overlaps(byteOffset, byteLength, dfdOffset, dfdLength) ||
+                Overlaps(byteOffset, byteLength, kvdOffset, kvdLength) ||
+                Overlaps(byteOffset, byteLength, sgdOffset, sgdLength))
+                return false;
+            for (int previous = 0; previous < level; previous++)
+            {
+                int previousOffset = headerLength + (previous * levelIndexEntryLength);
+                ulong previousStart = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(previousOffset, 8));
+                ulong previousLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(previousOffset + 8, 8));
+                if (Overlaps(byteOffset, byteLength, previousStart, previousLength))
+                    return false;
+            }
+        }
+
+        return pixelHeight != 0 || faceCount == 1;
     }
     private static bool LooksLikeTruncatedKnownSignature(ReadOnlySpan<byte> data, long fileLength)
     {
