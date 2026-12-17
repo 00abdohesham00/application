@@ -1,3 +1,9 @@
+## 2026-12-17 — TGA 15-bit true-color coverage
+
+- Added 15-bit true-color support to the TGA decoder and structural header inspector.
+- Expands 5:5:5 RGB channels into opaque BGRA32 without interpreting the unused high bit as alpha.
+- Added focused header and pixel-decoding regressions. Windows build/regression verification remains pending.
+
 ## 2026-12-17 — TGA workflow integration
 
 - Added `.tga` to source-inventory extension candidates without falsely treating the extension as a verified signature.
