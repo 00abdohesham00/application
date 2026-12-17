@@ -3365,7 +3365,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string inspectedMaterialShaderPlanPath = Path.Combine(temp, "MaterialExport", "inspected-materials.shader-plan.json");
     MaterialShaderTranslationPlanResult inspectedMaterialShaderPlan =
         new MaterialShaderTranslationPlanner().CreateAndWrite(
-            readOnlyMaterialInspection.MaterialDescriptions!, inspectedMaterialShaderPlanPath);
+            readOnlyMaterialInspection.MaterialDescriptions!, inspectedMaterialShaderPlanPath,
+            allowedTextureRootDirectory: project);
     Check("MTL read-only inspection feeds the shader planner without an intermediate source rewrite",
         inspectedMaterialShaderPlan.Plan.MaterialsPlanned == readOnlyMaterialInspection.Materials &&
         inspectedMaterialShaderPlan.Plan.Materials[0].MaterialName == "Demo" &&
