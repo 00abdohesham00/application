@@ -402,6 +402,46 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         convertedMipChain.Count == 2 &&
         convertedMipChain[0].SequenceEqual(expectedXenosSurface) &&
         convertedMipChain[1].Length == 2 * 3 * untileBytesPerBlock);
+
+    string mipPackageSource = Path.Combine(temp, "xenos-mip-source.bin");
+    string mipPackageOutput = Path.Combine(temp, "xenos-mip-package");
+    File.WriteAllBytes(mipPackageSource, twoMipPayload);
+    Xbox360TextureMipPackageResult mipPackage =
+        new Xbox360TextureMipPackageBuilder().Build(
+            mipPackageSource, mipPackageOutput, explicitMipChain);
+    byte[] mipPackageBytes = File.ReadAllBytes(mipPackage.TextureDataPath);
+    string mipPackageHash = Convert.ToHexString(
+        System.Security.Cryptography.SHA256.HashData(mipPackageBytes));
+    Check("Xenos mip package builder writes converted mip payloads and a matching SHA-256 audit manifest",
+        mipPackage.Manifest.Levels.Count == 2 &&
+        mipPackage.Manifest.OutputBytes == mipPackageBytes.LongLength &&
+        mipPackage.Manifest.OutputSha256 == mipPackageHash &&
+        mipPackageBytes.AsSpan(0, convertedMipChain[0].Length).SequenceEqual(convertedMipChain[0]) &&
+        File.Exists(mipPackage.ManifestPath));
+
+    bool mipPackageOverwriteRejected = false;
+    try
+    {
+        _ = new Xbox360TextureMipPackageBuilder().Build(
+            mipPackageSource, mipPackageOutput, explicitMipChain);
+    }
+    catch (IOException) { mipPackageOverwriteRejected = true; }
+    Check("Xenos mip package builder refuses to overwrite an existing package",
+        mipPackageOverwriteRejected);
+
+    using (var cancelledMipPackage = new CancellationTokenSource())
+    {
+        cancelledMipPackage.Cancel();
+        bool observed = false;
+        try
+        {
+            _ = new Xbox360TextureMipPackageBuilder().Build(
+                mipPackageSource, Path.Combine(temp, "cancelled-xenos-mip-package"),
+                explicitMipChain, cancelledMipPackage.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Xenos mip package builder observes cancellation before reading source data", observed);
+    }
     bool overlappingMipRangesRejected = false;
     try
     {
