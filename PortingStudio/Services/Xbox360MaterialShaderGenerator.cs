@@ -174,7 +174,9 @@ public sealed class Xbox360MaterialShaderGenerator
         if (maps.ContainsKey("emissive")) features |= Xbox360ShaderFeatures.EmissiveMap;
         if (!unlit && maps.ContainsKey("normal")) features |= Xbox360ShaderFeatures.NormalMap;
         if (!unlit && hasPbrMap) features |= Xbox360ShaderFeatures.PbrMap;
-        if (!unlit && material.IlluminationModel != 1 && specular.Any(v => v > 0))
+        if (unlit && maps.Remove("pbr"))
+            review.Add("The packed metallic/roughness map is ignored because the material is unlit.");
+        if (!unlit && material.IlluminationModel != 1 && (specular.Any(v => v > 0) || hasPbrMap))
         {
             features |= Xbox360ShaderFeatures.Specular;
             if (maps.ContainsKey("specular")) features |= Xbox360ShaderFeatures.SpecularMap;
@@ -196,9 +198,8 @@ public sealed class Xbox360MaterialShaderGenerator
         if (!features.HasFlag(Xbox360ShaderFeatures.SpecularMap) && maps.Remove("specular"))
             review.Add("map_Ks is ignored because this material has no specular term.");
 
-        if (maps.Values.Any(texture => texture.Property.Equals("map_ORM", StringComparison.OrdinalIgnoreCase) ||
-            texture.Property.Equals("map_RMA", StringComparison.OrdinalIgnoreCase)))
-            review.Add("Packed metallic/roughness/occlusion texture channels are not sampled by the generated Blinn-Phong shader; only scalar PBR factors are approximated.");
+        if (maps.Values.Any(texture => texture.Property.Equals("map_RMA", StringComparison.OrdinalIgnoreCase)))
+            review.Add("map_RMA channel packing is not defined by the GLB bridge and is not sampled; use the documented map_ORM green/blue channel convention.");
         if (material.HaloDissolveFactor.HasValue) review.Add("Halo dissolve is not converted.");
         foreach (string unsupported in material.UnsupportedProperties)
             review.Add($"Unsupported source property: {unsupported}.");
