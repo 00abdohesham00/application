@@ -9,4 +9,10 @@ public partial class MainWindow
         var window = new Xbox360DdsTilingWindow { Owner = this };
         window.ShowDialog();
     }
+
+    private void OpenExplicitXenosMipPackage_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new Xbox360ExplicitMipPackageWindow { Owner = this };
+        window.ShowDialog();
+    }
 }
