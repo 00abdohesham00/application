@@ -37,6 +37,8 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build WPF application
         run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
+      - name: Compile regression test project without executing tests
+        run: dotnet build Tests/PortingStudio.RegressionTests.csproj --configuration Release
       - name: Run regression tests
         if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || inputs.run_full_regression == true
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
