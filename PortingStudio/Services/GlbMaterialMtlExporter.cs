@@ -127,7 +127,7 @@ public sealed class GlbMaterialMtlExporter
                 AddWarning(warnings, $"Material '{name}' has a glTF occlusionTexture strength that MTL cannot preserve; review ambient-occlusion intensity.");
             if (ReadBoolean(material, "doubleSided", false))
                 AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
-            AddWarning(warnings, $"Material '{name}' retains original sampler and UV-transform metadata only in materials.json; MTL does not preserve those target sampler/UV semantics.");
+            AddWarning(warnings, $"Material '{name}' retains glTF sampler filtering/wrap state only in materials.json; MTL cannot fully represent the target sampler configuration.");
             output.AppendLine();
         }
 
