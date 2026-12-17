@@ -6552,6 +6552,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !extractedMaterialPixelShader.Contains("LightDirection", StringComparison.Ordinal) &&
         extractedMaterialPixelShader.Contains("clip(alpha - EmissiveCutoff.a)", StringComparison.Ordinal));
 
+    MaterialShaderTranslationPlanResult extractedGlbPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            extractedMaterialInspection.MaterialDescriptions!,
+            Path.Combine(temp, "extracted-glb-material-plan.json"));
+    MaterialShaderTranslationItem extractedGlbPlanItem = extractedGlbPlan.Plan.Materials.Single();
+    Check("Extracted GLB material semantics survive through the translation planner",
+        extractedGlbPlanItem.LightingModel.Contains("Unlit", StringComparison.Ordinal) &&
+        extractedGlbPlanItem.AlphaMode == "Alpha test (source MASK)" &&
+        extractedGlbPlanItem.DoubleSided &&
+        extractedGlbPlanItem.ManualReviewItems.Any(item =>
+            item.Contains("double-sided", StringComparison.OrdinalIgnoreCase)));
+
     string externalImageFile = Path.Combine(temp, "external-image.png");
     File.WriteAllBytes(externalImageFile, embeddedPngSignature);
     string externalImageGlb = Path.Combine(temp, "external-image.glb");

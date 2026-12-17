@@ -476,3 +476,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Planner output explicitly carries double-sided state and flags renderer-side culling/back-face requirements. MTL illumination model 0 is recognized as unlit instead of being reported as an unresolved legacy lighting model.
 - Updated GLB extraction manifest limitations to distinguish metadata preservation and the companion MTL bridge from actual shader compilation/resource packing.
 - Added regression coverage for GLB MASK planning, double-sided metadata and unlit planning. Full build and regression execution remain deferred.
+
+- Added an end-to-end regression that feeds the GLB-extracted MTL material descriptions into the translation planner and checks that unlit, MASK and double-sided semantics remain visible in the final plan.
