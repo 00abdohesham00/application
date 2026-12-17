@@ -434,6 +434,18 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     catch (InvalidDataException) { overlappingPlanRejected = true; }
     Check("Xenos mip plan reader rejects overlapping source ranges", overlappingPlanRejected);
 
+    string numericEndianPlanPath = Path.Combine(temp, "xenos-mip-layout-numeric-endian.json");
+    File.WriteAllText(numericEndianPlanPath, """
+        { "schemaVersion": 1, "levels": [
+          { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": 1 }
+        ] }
+        """);
+    bool numericEndianRejected = false;
+    try { _ = new Xbox360TextureMipPackagePlanReader().Read(numericEndianPlanPath); }
+    catch (System.Text.Json.JsonException) { numericEndianRejected = true; }
+    Check("Xenos mip plan reader requires a named endian mode instead of numeric enum values",
+        numericEndianRejected);
+
     string mipPackageSource = Path.Combine(temp, "xenos-mip-source.bin");
     string mipPackageOutput = Path.Combine(temp, "xenos-mip-package");
     File.WriteAllBytes(mipPackageSource, twoMipPayload);
