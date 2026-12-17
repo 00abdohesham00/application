@@ -110,14 +110,14 @@ try
         mismatchKtx2.Kind == SourceAssetKind.Ktx2Texture &&
         mismatchKtx2.Evidence == SourceAssetEvidence.SignatureExtensionMismatch);
     string verifiedBmp = Path.Combine(readinessRoot, "verified.bmp");
-    byte[] bmpHeader = new byte[26];
-    bmpHeader[0] = 0x42; bmpHeader[1] = 0x4D;
-    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(2, 4), 26);
-    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(10, 4), 26);
-    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(14, 4), 12);
-    File.WriteAllBytes(verifiedBmp, bmpHeader);
+    byte[] sourceBmpHeader = new byte[26];
+    sourceBmpHeader[0] = 0x42; sourceBmpHeader[1] = 0x4D;
+    BinaryPrimitives.WriteUInt32LittleEndian(sourceBmpHeader.AsSpan(2, 4), 26);
+    BinaryPrimitives.WriteUInt32LittleEndian(sourceBmpHeader.AsSpan(10, 4), 26);
+    BinaryPrimitives.WriteUInt32LittleEndian(sourceBmpHeader.AsSpan(14, 4), 12);
+    File.WriteAllBytes(verifiedBmp, sourceBmpHeader);
     string bmpPixelOffsetInsideHeader = Path.Combine(readinessRoot, "bmp-offset-inside-header.bmp");
-    byte[] bmpOffsetHeader = (byte[])bmpHeader.Clone();
+    byte[] bmpOffsetHeader = (byte[])sourceBmpHeader.Clone();
     BinaryPrimitives.WriteUInt32LittleEndian(bmpOffsetHeader.AsSpan(10, 4), 14);
     File.WriteAllBytes(bmpPixelOffsetInsideHeader, bmpOffsetHeader);
     SourceAssetClassification bmpOffsetClassification = new SourceAssetClassifier().Classify(bmpPixelOffsetInsideHeader);
