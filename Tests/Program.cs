@@ -411,7 +411,10 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
                 untileWidth, untileHeight, 32, untileBytesPerBlock, Xbox360TextureEndianMode.Swap8In16),
             new Xbox360TextureMipPackagePlanLevel(syntheticTiled.Length, syntheticTiled.Length,
                 2, 3, 32, untileBytesPerBlock, Xbox360TextureEndianMode.Swap8In16)
-        })));
+        }), new System.Text.Json.JsonSerializerOptions
+        {
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        }));
     IReadOnlyList<Xbox360TextureMipLevelDescriptor> loadedMipPlan =
         new Xbox360TextureMipPackagePlanReader().Read(mipPlanPath);
     Check("Xenos mip plan reader loads bounded explicit JSON descriptors",
