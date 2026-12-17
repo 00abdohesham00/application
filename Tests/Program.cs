@@ -4840,12 +4840,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             MapOptions = new Dictionary<string, string> { ["-ps-alpha-mode"] = "blend", ["-imfchan"] = "m" }
         }]
     };
-    Xbox360MaterialBinding blendedAlphaBinding =
-        new Xbox360MaterialShaderGenerator().Generate(new[] { blendedAlphaFixture }).Materials[0];
+    Xbox360ShaderPackage blendedAlphaPackage =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { blendedAlphaFixture });
+    Xbox360MaterialBinding blendedAlphaBinding = blendedAlphaPackage.Materials[0];
+    string blendedAlphaShader = blendedAlphaPackage.Shaders[blendedAlphaBinding.PixelShader];
     Check("Xbox 360 shader generator preserves glTF BLEND mode and disables depth writes",
         blendedAlphaBinding.AlphaMode == Xbox360AlphaMode.AlphaBlend &&
         !blendedAlphaBinding.DepthWrite &&
-        !blendedAlphaBinding.PixelShader.Contains("80", StringComparison.Ordinal));
+        !blendedAlphaShader.Contains("clip(alpha - EmissiveCutoff.a)", StringComparison.Ordinal));
 
     var scaledNormalFixture = new ConvertedMaterialDescription(
         "ScaledNormal", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
