@@ -57,6 +57,9 @@ KTX2 checks now also reject non-square cubemaps and 3D textures with array layer
 
 **TGA workflow integration (not yet Windows-verified):** the main window now includes `.tga` in supported texture selection, the batch-conversion picker, material texture previews and the selected-texture inspection action. TGA previews use the new decoder and display normalized BGRA32 pixels; the UI explicitly avoids implying that this is native Xenos conversion. Additional decoder regressions cover raw 24-bit true-color, 8-bit grayscale and bottom-origin row normalization.
 
+
+**TGA 15-bit true-color support (not yet Windows-verified):** the TGA decoder and header inspector now accept 15-bit true-color pixels in addition to 16/24/32-bit variants. The decoder expands the 5:5:5 channels to opaque BGRA32; the reserved high bit is not treated as alpha for 15-bit data. Focused regressions cover both header recognition and decoded pixel values.
+
 ## Consolidated progress
 
 The percentages below are engineering-completion estimates against the intended end-to-end porting goal, not percentages of code written or proof of a playable port. They are intentionally held stable until a meaningful capability is completed and verified.
