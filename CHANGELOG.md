@@ -1,6 +1,6 @@
 ## Unreleased
 
-- Tightened MTL texture-option translation in Xbox 360 shader generation: `-s` and `-o` now validate one-to-three numeric components, explicitly report ignored non-default third (2D-inapplicable) components, and reject malformed `-clamp` values instead of silently treating them as wrap. Added regressions for UV scale/offset, clamp binding, ignored third components and malformed clamp values; execution remains deferred.
+- Tightened MTL texture-option translation in Xbox 360 shader generation: `-s` and `-o` now validate one-to-three numeric components, explicitly report ignored non-default third (2D-inapplicable) components, and reject malformed `-clamp` values instead of silently treating them as wrap. Added regressions for UV scale/offset, V-flip offset correction, clamp binding, ignored third components and malformed clamp values; execution remains deferred.
 
 
 - The Xbox 360 material shader generator now samples MTL `map_Ka` as an ambient-occlusion mask at sampler s6, multiplying only the ambient-light term by its red channel. It explicitly warns that generic MTL `map_Ka` is assumed to be a red-channel AO mask and that `Ka` ambient color is not applied. Unlit materials omit the map with an explicit review note. The shader package writer now accepts the resulting three-digit feature-permutation filenames and a 1,024-permutation ceiling. Added generator, analyzer and package-output regression coverage; execution remains deferred.

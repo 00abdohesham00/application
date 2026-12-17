@@ -4854,6 +4854,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         transformedAmbientOcclusionBinding.ReviewItems.Any(item =>
             item.Contains("third -o component is ignored", StringComparison.Ordinal)));
 
+    Xbox360MaterialBinding flippedAmbientOcclusionBinding =
+        new Xbox360MaterialShaderGenerator().Generate(
+            new[] { transformedAmbientOcclusionFixture },
+            new Xbox360ShaderGenerationOptions(TextureVWasFlipped: true)).Materials[0];
+    float[] flippedAmbientUv = flippedAmbientOcclusionBinding.PixelConstants
+        .Single(constant => constant.Name == "AmbientOcclusionUv").Value;
+    Check("Xbox 360 map_Ka V-flip adjusts the transformed UV offset",
+        flippedAmbientUv.SequenceEqual(new[] { 2f, 3f, 0.25f, -2.5f }));
+
     bool invalidClampOptionRejected = false;
     try
     {
