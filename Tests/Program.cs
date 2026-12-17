@@ -4824,6 +4824,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         maskedFactorOnlyBinding.AlphaMode == Xbox360AlphaMode.AlphaTest &&
         maskedFactorOnlyBinding.PixelConstants.Single(constant => constant.Name == "EmissiveCutoff").Value[3] == 0.42f);
 
+    MaterialShaderAnalysisReport factorOnlyAlphaReport =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { maskedFactorOnlyFixture });
+    Check("Material feature analysis counts GLB factor-only MASK materials as transparency users",
+        factorOnlyAlphaReport.MaterialsWithTransparency == 1 &&
+        factorOnlyAlphaReport.Features.Any(feature =>
+            feature.Feature == "Transparency/alpha test" &&
+            feature.SourceEvidence.Contains("ps_alpha_mode", StringComparison.Ordinal)));
     var blendedFactorOnlyFixture = maskedFactorOnlyFixture with
     {
         Name = "BlendedFactorOnly",

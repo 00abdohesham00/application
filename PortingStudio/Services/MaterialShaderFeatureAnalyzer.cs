@@ -48,7 +48,8 @@ public sealed class MaterialShaderFeatureAnalyzer
             analyzedMaterials++;
             bool hasAlphaMap = material.Textures.Any(t =>
                 IsTextureProperty(t.Property, "map_d"));
-            if (material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue || hasAlphaMap)
+            bool hasExplicitAlphaMode = !string.IsNullOrWhiteSpace(material.PortingStudioAlphaMode);
+            if (material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue || hasAlphaMap || hasExplicitAlphaMode)
                 transparent++;
 
             bool hasNormal = material.Textures.Any(t =>
@@ -89,8 +90,9 @@ public sealed class MaterialShaderFeatureAnalyzer
                 "Requires calibration against the target specular response; do not assume the source numeric range matches the destination.",
                 "Approximate with a remapped specular exponent after reference-render comparison.");
             AddIf(material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue ||
+                  material.PortingStudioAlphaMode is not null ||
                   material.Textures.Any(t => IsTextureProperty(t.Property, "map_d")),
-                "Transparency/alpha test", "d, Tr or map_d",
+                "Transparency/alpha test", "d, Tr, map_d or Porting Studio ps_alpha_mode",
                 "Requires an explicit blend/alpha-test policy and sorting review.", "Prefer alpha test for cutouts; use blending only where needed.");
             AddIf(material.HaloDissolveFactor.HasValue,
                 "View-dependent halo dissolve", "d -halo factor",

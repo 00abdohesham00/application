@@ -440,3 +440,6 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The MTL conversion model carries the namespaced mode/cutoff into shader generation. MASK creates an alpha-test permutation using the material's cutoff; BLEND selects blending and disables depth writes even for factor-only materials.
 - The existing map-level namespaced alpha options remain accepted for hand-authored compatibility. These declarations are Porting Studio extensions, not Wavefront-standard MTL properties.
 - Added regression cases for MASK and BLEND materials without alpha textures. Tests remain deferred pending final validation.
+
+
+- Material shader feature analysis now counts the Porting Studio material-level alpha declaration as transparency evidence, including factor-only GLB MASK/BLEND materials without `map_d`.
