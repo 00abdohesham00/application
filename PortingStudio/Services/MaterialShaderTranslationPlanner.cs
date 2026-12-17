@@ -50,11 +50,17 @@ public sealed class MaterialShaderTranslationPlanner
     public MaterialShaderTranslationPlanResult CreateAndWrite(
         IEnumerable<ConvertedMaterialDescription> source,
         string outputPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? allowedTextureRootDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputPath);
         cancellationToken.ThrowIfCancellationRequested();
+        string? textureRoot = string.IsNullOrWhiteSpace(allowedTextureRootDirectory)
+            ? null
+            : Path.GetFullPath(allowedTextureRootDirectory);
+        if (textureRoot is not null && !Directory.Exists(textureRoot))
+            throw new DirectoryNotFoundException("The allowed texture root directory does not exist.");
         var materialList = new List<ConvertedMaterialDescription>();
         using (IEnumerator<ConvertedMaterialDescription> enumerator = source.GetEnumerator())
         {
@@ -91,10 +97,14 @@ public sealed class MaterialShaderTranslationPlanner
             var review = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             var fallbacks = new List<string>();
             var bindings = new List<MaterialTextureBindingPlan>();
-            foreach (MaterialTextureReference texture in material.Textures)
+            for (int textureIndex = 0; textureIndex < material.Textures.Count; textureIndex++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (texture is null || string.IsNullOrWhiteSpace(texture.Property) ||
+                MaterialTextureReference texture = material.Textures[textureIndex]
+                    ?? throw new InvalidDataException($"Material '{material.Name}' contains a null texture reference.");
+                if (textureRoot is not null)
+                    texture = NormalizeTextureReference(texture, textureRoot, textureIndex, material.Name);
+                if (string.IsNullOrWhiteSpace(texture.Property) ||
                     string.IsNullOrWhiteSpace(texture.RelativePath) ||
                     texture.Property.Length > 256 || texture.RelativePath.Length > MaximumTexturePathLength ||
                     !IsSafeRelativeTexturePath(texture.RelativePath))
@@ -302,6 +312,35 @@ public sealed class MaterialShaderTranslationPlanner
         ValidateColor(material.TransmissionFilter, "transmission filter", name);
         if (material.UnsupportedProperties.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException($"Material '{name}' contains an empty unsupported-property entry.");
+    }
+
+    private static MaterialTextureReference NormalizeTextureReference(
+        MaterialTextureReference texture,
+        string allowedRoot,
+        int textureIndex,
+        string materialName)
+    {
+        if (texture.Exists)
+        {
+            if (string.IsNullOrWhiteSpace(texture.ResolvedPath))
+                throw new InvalidDataException($"Material '{materialName}' marks texture '{texture.RelativePath}' as resolved without a resolved path.");
+
+            string fullPath = Path.GetFullPath(texture.ResolvedPath);
+            string relativePath = Path.GetRelativePath(allowedRoot, fullPath);
+            if (Path.IsPathRooted(relativePath) || relativePath == ".." ||
+                relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+                throw new InvalidDataException($"Material '{materialName}' texture '{texture.RelativePath}' resolves outside the allowed texture root.");
+
+            string portablePath = relativePath.Replace('\\', '/');
+            return texture with { RelativePath = portablePath, ResolvedPath = portablePath };
+        }
+
+        string normalized = texture.RelativePath.Replace('\\', '/');
+        string safePath = IsSafeRelativeTexturePath(normalized)
+            ? normalized
+            : $"__unresolved__/texture_{textureIndex:D4}";
+        return texture with { RelativePath = safePath, ResolvedPath = null };
     }
 
     private static bool IsSafeRelativeTexturePath(string path) =>
