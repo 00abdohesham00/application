@@ -3059,6 +3059,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialShaderPlanJson.Contains("MaterialsPlanned") &&
         materialShaderPlanJson.Contains("Material"));
 
+    Check("Prepared package material shader plan stores portable package-relative texture paths",
+        !materialShaderPlanJson.Contains(sharedPackageOutput, StringComparison.OrdinalIgnoreCase) &&
+        !materialShaderPlanJson.Contains("../", StringComparison.Ordinal));
+
     string brokenDependencyRoot = Path.Combine(temp, "BrokenDependencyPackage");
     Directory.CreateDirectory(Path.Combine(brokenDependencyRoot, "Models"));
     File.WriteAllText(Path.Combine(brokenDependencyRoot, "Models", "broken.obj"),
