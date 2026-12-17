@@ -1,3 +1,12 @@
+## 2026-12-17 — Prepared package manifest integrity hardening
+
+- Manifest verification now parses bounded JSON from the opened read-only handle and rejects duplicate properties recursively, including case-variant names and nested file-record properties.
+- Recursive duplicate-property validation honors cancellation.
+- Package creation and verification hash file contents from stable read-only handles and use the opened stream's length for size accounting.
+- Manifest path validation rejects NTFS alternate-data-stream syntax and trailing-dot/space aliases.
+- Added regressions for duplicate top-level and nested manifest properties and alternate-data-stream paths.
+- Windows build/compile passed at checkpoint d1353cb before the final cancellation/path-alias/nested-test follow-ups; those latest follow-ups remain pending verification.
+
 ## 2026-12-17 — Xbox 360 material package JSON validation
 
 - The material package verifier now rejects duplicate JSON property names recursively in both the pipeline manifest and shader-binding manifest before reading schema, source, texture, material or shader metadata.
