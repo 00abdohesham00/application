@@ -135,3 +135,6 @@ The local pull brings down the branch commits that are actually pushed to GitHub
 
 
 **Development verification policy:** GitHub Actions continues to build the WPF application on development-branch pushes. The full regression suites are now gated to main, pull requests, or a manual workflow dispatch with `run_full_regression=true`, matching the decision to defer the large suite during active feature implementation. The workflow run already triggered before this policy change may still be running the previous full-suite configuration.
+
+
+**CI follow-up:** The prior Windows run successfully built the WPF application but the regression executable stopped when the explicit mip-plan reader failed to map documented camel-case JSON names to PascalCase record properties. The reader now uses an explicit camel-case naming policy while retaining case-sensitive matching and rejection of unknown properties; the focused test serializer now emits camel-case JSON. This fix is committed but awaits the next Windows build / manual focused verification.
