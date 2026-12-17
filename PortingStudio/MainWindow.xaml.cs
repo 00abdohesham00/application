@@ -768,7 +768,7 @@ public partial class MainWindow : Window
     private static bool IsSupportedTextureExtension(string? extension)
     {
         return extension?.ToLowerInvariant() is
-            ".ppm" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff";
+            ".ppm" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff" or ".tga";
     }
 
     private BitmapSource LoadTextureBitmap(string texturePath)
@@ -791,6 +791,16 @@ public partial class MainWindow : Window
 
             ppmBitmap.Freeze();
             return ppmBitmap;
+        }
+
+        if (extension == ".tga")
+        {
+            TgaDecodedTexture tga = new TgaTextureDecoder().Decode(texturePath);
+            BitmapSource tgaBitmap = BitmapSource.Create(
+                tga.Width, tga.Height, 96.0, 96.0, PixelFormats.Bgra32, null,
+                tga.BgraPixels, checked(tga.Width * 4));
+            tgaBitmap.Freeze();
+            return tgaBitmap;
         }
 
         var sourceInfo = new FileInfo(texturePath);
@@ -2001,7 +2011,7 @@ public partial class MainWindow : Window
             Title = "Select texture files to convert",
             InitialDirectory = _selectedPath,
             Multiselect = true,
-            Filter = "Supported textures|*.ppm;*.dds;*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff|All files|*.*"
+            Filter = "Supported textures|*.ppm;*.dds;*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff;*.tga|All files|*.*"
         };
 
         if (picker.ShowDialog(this) != true || picker.FileNames.Length == 0)
@@ -2465,9 +2475,10 @@ public partial class MainWindow : Window
         string extension = selectedFile.Extension ?? string.Empty;
         if (!extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase) &&
             !extension.Equals(".dds", StringComparison.OrdinalIgnoreCase) &&
-            !extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
+            !extension.Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".tga", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show("Select a .ppm, .dds, or .png texture file.");
+            MessageBox.Show("Select a .ppm, .dds, .png, or .tga texture file.");
             return;
         }
 
@@ -2485,7 +2496,9 @@ public partial class MainWindow : Window
                 ? "Inspecting DDS texture..."
                 : extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
                     ? "Validating PNG chunks and CRCs..."
-                    : "Inspecting PPM texture...";
+                    : extension.Equals(".tga", StringComparison.OrdinalIgnoreCase)
+                        ? "Decoding TGA texture..."
+                        : "Inspecting PPM texture...";
             TextureDetailsText.Text = "Reading texture data...";
 
             if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
@@ -2575,6 +2588,28 @@ public partial class MainWindow : Window
                     previewStatus + Environment.NewLine + dds.CompatibilityAssessment;
                 InspectionText.Text = previewStatus;
                 StatusText.Text = "DDS inspection complete";
+                return;
+            }
+
+            if (extension.Equals(".tga", StringComparison.OrdinalIgnoreCase))
+            {
+                TgaDecodedTexture tga = await Task.Run(() => new TgaTextureDecoder().Decode(fullPath));
+                BitmapSource tgaBitmap = BitmapSource.Create(
+                    tga.Width, tga.Height, 96, 96, PixelFormats.Bgra32, null,
+                    tga.BgraPixels, checked(tga.Width * 4));
+                tgaBitmap.Freeze();
+
+                TexturePreviewImage.Source = tgaBitmap;
+                TexturePreviewPanel.Visibility = Visibility.Visible;
+                ModelPreviewPanel.Visibility = Visibility.Collapsed;
+                MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+                TextureDetailsText.Text =
+                    $"TGA TEXTURE: {Path.GetFileName(fullPath)}{Environment.NewLine}" +
+                    $"Dimensions: {tga.Width} × {tga.Height}{Environment.NewLine}" +
+                    "Decoded to BGRA32 for preview. The source file was not modified; target-platform texture layout is not implied.";
+                InspectionText.Text =
+                    $"TGA decoding complete: {tga.Width} × {tga.Height}. Original file was not modified.";
+                StatusText.Text = "TGA texture decoded";
                 return;
             }
 
