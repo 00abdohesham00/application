@@ -112,7 +112,11 @@ public sealed class GlbMaterialMtlExporter
                 if (textures.TryGetProperty("metallicRoughness", out _))
                     output.AppendLine("# glTF metallicRoughness uses green=roughness and blue=metallic; map_ORM is a preserved source reference, not a compiled target sampler.");
                 textureCount += WriteTexture(textures, "metallicRoughness", "map_ORM", output, directory, i, name, warnings);
-                textureCount += WriteTexture(textures, "occlusion", "map_Ka", output, directory, i, name, warnings);
+                string aoStrengthOption = Math.Abs(occlusionStrength - 1) > 1e-12
+                    ? "-ps-ao-strength " + occlusionStrength.ToString("R", CultureInfo.InvariantCulture)
+                    : string.Empty;
+                textureCount += WriteTexture(textures, "occlusion", "map_Ka", output, directory, i, name, warnings,
+                    additionalOptions: aoStrengthOption);
                 if (alphaMode is "MASK" or "BLEND" &&
                     TryGetTextureFile(textures, "baseColor", directory, i, out string? alphaTexture, out JsonElement alphaSlot))
                 {
@@ -130,8 +134,7 @@ public sealed class GlbMaterialMtlExporter
                 AddWarning(warnings, $"Material '{name}' uses glTF BLEND alpha; enable the matching blend policy in the target material workflow and verify sorting/depth-write behavior.");
             if (Math.Abs(normalScale - 1) > 1e-12)
                 AddWarning(warnings, $"Material '{name}' has a glTF normalTexture scale that MTL cannot preserve; review normal intensity in the target material.");
-            if (Math.Abs(occlusionStrength - 1) > 1e-12)
-                AddWarning(warnings, $"Material '{name}' has a glTF occlusionTexture strength that MTL cannot preserve; review ambient-occlusion intensity.");
+
             if (ReadBoolean(material, "doubleSided", false))
                 AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
             if (material.TryGetProperty("extensions", out JsonElement materialExtensions) &&
@@ -175,12 +178,14 @@ public sealed class GlbMaterialMtlExporter
 
     private static int WriteTexture(
         JsonElement textures, string slot, string property, StringBuilder output,
-        string directory, int materialIndex, string materialName, List<string> warnings)
+        string directory, int materialIndex, string materialName, List<string> warnings,
+        string? additionalOptions = null)
     {
         if (!TryGetTextureFile(textures, slot, directory, materialIndex, out string? file, out JsonElement texture))
             return 0;
         string transformOptions = ReadMtlTransformOptions(texture, materialName, warnings);
-        output.AppendLine($"{property} {transformOptions}{file}");
+        string extra = string.IsNullOrWhiteSpace(additionalOptions) ? string.Empty : additionalOptions.Trim() + " ";
+        output.AppendLine($"{property} {transformOptions}{extra}{file}");
         return 1;
     }
 

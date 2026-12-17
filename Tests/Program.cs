@@ -4828,8 +4828,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             sampler.ContentKind == "Data") &&
         ambientOcclusionBinding.PixelConstants.Any(constant =>
             constant.Register == 14 && constant.Name == "AmbientOcclusionUv") &&
+        ambientOcclusionBinding.PixelConstants.Any(constant =>
+            constant.Register == 15 && constant.Name == "AmbientOcclusionParams" &&
+            constant.Value.SequenceEqual(new[] { 1f, 0f, 0f, 0f })) &&
         ambientOcclusionShader.Contains("AmbientOcclusionMap : register(s6)", StringComparison.Ordinal) &&
+        ambientOcclusionShader.Contains("lerp(1.0, ambientOcclusionSample, saturate(AmbientOcclusionParams.x))", StringComparison.Ordinal) &&
         ambientOcclusionShader.Contains("AmbientColor.rgb * ambientOcclusion", StringComparison.Ordinal));
+    var scaledAmbientOcclusionFixture = ambientOcclusionFixture with
+    {
+        Textures = [ambientOcclusionFixture.Textures[0] with
+        {
+            MapOptions = new Dictionary<string, string> { ["-ps-ao-strength"] = "0.35" }
+        }]
+    };
+    Xbox360MaterialBinding scaledAmbientOcclusionBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { scaledAmbientOcclusionFixture }).Materials[0];
+    Check("Xbox 360 shader generator applies preserved glTF occlusion strength",
+        scaledAmbientOcclusionBinding.PixelConstants.Any(constant =>
+            constant.Register == 15 && constant.Name == "AmbientOcclusionParams" &&
+            constant.Value.SequenceEqual(new[] { 0.35f, 0f, 0f, 0f })) &&
+        scaledAmbientOcclusionBinding.ReviewItems.Any(item =>
+            item.Contains("preserves the source glTF occlusionTexture strength", StringComparison.Ordinal)));
+
     var transformedAmbientOcclusionFixture = ambientOcclusionFixture with
     {
         Textures = [ambientOcclusionFixture.Textures[0] with
@@ -4878,6 +4898,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { invalidClampOptionRejected = true; }
     Check("Xbox 360 shader generator rejects malformed MTL clamp values",
         invalidClampOptionRejected);
+
+    bool invalidAmbientOcclusionStrengthRejected = false;
+    try
+    {
+        var invalidAmbientOcclusionStrengthFixture = ambientOcclusionFixture with
+        {
+            Textures = [ambientOcclusionFixture.Textures[0] with
+            {
+                MapOptions = new Dictionary<string, string> { ["-ps-ao-strength"] = "1.5" }
+            }]
+        };
+        new Xbox360MaterialShaderGenerator().Generate(new[] { invalidAmbientOcclusionStrengthFixture });
+    }
+    catch (InvalidDataException) { invalidAmbientOcclusionStrengthRejected = true; }
+    Check("Xbox 360 shader generator rejects out-of-range AO strength metadata",
+        invalidAmbientOcclusionStrengthRejected);
 
     MaterialShaderAnalysisReport ambientOcclusionReport =
         new MaterialShaderFeatureAnalyzer().Analyze(new[] { ambientOcclusionFixture });

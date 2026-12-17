@@ -409,3 +409,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The Xbox 360 Shader Model 3.0 generator now recognizes the GLB bridge's `map_ORM` reference as a packed metallic/roughness data texture. It binds a dedicated sampler and reads glTF roughness from green and metallic from blue, applying per-pixel Blinn-Phong approximations; the map remains explicitly non-PBR and does not implement occlusion from its red channel.
 
 - Raised the shader-package permutation ceiling from 256 to 512 to account for the additional packed metallic/roughness shader feature bit. GLB material extraction now checks its output parent before creating directories and rechecks afterward, matching the other hardened package writers.
+
+
+## GLB ambient-occlusion strength bridge — 17 December 2026
+
+- The GLB-to-MTL bridge now preserves glTF `occlusionTexture.strength` using the explicitly namespaced `-ps-ao-strength` map option. The MTL parser validates and retains the option, and the Xbox 360 Shader Model 3.0 source generator applies it as a blend between fully unoccluded and the sampled red-channel AO value.
+- AO strength is supplied through pixel constant c15; the existing AO UV transform remains at c14 and per-frame renderer constants begin at c16. The generated material binding identifies the Porting Studio extension use for review.
+- This is a Porting Studio-specific MTL extension, not a Wavefront standard option. Other MTL consumers may ignore or reject it; the original glTF metadata remains in `materials.json`. Native XDK compilation and Xenos hardware behavior remain unverified.
+- Added regression cases for default and non-default AO strength constants, HLSL application and out-of-range rejection. Tests remain deferred pending the requested final validation pass.

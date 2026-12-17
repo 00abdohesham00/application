@@ -426,6 +426,14 @@ public sealed class MtlMaterialConversionService
                 { mapOptions = options; return false; }
                 index++;
             }
+            else if (option == "-ps-ao-strength")
+            {
+                if (index >= arguments.Length ||
+                    !double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double strength) ||
+                    !double.IsFinite(strength) || strength is < 0 or > 1)
+                { mapOptions = options; return false; }
+                index++;
+            }
             else if (option is "-bm" or "-boost")
             {
                 if (index >= arguments.Length ||

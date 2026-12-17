@@ -223,6 +223,7 @@ public sealed class Xbox360MaterialShaderGenerator
             new(2, "EmissiveCutoff", [emissive[0], emissive[1], emissive[2], (float)options.AlphaTestCutoff])
         };
         float bumpScale = 1f;
+        float ambientOcclusionStrength = 1f;
         var mask = new float[] { 1, 0, 0, 0 };
         foreach (var (role, register) in new[] { ("diffuse", 0), ("normal", 1), ("specular", 2), ("emissive", 3), ("opacity", 4), ("pbr", 5), ("ambientOcclusion", 6) })
         {
@@ -233,6 +234,15 @@ public sealed class Xbox360MaterialShaderGenerator
                 role is "normal" or "opacity" or "pbr" or "ambientOcclusion" ? "Data" : "Color"));
             if (role == "normal" && texture.MapOptions?.TryGetValue("-bm", out string? bm) == true)
                 bumpScale = (float)Math.Clamp(Number(bm, "-bm"), -16, 16);
+            if (role == "ambientOcclusion" &&
+                texture.MapOptions?.TryGetValue("-ps-ao-strength", out string? aoStrength) == true)
+            {
+                double parsedStrength = Number(aoStrength, "-ps-ao-strength");
+                if (parsedStrength is < 0 or > 1)
+                    throw new InvalidDataException("Map option -ps-ao-strength must be between 0 and 1.");
+                ambientOcclusionStrength = (float)parsedStrength;
+                review.Add("The Porting Studio -ps-ao-strength extension preserves the source glTF occlusionTexture strength.");
+            }
             if (role == "opacity")
             {
                 bool sharedWithDiffuse = maps.TryGetValue("diffuse", out var d) &&
@@ -251,6 +261,8 @@ public sealed class Xbox360MaterialShaderGenerator
             constants.Add(new(4, "OpacityMask", mask));
         if (features.HasFlag(Xbox360ShaderFeatures.PbrMap))
             constants.Add(new(5, "PbrFactors", [pbrMetallic, pbrRoughness, 0, 0]));
+        if (features.HasFlag(Xbox360ShaderFeatures.AmbientOcclusionMap))
+            constants.Add(new(15, "AmbientOcclusionParams", [ambientOcclusionStrength, 0, 0, 0]));
 
         bool tangents = features.HasFlag(Xbox360ShaderFeatures.NormalMap);
         if (tangents) review.Add("Normal mapping requires per-vertex TANGENT0 (xyz plus handedness); use a matching PSMB v2 mesh and validate its tangent convention.");
@@ -295,6 +307,11 @@ public sealed class Xbox360MaterialShaderGenerator
                     clamp = value.Equals("on", StringComparison.OrdinalIgnoreCase);
                     break;
                 case "-bm" or "-imfchan": break;
+                case "-ps-ao-strength":
+                    double strength = Number(value, key);
+                    if (strength is < 0 or > 1)
+                        throw new InvalidDataException($"Map option {key} must be between 0 and 1.");
+                    break;
                 default: review.Add($"{texture.Property} option {key} is not applied."); break;
             }
         }
@@ -361,6 +378,7 @@ public sealed class Xbox360MaterialShaderGenerator
         if (Has(Xbox360ShaderFeatures.NormalMap)) Line("float4 NormalParams : register(c3);");
         if (Has(Xbox360ShaderFeatures.OpacityMap)) Line("float4 OpacityMask : register(c4);");
         if (Has(Xbox360ShaderFeatures.PbrMap)) Line("float4 PbrFactors : register(c5);");
+        if (Has(Xbox360ShaderFeatures.AmbientOcclusionMap)) Line("float4 AmbientOcclusionParams : register(c15);");
         if (!Has(Xbox360ShaderFeatures.Unlit))
         {
             Line("// Per-frame constants supplied by the renderer.");
@@ -416,7 +434,10 @@ public sealed class Xbox360MaterialShaderGenerator
             Line("    float3 l = normalize(-LightDirection.xyz);");
             Line("    float nl = saturate(dot(n, l));");
             if (Has(Xbox360ShaderFeatures.AmbientOcclusionMap))
-                Line($"    float ambientOcclusion = {Sample("AmbientOcclusion")}.r;");
+            {
+                Line($"    float ambientOcclusionSample = {Sample("AmbientOcclusion")}.r;");
+                Line("    float ambientOcclusion = lerp(1.0, ambientOcclusionSample, saturate(AmbientOcclusionParams.x));");
+            }
             else
                 Line("    float ambientOcclusion = 1.0;");
             Line("    float3 color = albedo * (AmbientColor.rgb * ambientOcclusion + LightColor.rgb * nl) + emissive;");
