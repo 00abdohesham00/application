@@ -491,3 +491,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Parser-originated material data remains compatible with its existing clamping and validation rules. Full build and regression execution remain deferred.
 
 - Corrected estimated shader sampler/stage counts so lighting-only maps are excluded for unlit materials, while active packed-PBR, ambient-occlusion, emissive and opacity maps are represented for lit materials. Added regression fixtures for both paths.
+
+- Tightened the sampler estimate to count only actual supported texture bindings (a constant base color is not a texture sampler); the stage estimate remains a separate shader-work estimate. Updated expected counts accordingly.

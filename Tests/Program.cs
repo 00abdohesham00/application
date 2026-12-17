@@ -4861,7 +4861,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new MaterialShaderTranslationPlanner().CreateAndWrite(
             new[] { unlitIgnoredSamplerFixture }, Path.Combine(temp, "unlit-ignored-samplers.json"));
     Check("Material translation planner excludes lighting-only maps from unlit shader sampler and stage estimates",
-        unlitIgnoredSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 1 &&
+        unlitIgnoredSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 0 &&
         unlitIgnoredSamplerPlan.Plan.Materials.Single().EstimatedTextureStages == 1);
 
     var litPbrSamplerFixture = glbUnlitPlannerFixture with
@@ -4880,7 +4880,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         new MaterialShaderTranslationPlanner().CreateAndWrite(
             new[] { litPbrSamplerFixture }, Path.Combine(temp, "lit-pbr-samplers.json"));
     Check("Material translation planner counts active packed-PBR, AO, emissive and opacity shader samplers",
-        litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 5 &&
+        litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 4 &&
         litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureStages == 5);
 
     bool invalidPlannerCutoffRejected = false;

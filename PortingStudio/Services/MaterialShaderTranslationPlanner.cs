@@ -200,16 +200,17 @@ public sealed class MaterialShaderTranslationPlanner
             if (material.Textures.Any(t => Is(t.Property, "norm", "bump", "map_Bump")))
                 fallbacks.Add("If tangent-space sampling is unavailable, bake normal detail into diffuse lighting.");
 
+            bool hasBaseColorBinding = bindings.Any(binding => binding.Slot == "BaseColor");
             bool hasNormalBinding = !unlit && bindings.Any(binding => binding.Slot == "Normal");
             bool hasSpecularBinding = !unlit && bindings.Any(binding => binding.Slot == "Specular");
             bool hasPbrBinding = !unlit && bindings.Any(binding => binding.Slot == "PackedPbr");
             bool hasAmbientBinding = !unlit && bindings.Any(binding => binding.Slot == "Ambient");
             bool hasEmissiveBinding = bindings.Any(binding => binding.Slot == "Emissive");
             bool hasOpacityBinding = bindings.Any(binding => binding.Slot == "Opacity");
-            int samplerCount = 1 + new[]
+            int samplerCount = new[]
             {
-                hasNormalBinding, hasSpecularBinding, hasPbrBinding, hasAmbientBinding,
-                hasEmissiveBinding, hasOpacityBinding
+                hasBaseColorBinding, hasNormalBinding, hasSpecularBinding, hasPbrBinding,
+                hasAmbientBinding, hasEmissiveBinding, hasOpacityBinding
             }.Count(active => active);
             int stageEstimate = 1 + (hasNormalBinding ? 1 : 0) +
                 (hasSpecularBinding ? 1 : 0) + (hasPbrBinding ? 1 : 0) +
