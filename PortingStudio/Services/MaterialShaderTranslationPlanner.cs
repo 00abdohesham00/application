@@ -216,7 +216,7 @@ public sealed class MaterialShaderTranslationPlanner
             int stageEstimate = 1 + (hasNormalBinding ? 1 : 0) +
                 (hasSpecularBinding ? 1 : 0) + (hasPbrBinding ? 1 : 0) +
                 (hasAmbientBinding ? 1 : 0) + (hasEmissiveBinding ? 1 : 0) +
-                (hasOpacityBinding || alphaMode != "Opaque" ? 1 : 0);
+                (hasOpacityBinding ? 1 : 0);
 
             plans.Add(new MaterialShaderTranslationItem(
                 material.Name, baseColorMode, lightingModel, alphaMode, normalMode,
@@ -307,7 +307,7 @@ public sealed class MaterialShaderTranslationPlanner
     private static bool IsSafeRelativeTexturePath(string path) =>
         !path.Contains('\\') && !path.Contains(':') && !Path.IsPathRooted(path) &&
         !path.Contains('\0') &&
-        !path.Split('/').Any(part => part is "" or "." or "..");
+        !path.Split('/').Any(part => part is "." or "..");
 
     private static string? MapSlot(string property) => property.ToLowerInvariant() switch
     {

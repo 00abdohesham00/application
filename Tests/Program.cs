@@ -4846,6 +4846,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         factorOnlyAlphaReport.Features.Any(feature =>
             feature.Feature == "Transparency/alpha test" &&
             feature.SourceEvidence.Contains("ps_alpha_mode", StringComparison.Ordinal)));
+    MaterialShaderTranslationPlanResult maskedNoTextureStagePlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { maskedFactorOnlyFixture }, Path.Combine(temp, "masked-no-texture-stage.json"));
+    var blendNoTextureFixture = maskedFactorOnlyFixture with
+    {
+        Name = "BlendNoTextureStage",
+        PortingStudioAlphaMode = "blend",
+        PortingStudioAlphaCutoff = null
+    };
+    MaterialShaderTranslationPlanResult blendNoTextureStagePlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { blendNoTextureFixture }, Path.Combine(temp, "blend-no-texture-stage.json"));
+    Check("Material translation stage estimates do not count MASK/BLEND state as an extra texture stage",
+        maskedNoTextureStagePlan.Plan.Materials.Single().EstimatedTextureStages == 1 &&
+        blendNoTextureStagePlan.Plan.Materials.Single().EstimatedTextureStages == 1);
+
     bool unsafePlannerTexturePathRejected = false;
     try
     {

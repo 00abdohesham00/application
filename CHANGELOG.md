@@ -497,3 +497,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Fixed whitespace-only alpha-mode metadata handling so it is treated as absent consistently and does not suppress the required manual-review warning for an opacity map. Added a regression case.
 
 - Hardened the translation planner's texture-reference boundary to reject rooted paths, traversal segments, backslash/drive-qualified paths, empty path segments and embedded NUL characters before writing plan JSON. Added a traversal-path regression.
+
+- Refined stage estimates so MASK/BLEND render state does not inflate the estimated texture-stage count when no opacity texture is sampled. The path validator now follows the same safe-segment rules as the shader package writer while still allowing harmless repeated separators. Added MASK/BLEND no-opacity-texture regression coverage.
