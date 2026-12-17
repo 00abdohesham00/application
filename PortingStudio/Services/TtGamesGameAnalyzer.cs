@@ -374,7 +374,7 @@ public sealed class TtGamesGameAnalyzer
         }
 
         SourceAssetInventoryReport sourceInventory =
-            new SourceAssetClassifier().ClassifyFiles(sourceAssetPaths, cancellationToken);
+            new SourceAssetClassifier().ClassifyFiles(sourceAssetPaths, root, cancellationToken);
         warnings.AddRange(sourceInventory.Warnings.Select(warning => "Source asset inventory: " + warning));
 
         return new TtGamesGameAnalysisReport(
@@ -493,6 +493,30 @@ public sealed class TtGamesGameAnalyzer
                 text.AppendLine($"  {group.Key}: {group.Count():N0} signature-identified file(s).");
             foreach (string warning in sourceInventory.Warnings)
                 text.AppendLine($"  WARNING: {warning}");
+
+            foreach (SourceAssetEvidence evidence in new[]
+                     {
+                         SourceAssetEvidence.SignatureExtensionMismatch,
+                         SourceAssetEvidence.MalformedSignature,
+                         SourceAssetEvidence.ExtensionCandidate
+                     })
+            {
+                var examples = sourceInventory.Files
+                    .Where(item => item.Evidence == evidence)
+                    .Take(12)
+                    .ToArray();
+                if (examples.Length == 0)
+                    continue;
+
+                text.AppendLine($"  {evidence} file examples (up to 12):");
+                foreach (SourceAssetClassification item in examples)
+                {
+                    string displayPath = string.IsNullOrWhiteSpace(item.RelativePath)
+                        ? item.FileName
+                        : item.RelativePath;
+                    text.AppendLine($"    {displayPath} — {item.FormatId}: {item.Assessment}");
+                }
+            }
         }
         text.AppendLine($"Scan warnings: {report.Warnings.Count:N0}");
         text.AppendLine();
