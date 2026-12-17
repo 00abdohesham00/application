@@ -4837,6 +4837,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             feature.Feature == "Ambient term" &&
             feature.TranslationStatus.Contains("map_Ka is sampled", StringComparison.OrdinalIgnoreCase)));
 
+    var ambientColorFixture = ambientOcclusionFixture with { Ambient = new[] { 0.2, 0.2, 0.2 } };
+    Xbox360ShaderPackage ambientColorPackage =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { ambientColorFixture });
+    Check("Xbox 360 shader generation discloses unsupported Ka color and map_Ka channel assumptions",
+        ambientColorPackage.Materials[0].ReviewItems.Any(item =>
+            item.Contains("Ka ambient color is not applied", StringComparison.Ordinal)) &&
+        ambientColorPackage.Materials[0].ReviewItems.Any(item =>
+            item.Contains("map_Ka is interpreted as a red-channel", StringComparison.Ordinal)));
+
     var unlitAmbientOcclusionFixture = ambientOcclusionFixture with { IlluminationModel = 0 };
     Xbox360ShaderPackage unlitAmbientOcclusionPackage =
         new Xbox360MaterialShaderGenerator().Generate(new[] { unlitAmbientOcclusionFixture });

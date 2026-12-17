@@ -132,6 +132,10 @@ public sealed class Xbox360MaterialShaderGenerator
         }
 
         bool unlit = material.IlluminationModel == 0;
+        if (material.Ambient is not null)
+            review.Add("Ka ambient color is not applied; the renderer supplies the ambient-light term separately.");
+        if (maps.ContainsKey("ambientOcclusion"))
+            review.Add("map_Ka is interpreted as a red-channel ambient-occlusion mask; verify that the source texture uses this convention.");
         bool hasPbrMap = maps.ContainsKey("pbr");
         if (unlit && (material.Roughness.HasValue || material.Metallic.HasValue || hasPbrMap))
             review.Add("PBR factors and packed metallic/roughness maps are ignored because the material is unlit.");
