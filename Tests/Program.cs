@@ -6784,8 +6784,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string dataImageGlb = Path.Combine(temp, "data-image.glb");
     string embeddedPngDataUri = Convert.ToBase64String(embeddedPngSignature);
     File.WriteAllBytes(dataImageGlb, CreateGlbFixture(
-        """{"asset":{"version":"2.0"},"images":[{"uri":"data:image/png;base64,"""" +
-            embeddedPngDataUri + """}]}""",
+        "{\"asset\":{\"version\":\"2.0\"},\"images\":[{\"uri\":\"data:image/png;base64," +
+            embeddedPngDataUri + "\"}]}",
+
         Array.Empty<byte>()));
     string dataImageOutput = Path.Combine(temp, "data-image-output");
     GlbMaterialTextureExtractionResult dataImageResult =
