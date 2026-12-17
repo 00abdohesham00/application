@@ -104,6 +104,23 @@ try
     Check("Source asset classifier recognizes little-endian TIFF identifier",
         tiffClassification.Kind == SourceAssetKind.TiffTexture &&
         tiffClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string excessiveMipKtx2 = Path.Combine(readinessRoot, "excessive-mips.ktx2");
+    byte[] excessiveMipHeader = new byte[209];
+    Array.Copy(ktx2Header, excessiveMipHeader, 80);
+    BinaryPrimitives.WriteUInt32LittleEndian(excessiveMipHeader.AsSpan(40, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(excessiveMipHeader.AsSpan(48, 4), 176);
+    BinaryPrimitives.WriteUInt32LittleEndian(excessiveMipHeader.AsSpan(52, 4), 8);
+    for (int mip = 0; mip < 4; mip++)
+    {
+        int indexOffset = 80 + (mip * 24);
+        BinaryPrimitives.WriteUInt64LittleEndian(excessiveMipHeader.AsSpan(indexOffset, 8), (ulong)(184 + (mip * 8)));
+        BinaryPrimitives.WriteUInt64LittleEndian(excessiveMipHeader.AsSpan(indexOffset + 8, 8), 1);
+        BinaryPrimitives.WriteUInt64LittleEndian(excessiveMipHeader.AsSpan(indexOffset + 16, 8), 1);
+    }
+    File.WriteAllBytes(excessiveMipKtx2, excessiveMipHeader);
+    SourceAssetClassification excessiveMipClassification = new SourceAssetClassifier().Classify(excessiveMipKtx2);
+    Check("Source asset classifier rejects more KTX2 levels than the dimensions permit",
+        excessiveMipClassification.Evidence == SourceAssetEvidence.MalformedSignature);
     string invalidKtx2 = Path.Combine(readinessRoot, "invalid-metadata.ktx2");
     byte[] invalidKtx2Header = (byte[])ktx2Header.Clone();
     BinaryPrimitives.WriteUInt32LittleEndian(invalidKtx2Header.AsSpan(48, 4), 80);
