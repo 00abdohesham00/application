@@ -36,10 +36,6 @@ public static class Xbox360MaterialAssetPackageVerifier
         FileSystemPathSafety.RejectReparsePoints(root, "Xbox 360 material package root");
 
         string manifestPath = ResolvePackageFile(root, "asset-pipeline-manifest.json", "package manifest");
-        FileInfo manifestInfo = new(manifestPath);
-        if (manifestInfo.Length is <= 0 or > MaximumManifestBytes)
-            throw new InvalidDataException("Material package manifest is empty or exceeds the 64 MiB verification limit.");
-
         using JsonDocument manifestDocument = ParseJson(manifestPath, "Material package manifest");
         JsonElement manifest = manifestDocument.RootElement;
         if (manifest.ValueKind != JsonValueKind.Object ||
@@ -49,6 +45,9 @@ public static class Xbox360MaterialAssetPackageVerifier
             generated.ValueKind != JsonValueKind.String ||
             !DateTimeOffset.TryParse(generated.GetString(), out _))
             throw new InvalidDataException("Material package manifest timestamp is missing or invalid.");
+        if (ReadString(manifest, "SourceIntegrityAlgorithm") != "SHA-256" ||
+            ReadString(manifest, "TextureIntegrityAlgorithm") != "SHA-256")
+            throw new InvalidDataException("Material package declares an unsupported integrity algorithm.");
 
         ValidateSourceRecord(manifest.GetProperty("SourceAssets").GetProperty("Mtl"), "MTL");
         ValidateSourceRecord(manifest.GetProperty("SourceAssets").GetProperty("Psmb"), "PSMB");
@@ -71,10 +70,9 @@ public static class Xbox360MaterialAssetPackageVerifier
                 throw new InvalidDataException("Material package texture metadata has an invalid size or SHA-256 digest.");
 
             string payloadPath = ResolvePackageFile(root, relativePath, "bundled texture");
-            FileInfo payloadInfo = new(payloadPath);
-            if (payloadInfo.Length != expectedBytes)
+            (long actualBytes, string actualHash) = HashFile(payloadPath, cancellationToken);
+            if (actualBytes != expectedBytes)
                 throw new InvalidDataException($"Bundled texture '{relativePath}' length does not match its manifest.");
-            string actualHash = HashFile(payloadPath, cancellationToken);
             if (!CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(actualHash), Convert.FromHexString(expectedHash)))
                 throw new InvalidDataException($"Bundled texture '{relativePath}' SHA-256 digest does not match.");
@@ -275,19 +273,31 @@ public static class Xbox360MaterialAssetPackageVerifier
         return number;
     }
 
-    private static string HashFile(string path, CancellationToken cancellationToken)
+    private static (long Bytes, string Sha256) HashFile(
+        string path, CancellationToken cancellationToken)
     {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             128 * 1024, FileOptions.SequentialScan);
+        if (stream.Length is < 0 or > MaximumTextureBytes)
+            throw new InvalidDataException("Bundled texture exceeds the 512 MiB verification limit.");
+
+        long expectedLength = stream.Length;
+        long totalBytes = 0;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[128 * 1024];
         int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            totalBytes = checked(totalBytes + read);
+            if (totalBytes > MaximumTextureBytes || totalBytes > expectedLength)
+                throw new IOException("Bundled texture changed or exceeded its declared size during verification.");
             hash.AppendData(buffer, 0, read);
         }
+
         cancellationToken.ThrowIfCancellationRequested();
-        return Convert.ToHexString(hash.GetHashAndReset());
+        if (totalBytes != expectedLength || stream.Length != expectedLength)
+            throw new IOException("Bundled texture changed while its integrity hash was calculated.");
+        return (totalBytes, Convert.ToHexString(hash.GetHashAndReset()));
     }
 }
