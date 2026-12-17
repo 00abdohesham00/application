@@ -113,9 +113,16 @@ public sealed class Xbox360MaterialShaderGenerator
             };
             if (role is null)
             {
-                review.Add(property is "bump" or "map_bump"
-                    ? $"{texture.Property} is a height map by MTL convention and was not sampled; convert it or enable TreatBumpAsNormalMap."
-                    : $"{texture.Property} is not used by the generated shader.");
+                if (property == "map_rma")
+                    review.Add("map_RMA is preserved as source metadata but is not sampled because its channel packing is not established; confirm the source layout and convert to the documented map_ORM green/blue convention or separate maps.");
+                else if (property == "map_pr")
+                    review.Add("map_Pr is a separate roughness map and is not sampled by this shader; bake it into the documented map_ORM green channel or provide a calibrated scalar roughness factor.");
+                else if (property == "map_pm")
+                    review.Add("map_Pm is a separate metallic map and is not sampled by this shader; bake it into the documented map_ORM blue channel or provide a calibrated scalar metallic factor.");
+                else
+                    review.Add(property is "bump" or "map_bump"
+                        ? $"{texture.Property} is a height map by MTL convention and was not sampled; convert it or enable TreatBumpAsNormalMap."
+                        : $"{texture.Property} is not used by the generated shader.");
                 continue;
             }
             if (!texture.Exists)
@@ -256,8 +263,6 @@ public sealed class Xbox360MaterialShaderGenerator
         if (!features.HasFlag(Xbox360ShaderFeatures.SpecularMap) && maps.Remove("specular"))
             review.Add("map_Ks is ignored because this material has no specular term.");
 
-        if (maps.Values.Any(texture => texture.Property.Equals("map_RMA", StringComparison.OrdinalIgnoreCase)))
-            review.Add("map_RMA channel packing is not defined by the GLB bridge and is not sampled; use the documented map_ORM green/blue channel convention.");
         if (material.HaloDissolveFactor.HasValue) review.Add("Halo dissolve is not converted.");
         foreach (string unsupported in material.UnsupportedProperties)
             review.Add($"Unsupported source property: {unsupported}.");
