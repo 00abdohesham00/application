@@ -15,7 +15,8 @@ public sealed record SourceAssetReadinessItem(
     SourceAssetEvidence Evidence,
     SourceAssetReadinessState State,
     string NextStep,
-    string Assessment);
+    string Assessment,
+    string RelativePath = "");
 
 public sealed record SourceAssetReadinessReport(
     int FilesReviewed,
@@ -55,12 +56,38 @@ public sealed class SourceAssetReadinessReportBuilder
         if (inventory.FilesClassified != inventory.Files.Count)
             throw new InvalidDataException(
                 "Inventory summary count does not match its classified file list.");
-        if (duplicateAudit.DuplicateGroups.Any(group =>
-                group.Files.Count < 2 ||
-                group.Sha256.Length != 64 ||
-                group.Files.Any(file => file.SizeBytes != group.SizeBytes)))
-            throw new InvalidDataException(
-                "Duplicate audit contains an invalid duplicate group.");
+        if (duplicateAudit.FilesHashed < 0 || duplicateAudit.FilesHashed > MaximumInventoryItems ||
+            duplicateAudit.BytesHashed < 0 || duplicateAudit.DuplicateGroups is null ||
+            duplicateAudit.Warnings is null)
+            throw new InvalidDataException("Duplicate audit summary contains invalid totals or collections.");
+
+        long duplicateFileCount = 0;
+        long duplicateBytes = 0;
+        var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (SourceAssetDuplicateGroup? group in duplicateAudit.DuplicateGroups)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (group is null || group.Files is null || group.Files.Count < 2 ||
+                group.Sha256 is null || group.Sha256.Length != 64 ||
+                !group.Sha256.All(char.IsAsciiHexDigit) || group.SizeBytes < 0 ||
+                !seenHashes.Add(group.Sha256))
+                throw new InvalidDataException("Duplicate audit contains an invalid or repeated duplicate group.");
+
+            foreach (SourceAssetDuplicateFile? file in group.Files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (file is null || string.IsNullOrWhiteSpace(file.Path) ||
+                    file.SizeBytes != group.SizeBytes || !seenPaths.Add(file.Path))
+                    throw new InvalidDataException("Duplicate audit contains an invalid, mismatched, or repeated file entry.");
+            }
+
+            duplicateFileCount = checked(duplicateFileCount + group.Files.Count);
+            duplicateBytes = checked(duplicateBytes + checked(group.SizeBytes * group.Files.Count));
+        }
+
+        if (duplicateFileCount > duplicateAudit.FilesHashed || duplicateBytes > duplicateAudit.BytesHashed)
+            throw new InvalidDataException("Duplicate audit duplicate groups exceed the reported hashing totals.");
 
         var items = new List<SourceAssetReadinessItem>(inventory.Files.Count);
         int verified = 0, candidates = 0, malformed = 0, unknown = 0;
@@ -97,7 +124,7 @@ public sealed class SourceAssetReadinessReportBuilder
 
             items.Add(new SourceAssetReadinessItem(
                 file.FileName, file.SizeBytes, file.Kind, file.Evidence,
-                state, nextStep, file.Assessment));
+                state, nextStep, file.Assessment, file.RelativePath));
         }
 
         items.Sort((left, right) =>
