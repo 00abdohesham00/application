@@ -22,6 +22,7 @@ public static class Xbox360MaterialAssetPackageVerifier
     private const long MaximumTextureBytes = 512L * 1024 * 1024;
     private const int MaximumMaterials = 100_000;
     private const int MaximumTextures = 100_000;
+    private const int MaximumSubmeshes = 1_000_000;
 
     public static Xbox360MaterialAssetPackageVerificationResult Verify(
         string packageDirectory,
@@ -146,6 +147,7 @@ public static class Xbox360MaterialAssetPackageVerifier
 
         JsonElement submeshes = manifest.GetProperty("Submeshes");
         if (submeshes.ValueKind != JsonValueKind.Array ||
+            submeshes.GetArrayLength() > MaximumSubmeshes ||
             ReadInt32(manifest, "SubmeshesCount", submeshes.GetArrayLength()) != submeshes.GetArrayLength())
             throw new InvalidDataException("Material package submesh inventory is invalid.");
         int matchedSubmeshes = 0;
