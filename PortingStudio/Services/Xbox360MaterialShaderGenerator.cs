@@ -194,6 +194,31 @@ public sealed class Xbox360MaterialShaderGenerator
             materialAlphaTestCutoff = (float)parsedCutoff;
         }
 
+        // Alpha mode and cutoff affect shader permutation selection and constants,
+        // so consume the map_d extensions before choosing the alpha permutation.
+        MaterialTextureReference? opacitySource = maps.GetValueOrDefault("opacity") ??
+            material.Textures.LastOrDefault(texture =>
+                texture.Property.Equals("map_d", StringComparison.OrdinalIgnoreCase));
+        if (opacitySource?.MapOptions is { } opacityOptions)
+        {
+            if (opacityOptions.TryGetValue("-ps-alpha-mode", out string? alphaModeText))
+            {
+                explicitAlphaMode = alphaModeText.Trim().ToLowerInvariant() switch
+                {
+                    "mask" => Xbox360AlphaMode.AlphaTest,
+                    "blend" => Xbox360AlphaMode.AlphaBlend,
+                    _ => throw new InvalidDataException("Map option -ps-alpha-mode must be 'mask' or 'blend'.")
+                };
+            }
+            if (opacityOptions.TryGetValue("-ps-alpha-cutoff", out string? alphaCutoffText))
+            {
+                double parsedCutoff = Number(alphaCutoffText, "-ps-alpha-cutoff");
+                if (parsedCutoff is < 0 or > 1)
+                    throw new InvalidDataException("Map option -ps-alpha-cutoff must be between 0 and 1.");
+                materialAlphaTestCutoff = (float)parsedCutoff;
+            }
+        }
+
         var features = Xbox360ShaderFeatures.None;
         if (unlit) features |= Xbox360ShaderFeatures.Unlit;
         if (maps.ContainsKey("diffuse")) features |= Xbox360ShaderFeatures.DiffuseMap;
@@ -266,25 +291,6 @@ public sealed class Xbox360MaterialShaderGenerator
                         throw new InvalidDataException("Map option -ps-normal-scale must be non-negative.");
                     normalScaleMultiplier = (float)parsedNormalScale;
                     review.Add("The Porting Studio -ps-normal-scale extension preserves the source glTF normalTexture scale.");
-                }
-            }
-            if (role == "opacity")
-            {
-                if (texture.MapOptions?.TryGetValue("-ps-alpha-mode", out string? alphaModeText) == true)
-                {
-                    explicitAlphaMode = alphaModeText.ToLowerInvariant() switch
-                    {
-                        "mask" => Xbox360AlphaMode.AlphaTest,
-                        "blend" => Xbox360AlphaMode.AlphaBlend,
-                        _ => throw new InvalidDataException("Map option -ps-alpha-mode must be 'mask' or 'blend'.")
-                    };
-                }
-                if (texture.MapOptions?.TryGetValue("-ps-alpha-cutoff", out string? alphaCutoffText) == true)
-                {
-                    double parsedCutoff = Number(alphaCutoffText, "-ps-alpha-cutoff");
-                    if (parsedCutoff is < 0 or > 1)
-                        throw new InvalidDataException("Map option -ps-alpha-cutoff must be between 0 and 1.");
-                    materialAlphaTestCutoff = (float)parsedCutoff;
                 }
             }
             if (role == "ambientOcclusion" &&
