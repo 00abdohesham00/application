@@ -57,15 +57,35 @@ public partial class Xbox360ExplicitMipPackageWindow : Window
         bool published = false;
         try
         {
-            StatusText.Text = "Reading and validating explicit mip layout...";
-            var levels = await Task.Run(
-                () => new Xbox360TextureMipPackagePlanReader().Read(plan, cancellation.Token),
-                cancellation.Token);
-            cancellation.Token.ThrowIfCancellationRequested();
-            StatusText.Text = $"Building {levels.Count} explicitly described mip level(s)...";
-            var result = await Task.Run(
-                () => new Xbox360TextureMipPackageBuilder().Build(source, output, levels, cancellation.Token),
-                cancellation.Token);
+            bool is3D = TextureDimensionBox.SelectedIndex == 1;
+            string dimensionLabel = is3D ? "3D volume" : "2D texture";
+            StatusText.Text = $"Reading and validating explicit {dimensionLabel} mip layout...";
+            Xbox360TextureMipPackageResult result;
+            int levelCount;
+            if (is3D)
+            {
+                IReadOnlyList<Xbox360Texture3DMipLevelDescriptor> levels = await Task.Run(
+                    () => new Xbox360Texture3DMipPackagePlanReader().Read(plan, cancellation.Token),
+                    cancellation.Token);
+                levelCount = levels.Count;
+                cancellation.Token.ThrowIfCancellationRequested();
+                StatusText.Text = $"Building {levelCount} explicitly described 3D volume mip level(s)...";
+                result = await Task.Run(
+                    () => new Xbox360Texture3DMipPackageBuilder().Build(source, output, levels, cancellation.Token),
+                    cancellation.Token);
+            }
+            else
+            {
+                IReadOnlyList<Xbox360TextureMipLevelDescriptor> levels = await Task.Run(
+                    () => new Xbox360TextureMipPackagePlanReader().Read(plan, cancellation.Token),
+                    cancellation.Token);
+                levelCount = levels.Count;
+                cancellation.Token.ThrowIfCancellationRequested();
+                StatusText.Text = $"Building {levelCount} explicitly described 2D mip level(s)...";
+                result = await Task.Run(
+                    () => new Xbox360TextureMipPackageBuilder().Build(source, output, levels, cancellation.Token),
+                    cancellation.Token);
+            }
             published = true;
             CancelButton.IsEnabled = false;
             StatusText.Text = "Package created. Verifying source and output hashes...";
@@ -74,8 +94,8 @@ public partial class Xbox360ExplicitMipPackageWindow : Window
                 cancellation.Token);
             if (!verification.IsValid)
                 throw new InvalidDataException(string.Join(Environment.NewLine, verification.Errors));
-            StatusText.Text = $"Verified {verification.ActualOutputBytes:N0} output bytes across {result.Manifest.Levels.Count} mip level(s).";
-            MessageBox.Show($"Package built and verified.\n\nMip levels: {result.Manifest.Levels.Count}\nOutput bytes: {verification.ActualOutputBytes:N0}\n\n{output}\n\nThis is intermediate data, not a native XPR/XG resource.",
+            StatusText.Text = $"Verified {verification.ActualOutputBytes:N0} output bytes across {levelCount} {dimensionLabel} mip level(s).";
+            MessageBox.Show($"Package built and verified.\n\nDimension: {dimensionLabel}\nMip levels: {levelCount}\nOutput bytes: {verification.ActualOutputBytes:N0}\n\n{output}\n\nThis is intermediate data, not a native XPR/XG resource.",
                 "Xenos mip package complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (OperationCanceledException)
