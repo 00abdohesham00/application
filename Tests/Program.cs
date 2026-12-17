@@ -35,6 +35,26 @@ try
     SourceAssetReadinessReport readiness =
         new SourceAssetReadinessReportBuilder().Build(
             readinessInventory, readinessDuplicates);
+    string readinessKtx2 = Path.Combine(readinessRoot, "verified.ktx2");
+    byte[] ktx2Header = new byte[80];
+    new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(ktx2Header, 0);
+    File.WriteAllBytes(readinessKtx2, ktx2Header);
+    SourceAssetClassification ktx2Classification = new SourceAssetClassifier().Classify(readinessKtx2);
+    Check("Source asset classifier recognizes KTX2 identifier with minimum header length",
+        ktx2Classification.Kind == SourceAssetKind.Ktx2Texture &&
+        ktx2Classification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string mislabeledKtx2 = Path.Combine(readinessRoot, "mislabeled.bin");
+    File.WriteAllBytes(mislabeledKtx2, ktx2Header);
+    SourceAssetClassification mismatchKtx2 = new SourceAssetClassifier().Classify(mislabeledKtx2);
+    Check("Source asset classifier preserves KTX2 signature evidence when extension mismatches",
+        mismatchKtx2.Kind == SourceAssetKind.Ktx2Texture &&
+        mismatchKtx2.Evidence == SourceAssetEvidence.SignatureExtensionMismatch);
+    string truncatedKtx2 = Path.Combine(readinessRoot, "truncated.ktx2");
+    File.WriteAllBytes(truncatedKtx2, ktx2Header[..32]);
+    SourceAssetClassification shortKtx2 = new SourceAssetClassifier().Classify(truncatedKtx2);
+    Check("Source asset classifier rejects truncated KTX2 header as verified content",
+        shortKtx2.Evidence == SourceAssetEvidence.MalformedSignature);
+
     Check("Source asset readiness report classifies verified, candidate, malformed and unknown files",
         readiness.FilesReviewed == 5 &&
         readiness.SignatureVerifiedCount == 2 &&
