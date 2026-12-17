@@ -151,8 +151,12 @@ public sealed class SourceAssetClassifier
         string? normalizedRoot = string.IsNullOrWhiteSpace(rootPath)
             ? null
             : Path.GetFullPath(rootPath);
-        if (normalizedRoot is not null && !Directory.Exists(normalizedRoot))
-            throw new DirectoryNotFoundException($"Inventory root does not exist: {normalizedRoot}");
+        if (normalizedRoot is not null)
+        {
+            if (!Directory.Exists(normalizedRoot))
+                throw new DirectoryNotFoundException($"Inventory root does not exist: {normalizedRoot}");
+            FileSystemPathSafety.RejectReparsePoints(normalizedRoot, "Source asset inventory root");
+        }
         const int maximumFiles = 100_000;
         const long maximumAggregateBytes = 4L * 1024 * 1024 * 1024 * 1024;
         var results = new List<SourceAssetClassification>();
