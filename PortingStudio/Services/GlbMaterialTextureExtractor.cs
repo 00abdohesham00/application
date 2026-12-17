@@ -208,7 +208,8 @@ public sealed class GlbMaterialTextureExtractor
                 {
                     "Extracted images are copied byte-for-byte; pixel decoding and transcoding are not performed.",
                     "Only local relative file URIs and base64 PNG/JPEG data URIs are supported; remote URLs and other formats are rejected.",
-                    "Texture sampler state, UV transforms, extensions, shader generation and Xbox 360 resource packing are not implemented."
+                    "Sampler and UV-transform metadata are preserved in materials.json; the companion MTL maps only representable scale/offset and clamp settings, while filtering, rotation, alternate UV sets and per-axis wrapping still need target translation.",
+                    "A companion MTL approximation is generated for the existing shader-preparation workflow; this does not compile shaders or create Xbox 360 resources."
                 },
                 warnings = warnings.Distinct(StringComparer.Ordinal).ToArray()
             };

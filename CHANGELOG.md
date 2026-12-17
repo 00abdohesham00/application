@@ -468,3 +468,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added coverage to the existing embedded-texture GLB fixture for an emissive factor multiplied by strength 2.0.
 
 - Added an end-to-end regression that reads the extracted GLB MTL and verifies the unlit shader path, MASK cutoff, and double-sided renderer metadata survive into the generated material package.
+
+
+## Material translation planner alignment — 17 December 2026
+
+- The per-material translation planner now honors preserved GLB MASK/BLEND metadata rather than classifying every factor-only material as opaque or every alpha map as an unknown alpha policy.
+- Planner output explicitly carries double-sided state and flags renderer-side culling/back-face requirements. MTL illumination model 0 is recognized as unlit instead of being reported as an unresolved legacy lighting model.
+- Updated GLB extraction manifest limitations to distinguish metadata preservation and the companion MTL bridge from actual shader compilation/resource packing.
+- Added regression coverage for GLB MASK planning, double-sided metadata and unlit planning. Full build and regression execution remain deferred.

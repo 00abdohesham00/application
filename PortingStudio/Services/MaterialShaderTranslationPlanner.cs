@@ -20,7 +20,8 @@ public sealed record MaterialShaderTranslationItem(
     int EstimatedTextureStages,
     IReadOnlyList<MaterialTextureBindingPlan> TextureBindings,
     IReadOnlyList<string> ManualReviewItems,
-    IReadOnlyList<string> Fallbacks);
+    IReadOnlyList<string> Fallbacks,
+    bool DoubleSided = false);
 
 public sealed record MaterialShaderTranslationPlan(
     string Schema,
@@ -131,19 +132,39 @@ public sealed class MaterialShaderTranslationPlanner
             string baseColorMode = material.Textures.Any(t => Is(t.Property, "map_Kd"))
                 ? "Texture map_Kd"
                 : material.Diffuse is not null ? "Constant Kd color" : "Default white";
-            string lightingModel = material.Textures.Any(t => Is(t.Property, "norm", "bump", "map_Bump"))
-                ? "Tangent-space normal-map candidate"
-                : material.Specular is not null || material.Shininess > 0 ||
-                  material.Textures.Any(t => Is(t.Property, "map_Ks", "map_Ns"))
-                    ? "Diffuse plus specular candidate"
-                    : "Diffuse-only candidate";
+            bool unlit = material.IlluminationModel == 0;
+            string lightingModel = unlit
+                ? "Unlit (source illumination model 0)"
+                : material.Textures.Any(t => Is(t.Property, "norm", "bump", "map_Bump"))
+                    ? "Tangent-space normal-map candidate"
+                    : material.Specular is not null || material.Shininess > 0 ||
+                      material.Textures.Any(t => Is(t.Property, "map_Ks", "map_Ns"))
+                        ? "Diffuse plus specular candidate"
+                        : "Diffuse-only candidate";
+            if (unlit && material.Textures.Any(t => Is(t.Property, "norm", "bump", "map_Bump")))
+                review.Add("The source is unlit; normal-map data is preserved but does not contribute to the unlit target shader.");
 
             bool hasAlphaMap = material.Textures.Any(t => Is(t.Property, "map_d"));
-            string alphaMode = hasAlphaMap || material.HaloDissolveFactor.HasValue
-                ? "Alpha-test/blend requires manual selection"
-                : material.Opacity < 0.999 ? "Blended transparency candidate" : "Opaque";
-            if (hasAlphaMap)
+            string alphaMode = material.PortingStudioAlphaMode?.ToLowerInvariant() switch
+            {
+                "mask" => "Alpha test (source MASK)",
+                "blend" => "Alpha blend (source BLEND)",
+                null or "" => hasAlphaMap || material.HaloDissolveFactor.HasValue
+                    ? "Alpha-test/blend requires manual selection"
+                    : material.Opacity < 0.999 ? "Blended transparency candidate" : "Opaque",
+                _ => "Invalid source alpha mode"
+            };
+            if (material.PortingStudioAlphaMode is not null &&
+                material.PortingStudioAlphaMode is not ("mask" or "blend"))
+                review.Add("The Porting Studio alpha-mode metadata is invalid and needs correction.");
+            else if (material.PortingStudioAlphaMode is null && hasAlphaMap)
                 review.Add("map_d does not establish whether the target should use alpha test or blending; inspect source alpha and sorting.");
+            if (material.PortingStudioAlphaMode == "mask" && material.PortingStudioAlphaCutoff is null)
+                review.Add("The source MASK mode has no preserved cutoff; use the glTF default of 0.5 only if the source manifest confirms it.");
+            if (material.PortingStudioAlphaMode == "blend")
+                review.Add("Source BLEND mode is preserved; validate transparent sorting, depth writes and target blend factors.");
+            if (material.DoubleSided)
+                review.Add("Source material is double-sided; target renderer must disable face culling and validate back-face normal orientation.");
             if (material.HaloDissolveFactor.HasValue)
                 review.Add("The MTL halo dissolve effect is view-dependent and has no equivalent in this simple plan.");
 
@@ -161,7 +182,7 @@ public sealed class MaterialShaderTranslationPlanner
                 fallbacks.Add("Preserve emissive contribution as a separate stage where supported, otherwise bake it into albedo.");
             if (material.OpticalDensity != 1.0 || material.TransmissionFilter is not null)
                 review.Add("Refraction or colored transmission requires a custom visual approximation.");
-            if (material.IlluminationModel.HasValue)
+            if (material.IlluminationModel.HasValue && !unlit)
                 review.Add($"MTL illumination model {material.IlluminationModel.Value} needs an explicit target lighting policy.");
             foreach (string unsupported in material.UnsupportedProperties)
                 review.Add($"Unsupported source property: {unsupported}.");
@@ -182,7 +203,7 @@ public sealed class MaterialShaderTranslationPlanner
 
             plans.Add(new MaterialShaderTranslationItem(
                 material.Name, baseColorMode, lightingModel, alphaMode, normalMode,
-                samplerCount, stageEstimate, bindings, review.ToArray(), fallbacks));
+                samplerCount, stageEstimate, bindings, review.ToArray(), fallbacks, material.DoubleSided));
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -203,7 +224,8 @@ public sealed class MaterialShaderTranslationPlanner
             [
                 "This is a per-material planning document, not Xbox 360 shader bytecode or a compiled material resource.",
                 "Estimated texture sampler and stage counts are simple source-feature counts, not verified hardware limits or compiler allocation.",
-                "Alpha sorting, blend/depth state, texture filtering, UV transforms, color spaces, lighting and normal-map conventions require target-renderer validation; parsed MTL map options are retained but not applied to target sampler state.",
+                "Alpha mode/cutoff and double-sided intent are reported when Porting Studio MTL metadata is present; actual blend/depth/cull state and back-face normal handling still require target-renderer integration and validation.",
+                "Texture filtering, UV transforms, color spaces, lighting and normal-map conventions require target-renderer validation; parsed MTL map options are retained but not applied to target sampler state.",
                 "PBR, refraction, transmission, halo effects, displacement and unsupported MTL properties need manual visual approximation."
             ]);
 

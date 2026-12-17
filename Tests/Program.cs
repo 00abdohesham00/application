@@ -4846,6 +4846,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         factorOnlyAlphaReport.Features.Any(feature =>
             feature.Feature == "Transparency/alpha test" &&
             feature.SourceEvidence.Contains("ps_alpha_mode", StringComparison.Ordinal)));
+    var glbPlannerFixture = maskedFactorOnlyFixture with
+    {
+        Name = "GlbMaskedDoubleSided",
+        IlluminationModel = 2,
+        DoubleSided = true
+    };
+    MaterialShaderTranslationPlanResult glbPlannerResult =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { glbPlannerFixture }, Path.Combine(temp, "glb-material-plan.json"));
+    Check("Material translation plan preserves explicit GLB MASK cutoff context and double-sided metadata",
+        glbPlannerResult.Plan.Materials.Single().AlphaMode == "Alpha test (source MASK)" &&
+        glbPlannerResult.Plan.Materials.Single().DoubleSided &&
+        glbPlannerResult.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("double-sided", StringComparison.OrdinalIgnoreCase)));
+
+    var glbUnlitPlannerFixture = glbPlannerFixture with
+    {
+        Name = "GlbUnlit",
+        IlluminationModel = 0,
+        DoubleSided = false
+    };
+    MaterialShaderTranslationPlanResult glbUnlitPlannerResult =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { glbUnlitPlannerFixture }, Path.Combine(temp, "glb-unlit-plan.json"));
+    Check("Material translation plan recognizes glTF unlit materials without a legacy illumination warning",
+        glbUnlitPlannerResult.Plan.Materials.Single().LightingModel.Contains("Unlit", StringComparison.Ordinal) &&
+        !glbUnlitPlannerResult.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("illumination model 0", StringComparison.OrdinalIgnoreCase)));
+
     var doubleSidedFixture = maskedFactorOnlyFixture with
     {
         Name = "DoubleSidedMaterial",
