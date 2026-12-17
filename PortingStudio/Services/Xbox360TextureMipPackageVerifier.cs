@@ -57,6 +57,17 @@ public sealed class Xbox360TextureMipPackageVerifier
         if (!string.Equals(manifest.OutputFileName,
                 Xbox360TextureMipPackageBuilder.DataFileName, StringComparison.Ordinal))
             errors.Add("Manifest output filename is not the expected package data filename.");
+        if (string.IsNullOrWhiteSpace(manifest.SourceFileName) ||
+            manifest.SourceFileName != Path.GetFileName(manifest.SourceFileName))
+            errors.Add("Manifest source filename must be a non-empty basename without directory components.");
+        if (manifest.CreatedUtc == default)
+            errors.Add("Manifest creation timestamp is missing or invalid.");
+        if (!string.Equals(manifest.Conversion,
+                Xbox360TextureMipPackageBuilder.ConversionDescription, StringComparison.Ordinal))
+            errors.Add("Manifest conversion declaration is missing or unsupported.");
+        if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 32 ||
+            manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 1024))
+            errors.Add("Manifest limitations are missing or exceed the supported bounds.");
         if (manifest.SourceBytes <= 0 || manifest.SourceBytes > MaximumDataBytes)
             errors.Add("Manifest source byte count is outside the supported 1-byte to 512-MiB range.");
         if (manifest.OutputBytes <= 0 || manifest.OutputBytes > MaximumDataBytes)
