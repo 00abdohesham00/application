@@ -62,7 +62,7 @@ public sealed class TgaTextureDecoder
             if (colorMapType != 0)
                 throw new NotSupportedException("TGA true-color/grayscale images with a color map are not supported.");
             bool validDepth = trueColor
-                ? pixelDepth is 16 or 24 or 32
+                ? pixelDepth is 15 or 16 or 24 or 32
                 : pixelDepth is 8 or 16;
             int maximumAttributes = trueColor
                 ? pixelDepth == 16 ? 1 : pixelDepth == 32 ? 8 : 0
@@ -153,6 +153,7 @@ public sealed class TgaTextureDecoder
         {
             switch (pixelDepth)
             {
+                case 15:
                 case 16:
                     Span<byte> packed = stackalloc byte[2];
                     ReadExactly(stream, packed, "TGA 16-bit pixel data is truncated.");
@@ -160,7 +161,7 @@ public sealed class TgaTextureDecoder
                     bgra[0] = Expand5(value & 0x1f);
                     bgra[1] = Expand5((value >> 5) & 0x1f);
                     bgra[2] = Expand5((value >> 10) & 0x1f);
-                    bgra[3] = attributeBits == 1 && (value & 0x8000) == 0 ? (byte)0 : (byte)255;
+                    bgra[3] = pixelDepth == 16 && attributeBits == 1 && (value & 0x8000) == 0 ? (byte)0 : (byte)255;
                     return;
                 case 24:
                     Span<byte> bgr = stackalloc byte[3];
