@@ -4841,6 +4841,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
         pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
 
+    ConvertedMaterialDescription unverifiedRmaFixture = pbrMapOnlyFixture with
+    {
+        Name = "UnverifiedRmaPacking",
+        Textures = [new MaterialTextureReference("map_RMA", "surface_rma.png", true, "surface_rma.png")]
+    };
+    MaterialShaderTranslationPlanResult unverifiedRmaPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { unverifiedRmaFixture }, Path.Combine(temp, "unverified-rma-plan.json"));
+    Check("Material shader planner preserves map_RMA as unverified data without estimating a target sampler",
+        unverifiedRmaPlan.Plan.Materials.Single().TextureBindings.Count == 0 &&
+        unverifiedRmaPlan.Plan.Materials.Single().EstimatedTextureSamplers == 0 &&
+        unverifiedRmaPlan.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("no recognized target binding", StringComparison.OrdinalIgnoreCase)));
+
     var maskedFactorOnlyFixture = new ConvertedMaterialDescription(
         "MaskedFactorOnly", null, new[] { 1.0, 1.0, 1.0 }, null, null, 0.8, 0, 1.0, null, 0, null, null, 2,
         Array.Empty<MaterialTextureReference>(), Array.Empty<string>(),
