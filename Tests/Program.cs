@@ -50,9 +50,11 @@ try
         mismatchKtx2.Kind == SourceAssetKind.Ktx2Texture &&
         mismatchKtx2.Evidence == SourceAssetEvidence.SignatureExtensionMismatch);
     string verifiedBmp = Path.Combine(readinessRoot, "verified.bmp");
-    byte[] bmpHeader = new byte[14];
+    byte[] bmpHeader = new byte[26];
     bmpHeader[0] = 0x42; bmpHeader[1] = 0x4D;
-    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(2, 4), 14);
+    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(2, 4), 26);
+    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(10, 4), 14);
+    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(14, 4), 12);
     File.WriteAllBytes(verifiedBmp, bmpHeader);
     SourceAssetClassification bmpClassification = new SourceAssetClassifier().Classify(verifiedBmp);
     string invalidBmp = Path.Combine(readinessRoot, "invalid.bmp");
