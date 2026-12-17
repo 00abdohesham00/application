@@ -1,3 +1,10 @@
+## 2026-12-17 — TGA and Xenos mip verifier hardening
+
+- Extended TGA decoding/header inspection to 15-bit true-color images and added pixel/header regressions.
+- Added malformed RLE packet, right-origin orientation and 32-bit alpha regression coverage.
+- Tightened Xenos mip manifest verification to enforce the same per-axis 1–8192 block dimension limits as the explicit plan reader; added a tampered-manifest regression.
+- These new changes await Windows build/regression verification.
+
 ## 2026-12-17 — TGA 15-bit true-color coverage
 
 - Added 15-bit true-color support to the TGA decoder and structural header inspector.
