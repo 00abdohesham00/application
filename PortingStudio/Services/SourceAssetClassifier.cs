@@ -56,7 +56,7 @@ public sealed record SourceAssetClassification(
 /// </summary>
 public sealed class SourceAssetClassifier
 {
-    private const int MaximumSignatureBytes = 32;
+    private const int MaximumSignatureBytes = 80;
 
     public SourceAssetClassification Classify(
         string filePath,
@@ -208,7 +208,8 @@ public sealed class SourceAssetClassifier
             return new(SourceAssetKind.DdsTexture, "dds", new[] { ".dds" });
 
         ReadOnlySpan<byte> ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A };
-        if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2) && fileLength >= 80)
+        if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2) &&
+            IsValidKtx2Header(data, fileLength))
             return new(SourceAssetKind.Ktx2Texture, "ktx2", new[] { ".ktx2" });
 
         if (data.Length >= 26 && data[0] == 0x42 && data[1] == 0x4D)
@@ -260,11 +261,40 @@ public sealed class SourceAssetClassifier
         return null;
     }
 
+    private static bool IsValidKtx2Header(ReadOnlySpan<byte> data, long fileLength)
+    {
+        if (data.Length < 80 || fileLength < 80)
+            return false;
+
+        uint typeSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(16, 4));
+        uint pixelWidth = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(20, 4));
+        uint pixelHeight = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(24, 4));
+        uint faceCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(36, 4));
+        uint levelCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(40, 4));
+        uint dfdOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(48, 4));
+        uint dfdLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(52, 4));
+        uint kvdOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(56, 4));
+        uint kvdLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(60, 4));
+        ulong sgdOffset = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(64, 8));
+        ulong sgdLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(72, 8));
+
+        if (typeSize is not (1 or 2 or 4) || pixelWidth == 0 ||
+            faceCount is not (1 or 6) || levelCount == 0 || dfdLength == 0)
+            return false;
+
+        static bool RangeFits(ulong offset, ulong length, long total) =>
+            offset <= (ulong)total && length <= (ulong)total - offset;
+
+        return RangeFits(dfdOffset, dfdLength, fileLength) &&
+            (kvdLength == 0 || RangeFits(kvdOffset, kvdLength, fileLength)) &&
+            (sgdLength == 0 || RangeFits(sgdOffset, sgdLength, fileLength)) &&
+            (pixelHeight != 0 || faceCount == 1);
+    }
     private static bool LooksLikeTruncatedKnownSignature(ReadOnlySpan<byte> data, long fileLength)
     {
         ReadOnlySpan<byte> ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A };
         if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2))
-            return fileLength < 80;
+            return !IsValidKtx2Header(data, fileLength);
         if (data.Length >= 2 && data[0] == 0x42 && data[1] == 0x4D)
             return data.Length < 26 || fileLength < 26 ||
                 BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4)) < 26 ||
