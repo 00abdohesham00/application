@@ -142,7 +142,10 @@ public sealed class PreparedPackageManifestService
             if (entry is null || string.IsNullOrWhiteSpace(entry.RelativePath) ||
                 Path.IsPathRooted(entry.RelativePath) ||
                 entry.RelativePath.Contains('\\') ||
-                entry.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
+                entry.RelativePath.Contains(':') ||
+                entry.RelativePath.Split('/').Any(part =>
+                    part is "" or "." or ".." ||
+                    part.EndsWith(' ') || part.EndsWith('.')))
             {
                 issues.Add($"Unsafe manifest path: {entry?.RelativePath ?? "<null>"}");
                 continue;

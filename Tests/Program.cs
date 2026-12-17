@@ -4587,6 +4587,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     PreparedPackageVerificationResult unsafePackageManifest = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
     Check("Prepared package verification rejects path traversal entries",
         !unsafePackageManifest.IsValid && unsafePackageManifest.Issues.Any(i => i.Contains("Unsafe manifest path", StringComparison.Ordinal)));
+    string alternateDataStreamManifestText = packageManifestText.Replace(
+        "model.obj", "model.obj:untrusted-stream", StringComparison.Ordinal);
+    File.WriteAllText(packageManifestPath, alternateDataStreamManifestText);
+    PreparedPackageVerificationResult alternateDataStreamManifest =
+        new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification rejects Windows alternate-data-stream manifest paths",
+        !alternateDataStreamManifest.IsValid &&
+        alternateDataStreamManifest.Issues.Any(i => i.Contains("Unsafe manifest path", StringComparison.Ordinal)));
     File.WriteAllText(packageManifestPath, "{");
     PreparedPackageVerificationResult malformedPackageManifest = new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
     Check("Prepared package verification reports malformed manifest JSON",
