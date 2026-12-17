@@ -670,7 +670,7 @@ These are implementation estimates, not measured percentages of a playable port.
 - F: Xbox 360 material shader-package output now validates existing parent directories before creating the output path, then revalidates afterward to guard against linked/reparse-point parents.
 
 
-- F: the generated Shader Model 3.0 material path now consumes scalar metallic/roughness factors through an explicitly qualified Blinn-Phong approximation instead of ignoring them. Metallic affects diffuse/specular constants, roughness affects shininess, and packed ORM/RMA textures remain an explicit unsupported item.
+- F: the generated Shader Model 3.0 material path now consumes scalar metallic/roughness factors through an explicitly qualified Blinn-Phong approximation instead of ignoring them. Metallic affects diffuse/specular constants and roughness affects shininess. At this checkpoint packed ORM/RMA textures were not yet sampled; the subsequent increment below adds glTF `map_ORM` green/blue sampling, while `map_RMA` and red-channel occlusion remain unsupported.
 
 
 - C: tightened GLB material metadata validation to reject out-of-spec numeric ranges and negative UV-set indices before emitting MTL. This protects the downstream shader approximation from malformed source values.
