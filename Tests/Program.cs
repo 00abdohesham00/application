@@ -5216,6 +5216,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 shader generator rejects out-of-range AO strength metadata",
         invalidAmbientOcclusionStrengthRejected);
 
+    bool nullAnalyzerTextureCollectionRejected = false;
+    try
+    {
+        new MaterialShaderFeatureAnalyzer().Analyze(
+            new[] { maskedFactorOnlyFixture with { Textures = null! } });
+    }
+    catch (InvalidDataException) { nullAnalyzerTextureCollectionRejected = true; }
+    Check("Material feature analysis rejects missing texture collections with a clear validation error",
+        nullAnalyzerTextureCollectionRejected);
+
+    bool nullAnalyzerTextureEntryRejected = false;
+    try
+    {
+        new MaterialShaderFeatureAnalyzer().Analyze(
+            new[]
+            {
+                maskedFactorOnlyFixture with
+                {
+                    Textures = new MaterialTextureReference[] { null! }
+                }
+            });
+    }
+    catch (InvalidDataException) { nullAnalyzerTextureEntryRejected = true; }
+    Check("Material feature analysis rejects null texture entries instead of failing during feature inspection",
+        nullAnalyzerTextureEntryRejected);
+
     var unlitFeatureAnalysisFixture = unlitIgnoredSamplerFixture with
     {
         Name = "UnlitFeatureAnalysis",

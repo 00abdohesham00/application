@@ -41,10 +41,24 @@ public sealed class MaterialShaderFeatureAnalyzer
         var unknowns = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         int transparent = 0, normalMaps = 0, pbr = 0, analyzedMaterials = 0;
 
+        int totalTextureReferences = 0;
         foreach (ConvertedMaterialDescription material in source)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (material is null) continue;
+            if (material is null)
+                throw new InvalidDataException("Material analysis received a null material.");
+            if (material.Textures is null || material.UnsupportedProperties is null)
+                throw new InvalidDataException($"Material '{material.Name}' contains missing feature collections.");
+            if (material.Textures.Count > 256)
+                throw new InvalidDataException($"Material '{material.Name}' exceeds the 256-texture analysis limit.");
+            totalTextureReferences = checked(totalTextureReferences + material.Textures.Count);
+            if (totalTextureReferences > 250_000)
+                throw new InvalidDataException("Material analysis exceeds the 250,000-texture package limit.");
+            if (material.Textures.Any(texture => texture is null ||
+                string.IsNullOrWhiteSpace(texture.Property) || string.IsNullOrWhiteSpace(texture.RelativePath)))
+                throw new InvalidDataException($"Material '{material.Name}' contains an invalid texture reference.");
+            if (material.UnsupportedProperties.Any(string.IsNullOrWhiteSpace))
+                throw new InvalidDataException($"Material '{material.Name}' contains an empty unsupported-property entry.");
             analyzedMaterials++;
             bool hasAlphaMap = material.Textures.Any(t =>
                 IsTextureProperty(t.Property, "map_d"));
