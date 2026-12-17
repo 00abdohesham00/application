@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - part-a-development
+      - claude-code-development
+      - claude-code-development
       - 'integration/**'
   pull_request:
     branches:
