@@ -45,6 +45,9 @@ KTX2 checks now also reject non-square cubemaps and 3D textures with array layer
 
 **Latest source-inventory increment (not yet Windows-verified):** source signature triage now recognizes KTX2 (including its 80-byte header fields, valid type/dimension/face/level values, bounded DFD/KVD/SGD ranges, and truncated-header rejection), BMP (declared file size, DIB-header bounds and pixel offset after the complete DIB header; malformed layouts are explicitly flagged), and TIFF identifiers. KTX2 extension mismatches remain visible as signature/extension conflicts rather than being silently renamed. Focused regression fixtures cover KTX2 valid/mislabeled/truncated cases plus BMP and TIFF identification. These checks identify candidate container types only; they do not decode these formats or certify conversion. The new tests have not yet been executed on Windows.
 
+
+**TGA palette-header increment (not yet Windows-verified):** raster header inspection now accepts structurally bounded indexed TGA variants (raw type 1 and RLE type 9), validates palette origin/length, 15/16/24/32-bit palette entries and 8/16-bit pixel indices, and rejects truncated palette payloads or palette declarations on non-indexed variants. Focused regression fixtures cover raw/RLE acceptance and malformed palette cases. This remains header metadata triage only; no TGA palette decoding or pixel conversion was added.
+
 ## Consolidated progress
 
 The percentages below are engineering-completion estimates against the intended end-to-end porting goal, not percentages of code written or proof of a playable port. They are intentionally held stable until a meaningful capability is completed and verified.
