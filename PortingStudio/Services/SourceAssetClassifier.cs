@@ -218,8 +218,8 @@ public sealed class SourceAssetClassifier
             uint pixelOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(10, 4));
             uint dibHeaderSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(14, 4));
             if (declaredSize >= 26 && declaredSize <= fileLength &&
-                pixelOffset >= 14 && pixelOffset <= declaredSize &&
-                dibHeaderSize >= 12 && dibHeaderSize <= declaredSize - 14)
+                dibHeaderSize >= 12 && dibHeaderSize <= declaredSize - 14 &&
+                pixelOffset >= 14 + dibHeaderSize && pixelOffset <= declaredSize)
                 return new(SourceAssetKind.BmpTexture, "bmp", new[] { ".bmp" });
         }
 
