@@ -5954,6 +5954,48 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         importedTriangle.Parts[0].Mesh.Normals.Count == 3 &&
         importedTriangle.Parts[0].Mesh.TextureCoordinates.Count == 3 &&
         File.ReadAllLines(triangleObjPath).Any(line => line == "f 1/1/1 2/2/2 3/3/3"));
+    
+    byte[] topologyBinary = new byte[56];
+    float[] topologyPositions = [0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f, 1f, 1f, 0f];
+    for (int i = 0; i < topologyPositions.Length; i++)
+        BinaryPrimitives.WriteInt32LittleEndian(topologyBinary.AsSpan(i * 4, 4),
+            BitConverter.SingleToInt32Bits(topologyPositions[i]));
+    for (int i = 0; i < 4; i++)
+        BinaryPrimitives.WriteUInt16LittleEndian(topologyBinary.AsSpan(48 + i * 2, 2), (ushort)i);
+
+    string stripGlbPath = Path.Combine(temp, "triangle-strip.glb");
+    string stripObjPath = Path.Combine(temp, "triangle-strip.obj");
+    File.WriteAllBytes(stripGlbPath, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":56}],"bufferViews":[{"buffer":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":8}],"accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":4,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":5}]}]}""",
+        topologyBinary));
+    GlbGeometryImportResult stripImport = new GlbGeometryImporter().ExportObj(stripGlbPath, stripObjPath);
+    string[] stripFaces = File.ReadAllLines(stripObjPath).Where(line => line.StartsWith("f ", StringComparison.Ordinal)).ToArray();
+    Check("GLB geometry importer expands triangle strips with alternating winding",
+        stripImport.TrianglesWritten == 2 && stripFaces.SequenceEqual(["f 1 2 3", "f 3 2 4"]) &&
+        stripImport.Warnings.Any(warning => warning.Contains("triangle-strip", StringComparison.Ordinal)));
+
+    string fanGlbPath = Path.Combine(temp, "triangle-fan.glb");
+    string fanObjPath = Path.Combine(temp, "triangle-fan.obj");
+    File.WriteAllBytes(fanGlbPath, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":56}],"bufferViews":[{"buffer":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":8}],"accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":4,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":6}]}]}""",
+        topologyBinary));
+    GlbGeometryImportResult fanImport = new GlbGeometryImporter().ExportObj(fanGlbPath, fanObjPath);
+    string[] fanFaces = File.ReadAllLines(fanObjPath).Where(line => line.StartsWith("f ", StringComparison.Ordinal)).ToArray();
+    Check("GLB geometry importer expands triangle fans around the first index",
+        fanImport.TrianglesWritten == 2 && fanFaces.SequenceEqual(["f 1 2 3", "f 1 3 4"]) &&
+        fanImport.Warnings.Any(warning => warning.Contains("triangle-fan", StringComparison.Ordinal)));
+
+    string unsupportedTopologyGlbPath = Path.Combine(temp, "unsupported-line-topology.glb");
+    string unsupportedTopologyObjPath = Path.Combine(temp, "unsupported-line-topology.obj");
+    File.WriteAllBytes(unsupportedTopologyGlbPath, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":56}],"bufferViews":[{"buffer":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":8}],"accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"},{"bufferView":1,"componentType":5123,"count":4,"type":"SCALAR"}],"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":1}]}]}""",
+        topologyBinary));
+    bool unsupportedTopologyRejected = false;
+    try { new GlbGeometryImporter().ExportObj(unsupportedTopologyGlbPath, unsupportedTopologyObjPath); }
+    catch (InvalidDataException) { unsupportedTopologyRejected = true; }
+    Check("GLB geometry importer rejects line topology without publishing OBJ",
+        unsupportedTopologyRejected && !File.Exists(unsupportedTopologyObjPath));
+
 
 
 
