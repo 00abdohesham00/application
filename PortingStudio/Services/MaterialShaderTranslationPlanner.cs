@@ -319,7 +319,7 @@ public sealed class MaterialShaderTranslationPlanner
         "map_d" => "Opacity",
         "map_pr" => "Roughness",
         "map_pm" => "Metallic",
-        "map_orm" or "map_rma" => "PackedPbr",
+        "map_orm" => "PackedPbr",
         "norm" or "bump" or "map_bump" => "Normal",
         "disp" => "Displacement",
         "decal" => "Decal",
