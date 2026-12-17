@@ -5271,6 +5271,44 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS inspector does not claim Xenos-native texture compatibility",
         ddsReport.CompatibilityAssessment.Contains("not validated", StringComparison.OrdinalIgnoreCase));
 
+    byte[] ddsBc3Bytes = new byte[128 + 16];
+    ddsBytes.AsSpan(0, 128).CopyTo(ddsBc3Bytes);
+    "DXT5"u8.CopyTo(ddsBc3Bytes.AsSpan(84, 4));
+    BinaryPrimitives.WriteUInt32LittleEndian(ddsBc3Bytes.AsSpan(28, 4), 1);
+    for (int i = 128; i < ddsBc3Bytes.Length; i++)
+        ddsBc3Bytes[i] = (byte)(i * 7);
+    string ddsBc3Path = Path.Combine(project, "Textures", "fixture-dxt5.dds");
+    File.WriteAllBytes(ddsBc3Path, ddsBc3Bytes);
+    DdsBc23TopMipBlocks ddsBc3Blocks = new DdsBc23TopMipBlockReader().Read(ddsBc3Path);
+    Check("DDS BC3 top-mip reader preserves the original compressed 16-byte block",
+        ddsBc3Blocks.SourcePixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase) &&
+        ddsBc3Blocks.WidthInBlocks == 1 && ddsBc3Blocks.HeightInBlocks == 1 &&
+        ddsBc3Blocks.LinearBlocks.SequenceEqual(ddsBc3Bytes.AsSpan(128).ToArray()));
+    string ddsBc3PackagePath = Path.Combine(project, "Textures", "xenos-bc3-package");
+    DdsXbox360TextureConversionResult ddsBc3Package =
+        new DdsToXbox360TextureConversionService().ConvertTopMip(
+            ddsBc3Path, ddsBc3PackagePath, 32, Xbox360TextureEndianMode.Swap8In32);
+    byte[] ddsBc3RoundTrip = Xbox360TextureSurfaceConverter.ConvertTiled2D(
+        File.ReadAllBytes(ddsBc3Package.TextureDataPath),
+        new Xbox360Texture2DDescriptor(1, 1, 32, 16, Xbox360TextureEndianMode.Swap8In32));
+    Check("DDS BC3 top mip converts into a hash-auditable Xenos tiled package and round-trips",
+        ddsBc3Package.Manifest.OutputSha256 ==
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ddsBc3Package.TextureDataPath))) &&
+        ddsBc3Package.Manifest.SourceSha256 == Convert.ToHexString(SHA256.HashData(ddsBc3Bytes)) &&
+        ddsBc3RoundTrip.SequenceEqual(
+            Xbox360TextureEndian.Apply(ddsBc3Bytes.AsSpan(128), Xbox360TextureEndianMode.Swap8In32)) &&
+        File.Exists(ddsBc3Package.ManifestPath));
+    bool ddsBc1RejectedByXenosConverter = false;
+    try
+    {
+        _ = new DdsToXbox360TextureConversionService().ConvertTopMip(
+            ddsFixture, Path.Combine(project, "Textures", "xenos-bc1-rejected"),
+            32, Xbox360TextureEndianMode.None);
+    }
+    catch (NotSupportedException) { ddsBc1RejectedByXenosConverter = true; }
+    Check("DDS-to-Xenos BC2/BC3 converter rejects unsupported BC1 formats explicitly",
+        ddsBc1RejectedByXenosConverter);
+
     BinaryPrimitives.WriteUInt16LittleEndian(ddsBytes.AsSpan(128), 0xF800);
     BinaryPrimitives.WriteUInt16LittleEndian(ddsBytes.AsSpan(130), 0x07E0);
     BinaryPrimitives.WriteUInt32LittleEndian(ddsBytes.AsSpan(132), 0);
