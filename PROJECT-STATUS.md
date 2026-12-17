@@ -23,7 +23,7 @@ The latest branch work adds `GlbToPsmbConversionService`: supported embedded GLB
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
-**Latest source-inventory increment (not yet Windows-verified):** source signature triage now recognizes KTX2 (including minimum container-header length and truncated-header rejection), BMP (declared file size, pixel offset and DIB-header bounds), and TIFF identifiers. KTX2 extension mismatches remain visible as signature/extension conflicts rather than being silently renamed. Focused regression fixtures cover KTX2 valid/mislabeled/truncated cases plus BMP and TIFF identification. These checks identify candidate container types only; they do not decode these formats or certify conversion. The new tests have not yet been executed on Windows.
+**Latest source-inventory increment (not yet Windows-verified):** source signature triage now recognizes KTX2 (including its 80-byte header fields, valid type/dimension/face/level values, bounded DFD/KVD/SGD ranges, and truncated-header rejection), BMP (declared file size, pixel offset and DIB-header bounds), and TIFF identifiers. KTX2 extension mismatches remain visible as signature/extension conflicts rather than being silently renamed. Focused regression fixtures cover KTX2 valid/mislabeled/truncated cases plus BMP and TIFF identification. These checks identify candidate container types only; they do not decode these formats or certify conversion. The new tests have not yet been executed on Windows.
 
 ## Consolidated progress
 
