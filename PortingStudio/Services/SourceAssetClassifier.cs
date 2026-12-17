@@ -41,7 +41,8 @@ public sealed record SourceAssetClassification(
     SourceAssetKind Kind,
     string FormatId,
     SourceAssetEvidence Evidence,
-    string Assessment)
+    string Assessment,
+    string RelativePath = "")
 {
     public bool HasVerifiedFormatSignature =>
         Evidence is SourceAssetEvidence.SignatureVerified or
@@ -138,9 +139,20 @@ public sealed class SourceAssetClassifier
 
     public SourceAssetInventoryReport ClassifyFiles(
         IEnumerable<string> filePaths,
+        CancellationToken cancellationToken = default) =>
+        ClassifyFiles(filePaths, rootPath: null, cancellationToken);
+
+    public SourceAssetInventoryReport ClassifyFiles(
+        IEnumerable<string> filePaths,
+        string? rootPath,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(filePaths);
+        string? normalizedRoot = string.IsNullOrWhiteSpace(rootPath)
+            ? null
+            : Path.GetFullPath(rootPath);
+        if (normalizedRoot is not null && !Directory.Exists(normalizedRoot))
+            throw new DirectoryNotFoundException($"Inventory root does not exist: {normalizedRoot}");
         const int maximumFiles = 100_000;
         const long maximumAggregateBytes = 4L * 1024 * 1024 * 1024 * 1024;
         var results = new List<SourceAssetClassification>();
@@ -161,6 +173,20 @@ public sealed class SourceAssetClassifier
             try
             {
                 result = Classify(path, cancellationToken);
+                if (normalizedRoot is not null)
+                {
+                    string relativePath = Path.GetRelativePath(normalizedRoot, Path.GetFullPath(path));
+                    if (Path.IsPathRooted(relativePath) ||
+                        relativePath.Equals("..", StringComparison.Ordinal) ||
+                        relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                        relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+                        throw new InvalidDataException("Source asset path is outside the selected inventory root.");
+                    result = result with
+                    {
+                        RelativePath = relativePath.Replace(Path.DirectorySeparatorChar, '/')
+                            .Replace(Path.AltDirectorySeparatorChar, '/')
+                    };
+                }
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
