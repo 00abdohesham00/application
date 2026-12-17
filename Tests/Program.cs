@@ -4913,6 +4913,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         unverifiedRmaPlan.Plan.Materials.Single().ManualReviewItems.Any(item =>
             item.Contains("channel packing is not established", StringComparison.OrdinalIgnoreCase)));
 
+    Xbox360MaterialBinding unverifiedRmaShaderBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { unverifiedRmaFixture }).Materials.Single();
+    Check("Xbox 360 shader generator explicitly rejects undefined map_RMA packing",
+        unverifiedRmaShaderBinding.Samplers.Count == 0 &&
+        unverifiedRmaShaderBinding.ReviewItems.Any(item =>
+            item.Contains("channel packing is not established", StringComparison.OrdinalIgnoreCase)));
+
+    ConvertedMaterialDescription separatePbrMapFixture = pbrMapOnlyFixture with
+    {
+        Name = "SeparatePbrMaps",
+        Textures =
+        [
+            new MaterialTextureReference("map_Pr", "roughness.png", true, "roughness.png"),
+            new MaterialTextureReference("map_Pm", "metallic.png", true, "metallic.png")
+        ]
+    };
+    Xbox360MaterialBinding separatePbrMapBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { separatePbrMapFixture }).Materials.Single();
+    Check("Xbox 360 shader generator explains unsupported separate roughness and metallic maps",
+        separatePbrMapBinding.Samplers.Count == 0 &&
+        separatePbrMapBinding.ReviewItems.Any(item => item.Contains("map_Pr", StringComparison.Ordinal)) &&
+        separatePbrMapBinding.ReviewItems.Any(item => item.Contains("map_Pm", StringComparison.Ordinal)));
+
     var maskedFactorOnlyFixture = new ConvertedMaterialDescription(
         "MaskedFactorOnly", null, new[] { 1.0, 1.0, 1.0 }, null, null, 0.8, 0, 1.0, null, 0, null, null, 2,
         Array.Empty<MaterialTextureReference>(), Array.Empty<string>(),
