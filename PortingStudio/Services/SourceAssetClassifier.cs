@@ -270,8 +270,14 @@ public sealed class SourceAssetClassifier
         }
 
         if (IsTiffByteOrderAndMagic(data) && IsValidTiffHeader(data, fileLength))
+        {
+            bool bigTiff = IsBigTiff(data);
+            IReadOnlyList<string> extensions = bigTiff
+                ? new[] { ".tif", ".tiff", ".btf", ".tf8" }
+                : new[] { ".tif", ".tiff" };
             return new(SourceAssetKind.TiffTexture,
-                IsBigTiff(data) ? "bigtiff" : "tiff", new[] { ".tif", ".tiff", ".btf", ".tf8" });
+                bigTiff ? "bigtiff" : "tiff", extensions);
+        }
 
         ReadOnlySpan<byte> png = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
         if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
