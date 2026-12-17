@@ -72,8 +72,11 @@ public sealed class Xbox360TextureMipPackageVerifier
             errors.Add("Manifest source filename must be a non-empty basename without directory components.");
         if (manifest.CreatedUtc == default)
             errors.Add("Manifest creation timestamp is missing or invalid.");
-        if (!string.Equals(manifest.Conversion,
-                Xbox360TextureMipPackageBuilder.ConversionDescription, StringComparison.Ordinal))
+        bool is2DConversion = string.Equals(manifest.Conversion,
+            Xbox360TextureMipPackageBuilder.ConversionDescription, StringComparison.Ordinal);
+        bool is3DConversion = string.Equals(manifest.Conversion,
+            Xbox360TextureMipPackageBuilder.ConversionDescription3D, StringComparison.Ordinal);
+        if (!is2DConversion && !is3DConversion)
             errors.Add("Manifest conversion declaration is missing or unsupported.");
         if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 32 ||
             manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 1024))
@@ -102,11 +105,15 @@ public sealed class Xbox360TextureMipPackageVerifier
                 }
                 if (level.Level != index)
                     errors.Add($"Mip record {index} has a non-sequential level index.");
-                if (level.WidthInBlocks is < 1 or > 8192 ||
-                    level.HeightInBlocks is < 1 or > 8192 ||
+                if (level.WidthInBlocks is < 1 or > (is3DConversion ? 2048 : 8192) ||
+                    level.HeightInBlocks is < 1 or > (is3DConversion ? 2048 : 8192) ||
+                    level.DepthInBlocks < 1 ||
+                    (is2DConversion && level.DepthInBlocks != 1) ||
+                    (is3DConversion && level.DepthInBlocks > 1024) ||
                     level.PitchInBlocks < level.WidthInBlocks ||
-                    level.PitchInBlocks > 8192 || level.PitchInBlocks % 32 != 0)
-                    errors.Add($"Mip level {index} has invalid dimensions or pitch.");
+                    level.PitchInBlocks > (is3DConversion ? 2048 : 8192) ||
+                    level.PitchInBlocks % 32 != 0)
+                    errors.Add($"Mip level {index} has invalid dimensions or pitch/depth.");
                 if (level.BytesPerBlock is not (1 or 2 or 4 or 8 or 16) ||
                     !Enum.IsDefined(level.EndianMode))
                     errors.Add($"Mip level {index} has an unsupported block size or endian mode.");
@@ -117,7 +124,8 @@ public sealed class Xbox360TextureMipPackageVerifier
                     sourceRanges.Add((level.SourceOffset, checked(level.SourceOffset + level.SourceLength)));
 
                 long expectedLevelBytes;
-                try { expectedLevelBytes = checked((long)level.WidthInBlocks * level.HeightInBlocks * level.BytesPerBlock); }
+                try { expectedLevelBytes = checked((long)level.WidthInBlocks * level.HeightInBlocks *
+                    level.DepthInBlocks * level.BytesPerBlock); }
                 catch (OverflowException)
                 {
                     errors.Add($"Mip level {index} output dimensions overflow.");

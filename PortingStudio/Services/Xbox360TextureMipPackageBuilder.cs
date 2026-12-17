@@ -13,7 +13,8 @@ public sealed record Xbox360TextureMipPackageLevel(
     long SourceOffset,
     int SourceLength,
     long OutputOffset,
-    int OutputLength);
+    int OutputLength,
+    int DepthInBlocks = 1);
 
 public sealed record Xbox360TextureMipPackageManifest(
     int SchemaVersion,
@@ -44,6 +45,7 @@ public sealed class Xbox360TextureMipPackageBuilder
     public const string DataFileName = "texture-mips.linear.bin";
     public const string ManifestFileName = "texture-mips.manifest.json";
     public const string ConversionDescription = "Xenos 2D tiled block untile followed by the explicitly selected endian transform for each supplied mip level.";
+    public const string ConversionDescription3D = "Xenos 3D tiled volume untile followed by the explicitly selected endian transform for each supplied volume mip level.";
     private const long MaximumSourceBytes = 512L * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

@@ -1137,6 +1137,36 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         convertedVolumeMips.Count == 2 &&
         convertedVolumeMips[0].SequenceEqual(convertedVolume) &&
         convertedVolumeMips[1].SequenceEqual(expectedSmallVolume));
+    string volumePackageSource = Path.Combine(temp, "xenos-volume-mip-source.bin");
+    File.WriteAllBytes(volumePackageSource, volumeMipPayload);
+    string volumePackageOutput = Path.Combine(temp, "xenos-volume-mip-package");
+    Xbox360TextureMipPackageResult volumePackage =
+        new Xbox360Texture3DMipPackageBuilder().Build(
+            volumePackageSource, volumePackageOutput, explicitVolumeMips);
+    Xbox360TextureMipPackageVerificationReport volumePackageVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            volumePackage.ManifestPath, volumePackageSource);
+    byte[] expectedVolumePackageBytes = convertedVolumeMips.SelectMany(level => level).ToArray();
+    Check("Xenos 3D mip package builder publishes depth-aware volume data and verifies source/output hashes",
+        volumePackage.Manifest.Levels.Count == 2 &&
+        volumePackage.Manifest.Levels[0].DepthInBlocks == volumeDepth &&
+        volumePackage.Manifest.Levels[1].DepthInBlocks == smallVolumeDepth &&
+        File.ReadAllBytes(volumePackage.TextureDataPath).SequenceEqual(expectedVolumePackageBytes) &&
+        volumePackageVerification.IsValid && volumePackageVerification.SourceVerified);
+    bool cancelled3DMipPackageObserved = false;
+    using (var cancelled3DMipPackage = new CancellationTokenSource())
+    {
+        cancelled3DMipPackage.Cancel();
+        try
+        {
+            _ = new Xbox360Texture3DMipPackageBuilder().Build(
+                volumePackageSource, Path.Combine(temp, "cancelled-xenos-volume-package"),
+                explicitVolumeMips, cancelled3DMipPackage.Token);
+        }
+        catch (OperationCanceledException) { cancelled3DMipPackageObserved = true; }
+    }
+    Check("Xenos 3D mip package builder observes cancellation before source reads",
+        cancelled3DMipPackageObserved);
     bool overlappingVolumeMipRangesRejected = false;
     try
     {
