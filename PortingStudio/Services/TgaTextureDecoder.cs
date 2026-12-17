@@ -71,7 +71,10 @@ public sealed class TgaTextureDecoder
                 throw new InvalidDataException("TGA pixel depth and attribute-bit count are inconsistent.");
         }
 
-        stream.Position = checked(18L + idLength);
+        long imageIdEnd = checked(18L + idLength);
+        if (imageIdEnd > stream.Length)
+            throw new InvalidDataException("TGA image ID field is truncated.");
+        stream.Position = imageIdEnd;
         byte[]? palette = null;
         if (indexed)
         {
