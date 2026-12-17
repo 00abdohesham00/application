@@ -110,10 +110,15 @@ public sealed class Xbox360Texture3DMipPackageBuilder
             {
                 foreach (byte[] payload in converted)
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    stream.Write(payload);
-                    hash.AppendData(payload);
-                    writtenBytes = checked(writtenBytes + payload.LongLength);
+                    for (int offset = 0; offset < payload.Length;)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        int count = Math.Min(128 * 1024, payload.Length - offset);
+                        stream.Write(payload, offset, count);
+                        hash.AppendData(payload.AsSpan(offset, count));
+                        offset += count;
+                        writtenBytes = checked(writtenBytes + count);
+                    }
                 }
                 stream.Flush(flushToDisk: true);
                 outputHash = Convert.ToHexString(hash.GetHashAndReset());
