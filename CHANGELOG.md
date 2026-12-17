@@ -1,3 +1,9 @@
+## 2026-12-18 — Source-asset readiness report integrity
+
+- Readiness items now retain their root-relative source paths so repeated filenames in different folders remain distinguishable in downstream reports.
+- Readiness report construction now validates duplicate-audit SHA-256 values, unique groups and file paths, per-group sizes, and aggregate file/byte totals before publishing the summary.
+- Added regression coverage for same-named files in separate folders and malformed duplicate-audit digests. Windows build and regression-project compilation are pending CI; full test execution remains deferred on this development branch.
+
 ## 2026-12-17 — Stable source reads and PS4 metadata correlation safety
 
 - GLB geometry import holds one read-only source handle across structural inspection and extraction, reads its bounded buffer in cancellation-aware chunks, and detects early EOF.
