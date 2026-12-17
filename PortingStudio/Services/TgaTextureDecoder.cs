@@ -84,7 +84,7 @@ public sealed class TgaTextureDecoder
             for (int i = 0; i < colorMapLength; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                stream.ReadExactly(entry);
+                ReadExactly(stream, entry, "TGA color map is truncated.");
                 WriteColorMapEntry(entry, colorMapDepth, attributeBits, palette.AsSpan(i * 4, 4));
             }
         }
@@ -140,7 +140,7 @@ public sealed class TgaTextureDecoder
         {
             Span<byte> indexBytes = stackalloc byte[2];
             int indexByteCount = pixelDepth / 8;
-            stream.ReadExactly(indexBytes[..indexByteCount]);
+            ReadExactly(stream, indexBytes[..indexByteCount], "TGA pixel-index data is truncated.");
             int index = indexByteCount == 1 ? indexBytes[0] : BinaryPrimitives.ReadUInt16LittleEndian(indexBytes);
             int paletteIndex = index - paletteOrigin;
             if (paletteIndex < 0 || paletteIndex >= paletteLength || palette is null)
@@ -155,7 +155,7 @@ public sealed class TgaTextureDecoder
             {
                 case 16:
                     Span<byte> packed = stackalloc byte[2];
-                    stream.ReadExactly(packed);
+                    ReadExactly(stream, packed, "TGA 16-bit pixel data is truncated.");
                     ushort value = BinaryPrimitives.ReadUInt16LittleEndian(packed);
                     bgra[0] = Expand5(value & 0x1f);
                     bgra[1] = Expand5((value >> 5) & 0x1f);
@@ -164,11 +164,11 @@ public sealed class TgaTextureDecoder
                     return;
                 case 24:
                     Span<byte> bgr = stackalloc byte[3];
-                    stream.ReadExactly(bgr);
+                    ReadExactly(stream, bgr, "TGA 24-bit pixel data is truncated.");
                     bgra[0] = bgr[0]; bgra[1] = bgr[1]; bgra[2] = bgr[2]; bgra[3] = 255;
                     return;
                 case 32:
-                    stream.ReadExactly(bgra);
+                    ReadExactly(stream, bgra, "TGA 32-bit pixel data is truncated.");
                     if (attributeBits == 0) bgra[3] = 255;
                     return;
             }
@@ -184,7 +184,7 @@ public sealed class TgaTextureDecoder
         }
 
         Span<byte> grayAlpha = stackalloc byte[2];
-        stream.ReadExactly(grayAlpha);
+        ReadExactly(stream, grayAlpha, "TGA grayscale/alpha pixel data is truncated.");
         bgra[0] = bgra[1] = bgra[2] = grayAlpha[0];
         bgra[3] = attributeBits > 0 ? grayAlpha[1] : (byte)255;
     }
@@ -206,6 +206,12 @@ public sealed class TgaTextureDecoder
         bgra[1] = entry[1];
         bgra[2] = entry[2];
         bgra[3] = depth == 32 && attributeBits > 0 ? entry[3] : (byte)255;
+    }
+
+    private static void ReadExactly(Stream stream, Span<byte> buffer, string message)
+    {
+        try { stream.ReadExactly(buffer); }
+        catch (EndOfStreamException ex) { throw new InvalidDataException(message, ex); }
     }
 
     private static byte Expand5(int value) => (byte)((value << 3) | (value >> 2));
