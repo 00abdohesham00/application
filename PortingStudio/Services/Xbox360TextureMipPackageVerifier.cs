@@ -47,7 +47,11 @@ public sealed class Xbox360TextureMipPackageVerifier
         {
             if (input.Length <= 0 || input.Length > MaximumManifestBytes)
                 throw new InvalidDataException("Xenos mip package manifest is empty or exceeds 4 MiB.");
-            manifest = JsonSerializer.Deserialize<Xbox360TextureMipPackageManifest>(input, JsonOptions)
+            byte[] manifestBytes = new byte[checked((int)input.Length)];
+            input.ReadExactly(manifestBytes);
+            using (JsonDocument document = JsonDocument.Parse(manifestBytes))
+                RejectDuplicateProperties(document.RootElement, "$");
+            manifest = JsonSerializer.Deserialize<Xbox360TextureMipPackageManifest>(manifestBytes, JsonOptions)
                 ?? throw new InvalidDataException("Xenos mip package manifest is empty or invalid.");
         }
 
@@ -243,6 +247,26 @@ public sealed class Xbox360TextureMipPackageVerifier
             ActualSourceBytes = actualBytes,
             ActualSourceSha256 = actualHash
         };
+    }
+
+    private static void RejectDuplicateProperties(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidDataException($"Xenos mip package manifest contains duplicate property '{property.Name}' at {path}.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, $"{path}[{index++}]");
+        }
     }
 
     private static bool IsSha256(string? value) =>
