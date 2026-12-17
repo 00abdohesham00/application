@@ -1,3 +1,9 @@
+## 2026-12-17 — Xbox 360 material package JSON validation
+
+- The material package verifier now rejects duplicate JSON property names recursively in both the pipeline manifest and shader-binding manifest before reading schema, source, texture, material or shader metadata.
+- Added tampered-package regressions for duplicate `Schema` properties in both manifests.
+- Windows build/compile verification is pending for this addition.
+
 ## 2026-12-17 — Xenos mip source-verification snapshot consistency
 
 - Refactored package verification to retain the validated manifest snapshot for the source-aware verification overload.
