@@ -1,3 +1,9 @@
+## 2026-12-18 — Source readiness detail in the desktop audit
+
+- The Audit Source Assets view now lists the first 50 per-file readiness findings, their relative paths, sizes, and concrete next steps instead of showing only aggregate counts and duplicate groups.
+- The report documentation now describes the bounded display and root-relative path behavior.
+- Windows build and regression-project compilation are pending CI for this UI increment.
+
 ## 2026-12-18 — Source-asset readiness report integrity
 
 - Readiness items now retain their root-relative source paths so repeated filenames in different folders remain distinguishable in downstream reports.
