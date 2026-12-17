@@ -91,6 +91,9 @@ public sealed class GlbMaterialMtlExporter
             string alphaMode = ReadString(material, "alphaMode", "OPAQUE");
             if (alphaMode is not ("OPAQUE" or "MASK" or "BLEND"))
                 throw new InvalidDataException($"GLB material {i} has unsupported alphaMode '{alphaMode}'.");
+            bool unlit = material.TryGetProperty("extensions", out JsonElement sourceExtensions) &&
+                sourceExtensions.ValueKind == JsonValueKind.Object &&
+                sourceExtensions.TryGetProperty("KHR_materials_unlit", out _);
 
             output.AppendLine($"newmtl {name}");
             output.AppendLine(FormattableString.Invariant($"Kd {baseColor[0]:R} {baseColor[1]:R} {baseColor[2]:R}"));
@@ -100,7 +103,7 @@ public sealed class GlbMaterialMtlExporter
             output.AppendLine(FormattableString.Invariant($"Pr {roughness:R}"));
             output.AppendLine(FormattableString.Invariant($"Pm {metallic:R}"));
             output.AppendLine(FormattableString.Invariant($"Ke {emissive[0]:R} {emissive[1]:R} {emissive[2]:R}"));
-            output.AppendLine("illum 2");
+            output.AppendLine(unlit ? "illum 0" : "illum 2");
             if (alphaMode == "MASK")
                 output.AppendLine("ps_alpha_mode mask " + alphaCutoff.ToString("R", CultureInfo.InvariantCulture));
             else if (alphaMode == "BLEND")
@@ -145,7 +148,7 @@ public sealed class GlbMaterialMtlExporter
 
 
             if (ReadBoolean(material, "doubleSided", false))
-                AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
+                AddWarning(warnings, $"Material '{name}' is double-sided; the Porting Studio MTL extension preserves the flag, but the target renderer must disable culling and handle back-face normals.");
             if (material.TryGetProperty("extensions", out JsonElement materialExtensions) &&
                 materialExtensions.ValueKind != JsonValueKind.Null)
             {
@@ -155,7 +158,8 @@ public sealed class GlbMaterialMtlExporter
                 {
                     if (extension.Value.ValueKind != JsonValueKind.Object)
                         throw new InvalidDataException($"GLB material extension '{extension.Name}' must be an object.");
-                    AddWarning(warnings, $"Material '{name}' uses glTF extension '{extension.Name}'; its data is retained in materials.json but is not translated into the MTL approximation.");
+                    if (extension.Name != "KHR_materials_unlit")
+                        AddWarning(warnings, $"Material '{name}' uses glTF extension '{extension.Name}'; its data is retained in materials.json but is not translated into the MTL approximation.");
                 }
             }
             output.AppendLine();

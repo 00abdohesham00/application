@@ -452,3 +452,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - GLB `doubleSided` is now retained in the generated MTL through the Porting Studio-specific `ps_double_sided on` declaration, parsed into the engine-neutral material model, and carried into each generated Xbox 360 material binding.
 - Material analysis now reports the renderer requirement. The binding flag tells a downstream renderer to disable face culling; review text explicitly notes that back-face normal handling is still renderer-side and is not implemented by the generated HLSL itself.
 - Added regression coverage for MTL parsing, shader-package binding metadata, and feature analysis. Full build and regression execution remain deferred.
+
+
+## GLB unlit extension mapping — 17 December 2026
+
+- The supported glTF `KHR_materials_unlit` extension now maps to MTL `illum 0`, which the existing shader generator already interprets as an unlit material. It is no longer incorrectly reported as wholly untranslated.
+- The GLB double-sided warning was corrected: the Porting Studio extension does preserve the flag, while explicitly retaining the renderer requirement to disable culling and handle back-face normals.
+- Updated the GLB material extraction regression assertions to check unlit mapping and double-sided metadata.
