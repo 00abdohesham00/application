@@ -530,3 +530,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Replaced the additional hash-set used to count exact CC4 payload aliases with adjacent-range comparison after sorting. Exact aliases remain distinguished from partial overlaps, while the large-table validation avoids a second high-overhead collection.
 - Added cancellation checks immediately before and after range sorting and at bounded intervals during the overlap pass.
 - Windows .NET 10 CI at commit 8488f84 passed: WPF Release build; main regression 778/0; semantic validation 17/0; shader generation 33/0; Xenos DDS tiler 71/0; source-asset cancellation 7/0; Xbox 360 vertex-stream 13/0.
+
+## PARAM.SFO source-read integrity — 17 December 2026
+
+- Replaced the separate FileInfo size check and File.ReadAllBytes call with a bounded, read-only FileStream handle.
+- The parser now allocates only after checking the opened handle's actual length and reads exactly that many bytes from the same locked source revision.
+- Cancellation is checked before and after the bounded read; existing per-entry cancellation and all SFO parsing limits remain in place.
+- Windows .NET 10 CI at commit 4d13bcd passed: WPF Release build; main regression 778/0; semantic validation 17/0; shader generation 33/0; Xenos DDS tiler 71/0; source-asset cancellation 7/0; Xbox 360 vertex-stream 13/0.
