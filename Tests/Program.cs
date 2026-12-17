@@ -4845,6 +4845,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
         pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
 
+    ConvertedMaterialDescription unverifiedRmaAnalysisFixture = pbrMapOnlyFixture with
+    {
+        Name = "UnverifiedRmaAnalysis",
+        Textures = [new MaterialTextureReference("map_RMA", "surface_rma.png", true, "surface_rma.png")]
+    };
+    MaterialShaderAnalysisReport unverifiedRmaAnalysis =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { unverifiedRmaAnalysisFixture });
+    Check("Material shader analysis flags undefined map_RMA channel packing",
+        unverifiedRmaAnalysis.Features.Any(feature => feature.Feature == "Unverified map_RMA packing") &&
+        unverifiedRmaAnalysis.BlockingUnknowns.Any(item => item.Contains("map_RMA", StringComparison.Ordinal)));
+
     ConvertedMaterialDescription unverifiedRmaFixture = pbrMapOnlyFixture with
     {
         Name = "UnverifiedRmaPacking",
