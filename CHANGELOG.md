@@ -1,4 +1,5 @@
 # Unreleased
+- Deepened KTX2 source triage to validate the bounded mip-level index (up to 32 entries), aligned and in-file level payload ranges, non-overlapping metadata/level ranges, dimensional constraints for 1D/2D/3D/cubemap layouts, and optional metadata offset/length consistency. Added a two-level synthetic container fixture and malformed level/metadata overlap coverage. This remains structural identification only; it does not decode KTX2 payloads or convert GPU formats.
 - Strengthened KTX2 source triage from identifier-only recognition to bounded header validation: checks type size, dimensions, face/level counts and DFD/KVD/SGD ranges. Updated fixtures and added an out-of-file metadata-range rejection case. This remains format identification, not texture decoding.
 
 # Unreleased
