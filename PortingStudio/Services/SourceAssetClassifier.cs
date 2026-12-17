@@ -284,7 +284,11 @@ public sealed class SourceAssetClassifier
 
         if (typeSize is not (1 or 2 or 4) || pixelWidth == 0 ||
             faceCount is not (1 or 6) || levelCount is 0 or > 32 || dfdLength == 0 ||
-            (pixelDepth != 0 && pixelHeight == 0))
+            (pixelDepth != 0 && (pixelHeight == 0 || layerCount != 0 || faceCount != 1)) ||
+            (pixelHeight == 0 && (pixelDepth != 0 || layerCount != 0 || faceCount != 1)) ||
+            (faceCount == 6 && (pixelHeight == 0 || pixelDepth != 0)) ||
+            (kvdLength == 0 && kvdOffset != 0) ||
+            (sgdLength == 0 && sgdOffset != 0))
             return false;
 
         ulong levelIndexEnd = (ulong)headerLength + ((ulong)levelCount * levelIndexEntryLength);
@@ -333,8 +337,9 @@ public sealed class SourceAssetClassifier
             }
         }
 
-        return pixelHeight != 0 || faceCount == 1;
+        return true;
     }
+
     private static bool LooksLikeTruncatedKnownSignature(ReadOnlySpan<byte> data, long fileLength)
     {
         ReadOnlySpan<byte> ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A };
