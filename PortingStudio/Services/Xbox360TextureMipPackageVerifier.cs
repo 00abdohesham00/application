@@ -9,7 +9,12 @@ public sealed record Xbox360TextureMipPackageVerificationReport(
     bool IsValid,
     long ActualOutputBytes,
     string ActualOutputSha256,
-    IReadOnlyList<string> Errors);
+    IReadOnlyList<string> Errors)
+{
+    public bool SourceVerified { get; init; }
+    public long ActualSourceBytes { get; init; }
+    public string ActualSourceSha256 { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// Verifies the bounded data file and explicit mip layout in an Xenos linear
@@ -158,6 +163,74 @@ public sealed class Xbox360TextureMipPackageVerifier
         return new Xbox360TextureMipPackageVerificationReport(
             manifestFullPath, dataPath, errors.Count == 0,
             actualBytes, actualHash, errors.AsReadOnly());
+    }
+
+    /// <summary>
+    /// Verifies the package and independently checks that the original source
+    /// file still matches the byte count and SHA-256 recorded at build time.
+    /// This is useful when the original game asset is retained separately.
+    /// </summary>
+    public Xbox360TextureMipPackageVerificationReport Verify(
+        string manifestPath,
+        string sourcePath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+        cancellationToken.ThrowIfCancellationRequested();
+        Xbox360TextureMipPackageVerificationReport package = Verify(manifestPath, cancellationToken);
+        string sourceFullPath = Path.GetFullPath(sourcePath);
+        var errors = package.Errors.ToList();
+        long actualBytes = 0;
+        string actualHash = string.Empty;
+        bool sourceVerified = false;
+
+        if (!File.Exists(sourceFullPath))
+        {
+            errors.Add("Original source file is missing; source integrity could not be verified.");
+        }
+        else
+        {
+            FileSystemPathSafety.RejectReparsePoints(sourceFullPath, "Original Xenos texture source");
+            using var stream = new FileStream(sourceFullPath, FileMode.Open, FileAccess.Read,
+                FileShare.Read, 128 * 1024, FileOptions.SequentialScan);
+            if (stream.Length <= 0 || stream.Length > MaximumDataBytes)
+            {
+                errors.Add("Original source file is empty or exceeds the 512 MiB source verification limit.");
+            }
+            else
+            {
+                actualBytes = stream.Length;
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                byte[] buffer = new byte[128 * 1024];
+                int read;
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    hash.AppendData(buffer, 0, read);
+                }
+                actualHash = Convert.ToHexString(hash.GetHashAndReset());
+                // Read the manifest again only to compare against its recorded source identity.
+                string fullManifestPath = Path.GetFullPath(manifestPath);
+                using var manifestStream = new FileStream(fullManifestPath, FileMode.Open,
+                    FileAccess.Read, FileShare.Read);
+                var manifest = JsonSerializer.Deserialize<Xbox360TextureMipPackageManifest>(manifestStream, JsonOptions)
+                    ?? throw new InvalidDataException("Xenos mip package manifest is empty or invalid.");
+                sourceVerified = actualBytes == manifest.SourceBytes &&
+                    string.Equals(actualHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase);
+                if (!sourceVerified)
+                    errors.Add("Original source byte count or SHA-256 does not match the package manifest.");
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return package with
+        {
+            IsValid = package.IsValid && sourceVerified,
+            Errors = errors.AsReadOnly(),
+            SourceVerified = sourceVerified,
+            ActualSourceBytes = actualBytes,
+            ActualSourceSha256 = actualHash
+        };
     }
 
     private static bool IsSha256(string? value) =>
