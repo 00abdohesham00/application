@@ -133,7 +133,7 @@ try
         bigTiffLittleClassification.FormatId == "bigtiff" &&
         bigTiffLittleClassification.Evidence == SourceAssetEvidence.SignatureVerified);
 
-    string bigTiffBig = Path.Combine(readinessRoot, "verified-big-bigtiff.tiff");
+    string bigTiffBig = Path.Combine(readinessRoot, "verified-big-bigtiff.btf");
     byte[] bigTiffBigHeader = new byte[24];
     new byte[] { 0x4D, 0x4D, 0, 43, 0, 8, 0, 0 }.CopyTo(bigTiffBigHeader, 0);
     BinaryPrimitives.WriteUInt64BigEndian(bigTiffBigHeader.AsSpan(8, 8), 16);
@@ -143,6 +143,13 @@ try
         bigTiffBigClassification.Kind == SourceAssetKind.TiffTexture &&
         bigTiffBigClassification.FormatId == "bigtiff" &&
         bigTiffBigClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string bigTiffExtensionCandidate = Path.Combine(readinessRoot, "unverified-big-tiff.tf8");
+    File.WriteAllText(bigTiffExtensionCandidate, "not a TIFF header");
+    SourceAssetClassification bigTiffExtensionClassification =
+        new SourceAssetClassifier().Classify(bigTiffExtensionCandidate);
+    Check("Source asset classifier treats .tf8 as a BigTIFF candidate without a verified signature",
+        bigTiffExtensionClassification.Kind == SourceAssetKind.TiffTexture &&
+        bigTiffExtensionClassification.Evidence == SourceAssetEvidence.ExtensionCandidate);
 
     string malformedTiff = Path.Combine(readinessRoot, "malformed-ifd-offset.tif");
     byte[] malformedTiffHeader = (byte[])bigTiffLittleHeader.Clone();
