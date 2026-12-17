@@ -61,6 +61,8 @@ public partial class MainWindow
                 $"Package: {result.PackageDirectory}\n" +
                 $"Mesh: {result.MeshPath}\n" +
                 $"Materials: {result.MaterialsDirectory}\n" +
+                $"MTL bridge: {result.MaterialsMtlPath}\n" +
+                $"MTL report: {result.MaterialsMtlReportPath}\n" +
                 $"Meshes / instances: {result.MeshInstances:N0}\n" +
                 $"Primitives: {result.Primitives:N0}\n" +
                 $"Vertices / triangles: {result.Vertices:N0} / {result.Triangles:N0}\n" +

@@ -662,3 +662,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - C/F: the GLB material extraction stage now emits a dedicated MTL translation report containing material/texture-reference counts and all lossy-conversion warnings. The combined package manifest includes this report alongside the MTL and original material metadata.
+
+
+- F/H: the combined GLB package workflow now surfaces the MTL bridge and its translation report as first-class result paths in the service result and desktop completion summary. Both artifacts are part of the package hash inventory.

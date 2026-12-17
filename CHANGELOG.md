@@ -391,3 +391,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - GLB material extraction now preserves each material's extension object in `materials.json`. The MTL bridge emits a targeted warning for every material extension it cannot translate, rather than silently dropping extension-driven shading features such as clearcoat, unlit, transmission or sheen.
 
 - GLB material extraction now writes `materials-mtl-report.json` beside `materials.json` and `materials.mtl`. The sidecar records the generated MTL filename, material/texture-reference counts, and the MTL bridge's unsupported-feature warnings; it is included in the enclosing GLB asset package inventory.
+
+- The combined GLB asset-package result and desktop summary now expose direct paths to the generated `materials.mtl` bridge and `materials-mtl-report.json`. The package-info record names both artifacts explicitly, and regression coverage checks that both are present in the published package.

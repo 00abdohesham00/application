@@ -6375,6 +6375,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("GLB asset package combines read-back-validated geometry, material manifest and package hashes",
         File.Exists(glbAssetPackage.MeshPath) &&
         File.Exists(Path.Combine(glbAssetPackage.MaterialsDirectory, "materials.json")) &&
+        File.Exists(glbAssetPackage.MaterialsMtlPath) &&
+        File.Exists(glbAssetPackage.MaterialsMtlReportPath) &&
         File.Exists(Path.Combine(glbAssetPackage.PackageDirectory, "geometry.psmb.json")) &&
         glbAssetPackage.MeshInstances == 1 &&
         glbAssetPackage.Triangles == 1 &&

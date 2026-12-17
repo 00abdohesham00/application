@@ -8,6 +8,8 @@ public sealed record GlbAssetPackageBuildResult(
     string PackageDirectory,
     string MeshPath,
     string MaterialsDirectory,
+    string MaterialsMtlPath,
+    string MaterialsMtlReportPath,
     string PackageManifestPath,
     string SourceSha256,
     int MeshInstances,
@@ -96,7 +98,9 @@ public sealed class GlbAssetPackageBuilder
                     count = materials.MaterialsWritten,
                     imageCount = materials.Images.Count,
                     directory = "materials",
-                    manifest = "materials/materials.json"
+                    manifest = "materials/materials.json",
+                    mtl = "materials/materials.mtl",
+                    mtlReport = "materials/materials-mtl-report.json"
                 },
                 limitations = new[]
                 {
@@ -125,6 +129,8 @@ public sealed class GlbAssetPackageBuilder
                 source, destination,
                 Path.Combine(destination, "geometry.psmb"),
                 Path.Combine(destination, "materials"),
+                Path.Combine(destination, "materials", "materials.mtl"),
+                Path.Combine(destination, "materials", "materials-mtl-report.json"),
                 Path.Combine(destination, "package-manifest.json"),
                 sourceHash,
                 geometry.GeometryImport.MeshesImported,
