@@ -37,7 +37,10 @@ public sealed class TtGamesDatHeaderInspector
         string dat = Path.GetFullPath(datPath);
         if (!File.Exists(dat)) throw new FileNotFoundException("DAT file not found.", dat);
         RejectReparse(dat);
-        long datLength = new FileInfo(dat).Length;
+        using var datStream = new FileStream(
+            dat, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 128 * 1024, FileOptions.RandomAccess);
+        long datLength = datStream.Length;
 
         string? hdr = string.IsNullOrWhiteSpace(hdrPath) ? null : Path.GetFullPath(hdrPath);
         if (hdr is null)
@@ -81,13 +84,13 @@ public sealed class TtGamesDatHeaderInspector
         {
             // DAT payloads can be many gigabytes. Read only the small prefix and
             // the declared metadata region instead of loading the entire DAT.
-            using var stream = new FileStream(dat, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (stream.Length < 8)
+            if (datLength < 8)
                 throw new InvalidDataException("DAT metadata source is too short.");
 
             Span<byte> prefix = stackalloc byte[16];
-            int prefixLength = (int)Math.Min(prefix.Length, stream.Length);
-            stream.ReadExactly(prefix[..prefixLength]);
+            int prefixLength = (int)Math.Min(prefix.Length, datLength);
+            datStream.Position = 0;
+            datStream.ReadExactly(prefix[..prefixLength]);
             cancellationToken.ThrowIfCancellationRequested();
             if (prefixLength == prefix.Length && prefix.SequenceEqual("CMP2CMP2CMP2CMP2"u8))
                 return Unknown(source, false, 0, "Whole-DAT CMP2 compression is present; decompression is not performed by this inspector.");
@@ -102,7 +105,7 @@ public sealed class TtGamesDatHeaderInspector
             ulong decodedOffset = (rawOffset & 0x80000000) != 0
                 ? ((ulong)(rawOffset ^ 0xffffffffu) << 8) + 0x100UL
                 : rawOffset;
-            if (decodedOffset > (ulong)stream.Length || infoSize > (ulong)stream.Length - decodedOffset)
+            if (decodedOffset > (ulong)datLength || infoSize > (ulong)datLength - decodedOffset)
                 return Unknown(source, false, decodedOffset <= long.MaxValue ? (long)decodedOffset : 0,
                     "Embedded metadata pointer/size is outside the DAT bounds.");
             if (infoSize > MaximumHeaderBytes)
@@ -111,8 +114,8 @@ public sealed class TtGamesDatHeaderInspector
                 return Unknown(source, false, (long)decodedOffset, "Embedded metadata block is too short for a common header.");
 
             bytes = new byte[checked((int)infoSize)];
-            stream.Position = checked((long)decodedOffset);
-            stream.ReadExactly(bytes);
+            datStream.Position = checked((long)decodedOffset);
+            datStream.ReadExactly(bytes);
             cancellationToken.ThrowIfCancellationRequested();
             baseOffset = 0;
             metadataEnd = bytes.Length;
