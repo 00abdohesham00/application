@@ -653,3 +653,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 - Part A now accepts glTF triangle-list, triangle-strip and triangle-fan primitives and normalizes all supported topology to triangle lists before the OBJ/PSMB path. Unsupported point/line modes remain rejected; winding and triangle-count bounds are handled explicitly.
 - Regression coverage for strip/fan winding, minimum index counts and cancellation remains part of the deferred final validation pass.
+
+
+- C: the GLB MTL bridge now maps the representable two-axis CLAMP_TO_EDGE sampler state to MTL `-clamp on`; mirrored/per-axis wrapping and explicit filtering are retained in the JSON source manifest with targeted warnings.

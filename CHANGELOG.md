@@ -385,3 +385,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **A:** GLB geometry import now accepts glTF triangle lists (mode 4), triangle strips (mode 5) and triangle fans (mode 6). Strips use alternating winding; fans retain the first index as their shared center. Both are normalized into triangle-list faces before OBJ/PSMB export.
 - Unsupported point/line topologies remain explicitly rejected. Generated triangle counts are checked against the existing 10-million-triangle ceiling before allocating the normalized index array, and cancellation is checked during expansion.
 - The conversion summary reports how many strip and fan primitives were normalized. Regression tests are deferred to the final validation pass.
+
+- GLB-to-MTL sampler handling now emits MTL `-clamp on` when both glTF wrap axes use CLAMP_TO_EDGE. Per-axis or mirrored wrapping and explicit minification/magnification filters remain preserved in the JSON manifest and generate targeted manual-review warnings instead of a generic warning for every textured material.

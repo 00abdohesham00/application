@@ -126,8 +126,6 @@ public sealed class GlbMaterialMtlExporter
                 AddWarning(warnings, $"Material '{name}' has a glTF occlusionTexture strength that MTL cannot preserve; review ambient-occlusion intensity.");
             if (ReadBoolean(material, "doubleSided", false))
                 AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
-            if (textures.ValueKind == JsonValueKind.Object && textures.EnumerateObject().Any())
-                AddWarning(warnings, $"Material '{name}' retains glTF sampler filtering/wrap state only in materials.json; MTL cannot fully represent the target sampler configuration.");
             output.AppendLine();
         }
 
@@ -193,6 +191,34 @@ public sealed class GlbMaterialMtlExporter
     private static string ReadMtlTransformOptions(
         JsonElement texture, string materialName, List<string> warnings)
     {
+        var options = new List<string>(2);
+        if (texture.TryGetProperty("sampler", out JsonElement sampler) &&
+            sampler.ValueKind == JsonValueKind.Object)
+        {
+            int wrapS = ReadSamplerInteger(sampler, "wrapS", 10497);
+            int wrapT = ReadSamplerInteger(sampler, "wrapT", 10497);
+            if (wrapS is not (33071 or 33648 or 10497) ||
+                wrapT is not (33071 or 33648 or 10497))
+                throw new InvalidDataException("GLB material manifest contains an unsupported sampler wrap mode.");
+            if (wrapS == 33071 && wrapT == 33071)
+                options.Add("-clamp on");
+            else if (wrapS != 10497 || wrapT != 10497)
+                AddWarning(warnings, $"Material '{materialName}' uses non-repeat or per-axis glTF texture wrapping; MTL can represent clamp only when both axes use CLAMP_TO_EDGE, so the original wrap modes remain in materials.json.");
+
+            if (sampler.TryGetProperty("magFilter", out JsonElement magFilter))
+            {
+                if (!magFilter.TryGetInt32(out int mag) || mag is not (9728 or 9729))
+                    throw new InvalidDataException("GLB material manifest contains an unsupported magnification filter.");
+                AddWarning(warnings, $"Material '{materialName}' uses glTF magnification filter {mag}; MTL has no equivalent sampler-filter control.");
+            }
+            if (sampler.TryGetProperty("minFilter", out JsonElement minFilter))
+            {
+                if (!minFilter.TryGetInt32(out int min) || min is not (9728 or 9729 or 9984 or 9985 or 9986 or 9987))
+                    throw new InvalidDataException("GLB material manifest contains an unsupported minification filter.");
+                AddWarning(warnings, $"Material '{materialName}' uses glTF minification filter {min}; MTL has no equivalent sampler-filter control.");
+            }
+        }
+
         JsonElement transform = texture.TryGetProperty("transform", out JsonElement transformElement)
             ? transformElement : default;
         double[] offset = ReadNumberArray(transform, "offset", 2, [0, 0]);
@@ -212,10 +238,19 @@ public sealed class GlbMaterialMtlExporter
             AddWarning(warnings, $"Material '{materialName}' uses TEXCOORD_{texCoord}; the MTL bridge records only UV0-compatible transforms, so this texture needs manual UV-set remapping.");
         if (Math.Abs(rotation) > 1e-12)
             AddWarning(warnings, $"Material '{materialName}' uses a rotated KHR_texture_transform; MTL scale/offset are preserved, but rotation remains only in materials.json.");
-        if (offset.All(value => Math.Abs(value) < 1e-12) && scale.All(value => Math.Abs(value - 1) < 1e-12))
-            return string.Empty;
-        return FormattableString.Invariant(
-            $"-s {scale[0]:R} {scale[1]:R} 1 -o {offset[0]:R} {offset[1]:R} 0 ");
+        if (!(offset.All(value => Math.Abs(value) < 1e-12) && scale.All(value => Math.Abs(value - 1) < 1e-12)))
+            options.Add(FormattableString.Invariant(
+                $"-s {scale[0]:R} {scale[1]:R} 1 -o {offset[0]:R} {offset[1]:R} 0"));
+        return options.Count == 0 ? string.Empty : string.Join(" ", options) + " ";
+    }
+
+    private static int ReadSamplerInteger(JsonElement sampler, string property, int fallback)
+    {
+        if (!sampler.TryGetProperty(property, out JsonElement value))
+            return fallback;
+        if (!value.TryGetInt32(out int parsed))
+            throw new InvalidDataException($"GLB material sampler property '{property}' must be an integer.");
+        return parsed;
     }
 
     private static double ReadNumber(JsonElement owner, string property, double fallback)

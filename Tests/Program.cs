@@ -6231,7 +6231,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("file").GetString() == "image_0000.png" &&
         materialTextureManifest.RootElement.GetProperty("sourceSha256").GetString()?.Length == 64 &&
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("sampler").GetProperty("wrapS").GetInt32() == 33071 &&
-        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("transform").GetProperty("texCoord").GetInt32() == 2);
+        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("transform").GetProperty("texCoord").GetInt32() == 2 &&
+        File.Exists(materialTextureResult.MtlPath) &&
+        File.ReadAllText(materialTextureResult.MtlPath).Contains("-s 2 3 1 -o 0.25 0.5 0", StringComparison.Ordinal) &&
+        !File.ReadAllText(materialTextureResult.MtlPath).Contains("-clamp on", StringComparison.Ordinal) &&
+        materialTextureResult.Warnings.Any(warning => warning.Contains("per-axis glTF texture wrapping", StringComparison.Ordinal)) &&
+        materialTextureResult.Warnings.Any(warning => warning.Contains("magnification filter", StringComparison.Ordinal)) &&
+        materialTextureResult.Warnings.Any(warning => warning.Contains("minification filter", StringComparison.Ordinal)));
 
     string externalImageFile = Path.Combine(temp, "external-image.png");
     File.WriteAllBytes(externalImageFile, embeddedPngSignature);
