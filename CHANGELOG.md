@@ -459,3 +459,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The supported glTF `KHR_materials_unlit` extension now maps to MTL `illum 0`, which the existing shader generator already interprets as an unlit material. It is no longer incorrectly reported as wholly untranslated.
 - The GLB double-sided warning was corrected: the Porting Studio extension does preserve the flag, while explicitly retaining the renderer requirement to disable culling and handle back-face normals.
 - Updated the GLB material extraction regression assertions to check unlit mapping and double-sided metadata.
+
+
+## GLB emissive-strength mapping — 17 December 2026
+
+- The glTF `KHR_materials_emissive_strength` extension is now applied to `emissiveFactor` before writing the MTL `Ke` value. The existing material shader path therefore receives the combined emissive intensity rather than losing the extension's strength multiplier.
+- The exporter validates the extension object, non-negative finite strength, and finite multiplied channels. Values beyond the shader generator's supported emissive color range are explicitly warned as clamped.
+- Added coverage to the existing embedded-texture GLB fixture for an emissive factor multiplied by strength 2.0.

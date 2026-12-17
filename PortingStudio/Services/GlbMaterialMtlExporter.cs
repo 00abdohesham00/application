@@ -79,6 +79,21 @@ public sealed class GlbMaterialMtlExporter
             double[] emissive = ReadNumberArray(material, "emissiveFactor", 3, [0, 0, 0]);
             ValidateUnitArray(baseColor, $"GLB material {i} baseColorFactor");
             ValidateUnitArray(emissive, $"GLB material {i} emissiveFactor");
+            double emissiveStrength = 1;
+            if (material.TryGetProperty("extensions", out JsonElement emissiveExtensions) &&
+                emissiveExtensions.ValueKind == JsonValueKind.Object &&
+                emissiveExtensions.TryGetProperty("KHR_materials_emissive_strength", out JsonElement emissiveStrengthExtension))
+            {
+                if (emissiveStrengthExtension.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"GLB material {i} KHR_materials_emissive_strength must be an object.");
+                emissiveStrength = ReadNonNegativeNumber(emissiveStrengthExtension, "emissiveStrength", 1);
+                for (int channel = 0; channel < emissive.Length; channel++)
+                {
+                    emissive[channel] *= emissiveStrength;
+                    if (!double.IsFinite(emissive[channel]))
+                        throw new InvalidDataException($"GLB material {i} emissive strength produces a non-finite emissive factor.");
+                }
+            }
             double metallic = ReadUnitNumber(pbr, "metallicFactor", 1);
             double roughness = ReadUnitNumber(pbr, "roughnessFactor", 1);
             double alphaCutoff = ReadUnitNumber(material, "alphaCutoff", 0.5);
@@ -103,6 +118,8 @@ public sealed class GlbMaterialMtlExporter
             output.AppendLine(FormattableString.Invariant($"Pr {roughness:R}"));
             output.AppendLine(FormattableString.Invariant($"Pm {metallic:R}"));
             output.AppendLine(FormattableString.Invariant($"Ke {emissive[0]:R} {emissive[1]:R} {emissive[2]:R}"));
+            if (emissive.Any(value => value > 64))
+                AddWarning(warnings, $"Material '{name}' emissive strength exceeds the shader generator's supported color range and will be clamped during shader preparation.");
             output.AppendLine(unlit ? "illum 0" : "illum 2");
             if (alphaMode == "MASK")
                 output.AppendLine("ps_alpha_mode mask " + alphaCutoff.ToString("R", CultureInfo.InvariantCulture));
@@ -158,7 +175,7 @@ public sealed class GlbMaterialMtlExporter
                 {
                     if (extension.Value.ValueKind != JsonValueKind.Object)
                         throw new InvalidDataException($"GLB material extension '{extension.Name}' must be an object.");
-                    if (extension.Name != "KHR_materials_unlit")
+                    if (extension.Name is not ("KHR_materials_unlit" or "KHR_materials_emissive_strength"))
                         AddWarning(warnings, $"Material '{name}' uses glTF extension '{extension.Name}'; its data is retained in materials.json but is not translated into the MTL approximation.");
                 }
             }

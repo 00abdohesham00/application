@@ -6475,7 +6475,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     byte[] embeddedPngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
     string materialTextureGlb = Path.Combine(temp, "material-texture.glb");
     File.WriteAllBytes(materialTextureGlb, CreateGlbFixture(
-        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33648}],"textures":[{"source":0,"sampler":0}],"materials":[{"name":"TestPbr","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.6,0.7,1],"metallicFactor":0.25,"roughnessFactor":0.75,"baseColorTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{"offset":[0.25,0.5],"rotation":0.75,"scale":[2,3],"texCoord":2}}}},"alphaMode":"MASK","alphaCutoff":0.4,"doubleSided":true,"extensions":{"KHR_materials_clearcoat":{"clearcoatFactor":0.5},"KHR_materials_unlit":{}}}]}""",
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33648}],"textures":[{"source":0,"sampler":0}],"materials":[{"name":"TestPbr","emissiveFactor":[0.25,0.5,0.75],"pbrMetallicRoughness":{"baseColorFactor":[0.5,0.6,0.7,1],"metallicFactor":0.25,"roughnessFactor":0.75,"baseColorTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{"offset":[0.25,0.5],"rotation":0.75,"scale":[2,3],"texCoord":2}}}},"alphaMode":"MASK","alphaCutoff":0.4,"doubleSided":true,"extensions":{"KHR_materials_clearcoat":{"clearcoatFactor":0.5},"KHR_materials_unlit":{},"KHR_materials_emissive_strength":{"emissiveStrength":2}}}]}""",
         embeddedPngSignature));
     string materialTextureOutput = Path.Combine(temp, "material-texture-output");
     GlbMaterialTextureExtractionResult materialTextureResult =
@@ -6497,6 +6497,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         File.Exists(materialTextureResult.MtlPath) &&
         File.ReadAllText(materialTextureResult.MtlPath).Contains("illum 0", StringComparison.Ordinal) &&
         File.ReadAllText(materialTextureResult.MtlPath).Contains("ps_double_sided on", StringComparison.Ordinal) &&
+        File.ReadAllText(materialTextureResult.MtlPath).Contains("Ke 0.5 1 1.5", StringComparison.Ordinal) &&
         File.ReadAllText(materialTextureResult.MtlPath).Contains("-s 2 3 1 -o 0.25 0.5 0", StringComparison.Ordinal) &&
         !File.ReadAllText(materialTextureResult.MtlPath).Contains("-clamp on", StringComparison.Ordinal) &&
         materialTextureResult.Warnings.Any(warning => warning.Contains("per-axis glTF texture wrapping", StringComparison.Ordinal)) &&
