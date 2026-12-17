@@ -12,7 +12,8 @@ public sealed record GlbMaterialTextureExtractionResult(
     int MaterialsWritten,
     IReadOnlyList<GlbExtractedImage> Images,
     IReadOnlyList<string> Warnings,
-    string ManifestPath);
+    string ManifestPath,
+    string MtlPath);
 
 /// <summary>
 /// Extracts embedded PNG/JPEG image bufferViews and a bounded glTF PBR material
@@ -203,12 +204,17 @@ public sealed class GlbMaterialTextureExtractor
             string manifestPath = Path.Combine(staging, "materials.json");
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
             cancellationToken.ThrowIfCancellationRequested();
+            GlbMaterialMtlExportResult mtlExport = new GlbMaterialMtlExporter().Export(
+                manifestPath, Path.Combine(staging, "materials.mtl"), cancellationToken);
+            warnings.AddRange(mtlExport.Warnings);
+            cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(destination) || File.Exists(destination))
                 throw new IOException("GLB material output directory was created by another process during extraction.");
             Directory.Move(staging, destination);
             string finalManifest = Path.Combine(destination, "materials.json");
             return new GlbMaterialTextureExtractionResult(source, destination, materials.Count,
-                images.AsReadOnly(), warnings.AsReadOnly(), finalManifest);
+                images.AsReadOnly(), warnings.AsReadOnly(), finalManifest,
+                Path.Combine(destination, "materials.mtl"));
         }
         catch
         {

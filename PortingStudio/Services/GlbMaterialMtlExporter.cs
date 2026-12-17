@@ -1,0 +1,246 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record GlbMaterialMtlExportResult(
+    string OutputPath,
+    int MaterialsWritten,
+    int TextureReferencesWritten,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>
+/// Converts the portable material metadata emitted by GlbMaterialTextureExtractor
+/// into a Wavefront MTL approximation so the existing MTL inspection and shader
+/// preparation workflows can consume GLB materials. Original glTF metadata remains
+/// authoritative in materials.json; MTL cannot represent all glTF semantics.
+/// </summary>
+public sealed class GlbMaterialMtlExporter
+{
+    private const long MaximumManifestBytes = 32L * 1024 * 1024;
+    private const int MaximumMaterials = 16_384;
+    private const int MaximumWarnings = 10_000;
+
+    public GlbMaterialMtlExportResult Export(
+        string manifestPath,
+        string? outputPath = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(manifestPath);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string manifest = Path.GetFullPath(manifestPath);
+        FileSystemPathSafety.RejectReparsePoints(manifest, "GLB material manifest");
+        var info = new FileInfo(manifest);
+        if (!info.Exists) throw new FileNotFoundException("GLB material manifest was not found.", manifest);
+        if (info.Length is <= 0 or > MaximumManifestBytes)
+            throw new InvalidDataException("GLB material manifest is empty or exceeds the 32 MiB export limit.");
+
+        string directory = Path.GetDirectoryName(manifest)
+            ?? throw new InvalidDataException("GLB material manifest directory could not be determined.");
+        string destination = Path.GetFullPath(outputPath ?? Path.Combine(directory, "materials.mtl"));
+        if (!string.Equals(Path.GetDirectoryName(destination), directory, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The generated MTL must be stored beside materials.json so extracted texture paths remain relative and valid.");
+        if (File.Exists(destination) || Directory.Exists(destination))
+            throw new IOException("The generated MTL output already exists; choose a fresh extraction folder.");
+
+        FileSystemPathSafety.RejectReparsePoints(destination, "Generated MTL output");
+        using var stream = new FileStream(manifest, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 32 });
+        JsonElement root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("schemaVersion", out JsonElement schema) ||
+            !schema.TryGetInt32(out int schemaVersion) || schemaVersion != 1)
+            throw new InvalidDataException("The input is not a supported Porting Studio GLB material manifest (schema version 1).");
+        if (!root.TryGetProperty("materials", out JsonElement materials) ||
+            materials.ValueKind != JsonValueKind.Array || materials.GetArrayLength() > MaximumMaterials)
+            throw new InvalidDataException("The GLB material manifest has an invalid or oversized materials array.");
+
+        var output = new StringBuilder(Math.Min(4 * 1024 * 1024, Math.Max(1024, checked((int)Math.Min(info.Length, int.MaxValue)))));
+        var warnings = new List<string>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int textureCount = 0;
+
+        for (int i = 0; i < materials.GetArrayLength(); i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            JsonElement material = materials[i];
+            if (material.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"GLB material {i} must be an object.");
+
+            string originalName = ReadString(material, "name", $"glb_material_{i:D4}");
+            string name = MakeUniqueName(originalName, i, names);
+            JsonElement pbr = material.TryGetProperty("pbrMetallicRoughness", out JsonElement pbrElement)
+                ? pbrElement : default;
+            if (pbr.ValueKind is not (JsonValueKind.Object or JsonValueKind.Undefined))
+                throw new InvalidDataException($"GLB material {i} PBR data must be an object.");
+
+            double[] baseColor = ReadNumberArray(pbr, "baseColorFactor", 4, [1, 1, 1, 1]);
+            double[] emissive = ReadNumberArray(material, "emissiveFactor", 3, [0, 0, 0]);
+            double metallic = ReadNumber(pbr, "metallicFactor", 1);
+            double roughness = ReadNumber(pbr, "roughnessFactor", 1);
+            string alphaMode = ReadString(material, "alphaMode", "OPAQUE");
+            if (alphaMode is not ("OPAQUE" or "MASK" or "BLEND"))
+                throw new InvalidDataException($"GLB material {i} has unsupported alphaMode '{alphaMode}'.");
+
+            output.AppendLine($"newmtl {name}");
+            output.AppendLine(FormattableString.Invariant($"Kd {baseColor[0]:R} {baseColor[1]:R} {baseColor[2]:R}"));
+            output.AppendLine(FormattableString.Invariant($"d {baseColor[3]:R}"));
+            output.AppendLine(FormattableString.Invariant($"Pr {roughness:R}"));
+            output.AppendLine(FormattableString.Invariant($"Pm {metallic:R}"));
+            output.AppendLine(FormattableString.Invariant($"Ke {emissive[0]:R} {emissive[1]:R} {emissive[2]:R}"));
+            output.AppendLine("illum 2");
+
+            JsonElement textures = material.TryGetProperty("textures", out JsonElement textureElement)
+                ? textureElement : default;
+            if (textures.ValueKind is JsonValueKind.Object)
+            {
+                textureCount += WriteTexture(textures, "baseColor", "map_Kd", output, directory, i);
+                textureCount += WriteTexture(textures, "normal", "norm", output, directory, i);
+                textureCount += WriteTexture(textures, "emissive", "map_Ke", output, directory, i);
+                textureCount += WriteTexture(textures, "metallicRoughness", "map_ORM", output, directory, i);
+                textureCount += WriteTexture(textures, "occlusion", "map_Ka", output, directory, i);
+                if (alphaMode is "MASK" or "BLEND" &&
+                    TryGetTextureFile(textures, "baseColor", directory, i, out string? alphaTexture))
+                {
+                    output.AppendLine($"map_d -imfchan m {alphaTexture}");
+                    textureCount++;
+                }
+            }
+
+            if (alphaMode == "MASK")
+            {
+                double cutoff = ReadNumber(material, "alphaCutoff", 0.5);
+                AddWarning(warnings, $"Material '{name}' uses glTF MASK alpha with cutoff {cutoff.ToString("R", CultureInfo.InvariantCulture)}; MTL preserves the alpha map but target alpha-test cutoff must be configured separately.");
+            }
+            else if (alphaMode == "BLEND")
+                AddWarning(warnings, $"Material '{name}' uses glTF BLEND alpha; enable the matching blend policy in the target material workflow and verify sorting/depth-write behavior.");
+            if (ReadBoolean(material, "doubleSided", false))
+                AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
+            AddWarning(warnings, $"Material '{name}' retains original sampler and UV-transform metadata only in materials.json; MTL does not preserve those target sampler/UV semantics.");
+            output.AppendLine();
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        string temporary = destination + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(file, new UTF8Encoding(false)))
+            {
+                writer.Write(output.ToString());
+                writer.Flush();
+                file.Flush(true);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (File.Exists(destination) || Directory.Exists(destination))
+                throw new IOException("Generated MTL output appeared during export; refusing to overwrite it.");
+            File.Move(temporary, destination, false);
+        }
+        finally
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+        }
+
+        return new GlbMaterialMtlExportResult(destination, materials.GetArrayLength(), textureCount, warnings.AsReadOnly());
+    }
+
+    private static int WriteTexture(
+        JsonElement textures, string slot, string property, StringBuilder output,
+        string directory, int materialIndex)
+    {
+        if (!TryGetTextureFile(textures, slot, directory, materialIndex, out string? file))
+            return 0;
+        output.AppendLine($"{property} {file}");
+        return 1;
+    }
+
+    private static bool TryGetTextureFile(
+        JsonElement textures, string slot, string directory, int materialIndex, out string? file)
+    {
+        file = null;
+        if (!textures.TryGetProperty(slot, out JsonElement texture))
+            return false;
+        if (texture.ValueKind != JsonValueKind.Object ||
+            !texture.TryGetProperty("file", out JsonElement fileElement) ||
+            fileElement.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException($"GLB material {materialIndex} texture slot '{slot}' has an invalid extracted-image reference.");
+        string value = fileElement.GetString() ?? "";
+        if (string.IsNullOrWhiteSpace(value) || value != Path.GetFileName(value) ||
+            value.IndexOfAny(['/', '\\', ':']) >= 0)
+            throw new InvalidDataException($"GLB material {materialIndex} texture slot '{slot}' contains an unsafe image filename.");
+        string fullPath = Path.Combine(directory, value);
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "Extracted GLB material image");
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException($"GLB material {materialIndex} references an extracted image that is missing.", fullPath);
+        file = value;
+        return true;
+    }
+
+    private static string MakeUniqueName(string value, int index, HashSet<string> names)
+    {
+        var builder = new StringBuilder(Math.Min(value.Length, 80));
+        foreach (char ch in value)
+        {
+            if (builder.Length >= 64) break;
+            builder.Append(char.IsAsciiLetterOrDigit(ch) || ch is '_' or '-' or '.' ? ch : '_');
+        }
+        string stem = builder.ToString().Trim('_', '.', '-');
+        if (stem.Length == 0) stem = $"glb_material_{index:D4}";
+        string candidate = stem;
+        int suffix = 1;
+        while (!names.Add(candidate))
+            candidate = $"{stem}_{suffix++}";
+        return candidate;
+    }
+
+    private static double ReadNumber(JsonElement owner, string property, double fallback)
+    {
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value))
+            return fallback;
+        if (!value.TryGetDouble(out double number) || !double.IsFinite(number))
+            throw new InvalidDataException($"GLB material property '{property}' must be finite numeric data.");
+        return number;
+    }
+
+    private static double[] ReadNumberArray(JsonElement owner, string property, int count, double[] fallback)
+    {
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value))
+            return fallback;
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != count)
+            throw new InvalidDataException($"GLB material property '{property}' must contain exactly {count} numeric values.");
+        var result = new double[count];
+        for (int i = 0; i < count; i++)
+        {
+            if (!value[i].TryGetDouble(out result[i]) || !double.IsFinite(result[i]))
+                throw new InvalidDataException($"GLB material property '{property}' contains a non-finite or non-numeric value.");
+        }
+        return result;
+    }
+
+    private static string ReadString(JsonElement owner, string property, string fallback)
+    {
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value))
+            return fallback;
+        if (value.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException($"GLB material property '{property}' must be a string.");
+        return value.GetString() ?? fallback;
+    }
+
+    private static bool ReadBoolean(JsonElement owner, string property, bool fallback)
+    {
+        if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value))
+            return fallback;
+        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new InvalidDataException($"GLB material property '{property}' must be boolean.");
+        return value.GetBoolean();
+    }
+
+    private static void AddWarning(List<string> warnings, string warning)
+    {
+        if (warnings.Count < MaximumWarnings) warnings.Add(warning);
+        else if (warnings.Count == MaximumWarnings)
+            warnings.Add("Additional GLB-to-MTL translation warnings were omitted after reaching the safety limit.");
+    }
+}

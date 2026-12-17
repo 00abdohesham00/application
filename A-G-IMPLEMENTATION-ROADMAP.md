@@ -38,6 +38,12 @@ This roadmap restores the original eight workstreams (A–H) so development can 
 - G: added regression coverage for mesh vertex/cache metric invariants, aggregate texture savings, and malformed PNG/JPEG headers. The newest CI run is the source of truth for these latest additions.
 - Limitations remain: no native Xenos resource allocation, Xbox 360 shader bytecode, PS4 payload decryption, XEX generation, or playable game runtime is produced by these services.
 
+## GLB material workflow integration — 17 December 2026
+
+- C: GLB material extraction now publishes a companion Wavefront MTL bridge and extracted image set, so the existing MTL parser, material analysis and shader-preparation pipeline can consume base-color, emissive, normal, occlusion, roughness and metallic approximations.
+- Original glTF PBR, sampler, UV-transform and alpha semantics remain in the JSON manifest; the MTL is deliberately lossy and warnings identify the manual target-renderer decisions.
+- Regression tests are deferred to the final validation pass.
+
 ## Cross-cutting filesystem safety increment — 17 December 2026
 
 - Extended reparse-point checks to GLB asset-package staging, OBJ mesh export, prepared-package manifest output, tiled DDS mip-package staging, and compatibility report export.

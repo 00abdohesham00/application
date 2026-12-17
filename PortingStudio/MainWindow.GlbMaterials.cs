@@ -68,14 +68,15 @@ public partial class MainWindow
                 $"Materials: {result.MaterialsWritten:N0}\n" +
                 $"Embedded images: {result.Images.Count:N0}\n" +
                 $"Output: {result.OutputDirectory}\n" +
-                $"Manifest: {result.ManifestPath}\n\n" +
-                "Image payloads are copied byte-for-byte. This does not decode/transcode textures, generate shaders, or create Xbox 360-native resources.";
+                $"Manifest: {result.ManifestPath}\n" +
+                $"MTL bridge: {result.MtlPath}\n\n" +
+                "A Wavefront MTL approximation was generated so extracted GLB materials can enter the existing material inspection and shader-preparation workflow. The original glTF sampler, UV-transform, alpha-mode and PBR semantics remain documented in materials.json and may require manual target-specific work; this does not create compiled Xbox 360 shaders or native GPU resources.";
             if (result.Warnings.Count > 0)
                 summary += "\n\nNOTES:\n" + string.Join("\n", result.Warnings.Take(8));
 
             InspectionText.Text = summary;
             StatusText.Text = "GLB material extraction complete";
-            FooterText.Text = $"Extracted {result.Images.Count:N0} image(s) and {result.MaterialsWritten:N0} material definition(s).";
+            FooterText.Text = $"Extracted {result.Images.Count:N0} image(s), wrote {result.MaterialsWritten:N0} MTL material(s), and created a materials.mtl bridge.";
             MessageBox.Show(this, summary, "GLB material extraction complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)

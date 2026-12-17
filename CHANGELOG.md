@@ -364,3 +364,14 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Regression tests have been deferred as requested; these changes are pending the final test pass.
 
 - Follow-up audit extended the same output-path checks to GLB asset-package staging, OBJ-to-PSMB mesh export, prepared-package manifest creation, and tiled DDS mip-package staging. Compatibility report export now rejects linked output files/ancestors and verifies its output directory before and after creation. Texture conversion already performed equivalent pre- and post-creation checks.
+
+
+## GLB material bridge into the existing MTL workflow — 17 December 2026
+
+- GLB material extraction now also writes a Wavefront `materials.mtl` file beside the original `materials.json` and extracted images.
+- Base-color factors/textures, emissive factors/textures, roughness, metallic values, normal maps, occlusion maps and base-color alpha references are mapped to corresponding MTL properties where an approximation exists.
+- Material names are normalized to safe, unique identifiers; extracted texture references are checked to remain local and present before the MTL is published.
+- The MTL is written atomically inside the same staging folder as the image extraction. A failed MTL conversion prevents partial GLB material output from being published.
+- The desktop extraction summary now provides the MTL path, allowing the result to feed into the existing MTL inspection, shader-feature analysis and material package workflows.
+- Original glTF sampler/UV-transform metadata, alpha mode/cutoff, double-sided state and PBR channel semantics remain in `materials.json`; MTL is explicitly an approximation, not a lossless glTF conversion or compiled Xbox 360 shader.
+- Regression tests have been deferred as requested and this increment is pending the final test pass.
