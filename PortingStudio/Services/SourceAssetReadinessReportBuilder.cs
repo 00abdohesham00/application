@@ -50,12 +50,34 @@ public sealed class SourceAssetReadinessReportBuilder
         ArgumentNullException.ThrowIfNull(duplicateAudit);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (inventory.Files is null || inventory.KindCounts is null || inventory.Warnings is null ||
+            inventory.FilesClassified < 0 || inventory.TotalBytes < 0)
+            throw new InvalidDataException("Source inventory summary contains invalid totals or collections.");
         if (inventory.Files.Count > MaximumInventoryItems)
             throw new InvalidDataException(
                 $"Readiness report exceeds the {MaximumInventoryItems:N0}-item limit.");
         if (inventory.FilesClassified != inventory.Files.Count)
             throw new InvalidDataException(
                 "Inventory summary count does not match its classified file list.");
+
+        long calculatedInventoryBytes = 0;
+        var calculatedKindCounts = new Dictionary<SourceAssetKind, int>();
+        foreach (SourceAssetClassification? file in inventory.Files)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (file is null || string.IsNullOrWhiteSpace(file.FileName) ||
+                string.IsNullOrWhiteSpace(file.FormatId) || string.IsNullOrWhiteSpace(file.Assessment) ||
+                file.SizeBytes < 0 || !Enum.IsDefined(file.Kind) || !Enum.IsDefined(file.Evidence))
+                throw new InvalidDataException("Source inventory contains an invalid classification entry.");
+            calculatedInventoryBytes = checked(calculatedInventoryBytes + file.SizeBytes);
+            calculatedKindCounts[file.Kind] = calculatedKindCounts.GetValueOrDefault(file.Kind) + 1;
+        }
+
+        if (calculatedInventoryBytes != inventory.TotalBytes)
+            throw new InvalidDataException("Inventory byte total does not match the classified file sizes.");
+        if (inventory.KindCounts.Count != calculatedKindCounts.Count ||
+            calculatedKindCounts.Any(pair => !inventory.KindCounts.TryGetValue(pair.Key, out int count) || count != pair.Value))
+            throw new InvalidDataException("Inventory kind counts do not match the classified file list.");
         if (duplicateAudit.FilesHashed < 0 || duplicateAudit.FilesHashed > MaximumInventoryItems ||
             duplicateAudit.BytesHashed < 0 || duplicateAudit.DuplicateGroups is null ||
             duplicateAudit.Warnings is null)
