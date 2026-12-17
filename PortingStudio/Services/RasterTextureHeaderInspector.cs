@@ -104,6 +104,9 @@ public sealed class RasterTextureHeaderInspector
         byte pixelDepth = header[16];
         byte descriptor = header[17];
         int attributeBits = descriptor & 0x0f;
+        long imageIdEnd = checked(18L + idLength);
+        if (imageIdEnd > stream.Length)
+            throw new InvalidDataException("TGA image ID field is truncated.");
 
         bool colorMapped = imageType is 1 or 9;
         bool trueColor = imageType is 2 or 10;
