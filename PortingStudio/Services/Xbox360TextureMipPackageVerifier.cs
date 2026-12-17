@@ -105,8 +105,10 @@ public sealed class Xbox360TextureMipPackageVerifier
                 }
                 if (level.Level != index)
                     errors.Add($"Mip record {index} has a non-sequential level index.");
-                if (level.WidthInBlocks is < 1 or > (is3DConversion ? 2048 : 8192) ||
-                    level.HeightInBlocks is < 1 or > (is3DConversion ? 2048 : 8192) ||
+                if (level.WidthInBlocks < 1 ||
+                    level.WidthInBlocks > (is3DConversion ? 2048 : 8192) ||
+                    level.HeightInBlocks < 1 ||
+                    level.HeightInBlocks > (is3DConversion ? 2048 : 8192) ||
                     level.DepthInBlocks < 1 ||
                     (is2DConversion && level.DepthInBlocks != 1) ||
                     (is3DConversion && level.DepthInBlocks > 1024) ||
