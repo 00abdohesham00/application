@@ -1,3 +1,9 @@
+## 2026-12-17 — TGA workflow integration
+
+- Added `.tga` to source-inventory extension candidates without falsely treating the extension as a verified signature.
+- Integrated TGA decoding into main-window texture previews, material texture previews, selected-texture inspection and the batch conversion picker.
+- Expanded regression coverage for true-color, grayscale, palette-indexed raw/RLE packets, bottom-origin orientation, malformed indices and truncated data. Windows build/regression verification remains pending.
+
 ## 2026-12-17 — TGA decoding and conversion
 
 - Added a bounded TGA decoder for raw/RLE true-color, grayscale and indexed images, including palette expansion, alpha handling, image-origin normalization, and malformed/truncated input rejection.
