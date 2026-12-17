@@ -493,3 +493,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Corrected estimated shader sampler/stage counts so lighting-only maps are excluded for unlit materials, while active packed-PBR, ambient-occlusion, emissive and opacity maps are represented for lit materials. Added regression fixtures for both paths.
 
 - Tightened the sampler estimate to count only actual supported texture bindings (a constant base color is not a texture sampler); the stage estimate remains a separate shader-work estimate. Updated expected counts accordingly.
+
+- Fixed whitespace-only alpha-mode metadata handling so it is treated as absent consistently and does not suppress the required manual-review warning for an opacity map. Added a regression case.

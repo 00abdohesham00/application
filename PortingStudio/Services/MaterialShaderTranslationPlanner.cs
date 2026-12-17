@@ -158,7 +158,7 @@ public sealed class MaterialShaderTranslationPlanner
             };
             if (explicitAlphaMode is not (null or "" or "mask" or "blend"))
                 review.Add("The Porting Studio alpha-mode metadata is invalid and needs correction.");
-            else if (material.PortingStudioAlphaMode is null && hasAlphaMap)
+            else if (string.IsNullOrEmpty(explicitAlphaMode) && hasAlphaMap)
                 review.Add("map_d does not establish whether the target should use alpha test or blending; inspect source alpha and sorting.");
             if (explicitAlphaMode == "mask" && material.PortingStudioAlphaCutoff is null)
                 review.Add("The source MASK mode has no preserved cutoff; use the glTF default of 0.5 only if the source manifest confirms it.");

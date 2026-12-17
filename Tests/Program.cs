@@ -4883,6 +4883,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 4 &&
         litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureStages == 5);
 
+    var whitespaceAlphaMapFixture = maskedFactorOnlyFixture with
+    {
+        Name = "WhitespaceAlphaMap",
+        PortingStudioAlphaMode = "   ",
+        Textures = [new MaterialTextureReference("map_d", "alpha.png", true, "alpha.png")]
+    };
+    MaterialShaderTranslationPlanResult whitespaceAlphaMapPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { whitespaceAlphaMapFixture }, Path.Combine(temp, "whitespace-alpha-map-plan.json"));
+    Check("Material translation planner treats whitespace alpha metadata as absent and flags unresolved map_d policy",
+        whitespaceAlphaMapPlan.Plan.Materials.Single().AlphaMode == "Alpha-test/blend requires manual selection" &&
+        whitespaceAlphaMapPlan.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("map_d does not establish", StringComparison.OrdinalIgnoreCase)));
+
     bool invalidPlannerCutoffRejected = false;
     try
     {
