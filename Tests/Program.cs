@@ -2310,6 +2310,53 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TGA decoder rejects truncated indexed pixel data",
         truncatedTgaPixelsRejected);
 
+    byte[] trueColorTga = new byte[21];
+    trueColorTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(trueColorTga.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(trueColorTga.AsSpan(14, 2), 1);
+    trueColorTga[16] = 24;
+    trueColorTga[17] = 0x20;
+    trueColorTga[18] = 10; trueColorTga[19] = 20; trueColorTga[20] = 30;
+    string trueColorTgaPath = Path.Combine(temp, "true-color.tga");
+    File.WriteAllBytes(trueColorTgaPath, trueColorTga);
+    TgaDecodedTexture trueColorTgaDecoded = new TgaTextureDecoder().Decode(trueColorTgaPath);
+    Check("TGA decoder converts raw 24-bit BGR pixels to opaque BGRA",
+        trueColorTgaDecoded.BgraPixels.SequenceEqual(new byte[] { 10, 20, 30, 255 }));
+
+    byte[] grayscaleTga = new byte[19];
+    grayscaleTga[2] = 3;
+    BinaryPrimitives.WriteUInt16LittleEndian(grayscaleTga.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(grayscaleTga.AsSpan(14, 2), 1);
+    grayscaleTga[16] = 8;
+    grayscaleTga[17] = 0x20;
+    grayscaleTga[18] = 77;
+    string grayscaleTgaPath = Path.Combine(temp, "grayscale.tga");
+    File.WriteAllBytes(grayscaleTgaPath, grayscaleTga);
+    TgaDecodedTexture grayscaleTgaDecoded = new TgaTextureDecoder().Decode(grayscaleTgaPath);
+    Check("TGA decoder expands raw 8-bit grayscale to opaque BGRA",
+        grayscaleTgaDecoded.BgraPixels.SequenceEqual(new byte[] { 77, 77, 77, 255 }));
+
+    byte[] bottomOriginTga = new byte[30];
+    bottomOriginTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(bottomOriginTga.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(bottomOriginTga.AsSpan(14, 2), 2);
+    bottomOriginTga[16] = 24;
+    byte[] bottomOriginPixels =
+    [
+        0, 0, 255, 0, 255, 0,
+        255, 0, 0, 255, 255, 255
+    ];
+    bottomOriginPixels.CopyTo(bottomOriginTga, 18);
+    string bottomOriginTgaPath = Path.Combine(temp, "bottom-origin.tga");
+    File.WriteAllBytes(bottomOriginTgaPath, bottomOriginTga);
+    TgaDecodedTexture bottomOriginDecoded = new TgaTextureDecoder().Decode(bottomOriginTgaPath);
+    Check("TGA decoder normalizes bottom-origin image rows to top-left output",
+        bottomOriginDecoded.BgraPixels.SequenceEqual(new byte[]
+        {
+            255, 0, 0, 255, 255, 255, 255, 255,
+            0, 0, 255, 255, 0, 255, 0, 255
+        }));
+
     string jpegHeaderPath = Path.Combine(temp, "header-only.jpg");
     File.WriteAllBytes(jpegHeaderPath, jpegHeader);
     RasterTextureHeader jpegHeaderResult = rasterHeaderInspector.Inspect(jpegHeaderPath);
