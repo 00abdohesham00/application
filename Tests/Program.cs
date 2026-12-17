@@ -3385,7 +3385,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string alphaMetadataMtl = Path.Combine(project, "Models", "material-alpha-metadata.mtl");
     File.WriteAllText(alphaMetadataMtl,
         "newmtl MaskedFactor\nps_alpha_mode mask 0.42\n" +
-        "newmtl BlendedFactor\nps_alpha_mode blend\n");
+        "newmtl BlendedFactor\nps_alpha_mode blend\n" +
+        "newmtl DoubleSidedFactor\nps_double_sided on\n");
     MaterialConversionResult alphaMetadataConversion =
         new MtlMaterialConversionService().Inspect(alphaMetadataMtl, project);
     Check("MTL conversion reads Porting Studio alpha mode and cutoff for factor-only materials",
@@ -3393,7 +3394,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         alphaMetadataConversion.MaterialDescriptions[0].PortingStudioAlphaMode == "mask" &&
         alphaMetadataConversion.MaterialDescriptions[0].PortingStudioAlphaCutoff == 0.42 &&
         alphaMetadataConversion.MaterialDescriptions[1].PortingStudioAlphaMode == "blend" &&
-        alphaMetadataConversion.MaterialDescriptions[1].PortingStudioAlphaCutoff is null);
+        alphaMetadataConversion.MaterialDescriptions[1].PortingStudioAlphaCutoff is null &&
+        alphaMetadataConversion.MaterialDescriptions[2].DoubleSided);
 
     string malformedQuotedMaterialMtl = Path.Combine(project, "Models", "malformed-quoted-material.mtl");
     File.WriteAllText(malformedQuotedMaterialMtl,
@@ -4844,6 +4846,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         factorOnlyAlphaReport.Features.Any(feature =>
             feature.Feature == "Transparency/alpha test" &&
             feature.SourceEvidence.Contains("ps_alpha_mode", StringComparison.Ordinal)));
+    var doubleSidedFixture = maskedFactorOnlyFixture with
+    {
+        Name = "DoubleSidedMaterial",
+        PortingStudioAlphaMode = null,
+        PortingStudioAlphaCutoff = null,
+        DoubleSided = true
+    };
+    Xbox360MaterialBinding doubleSidedBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { doubleSidedFixture }).Materials[0];
+    MaterialShaderAnalysisReport doubleSidedAnalysis =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { doubleSidedFixture });
+    Check("Xbox 360 material binding carries double-sided renderer policy and analysis warning",
+        doubleSidedBinding.DoubleSided &&
+        doubleSidedBinding.ReviewItems.Any(item => item.Contains("disable face culling", StringComparison.OrdinalIgnoreCase)) &&
+        doubleSidedAnalysis.Features.Any(feature => feature.Feature == "Double-sided rendering"));
+
     var blendedFactorOnlyFixture = maskedFactorOnlyFixture with
     {
         Name = "BlendedFactorOnly",

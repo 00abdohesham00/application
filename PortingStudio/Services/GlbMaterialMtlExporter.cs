@@ -105,6 +105,8 @@ public sealed class GlbMaterialMtlExporter
                 output.AppendLine("ps_alpha_mode mask " + alphaCutoff.ToString("R", CultureInfo.InvariantCulture));
             else if (alphaMode == "BLEND")
                 output.AppendLine("ps_alpha_mode blend");
+            if (ReadBoolean(material, "doubleSided", false))
+                output.AppendLine("ps_double_sided on");
 
             JsonElement textures = material.TryGetProperty("textures", out JsonElement textureElement)
                 ? textureElement : default;

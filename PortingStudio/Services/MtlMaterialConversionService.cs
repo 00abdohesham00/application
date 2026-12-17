@@ -11,7 +11,7 @@ public sealed record MaterialTextureReference(
     bool Exists,
     string? ResolvedPath,
     IReadOnlyDictionary<string, string>? MapOptions = null);
-public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, double? Roughness, double? Metallic, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? HaloDissolveFactor = null, string? PortingStudioAlphaMode = null, double? PortingStudioAlphaCutoff = null);
+public sealed record ConvertedMaterialDescription(string Name, double[]? Ambient, double[]? Diffuse, double[]? Specular, double[]? Emissive, double Opacity, double Shininess, double OpticalDensity, double[]? TransmissionFilter, double Sharpness, double? Roughness, double? Metallic, int? IlluminationModel, IReadOnlyList<MaterialTextureReference> Textures, IReadOnlyList<string> UnsupportedProperties, double? HaloDissolveFactor = null, string? PortingStudioAlphaMode = null, double? PortingStudioAlphaCutoff = null, bool DoubleSided = false);
 public sealed record MaterialConversionResult(string SourcePath, string OutputPath, int Materials, int TextureReferences, int UnsupportedProperties, IReadOnlyList<string> Warnings, IReadOnlyList<ConvertedMaterialDescription>? MaterialDescriptions = null);
 
 /// <summary>Converts Wavefront MTL into a documented, engine-neutral JSON material manifest. It is not an Xbox 360 shader/material binary.</summary>
@@ -24,7 +24,7 @@ public sealed class MtlMaterialConversionService
     private const int MaxWarnings = 10_000;
 
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
-    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "Tf", "sharpness", "Pr", "Pm", "d", "Tr", "illum", "ps_alpha_mode", "map_Ka", "map_Kd", "map_Ks", "map_Ns", "map_Ke", "map_d", "map_Pr", "map_Pm", "map_ORM", "map_RMA", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
+    { "newmtl", "Ka", "Kd", "Ks", "Ke", "Ns", "Ni", "Tf", "sharpness", "Pr", "Pm", "d", "Tr", "illum", "ps_alpha_mode", "ps_double_sided", "map_Ka", "map_Kd", "map_Ks", "map_Ns", "map_Ke", "map_d", "map_Pr", "map_Pm", "map_ORM", "map_RMA", "bump", "map_Bump", "norm", "disp", "decal", "refl" };
 
     /// <param name="allowedRootDirectory">
     /// Root within which referenced textures may resolve. When omitted, the MTL directory is the allowed root.
@@ -214,6 +214,17 @@ public sealed class MtlMaterialConversionService
                     else
                         current.Unsupported.Add("illum (invalid value)");
                     break;
+                case "ps_double_sided":
+                    if (parts.Length == 2 && parts[1].Equals("on", StringComparison.OrdinalIgnoreCase))
+                        current.DoubleSided = true;
+                    else if (parts.Length == 2 && parts[1].Equals("off", StringComparison.OrdinalIgnoreCase))
+                        current.DoubleSided = false;
+                    else
+                    {
+                        current.Unsupported.Add("ps_double_sided (invalid value)");
+                        AddWarning(warnings, $"Line {lineNumber}: material '{current.Name}' has an invalid Porting Studio double-sided declaration.");
+                    }
+                    break;
                 case "ps_alpha_mode":
                     if (parts.Length == 2 && parts[1].Equals("blend", StringComparison.OrdinalIgnoreCase))
                     {
@@ -273,7 +284,7 @@ public sealed class MtlMaterialConversionService
             m.Name, m.Ambient, m.Diffuse, m.Specular, m.Emissive, m.Opacity,
             m.Shininess, m.OpticalDensity, m.TransmissionFilter, m.Sharpness,
             m.Roughness, m.Metallic, m.Illumination, m.Textures, m.Unsupported, m.HaloDissolveFactor,
-            m.PortingStudioAlphaMode, m.PortingStudioAlphaCutoff)).ToList();
+            m.PortingStudioAlphaMode, m.PortingStudioAlphaCutoff, m.DoubleSided)).ToList();
 
         if (output.Length > 0)
         {
@@ -517,6 +528,7 @@ public sealed class MtlMaterialConversionService
         public double Opacity = 1, Shininess, OpticalDensity = 1, Sharpness;
         public double? Roughness, Metallic, HaloDissolveFactor, PortingStudioAlphaCutoff;
         public string? PortingStudioAlphaMode;
+        public bool DoubleSided;
         public double[]? TransmissionFilter;
         public int? Illumination;
         public List<MaterialTextureReference> Textures = new();

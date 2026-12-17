@@ -31,7 +31,8 @@ public sealed record Xbox360MaterialBinding(
     Xbox360AlphaMode AlphaMode, bool DepthWrite, bool RequiresTangents,
     IReadOnlyList<Xbox360SamplerBinding> Samplers,
     IReadOnlyList<Xbox360ShaderConstant> PixelConstants,
-    IReadOnlyList<string> ReviewItems);
+    IReadOnlyList<string> ReviewItems,
+    bool DoubleSided = false);
 
 public sealed record Xbox360ShaderPackage(
     IReadOnlyDictionary<string, string> Shaders,
@@ -183,6 +184,8 @@ public sealed class Xbox360MaterialShaderGenerator
             "blend" => Xbox360AlphaMode.AlphaBlend,
             _ => throw new InvalidDataException("Material has an invalid Porting Studio alpha mode.")
         };
+        if (material.DoubleSided)
+            review.Add("Source material is double-sided: the renderer must disable face culling and flip the geometric/shading normal on back faces; the generated HLSL does not perform that renderer-stage policy itself.");
         if (material.PortingStudioAlphaCutoff.HasValue)
         {
             double parsedCutoff = Finite(material.PortingStudioAlphaCutoff.Value, "PortingStudioAlphaCutoff");
@@ -322,7 +325,8 @@ public sealed class Xbox360MaterialShaderGenerator
         if (!shaders.ContainsKey(vertexName)) shaders[vertexName] = BuildVertexShader(tangents);
 
         return new(index, material.Name, pixelName, vertexName, alpha, alpha != Xbox360AlphaMode.AlphaBlend,
-            tangents, samplers, constants.OrderBy(c => c.Register).ToArray(), review.Distinct().ToArray());
+            tangents, samplers, constants.OrderBy(c => c.Register).ToArray(), review.Distinct().ToArray(),
+            material.DoubleSided);
     }
 
     private static (float[] Transform, bool Clamp) ReadOptions(MaterialTextureReference texture, bool vFlipped, List<string> review)

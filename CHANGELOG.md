@@ -445,3 +445,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Material shader feature analysis now counts the Porting Studio material-level alpha declaration as transparency evidence, including factor-only GLB MASK/BLEND materials without `map_d`.
 
 - Added an MTL parser round-trip regression fixture for material-level Porting Studio MASK/BLEND declarations, including a factor-only alpha cutoff.
+
+
+## GLB double-sided material metadata — 17 December 2026
+
+- GLB `doubleSided` is now retained in the generated MTL through the Porting Studio-specific `ps_double_sided on` declaration, parsed into the engine-neutral material model, and carried into each generated Xbox 360 material binding.
+- Material analysis now reports the renderer requirement. The binding flag tells a downstream renderer to disable face culling; review text explicitly notes that back-face normal handling is still renderer-side and is not implemented by the generated HLSL itself.
+- Added regression coverage for MTL parsing, shader-package binding metadata, and feature analysis. Full build and regression execution remain deferred.

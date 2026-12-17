@@ -94,6 +94,9 @@ public sealed class MaterialShaderFeatureAnalyzer
                   material.Textures.Any(t => IsTextureProperty(t.Property, "map_d")),
                 "Transparency/alpha test", "d, Tr, map_d or Porting Studio ps_alpha_mode",
                 "Requires an explicit blend/alpha-test policy and sorting review.", "Prefer alpha test for cutouts; use blending only where needed.");
+            AddIf(material.DoubleSided, "Double-sided rendering", "Porting Studio ps_double_sided",
+                "Requires renderer-side face-culling disablement and back-face normal handling.",
+                "Disable culling for this material and validate back-face lighting.");
             AddIf(material.HaloDissolveFactor.HasValue,
                 "View-dependent halo dissolve", "d -halo factor",
                 "Requires a view-angle-dependent transparency term; a constant opacity stage is not equivalent.",
