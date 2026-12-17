@@ -3081,11 +3081,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 material package verifier rejects unsupported integrity algorithm declarations",
         unsupportedMaterialIntegrityAlgorithmRejected);
     File.WriteAllText(xboxMaterialManifestPath, originalXboxMaterialManifest);
-    string duplicateMaterialManifest = originalXboxMaterialManifest.Replace(
+    string duplicateMaterialPackageManifestText = originalXboxMaterialManifest.Replace(
         "\"Schema\": \"PortingStudio.Xbox360MaterialAssetPipeline.v1\"",
         "\"Schema\": \"PortingStudio.Xbox360MaterialAssetPipeline.v1\", \"Schema\": \"PortingStudio.Xbox360MaterialAssetPipeline.v1\"",
         StringComparison.Ordinal);
-    File.WriteAllText(xboxMaterialManifestPath, duplicateMaterialManifest);
+    File.WriteAllText(xboxMaterialManifestPath, duplicateMaterialPackageManifestText);
     bool duplicateMaterialManifestPropertyRejected = false;
     try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
     catch (InvalidDataException) { duplicateMaterialManifestPropertyRejected = true; }
