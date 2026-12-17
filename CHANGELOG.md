@@ -401,3 +401,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - GLB-to-MTL validation now enforces glTF material-factor ranges before generating output: base/emissive color channels, metallic, roughness, alpha cutoff and occlusion strength must be in [0,1], while normal scale must be non-negative. Texture-coordinate set indices are also rejected when negative instead of being treated as a warning-only remap.
 
 - The Xbox 360 Shader Model 3.0 generator now recognizes the GLB bridge's `map_ORM` reference as a packed metallic/roughness data texture. It binds a dedicated sampler and reads glTF roughness from green and metallic from blue, applying per-pixel Blinn-Phong approximations; the map remains explicitly non-PBR and does not implement occlusion from its red channel.
+
+- Raised the shader-package permutation ceiling from 256 to 512 to account for the additional packed metallic/roughness shader feature bit. GLB material extraction now checks its output parent before creating directories and rechecks afterward, matching the other hardened package writers.

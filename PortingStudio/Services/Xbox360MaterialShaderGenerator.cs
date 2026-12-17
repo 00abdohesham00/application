@@ -423,7 +423,7 @@ public sealed class Xbox360MaterialShaderGenerator
         cancellationToken.ThrowIfCancellationRequested();
         if (package.Shaders is null || package.Materials is null || package.Limitations is null)
             throw new InvalidDataException("Shader package collections cannot be null.");
-        if (package.Shaders.Count is < 1 or > 256 ||
+        if (package.Shaders.Count is < 1 or > 512 ||
             package.Materials.Count > MaximumMaterials ||
             package.Limitations.Count > 128)
             throw new InvalidDataException("Shader package collection counts exceed the supported limits.");

@@ -677,3 +677,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - F: added packed glTF metallic/roughness texture support to the generated Shader Model 3.0 approximation. `map_ORM` binds sampler 5, samples green roughness and blue metallic, and updates diffuse/specular response per pixel. Red-channel occlusion and physically based BRDF evaluation remain unsupported.
+
+
+- F/C: increased the generated shader permutation cap to 512 to accommodate the new PBR-map feature combinations. GLB material extraction output-parent safety is now checked both before and after directory creation.

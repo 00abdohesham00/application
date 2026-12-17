@@ -84,6 +84,7 @@ public sealed class GlbMaterialTextureExtractor
         long totalImageBytes = 0;
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent)) throw new InvalidOperationException("Output parent directory could not be determined.");
+        FileSystemPathSafety.RejectReparsePoints(parent, "GLB material output directory");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "GLB material output directory");
         string staging = Path.Combine(parent, ".glb-materials-" + Guid.NewGuid().ToString("N"));
