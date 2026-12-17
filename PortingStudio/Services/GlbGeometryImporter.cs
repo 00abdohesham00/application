@@ -93,6 +93,8 @@ public sealed class GlbGeometryImporter
         int trianglesWritten = 0;
         int primitivesWritten = 0;
         int primitivesWithoutMaterial = 0;
+        int triangleStripsConverted = 0;
+        int triangleFansConverted = 0;
 
         try
         {
@@ -118,8 +120,8 @@ public sealed class GlbGeometryImporter
                         if (primitive.TryGetProperty("mode", out JsonElement modeElement) &&
                             !modeElement.TryGetInt32(out mode))
                             throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid mode.");
-                        if (mode != 4)
-                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} is not a triangle list (mode 4).");
+                        if (mode is not (4 or 5 or 6))
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} uses unsupported topology mode {mode}; triangle lists (4), strips (5) and fans (6) are supported.");
                         int? materialIndex = null;
                         if (primitive.TryGetProperty("material", out JsonElement materialElement))
                         {
@@ -175,8 +177,22 @@ public sealed class GlbGeometryImporter
                             indices = Enumerable.Range(0, vertexCount).ToArray();
                         }
 
+                        if (indices.Length < 3)
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has fewer than three indices.");
+                        if (mode == 4 && indices.Length % 3 != 0)
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid triangle-list index count.");
+                        if (mode is 5 or 6)
+                        {
+                            long generatedTriangles = (long)indices.Length - 2;
+                            if (generatedTriangles <= 0 || generatedTriangles > MaximumTriangles ||
+                                trianglesWritten > MaximumTriangles - generatedTriangles)
+                                throw new InvalidDataException("GLB geometry exceeds the 10-million-triangle import limit.");
+                            indices = TriangulateStripOrFan(indices, mode, cancellationToken);
+                            if (mode == 5) triangleStripsConverted++;
+                            else triangleFansConverted++;
+                        }
                         if (indices.Length == 0 || indices.Length % 3 != 0)
-                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid triangle index count.");
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} could not be converted into a valid triangle list.");
                         if (trianglesWritten > MaximumTriangles - indices.Length / 3)
                             throw new InvalidDataException("GLB geometry exceeds the 10-million-triangle import limit.");
                         for (int i = 0; i < indices.Length; i++)
@@ -253,6 +269,10 @@ public sealed class GlbGeometryImporter
                 }
                 if (primitivesWithoutMaterial > 0)
                     warnings.Add($"{primitivesWithoutMaterial:N0} GLB primitive(s) have no explicit material and will use the downstream default material.");
+                if (triangleStripsConverted > 0)
+                    warnings.Add($"{triangleStripsConverted:N0} triangle-strip primitive(s) were expanded into triangle-list faces for the OBJ intermediate.");
+                if (triangleFansConverted > 0)
+                    warnings.Add($"{triangleFansConverted:N0} triangle-fan primitive(s) were expanded into triangle-list faces for the OBJ intermediate.");
                 writer.Flush();
             }
 
@@ -271,6 +291,48 @@ public sealed class GlbGeometryImporter
             verticesWritten, trianglesWritten, warnings.AsReadOnly());
     }
 
+
+    private static int[] TriangulateStripOrFan(
+        int[] sourceIndices, int mode, CancellationToken cancellationToken)
+    {
+        if (mode is not (5 or 6))
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        if (sourceIndices.Length < 3)
+            throw new InvalidDataException("A GLB triangle strip or fan requires at least three indices.");
+
+        int triangleCount = checked(sourceIndices.Length - 2);
+        var result = new int[checked(triangleCount * 3)];
+        int destination = 0;
+        for (int i = 2; i < sourceIndices.Length; i++)
+        {
+            if ((i & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
+            if (mode == 5)
+            {
+                // Triangle-strip winding alternates for each successive face.
+                if ((i & 1) == 0)
+                {
+                    result[destination++] = sourceIndices[i - 2];
+                    result[destination++] = sourceIndices[i - 1];
+                }
+                else
+                {
+                    result[destination++] = sourceIndices[i - 1];
+                    result[destination++] = sourceIndices[i - 2];
+                }
+                result[destination++] = sourceIndices[i];
+            }
+            else
+            {
+                // A triangle fan keeps the first index as its shared center.
+                result[destination++] = sourceIndices[0];
+                result[destination++] = sourceIndices[i - 1];
+                result[destination++] = sourceIndices[i];
+            }
+        }
+        return result;
+    }
 
     private sealed record MeshInstance(int NodeIndex, int MeshIndex, Matrix4x4 WorldTransform);
 

@@ -379,3 +379,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - GLB-to-MTL export now carries representable KHR_texture_transform scale/offset values into MTL map options, retains the complete transform in the JSON manifest, and warns when rotation or a non-zero UV set cannot be represented by the MTL bridge. Non-default glTF normal scale and occlusion strength are also called out for manual material tuning.
 
 - GLB geometry import now preserves each primitive's material index as a stable `usemtl glb_material_####` label in the OBJ intermediate. The GLB material-to-MTL bridge emits the same index-based `newmtl` names, allowing generated PSMB submesh material labels to match the extracted MTL library for the existing material/shader package workflow. Primitives without an explicit material are counted and reported; out-of-range material indices are rejected.
+
+## GLB triangle topology coverage — 17 December 2026
+
+- **A:** GLB geometry import now accepts glTF triangle lists (mode 4), triangle strips (mode 5) and triangle fans (mode 6). Strips use alternating winding; fans retain the first index as their shared center. Both are normalized into triangle-list faces before OBJ/PSMB export.
+- Unsupported point/line topologies remain explicitly rejected. Generated triangle counts are checked against the existing 10-million-triangle ceiling before allocating the normalized index array, and cancellation is checked during expansion.
+- The conversion summary reports how many strip and fan primitives were normalized. Regression tests are deferred to the final validation pass.

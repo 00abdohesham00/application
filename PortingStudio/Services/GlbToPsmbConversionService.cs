@@ -97,7 +97,7 @@ public sealed class GlbToPsmbConversionService
             [
                 "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
                 "GLB material properties, skins, morph targets and animations are not embedded in the PSMB mesh payload. Primitive material indices are retained as stable submesh labels; use the GLB material extraction workflow to generate the matching MTL and embedded images.",
-                "Only embedded FLOAT POSITION, supported FLOAT/normalized-integer NORMAL and TEXCOORD_0 attributes, and supported triangle indices are decoded; sparse attribute overrides are supported.",
+                "Only embedded FLOAT POSITION, supported FLOAT/normalized-integer NORMAL and TEXCOORD_0 attributes, and unsigned-byte/short/int indices are decoded; triangle lists, strips and fans are normalized to triangle lists. Sparse accessor overrides are supported.",
                 "COLOR_0 vertex colors, TANGENT frames, TEXCOORD_1 and higher UV sets, and custom vertex attributes are omitted from the OBJ/PSMB geometry payload."
             ];
             var audit = new GlbToPsmbAuditManifest(

@@ -647,3 +647,9 @@ These are implementation estimates, not measured percentages of a playable port.
 - **A:** added neutral skeletal mesh and animation data contracts with bounded validators. Skeletal mesh validation covers finite positions and inverse bind matrices, unique acyclic single-root joint hierarchies, normalized per-vertex influences and triangle index bounds. Animation validation covers clip duration, joint-track references, keyframe ordering, finite transforms, normalized quaternions and nonzero scale.
 - Added regression coverage for valid and invalid skeleton, skin-weight and animation inputs. CI: Windows .NET 10 WPF Release build passed with 0 warnings/errors; **543 regression checks passed, 0 failed** (run 49163582406).
 - Remaining work includes proprietary source decoding, rig convention conversion, animation interpolation/compression/retargeting and native Xbox 360 skinning/animation packing.
+
+
+## GLB primitive topology increment — 17 December 2026
+
+- Part A now accepts glTF triangle-list, triangle-strip and triangle-fan primitives and normalizes all supported topology to triangle lists before the OBJ/PSMB path. Unsupported point/line modes remain rejected; winding and triangle-count bounds are handled explicitly.
+- Regression coverage for strip/fan winding, minimum index counts and cancellation remains part of the deferred final validation pass.
