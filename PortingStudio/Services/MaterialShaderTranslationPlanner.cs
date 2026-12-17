@@ -322,10 +322,13 @@ public sealed class MaterialShaderTranslationPlanner
     {
         if (texture.Exists)
         {
-            if (string.IsNullOrWhiteSpace(texture.ResolvedPath))
-                throw new InvalidDataException($"Material '{materialName}' marks texture '{texture.RelativePath}' as resolved without a resolved path.");
+            if (string.IsNullOrWhiteSpace(texture.ResolvedPath) || !Path.IsPathRooted(texture.ResolvedPath))
+                throw new InvalidDataException($"Material '{materialName}' marks texture '{texture.RelativePath}' as resolved without an absolute resolved path.");
 
             string fullPath = Path.GetFullPath(texture.ResolvedPath);
+            if (!File.Exists(fullPath))
+                throw new InvalidDataException($"Material '{materialName}' texture '{texture.RelativePath}' no longer exists at its resolved path.");
+            FileSystemPathSafety.RejectReparsePoints(fullPath, "Material shader-plan texture");
             string relativePath = Path.GetRelativePath(allowedRoot, fullPath);
             if (Path.IsPathRooted(relativePath) || relativePath == ".." ||
                 relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
