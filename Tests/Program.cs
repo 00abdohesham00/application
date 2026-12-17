@@ -3113,6 +3113,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { duplicateBindingsPropertyRejected = true; }
     Check("Xbox 360 material package verifier rejects duplicate shader-binding JSON properties",
         duplicateBindingsPropertyRejected);
+    using (var cancelledMaterialVerification = new CancellationTokenSource())
+    {
+        cancelledMaterialVerification.Cancel();
+        bool materialVerificationCancellationObserved = false;
+        try
+        {
+            Xbox360MaterialAssetPackageVerifier.Verify(
+                xboxMaterialPackagePath, cancelledMaterialVerification.Token);
+        }
+        catch (OperationCanceledException) { materialVerificationCancellationObserved = true; }
+        Check("Xbox 360 material package verification honors cancellation before manifest parsing",
+            materialVerificationCancellationObserved);
+    }
     File.WriteAllText(bindingsManifestPath, originalBindingsManifest);
     File.WriteAllText(bindingsManifestPath,
         originalBindingsManifest.Replace(

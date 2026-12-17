@@ -37,7 +37,7 @@ public static class Xbox360MaterialAssetPackageVerifier
         FileSystemPathSafety.RejectReparsePoints(root, "Xbox 360 material package root");
 
         string manifestPath = ResolvePackageFile(root, "asset-pipeline-manifest.json", "package manifest");
-        using JsonDocument manifestDocument = ParseJson(manifestPath, "Material package manifest");
+        using JsonDocument manifestDocument = ParseJson(manifestPath, "Material package manifest", cancellationToken);
         JsonElement manifest = manifestDocument.RootElement;
         if (manifest.ValueKind != JsonValueKind.Object ||
             ReadString(manifest, "Schema") != "PortingStudio.Xbox360MaterialAssetPipeline.v1")
@@ -93,7 +93,7 @@ public static class Xbox360MaterialAssetPackageVerifier
             throw new InvalidDataException("Material package material bindings are missing or oversized.");
 
         string bindingsPath = ResolvePackageFile(root, "material-bindings.json", "shader bindings manifest");
-        using JsonDocument bindingsDocument = ParseJson(bindingsPath, "Shader bindings manifest");
+        using JsonDocument bindingsDocument = ParseJson(bindingsPath, "Shader bindings manifest", cancellationToken);
         JsonElement bindingsRoot = bindingsDocument.RootElement;
         if (ReadString(bindingsRoot, "Schema") != "PortingStudio.Xbox360MaterialBindings.v1")
             throw new InvalidDataException("Shader bindings manifest schema is unsupported.");
@@ -183,8 +183,9 @@ public static class Xbox360MaterialAssetPackageVerifier
             textureBytes, submeshes.GetArrayLength());
     }
 
-    private static JsonDocument ParseJson(string path, string label)
+    private static JsonDocument ParseJson(string path, string label, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -193,7 +194,7 @@ public static class Xbox360MaterialAssetPackageVerifier
             JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 32 });
             try
             {
-                RejectDuplicateProperties(document.RootElement, "$");
+                RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
                 return document;
             }
             catch
@@ -208,24 +209,30 @@ public static class Xbox360MaterialAssetPackageVerifier
         }
     }
 
-    private static void RejectDuplicateProperties(JsonElement element, string path)
+    private static void RejectDuplicateProperties(
+        JsonElement element, string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (element.ValueKind == JsonValueKind.Object)
         {
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (JsonProperty property in element.EnumerateObject())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!names.Add(property.Name))
                     throw new InvalidDataException(
                         $"Material package JSON contains duplicate property '{property.Name}' at {path}.");
-                RejectDuplicateProperties(property.Value, path + "." + property.Name);
+                RejectDuplicateProperties(property.Value, path + "." + property.Name, cancellationToken);
             }
         }
         else if (element.ValueKind == JsonValueKind.Array)
         {
             int index = 0;
             foreach (JsonElement item in element.EnumerateArray())
-                RejectDuplicateProperties(item, $"{path}[{index++}]");
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                RejectDuplicateProperties(item, $"{path}[{index++}]", cancellationToken);
+            }
         }
     }
 
