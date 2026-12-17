@@ -2280,6 +2280,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector rejects reserved TGA descriptor bits",
         reservedTgaDescriptorRejected);
 
+    tgaHeader[17] = 1;
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    bool unsupportedTrueColorAttributesRejected = false;
+    try { rasterHeaderInspector.Inspect(tgaHeaderPath); }
+    catch (InvalidDataException) { unsupportedTrueColorAttributesRejected = true; }
+    Check("Raster header inspector classifies unsupported true-color attribute bits as malformed data",
+        unsupportedTrueColorAttributesRejected);
+
     tgaHeader[17] = 0;
     BinaryPrimitives.WriteUInt16LittleEndian(tgaHeader.AsSpan(12, 2), 0);
     File.WriteAllBytes(tgaHeaderPath, tgaHeader);
