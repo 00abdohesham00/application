@@ -29,6 +29,24 @@ try
         new SourceAssetClassifier().ClassifyFiles([
             readinessPngA, readinessPngB, readinessCandidate,
             readinessMalformed, readinessUnknown]);
+    string nestedAssetA = Path.Combine(readinessRoot, "level-a", "shared.png");
+    string nestedAssetB = Path.Combine(readinessRoot, "level-b", "shared.png");
+    Directory.CreateDirectory(Path.GetDirectoryName(nestedAssetA)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(nestedAssetB)!);
+    File.WriteAllBytes(nestedAssetA, readinessPng);
+    File.WriteAllBytes(nestedAssetB, Encoding.ASCII.GetBytes("not a PNG"));
+    string outsideRootAsset = Path.Combine(temp, "outside-inventory.png");
+    File.WriteAllBytes(outsideRootAsset, readinessPng);
+    SourceAssetInventoryReport rootedInventory =
+        new SourceAssetClassifier().ClassifyFiles(
+            [nestedAssetA, nestedAssetB, outsideRootAsset], readinessRoot);
+    Check("Source inventory preserves distinct relative paths for duplicate filenames and excludes outside-root paths",
+        rootedInventory.FilesClassified == 2 &&
+        rootedInventory.Files.Select(item => item.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            .SetEquals(["level-a/shared.png", "level-b/shared.png"]) &&
+        rootedInventory.Warnings.Count == 1 &&
+        rootedInventory.Files.All(item => !Path.IsPathRooted(item.RelativePath)));
+
     SourceAssetDuplicateAuditReport readinessDuplicates =
         new SourceAssetDuplicateAnalyzer().Analyze([
             readinessPngA, readinessPngB]);
