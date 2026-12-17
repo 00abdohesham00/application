@@ -2312,6 +2312,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 material package verifier rejects manifest texture paths escaping the package",
         traversalMaterialPathRejected);
     File.WriteAllText(xboxMaterialManifestPath, originalXboxMaterialManifest);
+    string bindingsManifestPath = Path.Combine(xboxMaterialPackagePath, "material-bindings.json");
+    string originalBindingsManifest = File.ReadAllText(bindingsManifestPath);
+    File.WriteAllText(bindingsManifestPath,
+        originalBindingsManifest.Replace(
+            "\"MaterialName\": \"Demo\"", "\"MaterialName\": \"TamperedMaterial\"",
+            StringComparison.Ordinal));
+    bool mismatchedMaterialBindingRejected = false;
+    try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
+    catch (InvalidDataException) { mismatchedMaterialBindingRejected = true; }
+    Check("Xbox 360 material package verifier rejects mismatched pipeline and shader material identities",
+        mismatchedMaterialBindingRejected);
+    File.WriteAllText(bindingsManifestPath, originalBindingsManifest);
     File.AppendAllText(bundledMaterialTexture, "tampered");
     bool tamperedMaterialTextureRejected = false;
     try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
