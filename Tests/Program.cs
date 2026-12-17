@@ -38,6 +38,7 @@ try
     string readinessKtx2 = Path.Combine(readinessRoot, "verified.ktx2");
     byte[] ktx2Header = new byte[145];
     new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(ktx2Header, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(12, 4), 37);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(16, 4), 1);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(20, 4), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(24, 4), 4);
@@ -52,6 +53,14 @@ try
     BinaryPrimitives.WriteUInt64LittleEndian(ktx2Header.AsSpan(112, 8), 1);
     BinaryPrimitives.WriteUInt64LittleEndian(ktx2Header.AsSpan(120, 8), 1);
     File.WriteAllBytes(readinessKtx2, ktx2Header);
+    string zeroLevelKtx2 = Path.Combine(readinessRoot, "zero-level.ktx2");
+    byte[] zeroLevelKtx2Header = (byte[])ktx2Header.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(zeroLevelKtx2Header.AsSpan(40, 4), 0);
+    File.WriteAllBytes(zeroLevelKtx2, zeroLevelKtx2Header);
+    SourceAssetClassification zeroLevelKtx2Classification = new SourceAssetClassifier().Classify(zeroLevelKtx2);
+    Check("Source asset classifier honors KTX2 zero levelCount base-level semantics",
+        zeroLevelKtx2Classification.Kind == SourceAssetKind.Ktx2Texture &&
+        zeroLevelKtx2Classification.Evidence == SourceAssetEvidence.SignatureVerified);
     SourceAssetClassification ktx2Classification = new SourceAssetClassifier().Classify(readinessKtx2);
     Check("Source asset classifier recognizes KTX2 identifier with minimum header length",
         ktx2Classification.Kind == SourceAssetKind.Ktx2Texture &&
