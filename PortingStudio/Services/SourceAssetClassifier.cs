@@ -456,8 +456,15 @@ public sealed class SourceAssetClassifier
                 dibHeaderSize < 12 || dibHeaderSize > declaredSize - 14 ||
                 pixelOffset < 14 + dibHeaderSize || pixelOffset > declaredSize;
         }
-        if (IsTiffByteOrderAndMagic(data))
-            return !IsValidTiffHeader(data, fileLength);
+        if (data.Length >= 2 &&
+            ((data[0] == 0x49 && data[1] == 0x49) ||
+             (data[0] == 0x4D && data[1] == 0x4D)))
+        {
+            if (data.Length < 4)
+                return true;
+            if (IsTiffByteOrderAndMagic(data))
+                return !IsValidTiffHeader(data, fileLength);
+        }
         if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
             return data.Length < 8 || fileLength < 128 ||
                 (data.Length >= 8 && BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) != 124);
