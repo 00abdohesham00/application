@@ -1,3 +1,9 @@
+## 2026-12-17 — TGA attribute declaration validation
+
+- Aligned TGA header-inspection validation with the decoder for indexed palettes, true-color and grayscale attribute-bit declarations.
+- Rejects unsupported alpha/attribute declarations before the UI reports a structurally acceptable header.
+- Added a malformed indexed-palette attribute regression. Windows verification is pending.
+
 ## 2026-12-17 — Xenos mip JSON and manifest validation hardening
 
 - Rejects duplicate JSON property names in explicit 2D mip plans and package manifests before deserialization, using the same case-sensitivity rules as their serializers.

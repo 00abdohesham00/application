@@ -66,6 +66,9 @@ KTX2 checks now also reject non-square cubemaps and 3D textures with array layer
 
 **Xenos mip JSON hardening (not yet Windows-verified):** the explicit 2D mip-plan reader and package verifier now reject duplicate JSON property names before deserialization (case-sensitive for plans, case-insensitive for manifests). The verifier's mip dimension bounds now match the plan reader on both width and height. Focused regressions cover duplicate plan/manifest fields and oversized manifest dimensions.
 
+
+**TGA header/decoder consistency follow-up (not yet Windows-verified):** the header inspector now validates per-format attribute-bit declarations against the same limits used by the pixel decoder, including indexed palette entry depth, 15/16-bit true color, 32-bit alpha, and grayscale-alpha variants. A malformed 24-bit palette attribute declaration is covered by a regression.
+
 ## Consolidated progress
 
 The percentages below are engineering-completion estimates against the intended end-to-end porting goal, not percentages of code written or proof of a playable port. They are intentionally held stable until a meaningful capability is completed and verified.
