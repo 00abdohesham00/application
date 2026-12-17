@@ -5304,6 +5304,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS-to-Xenos package verifier validates source identity and replays the conversion",
         ddsBc3Verified.IsValid && ddsBc3Verified.SourceVerified &&
         ddsBc3Verified.ConversionReplayed && ddsBc3Verified.Issues.Count == 0);
+    string ddsBc3ManifestText = File.ReadAllText(ddsBc3Package.ManifestPath);
+    File.WriteAllText(ddsBc3Package.ManifestPath, ddsBc3ManifestText.Replace(
+        "\"endianMode\":", "\"removedEndianMode\":", StringComparison.Ordinal));
+    DdsXbox360TextureVerificationReport missingDdsManifestProperty =
+        new DdsXbox360TextureConversionVerifier().Verify(ddsBc3Package.ManifestPath);
+    Check("DDS-to-Xenos package verifier rejects manifests missing required descriptor fields",
+        !missingDdsManifestProperty.IsValid &&
+        missingDdsManifestProperty.Issues.Any(i => i.Contains("endianMode", StringComparison.Ordinal)));
+    File.WriteAllText(ddsBc3Package.ManifestPath, ddsBc3ManifestText);
     byte[] corruptedXenosTexture = File.ReadAllBytes(ddsBc3Package.TextureDataPath);
     corruptedXenosTexture[0] ^= 0x80;
     File.WriteAllBytes(ddsBc3Package.TextureDataPath, corruptedXenosTexture);
