@@ -5298,6 +5298,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         ddsBc3RoundTrip.SequenceEqual(
             Xbox360TextureEndian.Apply(ddsBc3Bytes.AsSpan(128), Xbox360TextureEndianMode.Swap8In32)) &&
         File.Exists(ddsBc3Package.ManifestPath));
+    DdsXbox360TextureVerificationReport ddsBc3Verified =
+        new DdsXbox360TextureConversionVerifier().Verify(
+            ddsBc3Package.ManifestPath, ddsBc3Path);
+    Check("DDS-to-Xenos package verifier validates source identity and replays the conversion",
+        ddsBc3Verified.IsValid && ddsBc3Verified.SourceVerified &&
+        ddsBc3Verified.ConversionReplayed && ddsBc3Verified.Issues.Count == 0);
+    byte[] corruptedXenosTexture = File.ReadAllBytes(ddsBc3Package.TextureDataPath);
+    corruptedXenosTexture[0] ^= 0x80;
+    File.WriteAllBytes(ddsBc3Package.TextureDataPath, corruptedXenosTexture);
+    DdsXbox360TextureVerificationReport corruptedDdsBc3 =
+        new DdsXbox360TextureConversionVerifier().Verify(ddsBc3Package.ManifestPath);
+    Check("DDS-to-Xenos package verifier rejects output data changed after package creation",
+        !corruptedDdsBc3.IsValid &&
+        corruptedDdsBc3.Issues.Any(i => i.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
     bool ddsBc1RejectedByXenosConverter = false;
     try
     {
