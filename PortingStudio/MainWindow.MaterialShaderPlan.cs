@@ -81,7 +81,8 @@ public partial class MainWindow
                 if (materials.Count == 0)
                     throw new InvalidDataException("The selected MTL contains no usable material definitions.");
 
-                return new MaterialShaderTranslationPlanner().CreateAndWrite(materials, outputPath);
+                return new MaterialShaderTranslationPlanner().CreateAndWrite(
+                    materials, outputPath, allowedTextureRootDirectory: sourceRoot);
             });
 
             MaterialShaderTranslationPlan plan = result.Plan;
