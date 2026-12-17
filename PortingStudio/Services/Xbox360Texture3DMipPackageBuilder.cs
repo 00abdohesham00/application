@@ -61,6 +61,7 @@ public sealed class Xbox360Texture3DMipPackageBuilder
                 throw new InvalidDataException("Tiled Xenos 3D source must be between 1 byte and 512 MiB.");
             sourceBytes = new byte[checked((int)input.Length)];
             int readTotal = 0;
+            using var sourceHasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             while (readTotal < sourceBytes.Length)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -68,11 +69,12 @@ public sealed class Xbox360Texture3DMipPackageBuilder
                     Math.Min(128 * 1024, sourceBytes.Length - readTotal));
                 if (read == 0)
                     throw new EndOfStreamException("3D texture source ended before its original length.");
+                sourceHasher.AppendData(sourceBytes.AsSpan(readTotal, read));
                 readTotal += read;
             }
             if (input.Length != sourceBytes.LongLength)
                 throw new IOException("3D texture source length changed while it was being read.");
-            sourceHash = Convert.ToHexString(SHA256.HashData(sourceBytes));
+            sourceHash = Convert.ToHexString(sourceHasher.GetHashAndReset());
         }
 
         IReadOnlyList<byte[]> converted = Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(
