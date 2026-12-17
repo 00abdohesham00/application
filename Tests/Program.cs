@@ -634,6 +634,12 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         syntheticLinear, Xbox360TextureEndianMode.Swap8In16);
     Check("Xenos 2D surface converter composes untile and explicit endian stages",
         convertedXenosSurface.SequenceEqual(expectedXenosSurface));
+    byte[] encodedXenosSurface = Xbox360TextureSurfaceEncoder.EncodeTiled2D(
+        syntheticLinear, xenosSurfaceDescriptor);
+    byte[] encodedXenosSurfaceRoundTrip = Xbox360TextureSurfaceConverter.ConvertTiled2D(
+        encodedXenosSurface, xenosSurfaceDescriptor);
+    Check("Xenos 2D encoder and converter round-trip linear blocks with explicit endian handling",
+        encodedXenosSurfaceRoundTrip.SequenceEqual(expectedXenosSurface));
     byte[] twoMipPayload = new byte[syntheticTiled.Length * 2];
     syntheticTiled.CopyTo(twoMipPayload, 0);
     syntheticTiled.CopyTo(twoMipPayload, syntheticTiled.Length);
@@ -1144,6 +1150,13 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         syntheticVolume, xenos3DDescriptor);
     Check("Xenos 3D surface converter composes untile and endian stages",
         convertedVolume.SequenceEqual(Xbox360TextureEndian.Apply(
+            linearVolume, Xbox360TextureEndianMode.Swap8In32)));
+    byte[] encodedVolume = Xbox360TextureSurfaceEncoder.EncodeTiled3D(
+        linearVolume, xenos3DDescriptor);
+    byte[] encodedVolumeRoundTrip = Xbox360TextureSurfaceConverter3D.ConvertTiled3D(
+        encodedVolume, xenos3DDescriptor);
+    Check("Xenos 3D encoder and converter round-trip volume blocks with explicit endian handling",
+        encodedVolumeRoundTrip.SequenceEqual(Xbox360TextureEndian.Apply(
             linearVolume, Xbox360TextureEndianMode.Swap8In32)));
     const int smallVolumeWidth = 8, smallVolumeHeight = 8, smallVolumeDepth = 4;
     const int smallVolumePitch = 32, smallVolumeBytesPerBlock = 4;
