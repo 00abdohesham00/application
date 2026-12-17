@@ -2323,6 +2323,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TGA decoder converts raw 24-bit BGR pixels to opaque BGRA",
         trueColorTgaDecoded.BgraPixels.SequenceEqual(new byte[] { 10, 20, 30, 255 }));
 
+    byte[] fifteenBitTga = new byte[20];
+    fifteenBitTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(fifteenBitTga.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(fifteenBitTga.AsSpan(14, 2), 1);
+    fifteenBitTga[16] = 15;
+    fifteenBitTga[17] = 0x20;
+    BinaryPrimitives.WriteUInt16LittleEndian(fifteenBitTga.AsSpan(18, 2), 0x7c00);
+    string fifteenBitTgaPath = Path.Combine(temp, "true-color-15-bit.tga");
+    File.WriteAllBytes(fifteenBitTgaPath, fifteenBitTga);
+    TgaDecodedTexture fifteenBitDecoded = new TgaTextureDecoder().Decode(fifteenBitTgaPath);
+    Check("TGA decoder expands raw 15-bit true-color pixels to opaque BGRA",
+        fifteenBitDecoded.BgraPixels.SequenceEqual(new byte[] { 0, 0, 255, 255 }));
+
     byte[] grayscaleTga = new byte[19];
     grayscaleTga[2] = 3;
     BinaryPrimitives.WriteUInt16LittleEndian(grayscaleTga.AsSpan(12, 2), 1);
