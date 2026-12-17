@@ -251,9 +251,10 @@ public sealed class TtGamesDatHeaderInspector
         ulong furthestEnd = 0;
         bool hasPreviousRange = false;
         var seenPayloadRanges = new HashSet<(ulong Start, ulong End)>();
+        int rangeIndex = 0;
         foreach (var range in validPayloadRanges)
         {
-            if ((overlappingRecords & 0x3FF) == 0)
+            if ((rangeIndex++ & 0x3FF) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
             bool exactAlias = !seenPayloadRanges.Add((range.Start, range.End));
             if (hasPreviousRange && range.Start < furthestEnd)
