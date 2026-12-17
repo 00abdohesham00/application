@@ -3382,6 +3382,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         parsedTextureOptions.MapOptions["-clamp"] == "on" &&
         parsedTextureOptions.MapOptions["-imfchan"] == "r");
 
+    string alphaMetadataMtl = Path.Combine(project, "Models", "material-alpha-metadata.mtl");
+    File.WriteAllText(alphaMetadataMtl,
+        "newmtl MaskedFactor\nps_alpha_mode mask 0.42\n" +
+        "newmtl BlendedFactor\nps_alpha_mode blend\n");
+    MaterialConversionResult alphaMetadataConversion =
+        new MtlMaterialConversionService().Inspect(alphaMetadataMtl, project);
+    Check("MTL conversion reads Porting Studio alpha mode and cutoff for factor-only materials",
+        alphaMetadataConversion.MaterialDescriptions is { Count: 2 } &&
+        alphaMetadataConversion.MaterialDescriptions[0].PortingStudioAlphaMode == "mask" &&
+        alphaMetadataConversion.MaterialDescriptions[0].PortingStudioAlphaCutoff == 0.42 &&
+        alphaMetadataConversion.MaterialDescriptions[1].PortingStudioAlphaMode == "blend" &&
+        alphaMetadataConversion.MaterialDescriptions[1].PortingStudioAlphaCutoff is null);
+
     string malformedQuotedMaterialMtl = Path.Combine(project, "Models", "malformed-quoted-material.mtl");
     File.WriteAllText(malformedQuotedMaterialMtl,
         "newmtl BrokenQuote\nmap_Kd \"../Textures/tiny.ppm\n");

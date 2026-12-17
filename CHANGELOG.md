@@ -443,3 +443,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 
 - Material shader feature analysis now counts the Porting Studio material-level alpha declaration as transparency evidence, including factor-only GLB MASK/BLEND materials without `map_d`.
+
+- Added an MTL parser round-trip regression fixture for material-level Porting Studio MASK/BLEND declarations, including a factor-only alpha cutoff.
