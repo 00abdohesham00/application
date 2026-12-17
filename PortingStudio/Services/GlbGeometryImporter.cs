@@ -45,16 +45,29 @@ public sealed class GlbGeometryImporter
         FileSystemPathSafety.RejectReparsePoints(source, "GLB geometry source");
         FileSystemPathSafety.RejectReparsePoints(output, "GLB geometry output path");
 
-        var info = new FileInfo(source);
-        if (!info.Exists)
-            throw new FileNotFoundException("GLB source was not found.", source);
-        if (info.Length is < 20 or > MaximumFileBytes)
+        // Hold one read-only handle across structural inspection and geometry
+        // extraction. This prevents a source replacement between the two passes
+        // and allows cancellation while the bounded GLB buffer is read.
+        using var sourceStream = new FileStream(
+            source, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        long sourceLength = sourceStream.Length;
+        if (sourceLength is < 20 or > MaximumFileBytes)
             throw new InvalidDataException("GLB source is outside the supported 20-byte to 512-MiB range.");
 
         _ = new GlbStructuralInspector().Inspect(source, cancellationToken);
-        byte[] file = File.ReadAllBytes(source);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (file.LongLength != info.Length)
+        byte[] file = new byte[checked((int)sourceLength)];
+        int totalRead = 0;
+        while (totalRead < file.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = sourceStream.Read(file, totalRead,
+                Math.Min(128 * 1024, file.Length - totalRead));
+            if (read == 0)
+                throw new EndOfStreamException("GLB source ended before its original length.");
+            totalRead += read;
+        }
+        if (sourceStream.Length != sourceLength)
             throw new IOException("GLB source length changed while it was being read.");
         ReadContainer(file, out ReadOnlyMemory<byte> jsonBytes, out ReadOnlyMemory<byte> binary);
         using JsonDocument document = JsonDocument.Parse(jsonBytes, new JsonDocumentOptions { MaxDepth = 64 });
