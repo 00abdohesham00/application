@@ -617,6 +617,13 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos 2D untile converts padded synthetic block data into tight linear order",
         syntheticLinear.Length == untileWidth * untileHeight * untileBytesPerBlock &&
         untileOrderValid);
+    byte[] retiled2D = Xbox360TextureTiling.Tile2D(
+        syntheticLinear, untileWidth, untileHeight, 32, untileBytesPerBlock);
+    byte[] retiled2DRoundTrip = Xbox360TextureTiling.Untile2D(
+        retiled2D, untileWidth, untileHeight, 32, untileBytesPerBlock);
+    Check("Xenos 2D inverse tiler round-trips tight linear blocks across tile boundaries",
+        retiled2DRoundTrip.SequenceEqual(syntheticLinear) &&
+        retiled2D.Length >= syntheticTiled.Length);
 
     var xenosSurfaceDescriptor = new Xbox360Texture2DDescriptor(
         untileWidth, untileHeight, 32, untileBytesPerBlock,
@@ -1121,6 +1128,14 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     }
     Check("Xenos 3D untile reconstructs a multi-macro-tile volume across X/Y/Z boundaries",
         volumeOrderValid);
+    byte[] retiled3D = Xbox360Texture3DTiling.Tile3D(
+        linearVolume, volumeWidth, volumeHeight, volumeDepth,
+        volumePitch, 4);
+    byte[] retiled3DRoundTrip = Xbox360Texture3DTiling.Untile3D(
+        retiled3D, volumeWidth, volumeHeight, volumeDepth, volumePitch, 4);
+    Check("Xenos 3D inverse tiler round-trips linear volume blocks across X/Y/Z macro-tile boundaries",
+        retiled3DRoundTrip.SequenceEqual(linearVolume) &&
+        retiled3D.Length >= syntheticVolume.Length);
 
     var xenos3DDescriptor = new Xbox360Texture3DDescriptor(
         volumeWidth, volumeHeight, volumeDepth, volumePitch, 4,
