@@ -132,3 +132,6 @@ dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release -- 
 ```
 
 The local pull brings down the branch commits that are actually pushed to GitHub. It cannot pull an unpushed local bundle from another machine/session.
+
+
+**Development verification policy:** GitHub Actions continues to build the WPF application on development-branch pushes. The full regression suites are now gated to main, pull requests, or a manual workflow dispatch with `run_full_regression=true`, matching the decision to defer the large suite during active feature implementation. The workflow run already triggered before this policy change may still be running the previous full-suite configuration.
