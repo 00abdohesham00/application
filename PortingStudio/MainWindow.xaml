@@ -290,6 +290,12 @@
                         VerticalAlignment="Center"
                         Background="#386A78"
                         ToolTip="Create and verify an application-defined Xenos tiled-mip intermediate package; not an XPR/XG resource"/>
+                <Button Grid.Column="18"
+                        Content="Build Explicit Xenos Mips"
+                        Click="OpenExplicitXenosMipPackage_Click"
+                        VerticalAlignment="Center"
+                        Background="#47745F"
+                        ToolTip="Build and verify linear mip data from a raw tiled source and caller-supplied JSON layout"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
