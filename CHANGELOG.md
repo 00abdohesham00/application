@@ -1,3 +1,10 @@
+## 2026-12-17 — Xenos mip source-verification snapshot consistency
+
+- Refactored package verification to retain the validated manifest snapshot for the source-aware verification overload.
+- Removed the second manifest-path open/deserialize, preventing a time-of-check/time-of-use gap where package and source identity could be checked against different manifest contents.
+- Added a regression ensuring source-aware verification rejects case-variant duplicate JSON properties through the same strict parser.
+- Windows build/compile verification is pending.
+
 ## 2026-12-17 — TGA parser boundary and alpha validation
 
 - Added bounds checks for the optional TGA image-ID field in both header inspection and pixel decoding.
