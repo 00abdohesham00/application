@@ -671,3 +671,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - F: the generated Shader Model 3.0 material path now consumes scalar metallic/roughness factors through an explicitly qualified Blinn-Phong approximation instead of ignoring them. Metallic affects diffuse/specular constants, roughness affects shininess, and packed ORM/RMA textures remain an explicit unsupported item.
+
+
+- C: tightened GLB material metadata validation to reject out-of-spec numeric ranges and negative UV-set indices before emitting MTL. This protects the downstream shader approximation from malformed source values.

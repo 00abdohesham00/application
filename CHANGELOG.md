@@ -397,3 +397,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Hardened the Xbox 360 material asset pipeline's output-parent handling: existing ancestor reparse points are rejected before directory creation, then checked again afterward. This prevents the package writer from traversing a linked output parent before its safety check.
 
 - The Xbox 360 Shader Model 3.0 material generator now approximates scalar PBR metallic/roughness factors with its existing Blinn-Phong constants: metallic blends dielectric F0 toward base color and suppresses diffuse energy; roughness maps to a bounded shininess exponent. The manifest flags this as an approximation and continues to warn that packed ORM/RMA texture channels are not sampled.
+
+- GLB-to-MTL validation now enforces glTF material-factor ranges before generating output: base/emissive color channels, metallic, roughness, alpha cutoff and occlusion strength must be in [0,1], while normal scale must be non-negative. Texture-coordinate set indices are also rejected when negative instead of being treated as a warning-only remap.

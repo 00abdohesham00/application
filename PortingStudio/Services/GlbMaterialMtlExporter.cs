@@ -77,8 +77,17 @@ public sealed class GlbMaterialMtlExporter
 
             double[] baseColor = ReadNumberArray(pbr, "baseColorFactor", 4, [1, 1, 1, 1]);
             double[] emissive = ReadNumberArray(material, "emissiveFactor", 3, [0, 0, 0]);
-            double metallic = ReadNumber(pbr, "metallicFactor", 1);
-            double roughness = ReadNumber(pbr, "roughnessFactor", 1);
+            ValidateUnitArray(baseColor, $"GLB material {i} baseColorFactor");
+            ValidateUnitArray(emissive, $"GLB material {i} emissiveFactor");
+            double metallic = ReadUnitNumber(pbr, "metallicFactor", 1);
+            double roughness = ReadUnitNumber(pbr, "roughnessFactor", 1);
+            double alphaCutoff = ReadUnitNumber(material, "alphaCutoff", 0.5);
+            double normalScale = ReadNonNegativeNumber(
+                material.TryGetProperty("normalTexture", out JsonElement normalTextureData) ? normalTextureData : default,
+                "scale", 1);
+            double occlusionStrength = ReadUnitNumber(
+                material.TryGetProperty("occlusionTexture", out JsonElement occlusionTextureData) ? occlusionTextureData : default,
+                "strength", 1);
             string alphaMode = ReadString(material, "alphaMode", "OPAQUE");
             if (alphaMode is not ("OPAQUE" or "MASK" or "BLEND"))
                 throw new InvalidDataException($"GLB material {i} has unsupported alphaMode '{alphaMode}'.");
@@ -115,14 +124,13 @@ public sealed class GlbMaterialMtlExporter
 
             if (alphaMode == "MASK")
             {
-                double cutoff = ReadNumber(material, "alphaCutoff", 0.5);
-                AddWarning(warnings, $"Material '{name}' uses glTF MASK alpha with cutoff {cutoff.ToString("R", CultureInfo.InvariantCulture)}; MTL preserves the alpha map but target alpha-test cutoff must be configured separately.");
+                AddWarning(warnings, $"Material '{name}' uses glTF MASK alpha with cutoff {alphaCutoff.ToString("R", CultureInfo.InvariantCulture)}; MTL preserves the alpha map but target alpha-test cutoff must be configured separately.");
             }
             else if (alphaMode == "BLEND")
                 AddWarning(warnings, $"Material '{name}' uses glTF BLEND alpha; enable the matching blend policy in the target material workflow and verify sorting/depth-write behavior.");
-            if (Math.Abs(ReadNumber(material, "normalScale", 1) - 1) > 1e-12)
+            if (Math.Abs(normalScale - 1) > 1e-12)
                 AddWarning(warnings, $"Material '{name}' has a glTF normalTexture scale that MTL cannot preserve; review normal intensity in the target material.");
-            if (Math.Abs(ReadNumber(material, "occlusionStrength", 1) - 1) > 1e-12)
+            if (Math.Abs(occlusionStrength - 1) > 1e-12)
                 AddWarning(warnings, $"Material '{name}' has a glTF occlusionTexture strength that MTL cannot preserve; review ambient-occlusion intensity.");
             if (ReadBoolean(material, "doubleSided", false))
                 AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
@@ -237,8 +245,8 @@ public sealed class GlbMaterialMtlExporter
         double[] scale = ReadNumberArray(transform, "scale", 2, [1, 1]);
         double rotation = ReadNumber(transform, "rotation", 0);
         int texCoord = texture.TryGetProperty("texCoord", out JsonElement coordinate)
-            ? coordinate.TryGetInt32(out int parsedCoordinate)
-                ? parsedCoordinate : throw new InvalidDataException("GLB texture texCoord must be an integer.")
+            ? coordinate.TryGetInt32(out int parsedCoordinate) && parsedCoordinate >= 0
+                ? parsedCoordinate : throw new InvalidDataException("GLB texture texCoord must be a non-negative integer.")
             : 0;
         if (transform.ValueKind == JsonValueKind.Object &&
             transform.TryGetProperty("texCoord", out JsonElement transformedCoordinate))
@@ -263,6 +271,28 @@ public sealed class GlbMaterialMtlExporter
         if (!value.TryGetInt32(out int parsed))
             throw new InvalidDataException($"GLB material sampler property '{property}' must be an integer.");
         return parsed;
+    }
+
+    private static double ReadUnitNumber(JsonElement owner, string property, double fallback)
+    {
+        double value = ReadNumber(owner, property, fallback);
+        if (value < 0 || value > 1)
+            throw new InvalidDataException($"GLB material property '{property}' must be between 0 and 1.");
+        return value;
+    }
+
+    private static double ReadNonNegativeNumber(JsonElement owner, string property, double fallback)
+    {
+        double value = ReadNumber(owner, property, fallback);
+        if (value < 0)
+            throw new InvalidDataException($"GLB material property '{property}' must be non-negative.");
+        return value;
+    }
+
+    private static void ValidateUnitArray(double[] values, string label)
+    {
+        if (values.Any(value => value < 0 || value > 1))
+            throw new InvalidDataException($"{label} values must be between 0 and 1.");
     }
 
     private static double ReadNumber(JsonElement owner, string property, double fallback)
