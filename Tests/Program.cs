@@ -446,6 +446,24 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos mip plan reader requires a named endian mode instead of numeric enum values",
         numericEndianRejected);
 
+    string unknownFieldPlanPath = Path.Combine(temp, "xenos-mip-layout-unknown-field.json");
+    File.WriteAllText(unknownFieldPlanPath, """
+        { "schemaVersion": 1, "unexpected": true, "levels": [
+          { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" }
+        ] }
+        """);
+    bool unknownFieldRejected = false;
+    try { _ = new Xbox360TextureMipPackagePlanReader().Read(unknownFieldPlanPath); }
+    catch (System.Text.Json.JsonException) { unknownFieldRejected = true; }
+    Check("Xenos mip plan reader rejects unknown top-level JSON fields", unknownFieldRejected);
+
+    string malformedPlanPath = Path.Combine(temp, "xenos-mip-layout-malformed.json");
+    File.WriteAllText(malformedPlanPath, "{ this is not valid JSON");
+    bool malformedJsonRejected = false;
+    try { _ = new Xbox360TextureMipPackagePlanReader().Read(malformedPlanPath); }
+    catch (System.Text.Json.JsonException) { malformedJsonRejected = true; }
+    Check("Xenos mip plan reader rejects malformed JSON", malformedJsonRejected);
+
     string mipPackageSource = Path.Combine(temp, "xenos-mip-source.bin");
     string mipPackageOutput = Path.Combine(temp, "xenos-mip-package");
     File.WriteAllBytes(mipPackageSource, twoMipPayload);
