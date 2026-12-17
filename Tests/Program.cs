@@ -754,6 +754,19 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     catch (InvalidDataException) { duplicateManifestPropertyRejected = true; }
     Check("Xenos mip package verifier rejects duplicate JSON properties",
         duplicateManifestPropertyRejected);
+    string caseVariantDuplicateManifestPath = Path.Combine(mipPackageOutput, "duplicate-case-property.manifest.json");
+    string caseVariantDuplicateManifest = File.ReadAllText(mipPackage.ManifestPath)
+        .Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"SchemaVersion\": 1", StringComparison.Ordinal);
+    File.WriteAllText(caseVariantDuplicateManifestPath, caseVariantDuplicateManifest);
+    bool caseVariantDuplicateRejectedBySourceVerifier = false;
+    try
+    {
+        _ = new Xbox360TextureMipPackageVerifier().Verify(
+            caseVariantDuplicateManifestPath, mipPackageSource);
+    }
+    catch (InvalidDataException) { caseVariantDuplicateRejectedBySourceVerifier = true; }
+    Check("Xenos source verifier uses the validated manifest parser and rejects case-variant duplicate properties",
+        caseVariantDuplicateRejectedBySourceVerifier);
 
     string invalidHeightManifestPath = Path.Combine(mipPackageOutput, "invalid-height.manifest.json");
     string invalidHeightManifest = File.ReadAllText(mipPackage.ManifestPath);
