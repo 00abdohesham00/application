@@ -1189,6 +1189,16 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         volumePackage.Manifest.Levels[1].DepthInBlocks == smallVolumeDepth &&
         File.ReadAllBytes(volumePackage.TextureDataPath).SequenceEqual(expectedVolumePackageBytes) &&
         volumePackageVerification.IsValid && volumePackageVerification.SourceVerified);
+    string invalidVolumeManifestPath = Path.Combine(volumePackageOutput, "invalid-depth.manifest.json");
+    string invalidVolumeManifest = File.ReadAllText(volumePackage.ManifestPath)
+        .Replace("\"depthInBlocks\": 9", "\"depthInBlocks\": 1025", StringComparison.Ordinal);
+    File.WriteAllText(invalidVolumeManifestPath, invalidVolumeManifest);
+    Xbox360TextureMipPackageVerificationReport invalidVolumeManifestVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(invalidVolumeManifestPath);
+    Check("Xenos 3D mip package verifier rejects manifest depth beyond the supported limit",
+        !invalidVolumeManifestVerification.IsValid &&
+        invalidVolumeManifestVerification.Errors.Any(error =>
+            error.Contains("invalid dimensions or pitch/depth", StringComparison.OrdinalIgnoreCase)));
     bool cancelled3DMipPackageObserved = false;
     using (var cancelled3DMipPackage = new CancellationTokenSource())
     {
