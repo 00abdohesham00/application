@@ -4814,6 +4814,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
         pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
 
+    var ambientOcclusionFixture = new ConvertedMaterialDescription(
+        "AmbientOcclusionOnly", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
+        new[] { new MaterialTextureReference("map_Ka", "surface_ao.png", true, "surface_ao.png") },
+        Array.Empty<string>());
+    Xbox360ShaderPackage ambientOcclusionPackage =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { ambientOcclusionFixture });
+    Xbox360MaterialBinding ambientOcclusionBinding = ambientOcclusionPackage.Materials[0];
+    string ambientOcclusionShader = ambientOcclusionPackage.Shaders[ambientOcclusionBinding.PixelShader];
+    Check("Xbox 360 shader generator binds map_Ka and applies its red channel to ambient lighting",
+        ambientOcclusionBinding.Samplers.Any(sampler =>
+            sampler.Register == 6 && sampler.Property == "map_Ka" &&
+            sampler.ContentKind == "Data") &&
+        ambientOcclusionBinding.PixelConstants.Any(constant =>
+            constant.Register == 14 && constant.Name == "AmbientOcclusionUv") &&
+        ambientOcclusionShader.Contains("AmbientOcclusionMap : register(s6)", StringComparison.Ordinal) &&
+        ambientOcclusionShader.Contains("AmbientColor.rgb * ambientOcclusion", StringComparison.Ordinal));
+    string ambientOcclusionPackagePath = Path.Combine(temp, "ambient-occlusion-shader-package");
+    Xbox360MaterialShaderGenerator.WritePackage(
+        ambientOcclusionPackage, ambientOcclusionPackagePath);
+    Check("Xbox 360 shader package writer accepts three-digit feature permutation filenames",
+        File.Exists(Path.Combine(ambientOcclusionPackagePath, ambientOcclusionBinding.PixelShader)) &&
+        File.Exists(Path.Combine(ambientOcclusionPackagePath, "material-bindings.json")));
+
     var diffuseMapOnlyFixture = new ConvertedMaterialDescription(
         "DiffuseMapOnly", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
         new[] { new MaterialTextureReference("map_Kd", "albedo.png", true, "albedo.png") },

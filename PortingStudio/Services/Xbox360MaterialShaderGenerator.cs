@@ -9,7 +9,8 @@ namespace PortingStudio.Services;
 public enum Xbox360ShaderFeatures
 {
     None = 0, Unlit = 1, DiffuseMap = 2, NormalMap = 4, Specular = 8,
-    SpecularMap = 16, EmissiveMap = 32, OpacityMap = 64, AlphaTest = 128, PbrMap = 256
+    SpecularMap = 16, EmissiveMap = 32, OpacityMap = 64, AlphaTest = 128, PbrMap = 256,
+    AmbientOcclusionMap = 512
 }
 
 public enum Xbox360AlphaMode { Opaque, AlphaTest, AlphaBlend }
@@ -105,6 +106,7 @@ public sealed class Xbox360MaterialShaderGenerator
                 "map_d" => "opacity",
                 "norm" => "normal",
                 "map_orm" => "pbr",
+                "map_ka" => "ambientOcclusion",
                 "bump" or "map_bump" when options.TreatBumpAsNormalMap => "normal",
                 _ => null
             };
@@ -176,8 +178,11 @@ public sealed class Xbox360MaterialShaderGenerator
         if (maps.ContainsKey("emissive")) features |= Xbox360ShaderFeatures.EmissiveMap;
         if (!unlit && maps.ContainsKey("normal")) features |= Xbox360ShaderFeatures.NormalMap;
         if (!unlit && hasPbrMap) features |= Xbox360ShaderFeatures.PbrMap;
+        if (!unlit && maps.ContainsKey("ambientOcclusion")) features |= Xbox360ShaderFeatures.AmbientOcclusionMap;
         if (unlit && maps.Remove("pbr"))
             review.Add("The packed metallic/roughness map is ignored because the material is unlit.");
+        if (unlit && maps.Remove("ambientOcclusion"))
+            review.Add("map_Ka ambient occlusion is ignored because the material is unlit.");
         if (!unlit && material.IlluminationModel != 1 && (specular.Any(v => v > 0) || hasPbrMap))
         {
             features |= Xbox360ShaderFeatures.Specular;
@@ -215,13 +220,13 @@ public sealed class Xbox360MaterialShaderGenerator
         };
         float bumpScale = 1f;
         var mask = new float[] { 1, 0, 0, 0 };
-        foreach (var (role, register) in new[] { ("diffuse", 0), ("normal", 1), ("specular", 2), ("emissive", 3), ("opacity", 4), ("pbr", 5) })
+        foreach (var (role, register) in new[] { ("diffuse", 0), ("normal", 1), ("specular", 2), ("emissive", 3), ("opacity", 4), ("pbr", 5), ("ambientOcclusion", 6) })
         {
             if (!maps.TryGetValue(role, out var texture)) continue;
             var (transform, clamp) = ReadOptions(texture, options.TextureVWasFlipped, review);
             constants.Add(new(8 + register, $"{char.ToUpperInvariant(role[0])}{role[1..]}Uv", transform));
             samplers.Add(new(register, texture.Property, texture.RelativePath, clamp ? "Clamp" : "Wrap",
-                role is "normal" or "opacity" or "pbr" ? "Data" : "Color"));
+                role is "normal" or "opacity" or "pbr" or "ambientOcclusion" ? "Data" : "Color"));
             if (role == "normal" && texture.MapOptions?.TryGetValue("-bm", out string? bm) == true)
                 bumpScale = (float)Math.Clamp(Number(bm, "-bm"), -16, 16);
             if (role == "opacity")
@@ -353,6 +358,7 @@ public sealed class Xbox360MaterialShaderGenerator
         Sampler(Xbox360ShaderFeatures.EmissiveMap, "Emissive", 3);
         Sampler(Xbox360ShaderFeatures.OpacityMap, "Opacity", 4);
         Sampler(Xbox360ShaderFeatures.PbrMap, "Pbr", 5);
+        Sampler(Xbox360ShaderFeatures.AmbientOcclusionMap, "AmbientOcclusion", 6);
         Line("struct PSInput\n{\n    float2 uv : TEXCOORD0;\n    float3 normal : TEXCOORD1;\n    float3 worldPosition : TEXCOORD2;");
         if (Has(Xbox360ShaderFeatures.NormalMap)) Line("    float4 tangent : TEXCOORD3;");
         Line("};\nfloat4 main(PSInput input) : COLOR0\n{");
@@ -392,7 +398,11 @@ public sealed class Xbox360MaterialShaderGenerator
             }
             Line("    float3 l = normalize(-LightDirection.xyz);");
             Line("    float nl = saturate(dot(n, l));");
-            Line("    float3 color = albedo * (AmbientColor.rgb + LightColor.rgb * nl) + emissive;");
+            if (Has(Xbox360ShaderFeatures.AmbientOcclusionMap))
+                Line($"    float ambientOcclusion = {Sample("AmbientOcclusion")}.r;");
+            else
+                Line("    float ambientOcclusion = 1.0;");
+            Line("    float3 color = albedo * (AmbientColor.rgb * ambientOcclusion + LightColor.rgb * nl) + emissive;");
             if (Has(Xbox360ShaderFeatures.Specular))
             {
                 Line("    float3 v = normalize(CameraPosition.xyz - input.worldPosition);");
@@ -423,7 +433,7 @@ public sealed class Xbox360MaterialShaderGenerator
         cancellationToken.ThrowIfCancellationRequested();
         if (package.Shaders is null || package.Materials is null || package.Limitations is null)
             throw new InvalidDataException("Shader package collections cannot be null.");
-        if (package.Shaders.Count is < 1 or > 512 ||
+        if (package.Shaders.Count is < 1 or > 1024 ||
             package.Materials.Count > MaximumMaterials ||
             package.Limitations.Count > 128)
             throw new InvalidDataException("Shader package collection counts exceed the supported limits.");
@@ -434,10 +444,10 @@ public sealed class Xbox360MaterialShaderGenerator
         foreach (var (name, source) in package.Shaders)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            bool validPixelName = name is { Length: 10 } &&
+            bool validPixelName = name is { Length: 10 or 11 } &&
                 name.StartsWith("ps_", StringComparison.Ordinal) &&
                 name.EndsWith(".hlsl", StringComparison.Ordinal) &&
-                Uri.IsHexDigit(name[3]) && Uri.IsHexDigit(name[4]);
+                name.AsSpan(3, name.Length - 8).ToString().All(Uri.IsHexDigit);
             bool validVertexName = name is "vs_basic.hlsl" or "vs_tangent.hlsl";
             if (string.IsNullOrWhiteSpace(name) || name is "." or ".." ||
                 name != Path.GetFileName(name) ||

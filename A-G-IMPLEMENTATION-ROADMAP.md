@@ -680,3 +680,10 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - F/C: increased the generated shader permutation cap to 512 to accommodate the new PBR-map feature combinations. GLB material extraction output-parent safety is now checked both before and after directory creation.
+
+
+## Ambient occlusion material shader increment — 17 December 2026
+
+- **F:** the generated Shader Model 3.0 material path now recognizes MTL `map_Ka` as an ambient-occlusion input. It binds a data sampler at s6, applies the red channel only to the ambient-light contribution, and leaves direct lighting and emissive color unchanged. Unlit materials explicitly ignore the map.
+- Added a regression fixture for the sampler, UV constant, HLSL ambient-only multiplication, and package output.
+- This remains an approximate renderer contract: the runtime must bind the texture and provide matching UVs. It does not compile XDK shader bytecode or verify target hardware behavior. Regression execution is intentionally deferred; this increment is not yet verified.
