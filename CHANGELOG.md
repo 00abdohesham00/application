@@ -1,3 +1,9 @@
+## 2026-12-17 — TGA image-ID bounds and alpha regression coverage
+
+- TGA decoder and header inspector now reject image-ID lengths that extend past the available source bytes before advancing to palette/pixel data.
+- Added regressions for truncated ID fields, 16-bit true-color one-bit alpha (opaque and transparent), 16-bit grayscale-plus-alpha, and 32-bit indexed-palette alpha.
+- These additions await Windows build verification; the previous checkpoint's WPF Release build and regression-project compilation succeeded.
+
 ## 2026-12-17 — TGA attribute declaration validation
 
 - Aligned TGA header-inspection validation with the decoder for indexed palettes, true-color and grayscale attribute-bit declarations.
