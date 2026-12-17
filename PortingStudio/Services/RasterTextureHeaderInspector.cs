@@ -144,8 +144,10 @@ public sealed class RasterTextureHeaderInspector
         int maximumAttributes = trueColor
             ? pixelDepth == 16 ? 1 : pixelDepth == 32 ? 8 : 0
             : grayscale && pixelDepth == 16 ? 8 : 0;
-        if (!validDepth || attributeBits > maximumAttributes)
-            throw new NotSupportedException("TGA image uses an unsupported pixel depth or attribute-bit count.");
+        if (!validDepth)
+            throw new NotSupportedException("TGA image uses an unsupported pixel depth.");
+        if (attributeBits > maximumAttributes)
+            throw new InvalidDataException("TGA image declares attribute bits that are not present in its pixel depth.");
 
         ValidatePixels(width, height);
         return new RasterTextureHeader("TGA", width, height);
