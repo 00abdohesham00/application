@@ -729,6 +729,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         System.Security.Cryptography.SHA256.HashData(mipPackageBytes));
     Check("Xenos mip package builder writes converted mip payloads and a matching SHA-256 audit manifest",
         mipPackage.Manifest.Levels.Count == 2 &&
+        mipPackage.Manifest.Levels.All(level => level.DepthInBlocks == 1) &&
         mipPackage.Manifest.OutputBytes == mipPackageBytes.LongLength &&
         mipPackage.Manifest.OutputSha256 == mipPackageHash &&
         mipPackageBytes.AsSpan(0, convertedMipChain[0].Length).SequenceEqual(convertedMipChain[0]) &&
