@@ -287,6 +287,28 @@ try
         readiness.DuplicateGroupCount == 1 &&
         readiness.FilesInDuplicateGroups == 2 &&
         readiness.DuplicateGroups[0].Files.Count == 2);
+    SourceAssetReadinessReport rootedReadiness = new SourceAssetReadinessReportBuilder().Build(
+        rootedInventory,
+        new SourceAssetDuplicateAnalyzer().Analyze([nestedAssetA, nestedAssetB]));
+    Check("Source asset readiness report preserves root-relative paths for same-named files",
+        rootedReadiness.Items.Select(item => item.RelativePath).OrderBy(path => path, StringComparer.Ordinal)
+            .SequenceEqual(new[] { "level-a/shared.png", "level-b/shared.png" }));
+    bool inconsistentDuplicateAuditRejected = false;
+    try
+    {
+        new SourceAssetReadinessReportBuilder().Build(
+            readinessInventory,
+            readinessDuplicates with
+            {
+                DuplicateGroups = [readinessDuplicates.DuplicateGroups[0] with
+                {
+                    Sha256 = "not-a-sha256-digest"
+                }]
+            });
+    }
+    catch (InvalidDataException) { inconsistentDuplicateAuditRejected = true; }
+    Check("Source asset readiness report rejects malformed duplicate-audit digests",
+        inconsistentDuplicateAuditRejected);
     Check("Source asset readiness report explains next steps and non-conversion limitations",
         readiness.Items.All(item => !string.IsNullOrWhiteSpace(item.NextStep)) &&
         readiness.Limitations.Any(item => item.Contains("not a conversion approval", StringComparison.OrdinalIgnoreCase)) &&
