@@ -175,18 +175,6 @@ public sealed class PreparedPackageManifestService
                     continue;
                 }
 
-                var info = new FileInfo(filePath);
-                declaredBytes = checked(declaredBytes + info.Length);
-                if (declaredBytes > maximumBytes)
-                {
-                    issues.Add("Package exceeds the 4 GiB verification safety limit.");
-                    break;
-                }
-                if (entry.SizeBytes != info.Length)
-                {
-                    issues.Add($"Size mismatch: {entry.RelativePath}");
-                    continue;
-                }
                 if (string.IsNullOrEmpty(entry.Sha256) ||
                     entry.Sha256.Length != 64 ||
                     !entry.Sha256.All(Uri.IsHexDigit))
@@ -195,8 +183,28 @@ public sealed class PreparedPackageManifestService
                     continue;
                 }
 
-                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using var stream = new FileStream(
+                    filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    bufferSize: 128 * 1024, FileOptions.SequentialScan);
+                long actualFileBytes = stream.Length;
+                declaredBytes = checked(declaredBytes + actualFileBytes);
+                if (declaredBytes > maximumBytes)
+                {
+                    issues.Add("Package exceeds the 4 GiB verification safety limit.");
+                    break;
+                }
+                if (entry.SizeBytes != actualFileBytes)
+                {
+                    issues.Add($"Size mismatch: {entry.RelativePath}");
+                    continue;
+                }
+
                 string actualHash = ComputeSha256(stream, cancellationToken);
+                if (stream.Length != actualFileBytes)
+                {
+                    issues.Add($"File length changed during verification: {entry.RelativePath}");
+                    continue;
+                }
                 if (!string.Equals(actualHash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     issues.Add($"SHA-256 mismatch: {entry.RelativePath}");
