@@ -223,11 +223,9 @@ public sealed class SourceAssetClassifier
                 return new(SourceAssetKind.BmpTexture, "bmp", new[] { ".bmp" });
         }
 
-        if (data.Length >= 4 &&
-            ((data[0] == 0x49 && data[1] == 0x49 && data[2] == 42 && data[3] == 0) ||
-             (data[0] == 0x4D && data[1] == 0x4D && data[2] == 0 && data[3] == 42)) &&
-            fileLength >= 8)
-            return new(SourceAssetKind.TiffTexture, "tiff", new[] { ".tif", ".tiff" });
+        if (IsTiffByteOrderAndMagic(data) && IsValidTiffHeader(data, fileLength))
+            return new(SourceAssetKind.TiffTexture,
+                IsBigTiff(data) ? "bigtiff" : "tiff", new[] { ".tif", ".tiff" });
 
         ReadOnlySpan<byte> png = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
         if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
@@ -261,6 +259,54 @@ public sealed class SourceAssetClassifier
         return null;
     }
 
+    private static bool IsTiffByteOrderAndMagic(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 4)
+            return false;
+        bool littleEndian = data[0] == 0x49 && data[1] == 0x49;
+        bool bigEndian = data[0] == 0x4D && data[1] == 0x4D;
+        if (!littleEndian && !bigEndian)
+            return false;
+        ushort magic = littleEndian
+            ? BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(2, 2))
+            : BinaryPrimitives.ReadUInt16BigEndian(data.Slice(2, 2));
+        return magic is 42 or 43;
+    }
+
+    private static bool IsBigTiff(ReadOnlySpan<byte> data) =>
+        data.Length >= 4 &&
+        ((data[0] == 0x49 && data[1] == 0x49 && data[2] == 43 && data[3] == 0) ||
+         (data[0] == 0x4D && data[1] == 0x4D && data[2] == 0 && data[3] == 43));
+
+    private static bool IsValidTiffHeader(ReadOnlySpan<byte> data, long fileLength)
+    {
+        if (data.Length < 8 || fileLength < 8 || !IsTiffByteOrderAndMagic(data))
+            return false;
+
+        bool littleEndian = data[0] == 0x49;
+        if (IsBigTiff(data))
+        {
+            if (data.Length < 16 || fileLength < 16)
+                return false;
+            ushort offsetSize = littleEndian
+                ? BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(4, 2))
+                : BinaryPrimitives.ReadUInt16BigEndian(data.Slice(4, 2));
+            ushort reserved = littleEndian
+                ? BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(6, 2))
+                : BinaryPrimitives.ReadUInt16BigEndian(data.Slice(6, 2));
+            ulong firstIfd = littleEndian
+                ? BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(8, 8))
+                : BinaryPrimitives.ReadUInt64BigEndian(data.Slice(8, 8));
+            return offsetSize == 8 && reserved == 0 &&
+                (firstIfd == 0 || (firstIfd >= 16 && firstIfd <= (ulong)fileLength - 8));
+        }
+
+        uint firstClassicIfd = littleEndian
+            ? BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4))
+            : BinaryPrimitives.ReadUInt32BigEndian(data.Slice(4, 4));
+        return firstClassicIfd == 0 ||
+            (firstClassicIfd >= 8 && firstClassicIfd <= (ulong)fileLength - 2);
+    }
     private static bool IsValidKtx2Header(ReadOnlySpan<byte> data, long fileLength)
     {
         const int headerLength = 80;
@@ -367,10 +413,8 @@ public sealed class SourceAssetClassifier
                 dibHeaderSize < 12 || dibHeaderSize > declaredSize - 14 ||
                 pixelOffset < 14 + dibHeaderSize || pixelOffset > declaredSize;
         }
-        if (data.Length >= 2 && data[0] == 0x49 && data[1] == 0x49)
-            return data.Length < 8 || fileLength < 8;
-        if (data.Length >= 2 && data[0] == 0x4D && data[1] == 0x4D)
-            return data.Length < 8 || fileLength < 8;
+        if (IsTiffByteOrderAndMagic(data))
+            return !IsValidTiffHeader(data, fileLength);
         if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
             return data.Length < 8 || fileLength < 128 ||
                 (data.Length >= 8 && BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) != 124);
