@@ -39,11 +39,11 @@ try
     File.WriteAllBytes(outsideRootAsset, readinessPng);
     SourceAssetInventoryReport rootedInventory =
         new SourceAssetClassifier().ClassifyFiles(
-            [nestedAssetA, nestedAssetB, outsideRootAsset], readinessRoot);
+            [nestedAssetB, nestedAssetA, outsideRootAsset], readinessRoot);
     Check("Source inventory preserves distinct relative paths for duplicate filenames and excludes outside-root paths",
         rootedInventory.FilesClassified == 2 &&
-        rootedInventory.Files.Select(item => item.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase)
-            .SetEquals(["level-a/shared.png", "level-b/shared.png"]) &&
+        rootedInventory.Files.Select(item => item.RelativePath)
+            .SequenceEqual(["level-a/shared.png", "level-b/shared.png"], StringComparer.OrdinalIgnoreCase) &&
         rootedInventory.Warnings.Count == 1 &&
         rootedInventory.Files.All(item => !Path.IsPathRooted(item.RelativePath)));
 
