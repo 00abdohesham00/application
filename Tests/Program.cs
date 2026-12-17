@@ -741,6 +741,18 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         mipPackageVerification.IsValid &&
         mipPackageVerification.ActualOutputBytes == mipPackage.Manifest.OutputBytes &&
         mipPackageVerification.ActualOutputSha256 == mipPackage.Manifest.OutputSha256);
+    var legacy2DMipManifest = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(mipPackage.ManifestPath))!.AsObject();
+    foreach (System.Text.Json.Nodes.JsonNode? level in legacy2DMipManifest["levels"]!.AsArray())
+        level!.AsObject().Remove("depthInBlocks");
+    string legacy2DMipManifestPath = Path.Combine(
+        mipPackageOutput, "legacy-2d-without-depth.manifest.json");
+    File.WriteAllText(legacy2DMipManifestPath, legacy2DMipManifest.ToJsonString());
+    Xbox360TextureMipPackageVerificationReport legacy2DMipVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(legacy2DMipManifestPath);
+    Check("Xenos mip package verifier preserves compatibility with 2D manifests that predate depth metadata",
+        legacy2DMipVerification.IsValid &&
+        legacy2DMipVerification.ActualOutputBytes == mipPackage.Manifest.OutputBytes);
 
     string duplicateManifestPath = Path.Combine(mipPackageOutput, "duplicate-property.manifest.json");
     string duplicateManifest = File.ReadAllText(mipPackage.ManifestPath);
