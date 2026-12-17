@@ -190,11 +190,42 @@ public static class Xbox360MaterialAssetPackageVerifier
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length is <= 0 or > MaximumManifestBytes)
                 throw new InvalidDataException(label + " is empty or exceeds the 64 MiB limit.");
-            return JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 32 });
+            JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 32 });
+            try
+            {
+                RejectDuplicateProperties(document.RootElement, "$");
+                return document;
+            }
+            catch
+            {
+                document.Dispose();
+                throw;
+            }
         }
         catch (JsonException ex)
         {
             throw new InvalidDataException(label + " JSON is malformed.", ex);
+        }
+    }
+
+    private static void RejectDuplicateProperties(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidDataException(
+                        $"Material package JSON contains duplicate property '{property.Name}' at {path}.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, $"{path}[{index++}]");
         }
     }
 
