@@ -285,7 +285,6 @@ public sealed class SourceAssetClassifier
         if (typeSize is not (1 or 2 or 4) || pixelWidth == 0 ||
             faceCount is not (1 or 6) || levelCount > 32 || dfdLength == 0 ||
             (pixelDepth != 0 && pixelHeight == 0) ||
-            (pixelHeight == 0 && pixelDepth != 0) ||
             (faceCount == 6 && (pixelHeight == 0 || pixelDepth != 0)) ||
             (kvdLength == 0 && kvdOffset != 0) ||
             (sgdLength == 0 && sgdOffset != 0))
