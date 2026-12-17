@@ -79,6 +79,20 @@ public partial class MainWindow
             if (report.DuplicateGroupCount > 20)
                 summary.AppendLine($"Only the first 20 of {report.DuplicateGroupCount:N0} duplicate groups are shown.");
 
+            summary.AppendLine();
+            const int maximumDisplayedReadinessItems = 50;
+            summary.AppendLine($"Per-file readiness (first {Math.Min(report.Items.Count, maximumDisplayedReadinessItems):N0} of {report.Items.Count:N0}):");
+            foreach (SourceAssetReadinessItem item in report.Items.Take(maximumDisplayedReadinessItems))
+            {
+                string displayPath = string.IsNullOrWhiteSpace(item.RelativePath)
+                    ? item.FileName
+                    : item.RelativePath;
+                summary.AppendLine($"{item.State} | {displayPath} | {FormatBytes(item.SizeBytes)}");
+                summary.AppendLine($"  Next step: {item.NextStep}");
+            }
+            if (report.Items.Count > maximumDisplayedReadinessItems)
+                summary.AppendLine($"  ... and {report.Items.Count - maximumDisplayedReadinessItems:N0} more files; the complete inventory remains available in the analysis report.");
+
             if (report.Warnings.Count > 0)
             {
                 summary.AppendLine();
