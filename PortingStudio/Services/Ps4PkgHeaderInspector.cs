@@ -161,6 +161,8 @@ public sealed class Ps4PkgHeaderInspector
             warnings.Add("The package content ID is empty or unavailable in the public header.");
 
         var preview = new List<Ps4PkgEntryReport>(Math.Min((int)entryCount, MaximumPreviewEntries));
+        var validEntryRanges = new List<(ulong Start, ulong End)>(
+            Math.Min((int)entryCount, 100_000));
         int invalidEntryRangeCount = 0;
         int encryptedEntryCount = 0;
 
@@ -193,6 +195,8 @@ public sealed class Ps4PkgHeaderInspector
 
                 if (outsidePackage || overlapsFixedHeader || overlapsEntryTable)
                     invalidEntryRangeCount++;
+                else if (dataSize > 0)
+                    validEntryRanges.Add(((ulong)dataOffset, dataEnd));
 
                 if (preview.Count < MaximumPreviewEntries)
                 {
@@ -205,8 +209,25 @@ public sealed class Ps4PkgHeaderInspector
             }
         }
 
+        validEntryRanges.Sort(static (left, right) =>
+            left.Start != right.Start ? left.Start.CompareTo(right.Start) : left.End.CompareTo(right.End));
+        ulong furthestEntryEnd = 0;
+        int overlappingEntryRangeCount = 0;
+        foreach ((ulong start, ulong end) in validEntryRanges)
+        {
+            if (start < furthestEntryEnd)
+                overlappingEntryRangeCount++;
+            if (end > furthestEntryEnd)
+                furthestEntryEnd = end;
+        }
+        if (overlappingEntryRangeCount > 0)
+        {
+            invalidEntryRangeCount += overlappingEntryRangeCount;
+            warnings.Add($"{overlappingEntryRangeCount:N0} PKG entry payload range(s) overlap another entry payload.");
+        }
+
         if (invalidEntryRangeCount > 0)
-            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap fixed header/entry-table metadata.");
+            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap package metadata/another payload.");
 
         cancellationToken.ThrowIfCancellationRequested();
         string assessment = pfsImageCount > 0
