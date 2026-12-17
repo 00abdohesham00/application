@@ -23,6 +23,8 @@ The latest branch work adds `GlbToPsmbConversionService`: supported embedded GLB
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
+**Latest source-container validation increment (not yet Windows-verified):** KTX2 identification now reads a bounded prefix large enough for its maximum 32-entry level index and checks index size, per-level offsets/lengths, 8-byte payload alignment, file bounds, metadata overlap, metadata alignment, and basic dimensional/array/cubemap consistency. Focused fixtures now use a two-level synthetic container and exercise invalid metadata and level overlap. This only establishes structural plausibility; it does not decode KTX2 payloads, transcode Basis/UASTC, or produce Xbox 360 texture data.
+
 **Latest source-inventory increment (not yet Windows-verified):** source signature triage now recognizes KTX2 (including its 80-byte header fields, valid type/dimension/face/level values, bounded DFD/KVD/SGD ranges, and truncated-header rejection), BMP (declared file size, pixel offset and DIB-header bounds), and TIFF identifiers. KTX2 extension mismatches remain visible as signature/extension conflicts rather than being silently renamed. Focused regression fixtures cover KTX2 valid/mislabeled/truncated cases plus BMP and TIFF identification. These checks identify candidate container types only; they do not decode these formats or certify conversion. The new tests have not yet been executed on Windows.
 
 ## Consolidated progress
