@@ -283,7 +283,7 @@ public sealed class SourceAssetClassifier
         ulong sgdLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(72, 8));
 
         if (typeSize is not (1 or 2 or 4) || pixelWidth == 0 ||
-            faceCount is not (1 or 6) || levelCount is 0 or > 32 || dfdLength == 0 ||
+            faceCount is not (1 or 6) || levelCount > 32 || dfdLength == 0 ||
             (pixelDepth != 0 && (pixelHeight == 0 || layerCount != 0 || faceCount != 1)) ||
             (pixelHeight == 0 && (pixelDepth != 0 || layerCount != 0 || faceCount != 1)) ||
             (faceCount == 6 && (pixelHeight == 0 || pixelDepth != 0)) ||
@@ -291,7 +291,8 @@ public sealed class SourceAssetClassifier
             (sgdLength == 0 && sgdOffset != 0))
             return false;
 
-        ulong levelIndexEnd = (ulong)headerLength + ((ulong)levelCount * levelIndexEntryLength);
+        int effectiveLevelCount = levelCount == 0 ? 1 : (int)levelCount;
+        ulong levelIndexEnd = (ulong)headerLength + ((ulong)effectiveLevelCount * levelIndexEntryLength);
         if (levelIndexEnd > (ulong)fileLength || data.Length < (int)levelIndexEnd)
             return false;
 
@@ -315,13 +316,13 @@ public sealed class SourceAssetClassifier
             Overlaps(kvdOffset, kvdLength, sgdOffset, sgdLength))
             return false;
 
-        for (int level = 0; level < (int)levelCount; level++)
+        for (int level = 0; level < effectiveLevelCount; level++)
         {
             int entryOffset = headerLength + (level * levelIndexEntryLength);
             ulong byteOffset = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset, 8));
             ulong byteLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset + 8, 8));
             ulong uncompressedLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset + 16, 8));
-            if (byteLength == 0 || uncompressedLength == 0 || (byteOffset & 7) != 0 ||
+            if (byteLength == 0 || uncompressedLength == 0 ||
                 byteOffset < levelIndexEnd || !RangeFits(byteOffset, byteLength, fileLength) ||
                 Overlaps(byteOffset, byteLength, dfdOffset, dfdLength) ||
                 Overlaps(byteOffset, byteLength, kvdOffset, kvdLength) ||
