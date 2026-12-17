@@ -4909,7 +4909,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         unverifiedRmaPlan.Plan.Materials.Single().TextureBindings.Count == 0 &&
         unverifiedRmaPlan.Plan.Materials.Single().EstimatedTextureSamplers == 0 &&
         unverifiedRmaPlan.Plan.Materials.Single().ManualReviewItems.Any(item =>
-            item.Contains("no recognized target binding", StringComparison.OrdinalIgnoreCase)));
+            item.Contains("no recognized target binding", StringComparison.OrdinalIgnoreCase)) &&
+        unverifiedRmaPlan.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("channel packing is not established", StringComparison.OrdinalIgnoreCase)));
 
     var maskedFactorOnlyFixture = new ConvertedMaterialDescription(
         "MaskedFactorOnly", null, new[] { 1.0, 1.0, 1.0 }, null, null, 0.8, 0, 1.0, null, 0, null, null, 2,
