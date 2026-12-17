@@ -1,4 +1,5 @@
 # Unreleased
+- Tightened KTX2 dimensional validation: cubemaps must be square, and 3D textures cannot declare array layers. Added malformed cubemap and 3D-array fixtures.
 - Expanded TIFF regression fixtures to cover big-endian classic TIFF, out-of-range classic first-IFD offsets, and invalid BigTIFF offset-size/reserved fields.
 - Rooted source inventory results are now sorted by normalized relative path (rather than basename alone), keeping same-named files in separate folders deterministic in exports and summaries.
 - Added the `.btf` and `.tf8` BigTIFF extensions to source classification and texture inventory; a matching extension remains only a candidate unless the BigTIFF header is structurally verified. Added verified `.btf` and unverified `.tf8` fixtures.
