@@ -668,3 +668,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - F: Xbox 360 material shader-package output now validates existing parent directories before creating the output path, then revalidates afterward to guard against linked/reparse-point parents.
+
+
+- F: the generated Shader Model 3.0 material path now consumes scalar metallic/roughness factors through an explicitly qualified Blinn-Phong approximation instead of ignoring them. Metallic affects diffuse/specular constants, roughness affects shininess, and packed ORM/RMA textures remain an explicit unsupported item.

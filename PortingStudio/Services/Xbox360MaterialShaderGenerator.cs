@@ -129,11 +129,33 @@ public sealed class Xbox360MaterialShaderGenerator
         }
 
         bool unlit = material.IlluminationModel == 0;
-        float[] diffuse = Color(material.Diffuse, maps.ContainsKey("diffuse") ? 1f : null, 1f, "Kd", review);
-        float[] specular = Color(material.Specular, maps.ContainsKey("specular") ? 1f : null, 0f, "Ks", review);
+        bool hasPbrFactors = material.Roughness.HasValue || material.Metallic.HasValue;
+        float[] diffuse;
+        float[] specular;
+        float power;
+        if (hasPbrFactors)
+        {
+            // Approximate glTF/MTL metallic-roughness with the existing Blinn-Phong
+            // shader constants. Keep the base-color factor intact, including black.
+            float[] baseColor = Color(material.Diffuse, null, 1f, "Kd", review);
+            float metallic = (float)Math.Clamp(Finite(material.Metallic ?? 0, "Pm"), 0, 1);
+            float roughness = (float)Math.Clamp(Finite(material.Roughness ?? 1, "Pr"), 0, 1);
+            diffuse = baseColor.Select(value => value * (1f - metallic)).ToArray();
+            specular = baseColor.Select(value => 0.04f * (1f - metallic) + value * metallic).ToArray();
+            double roughnessFloor = Math.Max(roughness, 0.045);
+            power = (float)Math.Clamp(2d / Math.Pow(roughnessFloor, 4d) - 2d, 1d, 1000d);
+            review.Add("PBR metallic/roughness factors were approximated as Blinn-Phong diffuse, specular F0 and shininess; this is a visual approximation, not physically based shading.");
+            if (material.Specular is not null)
+                review.Add("The source Ks value is superseded by the metallic-roughness specular approximation.");
+        }
+        else
+        {
+            diffuse = Color(material.Diffuse, maps.ContainsKey("diffuse") ? 1f : null, 1f, "Kd", review);
+            specular = Color(material.Specular, maps.ContainsKey("specular") ? 1f : null, 0f, "Ks", review);
+            power = (float)Math.Clamp(Finite(material.Shininess, "Ns"), 1, 1000);
+        }
         float[] emissive = Color(material.Emissive, maps.ContainsKey("emissive") ? 1f : null, 0f, "Ke", review);
         float opacity = (float)Math.Clamp(Finite(material.Opacity, "d"), 0, 1);
-        float power = (float)Math.Clamp(Finite(material.Shininess, "Ns"), 1, 1000);
 
         var features = Xbox360ShaderFeatures.None;
         if (unlit) features |= Xbox360ShaderFeatures.Unlit;
@@ -162,8 +184,9 @@ public sealed class Xbox360MaterialShaderGenerator
         if (!features.HasFlag(Xbox360ShaderFeatures.SpecularMap) && maps.Remove("specular"))
             review.Add("map_Ks is ignored because this material has no specular term.");
 
-        if (material.Roughness.HasValue || material.Metallic.HasValue)
-            review.Add("PBR roughness/metallic values are not converted.");
+        if (maps.Values.Any(texture => texture.Property.Equals("map_ORM", StringComparison.OrdinalIgnoreCase) ||
+            texture.Property.Equals("map_RMA", StringComparison.OrdinalIgnoreCase)))
+            review.Add("Packed metallic/roughness/occlusion texture channels are not sampled by the generated Blinn-Phong shader; only scalar PBR factors are approximated.");
         if (material.HaloDissolveFactor.HasValue) review.Add("Halo dissolve is not converted.");
         foreach (string unsupported in material.UnsupportedProperties)
             review.Add($"Unsupported source property: {unsupported}.");
