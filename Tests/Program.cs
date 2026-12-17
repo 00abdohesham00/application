@@ -2289,6 +2289,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Raster header inspector rejects zero-dimension TGA headers",
         zeroDimensionTgaRejected);
 
+    byte[] truncatedImageIdTga = (byte[])tgaHeader.Clone();
+    truncatedImageIdTga[0] = 4;
+    string truncatedImageIdPath = Path.Combine(temp, "truncated-image-id.tga");
+    File.WriteAllBytes(truncatedImageIdPath, truncatedImageIdTga);
+    bool truncatedImageIdHeaderRejected = false;
+    try { rasterHeaderInspector.Inspect(truncatedImageIdPath); }
+    catch (InvalidDataException) { truncatedImageIdHeaderRejected = true; }
+    Check("Raster header inspector rejects a TGA image ID length beyond the available file bytes",
+        truncatedImageIdHeaderRejected);
+    bool truncatedImageIdDecodeRejected = false;
+    try { new TgaTextureDecoder().Decode(truncatedImageIdPath); }
+    catch (InvalidDataException) { truncatedImageIdDecodeRejected = true; }
+    Check("TGA decoder rejects a truncated image ID before reading pixel data",
+        truncatedImageIdDecodeRejected);
+
     string disguisedTgaPath = Path.Combine(temp, "not-a-tga.bin");
     File.WriteAllBytes(disguisedTgaPath, tgaHeader);
     bool signaturelessNonTgaRejected = false;
