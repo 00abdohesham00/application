@@ -2301,6 +2301,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     }
     string bundledMaterialTexture = Path.Combine(
         xboxMaterialPackagePath, "textures", "texture_0000.ppm");
+    string xboxMaterialManifestPath = xboxMaterialPackage.ManifestPath;
+    string originalXboxMaterialManifest = File.ReadAllText(xboxMaterialManifestPath);
+    File.WriteAllText(xboxMaterialManifestPath,
+        originalXboxMaterialManifest.Replace(
+            "textures/texture_0000.ppm", "../texture_0000.ppm", StringComparison.Ordinal));
+    bool traversalMaterialPathRejected = false;
+    try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
+    catch (InvalidDataException) { traversalMaterialPathRejected = true; }
+    Check("Xbox 360 material package verifier rejects manifest texture paths escaping the package",
+        traversalMaterialPathRejected);
+    File.WriteAllText(xboxMaterialManifestPath, originalXboxMaterialManifest);
     File.AppendAllText(bundledMaterialTexture, "tampered");
     bool tamperedMaterialTextureRejected = false;
     try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
