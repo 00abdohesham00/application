@@ -42,12 +42,19 @@ public sealed class PreparedPackageManifestService
                 throw new InvalidDataException($"Package manifest exceeds the {MaximumPackageFiles:N0}-file safety limit.");
             var info = new FileInfo(file);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"Reparse-point file is not accepted: {file}");
-            totalBytes = checked(totalBytes + info.Length);
+            using var stream = new FileStream(
+                file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 128 * 1024, FileOptions.SequentialScan);
+            long fileBytes = stream.Length;
+            totalBytes = checked(totalBytes + fileBytes);
             if (totalBytes > MaximumPackageBytes)
                 throw new InvalidDataException("Package manifest exceeds the 4 GiB safety limit.");
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
             string hash = ComputeSha256(stream, cancellationToken);
-            files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),info.Length,hash,info.Extension.ToLowerInvariant()));
+            if (stream.Length != fileBytes)
+                throw new IOException($"Package file length changed while its manifest hash was calculated: {file}");
+            files.Add(new PreparedPackageFile(
+                Path.GetRelativePath(root, file).Replace('\\', '/'),
+                fileBytes, hash, info.Extension.ToLowerInvariant()));
         }
         var manifest = new PreparedPackageManifest(
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
