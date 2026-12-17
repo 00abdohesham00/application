@@ -2378,6 +2378,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TGA decoder expands raw 8-bit grayscale to opaque BGRA",
         grayscaleTgaDecoded.BgraPixels.SequenceEqual(new byte[] { 77, 77, 77, 255 }));
 
+    byte[] rightOriginTga = (byte[])trueColorTga.Clone();
+    rightOriginTga[12] = 2;
+    rightOriginTga[17] = 0x30;
+    rightOriginTga = rightOriginTga[..18].Concat(new byte[]
+    {
+        0, 0, 255, 0, 255, 0
+    }).ToArray();
+    string rightOriginTgaPath = Path.Combine(temp, "right-origin.tga");
+    File.WriteAllBytes(rightOriginTgaPath, rightOriginTga);
+    TgaDecodedTexture rightOriginDecoded = new TgaTextureDecoder().Decode(rightOriginTgaPath);
+    Check("TGA decoder normalizes right-origin image columns to left-to-right output",
+        rightOriginDecoded.BgraPixels.SequenceEqual(new byte[]
+        {
+            0, 255, 0, 255, 0, 0, 255, 255
+        }));
+
+    byte[] alphaTga = new byte[22];
+    alphaTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(alphaTga.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(alphaTga.AsSpan(14, 2), 1);
+    alphaTga[16] = 32;
+    alphaTga[17] = 0x28;
+    alphaTga[18] = 10; alphaTga[19] = 20; alphaTga[20] = 30; alphaTga[21] = 64;
+    string alphaTgaPath = Path.Combine(temp, "alpha.tga");
+    File.WriteAllBytes(alphaTgaPath, alphaTga);
+    TgaDecodedTexture alphaTgaDecoded = new TgaTextureDecoder().Decode(alphaTgaPath);
+    Check("TGA decoder preserves declared 8-bit alpha in 32-bit true-color pixels",
+        alphaTgaDecoded.BgraPixels.SequenceEqual(new byte[] { 10, 20, 30, 64 }));
+
     byte[] bottomOriginTga = new byte[30];
     bottomOriginTga[2] = 2;
     BinaryPrimitives.WriteUInt16LittleEndian(bottomOriginTga.AsSpan(12, 2), 2);
