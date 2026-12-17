@@ -35,6 +35,8 @@ TIFF fixtures now also exercise big-endian classic TIFF and malformed classic/Bi
 
 Truncated TIFF byte-order/magic prefixes are also explicitly rejected as malformed, with a short-prefix fixture.
 
+Classic TIFF signatures accept `.tif`/`.tiff`; BigTIFF signatures additionally accept `.btf`/`.tf8`. A classic TIFF carrying a BigTIFF-only extension is explicitly reported as a mismatch.
+
 **TIFF/BigTIFF triage increment (not yet Windows-verified):** classic TIFF now checks the first-IFD offset against file bounds; BigTIFF is identified separately and validates byte order, 8-byte offset-size declaration, reserved field, and first-IFD offset. Both little- and big-endian BigTIFF fixtures and a malformed offset fixture were added. No TIFF image decoding is implemented.
 
 KTX2 checks now also reject non-square cubemaps and 3D textures with array layers, with focused malformed fixtures added. These checks remain header-level structural triage, not payload decoding.
