@@ -51,6 +51,66 @@ public static class Xbox360TextureTiling
     }
 
     /// <summary>
+    /// Tiles tightly packed linear 2D blocks into the minimum address span
+    /// referenced by the Xenos 2D address function. Padding bytes are zero.
+    /// This is an address-layout transform, not a certified GPU allocation size.
+    /// </summary>
+    public static byte[] Tile2D(
+        ReadOnlySpan<byte> linearData,
+        int widthInBlocks,
+        int heightInBlocks,
+        int pitchInBlocks,
+        int bytesPerBlock,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        _ = BitOperationsLog2(bytesPerBlock);
+        if (widthInBlocks <= 0 || heightInBlocks <= 0 ||
+            widthInBlocks > MaximumDimensionInBlocks ||
+            heightInBlocks > MaximumDimensionInBlocks)
+            throw new ArgumentOutOfRangeException(nameof(widthInBlocks),
+                "Texture block dimensions must be between 1 and 8192.");
+        if (pitchInBlocks < widthInBlocks ||
+            pitchInBlocks > MaximumDimensionInBlocks ||
+            pitchInBlocks % StoragePitchHeightAlignmentBlocks != 0)
+            throw new ArgumentOutOfRangeException(nameof(pitchInBlocks),
+                "Xenos 2D tiled pitch must cover the width and be aligned to 32 blocks.");
+
+        long expectedInputBytes = checked((long)widthInBlocks * heightInBlocks * bytesPerBlock);
+        if (expectedInputBytes > MaximumBufferBytes || linearData.Length != expectedInputBytes)
+            throw new InvalidDataException("Linear 2D block data length does not match the bounded dimensions.");
+
+        long maximumEnd = 0;
+        for (int y = 0; y < heightInBlocks; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int x = 0; x < widthInBlocks; x++)
+            {
+                if ((x & 63) == 0) cancellationToken.ThrowIfCancellationRequested();
+                long end = checked(GetTiled2DOffset(x, y, pitchInBlocks, bytesPerBlock) + bytesPerBlock);
+                if (end > maximumEnd) maximumEnd = end;
+            }
+        }
+        if (maximumEnd <= 0 || maximumEnd > MaximumBufferBytes)
+            throw new InvalidDataException("Minimum Xenos 2D tiled address span exceeds the 512 MiB safety limit.");
+
+        byte[] tiled = new byte[checked((int)maximumEnd)];
+        for (int y = 0; y < heightInBlocks; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int x = 0; x < widthInBlocks; x++)
+            {
+                if ((x & 63) == 0) cancellationToken.ThrowIfCancellationRequested();
+                long sourceOffset = ((long)y * widthInBlocks + x) * bytesPerBlock;
+                long destinationOffset = GetTiled2DOffset(x, y, pitchInBlocks, bytesPerBlock);
+                linearData.Slice(checked((int)sourceOffset), bytesPerBlock)
+                    .CopyTo(tiled.AsSpan(checked((int)destinationOffset), bytesPerBlock));
+            }
+        }
+        return tiled;
+    }
+
+    /// <summary>
     /// Untiles a 2D surface from Xenos block order into tightly packed linear
     /// block order. The input must contain the full format-specific padded
     /// storage extent (128, 64 or 32 blocks per axis). Only logical blocks are copied.

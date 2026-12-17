@@ -78,6 +78,82 @@ public static class Xbox360Texture3DTiling
     }
 
     /// <summary>
+    /// Tiles tightly packed linear 3D volume blocks into the minimum address
+    /// span referenced by the Xenos 3D address function. Padding bytes are zero.
+    /// This is an address-layout transform, not a certified GPU allocation size.
+    /// </summary>
+    public static byte[] Tile3D(
+        ReadOnlySpan<byte> linearData,
+        int widthInBlocks,
+        int heightInBlocks,
+        int depthInBlocks,
+        int pitchInBlocks,
+        int bytesPerBlock,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateBlockSize(bytesPerBlock);
+        if (widthInBlocks <= 0 || heightInBlocks <= 0 ||
+            widthInBlocks > MaximumWidthOrHeightInBlocks ||
+            heightInBlocks > MaximumWidthOrHeightInBlocks)
+            throw new ArgumentOutOfRangeException(nameof(widthInBlocks),
+                "Xenos 3D width and height must be between 1 and 2048 blocks.");
+        if (depthInBlocks <= 0 || depthInBlocks > MaximumDepthInBlocks)
+            throw new ArgumentOutOfRangeException(nameof(depthInBlocks),
+                "Xenos 3D depth must be between 1 and 1024 blocks.");
+        if (pitchInBlocks < widthInBlocks ||
+            pitchInBlocks > MaximumWidthOrHeightInBlocks ||
+            pitchInBlocks % StorageAlignmentBlocks != 0)
+            throw new ArgumentOutOfRangeException(nameof(pitchInBlocks),
+                "Xenos 3D pitch must cover the width and be aligned to 32 blocks.");
+
+        long expectedInputBytes = checked((long)widthInBlocks * heightInBlocks *
+            depthInBlocks * bytesPerBlock);
+        if (expectedInputBytes > MaximumBufferBytes || linearData.Length != expectedInputBytes)
+            throw new InvalidDataException("Linear 3D block data length does not match the bounded volume dimensions.");
+
+        int paddedHeight = AlignUp(heightInBlocks, StorageAlignmentBlocks);
+        long maximumEnd = 0;
+        for (int z = 0; z < depthInBlocks; z++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int y = 0; y < heightInBlocks; y++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (int x = 0; x < widthInBlocks; x++)
+                {
+                    if ((x & 63) == 0) cancellationToken.ThrowIfCancellationRequested();
+                    long end = checked(GetTiled3DOffset(
+                        x, y, z, pitchInBlocks, paddedHeight, bytesPerBlock) + bytesPerBlock);
+                    if (end > maximumEnd) maximumEnd = end;
+                }
+            }
+        }
+        if (maximumEnd <= 0 || maximumEnd > MaximumBufferBytes)
+            throw new InvalidDataException("Minimum Xenos 3D tiled address span exceeds the 512 MiB safety limit.");
+
+        byte[] tiled = new byte[checked((int)maximumEnd)];
+        for (int z = 0; z < depthInBlocks; z++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            for (int y = 0; y < heightInBlocks; y++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                for (int x = 0; x < widthInBlocks; x++)
+                {
+                    if ((x & 63) == 0) cancellationToken.ThrowIfCancellationRequested();
+                    long sourceOffset = (((long)z * heightInBlocks + y) * widthInBlocks + x) * bytesPerBlock;
+                    long destinationOffset = GetTiled3DOffset(
+                        x, y, z, pitchInBlocks, paddedHeight, bytesPerBlock);
+                    linearData.Slice(checked((int)sourceOffset), bytesPerBlock)
+                        .CopyTo(tiled.AsSpan(checked((int)destinationOffset), bytesPerBlock));
+                }
+            }
+        }
+        return tiled;
+    }
+
+    /// <summary>
     /// Converts one 3D tiled subresource into tightly packed linear block order.
     /// The source allocation is validated against each computed interleaved address.
     /// </summary>
