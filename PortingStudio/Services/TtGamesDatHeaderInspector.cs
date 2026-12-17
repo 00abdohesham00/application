@@ -250,21 +250,24 @@ public sealed class TtGamesDatHeaderInspector
         uint overlappingRecords = 0;
         uint exactAliasRecords = 0;
         uint partialOverlapRecords = 0;
+        cancellationToken.ThrowIfCancellationRequested();
         validPayloadRanges.Sort(static (left, right) =>
         {
             int byStart = left.Start.CompareTo(right.Start);
             return byStart != 0 ? byStart : left.End.CompareTo(right.End);
         });
+        cancellationToken.ThrowIfCancellationRequested();
 
         ulong furthestEnd = 0;
+        (ulong Start, ulong End) previousRange = default;
         bool hasPreviousRange = false;
-        var seenPayloadRanges = new HashSet<(ulong Start, ulong End)>();
         int rangeIndex = 0;
         foreach (var range in validPayloadRanges)
         {
             if ((rangeIndex++ & 0x3FF) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
-            bool exactAlias = !seenPayloadRanges.Add((range.Start, range.End));
+            bool exactAlias = hasPreviousRange &&
+                range.Start == previousRange.Start && range.End == previousRange.End;
             if (hasPreviousRange && range.Start < furthestEnd)
             {
                 overlappingRecords++;
@@ -275,10 +278,9 @@ public sealed class TtGamesDatHeaderInspector
             }
 
             if (!hasPreviousRange || range.End > furthestEnd)
-            {
                 furthestEnd = range.End;
-                hasPreviousRange = true;
-            }
+            previousRange = range;
+            hasPreviousRange = true;
         }
 
         if (outOfBoundsRecords > 0)
