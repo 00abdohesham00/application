@@ -2260,6 +2260,36 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Indexed mesh exporter writes versioned PSMB header", indexedExport.PartsWritten == 1 && indexedHeaderValid);
     Check("Indexed mesh exporter writes material, vertex/index counts and compact index format", indexedCountsValid && indexedExport.TriangleCount == 2 && indexedExport.IndexCount == 6);
     Check("Indexed mesh exporter writes finite interleaved vertex payload", indexedPayloadValid && new FileInfo(indexedMeshPath).Length > 32);
+
+    string xboxMaterialPackagePath = Path.Combine(temp, "Xbox360MaterialPipeline");
+    Xbox360MaterialAssetPipelineResult xboxMaterialPackage =
+        new Xbox360MaterialAssetPipeline().GenerateAndWrite(
+            mtl, indexedMeshPath, xboxMaterialPackagePath, project);
+    using (System.Text.Json.JsonDocument xboxMaterialManifest =
+        System.Text.Json.JsonDocument.Parse(File.ReadAllText(xboxMaterialPackage.ManifestPath)))
+    {
+        System.Text.Json.JsonElement manifestRoot = xboxMaterialManifest.RootElement;
+        System.Text.Json.JsonElement sourceAssets = manifestRoot.GetProperty("SourceAssets");
+        System.Text.Json.JsonElement textureFiles = manifestRoot.GetProperty("TextureFiles");
+        bool sourceHashesMatch =
+            sourceAssets.GetProperty("Mtl").GetProperty("Sha256").GetString() ==
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(mtl))) &&
+            sourceAssets.GetProperty("Psmb").GetProperty("Sha256").GetString() ==
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(indexedMeshPath)));
+        bool bundledTextureMatches = textureFiles.GetArrayLength() == 1 &&
+            textureFiles[0].GetProperty("Sha256").GetString() ==
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    File.ReadAllBytes(Path.Combine(xboxMaterialPackagePath, "textures", "texture_0000.ppm"))));
+        Check("Xbox 360 material pipeline writes matched shader bindings and bundled textures",
+            xboxMaterialPackage.MatchedSubmeshes == 1 &&
+            xboxMaterialPackage.Materials == 1 &&
+            xboxMaterialPackage.BundledTextures == 1 &&
+            xboxMaterialPackage.ShaderFiles > 0 &&
+            File.Exists(Path.Combine(xboxMaterialPackagePath, "bindings.json")) &&
+            File.Exists(xboxMaterialPackage.ManifestPath));
+        Check("Xbox 360 material package manifest hashes the exact MTL, PSMB and bundled texture payloads",
+            sourceHashesMatch && bundledTextureMatches);
+    }
     bool indexedOverwriteBlocked = false;
     try { new IndexedMeshBufferExporter().Export(obj, indexedMeshPath); } catch (IOException) { indexedOverwriteBlocked = true; }
     Check("Indexed mesh exporter refuses to overwrite an existing output", indexedOverwriteBlocked);
