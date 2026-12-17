@@ -49,6 +49,21 @@ try
     Check("Source asset classifier preserves KTX2 signature evidence when extension mismatches",
         mismatchKtx2.Kind == SourceAssetKind.Ktx2Texture &&
         mismatchKtx2.Evidence == SourceAssetEvidence.SignatureExtensionMismatch);
+    string verifiedBmp = Path.Combine(readinessRoot, "verified.bmp");
+    byte[] bmpHeader = new byte[14];
+    bmpHeader[0] = 0x42; bmpHeader[1] = 0x4D;
+    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(2, 4), 14);
+    File.WriteAllBytes(verifiedBmp, bmpHeader);
+    SourceAssetClassification bmpClassification = new SourceAssetClassifier().Classify(verifiedBmp);
+    Check("Source asset classifier recognizes BMP file header",
+        bmpClassification.Kind == SourceAssetKind.BmpTexture &&
+        bmpClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string verifiedTiff = Path.Combine(readinessRoot, "verified.tif");
+    File.WriteAllBytes(verifiedTiff, new byte[] { 0x49, 0x49, 42, 0, 8, 0, 0, 0 });
+    SourceAssetClassification tiffClassification = new SourceAssetClassifier().Classify(verifiedTiff);
+    Check("Source asset classifier recognizes little-endian TIFF identifier",
+        tiffClassification.Kind == SourceAssetKind.TiffTexture &&
+        tiffClassification.Evidence == SourceAssetEvidence.SignatureVerified);
     string truncatedKtx2 = Path.Combine(readinessRoot, "truncated.ktx2");
     File.WriteAllBytes(truncatedKtx2, ktx2Header[..32]);
     SourceAssetClassification shortKtx2 = new SourceAssetClassifier().Classify(truncatedKtx2);
