@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private ObjMeshData? _currentObjMesh;
     private CancellationTokenSource? _preparedPackageCancellation;
     private CancellationTokenSource? _pkgMetadataExtractionCancellation;
+    private CancellationTokenSource? _analysisCancellation;
 
     private readonly List<GeometryModel3D> _currentGeometryModels = new();
     private readonly Dictionary<GeometryModel3D, Material> _originalMaterials = new();
@@ -255,18 +256,31 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_analysisCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken cancellationToken = cancellation.Token;
+        _analysisCancellation = cancellation;
+        CancelAnalysisButton.IsEnabled = true;
+        System.Windows.Controls.Button? analyzeButton = sender as System.Windows.Controls.Button;
+        if (analyzeButton is not null)
+            analyzeButton.IsEnabled = false;
+
         try
         {
             StatusText.Text = "Analyzing assets...";
             FooterText.Text =
-                "Scanning directory tree and classifying assets. Large projects may take some time.";
+                "Scanning directory tree and classifying assets. Use Cancel Analysis to stop safely.";
 
             ScanReport report = _lastReport =
-                await _analyzer.AnalyzeAsync(_selectedPath);
+                await _analyzer.AnalyzeAsync(_selectedPath, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             TtGamesGameAnalysisReport ttGamesReport = _lastTtGamesReport =
-                await new TtGamesGameAnalyzer().AnalyzeAsync(_selectedPath);
+                await new TtGamesGameAnalyzer().AnalyzeAsync(_selectedPath, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             _filesView = CollectionViewSource.GetDefaultView(report.Files);
             _filesView.Filter = IsAssetVisible;
 
@@ -292,6 +306,11 @@ public partial class MainWindow : Window
 
             ExportReport(report);
         }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Asset analysis cancelled";
+            FooterText.Text = "Directory scanning and metadata inspection were cancelled. Source files were not modified.";
+        }
         catch (Exception ex)
         {
             StatusText.Text = "Analysis failed";
@@ -302,6 +321,20 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Hand);
         }
+        finally
+        {
+            _analysisCancellation = null;
+            CancelAnalysisButton.IsEnabled = false;
+            if (analyzeButton is not null)
+                analyzeButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelAnalysis_Click(object sender, RoutedEventArgs e)
+    {
+        _analysisCancellation?.Cancel();
+        StatusText.Text = "Analysis cancellation requested...";
+        FooterText.Text = "Finishing the current safe inspection step. No source files will be changed.";
     }
 
     private async void ExtractPkgMetadata_Click(object sender, RoutedEventArgs e)
