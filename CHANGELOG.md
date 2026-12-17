@@ -1,3 +1,10 @@
+## 2026-12-17 — 3D DDS volume storage estimation integration
+
+- DDS inspection reports now expose the parsed volume depth as a non-breaking additional property.
+- The texture-storage estimate UI now supports single-volume 3D DDS files and reports per-mip width, height, depth and linear payload bytes using the existing volume estimator.
+- Array and cube-map restrictions remain explicit; the estimate is linear payload only, not a Xenos allocation or runtime compatibility result.
+- Windows .NET 10 WPF Release build and regression-project compilation passed at commit `575a94c` (Actions run `50164151671`); regression execution was skipped.
+
 ## 2026-12-17 — Explicit Xenos 3D volume mip-package workflow
 
 - Added a 3D volume mip-package builder that composes the existing 3D Xenos untile and endian-conversion stages, records per-level depth, and emits source/output SHA-256 metadata.
