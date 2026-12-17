@@ -75,6 +75,7 @@ public sealed class GlbGeometryImporter
         var warnings = new List<string>
         {
             "Materials, skins, morph targets and animations are not exported.",
+            "COLOR_0 vertex colors, TANGENT frames, TEXCOORD_1 and higher UV sets, and custom vertex attributes are not exported by the OBJ intermediate.",
             "POSITION supports FLOAT VEC3; NORMAL supports FLOAT or normalized signed BYTE/SHORT VEC3; TEXCOORD_0 supports FLOAT or normalized unsigned BYTE/SHORT VEC2. Only embedded buffer data is read."
         };
         int verticesWritten = 0;

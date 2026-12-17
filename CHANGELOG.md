@@ -344,3 +344,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 
 - Added a GLB material/texture extraction service and desktop action. It exports supported glTF PBR material properties to a JSON manifest and copies embedded PNG/JPEG image bufferViews into a staged output folder with signature checks, per-image and aggregate payload limits, source/image SHA-256 records, cancellation and staged publication. GLB material extraction now supports safe local relative PNG/JPEG image files and bounded base64 data URIs in addition to embedded bufferViews; remote URLs and paths escaping the GLB directory are rejected. Added a combined transactional GLB asset package workflow that bundles validated PSMB geometry, material/image extraction and a SHA-256 package inventory. Remote URLs, sampler and KHR_texture_transform metadata are recorded but not applied to UVs; shader generation and Xenos-native packing remain explicitly unsupported.
+
+
+## GLB geometry import loss disclosure — 17 December 2026
+
+- **A:** clarified the GLB-to-OBJ import report so it explicitly discloses omitted vertex color (`COLOR_0`), tangent (`TANGENT`), secondary and later UV sets (`TEXCOORD_1+`), and custom vertex attributes.
+- This is a transparency improvement: the importer still exports only POSITION, optional NORMAL and TEXCOORD_0, triangle indices, and active-scene transforms. It does not silently imply that unsupported vertex streams were preserved.
+- No regression suite was run for this documentation/warning-only increment; the previously reported local checkpoint remains 710 passed, 0 failed at the preceding code revision.
