@@ -126,6 +126,17 @@ public sealed class GlbMaterialMtlExporter
                 AddWarning(warnings, $"Material '{name}' has a glTF occlusionTexture strength that MTL cannot preserve; review ambient-occlusion intensity.");
             if (ReadBoolean(material, "doubleSided", false))
                 AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
+            if (material.TryGetProperty("extensions", out JsonElement materialExtensions))
+            {
+                if (materialExtensions.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"GLB material {i} extensions must be an object.");
+                foreach (JsonProperty extension in materialExtensions.EnumerateObject())
+                {
+                    if (extension.Value.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException($"GLB material extension '{extension.Name}' must be an object.");
+                    AddWarning(warnings, $"Material '{name}' uses glTF extension '{extension.Name}'; its data is retained in materials.json but is not translated into the MTL approximation.");
+                }
+            }
             output.AppendLine();
         }
 

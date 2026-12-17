@@ -163,6 +163,10 @@ public sealed class GlbMaterialTextureExtractor
                     JsonElement pbr = material.TryGetProperty("pbrMetallicRoughness", out JsonElement pbrElement) ? pbrElement : default;
                     if (pbr.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
                         throw new InvalidDataException("GLB pbrMetallicRoughness must be an object.");
+                    JsonElement materialExtensions = material.TryGetProperty("extensions", out JsonElement extensionElement)
+                        ? extensionElement : default;
+                    if (materialExtensions.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
+                        throw new InvalidDataException($"GLB material {i} extensions must be an object.");
                     var slots = new Dictionary<string, object?>();
                     AddTextureSlot(slots, "baseColor", pbr, "baseColorTexture", root, textureFiles, warnings, i);
                     AddTextureSlot(slots, "metallicRoughness", pbr, "metallicRoughnessTexture", root, textureFiles, warnings, i);
@@ -184,6 +188,7 @@ public sealed class GlbMaterialTextureExtractor
                         alphaMode = ReadString(material, "alphaMode", "OPAQUE"),
                         alphaCutoff = ReadNumber(material, "alphaCutoff", 0.5),
                         doubleSided = ReadBoolean(material, "doubleSided", false),
+                        extensions = materialExtensions.ValueKind == JsonValueKind.Object ? materialExtensions.Clone() : (JsonElement?)null,
                         textures = slots
                     });
                 }

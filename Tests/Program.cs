@@ -6218,7 +6218,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     byte[] embeddedPngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
     string materialTextureGlb = Path.Combine(temp, "material-texture.glb");
     File.WriteAllBytes(materialTextureGlb, CreateGlbFixture(
-        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33648}],"textures":[{"source":0,"sampler":0}],"materials":[{"name":"TestPbr","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.6,0.7,1],"metallicFactor":0.25,"roughnessFactor":0.75,"baseColorTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{"offset":[0.25,0.5],"rotation":0.75,"scale":[2,3],"texCoord":2}}}},"alphaMode":"MASK","alphaCutoff":0.4,"doubleSided":true}]}""",
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"mimeType":"image/png"}],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":33071,"wrapT":33648}],"textures":[{"source":0,"sampler":0}],"materials":[{"name":"TestPbr","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.6,0.7,1],"metallicFactor":0.25,"roughnessFactor":0.75,"baseColorTexture":{"index":0,"texCoord":1,"extensions":{"KHR_texture_transform":{"offset":[0.25,0.5],"rotation":0.75,"scale":[2,3],"texCoord":2}}}},"alphaMode":"MASK","alphaCutoff":0.4,"doubleSided":true,"extensions":{"KHR_materials_clearcoat":{"clearcoatFactor":0.5},"KHR_materials_unlit":{}}}]}""",
         embeddedPngSignature));
     string materialTextureOutput = Path.Combine(temp, "material-texture-output");
     GlbMaterialTextureExtractionResult materialTextureResult =
@@ -6232,6 +6232,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialTextureManifest.RootElement.GetProperty("sourceSha256").GetString()?.Length == 64 &&
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("sampler").GetProperty("wrapS").GetInt32() == 33071 &&
         materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("textures").GetProperty("baseColor").GetProperty("transform").GetProperty("texCoord").GetInt32() == 2 &&
+        materialTextureManifest.RootElement.GetProperty("materials")[0].GetProperty("extensions").GetProperty("KHR_materials_clearcoat").GetProperty("clearcoatFactor").GetDouble() == 0.5 &&
+        materialTextureResult.Warnings.Any(warning => warning.Contains("KHR_materials_clearcoat", StringComparison.Ordinal)) &&
+        materialTextureResult.Warnings.Any(warning => warning.Contains("KHR_materials_unlit", StringComparison.Ordinal)) &&
         File.Exists(materialTextureResult.MtlPath) &&
         File.ReadAllText(materialTextureResult.MtlPath).Contains("-s 2 3 1 -o 0.25 0.5 0", StringComparison.Ordinal) &&
         !File.ReadAllText(materialTextureResult.MtlPath).Contains("-clamp on", StringComparison.Ordinal) &&

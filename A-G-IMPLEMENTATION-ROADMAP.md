@@ -656,3 +656,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - C: the GLB MTL bridge now maps the representable two-axis CLAMP_TO_EDGE sampler state to MTL `-clamp on`; mirrored/per-axis wrapping and explicit filtering are retained in the JSON source manifest with targeted warnings.
+
+
+- C: per-material glTF extension objects are retained in the JSON interchange manifest and unsupported extension-driven shading features are surfaced as explicit MTL translation warnings.
