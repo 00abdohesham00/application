@@ -406,7 +406,7 @@ public sealed class PreparedPackageDependencyGraphService
             {
                 string normalized = texture.RelativePath.Replace('\\', '/');
                 bool safe = !string.IsNullOrWhiteSpace(normalized) &&
-                    !normalized.StartsWith('/', StringComparison.Ordinal) &&
+                    !normalized.StartsWith("/", StringComparison.Ordinal) &&
                     !normalized.Contains(':') && !normalized.Contains('\0') &&
                     !normalized.Split('/').Any(part => part is "." or "..");
                 relativePath = safe ? normalized : $"__unresolved__/texture_{index:D4}";
