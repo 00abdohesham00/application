@@ -103,6 +103,7 @@ public sealed class RasterTextureHeaderInspector
         int height = BinaryPrimitives.ReadUInt16LittleEndian(header[14..16]);
         byte pixelDepth = header[16];
         byte descriptor = header[17];
+        int attributeBits = descriptor & 0x0f;
 
         bool colorMapped = imageType is 1 or 9;
         bool trueColor = imageType is 2 or 10;
@@ -117,7 +118,8 @@ public sealed class RasterTextureHeaderInspector
             if (colorMapType != 1 || colorMapLength == 0 ||
                 colorMapDepth is not (15 or 16 or 24 or 32) ||
                 pixelDepth is not (8 or 16) ||
-                (uint)colorMapOrigin + colorMapLength > 65536)
+                (uint)colorMapOrigin + colorMapLength > 65536 ||
+                attributeBits > (colorMapDepth == 16 ? 1 : colorMapDepth == 32 ? 8 : 0))
                 throw new InvalidDataException("TGA color-mapped image has an invalid palette range, palette depth, or pixel-index depth.");
 
             long paletteEntryBytes = (colorMapDepth + 7) / 8;
@@ -136,8 +138,11 @@ public sealed class RasterTextureHeaderInspector
             : grayscale
                 ? pixelDepth is 8 or 16
                 : pixelDepth is 8 or 16;
-        if (!validDepth)
-            throw new NotSupportedException("TGA image uses an unsupported pixel depth.");
+        int maximumAttributes = trueColor
+            ? pixelDepth == 16 ? 1 : pixelDepth == 32 ? 8 : 0
+            : grayscale && pixelDepth == 16 ? 8 : 0;
+        if (!validDepth || attributeBits > maximumAttributes)
+            throw new NotSupportedException("TGA image uses an unsupported pixel depth or attribute-bit count.");
 
         ValidatePixels(width, height);
         return new RasterTextureHeader("TGA", width, height);
