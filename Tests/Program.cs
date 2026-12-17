@@ -731,10 +731,10 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
 
     string invalidHeightManifestPath = Path.Combine(mipPackageOutput, "invalid-height.manifest.json");
     string invalidHeightManifest = File.ReadAllText(mipPackage.ManifestPath);
-    int heightPropertyIndex = invalidHeightManifest.IndexOf("\"heightInBlocks\": 4", StringComparison.Ordinal);
+    int heightPropertyIndex = invalidHeightManifest.IndexOf("\"heightInBlocks\": 7", StringComparison.Ordinal);
     if (heightPropertyIndex < 0)
         throw new InvalidOperationException("Could not locate the expected mip height in the generated manifest fixture.");
-    invalidHeightManifest = invalidHeightManifest.Remove(heightPropertyIndex, "\"heightInBlocks\": 4".Length)
+    invalidHeightManifest = invalidHeightManifest.Remove(heightPropertyIndex, "\"heightInBlocks\": 7".Length)
         .Insert(heightPropertyIndex, "\"heightInBlocks\": 8193");
     File.WriteAllText(invalidHeightManifestPath, invalidHeightManifest);
     Xbox360TextureMipPackageVerificationReport invalidHeightVerification =
