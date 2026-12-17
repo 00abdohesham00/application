@@ -1,3 +1,5 @@
+**Latest source-audit UI increment (pending Windows verification):** the desktop Audit Source Assets view now displays up to 50 individual readiness findings with root-relative paths, sizes, and next-step guidance, in addition to aggregate counts and duplicate groups. This makes the previously generated per-file guidance visible without flooding the WPF inspection pane for large inventories. Documentation was updated; the next CI run will verify the UI and service changes together.
+
 **Latest source-readiness increment (pending Windows verification):** readiness items now carry their root-relative source path, preserving the distinction between same-named files in separate directories. The report builder also rejects malformed or repeated SHA-256 duplicate groups, duplicate file paths, inconsistent per-group sizes, and aggregate duplicate counts/bytes that exceed the audit totals. Added regressions for same-named nested files and malformed digests. The Windows build and regression-project compilation are pending CI; the full regression suite remains deferred on the development branch.
 
 # Project status — single current checkpoint
