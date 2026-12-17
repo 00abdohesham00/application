@@ -131,7 +131,9 @@ public sealed class Xbox360MaterialShaderGenerator
 
         bool unlit = material.IlluminationModel == 0;
         bool hasPbrMap = maps.ContainsKey("pbr");
-        bool hasPbrFactors = material.Roughness.HasValue || material.Metallic.HasValue || hasPbrMap;
+        if (unlit && (material.Roughness.HasValue || material.Metallic.HasValue || hasPbrMap))
+            review.Add("PBR factors and packed metallic/roughness maps are ignored because the material is unlit.");
+        bool hasPbrFactors = !unlit && (material.Roughness.HasValue || material.Metallic.HasValue || hasPbrMap);
         float pbrMetallic = (float)Math.Clamp(Finite(material.Metallic ?? 0, "Pm"), 0, 1);
         float pbrRoughness = (float)Math.Clamp(Finite(material.Roughness ?? 1, "Pr"), 0, 1);
         float[] diffuse;
