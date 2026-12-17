@@ -27,6 +27,8 @@ Rooted source-inventory results are ordered by relative path for deterministic r
 
 **BigTIFF extension coverage:** `.btf` and `.tf8` are now included in source texture inventory and extension-candidate triage; content signatures still take precedence over filenames.
 
+The rooted inventory API also rejects reparse points in the root/ancestor path before reading any source file.
+
 **Source inventory traceability increment (not yet Windows-verified):** rooted TT Games scans now preserve normalized relative paths for each signature classification. The report summary lists representative extension-mismatch, malformed-signature, and extension-only candidate paths instead of only aggregate counts. Inputs outside the selected root are skipped before being opened, with a warning; tests cover same-named files in different subfolders and an outside-root input.
 
 TIFF fixtures now also exercise big-endian classic TIFF and malformed classic/BigTIFF header fields, including invalid BigTIFF offset-size and reserved values.
