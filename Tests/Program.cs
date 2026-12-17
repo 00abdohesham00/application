@@ -6838,6 +6838,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("GLB material extractor rejects image bytes that do not match the declared MIME type without publishing output",
         invalidEmbeddedImageRejected && !Directory.Exists(invalidEmbeddedImageOutput));
 
+    string ambiguousImageGlb = Path.Combine(temp, "ambiguous-image-source.glb");
+    File.WriteAllBytes(ambiguousImageGlb, CreateGlbFixture(
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":8}],"bufferViews":[{"buffer":0,"byteLength":8}],"images":[{"bufferView":0,"uri":"image.png","mimeType":"image/png"}]}""",
+        embeddedPngSignature));
+    string ambiguousImageOutput = Path.Combine(temp, "ambiguous-image-source-output");
+    bool ambiguousImageSourceRejected = false;
+    try { new GlbMaterialTextureExtractor().Extract(ambiguousImageGlb, ambiguousImageOutput); }
+    catch (InvalidDataException) { ambiguousImageSourceRejected = true; }
+    Check("GLB material extractor rejects images declaring both bufferView and URI sources",
+        ambiguousImageSourceRejected && !Directory.Exists(ambiguousImageOutput));
+
 
     string cancelledMaterialOutput = Path.Combine(temp, "cancelled-glb-material-output");
     using (var cancelledMaterialToken = new CancellationTokenSource())
