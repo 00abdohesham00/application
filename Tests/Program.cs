@@ -5826,6 +5826,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("PS4 PKG metadata extraction rejects invalid payload ranges before creating output",
         invalidExtractionRejected && !Directory.Exists(invalidExtractionOutput));
 
+    byte[] duplicateMetadataEntryPkg = (byte[])expandedKnownEntriesPkg.Clone();
+    BinaryPrimitives.WriteUInt32BigEndian(duplicateMetadataEntryPkg.AsSpan(0x1040), 0x1000);
+    string duplicateMetadataEntryPath = Path.Combine(temp, "duplicate-metadata-entry.pkg");
+    File.WriteAllBytes(duplicateMetadataEntryPath, duplicateMetadataEntryPkg);
+    string duplicateMetadataOutput = Path.Combine(temp, "duplicate-metadata-output");
+    bool duplicateMetadataPathRejected = false;
+    try
+    {
+        new Ps4PkgUnencryptedMetadataExtractor().Extract(
+            duplicateMetadataEntryPath, duplicateMetadataOutput);
+    }
+    catch (InvalidDataException) { duplicateMetadataPathRejected = true; }
+    Check("PS4 PKG metadata extraction rejects duplicate allowlisted output paths without publishing files",
+        duplicateMetadataPathRejected &&
+        Directory.Exists(duplicateMetadataOutput) &&
+        !Directory.EnumerateFileSystemEntries(duplicateMetadataOutput).Any());
+
     string nonEmptyPkgOutput = Path.Combine(temp, "non-empty-pkg-output");
     Directory.CreateDirectory(nonEmptyPkgOutput);
     string preservedOutputFile = Path.Combine(nonEmptyPkgOutput, "keep.txt");
