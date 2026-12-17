@@ -51,6 +51,9 @@ KTX2 checks now also reject non-square cubemaps and 3D textures with array layer
 
 **TGA decode/conversion increment (not yet Windows-verified):** added a bounded `TgaTextureDecoder` for raw and RLE true-color, grayscale and indexed TGA, including palette expansion, 5:5:5:1 channels, alpha handling, origin normalization, index-range checks, packet bounds, cancellation and source reparse-point rejection. `TextureConversionService` now accepts `.tga` inputs and routes them through the decoder before PNG/BMP/JPEG/TIFF encoding. Focused regressions cover indexed raw/RLE decoding, palette-index rejection, truncated pixel data, and indexed-TGA-to-PNG conversion. This does not add Xenos tiling or certify native Xbox 360 output.
 
+
+**TGA inventory integration (not yet Windows-verified):** `.tga` files are now represented as `TgaTexture` extension candidates in source-asset inventory. Because TGA has no reliable fixed file signature, inventory does not label it signature-verified; the format-specific bounded TGA inspector/decoder performs the structural validation instead. A focused regression protects this distinction.
+
 ## Consolidated progress
 
 The percentages below are engineering-completion estimates against the intended end-to-end porting goal, not percentages of code written or proof of a playable port. They are intentionally held stable until a meaningful capability is completed and verified.
