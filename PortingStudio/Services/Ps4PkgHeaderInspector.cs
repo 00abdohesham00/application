@@ -94,14 +94,20 @@ public sealed class Ps4PkgHeaderInspector
         string path = Path.GetFullPath(pkgPath);
         if (!File.Exists(path)) throw new FileNotFoundException("PS4 PKG file not found.", path);
 
-        var info = new FileInfo(path);
         FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
-        if (info.Length < HeaderSize)
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 128 * 1024, FileOptions.RandomAccess);
+        long actualLength = stream.Length;
+        if (actualLength < HeaderSize)
             throw new InvalidDataException("PS4 PKG is shorter than the documented 0x5A0-byte public header.");
 
+        // Keep one read-only handle for the complete inspection. On Windows the
+        // FileShare.Read contract prevents a writer from swapping header/table
+        // contents between the two reads.
         byte[] header = new byte[HeaderSize];
-        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            stream.ReadExactly(header);
+        stream.Position = 0;
+        stream.ReadExactly(header);
 
         uint magic = U32(header, 0x00);
         if (magic != PkgMagic)
@@ -136,26 +142,26 @@ public sealed class Ps4PkgHeaderInspector
         bool entryTableStartsAfterHeader = entryCount == 0 || entryTableOffset >= HeaderSize;
         bool entryTableValid =
             entryTableStartsAfterHeader &&
-            entryTableOffset <= (ulong)info.Length &&
-            entryBytes <= (ulong)info.Length - Math.Min(entryTableOffset, (ulong)info.Length);
+            entryTableOffset <= (ulong)actualLength &&
+            entryBytes <= (ulong)actualLength - Math.Min(entryTableOffset, (ulong)actualLength);
         if (!entryTableStartsAfterHeader)
             warnings.Add("The declared entry table overlaps the fixed 0x5A0-byte PKG header.");
         else if (!entryTableValid)
             warnings.Add("The declared entry table extends beyond the package file.");
 
-        if (bodyOffset > (ulong)info.Length || bodySize > (ulong)info.Length - Math.Min(bodyOffset, (ulong)info.Length))
+        if (bodyOffset > (ulong)actualLength || bodySize > (ulong)actualLength - Math.Min(bodyOffset, (ulong)actualLength))
             warnings.Add("The declared package body range extends beyond the package file.");
 
         if (contentSize > 0 &&
-            (contentOffset > (ulong)info.Length || contentSize > (ulong)info.Length - Math.Min(contentOffset, (ulong)info.Length)))
+            (contentOffset > (ulong)actualLength || contentSize > (ulong)actualLength - Math.Min(contentOffset, (ulong)actualLength)))
             warnings.Add("The declared package content range extends beyond the package file.");
 
         if (pfsImageCount > 0 &&
-            (pfsImageOffset > (ulong)info.Length || pfsImageSize > (ulong)info.Length - Math.Min(pfsImageOffset, (ulong)info.Length)))
+            (pfsImageOffset > (ulong)actualLength || pfsImageSize > (ulong)actualLength - Math.Min(pfsImageOffset, (ulong)actualLength)))
             warnings.Add("The declared external PFS image range extends beyond the package file.");
 
-        if (declaredPackageSize != 0 && declaredPackageSize != (ulong)info.Length)
-            warnings.Add($"Header package size ({declaredPackageSize}) differs from actual file size ({info.Length}).");
+        if (declaredPackageSize != 0 && declaredPackageSize != (ulong)actualLength)
+            warnings.Add($"Header package size ({declaredPackageSize}) differs from actual file size ({actualLength}).");
 
         if (string.IsNullOrWhiteSpace(contentId))
             warnings.Add("The package content ID is empty or unavailable in the public header.");
@@ -168,7 +174,6 @@ public sealed class Ps4PkgHeaderInspector
 
         if (entryTableValid && entryCount > 0)
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             stream.Position = checked((long)entryTableOffset);
             byte[] entry = new byte[EntrySize];
             for (uint index = 0; index < entryCount; index++)
@@ -185,8 +190,8 @@ public sealed class Ps4PkgHeaderInspector
                 bool encrypted = (flags1 & 0x80000000) != 0;
 
                 if (encrypted) encryptedEntryCount++;
-                bool outsidePackage = dataOffset > (ulong)info.Length ||
-                    dataSize > (ulong)info.Length - Math.Min((ulong)dataOffset, (ulong)info.Length);
+                bool outsidePackage = dataOffset > (ulong)actualLength ||
+                    dataSize > (ulong)actualLength - Math.Min((ulong)dataOffset, (ulong)actualLength);
                 ulong dataEnd = (ulong)dataOffset + dataSize;
                 bool overlapsFixedHeader = dataSize > 0 && dataOffset < HeaderSize;
                 bool overlapsEntryTable = dataSize > 0 && entryTableValid &&
@@ -238,7 +243,7 @@ public sealed class Ps4PkgHeaderInspector
             path, packageType, fileCount, entryCount, scEntryCount, entryCountMirror,
             entryTableOffset, bodyOffset, bodySize, contentOffset, contentSize,
             contentId, drmType, contentType, contentFlags, pfsImageCount, pfsImageOffset,
-            pfsImageSize, declaredPackageSize, info.Length, invalidEntryRangeCount,
+            pfsImageSize, declaredPackageSize, actualLength, invalidEntryRangeCount,
             encryptedEntryCount, preview.AsReadOnly(), assessment, warnings.AsReadOnly());
     }
 
