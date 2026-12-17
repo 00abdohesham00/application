@@ -115,7 +115,7 @@ public sealed class PreparedPackageManifestService
                 return new PreparedPackageVerificationResult(false, 0, ["Manifest exceeds the 64 MiB safety limit."]);
             using JsonDocument manifestDocument = JsonDocument.Parse(
                 manifestStream, new JsonDocumentOptions { MaxDepth = 64 });
-            RejectDuplicateProperties(manifestDocument.RootElement, "$");
+            RejectDuplicateProperties(manifestDocument.RootElement, "$", cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             manifest = manifestDocument.RootElement.Deserialize<PreparedPackageManifest>();
             cancellationToken.ThrowIfCancellationRequested();
@@ -249,24 +249,30 @@ public sealed class PreparedPackageManifestService
         return new PreparedPackageVerificationResult(issues.Count == 0 && verified == manifest.Files.Count, verified, issues);
     }
 
-    private static void RejectDuplicateProperties(JsonElement element, string path)
+    private static void RejectDuplicateProperties(
+        JsonElement element, string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (element.ValueKind == JsonValueKind.Object)
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (JsonProperty property in element.EnumerateObject())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!names.Add(property.Name))
                     throw new JsonException(
                         $"Prepared package manifest contains duplicate property '{property.Name}' at {path}.");
-                RejectDuplicateProperties(property.Value, path + "." + property.Name);
+                RejectDuplicateProperties(property.Value, path + "." + property.Name, cancellationToken);
             }
         }
         else if (element.ValueKind == JsonValueKind.Array)
         {
             int index = 0;
             foreach (JsonElement item in element.EnumerateArray())
-                RejectDuplicateProperties(item, $"{path}[{index++}]");
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                RejectDuplicateProperties(item, $"{path}[{index++}]", cancellationToken);
+            }
         }
     }
 
