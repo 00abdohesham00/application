@@ -1,3 +1,10 @@
+## 2026-12-17 — Indexed TGA header validation
+
+- Extended header-only TGA inspection to recognize uncompressed and RLE color-mapped variants.
+- Validates palette origin/length, supported palette-entry depths (15/16/24/32-bit), supported pixel-index depths (8/16-bit), and palette payload bounds including the optional image-ID field.
+- Rejects truncated palettes and color-map declarations on true-color/grayscale variants. This is metadata validation only; indexed pixel decoding and palette expansion are not implemented.
+- Added five focused regression checks for raw/RLE indexed TGA and malformed palette cases. Windows build/test verification is pending.
+
 # Unreleased
 - Kept classic TIFF and BigTIFF extension expectations variant-specific: classic TIFF content with `.btf`/`.tf8` is now reported as a signature/extension mismatch rather than verified. Added regression coverage.
 - Rooted source inventory now rejects reparse points in the selected root or its parent path before processing inventory inputs, matching the existing source-file safety policy.
