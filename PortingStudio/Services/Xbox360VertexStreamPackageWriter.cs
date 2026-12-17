@@ -109,9 +109,6 @@ public sealed class Xbox360VertexStreamPackageWriter
 
         string parent = Path.GetDirectoryName(output)
             ?? throw new InvalidOperationException("The vertex-stream output directory has no parent folder.");
-        // Validate every existing ancestor before creating anything. Checking only
-        // after CreateDirectory could already traverse a linked parent directory.
-        FileSystemPathSafety.RejectReparsePoints(parent, "Vertex-stream package parent");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "Vertex-stream package parent");
 

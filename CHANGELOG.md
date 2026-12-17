@@ -353,10 +353,3 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - No regression suite was run for this documentation/warning-only increment; the previously reported local checkpoint remains 710 passed, 0 failed at the preceding code revision.
 
 - Follow-up: the GLB-to-PSMB SHA-256 audit manifest now carries the same explicit omitted-attribute limitation, so the warning survives beyond the on-screen conversion summary and remains attached to the published output.
-
-
-## Vertex-stream package output path hardening — 17 December 2026
-
-- The Xbox 360 vertex-stream intermediate writer now checks the full existing output-parent ancestry for symbolic links/reparse points **before** creating the parent directory, then checks again after creation.
-- This closes a path-safety ordering gap where directory creation could otherwise traverse an already-linked parent before the safety check rejected it.
-- No regression suite was run for this narrow path-ordering hardening, per the deferred-testing workflow. The latest user-confirmed full local checkpoint remains **710 passed, 0 failed** at the prior revision.
