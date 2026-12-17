@@ -9,7 +9,7 @@ The readiness report combines the read-only signature inventory with the bounded
 - **MalformedOrTruncated** — a known signature prefix has invalid fixed fields or insufficient length. Do not send it into automated conversion.
 - **UnknownFormat** — no supported signature or recognized candidate extension was found. Preserve it and research its format.
 
-The report includes counts for each state, inventory byte totals, duplicate group counts, warnings from both input reports, and explicit limitations. Each readiness item also retains its root-relative path when the inventory was built with a selected root, so same-named files in different directories remain distinguishable. Duplicate groups remain separate hash-based findings rather than being attached to a filename; this avoids incorrectly assigning duplicate status to a same-named file with different content.
+The report includes counts for each state, inventory byte totals, duplicate group counts, warnings from both input reports, and explicit limitations. Its next-step text is format-aware: it points supported PKG, SFO, DDS, PNG, raster, GLB and OBJ candidates toward their integrated inspectors, while clearly identifying formats such as KTX2 that still lack a complete integrated structural decoder. TT Games DAT/HDR candidates receive conservative companion-pairing guidance. Each readiness item also retains its root-relative path when the inventory was built with a selected root, so same-named files in different directories remain distinguishable. Duplicate groups remain separate hash-based findings rather than being attached to a filename; this avoids incorrectly assigning duplicate status to a same-named file with different content.
 
 ## Safety and scope
 
