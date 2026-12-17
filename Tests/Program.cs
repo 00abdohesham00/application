@@ -2134,6 +2134,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     RasterTextureHeader tgaHeaderResult = rasterHeaderInspector.Inspect(tgaHeaderPath);
     Check("Raster header inspector reads bounded uncompressed true-color TGA dimensions",
         tgaHeaderResult.Format == "TGA" && tgaHeaderResult.Width == 256 && tgaHeaderResult.Height == 128);
+    tgaHeader[16] = 15;
+    File.WriteAllBytes(tgaHeaderPath, tgaHeader);
+    RasterTextureHeader fifteenBitTgaHeaderResult = rasterHeaderInspector.Inspect(tgaHeaderPath);
+    Check("Raster header inspector accepts 15-bit true-color TGA headers",
+        fifteenBitTgaHeaderResult.Format == "TGA" &&
+        fifteenBitTgaHeaderResult.Width == 256 && fifteenBitTgaHeaderResult.Height == 128);
+    tgaHeader[16] = 24;
 
     tgaHeader[2] = 10;
     File.WriteAllBytes(tgaHeaderPath, tgaHeader);
