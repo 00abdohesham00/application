@@ -256,6 +256,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        string analysisRoot = _selectedPath;
+
         if (_analysisCancellation is not null)
             return;
 
@@ -274,11 +276,11 @@ public partial class MainWindow : Window
                 "Scanning directory tree and classifying assets. Use Cancel Analysis to stop safely.";
 
             ScanReport report = _lastReport =
-                await _analyzer.AnalyzeAsync(_selectedPath, cancellationToken);
+                await _analyzer.AnalyzeAsync(analysisRoot, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
             TtGamesGameAnalysisReport ttGamesReport = _lastTtGamesReport =
-                await new TtGamesGameAnalyzer().AnalyzeAsync(_selectedPath, cancellationToken);
+                await new TtGamesGameAnalyzer().AnalyzeAsync(analysisRoot, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
             _filesView = CollectionViewSource.GetDefaultView(report.Files);
