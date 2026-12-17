@@ -1132,8 +1132,8 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         {
           "schemaVersion": 1,
           "levels": [
-            { "dataOffset": 0, "dataLength": 73728, "widthInBlocks": 40, "heightInBlocks": 20, "depthInBlocks": 9, "pitchInBlocks": 64, "bytesPerBlock": 4, "endianMode": "Swap8In32" },
-            { "dataOffset": 73728, "dataLength": 16384, "widthInBlocks": 8, "heightInBlocks": 8, "depthInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "Swap8In32" }
+            { "dataOffset": 0, "dataLength": 98304, "widthInBlocks": 40, "heightInBlocks": 20, "depthInBlocks": 9, "pitchInBlocks": 64, "bytesPerBlock": 4, "endianMode": "Swap8In32" },
+            { "dataOffset": 98304, "dataLength": 16384, "widthInBlocks": 8, "heightInBlocks": 8, "depthInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "Swap8In32" }
           ]
         }
         """);
