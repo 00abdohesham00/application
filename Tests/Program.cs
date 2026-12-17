@@ -36,15 +36,18 @@ try
         new SourceAssetReadinessReportBuilder().Build(
             readinessInventory, readinessDuplicates);
     string readinessKtx2 = Path.Combine(readinessRoot, "verified.ktx2");
-    byte[] ktx2Header = new byte[81];
+    byte[] ktx2Header = new byte[129];
     new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A }.CopyTo(ktx2Header, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(16, 4), 1);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(20, 4), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(24, 4), 4);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(36, 4), 1);
     BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(40, 4), 1);
-    BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(48, 4), 80);
-    BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(52, 4), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(48, 4), 104);
+    BinaryPrimitives.WriteUInt32LittleEndian(ktx2Header.AsSpan(52, 4), 24);
+    BinaryPrimitives.WriteUInt64LittleEndian(ktx2Header.AsSpan(80, 8), 128);
+    BinaryPrimitives.WriteUInt64LittleEndian(ktx2Header.AsSpan(88, 8), 1);
+    BinaryPrimitives.WriteUInt64LittleEndian(ktx2Header.AsSpan(96, 8), 1);
     File.WriteAllBytes(readinessKtx2, ktx2Header);
     SourceAssetClassification ktx2Classification = new SourceAssetClassifier().Classify(readinessKtx2);
     Check("Source asset classifier recognizes KTX2 identifier with minimum header length",
@@ -90,6 +93,13 @@ try
     SourceAssetClassification invalidKtx2Classification = new SourceAssetClassifier().Classify(invalidKtx2);
     Check("Source asset classifier rejects KTX2 metadata ranges outside the file",
         invalidKtx2Classification.Evidence == SourceAssetEvidence.MalformedSignature);
+    string overlappingKtx2 = Path.Combine(readinessRoot, "overlapping-level.ktx2");
+    byte[] overlappingKtx2Header = (byte[])ktx2Header.Clone();
+    BinaryPrimitives.WriteUInt64LittleEndian(overlappingKtx2Header.AsSpan(80, 8), 104);
+    File.WriteAllBytes(overlappingKtx2, overlappingKtx2Header);
+    SourceAssetClassification overlappingKtx2Classification = new SourceAssetClassifier().Classify(overlappingKtx2);
+    Check("Source asset classifier rejects KTX2 level data overlapping metadata",
+        overlappingKtx2Classification.Evidence == SourceAssetEvidence.MalformedSignature);
     string truncatedKtx2 = Path.Combine(readinessRoot, "truncated.ktx2");
     File.WriteAllBytes(truncatedKtx2, ktx2Header[..32]);
     SourceAssetClassification shortKtx2 = new SourceAssetClassifier().Classify(truncatedKtx2);
