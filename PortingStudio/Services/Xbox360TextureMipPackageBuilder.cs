@@ -43,6 +43,7 @@ public sealed class Xbox360TextureMipPackageBuilder
 {
     public const string DataFileName = "texture-mips.linear.bin";
     public const string ManifestFileName = "texture-mips.manifest.json";
+    public const string ConversionDescription = "Xenos 2D tiled block untile followed by the explicitly selected endian transform for each supplied mip level.";
     private const long MaximumSourceBytes = 512L * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -160,7 +161,7 @@ public sealed class Xbox360TextureMipPackageBuilder
             var manifest = new Xbox360TextureMipPackageManifest(
                 1, DateTimeOffset.UtcNow, Path.GetFileName(source), sourceBytes.LongLength,
                 sourceHash, DataFileName, outputLength, outputHash,
-                "Xenos 2D tiled block untile followed by the explicitly selected endian transform for each supplied mip level.",
+                ConversionDescription,
                 levelRecords.AsReadOnly(),
                 [
                     "Mip dimensions, byte ranges, pitches, block sizes and endian modes are caller-supplied; no title-specific layout is inferred.",
