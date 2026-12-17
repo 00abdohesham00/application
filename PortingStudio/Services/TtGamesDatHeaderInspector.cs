@@ -60,13 +60,18 @@ public sealed class TtGamesDatHeaderInspector
 
         if (hdr is not null)
         {
-            var info = new FileInfo(hdr);
-            if (info.Length > MaximumHeaderBytes)
+            using var hdrStream = new FileStream(
+                hdr, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 128 * 1024, FileOptions.SequentialScan);
+            long hdrLength = hdrStream.Length;
+            if (hdrLength > MaximumHeaderBytes)
                 throw new InvalidDataException("DAT/HDR metadata source exceeds the 64 MiB inspection limit.");
-            if (info.Length < 12)
+            if (hdrLength < 12)
                 throw new InvalidDataException("HDR companion is shorter than its prefix and common header.");
 
-            bytes = File.ReadAllBytes(hdr);
+            // Allocate only from the opened, read-locked handle's bounded length.
+            bytes = new byte[checked((int)hdrLength)];
+            hdrStream.ReadExactly(bytes);
             cancellationToken.ThrowIfCancellationRequested();
             baseOffset = 4; // documented HDR prefix/DUMMY word
             metadataEnd = bytes.Length;
