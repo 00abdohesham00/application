@@ -1,3 +1,13 @@
+## 2026-12-17 — Explicit Xenos 3D volume mip-package workflow
+
+- Added a 3D volume mip-package builder that composes the existing 3D Xenos untile and endian-conversion stages, records per-level depth, and emits source/output SHA-256 metadata.
+- Extended the shared package verifier to validate 2D versus 3D conversion declarations, dimension bounds, depth, contiguous output ranges and depth-aware byte counts.
+- Added a strict bounded JSON plan reader for 3D volume mip levels, including duplicate/unknown-property rejection, overlap checks, cancellation and descriptor bounds.
+- Added a 2D/3D selector to the explicit mip-package WPF window; both paths use the same source/output verifier.
+- Added regressions for 3D plan parsing, duplicate and invalid-depth plans, package output/source hashes, tampered manifest depth and cancellation.
+- Core WPF Release build and regression-project compilation passed at `702737d`; subsequent UI/test-fixture commits were awaiting CI at the time of this entry. Full regression execution remains deferred.
+- This produces verified intermediate linear block data only; native XPR/XG resource creation, format decoding, title-specific layout discovery, runtime binding and playable-game generation remain out of scope for this increment.
+
 ## 2026-12-17 — Cancellation-aware Xbox 360 material manifest verification
 
 - Material pipeline and shader-binding JSON parsing now propagates the verification cancellation token through recursive duplicate-property checks.
