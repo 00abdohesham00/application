@@ -357,9 +357,16 @@ public sealed class SourceAssetClassifier
         if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2))
             return !IsValidKtx2Header(data, fileLength);
         if (data.Length >= 2 && data[0] == 0x42 && data[1] == 0x4D)
-            return data.Length < 26 || fileLength < 26 ||
-                BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4)) < 26 ||
-                BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4)) > fileLength;
+        {
+            if (data.Length < 26 || fileLength < 26)
+                return true;
+            uint declaredSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4));
+            uint pixelOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(10, 4));
+            uint dibHeaderSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(14, 4));
+            return declaredSize < 26 || declaredSize > fileLength ||
+                dibHeaderSize < 12 || dibHeaderSize > declaredSize - 14 ||
+                pixelOffset < 14 + dibHeaderSize || pixelOffset > declaredSize;
+        }
         if (data.Length >= 2 && data[0] == 0x49 && data[1] == 0x49)
             return data.Length < 8 || fileLength < 8;
         if (data.Length >= 2 && data[0] == 0x4D && data[1] == 0x4D)
