@@ -52,6 +52,7 @@ public sealed class MaterialShaderFeatureAnalyzer
             if (material.Opacity < 0.999 || material.HaloDissolveFactor.HasValue || hasAlphaMap || hasExplicitAlphaMode)
                 transparent++;
 
+            bool unlit = material.IlluminationModel == 0;
             bool hasNormal = material.Textures.Any(t =>
                 IsTextureProperty(t.Property, "norm", "bump", "map_Bump"));
             if (hasNormal) normalMaps++;
@@ -61,15 +62,27 @@ public sealed class MaterialShaderFeatureAnalyzer
                     IsTextureProperty(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA"));
             if (hasPbrProperties) pbr++;
 
-            AddIf(material.Ambient is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ka")),
+            bool hasAmbientData = material.Ambient is not null ||
+                material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ka"));
+            AddIf(hasAmbientData && !unlit,
                 "Ambient term", "Ka ambient color or map_Ka occlusion texture",
                 "map_Ka is sampled as an ambient-only occlusion mask by the generated HLSL; Ka ambient color and scene-wide indirect lighting still require an explicit renderer policy.",
                 "Preserve Ka through a calibrated ambient constant, and use map_Ka only after validating the target ambient-light response.");
+            AddIf(hasAmbientData && unlit,
+                "Ignored ambient data on unlit material", "Ka or map_Ka",
+                "Preserved in source metadata but not sampled by the unlit target shader.",
+                "No ambient-light translation is required unless the material is changed to a lit model.");
             AddIf(material.Diffuse is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Kd")), "Diffuse/albedo", "Kd color or map_Kd",
                 "Supported conceptually; bind the diffuse texture and preserve color.", "Use a basic diffuse texture/color stage.");
-            AddIf(material.Specular is not null || material.Shininess > 0 || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ks", "map_Ns")),
+            bool hasSpecularData = material.Specular is not null || material.Shininess > 0 ||
+                material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ks", "map_Ns"));
+            AddIf(hasSpecularData && !unlit,
                 "Specular highlight", "Ks, Ns, map_Ks or map_Ns",
                 "Requires a target shader equivalent and parameter remapping.", "Bake or approximate with a lower-cost specular term.");
+            AddIf(hasSpecularData && unlit,
+                "Ignored specular data on unlit material", "Ks, Ns, map_Ks or map_Ns",
+                "Preserved in source metadata but does not affect unlit shading.",
+                "No specular conversion is required unless the material becomes lit.");
             AddIf(material.Emissive is not null || material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ke")),
                 "Emissive", "Ke or map_Ke",
                 "Requires a target emissive stage and lighting behavior decision.", "Preserve emissive color where supported; otherwise bake into albedo.");
@@ -81,7 +94,11 @@ public sealed class MaterialShaderFeatureAnalyzer
                 "Transmission filter", "Tf",
                 "Colored transmission needs a deliberate blend/transmission model and may not map to the target renderer.",
                 "Approximate with a calibrated diffuse tint or alpha treatment where visually acceptable.");
-            AddIf(material.IlluminationModel.HasValue,
+            AddIf(material.IlluminationModel == 0,
+                "Unlit material", "illum 0 / KHR_materials_unlit",
+                "Recognized by the target shader generator; direct lighting, ambient lighting and normal mapping are bypassed.",
+                "Preserve base color and emissive contribution without adding lighting stages.");
+            AddIf(material.IlluminationModel.HasValue && !unlit,
                 "MTL illumination model", "illum value",
                 "The MTL illumination mode must be mapped to an explicit target shader policy; the numeric mode is not a compiled shader.",
                 "Map supported modes to the simplest matching diffuse/specular path and flag the rest for review.");
@@ -101,12 +118,18 @@ public sealed class MaterialShaderFeatureAnalyzer
                 "View-dependent halo dissolve", "d -halo factor",
                 "Requires a view-angle-dependent transparency term; a constant opacity stage is not equivalent.",
                 "Bake the appearance from reference views or omit only after visual review.");
-            AddIf(hasNormal, "Normal mapping", "norm, bump or map_Bump",
+            AddIf(hasNormal && !unlit, "Normal mapping", "norm, bump or map_Bump",
                 "CPU tangent directions and handedness are generated for imported OBJ meshes; source normal-map convention, bitangent sign, channel packing and target texture encoding still require validation.", "Bake lighting into diffuse or use vertex normals if tangent-space support is unavailable.");
-            AddIf(material.Roughness.HasValue || material.Metallic.HasValue ||
-                  material.Textures.Any(t => IsTextureProperty(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA")),
+            AddIf(hasNormal && unlit, "Ignored normal map on unlit material", "norm, bump or map_Bump",
+                "The source normal-map reference is preserved but is not sampled by the unlit target shader.",
+                "No tangent-space conversion is required unless the material is changed to a lit model.");
+            AddIf(hasPbrProperties && !unlit,
                 "PBR metallic/roughness", "Pr, Pm, map_Pr, map_Pm, map_ORM or map_RMA",
                 "No direct fixed-function equivalence is assumed; requires a deliberate legacy-shader approximation.", "Convert to calibrated diffuse/specular parameters using reference renders.");
+            AddIf(hasPbrProperties && unlit, "Ignored PBR data on unlit material",
+                "Pr, Pm, map_Pr, map_Pm, map_ORM or map_RMA",
+                "Preserved in source metadata but does not affect the unlit target shader.",
+                "No PBR lighting approximation is required for an unlit material.");
             AddIf(material.Textures.Any(t => IsTextureProperty(t.Property, "disp")),
                 "Displacement", "disp texture",
                 "Requires geometry tessellation/displacement support not established by this pipeline.", "Bake displacement into mesh geometry offline.");

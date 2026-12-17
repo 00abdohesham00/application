@@ -5216,6 +5216,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Xbox 360 shader generator rejects out-of-range AO strength metadata",
         invalidAmbientOcclusionStrengthRejected);
 
+    var unlitFeatureAnalysisFixture = unlitIgnoredSamplerFixture with
+    {
+        Name = "UnlitFeatureAnalysis",
+        Ambient = [0.1, 0.1, 0.1],
+        Specular = [0.5, 0.5, 0.5],
+        Shininess = 20,
+        Roughness = 0.4,
+        Metallic = 0.7
+    };
+    MaterialShaderAnalysisReport unlitFeatureAnalysis =
+        new MaterialShaderFeatureAnalyzer().Analyze(new[] { unlitFeatureAnalysisFixture });
+    Check("Material feature analysis distinguishes preserved-but-ignored unlit lighting data from active shader features",
+        unlitFeatureAnalysis.Features.Any(feature => feature.Feature == "Unlit material") &&
+        unlitFeatureAnalysis.Features.Any(feature => feature.Feature == "Ignored ambient data on unlit material") &&
+        unlitFeatureAnalysis.Features.Any(feature => feature.Feature == "Ignored specular data on unlit material") &&
+        unlitFeatureAnalysis.Features.Any(feature => feature.Feature == "Ignored normal map on unlit material") &&
+        unlitFeatureAnalysis.Features.Any(feature => feature.Feature == "Ignored PBR data on unlit material") &&
+        !unlitFeatureAnalysis.Features.Any(feature => feature.Feature is "Ambient term" or "Specular highlight" or "Normal mapping" or "PBR metallic/roughness"));
+
     MaterialShaderAnalysisReport ambientOcclusionReport =
         new MaterialShaderFeatureAnalyzer().Analyze(new[] { ambientOcclusionFixture });
     Check("Material feature analysis distinguishes map_Ka occlusion from unsupported ambient color",

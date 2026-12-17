@@ -499,3 +499,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Hardened the translation planner's texture-reference boundary to reject rooted paths, traversal segments, backslash/drive-qualified paths, empty path segments and embedded NUL characters before writing plan JSON. Added a traversal-path regression.
 
 - Refined stage estimates so MASK/BLEND render state does not inflate the estimated texture-stage count when no opacity texture is sampled. The path validator now follows the same safe-segment rules as the shader package writer while still allowing harmless repeated separators. Added MASK/BLEND no-opacity-texture regression coverage.
+
+- Aligned material feature analysis with actual unlit shader behavior: unlit materials are recognized explicitly, while ambient, specular, normal-map and PBR inputs are described as preserved-but-ignored instead of being presented as active lighting work. Added a regression covering all four categories together.
