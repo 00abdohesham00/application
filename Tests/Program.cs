@@ -6508,6 +6508,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         materialTextureMtlReport.RootElement.GetProperty("warnings").EnumerateArray()
             .Any(warning => warning.GetString()?.Contains("KHR_texture_transform", StringComparison.Ordinal) == true));
 
+    MaterialConversionResult extractedMaterialInspection =
+        new MtlMaterialConversionService().Inspect(materialTextureResult.MtlPath, materialTextureOutput);
+    Xbox360ShaderPackage extractedMaterialShaderPackage =
+        new Xbox360MaterialShaderGenerator().Generate(extractedMaterialInspection.MaterialDescriptions!);
+    Xbox360MaterialBinding extractedMaterialBinding = extractedMaterialShaderPackage.Materials.Single();
+    string extractedMaterialPixelShader =
+        extractedMaterialShaderPackage.Shaders[extractedMaterialBinding.PixelShader];
+    Check("GLB material extraction feeds unlit, masked, double-sided metadata into shader generation",
+        extractedMaterialBinding.AlphaMode == Xbox360AlphaMode.AlphaTest &&
+        extractedMaterialBinding.DoubleSided &&
+        extractedMaterialBinding.PixelConstants.Single(constant => constant.Name == "EmissiveCutoff").Value[3] == 0.4f &&
+        extractedMaterialPixelShader.Contains("float3 color = albedo + emissive;", StringComparison.Ordinal) &&
+        !extractedMaterialPixelShader.Contains("LightDirection", StringComparison.Ordinal) &&
+        extractedMaterialPixelShader.Contains("clip(alpha - EmissiveCutoff.a)", StringComparison.Ordinal));
+
     string externalImageFile = Path.Combine(temp, "external-image.png");
     File.WriteAllBytes(externalImageFile, embeddedPngSignature);
     string externalImageGlb = Path.Combine(temp, "external-image.glb");

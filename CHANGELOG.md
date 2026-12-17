@@ -466,3 +466,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The glTF `KHR_materials_emissive_strength` extension is now applied to `emissiveFactor` before writing the MTL `Ke` value. The existing material shader path therefore receives the combined emissive intensity rather than losing the extension's strength multiplier.
 - The exporter validates the extension object, non-negative finite strength, and finite multiplied channels. Values beyond the shader generator's supported emissive color range are explicitly warned as clamped.
 - Added coverage to the existing embedded-texture GLB fixture for an emissive factor multiplied by strength 2.0.
+
+- Added an end-to-end regression that reads the extracted GLB MTL and verifies the unlit shader path, MASK cutoff, and double-sided renderer metadata survive into the generated material package.
