@@ -4429,6 +4429,18 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS DX10 inspector recognizes BC7 and estimates its 16-byte blocks",
         dx10Bc7Report.PixelFormat == "DXGI BC7_UNORM" && dx10Bc7Report.EstimatedPayloadBytes == 32);
 
+    foreach (var (typelessFormat, name) in new[] { (79u, "BC4"), (82u, "BC5") })
+    {
+        byte[] typelessBytes = dx10Array.ToArray();
+        BinaryPrimitives.WriteUInt32LittleEndian(typelessBytes.AsSpan(128, 4), typelessFormat);
+        string typelessPath = Path.Combine(project, "Textures", name.ToLowerInvariant() + "-typeless.dds");
+        File.WriteAllBytes(typelessPath, typelessBytes);
+        bool typelessDecodeRejected = false;
+        try { _ = new DdsBc45Decoder().DecodeTopMip(typelessPath); }
+        catch (NotSupportedException) { typelessDecodeRejected = true; }
+        Check($"DDS {name} typeless data requires an explicit concrete view format", typelessDecodeRejected);
+    }
+
     bool bc6DecodeExplicitlyUnsupported = false;
     try { _ = new DdsBc45Decoder().DecodeTopMip(dx10Bc6Path); }
     catch (NotSupportedException) { bc6DecodeExplicitlyUnsupported = true; }
