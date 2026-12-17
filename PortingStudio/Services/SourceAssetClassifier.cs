@@ -8,6 +8,9 @@ public enum SourceAssetKind
     Ps4Package,
     Ps4ParamSfo,
     DdsTexture,
+    Ktx2Texture,
+    BmpTexture,
+    TiffTexture,
     PngTexture,
     JpegTexture,
     WaveAudio,
@@ -204,6 +207,20 @@ public sealed class SourceAssetClassifier
             fileLength >= 128)
             return new(SourceAssetKind.DdsTexture, "dds", new[] { ".dds" });
 
+        ReadOnlySpan<byte> ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A };
+        if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2) && fileLength >= 80)
+            return new(SourceAssetKind.Ktx2Texture, "ktx2", new[] { ".ktx2" });
+
+        if (data.Length >= 14 && data[0] == 0x42 && data[1] == 0x4D &&
+            BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4)) <= fileLength)
+            return new(SourceAssetKind.BmpTexture, "bmp", new[] { ".bmp" });
+
+        if (data.Length >= 4 &&
+            ((data[0] == 0x49 && data[1] == 0x49 && data[2] == 42 && data[3] == 0) ||
+             (data[0] == 0x4D && data[1] == 0x4D && data[2] == 0 && data[3] == 42)) &&
+            fileLength >= 8)
+            return new(SourceAssetKind.TiffTexture, "tiff", new[] { ".tif", ".tiff" });
+
         ReadOnlySpan<byte> png = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
         if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
             return new(SourceAssetKind.PngTexture, "png", new[] { ".png" });
@@ -238,6 +255,9 @@ public sealed class SourceAssetClassifier
 
     private static bool LooksLikeTruncatedKnownSignature(ReadOnlySpan<byte> data, long fileLength)
     {
+        ReadOnlySpan<byte> ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A };
+        if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2))
+            return fileLength < 80;
         if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
             return data.Length < 8 || fileLength < 128 ||
                 (data.Length >= 8 && BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) != 124);
@@ -260,6 +280,9 @@ public sealed class SourceAssetClassifier
             ".pkg" => (SourceAssetKind.Ps4Package, "ps4-pkg-candidate", "PlayStation 4 package"),
             ".sfo" => (SourceAssetKind.Ps4ParamSfo, "param-sfo-candidate", "PARAM.SFO metadata"),
             ".dds" => (SourceAssetKind.DdsTexture, "dds-candidate", "DDS texture"),
+            ".ktx2" => (SourceAssetKind.Ktx2Texture, "ktx2-candidate", "KTX2 texture"),
+            ".bmp" => (SourceAssetKind.BmpTexture, "bmp-candidate", "BMP image"),
+            ".tif" or ".tiff" => (SourceAssetKind.TiffTexture, "tiff-candidate", "TIFF image"),
             ".png" => (SourceAssetKind.PngTexture, "png-candidate", "PNG image"),
             ".jpg" or ".jpeg" => (SourceAssetKind.JpegTexture, "jpeg-candidate", "JPEG image"),
             ".wav" => (SourceAssetKind.WaveAudio, "wave-candidate", "WAVE audio"),
