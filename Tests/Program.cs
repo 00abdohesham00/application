@@ -419,6 +419,23 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         mipPackageBytes.AsSpan(0, convertedMipChain[0].Length).SequenceEqual(convertedMipChain[0]) &&
         File.Exists(mipPackage.ManifestPath));
 
+    Xbox360TextureMipPackageVerificationReport mipPackageVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(mipPackage.ManifestPath);
+    Check("Xenos mip package verifier accepts an intact package and validates its data hash",
+        mipPackageVerification.IsValid &&
+        mipPackageVerification.ActualOutputBytes == mipPackage.Manifest.OutputBytes &&
+        mipPackageVerification.ActualOutputSha256 == mipPackage.Manifest.OutputSha256);
+
+    byte[] tamperedMipPackage = (byte[])mipPackageBytes.Clone();
+    tamperedMipPackage[0] ^= 0xFF;
+    File.WriteAllBytes(mipPackage.TextureDataPath, tamperedMipPackage);
+    Xbox360TextureMipPackageVerificationReport tamperedMipVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(mipPackage.ManifestPath);
+    File.WriteAllBytes(mipPackage.TextureDataPath, mipPackageBytes);
+    Check("Xenos mip package verifier rejects data changed after manifest creation",
+        !tamperedMipVerification.IsValid &&
+        tamperedMipVerification.Errors.Any(error => error.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
+
     bool mipPackageOverwriteRejected = false;
     try
     {
