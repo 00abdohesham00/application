@@ -211,9 +211,16 @@ public sealed class SourceAssetClassifier
         if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2) && fileLength >= 80)
             return new(SourceAssetKind.Ktx2Texture, "ktx2", new[] { ".ktx2" });
 
-        if (data.Length >= 14 && data[0] == 0x42 && data[1] == 0x4D &&
-            BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4)) <= fileLength)
-            return new(SourceAssetKind.BmpTexture, "bmp", new[] { ".bmp" });
+        if (data.Length >= 26 && data[0] == 0x42 && data[1] == 0x4D)
+        {
+            uint declaredSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4));
+            uint pixelOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(10, 4));
+            uint dibHeaderSize = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(14, 4));
+            if (declaredSize >= 26 && declaredSize <= fileLength &&
+                pixelOffset >= 14 && pixelOffset <= declaredSize &&
+                dibHeaderSize >= 12 && dibHeaderSize <= declaredSize - 14)
+                return new(SourceAssetKind.BmpTexture, "bmp", new[] { ".bmp" });
+        }
 
         if (data.Length >= 4 &&
             ((data[0] == 0x49 && data[1] == 0x49 && data[2] == 42 && data[3] == 0) ||
@@ -258,6 +265,14 @@ public sealed class SourceAssetClassifier
         ReadOnlySpan<byte> ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A };
         if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2))
             return fileLength < 80;
+        if (data.Length >= 2 && data[0] == 0x42 && data[1] == 0x4D)
+            return data.Length < 26 || fileLength < 26 ||
+                BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4)) < 26 ||
+                BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(2, 4)) > fileLength;
+        if (data.Length >= 2 && data[0] == 0x49 && data[1] == 0x49)
+            return data.Length < 8 || fileLength < 8;
+        if (data.Length >= 2 && data[0] == 0x4D && data[1] == 0x4D)
+            return data.Length < 8 || fileLength < 8;
         if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
             return data.Length < 8 || fileLength < 128 ||
                 (data.Length >= 8 && BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) != 124);
