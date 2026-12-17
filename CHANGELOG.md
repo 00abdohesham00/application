@@ -478,3 +478,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added regression coverage for GLB MASK planning, double-sided metadata and unlit planning. Full build and regression execution remain deferred.
 
 - Added an end-to-end regression that feeds the GLB-extracted MTL material descriptions into the translation planner and checks that unlit, MASK and double-sided semantics remain visible in the final plan.
+
+- Refined translation planning for unlit materials: preserved PBR roughness/metallic data is now reported as source metadata that does not affect unlit shading, rather than incorrectly recommending a legacy-lighting approximation.

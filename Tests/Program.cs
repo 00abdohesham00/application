@@ -4875,6 +4875,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !glbUnlitPlannerResult.Plan.Materials.Single().ManualReviewItems.Any(item =>
             item.Contains("illumination model 0", StringComparison.OrdinalIgnoreCase)));
 
+    var unlitPbrPlannerFixture = glbUnlitPlannerFixture with
+    {
+        Name = "GlbUnlitPbr",
+        Roughness = 0.35,
+        Metallic = 0.8,
+        Textures = [new MaterialTextureReference("map_ORM", "surface.png", true, "surface.png")]
+    };
+    MaterialShaderTranslationPlanResult unlitPbrPlannerResult =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { unlitPbrPlannerFixture }, Path.Combine(temp, "glb-unlit-pbr-plan.json"));
+    Check("Material translation plan does not recommend lighting approximation for ignored unlit PBR data",
+        unlitPbrPlannerResult.Plan.Materials.Single().LightingModel.Contains("Unlit", StringComparison.Ordinal) &&
+        unlitPbrPlannerResult.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("do not affect an unlit material", StringComparison.OrdinalIgnoreCase)) &&
+        !unlitPbrPlannerResult.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("legacy-lighting approximation", StringComparison.OrdinalIgnoreCase)));
+
     var doubleSidedFixture = maskedFactorOnlyFixture with
     {
         Name = "DoubleSidedMaterial",

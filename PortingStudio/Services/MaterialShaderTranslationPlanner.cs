@@ -172,11 +172,16 @@ public sealed class MaterialShaderTranslationPlanner
                 ? "Normal map; validate tangent basis, handedness, channel convention and texture encoding"
                 : "Vertex normals only";
 
-            if (material.Roughness.HasValue || material.Metallic.HasValue ||
-                material.Textures.Any(t => Is(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA")))
+            bool hasPbrData = material.Roughness.HasValue || material.Metallic.HasValue ||
+                material.Textures.Any(t => Is(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA"));
+            if (hasPbrData && !unlit)
             {
                 review.Add("PBR roughness/metallic data needs an offline legacy-lighting approximation; values are not mapped directly.");
                 fallbacks.Add("Bake a reference-lit diffuse/specular approximation and compare against the source renderer.");
+            }
+            else if (hasPbrData)
+            {
+                review.Add("PBR roughness/metallic values are preserved in the source manifest but do not affect an unlit material.");
             }
             if (material.Emissive is not null || material.Textures.Any(t => Is(t.Property, "map_Ke")))
                 fallbacks.Add("Preserve emissive contribution as a separate stage where supported, otherwise bake it into albedo.");
