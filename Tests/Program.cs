@@ -4968,6 +4968,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             item.Contains("alpha-mode metadata is invalid", StringComparison.OrdinalIgnoreCase)));
 
     var glbUnlitPlannerFixture = glbPlannerFixture with
+    {
+        Name = "GlbUnlit",
+        IlluminationModel = 0,
+        DoubleSided = false
+    };
     var unlitIgnoredSamplerFixture = glbUnlitPlannerFixture with
     {
         Name = "UnlitIgnoredMaps",
@@ -4978,6 +4983,36 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             new MaterialTextureReference("map_Ka", "ao.png", true, "ao.png"),
             new MaterialTextureReference("map_Ks", "specular.png", true, "specular.png")
         ]
+    };
+    MaterialShaderTranslationPlanResult unlitIgnoredSamplerPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { unlitIgnoredSamplerFixture }, Path.Combine(temp, "unlit-ignored-samplers.json"));
+    Check("Material translation planner excludes lighting-only maps from unlit shader sampler and stage estimates",
+        unlitIgnoredSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 0 &&
+        unlitIgnoredSamplerPlan.Plan.Materials.Single().EstimatedTextureStages == 1);
+
+    var litPbrSamplerFixture = glbUnlitPlannerFixture with
+    {
+        Name = "LitPbrSamplerEstimate",
+        IlluminationModel = 2,
+        Textures =
+        [
+            new MaterialTextureReference("map_ORM", "orm.png", true, "orm.png"),
+            new MaterialTextureReference("map_Ka", "ao.png", true, "ao.png"),
+            new MaterialTextureReference("map_Ke", "emissive.png", true, "emissive.png"),
+            new MaterialTextureReference("map_d", "opacity.png", true, "opacity.png")
+        ]
+    };
+    MaterialShaderTranslationPlanResult litPbrSamplerPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { litPbrSamplerFixture }, Path.Combine(temp, "lit-pbr-samplers.json"));
+    Check("Material translation planner counts active packed-PBR, AO, emissive and opacity shader samplers",
+        litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 4 &&
+        litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureStages == 5);
+    {
+        Name = "GlbUnlit",
+        IlluminationModel = 0,
+        DoubleSided = false
     };
     MaterialShaderTranslationPlanResult unlitIgnoredSamplerPlan =
         new MaterialShaderTranslationPlanner().CreateAndWrite(
