@@ -1,3 +1,9 @@
+## 2026-12-18 — Source readiness input consistency checks
+
+- The readiness builder now independently reconciles inventory byte totals and per-format counts against the classified file list before generating a report.
+- It also validates individual classification entries and rejects malformed duplicate groups, repeated paths, invalid SHA-256 values and duplicate-audit totals that do not reconcile.
+- Added regression coverage for mismatched inventory byte totals and kind counts. Windows WPF Release build and regression-project compilation passed; development-branch test execution remains skipped.
+
 ## 2026-12-18 — Format-specific source readiness guidance
 
 - Readiness items now recommend the actual integrated structural inspector for supported PS4 package, SFO, DDS, PNG, raster-image, GLB and OBJ formats.
