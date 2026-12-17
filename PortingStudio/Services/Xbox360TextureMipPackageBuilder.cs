@@ -80,6 +80,11 @@ public sealed class Xbox360TextureMipPackageBuilder
         if (Directory.Exists(output) || File.Exists(output))
             throw new IOException("Texture package output already exists; choose a new directory.");
 
+        Xbox360TextureMipLevelDescriptor[] levelSnapshot = levels.ToArray();
+        if (levelSnapshot.Length == 0 || levelSnapshot.Length > 32)
+            throw new ArgumentOutOfRangeException(nameof(levels),
+                "An explicit mip package must contain between 1 and 32 levels.");
+
         byte[] sourceBytes;
         string sourceHash;
         using (var input = new FileStream(
@@ -105,14 +110,14 @@ public sealed class Xbox360TextureMipPackageBuilder
         }
 
         IReadOnlyList<byte[]> converted = Xbox360TextureSurfaceConverter.ConvertTiledMipChain(
-            sourceBytes, levels, cancellationToken);
+            sourceBytes, levelSnapshot, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
         long outputLength = 0;
-        var levelRecords = new List<Xbox360TextureMipPackageLevel>(levels.Count);
-        for (int index = 0; index < levels.Count; index++)
+        var levelRecords = new List<Xbox360TextureMipPackageLevel>(levelSnapshot.Length);
+        for (int index = 0; index < levelSnapshot.Length; index++)
         {
-            Xbox360TextureMipLevelDescriptor level = levels[index];
+            Xbox360TextureMipLevelDescriptor level = levelSnapshot[index];
             byte[] payload = converted[index];
             levelRecords.Add(new Xbox360TextureMipPackageLevel(
                 index, level.WidthInBlocks, level.HeightInBlocks, level.PitchInBlocks,
@@ -130,22 +135,26 @@ public sealed class Xbox360TextureMipPackageBuilder
             FileSystemPathSafety.RejectReparsePoints(outputParent, "Texture package output parent");
             FileSystemPathSafety.RejectReparsePoints(staging, "Texture package staging directory");
             string dataPath = Path.Combine(staging, DataFileName);
+            string outputHash;
+            long writtenBytes = 0;
             using (var stream = new FileStream(
                 dataPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 128 * 1024, FileOptions.SequentialScan))
+            using (var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
             {
                 foreach (byte[] payload in converted)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     stream.Write(payload);
+                    hash.AppendData(payload);
+                    writtenBytes = checked(writtenBytes + payload.LongLength);
                 }
                 stream.Flush(flushToDisk: true);
+                outputHash = Convert.ToHexString(hash.GetHashAndReset());
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            byte[] outputBytes = File.ReadAllBytes(dataPath);
-            string outputHash = Convert.ToHexString(SHA256.HashData(outputBytes));
-            if (outputBytes.LongLength != outputLength)
+            if (writtenBytes != outputLength)
                 throw new IOException("Texture mip package length does not match its conversion plan.");
 
             var manifest = new Xbox360TextureMipPackageManifest(
