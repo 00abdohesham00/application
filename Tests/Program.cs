@@ -75,9 +75,16 @@ try
     byte[] bmpHeader = new byte[26];
     bmpHeader[0] = 0x42; bmpHeader[1] = 0x4D;
     BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(2, 4), 26);
-    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(10, 4), 14);
+    BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(10, 4), 26);
     BinaryPrimitives.WriteUInt32LittleEndian(bmpHeader.AsSpan(14, 4), 12);
     File.WriteAllBytes(verifiedBmp, bmpHeader);
+    string bmpPixelOffsetInsideHeader = Path.Combine(readinessRoot, "bmp-offset-inside-header.bmp");
+    byte[] bmpOffsetHeader = (byte[])bmpHeader.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(bmpOffsetHeader.AsSpan(10, 4), 14);
+    File.WriteAllBytes(bmpPixelOffsetInsideHeader, bmpOffsetHeader);
+    SourceAssetClassification bmpOffsetClassification = new SourceAssetClassifier().Classify(bmpPixelOffsetInsideHeader);
+    Check("Source asset classifier rejects BMP pixel offsets inside the DIB header",
+        bmpOffsetClassification.Evidence == SourceAssetEvidence.MalformedSignature);
     SourceAssetClassification bmpClassification = new SourceAssetClassifier().Classify(verifiedBmp);
     string invalidBmp = Path.Combine(readinessRoot, "invalid.bmp");
     byte[] invalidBmpHeader = new byte[26];
