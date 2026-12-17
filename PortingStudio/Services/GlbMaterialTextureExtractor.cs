@@ -101,9 +101,13 @@ public sealed class GlbMaterialTextureExtractor
                     JsonElement image = imageArray[i];
                     if (image.ValueKind != JsonValueKind.Object)
                         throw new InvalidDataException($"GLB image {i} must be an object.");
+                    bool hasBufferView = image.TryGetProperty("bufferView", out JsonElement viewElement);
+                    bool hasUri = image.TryGetProperty("uri", out JsonElement uriElement);
+                    if (hasBufferView == hasUri)
+                        throw new InvalidDataException($"GLB image {i} must define exactly one of bufferView or uri.");
                     byte[] payload;
                     string mime;
-                    if (image.TryGetProperty("bufferView", out JsonElement viewElement))
+                    if (hasBufferView)
                     {
                         if (!viewElement.TryGetInt32(out int viewIndex) || views.ValueKind != JsonValueKind.Array ||
                             viewIndex < 0 || viewIndex >= views.GetArrayLength())
@@ -119,7 +123,7 @@ public sealed class GlbMaterialTextureExtractor
                             throw new InvalidDataException($"GLB image {i} payload is outside the bounded embedded buffer or exceeds 64 MiB.");
                         payload = binary.Slice(checked((int)offset), checked((int)length)).ToArray();
                     }
-                    else if (image.TryGetProperty("uri", out JsonElement uriElement) && uriElement.ValueKind == JsonValueKind.String)
+                    else if (uriElement.ValueKind == JsonValueKind.String)
                     {
                         string uri = uriElement.GetString() ?? "";
                         (payload, mime) = ReadUriImage(uri, source, i, cancellationToken);
