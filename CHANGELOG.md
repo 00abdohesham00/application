@@ -1,3 +1,9 @@
+## 2026-12-17 — TGA decoding and conversion
+
+- Added a bounded TGA decoder for raw/RLE true-color, grayscale and indexed images, including palette expansion, alpha handling, image-origin normalization, and malformed/truncated input rejection.
+- Integrated `.tga` into the existing batch texture conversion workflow so decoded TGA sources can be exported to PNG/BMP/JPEG/TIFF.
+- Added focused regressions for indexed raw/RLE packets, out-of-range palette indices, truncated pixel payloads, and indexed-TGA-to-PNG conversion. Windows verification is pending.
+
 ## 2026-12-17 — Indexed TGA header validation
 
 - Extended header-only TGA inspection to recognize uncompressed and RLE color-mapped variants.
