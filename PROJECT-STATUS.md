@@ -48,6 +48,9 @@ KTX2 checks now also reject non-square cubemaps and 3D textures with array layer
 
 **TGA palette-header increment (not yet Windows-verified):** raster header inspection now accepts structurally bounded indexed TGA variants (raw type 1 and RLE type 9), validates palette origin/length, 15/16/24/32-bit palette entries and 8/16-bit pixel indices, and rejects truncated palette payloads or palette declarations on non-indexed variants. Focused regression fixtures cover raw/RLE acceptance and malformed palette cases. This remains header metadata triage only; no TGA palette decoding or pixel conversion was added.
 
+
+**TGA decode/conversion increment (not yet Windows-verified):** added a bounded `TgaTextureDecoder` for raw and RLE true-color, grayscale and indexed TGA, including palette expansion, 5:5:5:1 channels, alpha handling, origin normalization, index-range checks, packet bounds, cancellation and source reparse-point rejection. `TextureConversionService` now accepts `.tga` inputs and routes them through the decoder before PNG/BMP/JPEG/TIFF encoding. Focused regressions cover indexed raw/RLE decoding, palette-index rejection, truncated pixel data, and indexed-TGA-to-PNG conversion. This does not add Xenos tiling or certify native Xbox 360 output.
+
 ## Consolidated progress
 
 The percentages below are engineering-completion estimates against the intended end-to-end porting goal, not percentages of code written or proof of a playable port. They are intentionally held stable until a meaningful capability is completed and verified.
