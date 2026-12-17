@@ -9,7 +9,7 @@ namespace PortingStudio.Services;
 public enum Xbox360ShaderFeatures
 {
     None = 0, Unlit = 1, DiffuseMap = 2, NormalMap = 4, Specular = 8,
-    SpecularMap = 16, EmissiveMap = 32, OpacityMap = 64, AlphaTest = 128
+    SpecularMap = 16, EmissiveMap = 32, OpacityMap = 64, AlphaTest = 128, PbrMap = 256
 }
 
 public enum Xbox360AlphaMode { Opaque, AlphaTest, AlphaBlend }
@@ -104,6 +104,7 @@ public sealed class Xbox360MaterialShaderGenerator
                 "map_ke" => "emissive",
                 "map_d" => "opacity",
                 "norm" => "normal",
+                "map_orm" => "pbr",
                 "bump" or "map_bump" when options.TreatBumpAsNormalMap => "normal",
                 _ => null
             };
@@ -129,21 +130,31 @@ public sealed class Xbox360MaterialShaderGenerator
         }
 
         bool unlit = material.IlluminationModel == 0;
-        bool hasPbrFactors = material.Roughness.HasValue || material.Metallic.HasValue;
+        bool hasPbrMap = maps.ContainsKey("pbr");
+        bool hasPbrFactors = material.Roughness.HasValue || material.Metallic.HasValue || hasPbrMap;
+        float pbrMetallic = (float)Math.Clamp(Finite(material.Metallic ?? 0, "Pm"), 0, 1);
+        float pbrRoughness = (float)Math.Clamp(Finite(material.Roughness ?? 1, "Pr"), 0, 1);
         float[] diffuse;
         float[] specular;
         float power;
         if (hasPbrFactors)
         {
             // Approximate glTF/MTL metallic-roughness with the existing Blinn-Phong
-            // shader constants. Keep the base-color factor intact, including black.
+            // shader constants. A packed map supplies glTF G=roughness and B=metallic.
             float[] baseColor = Color(material.Diffuse, null, 1f, "Kd", review);
-            float metallic = (float)Math.Clamp(Finite(material.Metallic ?? 0, "Pm"), 0, 1);
-            float roughness = (float)Math.Clamp(Finite(material.Roughness ?? 1, "Pr"), 0, 1);
-            diffuse = baseColor.Select(value => value * (1f - metallic)).ToArray();
-            specular = baseColor.Select(value => 0.04f * (1f - metallic) + value * metallic).ToArray();
-            double roughnessFloor = Math.Max(roughness, 0.045);
-            power = (float)Math.Clamp(2d / Math.Pow(roughnessFloor, 4d) - 2d, 1d, 1000d);
+            if (hasPbrMap)
+            {
+                diffuse = baseColor;
+                specular = baseColor;
+                power = 1f;
+            }
+            else
+            {
+                diffuse = baseColor.Select(value => value * (1f - pbrMetallic)).ToArray();
+                specular = baseColor.Select(value => 0.04f * (1f - pbrMetallic) + value * pbrMetallic).ToArray();
+                double roughnessFloor = Math.Max(pbrRoughness, 0.045);
+                power = (float)Math.Clamp(2d / Math.Pow(roughnessFloor, 4d) - 2d, 1d, 1000d);
+            }
             review.Add("PBR metallic/roughness factors were approximated as Blinn-Phong diffuse, specular F0 and shininess; this is a visual approximation, not physically based shading.");
             if (material.Specular is not null)
                 review.Add("The source Ks value is superseded by the metallic-roughness specular approximation.");
@@ -162,6 +173,7 @@ public sealed class Xbox360MaterialShaderGenerator
         if (maps.ContainsKey("diffuse")) features |= Xbox360ShaderFeatures.DiffuseMap;
         if (maps.ContainsKey("emissive")) features |= Xbox360ShaderFeatures.EmissiveMap;
         if (!unlit && maps.ContainsKey("normal")) features |= Xbox360ShaderFeatures.NormalMap;
+        if (!unlit && hasPbrMap) features |= Xbox360ShaderFeatures.PbrMap;
         if (!unlit && material.IlluminationModel != 1 && specular.Any(v => v > 0))
         {
             features |= Xbox360ShaderFeatures.Specular;
@@ -200,13 +212,13 @@ public sealed class Xbox360MaterialShaderGenerator
         };
         float bumpScale = 1f;
         var mask = new float[] { 1, 0, 0, 0 };
-        foreach (var (role, register) in new[] { ("diffuse", 0), ("normal", 1), ("specular", 2), ("emissive", 3), ("opacity", 4) })
+        foreach (var (role, register) in new[] { ("diffuse", 0), ("normal", 1), ("specular", 2), ("emissive", 3), ("opacity", 4), ("pbr", 5) })
         {
             if (!maps.TryGetValue(role, out var texture)) continue;
             var (transform, clamp) = ReadOptions(texture, options.TextureVWasFlipped, review);
             constants.Add(new(8 + register, $"{char.ToUpperInvariant(role[0])}{role[1..]}Uv", transform));
             samplers.Add(new(register, texture.Property, texture.RelativePath, clamp ? "Clamp" : "Wrap",
-                role is "normal" or "opacity" ? "Data" : "Color"));
+                role is "normal" or "opacity" or "pbr" ? "Data" : "Color"));
             if (role == "normal" && texture.MapOptions?.TryGetValue("-bm", out string? bm) == true)
                 bumpScale = (float)Math.Clamp(Number(bm, "-bm"), -16, 16);
             if (role == "opacity")
@@ -225,6 +237,8 @@ public sealed class Xbox360MaterialShaderGenerator
             constants.Add(new(3, "NormalParams", [bumpScale, options.FlipNormalGreen ? -1f : 1f, 0, 0]));
         if (features.HasFlag(Xbox360ShaderFeatures.OpacityMap))
             constants.Add(new(4, "OpacityMask", mask));
+        if (features.HasFlag(Xbox360ShaderFeatures.PbrMap))
+            constants.Add(new(5, "PbrFactors", [pbrMetallic, pbrRoughness, 0, 0]));
 
         bool tangents = features.HasFlag(Xbox360ShaderFeatures.NormalMap);
         if (tangents) review.Add("Normal mapping requires per-vertex TANGENT0 (xyz plus handedness); use a matching PSMB v2 mesh and validate its tangent convention.");
@@ -321,6 +335,7 @@ public sealed class Xbox360MaterialShaderGenerator
         Line("float4 EmissiveCutoff : register(c2);");
         if (Has(Xbox360ShaderFeatures.NormalMap)) Line("float4 NormalParams : register(c3);");
         if (Has(Xbox360ShaderFeatures.OpacityMap)) Line("float4 OpacityMask : register(c4);");
+        if (Has(Xbox360ShaderFeatures.PbrMap)) Line("float4 PbrFactors : register(c5);");
         if (!Has(Xbox360ShaderFeatures.Unlit))
         {
             Line("// Per-frame constants supplied by the renderer.");
@@ -334,10 +349,22 @@ public sealed class Xbox360MaterialShaderGenerator
         Sampler(Xbox360ShaderFeatures.SpecularMap, "Specular", 2);
         Sampler(Xbox360ShaderFeatures.EmissiveMap, "Emissive", 3);
         Sampler(Xbox360ShaderFeatures.OpacityMap, "Opacity", 4);
+        Sampler(Xbox360ShaderFeatures.PbrMap, "Pbr", 5);
         Line("struct PSInput\n{\n    float2 uv : TEXCOORD0;\n    float3 normal : TEXCOORD1;\n    float3 worldPosition : TEXCOORD2;");
         if (Has(Xbox360ShaderFeatures.NormalMap)) Line("    float4 tangent : TEXCOORD3;");
         Line("};\nfloat4 main(PSInput input) : COLOR0\n{");
-        Line("    float3 albedo = BaseColor.rgb;\n    float alpha = BaseColor.a;");
+        if (Has(Xbox360ShaderFeatures.PbrMap))
+        {
+            Line($"    float2 pbrSample = {Sample("Pbr")}.gb;");
+            Line("    float pbrRoughness = saturate(PbrFactors.y * pbrSample.x);");
+            Line("    float pbrMetallic = saturate(PbrFactors.x * pbrSample.y);");
+            Line("    float3 albedo = BaseColor.rgb * (1.0 - pbrMetallic);");
+        }
+        else
+        {
+            Line("    float3 albedo = BaseColor.rgb;");
+        }
+        Line("    float alpha = BaseColor.a;");
         if (Has(Xbox360ShaderFeatures.DiffuseMap)) Line($"    albedo *= {Sample("Diffuse")}.rgb;");
         if (Has(Xbox360ShaderFeatures.OpacityMap)) Line($"    alpha *= dot({Sample("Opacity")}, OpacityMask);");
         if (Has(Xbox360ShaderFeatures.AlphaTest)) Line("    clip(alpha - EmissiveCutoff.a);");
@@ -368,8 +395,14 @@ public sealed class Xbox360MaterialShaderGenerator
                 Line("    float3 v = normalize(CameraPosition.xyz - input.worldPosition);");
                 Line("    float3 h = normalize(l + v);");
                 Line("    float3 specular = SpecularColorPower.rgb;");
+                Line("    float specularPower = SpecularColorPower.a;");
+                if (Has(Xbox360ShaderFeatures.PbrMap))
+                {
+                    Line("    specular = lerp(float3(0.04, 0.04, 0.04), BaseColor.rgb, pbrMetallic);");
+                    Line("    specularPower = clamp(2.0 / pow(max(pbrRoughness, 0.045), 4.0) - 2.0, 1.0, 1000.0);");
+                }
                 if (Has(Xbox360ShaderFeatures.SpecularMap)) Line($"    specular *= {Sample("Specular")}.rgb;");
-                Line("    color += specular * LightColor.rgb * pow(max(dot(n, h), 0.0001), SpecularColorPower.a) * (nl > 0.0 ? 1.0 : 0.0);");
+                Line("    color += specular * LightColor.rgb * pow(max(dot(n, h), 0.0001), specularPower) * (nl > 0.0 ? 1.0 : 0.0);");
             }
         }
         Line("    return float4(color, alpha);\n}");

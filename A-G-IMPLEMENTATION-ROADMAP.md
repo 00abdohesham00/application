@@ -674,3 +674,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - C: tightened GLB material metadata validation to reject out-of-spec numeric ranges and negative UV-set indices before emitting MTL. This protects the downstream shader approximation from malformed source values.
+
+
+- F: added packed glTF metallic/roughness texture support to the generated Shader Model 3.0 approximation. `map_ORM` binds sampler 5, samples green roughness and blue metallic, and updates diffuse/specular response per pixel. Red-channel occlusion and physically based BRDF evaluation remain unsupported.
