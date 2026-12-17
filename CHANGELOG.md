@@ -351,3 +351,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - **A:** clarified the GLB-to-OBJ import report so it explicitly discloses omitted vertex color (`COLOR_0`), tangent (`TANGENT`), secondary and later UV sets (`TEXCOORD_1+`), and custom vertex attributes.
 - This is a transparency improvement: the importer still exports only POSITION, optional NORMAL and TEXCOORD_0, triangle indices, and active-scene transforms. It does not silently imply that unsupported vertex streams were preserved.
 - No regression suite was run for this documentation/warning-only increment; the previously reported local checkpoint remains 710 passed, 0 failed at the preceding code revision.
+
+- Follow-up: the GLB-to-PSMB SHA-256 audit manifest now carries the same explicit omitted-attribute limitation, so the warning survives beyond the on-screen conversion summary and remains attached to the published output.
