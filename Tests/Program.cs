@@ -2274,6 +2274,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             Path.Combine(xboxMaterialPackagePath, "textures", "texture_0000.ppm")).Length &&
         verifiedXboxMaterialPackage.ShaderFilesVerified > 0 &&
         verifiedXboxMaterialPackage.SubmeshesVerified == 1);
+    using (var cancelledMaterialPackageVerification = new CancellationTokenSource())
+    {
+        cancelledMaterialPackageVerification.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            Xbox360MaterialAssetPackageVerifier.Verify(
+                xboxMaterialPackagePath, cancelledMaterialPackageVerification.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Xbox 360 material package verification observes cancellation before reading package files",
+            cancellationObserved);
+    }
     using (System.Text.Json.JsonDocument xboxMaterialManifest =
         System.Text.Json.JsonDocument.Parse(File.ReadAllText(xboxMaterialPackage.ManifestPath)))
     {
