@@ -85,8 +85,9 @@ public sealed class DdsXbox360TextureConversionVerifier
                 manifest.PitchInBlocks < manifest.WidthInBlocks ||
                 manifest.PitchInBlocks > 8192 || manifest.PitchInBlocks % 32 != 0)
                 issues.Add("Manifest block size or Xenos pitch is invalid.");
-            if (!manifest.SourcePixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) &&
-                !manifest.SourcePixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(manifest.SourcePixelFormat) ||
+                (!manifest.SourcePixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) &&
+                 !manifest.SourcePixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase)))
                 issues.Add("Manifest source format is not a supported BC2/BC3 format.");
             if (!Enum.IsDefined(manifest.EndianMode))
                 issues.Add("Manifest endian mode is unsupported.");
@@ -102,20 +103,18 @@ public sealed class DdsXbox360TextureConversionVerifier
             string directory = Path.GetDirectoryName(manifestFullPath)!;
             string outputPath = Path.Combine(directory, ExpectedOutputFileName);
             FileSystemPathSafety.RejectReparsePoints(outputPath, "Xenos texture output");
-            using (var outputStream = new FileStream(
+            using var outputStream = new FileStream(
                 outputPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                128 * 1024, FileOptions.SequentialScan))
+                128 * 1024, FileOptions.SequentialScan);
+            actualOutputBytes = outputStream.Length;
+            if (actualOutputBytes != manifest.OutputBytes)
+                issues.Add("Xenos texture output length does not match the manifest.");
+            else
             {
-                actualOutputBytes = outputStream.Length;
-                if (actualOutputBytes != manifest.OutputBytes)
-                    issues.Add("Xenos texture output length does not match the manifest.");
-                else
-                {
-                    actualOutputHash = Convert.ToHexString(SHA256.HashData(outputStream));
-                    if (!string.Equals(actualOutputHash, manifest.OutputSha256,
-                        StringComparison.OrdinalIgnoreCase))
-                        issues.Add("Xenos texture output SHA-256 does not match the manifest.");
-                }
+                actualOutputHash = Convert.ToHexString(SHA256.HashData(outputStream));
+                if (!string.Equals(actualOutputHash, manifest.OutputSha256,
+                    StringComparison.OrdinalIgnoreCase))
+                    issues.Add("Xenos texture output SHA-256 does not match the manifest.");
             }
 
             if (!string.IsNullOrWhiteSpace(sourceDdsPath) && issues.Count == 0)
@@ -150,9 +149,7 @@ public sealed class DdsXbox360TextureConversionVerifier
                     }
                     else
                     {
-                        using var outputStream = new FileStream(
-                            outputPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                            128 * 1024, FileOptions.SequentialScan);
+                        outputStream.Position = 0;
                         byte[] buffer = new byte[128 * 1024];
                         int offset = 0;
                         while (offset < replayed.Length)
