@@ -29,6 +29,26 @@ public sealed class Xbox360TextureMipPackagePlanReader
         Converters = { new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false) }
     };
 
+    private static void RejectDuplicateProperties(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidDataException($"Xenos mip layout JSON contains duplicate property '{property.Name}' at {path}.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, $"{path}[{index++}]");
+        }
+    }
+
     public IReadOnlyList<Xbox360TextureMipLevelDescriptor> Read(
         string planPath,
         CancellationToken cancellationToken = default)
@@ -45,8 +65,13 @@ public sealed class Xbox360TextureMipPackagePlanReader
         if (stream.Length <= 0 || stream.Length > MaximumPlanBytes)
             throw new InvalidDataException("Xenos mip layout JSON must be between 1 byte and 64 KiB.");
 
+        byte[] planBytes = new byte[checked((int)stream.Length)];
+        stream.ReadExactly(planBytes);
+        using (JsonDocument document = JsonDocument.Parse(planBytes))
+            RejectDuplicateProperties(document.RootElement, "$");
+
         Xbox360TextureMipPackagePlan plan =
-            JsonSerializer.Deserialize<Xbox360TextureMipPackagePlan>(stream, Options)
+            JsonSerializer.Deserialize<Xbox360TextureMipPackagePlan>(planBytes, Options)
             ?? throw new InvalidDataException("Xenos mip layout JSON is empty or invalid.");
         cancellationToken.ThrowIfCancellationRequested();
 
