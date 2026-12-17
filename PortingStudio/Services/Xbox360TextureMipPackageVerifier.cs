@@ -1,0 +1,165 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record Xbox360TextureMipPackageVerificationReport(
+    string ManifestPath,
+    string TextureDataPath,
+    bool IsValid,
+    long ActualOutputBytes,
+    string ActualOutputSha256,
+    IReadOnlyList<string> Errors);
+
+/// <summary>
+/// Verifies the bounded data file and explicit mip layout in an Xenos linear
+/// mip package. It cannot prove that caller-supplied game-specific descriptors
+/// are correct or that the data is accepted by Xbox 360 hardware.
+/// </summary>
+public sealed class Xbox360TextureMipPackageVerifier
+{
+    private const long MaximumManifestBytes = 4L * 1024 * 1024;
+    private const long MaximumDataBytes = 512L * 1024 * 1024;
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public Xbox360TextureMipPackageVerificationReport Verify(
+        string manifestPath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(manifestPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        string manifestFullPath = Path.GetFullPath(manifestPath);
+        if (!File.Exists(manifestFullPath))
+            throw new FileNotFoundException("Xenos mip package manifest was not found.", manifestFullPath);
+        FileSystemPathSafety.RejectReparsePoints(manifestFullPath, "Xenos mip package manifest");
+
+        Xbox360TextureMipPackageManifest manifest;
+        using (var input = new FileStream(
+            manifestFullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            if (input.Length <= 0 || input.Length > MaximumManifestBytes)
+                throw new InvalidDataException("Xenos mip package manifest is empty or exceeds 4 MiB.");
+            manifest = JsonSerializer.Deserialize<Xbox360TextureMipPackageManifest>(input, JsonOptions)
+                ?? throw new InvalidDataException("Xenos mip package manifest is empty or invalid.");
+        }
+
+        var errors = new List<string>();
+        if (manifest.SchemaVersion != 1)
+            errors.Add($"Unsupported mip package schema version {manifest.SchemaVersion}.");
+        if (!string.Equals(manifest.OutputFileName,
+                Xbox360TextureMipPackageBuilder.DataFileName, StringComparison.Ordinal))
+            errors.Add("Manifest output filename is not the expected package data filename.");
+        if (manifest.SourceBytes <= 0 || manifest.SourceBytes > MaximumDataBytes)
+            errors.Add("Manifest source byte count is outside the supported 1-byte to 512-MiB range.");
+        if (manifest.OutputBytes <= 0 || manifest.OutputBytes > MaximumDataBytes)
+            errors.Add("Manifest output byte count is outside the supported 1-byte to 512-MiB range.");
+        if (!IsSha256(manifest.SourceSha256) || !IsSha256(manifest.OutputSha256))
+            errors.Add("Manifest source/output digest must be a 64-character hexadecimal SHA-256 value.");
+        if (manifest.Levels is null || manifest.Levels.Count is 0 or > 32)
+            errors.Add("Manifest must contain between 1 and 32 mip-level records.");
+
+        long expectedOutputOffset = 0;
+        var sourceRanges = new List<(long Start, long End)>();
+        if (manifest.Levels is not null && manifest.Levels.Count <= 32)
+        {
+            for (int index = 0; index < manifest.Levels.Count; index++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Xbox360TextureMipPackageLevel? level = manifest.Levels[index];
+                if (level is null)
+                {
+                    errors.Add($"Mip level {index} is null.");
+                    continue;
+                }
+                if (level.Level != index)
+                    errors.Add($"Mip record {index} has a non-sequential level index.");
+                if (level.WidthInBlocks <= 0 || level.HeightInBlocks <= 0 ||
+                    level.PitchInBlocks < level.WidthInBlocks ||
+                    level.PitchInBlocks > 8192 || level.PitchInBlocks % 32 != 0)
+                    errors.Add($"Mip level {index} has invalid dimensions or pitch.");
+                if (level.BytesPerBlock is not (1 or 2 or 4 or 8 or 16) ||
+                    !Enum.IsDefined(level.EndianMode))
+                    errors.Add($"Mip level {index} has an unsupported block size or endian mode.");
+                if (level.SourceOffset < 0 || level.SourceLength <= 0 ||
+                    level.SourceOffset > manifest.SourceBytes - (long)level.SourceLength)
+                    errors.Add($"Mip level {index} has a source range outside the declared source file.");
+                else
+                    sourceRanges.Add((level.SourceOffset, checked(level.SourceOffset + level.SourceLength)));
+
+                long expectedLevelBytes;
+                try { expectedLevelBytes = checked((long)level.WidthInBlocks * level.HeightInBlocks * level.BytesPerBlock); }
+                catch (OverflowException)
+                {
+                    errors.Add($"Mip level {index} output dimensions overflow.");
+                    continue;
+                }
+                if (level.OutputLength != expectedLevelBytes)
+                    errors.Add($"Mip level {index} output length does not match its block dimensions.");
+                if (level.OutputOffset != expectedOutputOffset || level.OutputLength <= 0)
+                    errors.Add($"Mip level {index} output range is not contiguous or has an invalid length.");
+                try { expectedOutputOffset = checked(expectedOutputOffset + level.OutputLength); }
+                catch (OverflowException)
+                {
+                    errors.Add($"Mip level {index} output range overflows.");
+                    break;
+                }
+            }
+        }
+
+        sourceRanges.Sort(static (left, right) => left.Start.CompareTo(right.Start));
+        for (int index = 1; index < sourceRanges.Count; index++)
+            if (sourceRanges[index].Start < sourceRanges[index - 1].End)
+                errors.Add("Manifest mip source ranges overlap.");
+
+        if (expectedOutputOffset != manifest.OutputBytes)
+            errors.Add("Manifest total output byte count does not equal the sum of its mip records.");
+
+        string directory = Path.GetDirectoryName(manifestFullPath)!;
+        string dataPath = Path.Combine(directory, Xbox360TextureMipPackageBuilder.DataFileName);
+        long actualBytes = 0;
+        string actualHash = string.Empty;
+        if (!File.Exists(dataPath))
+        {
+            errors.Add("Package texture data file is missing.");
+        }
+        else
+        {
+            FileSystemPathSafety.RejectReparsePoints(dataPath, "Xenos mip package data");
+            using var stream = new FileStream(
+                dataPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                128 * 1024, FileOptions.SequentialScan);
+            if (stream.Length < 0 || stream.Length > MaximumDataBytes)
+                errors.Add("Package texture data exceeds the 512 MiB verification limit.");
+            else
+            {
+                actualBytes = stream.Length;
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                byte[] buffer = new byte[128 * 1024];
+                int read;
+                while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    hash.AppendData(buffer, 0, read);
+                }
+                actualHash = Convert.ToHexString(hash.GetHashAndReset());
+                if (stream.Length != actualBytes)
+                    errors.Add("Package texture data length changed during verification.");
+                if (actualBytes != manifest.OutputBytes)
+                    errors.Add("Package texture data length does not match the manifest.");
+                if (!string.Equals(actualHash, manifest.OutputSha256, StringComparison.OrdinalIgnoreCase))
+                    errors.Add("Package texture data SHA-256 does not match the manifest.");
+            }
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return new Xbox360TextureMipPackageVerificationReport(
+            manifestFullPath, dataPath, errors.Count == 0,
+            actualBytes, actualHash, errors.AsReadOnly());
+    }
+
+    private static bool IsSha256(string? value) =>
+        value is { Length: 64 } && value.All(Uri.IsHexDigit);
+}
