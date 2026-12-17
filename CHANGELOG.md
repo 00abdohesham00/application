@@ -1,3 +1,9 @@
+## 2026-12-17 — Xenos mip JSON and manifest validation hardening
+
+- Rejects duplicate JSON property names in explicit 2D mip plans and package manifests before deserialization, using the same case-sensitivity rules as their serializers.
+- Aligns verifier per-axis mip dimensions with the plan reader's 1–8192 block bounds.
+- Adds regression fixtures for duplicate plan fields, duplicate manifest fields and oversized manifest dimensions. Windows verification is pending.
+
 ## 2026-12-17 — TGA and Xenos mip verifier hardening
 
 - Extended TGA decoding/header inspection to 15-bit true-color images and added pixel/header regressions.

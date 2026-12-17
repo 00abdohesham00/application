@@ -63,6 +63,9 @@ KTX2 checks now also reject non-square cubemaps and 3D textures with array layer
 
 **Latest follow-up (not yet Windows-verified):** TGA decoding now also supports 15-bit true-color pixels, and regression coverage exercises malformed RLE packet lengths/payloads, right-origin normalization and 32-bit alpha preservation. The Xenos mip-package verifier now enforces the same 1–8192 block dimension bounds as the plan reader, including the height axis; a tampered-manifest regression covers the previously looser verifier check. The latest branch test run must complete before these additions are treated as verified.
 
+
+**Xenos mip JSON hardening (not yet Windows-verified):** the explicit 2D mip-plan reader and package verifier now reject duplicate JSON property names before deserialization (case-sensitive for plans, case-insensitive for manifests). The verifier's mip dimension bounds now match the plan reader on both width and height. Focused regressions cover duplicate plan/manifest fields and oversized manifest dimensions.
+
 ## Consolidated progress
 
 The percentages below are engineering-completion estimates against the intended end-to-end porting goal, not percentages of code written or proof of a playable port. They are intentionally held stable until a meaningful capability is completed and verified.
