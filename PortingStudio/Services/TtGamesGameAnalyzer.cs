@@ -335,7 +335,7 @@ public sealed class TtGamesGameAnalyzer
             // A directory can contain several packages and several SFO files.
             // Correlating every SFO with every PKG creates misleading mismatch
             // warnings. Prefer a unique CONTENT_ID match; fall back to proximity
-            // only when there is exactly one adjacent SFO.
+            // only when the directory contains exactly one PKG and one SFO.
             Ps4SfoReport[] identityMatches = adjacentMetadata.Where(item =>
             {
                 string? id = item.GetValue("CONTENT_ID");

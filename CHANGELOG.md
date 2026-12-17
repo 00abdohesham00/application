@@ -1,3 +1,11 @@
+## 2026-12-17 — Stable source reads and PS4 metadata correlation safety
+
+- GLB geometry import holds one read-only source handle across structural inspection and extraction, reads its bounded buffer in cancellation-aware chunks, and detects early EOF.
+- DDS metadata inspection derives size and payload bounds from one opened handle. BC2/BC3 decoding holds a read-only handle across inspection and pixel extraction, preventing a source replacement between those passes on Windows.
+- Xenos mip-manifest duplicate-property traversal checks cancellation recursively.
+- PS4 metadata correlation now uses proximity only when the directory contains exactly one PKG and one SFO. A unique CONTENT_ID match remains preferred; ambiguous folders are left unpaired. Added a two-PKG/one-SFO regression fixture.
+- Windows WPF build and regression-project compilation passed at 3a5221b before the final DDS decoder and PS4 correlation changes. Latest follow-ups are pending a fresh Windows build/compile; no full regression execution is claimed.
+
 ## 2026-12-17 — 3D DDS volume storage estimation integration
 
 - DDS inspection reports now expose the parsed volume depth as a non-breaking additional property.
