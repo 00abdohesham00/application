@@ -83,6 +83,7 @@ public partial class Xbox360ExplicitMipPackageWindow : Window
             StatusText.Text = published ? "Verification was cancelled after package publication." : "Cancelled; no package was published.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                                   System.Text.Json.JsonException or System.Security.SecurityException or
                                    ArgumentException or InvalidOperationException or NotSupportedException or OverflowException)
         {
             StatusText.Text = (published ? $"Package exists at {output}, but verification failed: " : "Build failed: ") + ex.Message;
