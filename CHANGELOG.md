@@ -375,3 +375,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The desktop extraction summary now provides the MTL path, allowing the result to feed into the existing MTL inspection, shader-feature analysis and material package workflows.
 - Original glTF sampler/UV-transform metadata, alpha mode/cutoff, double-sided state and PBR channel semantics remain in `materials.json`; MTL is explicitly an approximation, not a lossless glTF conversion or compiled Xbox 360 shader.
 - Regression tests have been deferred as requested and this increment is pending the final test pass.
+
+- GLB-to-MTL export now carries representable KHR_texture_transform scale/offset values into MTL map options, retains the complete transform in the JSON manifest, and warns when rotation or a non-zero UV set cannot be represented by the MTL bridge. Non-default glTF normal scale and occlusion strength are also called out for manual material tuning.

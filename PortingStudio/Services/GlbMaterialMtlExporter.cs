@@ -98,17 +98,18 @@ public sealed class GlbMaterialMtlExporter
                 ? textureElement : default;
             if (textures.ValueKind is JsonValueKind.Object)
             {
-                textureCount += WriteTexture(textures, "baseColor", "map_Kd", output, directory, i);
-                textureCount += WriteTexture(textures, "normal", "norm", output, directory, i);
-                textureCount += WriteTexture(textures, "emissive", "map_Ke", output, directory, i);
+                textureCount += WriteTexture(textures, "baseColor", "map_Kd", output, directory, i, name, warnings);
+                textureCount += WriteTexture(textures, "normal", "norm", output, directory, i, name, warnings);
+                textureCount += WriteTexture(textures, "emissive", "map_Ke", output, directory, i, name, warnings);
                 if (textures.TryGetProperty("metallicRoughness", out _))
                     output.AppendLine("# glTF metallicRoughness uses green=roughness and blue=metallic; map_ORM is a preserved source reference, not a compiled target sampler.");
-                textureCount += WriteTexture(textures, "metallicRoughness", "map_ORM", output, directory, i);
-                textureCount += WriteTexture(textures, "occlusion", "map_Ka", output, directory, i);
+                textureCount += WriteTexture(textures, "metallicRoughness", "map_ORM", output, directory, i, name, warnings);
+                textureCount += WriteTexture(textures, "occlusion", "map_Ka", output, directory, i, name, warnings);
                 if (alphaMode is "MASK" or "BLEND" &&
-                    TryGetTextureFile(textures, "baseColor", directory, i, out string? alphaTexture))
+                    TryGetTextureFile(textures, "baseColor", directory, i, out string? alphaTexture, out JsonElement alphaSlot))
                 {
-                    output.AppendLine($"map_d -imfchan m {alphaTexture}");
+                    string transformOptions = ReadMtlTransformOptions(alphaSlot, name, warnings);
+                    output.AppendLine($"map_d -imfchan m {transformOptions}{alphaTexture}");
                     textureCount++;
                 }
             }
@@ -120,6 +121,10 @@ public sealed class GlbMaterialMtlExporter
             }
             else if (alphaMode == "BLEND")
                 AddWarning(warnings, $"Material '{name}' uses glTF BLEND alpha; enable the matching blend policy in the target material workflow and verify sorting/depth-write behavior.");
+            if (Math.Abs(ReadNumber(material, "normalScale", 1) - 1) > 1e-12)
+                AddWarning(warnings, $"Material '{name}' has a glTF normalTexture scale that MTL cannot preserve; review normal intensity in the target material.");
+            if (Math.Abs(ReadNumber(material, "occlusionStrength", 1) - 1) > 1e-12)
+                AddWarning(warnings, $"Material '{name}' has a glTF occlusionTexture strength that MTL cannot preserve; review ambient-occlusion intensity.");
             if (ReadBoolean(material, "doubleSided", false))
                 AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");
             AddWarning(warnings, $"Material '{name}' retains original sampler and UV-transform metadata only in materials.json; MTL does not preserve those target sampler/UV semantics.");
@@ -152,19 +157,22 @@ public sealed class GlbMaterialMtlExporter
 
     private static int WriteTexture(
         JsonElement textures, string slot, string property, StringBuilder output,
-        string directory, int materialIndex)
+        string directory, int materialIndex, string materialName, List<string> warnings)
     {
-        if (!TryGetTextureFile(textures, slot, directory, materialIndex, out string? file))
+        if (!TryGetTextureFile(textures, slot, directory, materialIndex, out string? file, out JsonElement texture))
             return 0;
-        output.AppendLine($"{property} {file}");
+        string transformOptions = ReadMtlTransformOptions(texture, materialName, warnings);
+        output.AppendLine($"{property} {transformOptions}{file}");
         return 1;
     }
 
     private static bool TryGetTextureFile(
-        JsonElement textures, string slot, string directory, int materialIndex, out string? file)
+        JsonElement textures, string slot, string directory, int materialIndex,
+        out string? file, out JsonElement texture)
     {
         file = null;
-        if (!textures.TryGetProperty(slot, out JsonElement texture))
+        texture = default;
+        if (!textures.TryGetProperty(slot, out texture))
             return false;
         if (texture.ValueKind != JsonValueKind.Object ||
             !texture.TryGetProperty("file", out JsonElement fileElement) ||
@@ -180,6 +188,34 @@ public sealed class GlbMaterialMtlExporter
             throw new FileNotFoundException($"GLB material {materialIndex} references an extracted image that is missing.", fullPath);
         file = value;
         return true;
+    }
+
+    private static string ReadMtlTransformOptions(
+        JsonElement texture, string materialName, List<string> warnings)
+    {
+        JsonElement transform = texture.TryGetProperty("transform", out JsonElement transformElement)
+            ? transformElement : default;
+        double[] offset = ReadNumberArray(transform, "offset", 2, [0, 0]);
+        double[] scale = ReadNumberArray(transform, "scale", 2, [1, 1]);
+        double rotation = ReadNumber(transform, "rotation", 0);
+        int texCoord = texture.TryGetProperty("texCoord", out JsonElement coordinate)
+            ? coordinate.TryGetInt32(out int parsedCoordinate)
+                ? parsedCoordinate : throw new InvalidDataException("GLB texture texCoord must be an integer.")
+            : 0;
+        if (transform.ValueKind == JsonValueKind.Object &&
+            transform.TryGetProperty("texCoord", out JsonElement transformedCoordinate))
+        {
+            if (!transformedCoordinate.TryGetInt32(out texCoord) || texCoord < 0)
+                throw new InvalidDataException("GLB texture-transform texCoord must be a non-negative integer.");
+        }
+        if (texCoord != 0)
+            AddWarning(warnings, $"Material '{materialName}' uses TEXCOORD_{texCoord}; the MTL bridge records only UV0-compatible transforms, so this texture needs manual UV-set remapping.");
+        if (Math.Abs(rotation) > 1e-12)
+            AddWarning(warnings, $"Material '{materialName}' uses a rotated KHR_texture_transform; MTL scale/offset are preserved, but rotation remains only in materials.json.");
+        if (offset.All(value => Math.Abs(value) < 1e-12) && scale.All(value => Math.Abs(value - 1) < 1e-12))
+            return string.Empty;
+        return FormattableString.Invariant(
+            $"-s {scale[0]:R} {scale[1]:R} 1 -o {offset[0]:R} {offset[1]:R} 0 ");
     }
 
     private static string MakeUniqueName(string value, int index, HashSet<string> names)

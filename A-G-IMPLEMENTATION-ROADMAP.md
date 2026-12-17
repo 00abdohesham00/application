@@ -41,7 +41,7 @@ This roadmap restores the original eight workstreams (A–H) so development can 
 ## GLB material workflow integration — 17 December 2026
 
 - C: GLB material extraction now publishes a companion Wavefront MTL bridge and extracted image set, so the existing MTL parser, material analysis and shader-preparation pipeline can consume base-color, emissive, normal, occlusion, roughness and metallic approximations.
-- Original glTF PBR, sampler, UV-transform and alpha semantics remain in the JSON manifest; the MTL is deliberately lossy and warnings identify the manual target-renderer decisions.
+- Original glTF PBR, sampler, UV-transform and alpha semantics remain in the JSON manifest. MTL-compatible UV scale/offset options are forwarded into MTL map references; rotated transforms, alternate UV sets, sampler behavior and alpha policies remain explicit manual-review items.
 - Regression tests are deferred to the final validation pass.
 
 ## Cross-cutting filesystem safety increment — 17 December 2026
