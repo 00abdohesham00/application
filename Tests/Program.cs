@@ -413,6 +413,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
                 2, 3, 32, untileBytesPerBlock, Xbox360TextureEndianMode.Swap8In16)
         }), new System.Text.Json.JsonSerializerOptions
         {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
             Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
         }));
     IReadOnlyList<Xbox360TextureMipLevelDescriptor> loadedMipPlan =
