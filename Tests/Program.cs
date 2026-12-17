@@ -426,6 +426,25 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         mipPackageVerification.ActualOutputBytes == mipPackage.Manifest.OutputBytes &&
         mipPackageVerification.ActualOutputSha256 == mipPackage.Manifest.OutputSha256);
 
+    Xbox360TextureMipPackageVerificationReport sourceVerifiedMipPackage =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            mipPackage.ManifestPath, mipPackageSource);
+    Check("Xenos mip package verifier confirms the original source size and SHA-256",
+        sourceVerifiedMipPackage.IsValid && sourceVerifiedMipPackage.SourceVerified &&
+        sourceVerifiedMipPackage.ActualSourceBytes == mipPackage.Manifest.SourceBytes &&
+        sourceVerifiedMipPackage.ActualSourceSha256 == mipPackage.Manifest.SourceSha256);
+
+    string changedMipSource = Path.Combine(temp, "xenos-mip-source-changed.bin");
+    byte[] changedMipSourceBytes = File.ReadAllBytes(mipPackageSource);
+    changedMipSourceBytes[^1] ^= 0x01;
+    File.WriteAllBytes(changedMipSource, changedMipSourceBytes);
+    Xbox360TextureMipPackageVerificationReport changedSourceVerification =
+        new Xbox360TextureMipPackageVerifier().Verify(
+            mipPackage.ManifestPath, changedMipSource);
+    Check("Xenos mip package verifier rejects a different original source file",
+        !changedSourceVerification.IsValid && !changedSourceVerification.SourceVerified &&
+        changedSourceVerification.Errors.Any(error => error.Contains("source", StringComparison.OrdinalIgnoreCase)));
+
     byte[] tamperedMipPackage = (byte[])mipPackageBytes.Clone();
     tamperedMipPackage[0] ^= 0xFF;
     File.WriteAllBytes(mipPackage.TextureDataPath, tamperedMipPackage);
