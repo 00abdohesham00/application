@@ -2285,7 +2285,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             xboxMaterialPackage.Materials == 1 &&
             xboxMaterialPackage.BundledTextures == 1 &&
             xboxMaterialPackage.ShaderFiles > 0 &&
-            File.Exists(Path.Combine(xboxMaterialPackagePath, "bindings.json")) &&
+            File.Exists(Path.Combine(xboxMaterialPackagePath, "material-bindings.json")) &&
             File.Exists(xboxMaterialPackage.ManifestPath));
         Check("Xbox 360 material package manifest hashes the exact MTL, PSMB and bundled texture payloads",
             sourceHashesMatch && bundledTextureMatches);
