@@ -362,3 +362,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Xbox 360 vertex-stream package generation now checks the parent path before directory creation and repeats the check afterward.
 - These checks reduce the risk of writing through a symbolic-link/reparse-point parent. They do not claim to eliminate all filesystem time-of-check/time-of-use races.
 - Regression tests have been deferred as requested; these changes are pending the final test pass.
+
+- Follow-up audit extended the same output-path checks to GLB asset-package staging, OBJ-to-PSMB mesh export, prepared-package manifest creation, and tiled DDS mip-package staging. Compatibility report export now rejects linked output files/ancestors and verifies its output directory before and after creation. Texture conversion already performed equivalent pre- and post-creation checks.

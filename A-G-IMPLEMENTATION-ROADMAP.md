@@ -38,6 +38,14 @@ This roadmap restores the original eight workstreams (A–H) so development can 
 - G: added regression coverage for mesh vertex/cache metric invariants, aggregate texture savings, and malformed PNG/JPEG headers. The newest CI run is the source of truth for these latest additions.
 - Limitations remain: no native Xenos resource allocation, Xbox 360 shader bytecode, PS4 payload decryption, XEX generation, or playable game runtime is produced by these services.
 
+## Cross-cutting filesystem safety increment — 17 December 2026
+
+- Extended reparse-point checks to GLB asset-package staging, OBJ mesh export, prepared-package manifest output, tiled DDS mip-package staging, and compatibility report export.
+- Output directories are checked before creation and again afterward where the service creates them; newly created staging directories are checked before use.
+- Texture conversion already had equivalent pre/post output-path checks.
+- This is defense-in-depth against symbolic-link/reparse-point traversal, not a guarantee against every filesystem race.
+- Regression tests remain deferred to the final validation pass.
+
 ## Verification policy
 
 1. Each new parser must have valid, truncated, inconsistent, oversized and unknown-format fixtures.
