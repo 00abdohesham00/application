@@ -1,0 +1,100 @@
+using Microsoft.Win32;
+using PortingStudio.Services;
+using System.IO;
+using System.Windows;
+
+namespace PortingStudio;
+
+public partial class Xbox360ExplicitMipPackageWindow : Window
+{
+    private CancellationTokenSource? _cancellation;
+
+    public Xbox360ExplicitMipPackageWindow() => InitializeComponent();
+
+    private void BrowseSource_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Select raw tiled Xenos texture data", CheckFileExists = true };
+        if (dialog.ShowDialog(this) == true) SourceBox.Text = dialog.FileName;
+    }
+
+    private void BrowsePlan_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select explicit Xenos mip layout",
+            Filter = "JSON layout (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) == true) PlanBox.Text = dialog.FileName;
+    }
+
+    private void BrowseOutput_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Choose parent folder for a new package", Multiselect = false };
+        if (dialog.ShowDialog(this) == true) OutputBox.Text = dialog.FolderName;
+    }
+
+    private async void Build_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cancellation is not null) return;
+        string source = SourceBox.Text.Trim();
+        string plan = PlanBox.Text.Trim();
+        string outputParent = OutputBox.Text.Trim();
+        if (!File.Exists(source) || !File.Exists(plan) || !Directory.Exists(outputParent))
+        {
+            MessageBox.Show("Select an existing raw source file, layout JSON and output parent folder.",
+                "Inputs required", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        BuildButton.IsEnabled = false;
+        CancelButton.IsEnabled = true;
+        string output = Path.Combine(Path.GetFullPath(outputParent),
+            Path.GetFileNameWithoutExtension(source) + "-Xenos-LinearMip-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff"));
+        bool published = false;
+        try
+        {
+            StatusText.Text = "Reading and validating explicit mip layout...";
+            var levels = await Task.Run(
+                () => new Xbox360TextureMipPackagePlanReader().Read(plan, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            StatusText.Text = $"Building {levels.Count} explicitly described mip level(s)...";
+            var result = await Task.Run(
+                () => new Xbox360TextureMipPackageBuilder().Build(source, output, levels, cancellation.Token),
+                cancellation.Token);
+            published = true;
+            CancelButton.IsEnabled = false;
+            StatusText.Text = "Package created. Verifying source and output hashes...";
+            var verification = await Task.Run(
+                () => new Xbox360TextureMipPackageVerifier().Verify(result.ManifestPath, source, cancellation.Token),
+                cancellation.Token);
+            if (!verification.IsValid)
+                throw new InvalidDataException(string.Join(Environment.NewLine, verification.Errors));
+            StatusText.Text = $"Verified {verification.ActualOutputBytes:N0} output bytes across {result.Manifest.Levels.Count} mip level(s).";
+            MessageBox.Show($"Package built and verified.\n\nMip levels: {result.Manifest.Levels.Count}\nOutput bytes: {verification.ActualOutputBytes:N0}\n\n{output}\n\nThis is intermediate data, not a native XPR/XG resource.",
+                "Xenos mip package complete", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = published ? "Verification was cancelled after package publication." : "Cancelled; no package was published.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                                   ArgumentException or InvalidOperationException or NotSupportedException or OverflowException)
+        {
+            StatusText.Text = (published ? $"Package exists at {output}, but verification failed: " : "Build failed: ") + ex.Message;
+            MessageBox.Show(StatusText.Text, "Xenos mip package error", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _cancellation = null;
+            BuildButton.IsEnabled = true;
+            CancelButton.IsEnabled = false;
+        }
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+}
