@@ -131,7 +131,10 @@ public sealed class Xbox360MaterialAssetPipeline
         string fullOutput = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
         string parentDirectory = Path.GetDirectoryName(fullOutput)
             ?? throw new InvalidDataException("Shader package output has no parent directory.");
+        // Check existing ancestors before creation so a linked parent is never traversed.
+        FileSystemPathSafety.RejectReparsePoints(parentDirectory, "Shader package output");
         Directory.CreateDirectory(parentDirectory);
+        // Recheck after creation to detect a path replaced during the create operation.
         FileSystemPathSafety.RejectReparsePoints(parentDirectory, "Shader package output");
         if (Directory.Exists(fullOutput) || File.Exists(fullOutput))
             throw new IOException("Shader package output already exists; choose a new directory.");

@@ -665,3 +665,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - F/H: the combined GLB package workflow now surfaces the MTL bridge and its translation report as first-class result paths in the service result and desktop completion summary. Both artifacts are part of the package hash inventory.
+
+
+- F: Xbox 360 material shader-package output now validates existing parent directories before creating the output path, then revalidates afterward to guard against linked/reparse-point parents.
