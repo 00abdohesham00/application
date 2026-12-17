@@ -56,6 +56,22 @@ public sealed class DdsXbox360TextureConversionVerifier
 
             using JsonDocument document = JsonDocument.Parse(manifestBytes);
             RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Xenos texture manifest root must be a JSON object.");
+            string[] requiredProperties =
+            [
+                "schemaVersion", "createdUtc", "sourceFileName", "sourceBytes",
+                "sourceSha256", "sourcePixelFormat", "width", "height",
+                "widthInBlocks", "heightInBlocks", "pitchInBlocks", "bytesPerBlock",
+                "endianMode", "outputFileName", "outputBytes", "outputSha256",
+                "conversion", "limitations"
+            ];
+            foreach (string propertyName in requiredProperties)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!document.RootElement.TryGetProperty(propertyName, out _))
+                    throw new InvalidDataException($"Xenos texture manifest is missing required property '{propertyName}'.");
+            }
             DdsXbox360TextureConversionManifest manifest =
                 JsonSerializer.Deserialize<DdsXbox360TextureConversionManifest>(
                     manifestBytes, JsonOptions) ??
