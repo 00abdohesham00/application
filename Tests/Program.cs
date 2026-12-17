@@ -4861,6 +4861,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbPlannerResult.Plan.Materials.Single().ManualReviewItems.Any(item =>
             item.Contains("double-sided", StringComparison.OrdinalIgnoreCase)));
 
+    var uppercaseAlphaPlannerFixture = maskedFactorOnlyFixture with
+    {
+        Name = "UppercaseAlphaMode",
+        PortingStudioAlphaMode = " MASK "
+    };
+    MaterialShaderTranslationPlanResult uppercaseAlphaPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { uppercaseAlphaPlannerFixture }, Path.Combine(temp, "uppercase-alpha-plan.json"));
+    Check("Material translation planner normalizes alpha metadata casing and whitespace",
+        uppercaseAlphaPlan.Plan.Materials.Single().AlphaMode == "Alpha test (source MASK)" &&
+        !uppercaseAlphaPlan.Plan.Materials.Single().ManualReviewItems.Any(item =>
+            item.Contains("alpha-mode metadata is invalid", StringComparison.OrdinalIgnoreCase)));
+
     var glbUnlitPlannerFixture = glbPlannerFixture with
     {
         Name = "GlbUnlit",

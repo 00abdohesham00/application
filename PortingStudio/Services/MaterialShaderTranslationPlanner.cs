@@ -145,7 +145,8 @@ public sealed class MaterialShaderTranslationPlanner
                 review.Add("The source is unlit; normal-map data is preserved but does not contribute to the unlit target shader.");
 
             bool hasAlphaMap = material.Textures.Any(t => Is(t.Property, "map_d"));
-            string alphaMode = material.PortingStudioAlphaMode?.ToLowerInvariant() switch
+            string? explicitAlphaMode = material.PortingStudioAlphaMode?.Trim().ToLowerInvariant();
+            string alphaMode = explicitAlphaMode switch
             {
                 "mask" => "Alpha test (source MASK)",
                 "blend" => "Alpha blend (source BLEND)",
@@ -154,14 +155,13 @@ public sealed class MaterialShaderTranslationPlanner
                     : material.Opacity < 0.999 ? "Blended transparency candidate" : "Opaque",
                 _ => "Invalid source alpha mode"
             };
-            if (material.PortingStudioAlphaMode is not null &&
-                material.PortingStudioAlphaMode is not ("mask" or "blend"))
+            if (explicitAlphaMode is not (null or "" or "mask" or "blend"))
                 review.Add("The Porting Studio alpha-mode metadata is invalid and needs correction.");
             else if (material.PortingStudioAlphaMode is null && hasAlphaMap)
                 review.Add("map_d does not establish whether the target should use alpha test or blending; inspect source alpha and sorting.");
-            if (material.PortingStudioAlphaMode == "mask" && material.PortingStudioAlphaCutoff is null)
+            if (explicitAlphaMode == "mask" && material.PortingStudioAlphaCutoff is null)
                 review.Add("The source MASK mode has no preserved cutoff; use the glTF default of 0.5 only if the source manifest confirms it.");
-            if (material.PortingStudioAlphaMode == "blend")
+            if (explicitAlphaMode == "blend")
                 review.Add("Source BLEND mode is preserved; validate transparent sorting, depth writes and target blend factors.");
             if (material.DoubleSided)
                 review.Add("Source material is double-sided; target renderer must disable face culling and validate back-face normal orientation.");
