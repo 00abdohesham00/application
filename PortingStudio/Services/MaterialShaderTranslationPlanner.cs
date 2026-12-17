@@ -186,6 +186,9 @@ public sealed class MaterialShaderTranslationPlanner
 
             bool hasPbrData = material.Roughness.HasValue || material.Metallic.HasValue ||
                 material.Textures.Any(t => Is(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA"));
+            bool hasUnverifiedRmaPacking = material.Textures.Any(t => Is(t.Property, "map_RMA"));
+            if (hasUnverifiedRmaPacking)
+                review.Add("map_RMA is preserved as source metadata but has no target sampler because its channel packing is not established; convert it to the documented map_ORM convention or separate maps after confirming the source layout.");
             if (hasPbrData && !unlit)
             {
                 review.Add("PBR roughness/metallic data needs an offline legacy-lighting approximation; values are not mapped directly.");
