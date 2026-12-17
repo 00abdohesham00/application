@@ -86,7 +86,9 @@ public sealed class GlbMaterialMtlExporter
 
             output.AppendLine($"newmtl {name}");
             output.AppendLine(FormattableString.Invariant($"Kd {baseColor[0]:R} {baseColor[1]:R} {baseColor[2]:R}"));
-            output.AppendLine(FormattableString.Invariant($"d {baseColor[3]:R}"));
+            // glTF ignores baseColorFactor alpha for OPAQUE materials.
+            double opacity = alphaMode == "OPAQUE" ? 1 : baseColor[3];
+            output.AppendLine(FormattableString.Invariant($"d {opacity:R}"));
             output.AppendLine(FormattableString.Invariant($"Pr {roughness:R}"));
             output.AppendLine(FormattableString.Invariant($"Pm {metallic:R}"));
             output.AppendLine(FormattableString.Invariant($"Ke {emissive[0]:R} {emissive[1]:R} {emissive[2]:R}"));
@@ -99,6 +101,8 @@ public sealed class GlbMaterialMtlExporter
                 textureCount += WriteTexture(textures, "baseColor", "map_Kd", output, directory, i);
                 textureCount += WriteTexture(textures, "normal", "norm", output, directory, i);
                 textureCount += WriteTexture(textures, "emissive", "map_Ke", output, directory, i);
+                if (textures.TryGetProperty("metallicRoughness", out _))
+                    output.AppendLine("# glTF metallicRoughness uses green=roughness and blue=metallic; map_ORM is a preserved source reference, not a compiled target sampler.");
                 textureCount += WriteTexture(textures, "metallicRoughness", "map_ORM", output, directory, i);
                 textureCount += WriteTexture(textures, "occlusion", "map_Ka", output, directory, i);
                 if (alphaMode is "MASK" or "BLEND" &&
@@ -223,8 +227,10 @@ public sealed class GlbMaterialMtlExporter
     {
         if (owner.ValueKind != JsonValueKind.Object || !owner.TryGetProperty(property, out JsonElement value))
             return fallback;
+        if (value.ValueKind == JsonValueKind.Null)
+            return fallback;
         if (value.ValueKind != JsonValueKind.String)
-            throw new InvalidDataException($"GLB material property '{property}' must be a string.");
+            throw new InvalidDataException($"GLB material property '{property}' must be a string or null.");
         return value.GetString() ?? fallback;
     }
 

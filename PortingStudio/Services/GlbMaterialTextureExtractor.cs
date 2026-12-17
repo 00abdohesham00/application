@@ -177,6 +177,10 @@ public sealed class GlbMaterialTextureExtractor
                         metallicFactor = ReadNumber(pbr, "metallicFactor", 1),
                         roughnessFactor = ReadNumber(pbr, "roughnessFactor", 1),
                         emissiveFactor = ReadNumberArray(material, "emissiveFactor", 3, [0, 0, 0]),
+                        normalScale = material.TryGetProperty("normalTexture", out JsonElement normalTexture)
+                            ? ReadNumber(normalTexture, "scale", 1) : 1,
+                        occlusionStrength = material.TryGetProperty("occlusionTexture", out JsonElement occlusionTexture)
+                            ? ReadNumber(occlusionTexture, "strength", 1) : 1,
                         alphaMode = ReadString(material, "alphaMode", "OPAQUE"),
                         alphaCutoff = ReadNumber(material, "alphaCutoff", 0.5),
                         doubleSided = ReadBoolean(material, "doubleSided", false),
