@@ -79,6 +79,26 @@ try
     Check("Source asset classifier honors KTX2 zero levelCount base-level semantics",
         zeroLevelKtx2Classification.Kind == SourceAssetKind.Ktx2Texture &&
         zeroLevelKtx2Classification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string nonSquareCubemapKtx2 = Path.Combine(readinessRoot, "non-square-cubemap.ktx2");
+    byte[] nonSquareCubemapHeader = (byte[])ktx2Header.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(nonSquareCubemapHeader.AsSpan(24, 4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(nonSquareCubemapHeader.AsSpan(36, 4), 6);
+    File.WriteAllBytes(nonSquareCubemapKtx2, nonSquareCubemapHeader);
+    SourceAssetClassification nonSquareCubemapClassification =
+        new SourceAssetClassifier().Classify(nonSquareCubemapKtx2);
+    Check("Source asset classifier rejects non-square KTX2 cubemaps",
+        nonSquareCubemapClassification.Evidence == SourceAssetEvidence.MalformedSignature);
+
+    string invalidArray3dKtx2 = Path.Combine(readinessRoot, "array-3d.ktx2");
+    byte[] invalidArray3dHeader = (byte[])ktx2Header.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidArray3dHeader.AsSpan(28, 4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidArray3dHeader.AsSpan(32, 4), 1);
+    File.WriteAllBytes(invalidArray3dKtx2, invalidArray3dHeader);
+    SourceAssetClassification invalidArray3dClassification =
+        new SourceAssetClassifier().Classify(invalidArray3dKtx2);
+    Check("Source asset classifier rejects KTX2 3D textures with array layers",
+        invalidArray3dClassification.Evidence == SourceAssetEvidence.MalformedSignature);
+
     SourceAssetClassification ktx2Classification = new SourceAssetClassifier().Classify(readinessKtx2);
     Check("Source asset classifier recognizes KTX2 identifier with minimum header length",
         ktx2Classification.Kind == SourceAssetKind.Ktx2Texture &&
