@@ -341,6 +341,27 @@ try
     catch (InvalidDataException) { inconsistentReadinessInventoryRejected = true; }
     Check("Source asset readiness report rejects inconsistent inventory totals",
         inconsistentReadinessInventoryRejected);
+    bool inconsistentInventoryBytesRejected = false;
+    try
+    {
+        new SourceAssetReadinessReportBuilder().Build(
+            readinessInventory with { TotalBytes = readinessInventory.TotalBytes + 1 },
+            readinessDuplicates);
+    }
+    catch (InvalidDataException) { inconsistentInventoryBytesRejected = true; }
+    Check("Source asset readiness report rejects inconsistent inventory byte totals",
+        inconsistentInventoryBytesRejected);
+    bool inconsistentInventoryKindCountsRejected = false;
+    try
+    {
+        new SourceAssetReadinessReportBuilder().Build(
+            readinessInventory with { KindCounts = new Dictionary<SourceAssetKind, int>() },
+            readinessDuplicates);
+    }
+    catch (InvalidDataException) { inconsistentInventoryKindCountsRejected = true; }
+    Check("Source asset readiness report rejects inconsistent per-format counts",
+        inconsistentInventoryKindCountsRejected);
+
     using (var preCancelledObjLoad = new CancellationTokenSource())
     {
         preCancelledObjLoad.Cancel();
