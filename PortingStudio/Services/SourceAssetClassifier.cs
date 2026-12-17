@@ -180,7 +180,10 @@ public sealed class SourceAssetClassifier
                         relativePath.Equals("..", StringComparison.Ordinal) ||
                         relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
                         relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
-                        throw new InvalidDataException("Source asset path is outside the selected inventory root.");
+                    {
+                        warnings.Add($"Skipped source asset outside the selected inventory root: {Path.GetFileName(path)}");
+                        continue;
+                    }
                     result = result with
                     {
                         RelativePath = relativePath.Replace(Path.DirectorySeparatorChar, '/')
