@@ -75,6 +75,10 @@ public sealed class MaterialShaderFeatureAnalyzer
                 material.Textures.Any(t =>
                     IsTextureProperty(t.Property, "map_Pr", "map_Pm", "map_ORM", "map_RMA"));
             if (hasPbrProperties) pbr++;
+            bool hasUnverifiedRmaPacking = material.Textures.Any(t =>
+                IsTextureProperty(t.Property, "map_RMA"));
+            if (hasUnverifiedRmaPacking)
+                unknowns.Add($"Material '{material.Name}' uses map_RMA, whose channel packing is not defined by this pipeline.");
 
             bool hasAmbientData = material.Ambient is not null ||
                 material.Textures.Any(t => IsTextureProperty(t.Property, "map_Ka"));
@@ -144,6 +148,9 @@ public sealed class MaterialShaderFeatureAnalyzer
                 "Pr, Pm, map_Pr, map_Pm, map_ORM or map_RMA",
                 "Preserved in source metadata but does not affect the unlit target shader.",
                 "No PBR lighting approximation is required for an unlit material.");
+            AddIf(hasUnverifiedRmaPacking, "Unverified map_RMA packing", "map_RMA",
+                "Preserved as source metadata but not sampled because its channel convention is not established.",
+                "Confirm the source channel layout and convert to the documented map_ORM convention or separate texture maps.");
             AddIf(material.Textures.Any(t => IsTextureProperty(t.Property, "disp")),
                 "Displacement", "disp texture",
                 "Requires geometry tessellation/displacement support not established by this pipeline.", "Bake displacement into mesh geometry offline.");
