@@ -119,6 +119,8 @@ public sealed class Xbox360MaterialShaderGenerator
                     review.Add("map_Pr is a separate roughness map and is not sampled by this shader; bake it into the documented map_ORM green channel or provide a calibrated scalar roughness factor.");
                 else if (property == "map_pm")
                     review.Add("map_Pm is a separate metallic map and is not sampled by this shader; bake it into the documented map_ORM blue channel or provide a calibrated scalar metallic factor.");
+                else if (property == "map_ns")
+                    review.Add("map_Ns is a per-pixel specular-power map and is not sampled by this shader; bake it into a calibrated material-wide Ns value or a supported specular approximation.");
                 else
                     review.Add(property is "bump" or "map_bump"
                         ? $"{texture.Property} is a height map by MTL convention and was not sampled; convert it or enable TreatBumpAsNormalMap."
