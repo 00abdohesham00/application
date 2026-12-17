@@ -220,7 +220,15 @@ public sealed class SourceAssetClassifier
 
         cancellationToken.ThrowIfCancellationRequested();
         results.Sort((left, right) =>
-            StringComparer.OrdinalIgnoreCase.Compare(left.FileName, right.FileName));
+        {
+            string leftKey = string.IsNullOrWhiteSpace(left.RelativePath)
+                ? left.FileName
+                : left.RelativePath;
+            string rightKey = string.IsNullOrWhiteSpace(right.RelativePath)
+                ? right.FileName
+                : right.RelativePath;
+            return StringComparer.OrdinalIgnoreCase.Compare(leftKey, rightKey);
+        });
 
         return new SourceAssetInventoryReport(
             results.Count, totalBytes, results,
