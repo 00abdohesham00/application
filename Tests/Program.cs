@@ -122,6 +122,25 @@ try
     Check("Source asset classifier recognizes little-endian TIFF identifier",
         tiffClassification.Kind == SourceAssetKind.TiffTexture &&
         tiffClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string verifiedBigEndianTiff = Path.Combine(readinessRoot, "verified-big-endian.tiff");
+    File.WriteAllBytes(verifiedBigEndianTiff,
+        new byte[] { 0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 0 });
+    SourceAssetClassification bigEndianTiffClassification =
+        new SourceAssetClassifier().Classify(verifiedBigEndianTiff);
+    Check("Source asset classifier recognizes big-endian classic TIFF",
+        bigEndianTiffClassification.Kind == SourceAssetKind.TiffTexture &&
+        bigEndianTiffClassification.FormatId == "tiff" &&
+        bigEndianTiffClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string malformedClassicTiff = Path.Combine(readinessRoot, "malformed-classic-ifd.tif");
+    byte[] malformedClassicTiffHeader =
+        new byte[] { 0x49, 0x49, 42, 0, 0xFF, 0xFF, 0xFF, 0x7F, 0, 0 };
+    File.WriteAllBytes(malformedClassicTiff, malformedClassicTiffHeader);
+    SourceAssetClassification malformedClassicTiffClassification =
+        new SourceAssetClassifier().Classify(malformedClassicTiff);
+    Check("Source asset classifier rejects classic TIFF first-IFD offsets outside the file",
+        malformedClassicTiffClassification.Evidence == SourceAssetEvidence.MalformedSignature);
+
     string bigTiffLittle = Path.Combine(readinessRoot, "verified-little-bigtiff.tif");
     byte[] bigTiffLittleHeader = new byte[24];
     new byte[] { 0x49, 0x49, 43, 0, 8, 0, 0, 0 }.CopyTo(bigTiffLittleHeader, 0);
@@ -132,6 +151,24 @@ try
         bigTiffLittleClassification.Kind == SourceAssetKind.TiffTexture &&
         bigTiffLittleClassification.FormatId == "bigtiff" &&
         bigTiffLittleClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string invalidBigTiffOffsetSize = Path.Combine(readinessRoot, "invalid-bigtiff-offset-size.btf");
+    byte[] invalidOffsetSizeHeader = (byte[])bigTiffLittleHeader.Clone();
+    BinaryPrimitives.WriteUInt16LittleEndian(invalidOffsetSizeHeader.AsSpan(4, 2), 4);
+    File.WriteAllBytes(invalidBigTiffOffsetSize, invalidOffsetSizeHeader);
+    SourceAssetClassification invalidOffsetSizeClassification =
+        new SourceAssetClassifier().Classify(invalidBigTiffOffsetSize);
+    Check("Source asset classifier rejects BigTIFF offset-size values other than eight",
+        invalidOffsetSizeClassification.Evidence == SourceAssetEvidence.MalformedSignature);
+
+    string invalidBigTiffReserved = Path.Combine(readinessRoot, "invalid-bigtiff-reserved.btf");
+    byte[] invalidReservedHeader = (byte[])bigTiffLittleHeader.Clone();
+    BinaryPrimitives.WriteUInt16LittleEndian(invalidReservedHeader.AsSpan(6, 2), 1);
+    File.WriteAllBytes(invalidBigTiffReserved, invalidReservedHeader);
+    SourceAssetClassification invalidReservedClassification =
+        new SourceAssetClassifier().Classify(invalidBigTiffReserved);
+    Check("Source asset classifier rejects nonzero BigTIFF reserved fields",
+        invalidReservedClassification.Evidence == SourceAssetEvidence.MalformedSignature);
+
 
     string bigTiffBig = Path.Combine(readinessRoot, "verified-big-bigtiff.btf");
     byte[] bigTiffBigHeader = new byte[24];
