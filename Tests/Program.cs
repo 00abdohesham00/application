@@ -2241,6 +2241,59 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         truncatedTgaRejected);
 
     byte[] jpegHeader = { 0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x01, 0x11, 0x00 };
+    byte[] indexedTga = new byte[26];
+    indexedTga[1] = 1;
+    indexedTga[2] = 1;
+    BinaryPrimitives.WriteUInt16LittleEndian(indexedTga.AsSpan(3, 2), 5);
+    BinaryPrimitives.WriteUInt16LittleEndian(indexedTga.AsSpan(5, 2), 2);
+    indexedTga[7] = 24;
+    BinaryPrimitives.WriteUInt16LittleEndian(indexedTga.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(indexedTga.AsSpan(14, 2), 1);
+    indexedTga[16] = 8;
+    indexedTga[17] = 0x20;
+    indexedTga[18] = 0; indexedTga[19] = 0; indexedTga[20] = 255;
+    indexedTga[21] = 0; indexedTga[22] = 255; indexedTga[23] = 0;
+    indexedTga[24] = 5; indexedTga[25] = 6;
+    string indexedTgaDecodePath = Path.Combine(temp, "indexed-decode.tga");
+    File.WriteAllBytes(indexedTgaDecodePath, indexedTga);
+    TgaDecodedTexture indexedTgaDecoded = new TgaTextureDecoder().Decode(indexedTgaDecodePath);
+    Check("TGA decoder expands indexed 24-bit palette entries to BGRA pixels",
+        indexedTgaDecoded.Width == 2 && indexedTgaDecoded.Height == 1 &&
+        indexedTgaDecoded.BgraPixels.SequenceEqual(new byte[]
+        {
+            0, 0, 255, 255, 0, 255, 0, 255
+        }));
+
+    byte[] rleIndexedTga = (byte[])indexedTga.Clone();
+    rleIndexedTga[2] = 9;
+    rleIndexedTga = rleIndexedTga[..24].Concat(new byte[] { 0x81, 5 }).ToArray();
+    string rleIndexedTgaPath = Path.Combine(temp, "indexed-rle.tga");
+    File.WriteAllBytes(rleIndexedTgaPath, rleIndexedTga);
+    TgaDecodedTexture rleIndexedTgaDecoded = new TgaTextureDecoder().Decode(rleIndexedTgaPath);
+    Check("TGA decoder expands RLE color-map packets to the declared pixel count",
+        rleIndexedTgaDecoded.Width == 2 && rleIndexedTgaDecoded.Height == 1 &&
+        rleIndexedTgaDecoded.BgraPixels.SequenceEqual(new byte[]
+        {
+            0, 0, 255, 255, 0, 0, 255, 255
+        }));
+
+    byte[] invalidIndexedTga = (byte[])indexedTga.Clone();
+    invalidIndexedTga[24] = 7;
+    File.WriteAllBytes(indexedTgaDecodePath, invalidIndexedTga);
+    bool outOfRangeTgaIndexRejected = false;
+    try { new TgaTextureDecoder().Decode(indexedTgaDecodePath); }
+    catch (InvalidDataException) { outOfRangeTgaIndexRejected = true; }
+    Check("TGA decoder rejects pixel indices outside the declared palette range",
+        outOfRangeTgaIndexRejected);
+
+    byte[] truncatedTgaPixels = indexedTga[..25];
+    File.WriteAllBytes(indexedTgaDecodePath, truncatedTgaPixels);
+    bool truncatedTgaPixelsRejected = false;
+    try { new TgaTextureDecoder().Decode(indexedTgaDecodePath); }
+    catch (InvalidDataException) { truncatedTgaPixelsRejected = true; }
+    Check("TGA decoder rejects truncated indexed pixel data",
+        truncatedTgaPixelsRejected);
+
     string jpegHeaderPath = Path.Combine(temp, "header-only.jpg");
     File.WriteAllBytes(jpegHeaderPath, jpegHeader);
     RasterTextureHeader jpegHeaderResult = rasterHeaderInspector.Inspect(jpegHeaderPath);
@@ -2260,6 +2313,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (NotSupportedException) { unsupportedRasterRejected = true; }
     Check("Raster header inspector rejects unsupported signatures instead of guessing",
         unsupportedRasterRejected);
+
+    string tgaConversionPath = Path.Combine(project, "indexed-conversion.tga");
+    File.WriteAllBytes(tgaConversionPath, indexedTga);
+    string tgaConversionOutput = Path.Combine(temp, "ConvertedTga");
+    var tgaConversion = await new TextureConversionService().ConvertBatchAsync(
+        [tgaConversionPath], tgaConversionOutput, project, "PNG");
+    Check("Texture conversion imports indexed TGA sources into PNG",
+        tgaConversion.Count == 1 && tgaConversion[0].Success &&
+        tgaConversion[0].Width == 2 && tgaConversion[0].Height == 1 &&
+        File.Exists(tgaConversion[0].Output));
 
     string converted = Path.Combine(temp, "Converted");
     var converter = new TextureConversionService();
