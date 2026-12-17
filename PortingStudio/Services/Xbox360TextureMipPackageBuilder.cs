@@ -13,8 +13,10 @@ public sealed record Xbox360TextureMipPackageLevel(
     long SourceOffset,
     int SourceLength,
     long OutputOffset,
-    int OutputLength,
-    int DepthInBlocks = 1);
+    int OutputLength)
+{
+    public int DepthInBlocks { get; init; } = 1;
+}
 
 public sealed record Xbox360TextureMipPackageManifest(
     int SchemaVersion,
