@@ -54,7 +54,7 @@ public sealed class TgaTextureDecoder
                 colorMapDepth is not (15 or 16 or 24 or 32) ||
                 pixelDepth is not (8 or 16) ||
                 (uint)colorMapOrigin + colorMapLength > 65536 ||
-                attributeBits != 0)
+                attributeBits > (colorMapDepth == 16 ? 1 : colorMapDepth == 32 ? 8 : 0))
                 throw new InvalidDataException("TGA indexed image has an invalid palette or pixel-index declaration.");
         }
         else
