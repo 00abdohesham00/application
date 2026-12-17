@@ -32,7 +32,13 @@ public sealed class Xbox360TextureMipPackageVerifier
 
     public Xbox360TextureMipPackageVerificationReport Verify(
         string manifestPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        VerifyPackage(manifestPath, cancellationToken).Report;
+
+    private (Xbox360TextureMipPackageVerificationReport Report,
+        Xbox360TextureMipPackageManifest Manifest) VerifyPackage(
+        string manifestPath,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(manifestPath);
         cancellationToken.ThrowIfCancellationRequested();
@@ -176,9 +182,10 @@ public sealed class Xbox360TextureMipPackageVerifier
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        return new Xbox360TextureMipPackageVerificationReport(
+        var report = new Xbox360TextureMipPackageVerificationReport(
             manifestFullPath, dataPath, errors.Count == 0,
             actualBytes, actualHash, errors.AsReadOnly());
+        return (report, manifest);
     }
 
     /// <summary>
@@ -193,7 +200,8 @@ public sealed class Xbox360TextureMipPackageVerifier
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         cancellationToken.ThrowIfCancellationRequested();
-        Xbox360TextureMipPackageVerificationReport package = Verify(manifestPath, cancellationToken);
+        (Xbox360TextureMipPackageVerificationReport package,
+            Xbox360TextureMipPackageManifest manifest) = VerifyPackage(manifestPath, cancellationToken);
         string sourceFullPath = Path.GetFullPath(sourcePath);
         var errors = package.Errors.ToList();
         long actualBytes = 0;
@@ -225,12 +233,8 @@ public sealed class Xbox360TextureMipPackageVerifier
                     hash.AppendData(buffer, 0, read);
                 }
                 actualHash = Convert.ToHexString(hash.GetHashAndReset());
-                // Read the manifest again only to compare against its recorded source identity.
-                string fullManifestPath = Path.GetFullPath(manifestPath);
-                using var manifestStream = new FileStream(fullManifestPath, FileMode.Open,
-                    FileAccess.Read, FileShare.Read);
-                var manifest = JsonSerializer.Deserialize<Xbox360TextureMipPackageManifest>(manifestStream, JsonOptions)
-                    ?? throw new InvalidDataException("Xenos mip package manifest is empty or invalid.");
+                // Compare against the exact manifest snapshot already validated with the package.
+                // Do not reopen/reparse the path: a second read would create a manifest TOCTOU gap.
                 sourceVerified = actualBytes == manifest.SourceBytes &&
                     string.Equals(actualHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase);
                 if (!sourceVerified)
