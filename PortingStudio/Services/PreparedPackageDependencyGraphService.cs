@@ -177,7 +177,12 @@ public sealed class PreparedPackageDependencyGraphService
 
             IReadOnlyList<ConvertedMaterialDescription> descriptions =
                 material.MaterialDescriptions ?? Array.Empty<ConvertedMaterialDescription>();
-            shaderPlanningMaterials.AddRange(descriptions);
+            // The dependency graph keeps the exact source MTL reference. The
+            // shader plan instead receives package-relative paths for resolved
+            // assets, so valid in-package references such as ../Textures/a.png
+            // become portable paths without weakening the planner's traversal checks.
+            shaderPlanningMaterials.AddRange(descriptions.Select(description =>
+                CreateShaderPlanningDescription(root, description)));
 
             foreach (MaterialTextureReference texture in
                 descriptions.SelectMany(description => description.Textures))
@@ -383,6 +388,35 @@ public sealed class PreparedPackageDependencyGraphService
 
     private static string ToRelative(string root, string path)
         => Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    private static ConvertedMaterialDescription CreateShaderPlanningDescription(
+        string packageRoot,
+        ConvertedMaterialDescription material)
+    {
+        MaterialTextureReference[] textures = material.Textures.Select((texture, index) =>
+        {
+            string relativePath;
+            string? resolvedPath = null;
+            if (texture.Exists && !string.IsNullOrWhiteSpace(texture.ResolvedPath))
+            {
+                relativePath = ToRelative(packageRoot, texture.ResolvedPath);
+                resolvedPath = relativePath;
+            }
+            else
+            {
+                string normalized = texture.RelativePath.Replace('\\\\', '/');
+                bool safe = !string.IsNullOrWhiteSpace(normalized) &&
+                    !normalized.StartsWith('/', StringComparison.Ordinal) &&
+                    !normalized.Contains(':') && !normalized.Contains('\\0') &&
+                    !normalized.Split('/').Any(part => part is "." or "..");
+                relativePath = safe ? normalized : $"__unresolved__/texture_{index:D4}";
+            }
+
+            return texture with { RelativePath = relativePath, ResolvedPath = resolvedPath };
+        }).ToArray();
+
+        return material with { Textures = textures };
+    }
 
     private static void AddEdge(
         List<PreparedPackageDependencyEdge> edges,
