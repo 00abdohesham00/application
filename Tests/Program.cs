@@ -404,15 +404,14 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         convertedMipChain[1].Length == 2 * 3 * untileBytesPerBlock);
 
     string mipPlanPath = Path.Combine(temp, "xenos-mip-layout.json");
-    File.WriteAllText(mipPlanPath, """
+    File.WriteAllText(mipPlanPath, System.Text.Json.JsonSerializer.Serialize(
+        new Xbox360TextureMipPackagePlan(1, new[]
         {
-          "schemaVersion": 1,
-          "levels": [
-            { "dataOffset": 0, "dataLength":  + syntheticTiled.Length + , "widthInBlocks":  + untileWidth + , "heightInBlocks":  + untileHeight + , "pitchInBlocks": 32, "bytesPerBlock":  + untileBytesPerBlock + , "endianMode": "Swap8In16" },
-            { "dataOffset":  + syntheticTiled.Length + , "dataLength":  + syntheticTiled.Length + , "widthInBlocks": 2, "heightInBlocks": 3, "pitchInBlocks": 32, "bytesPerBlock":  + untileBytesPerBlock + , "endianMode": "Swap8In16" }
-          ]
-        }
-        """);
+            new Xbox360TextureMipPackagePlanLevel(0, syntheticTiled.Length,
+                untileWidth, untileHeight, 32, untileBytesPerBlock, Xbox360TextureEndianMode.Swap8In16),
+            new Xbox360TextureMipPackagePlanLevel(syntheticTiled.Length, syntheticTiled.Length,
+                2, 3, 32, untileBytesPerBlock, Xbox360TextureEndianMode.Swap8In16)
+        })));
     IReadOnlyList<Xbox360TextureMipLevelDescriptor> loadedMipPlan =
         new Xbox360TextureMipPackagePlanReader().Read(mipPlanPath);
     Check("Xenos mip plan reader loads bounded explicit JSON descriptors",
