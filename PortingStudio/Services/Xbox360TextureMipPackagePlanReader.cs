@@ -25,7 +25,7 @@ public sealed class Xbox360TextureMipPackagePlanReader
     {
         PropertyNameCaseInsensitive = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false) }
     };
 
     public IReadOnlyList<Xbox360TextureMipLevelDescriptor> Read(
