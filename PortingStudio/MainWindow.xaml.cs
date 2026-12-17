@@ -2717,22 +2717,23 @@ public partial class MainWindow : Window
         try
         {
             StatusText.Text = "Estimating texture storage...";
-            TextureStorageEstimateInput input;
+            TextureStorageFormat format;
+            bool isVolume = false;
+            int depth = 1;
+            int width;
+            int height;
+            int mipCount;
+            string textureName = Path.GetFileName(fullPath);
 
             if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
             {
                 DdsTextureInspectionReport dds =
                     await Task.Run(() => new DdsTextureInspector().Inspect(fullPath));
-
-                if (dds.ArraySize != 1 || dds.IsCubeMap ||
-                    string.Equals(dds.ResourceDimension, "Texture3D", StringComparison.OrdinalIgnoreCase))
-                {
+                if (dds.ArraySize != 1 || dds.IsCubeMap)
                     throw new InvalidDataException(
-                        "This first estimator integration accepts only single-surface 2D DDS textures. Arrays, cube maps and 3D textures need separate slice/depth accounting.");
-                }
+                        "The estimator currently accepts single-surface 2D DDS textures and single-volume 3D DDS textures. Arrays and cube maps need separate accounting.");
 
                 string pixelFormat = dds.PixelFormat ?? string.Empty;
-                TextureStorageFormat format;
                 if (pixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
                     format = TextureStorageFormat.Bc1;
                 else if (pixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase))
@@ -2747,41 +2748,73 @@ public partial class MainWindow : Window
                     throw new NotSupportedException(
                         $"The current estimator does not map DDS format '{pixelFormat}' to a supported storage format.");
 
-                input = new TextureStorageEstimateInput(
-                    Path.GetFileName(fullPath), dds.Width, dds.Height, dds.MipCount, format);
+                isVolume = string.Equals(dds.ResourceDimension, "Texture3D", StringComparison.OrdinalIgnoreCase);
+                width = dds.Width;
+                height = dds.Height;
+                depth = dds.Depth;
+                mipCount = dds.MipCount;
             }
             else
             {
                 PpmInspectionReport ppm =
                     await Task.Run(() => _ppmInspector.Inspect(fullPath));
-                input = new TextureStorageEstimateInput(
-                    Path.GetFileName(fullPath), ppm.Width, ppm.Height, 1,
-                    TextureStorageFormat.Rgb8);
+                width = ppm.Width;
+                height = ppm.Height;
+                mipCount = 1;
+                format = TextureStorageFormat.Rgb8;
             }
 
-            TextureStorageEstimate estimate =
-                await Task.Run(() => new TextureStorageEstimator().Estimate(input));
-
-            List<string> lines = new()
+            List<string> lines;
+            long totalPayloadBytes;
+            if (isVolume)
             {
-                "LINEAR TEXTURE STORAGE ESTIMATE",
-                $"Texture: {estimate.Name}",
-                $"Format: {estimate.Format}",
-                $"Mip levels: {estimate.Mips.Count}",
-                "",
-                "PER-MIP PAYLOAD:"
-            };
-
-            foreach (TextureMipStorageEstimate mip in estimate.Mips)
+                TextureVolumeStorageEstimate estimate = await Task.Run(
+                    () => new TextureVolumeStorageEstimator().Estimate(
+                        new TextureVolumeStorageEstimateInput(
+                            textureName, width, height, depth, mipCount, format)));
+                lines = new List<string>
+                {
+                    "LINEAR 3D VOLUME STORAGE ESTIMATE",
+                    $"Texture: {estimate.Name}",
+                    $"Format: {estimate.Format}",
+                    $"Base dimensions: {width} × {height} × {depth}",
+                    $"Mip levels: {estimate.Mips.Count}",
+                    "",
+                    "PER-MIP VOLUME PAYLOAD:"
+                };
+                foreach (TextureVolumeMipStorageEstimate mip in estimate.Mips)
+                    lines.Add($"Mip {mip.Level}: {mip.Width} × {mip.Height} × {mip.Depth} — {FormatBytes(mip.LinearPayloadBytes)}");
+                totalPayloadBytes = estimate.TotalLinearPayloadBytes;
+                lines.Add("");
+                lines.Add($"Total linear volume payload: {FormatBytes(totalPayloadBytes)}");
+                lines.Add("");
+                lines.Add("IMPORTANT LIMITATION:");
+                lines.Add(estimate.Limitation);
+            }
+            else
             {
-                lines.Add($"Mip {mip.Level}: {mip.Width} × {mip.Height} — {FormatBytes(mip.LinearPayloadBytes)}");
+                TextureStorageEstimate estimate = await Task.Run(
+                    () => new TextureStorageEstimator().Estimate(
+                        new TextureStorageEstimateInput(textureName, width, height, mipCount, format)));
+                lines = new List<string>
+                {
+                    "LINEAR TEXTURE STORAGE ESTIMATE",
+                    $"Texture: {estimate.Name}",
+                    $"Format: {estimate.Format}",
+                    $"Mip levels: {estimate.Mips.Count}",
+                    "",
+                    "PER-MIP PAYLOAD:"
+                };
+                foreach (TextureMipStorageEstimate mip in estimate.Mips)
+                    lines.Add($"Mip {mip.Level}: {mip.Width} × {mip.Height} — {FormatBytes(mip.LinearPayloadBytes)}");
+                totalPayloadBytes = estimate.TotalLinearPayloadBytes;
+                lines.Add("");
+                lines.Add($"Total linear payload: {FormatBytes(totalPayloadBytes)}");
+                lines.Add("");
+                lines.Add("IMPORTANT LIMITATION:");
+                lines.Add(estimate.Limitation);
             }
 
-            lines.Add("");
-            lines.Add($"Total linear payload: {FormatBytes(estimate.TotalLinearPayloadBytes)}");
-            lines.Add("");
-            lines.Add("IMPORTANT LIMITATION:");
-            lines.Add(estimate.Limitation);
             lines.Add("");
             lines.Add("This is a format payload estimate, not an Xbox 360 allocation size or proof of target compatibility.");
 
@@ -2791,7 +2824,7 @@ public partial class MainWindow : Window
             ModelPreviewPanel.Visibility = Visibility.Collapsed;
             MaterialInspectorPanel.Visibility = Visibility.Collapsed;
             InspectionText.Text =
-                $"Linear storage estimate complete: {FormatBytes(estimate.TotalLinearPayloadBytes)}. No source files were modified.";
+                $"Linear {(isVolume ? "volume " : string.Empty)}storage estimate complete: {FormatBytes(totalPayloadBytes)}. No source files were modified.";
             StatusText.Text = "Texture storage estimate complete";
         }
         catch (Exception ex)

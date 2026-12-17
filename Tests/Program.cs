@@ -5406,6 +5406,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsTextureInspectionReport legacyVolumeReport = new DdsTextureInspector().Inspect(legacyVolumePath);
     Check("DDS legacy volume textures account for depth across every mip level",
         legacyVolumeReport.ResourceDimension == "Texture3D" &&
+        legacyVolumeReport.Depth == 4 &&
         legacyVolumeReport.EstimatedPayloadBytes == 56 &&
         !legacyVolumeReport.Warnings.Any(w => w.Contains("exceeds the remaining file data", StringComparison.OrdinalIgnoreCase)));
 
@@ -5430,6 +5431,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsTextureInspectionReport dx10VolumeReport = new DdsTextureInspector().Inspect(dx10VolumePath);
     Check("DDS DX10 3D BC1 textures account for depth and validate their single-volume array rule",
         dx10VolumeReport.ResourceDimension == "Texture3D" &&
+        dx10VolumeReport.Depth == 8 &&
         dx10VolumeReport.ArraySize == 1 &&
         dx10VolumeReport.EstimatedPayloadBytes == 120);
 

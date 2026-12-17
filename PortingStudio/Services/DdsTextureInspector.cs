@@ -16,7 +16,10 @@ public sealed record DdsTextureInspectionReport(
     bool IsCubeMap,
     string ResourceDimension,
     string CompatibilityAssessment,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    public int Depth { get; init; } = 1;
+}
 
 /// <summary>
 /// Reads DDS metadata without decoding or modifying the texture. Estimates payload
@@ -191,7 +194,10 @@ public sealed class DdsTextureInspector
 
         cancellationToken.ThrowIfCancellationRequested();
         return new DdsTextureInspectionReport(path, width, height, mipCount, format,
-            compressed, payload, hasDx10, arraySize, isCubeMap, resourceDimension, assessment, warnings);
+            compressed, payload, hasDx10, arraySize, isCubeMap, resourceDimension, assessment, warnings)
+        {
+            Depth = depth
+        };
     }
 
     private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapLegacyFormat(uint flags, uint fourCc, uint rgbBits)
