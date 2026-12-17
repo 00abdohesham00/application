@@ -70,7 +70,11 @@ public sealed class GlbGeometryImporter
         string? directory = Path.GetDirectoryName(output);
         if (string.IsNullOrWhiteSpace(directory))
             throw new InvalidOperationException("The output directory could not be determined.");
+        // Validate existing ancestors before creating anything, then recheck the
+        // resulting directory to avoid traversing a linked parent path.
+        FileSystemPathSafety.RejectReparsePoints(directory, "GLB geometry output directory");
         Directory.CreateDirectory(directory);
+        FileSystemPathSafety.RejectReparsePoints(directory, "GLB geometry output directory");
         string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var warnings = new List<string>
         {

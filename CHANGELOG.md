@@ -353,3 +353,12 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - No regression suite was run for this documentation/warning-only increment; the previously reported local checkpoint remains 710 passed, 0 failed at the preceding code revision.
 
 - Follow-up: the GLB-to-PSMB SHA-256 audit manifest now carries the same explicit omitted-attribute limitation, so the warning survives beyond the on-screen conversion summary and remains attached to the published output.
+
+
+## Output-path safety hardening — 17 December 2026
+
+- GLB-to-OBJ export now checks all existing output-path ancestors for reparse points before creating the output directory, then checks the resulting directory again.
+- GLB-to-PSMB conversion applies the same pre-creation and post-creation checks and verifies its newly created staging directory before writing intermediate files.
+- Xbox 360 vertex-stream package generation now checks the parent path before directory creation and repeats the check afterward.
+- These checks reduce the risk of writing through a symbolic-link/reparse-point parent. They do not claim to eliminate all filesystem time-of-check/time-of-use races.
+- Regression tests have been deferred as requested; these changes are pending the final test pass.

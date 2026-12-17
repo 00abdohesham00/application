@@ -57,6 +57,9 @@ public sealed class GlbToPsmbConversionService
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent))
             throw new InvalidOperationException("The PSMB output directory could not be determined.");
+        // Reject linked ancestors before directory creation, then verify the
+        // created path again before placing staging files beneath it.
+        FileSystemPathSafety.RejectReparsePoints(parent, "GLB conversion output directory");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "GLB conversion output directory");
 
@@ -64,6 +67,7 @@ public sealed class GlbToPsmbConversionService
         long sourceLength = new FileInfo(source).Length;
         string staging = Path.Combine(parent, ".portingstudio-glb-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
+        FileSystemPathSafety.RejectReparsePoints(staging, "GLB conversion staging directory");
         string temporaryObj = Path.Combine(staging, "geometry.obj");
         string temporaryPsmb = Path.Combine(staging, "geometry.psmb");
         string temporaryAudit = Path.Combine(staging, "geometry.psmb.json");
