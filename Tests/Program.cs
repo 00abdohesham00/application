@@ -2299,6 +2299,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Check("Xbox 360 material package manifest hashes the exact MTL, PSMB and bundled texture payloads",
             sourceHashesMatch && bundledTextureMatches);
     }
+    string bundledMaterialTexture = Path.Combine(
+        xboxMaterialPackagePath, "textures", "texture_0000.ppm");
+    File.AppendAllText(bundledMaterialTexture, "tampered");
+    bool tamperedMaterialTextureRejected = false;
+    try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
+    catch (InvalidDataException) { tamperedMaterialTextureRejected = true; }
+    Check("Xbox 360 material package verifier rejects a modified bundled texture",
+        tamperedMaterialTextureRejected);
     bool indexedOverwriteBlocked = false;
     try { new IndexedMeshBufferExporter().Export(obj, indexedMeshPath); } catch (IOException) { indexedOverwriteBlocked = true; }
     Check("Indexed mesh exporter refuses to overwrite an existing output", indexedOverwriteBlocked);
