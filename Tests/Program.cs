@@ -3103,6 +3103,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.WriteAllText(xboxMaterialManifestPath, originalXboxMaterialManifest);
     string bindingsManifestPath = Path.Combine(xboxMaterialPackagePath, "material-bindings.json");
     string originalBindingsManifest = File.ReadAllText(bindingsManifestPath);
+    string duplicateBindingsManifest = originalBindingsManifest.Replace(
+        "\"Schema\": \"PortingStudio.Xbox360MaterialBindings.v1\"",
+        "\"Schema\": \"PortingStudio.Xbox360MaterialBindings.v1\", \"Schema\": \"PortingStudio.Xbox360MaterialBindings.v1\"",
+        StringComparison.Ordinal);
+    File.WriteAllText(bindingsManifestPath, duplicateBindingsManifest);
+    bool duplicateBindingsPropertyRejected = false;
+    try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
+    catch (InvalidDataException) { duplicateBindingsPropertyRejected = true; }
+    Check("Xbox 360 material package verifier rejects duplicate shader-binding JSON properties",
+        duplicateBindingsPropertyRejected);
+    File.WriteAllText(bindingsManifestPath, originalBindingsManifest);
     File.WriteAllText(bindingsManifestPath,
         originalBindingsManifest.Replace(
             "\"MaterialName\": \"Demo\"", "\"MaterialName\": \"TamperedMaterial\"",
