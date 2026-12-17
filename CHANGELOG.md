@@ -389,3 +389,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - GLB-to-MTL sampler handling now emits MTL `-clamp on` when both glTF wrap axes use CLAMP_TO_EDGE. Per-axis or mirrored wrapping and explicit minification/magnification filters remain preserved in the JSON manifest and generate targeted manual-review warnings instead of a generic warning for every textured material.
 
 - GLB material extraction now preserves each material's extension object in `materials.json`. The MTL bridge emits a targeted warning for every material extension it cannot translate, rather than silently dropping extension-driven shading features such as clearcoat, unlit, transmission or sheen.
+
+- GLB material extraction now writes `materials-mtl-report.json` beside `materials.json` and `materials.mtl`. The sidecar records the generated MTL filename, material/texture-reference counts, and the MTL bridge's unsupported-feature warnings; it is included in the enclosing GLB asset package inventory.

@@ -659,3 +659,6 @@ These are implementation estimates, not measured percentages of a playable port.
 
 
 - C: per-material glTF extension objects are retained in the JSON interchange manifest and unsupported extension-driven shading features are surfaced as explicit MTL translation warnings.
+
+
+- C/F: the GLB material extraction stage now emits a dedicated MTL translation report containing material/texture-reference counts and all lossy-conversion warnings. The combined package manifest includes this report alongside the MTL and original material metadata.

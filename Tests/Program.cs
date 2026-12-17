@@ -6224,6 +6224,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     GlbMaterialTextureExtractionResult materialTextureResult =
         new GlbMaterialTextureExtractor().Extract(materialTextureGlb, materialTextureOutput);
     using var materialTextureManifest = System.Text.Json.JsonDocument.Parse(File.ReadAllText(materialTextureResult.ManifestPath));
+    using var materialTextureMtlReport = System.Text.Json.JsonDocument.Parse(File.ReadAllText(materialTextureResult.MtlReportPath));
     Check("GLB material extractor exports embedded PNG and PBR material bindings",
         materialTextureResult.MaterialsWritten == 1 && materialTextureResult.Images.Count == 1 &&
         File.ReadAllBytes(Path.Combine(materialTextureOutput, "image_0000.png")).SequenceEqual(embeddedPngSignature) &&
@@ -6240,7 +6241,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !File.ReadAllText(materialTextureResult.MtlPath).Contains("-clamp on", StringComparison.Ordinal) &&
         materialTextureResult.Warnings.Any(warning => warning.Contains("per-axis glTF texture wrapping", StringComparison.Ordinal)) &&
         materialTextureResult.Warnings.Any(warning => warning.Contains("magnification filter", StringComparison.Ordinal)) &&
-        materialTextureResult.Warnings.Any(warning => warning.Contains("minification filter", StringComparison.Ordinal)));
+        materialTextureResult.Warnings.Any(warning => warning.Contains("minification filter", StringComparison.Ordinal)) &&
+        File.Exists(materialTextureResult.MtlReportPath) &&
+        materialTextureMtlReport.RootElement.GetProperty("outputFile").GetString() == "materials.mtl" &&
+        materialTextureMtlReport.RootElement.GetProperty("warnings").EnumerateArray()
+            .Any(warning => warning.GetString()?.Contains("KHR_texture_transform", StringComparison.Ordinal) == true));
 
     string externalImageFile = Path.Combine(temp, "external-image.png");
     File.WriteAllBytes(externalImageFile, embeddedPngSignature);

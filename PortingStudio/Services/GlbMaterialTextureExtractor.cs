@@ -13,7 +13,8 @@ public sealed record GlbMaterialTextureExtractionResult(
     IReadOnlyList<GlbExtractedImage> Images,
     IReadOnlyList<string> Warnings,
     string ManifestPath,
-    string MtlPath);
+    string MtlPath,
+    string MtlReportPath);
 
 /// <summary>
 /// Extracts embedded PNG/JPEG image bufferViews and a bounded glTF PBR material
@@ -216,6 +217,19 @@ public sealed class GlbMaterialTextureExtractor
             GlbMaterialMtlExportResult mtlExport = new GlbMaterialMtlExporter().Export(
                 manifestPath, Path.Combine(staging, "materials.mtl"), cancellationToken);
             warnings.AddRange(mtlExport.Warnings);
+            string mtlReportPath = Path.Combine(staging, "materials-mtl-report.json");
+            var mtlReport = new
+            {
+                schemaVersion = 1,
+                materialCount = mtlExport.MaterialsWritten,
+                textureReferencesWritten = mtlExport.TextureReferencesWritten,
+                outputFile = Path.GetFileName(mtlExport.OutputPath),
+                warnings = mtlExport.Warnings
+            };
+            File.WriteAllText(
+                mtlReportPath,
+                JsonSerializer.Serialize(mtlReport, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
             cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(destination) || File.Exists(destination))
                 throw new IOException("GLB material output directory was created by another process during extraction.");
@@ -223,7 +237,8 @@ public sealed class GlbMaterialTextureExtractor
             string finalManifest = Path.Combine(destination, "materials.json");
             return new GlbMaterialTextureExtractionResult(source, destination, materials.Count,
                 images.AsReadOnly(), warnings.AsReadOnly(), finalManifest,
-                Path.Combine(destination, "materials.mtl"));
+                Path.Combine(destination, "materials.mtl"),
+                Path.Combine(destination, "materials-mtl-report.json"));
         }
         catch
         {
