@@ -132,7 +132,7 @@ public sealed class RasterTextureHeaderInspector
         }
 
         bool validDepth = trueColor
-            ? pixelDepth is 16 or 24 or 32
+            ? pixelDepth is 15 or 16 or 24 or 32
             : grayscale
                 ? pixelDepth is 8 or 16
                 : pixelDepth is 8 or 16;
