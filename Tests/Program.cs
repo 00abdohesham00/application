@@ -136,6 +136,13 @@ try
     Check("Source asset classifier recognizes BMP file header",
         bmpClassification.Kind == SourceAssetKind.BmpTexture &&
         bmpClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string tgaExtensionCandidate = Path.Combine(readinessRoot, "palette-texture.tga");
+    File.WriteAllBytes(tgaExtensionCandidate, new byte[18]);
+    SourceAssetClassification tgaCandidateClassification =
+        new SourceAssetClassifier().Classify(tgaExtensionCandidate);
+    Check("Source asset classifier reports TGA by extension as an unverified candidate",
+        tgaCandidateClassification.Kind == SourceAssetKind.TgaTexture &&
+        tgaCandidateClassification.Evidence == SourceAssetEvidence.ExtensionCandidate);
     string verifiedTiff = Path.Combine(readinessRoot, "verified.tif");
     File.WriteAllBytes(verifiedTiff, new byte[] { 0x49, 0x49, 42, 0, 8, 0, 0, 0, 0, 0 });
     SourceAssetClassification tiffClassification = new SourceAssetClassifier().Classify(verifiedTiff);
