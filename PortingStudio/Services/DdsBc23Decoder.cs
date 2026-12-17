@@ -26,10 +26,14 @@ public sealed class DdsBc23Decoder
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(ddsPath);
         string path = Path.GetFullPath(ddsPath);
-        var info = new FileInfo(path);
-        if (!info.Exists)
-            throw new FileNotFoundException("DDS texture not found.", path);
-        if (info.Length > MaximumSourceBytes)
+        FileSystemPathSafety.RejectReparsePoints(path, "DDS texture");
+        // Hold a read-only handle across inspection and decoding. On Windows,
+        // FileShare.Read prevents a writer or replacement from changing the
+        // source between the inspector's metadata pass and this pixel pass.
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        if (stream.Length > MaximumSourceBytes)
             throw new InvalidDataException("DDS source exceeds the 512 MiB decoder limit.");
 
         DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(path, cancellationToken);
@@ -48,11 +52,10 @@ public sealed class DdsBc23Decoder
         int blocksHigh = checked((report.Height + 3) / 4);
         long requiredBytes = checked((long)blocksWide * blocksHigh * 16);
         long dataOffset = report.HasDx10Header ? 148 : 128;
-        if (requiredBytes > info.Length - dataOffset)
+        if (requiredBytes > stream.Length - dataOffset)
             throw new InvalidDataException("DDS does not contain a complete top-mip BC2/BC3 payload.");
 
         byte[] rgba = new byte[checked((int)(pixelCount * 4))];
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         stream.Position = dataOffset;
         byte[] block = new byte[16];
 
