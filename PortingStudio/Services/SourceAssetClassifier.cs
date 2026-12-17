@@ -10,7 +10,6 @@ public enum SourceAssetKind
     DdsTexture,
     Ktx2Texture,
     BmpTexture,
-    TgaTexture,
     TiffTexture,
     PngTexture,
     JpegTexture,
@@ -23,7 +22,8 @@ public enum SourceAssetKind
     MtlMaterialCandidate,
     TtGamesDatCandidate,
     TtGamesHdrCandidate,
-    GameSpecificBinaryCandidate
+    GameSpecificBinaryCandidate,
+    TgaTexture
 }
 
 public enum SourceAssetEvidence
