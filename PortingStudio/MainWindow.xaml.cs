@@ -299,7 +299,7 @@ public partial class MainWindow : Window
 
             FooterText.Text = report.Warnings.Count == 0
                 ? "Analysis completed without access warnings. Source files were not modified."
-                : $"Analysis completed with {report.Warnings.Count} access warning(s). See the exported JSON report.";
+                : $"Analysis completed with {report.Warnings.Count} access warning(s). See the exported inventory and TT Games JSON reports.";
 
             InspectionText.Text =
                 BuildAssetInventorySummary(report) +
@@ -307,6 +307,7 @@ public partial class MainWindow : Window
                 TtGamesGameAnalyzer.BuildSummary(ttGamesReport);
 
             ExportReport(report);
+            ExportTtGamesReport(ttGamesReport);
         }
         catch (OperationCanceledException)
         {
@@ -3292,6 +3293,22 @@ public partial class MainWindow : Window
     // ============================================================
     // JSON REPORT EXPORT
     // ============================================================
+
+    private static void ExportTtGamesReport(TtGamesGameAnalysisReport report)
+    {
+        string directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PortingStudio",
+            "Reports");
+
+        Directory.CreateDirectory(directory);
+        string fileName = $"ttgames-{DateTime.Now:yyyyMMdd-HHmmss-fff}.json";
+        string path = Path.Combine(directory, fileName);
+        string contents = JsonSerializer.Serialize(
+            report,
+            new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(path, contents);
+    }
 
     private static void ExportReport(ScanReport report)
     {
