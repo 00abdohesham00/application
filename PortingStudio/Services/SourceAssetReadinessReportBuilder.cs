@@ -102,12 +102,12 @@ public sealed class SourceAssetReadinessReportBuilder
                 case SourceAssetEvidence.SignatureVerified:
                 case SourceAssetEvidence.SignatureExtensionMismatch:
                     state = SourceAssetReadinessState.SignatureVerifiedNeedsInspector;
-                    nextStep = "Run the format-specific structural inspector; signature recognition alone is not full validation.";
+                    nextStep = GetVerifiedFormatNextStep(file);
                     verified++;
                     break;
                 case SourceAssetEvidence.ExtensionCandidate:
                     state = SourceAssetReadinessState.CandidateNeedsInspector;
-                    nextStep = "Inspect the content with a format-specific parser; do not trust the extension alone.";
+                    nextStep = GetCandidateNextStep(file);
                     candidates++;
                     break;
                 case SourceAssetEvidence.MalformedSignature:
@@ -162,4 +162,45 @@ public sealed class SourceAssetReadinessReportBuilder
             warnings,
             limitations);
     }
+    private static string GetVerifiedFormatNextStep(SourceAssetClassification file) =>
+        file.Kind switch
+        {
+            SourceAssetKind.Ps4Package =>
+                "Run Ps4PkgHeaderInspector to validate the package header, entry table, content identity and payload ranges. This does not decrypt package content.",
+            SourceAssetKind.Ps4ParamSfo =>
+                "Run Ps4SfoInspector to validate PARAM.SFO entries and extract the available title/content metadata.",
+            SourceAssetKind.DdsTexture =>
+                "Run DdsTextureInspector to validate the DDS header, dimensions, resource type, mip count and supported pixel format before texture conversion.",
+            SourceAssetKind.PngTexture =>
+                "Run PngStructuralInspector to validate PNG chunks and CRCs, then decode and read back the image before using it.",
+            SourceAssetKind.BmpTexture or SourceAssetKind.TiffTexture or
+                SourceAssetKind.JpegTexture or SourceAssetKind.TgaTexture =>
+                "Run RasterTextureHeaderInspector for dimensions, then use the matching decoder and read-back validation. Header dimensions alone do not prove full image integrity.",
+            SourceAssetKind.GltfBinary =>
+                "Run GlbStructuralInspector, then validate supported accessors, geometry, materials and dependencies before generating intermediate mesh assets.",
+            SourceAssetKind.Ktx2Texture =>
+                "The KTX2 identifier and fixed header were recognized, but a complete KTX2 structural inspector/decoder is not integrated yet. Preserve the source and validate its level index and data-format descriptor before conversion.",
+            _ =>
+                "Run the format-specific structural inspector; signature recognition alone is not full validation."
+        };
+
+    private static string GetCandidateNextStep(SourceAssetClassification file) =>
+        file.Kind switch
+        {
+            SourceAssetKind.ObjMeshCandidate =>
+                "Run ObjModelInspector to validate vertex, normal, UV and face references; then resolve and inspect every referenced MTL and texture. The .obj extension is not proof of format.",
+            SourceAssetKind.MtlMaterialCandidate =>
+                "Parse the MTL with the material preparation workflow and validate every referenced texture path against the selected source root. The .mtl extension is not proof of format.",
+            SourceAssetKind.TtGamesDatCandidate =>
+                "Run TtGamesDatHeaderInspector and provide its matching HDR companion when required. Do not infer archive layout from the .dat extension alone.",
+            SourceAssetKind.TtGamesHdrCandidate =>
+                "Locate the corresponding DAT using verified package/game metadata; only inspect the pair when the relationship is unambiguous. Do not pair files by directory proximity alone.",
+            SourceAssetKind.GameSpecificBinaryCandidate =>
+                "Identify the resource using authorized documentation and samples from the exact game/build. Keep it unchanged until its container, compression and encryption are established.",
+            SourceAssetKind.Ktx2Texture =>
+                "KTX2 is only an extension candidate here. Verify its identifier, fixed header, level index and data-format descriptor with a dedicated parser before decoding.",
+            _ =>
+                "Inspect the content with a format-specific parser; do not trust the extension alone."
+        };
+
 }
