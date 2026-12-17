@@ -4579,6 +4579,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Prepared package verification rejects case-variant duplicate JSON properties",
         !duplicatePreparedManifest.IsValid &&
         duplicatePreparedManifest.Issues.Any(i => i.Contains("duplicate property", StringComparison.OrdinalIgnoreCase)));
+    string duplicateNestedPreparedManifestText = packageManifestText.Replace(
+        "\"RelativePath\": \"model.obj\"",
+        "\"RelativePath\": \"model.obj\", \"relativepath\": \"model.obj\"",
+        StringComparison.Ordinal);
+    File.WriteAllText(packageManifestPath, duplicateNestedPreparedManifestText);
+    PreparedPackageVerificationResult duplicateNestedPreparedManifest =
+        new PreparedPackageManifestService().Verify(packageFolder, packageManifestPath);
+    Check("Prepared package verification rejects duplicate properties inside file records",
+        !duplicateNestedPreparedManifest.IsValid &&
+        duplicateNestedPreparedManifest.Issues.Any(i => i.Contains("duplicate property", StringComparison.OrdinalIgnoreCase)));
 
     File.WriteAllText(packageManifestPath, packageManifestText);
     string unsafeManifestText = packageManifestText.Replace(
