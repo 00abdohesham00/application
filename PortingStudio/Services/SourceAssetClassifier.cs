@@ -360,6 +360,7 @@ public sealed class SourceAssetClassifier
         uint pixelWidth = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(20, 4));
         uint pixelHeight = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(24, 4));
         uint pixelDepth = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(28, 4));
+        uint layerCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(32, 4));
         uint faceCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(36, 4));
         uint levelCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(40, 4));
         uint supercompressionScheme = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(44, 4));
@@ -372,8 +373,8 @@ public sealed class SourceAssetClassifier
 
         if (typeSize is not (1 or 2 or 4) || pixelWidth == 0 ||
             faceCount is not (1 or 6) || levelCount > 32 || dfdLength == 0 ||
-            (pixelDepth != 0 && pixelHeight == 0) ||
-            (faceCount == 6 && (pixelHeight == 0 || pixelDepth != 0)) ||
+            (pixelDepth != 0 && (pixelHeight == 0 || layerCount != 0 || faceCount != 1)) ||
+            (faceCount == 6 && (pixelHeight == 0 || pixelDepth != 0 || pixelWidth != pixelHeight)) ||
             (kvdLength == 0 && kvdOffset != 0) ||
             (sgdLength == 0 && sgdOffset != 0))
             return false;
