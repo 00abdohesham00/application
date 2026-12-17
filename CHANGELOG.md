@@ -512,3 +512,15 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 
 - The BC4/BC5 preview decoder now rejects DXGI typeless variants instead of silently treating them as UNORM. A concrete UNORM or SNORM view interpretation is required before pixel decoding.
 - Added regression cases for both BC4_TYPELESS and BC5_TYPELESS. Existing UNORM and SNORM decoding paths are unchanged.
+
+## PS4 package integrity and cancellable game analysis — 17 December 2026
+
+- PS4 PKG header inspection now keeps one read-only file handle open across the fixed header and complete entry-table reads, preventing a writable source handle from changing the inspected revision between reads.
+- PKG entry-table validation now detects overlapping payload ranges in addition to ranges outside the file or overlapping package metadata. Invalid ranges block full entry enumeration and plaintext metadata extraction.
+- Plaintext PKG metadata extraction reacquires a read-only source handle and revalidates the header and complete entry table before copying payloads. Duplicate allowlisted output paths are rejected, and staged output is discarded on failure.
+- TT Games DAT/HDR inspection now uses bounded read-only file handles for the source DAT and HDR companion, avoiding unbounded ReadAllBytes behavior if an HDR grows after an earlier size check.
+- Added cancellation checks to bounded CC4 record validation and propagated the game-analysis token into DAT inspection.
+- Main-window game-folder analysis now has a Cancel Analysis control covering directory scanning and TT Games DAT/PKG/SFO analysis. The analysis root is captured at start to prevent a folder selection change from redirecting an active scan.
+- The application now exports a separate detailed TT Games JSON report alongside the general asset inventory report.
+- Regression coverage includes overlapping PKG payload rejection, duplicate PKG metadata destination rejection, and pre-cancelled DAT inspection.
+- Windows .NET 10 verification at commit e00ac32: WPF Release build succeeded; main regression suite 778 passed / 0 failed; semantic validation 17 passed / 0 failed; shader generation 33 passed / 0 failed; Xenos DDS tiler 71 passed / 0 failed; source-asset cancellation 7 passed / 0 failed; Xbox 360 vertex-stream 13 passed / 0 failed.
