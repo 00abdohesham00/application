@@ -272,9 +272,9 @@ public sealed class SourceAssetClassifier
         uint pixelWidth = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(20, 4));
         uint pixelHeight = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(24, 4));
         uint pixelDepth = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(28, 4));
-        uint layerCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(32, 4));
         uint faceCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(36, 4));
         uint levelCount = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(40, 4));
+        uint supercompressionScheme = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(44, 4));
         uint dfdOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(48, 4));
         uint dfdLength = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(52, 4));
         uint kvdOffset = BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(56, 4));
@@ -284,14 +284,23 @@ public sealed class SourceAssetClassifier
 
         if (typeSize is not (1 or 2 or 4) || pixelWidth == 0 ||
             faceCount is not (1 or 6) || levelCount > 32 || dfdLength == 0 ||
-            (pixelDepth != 0 && (pixelHeight == 0 || layerCount != 0 || faceCount != 1)) ||
-            (pixelHeight == 0 && (pixelDepth != 0 || layerCount != 0 || faceCount != 1)) ||
+            (pixelDepth != 0 && pixelHeight == 0) ||
+            (pixelHeight == 0 && pixelDepth != 0) ||
             (faceCount == 6 && (pixelHeight == 0 || pixelDepth != 0)) ||
             (kvdLength == 0 && kvdOffset != 0) ||
             (sgdLength == 0 && sgdOffset != 0))
             return false;
 
         int effectiveLevelCount = levelCount == 0 ? 1 : (int)levelCount;
+        uint largestDimension = Math.Max(pixelWidth, Math.Max(pixelHeight, pixelDepth));
+        int maximumMipLevels = 1;
+        while (largestDimension > 1)
+        {
+            largestDimension >>= 1;
+            maximumMipLevels++;
+        }
+        if (effectiveLevelCount > maximumMipLevels)
+            return false;
         ulong levelIndexEnd = (ulong)headerLength + ((ulong)effectiveLevelCount * levelIndexEntryLength);
         if (levelIndexEnd > (ulong)fileLength || data.Length < (int)levelIndexEnd)
             return false;
@@ -323,6 +332,8 @@ public sealed class SourceAssetClassifier
             ulong byteLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset + 8, 8));
             ulong uncompressedLength = BinaryPrimitives.ReadUInt64LittleEndian(data.Slice(entryOffset + 16, 8));
             if (byteLength == 0 || uncompressedLength == 0 ||
+                (supercompressionScheme == 0 && (byteOffset & 3) != 0) ||
+                (supercompressionScheme == 0 && uncompressedLength != byteLength) ||
                 byteOffset < levelIndexEnd || !RangeFits(byteOffset, byteLength, fileLength) ||
                 Overlaps(byteOffset, byteLength, dfdOffset, dfdLength) ||
                 Overlaps(byteOffset, byteLength, kvdOffset, kvdLength) ||
