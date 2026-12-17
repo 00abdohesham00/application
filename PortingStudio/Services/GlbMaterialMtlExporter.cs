@@ -125,17 +125,20 @@ public sealed class GlbMaterialMtlExporter
                     TryGetTextureFile(textures, "baseColor", directory, i, out string? alphaTexture, out JsonElement alphaSlot))
                 {
                     string transformOptions = ReadMtlTransformOptions(alphaSlot, name, warnings);
-                    output.AppendLine($"map_d -imfchan m {transformOptions}{alphaTexture}");
+                    string alphaOptions = alphaMode == "BLEND"
+                        ? "-ps-alpha-mode blend"
+                        : "-ps-alpha-mode mask -ps-alpha-cutoff " + alphaCutoff.ToString("R", CultureInfo.InvariantCulture);
+                    output.AppendLine($"map_d -imfchan m {transformOptions}{alphaOptions} {alphaTexture}");
                     textureCount++;
                 }
             }
 
             if (alphaMode == "MASK")
             {
-                AddWarning(warnings, $"Material '{name}' uses glTF MASK alpha with cutoff {alphaCutoff.ToString("R", CultureInfo.InvariantCulture)}; MTL preserves the alpha map but target alpha-test cutoff must be configured separately.");
+                AddWarning(warnings, $"Material '{name}' uses glTF MASK alpha; the Porting Studio MTL extension preserves its per-material alpha-test cutoff.");
             }
             else if (alphaMode == "BLEND")
-                AddWarning(warnings, $"Material '{name}' uses glTF BLEND alpha; enable the matching blend policy in the target material workflow and verify sorting/depth-write behavior.");
+                AddWarning(warnings, $"Material '{name}' uses glTF BLEND alpha; the Porting Studio MTL extension preserves blend mode, but verify renderer sorting and depth-write behavior.");
 
 
             if (ReadBoolean(material, "doubleSided", false))

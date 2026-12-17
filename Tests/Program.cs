@@ -4814,6 +4814,39 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
         pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
 
+    var maskedAlphaFixture = new ConvertedMaterialDescription(
+        "MaskedAlpha", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
+        new[] { new MaterialTextureReference("map_d", "alpha.png", true, "alpha.png",
+            new Dictionary<string, string>
+            {
+                ["-ps-alpha-mode"] = "mask",
+                ["-ps-alpha-cutoff"] = "0.27",
+                ["-imfchan"] = "m"
+            }) },
+        Array.Empty<string>());
+    Xbox360MaterialBinding maskedAlphaBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { maskedAlphaFixture }).Materials[0];
+    Check("Xbox 360 shader generator preserves glTF MASK mode and per-material cutoff",
+        maskedAlphaBinding.AlphaMode == Xbox360AlphaMode.AlphaTest &&
+        maskedAlphaBinding.DepthWrite &&
+        maskedAlphaBinding.PixelConstants.Single(constant => constant.Name == "EmissiveCutoff").Value[3] == 0.27f &&
+        maskedAlphaBinding.ReviewItems.Any(item => item.Contains("preserves the source alpha mode", StringComparison.Ordinal)));
+
+    var blendedAlphaFixture = maskedAlphaFixture with
+    {
+        Name = "BlendedAlpha",
+        Textures = [maskedAlphaFixture.Textures[0] with
+        {
+            MapOptions = new Dictionary<string, string> { ["-ps-alpha-mode"] = "blend", ["-imfchan"] = "m" }
+        }]
+    };
+    Xbox360MaterialBinding blendedAlphaBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { blendedAlphaFixture }).Materials[0];
+    Check("Xbox 360 shader generator preserves glTF BLEND mode and disables depth writes",
+        blendedAlphaBinding.AlphaMode == Xbox360AlphaMode.AlphaBlend &&
+        !blendedAlphaBinding.DepthWrite &&
+        !blendedAlphaBinding.PixelShader.Contains("80", StringComparison.Ordinal));
+
     var scaledNormalFixture = new ConvertedMaterialDescription(
         "ScaledNormal", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
         new[] { new MaterialTextureReference("norm", "normal.png", true, "normal.png",

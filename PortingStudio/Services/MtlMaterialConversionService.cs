@@ -442,6 +442,22 @@ public sealed class MtlMaterialConversionService
                 { mapOptions = options; return false; }
                 index++;
             }
+            else if (option == "-ps-alpha-mode")
+            {
+                if (index >= arguments.Length ||
+                    !(arguments[index].Equals("mask", StringComparison.OrdinalIgnoreCase) ||
+                      arguments[index].Equals("blend", StringComparison.OrdinalIgnoreCase)))
+                { mapOptions = options; return false; }
+                index++;
+            }
+            else if (option == "-ps-alpha-cutoff")
+            {
+                if (index >= arguments.Length ||
+                    !double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double cutoff) ||
+                    !double.IsFinite(cutoff) || cutoff is < 0 or > 1)
+                { mapOptions = options; return false; }
+                index++;
+            }
             else if (option is "-bm" or "-boost")
             {
                 if (index >= arguments.Length ||

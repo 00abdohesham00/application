@@ -175,6 +175,8 @@ public sealed class Xbox360MaterialShaderGenerator
         }
         float[] emissive = Color(material.Emissive, maps.ContainsKey("emissive") ? 1f : null, 0f, "Ke", review);
         float opacity = (float)Math.Clamp(Finite(material.Opacity, "d"), 0, 1);
+        float materialAlphaTestCutoff = (float)options.AlphaTestCutoff;
+        Xbox360AlphaMode? explicitAlphaMode = null;
 
         var features = Xbox360ShaderFeatures.None;
         if (unlit) features |= Xbox360ShaderFeatures.Unlit;
@@ -198,8 +200,11 @@ public sealed class Xbox360MaterialShaderGenerator
         {
             features |= Xbox360ShaderFeatures.OpacityMap;
             // Testing a uniformly faded material against the cutoff could discard all of it.
-            alpha = options.BlendOpacityMaps || opacity < 0.999f ? Xbox360AlphaMode.AlphaBlend : Xbox360AlphaMode.AlphaTest;
-            review.Add($"map_d was mapped to {alpha}; confirm against the source renderer.");
+            alpha = explicitAlphaMode ??
+                (options.BlendOpacityMaps || opacity < 0.999f ? Xbox360AlphaMode.AlphaBlend : Xbox360AlphaMode.AlphaTest);
+            review.Add(explicitAlphaMode.HasValue
+                ? $"The Porting Studio MTL extension preserves the source alpha mode as {alpha}."
+                : $"map_d was mapped to {alpha}; confirm against the source renderer.");
         }
         else if (opacity < 0.999f) alpha = Xbox360AlphaMode.AlphaBlend;
         if (alpha == Xbox360AlphaMode.AlphaTest) features |= Xbox360ShaderFeatures.AlphaTest;
@@ -220,7 +225,7 @@ public sealed class Xbox360MaterialShaderGenerator
         {
             new(0, "BaseColor", [diffuse[0], diffuse[1], diffuse[2], opacity]),
             new(1, "SpecularColorPower", [specular[0], specular[1], specular[2], power]),
-            new(2, "EmissiveCutoff", [emissive[0], emissive[1], emissive[2], (float)options.AlphaTestCutoff])
+            new(2, "EmissiveCutoff", [emissive[0], emissive[1], emissive[2], materialAlphaTestCutoff])
         };
         float bumpScale = 1f;
         float normalScaleMultiplier = 1f;
@@ -244,6 +249,25 @@ public sealed class Xbox360MaterialShaderGenerator
                         throw new InvalidDataException("Map option -ps-normal-scale must be non-negative.");
                     normalScaleMultiplier = (float)parsedNormalScale;
                     review.Add("The Porting Studio -ps-normal-scale extension preserves the source glTF normalTexture scale.");
+                }
+            }
+            if (role == "opacity")
+            {
+                if (texture.MapOptions?.TryGetValue("-ps-alpha-mode", out string? alphaModeText) == true)
+                {
+                    explicitAlphaMode = alphaModeText.ToLowerInvariant() switch
+                    {
+                        "mask" => Xbox360AlphaMode.AlphaTest,
+                        "blend" => Xbox360AlphaMode.AlphaBlend,
+                        _ => throw new InvalidDataException("Map option -ps-alpha-mode must be 'mask' or 'blend'.")
+                    };
+                }
+                if (texture.MapOptions?.TryGetValue("-ps-alpha-cutoff", out string? alphaCutoffText) == true)
+                {
+                    double parsedCutoff = Number(alphaCutoffText, "-ps-alpha-cutoff");
+                    if (parsedCutoff is < 0 or > 1)
+                        throw new InvalidDataException("Map option -ps-alpha-cutoff must be between 0 and 1.");
+                    materialAlphaTestCutoff = (float)parsedCutoff;
                 }
             }
             if (role == "ambientOcclusion" &&
@@ -327,6 +351,16 @@ public sealed class Xbox360MaterialShaderGenerator
                 case "-ps-normal-scale":
                     if (Number(value, key) < 0)
                         throw new InvalidDataException($"Map option {key} must be non-negative.");
+                    break;
+                case "-ps-alpha-mode":
+                    if (!value.Equals("mask", StringComparison.OrdinalIgnoreCase) &&
+                        !value.Equals("blend", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Map option {key} must be 'mask' or 'blend'.");
+                    break;
+                case "-ps-alpha-cutoff":
+                    double cutoff = Number(value, key);
+                    if (cutoff is < 0 or > 1)
+                        throw new InvalidDataException($"Map option {key} must be between 0 and 1.");
                     break;
                 default: review.Add($"{texture.Property} option {key} is not applied."); break;
             }

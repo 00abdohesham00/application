@@ -424,3 +424,11 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The GLB-to-MTL bridge now preserves glTF `normalTexture.scale` using the Porting Studio-specific `-ps-normal-scale` map option. The MTL parser validates and retains the non-negative value; shader generation multiplies it with the existing MTL bump scale in the tangent-space normal strength constant.
 - The extension is intentionally namespaced and is not a Wavefront standard option. Other MTL consumers may ignore or reject it; the original glTF metadata remains in `materials.json`. Normal-map output still requires validated tangent streams and target-renderer convention checks.
 - Added regression cases for preserved normal scale and negative-value rejection. Tests remain deferred pending the requested final validation pass.
+
+
+## GLB alpha-mode and cutoff bridge — 17 December 2026
+
+- GLB materials using MASK or BLEND now carry their alpha mode through the Porting Studio-specific `-ps-alpha-mode` map option. MASK also carries its per-material `alphaCutoff` through `-ps-alpha-cutoff`.
+- The MTL parser validates and retains these namespaced options. Shader generation uses the per-material cutoff for alpha-test materials and preserves BLEND as alpha blending with depth writes disabled, rather than relying solely on a global blend toggle.
+- These are Porting Studio extensions, not Wavefront-standard MTL options. Other MTL tools may ignore or reject them. BLEND still requires renderer-side sorting and blend-state integration; XDK compilation and console rendering are not verified.
+- Added regression cases for MASK cutoff, BLEND state and depth-write behavior. Tests remain deferred pending final validation.
