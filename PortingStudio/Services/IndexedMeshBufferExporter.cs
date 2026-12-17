@@ -40,6 +40,8 @@ public sealed class IndexedMeshBufferExporter
 
         if (!File.Exists(source))
             throw new FileNotFoundException("The OBJ source was not found.", source);
+        FileSystemPathSafety.RejectReparsePoints(source, "OBJ mesh export source");
+        FileSystemPathSafety.RejectReparsePoints(destination, "Mesh export output path");
         if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
             throw new IOException("The mesh export cannot overwrite its source OBJ file.");
         if (File.Exists(destination))
@@ -57,7 +59,9 @@ public sealed class IndexedMeshBufferExporter
         string? directory = Path.GetDirectoryName(destination);
         if (string.IsNullOrEmpty(directory))
             throw new InvalidOperationException("The output directory could not be determined.");
+        FileSystemPathSafety.RejectReparsePoints(directory, "Mesh export output directory");
         Directory.CreateDirectory(directory);
+        FileSystemPathSafety.RejectReparsePoints(directory, "Mesh export output directory");
 
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         int totalVertices = 0;

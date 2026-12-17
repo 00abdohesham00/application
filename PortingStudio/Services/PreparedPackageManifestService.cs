@@ -26,6 +26,8 @@ public sealed class PreparedPackageManifestService
         if (!Directory.Exists(preparedRoot)) throw new DirectoryNotFoundException(preparedRoot);
         string root = Path.GetFullPath(preparedRoot), output = Path.GetFullPath(outputJson);
         string source = Path.GetFullPath(sourceProject);
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package manifest root");
+        FileSystemPathSafety.RejectReparsePoints(output, "Prepared package manifest output path");
         if (PathsOverlap(root, source)) throw new InvalidOperationException("Prepared package folder must be separate from the original source project.");
         if (File.Exists(output)) throw new IOException("Manifest output already exists; choose a new filename.");
         if (!IsWithin(root, output)) throw new InvalidOperationException("Package manifest must be written inside the prepared package folder.");
@@ -53,7 +55,10 @@ public sealed class PreparedPackageManifestService
             "Prepared asset inventory only — NOT an Xbox 360 executable or certified console package.",
             totalBytes,files.Count,files,
             ["Hashes establish package file identity, not semantic correctness.","Xbox 360 resource encoding, shader conversion, SDK packaging, executable generation and hardware/runtime validation are not performed.","Use only assets and development tools you are authorized to use."]);
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        string outputDirectory = Path.GetDirectoryName(output)!;
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Prepared package manifest output directory");
+        Directory.CreateDirectory(outputDirectory);
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Prepared package manifest output directory");
         string temporary = output + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {

@@ -78,6 +78,8 @@ public static class Xbox360TiledDdsMipPackageWriter
         string staging = Path.Combine(parent,
             "." + Path.GetFileName(output) + ".staging-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
+        if (HasReparsePointInPath(staging))
+            throw new InvalidOperationException("Package staging path cannot contain symbolic links or reparse points.");
         var entries = new List<Xbox360TiledDdsMipPackageEntry>(mipSnapshot.Length);
         long totalBytes = 0;
         string? format = null;

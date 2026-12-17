@@ -49,10 +49,12 @@ public sealed class GlbAssetPackageBuilder
 
         string parent = Path.GetDirectoryName(destination)
             ?? throw new InvalidOperationException("Package output parent directory could not be determined.");
+        FileSystemPathSafety.RejectReparsePoints(parent, "GLB package output parent");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "GLB package output parent");
         string staging = Path.Combine(parent, ".glb-package-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
+        FileSystemPathSafety.RejectReparsePoints(staging, "GLB package staging directory");
 
         try
         {
