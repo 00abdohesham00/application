@@ -23,6 +23,8 @@ The latest branch work adds `GlbToPsmbConversionService`: supported embedded GLB
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
 
+**BigTIFF extension coverage:** `.btf` and `.tf8` are now included in source texture inventory and extension-candidate triage; content signatures still take precedence over filenames.
+
 **Source inventory traceability increment (not yet Windows-verified):** rooted TT Games scans now preserve normalized relative paths for each signature classification. The report summary lists representative extension-mismatch, malformed-signature, and extension-only candidate paths instead of only aggregate counts. Inputs outside the selected root are skipped before being opened, with a warning; tests cover same-named files in different subfolders and an outside-root input.
 
 **TIFF/BigTIFF triage increment (not yet Windows-verified):** classic TIFF now checks the first-IFD offset against file bounds; BigTIFF is identified separately and validates byte order, 8-byte offset-size declaration, reserved field, and first-IFD offset. Both little- and big-endian BigTIFF fixtures and a malformed offset fixture were added. No TIFF image decoding is implemented.
