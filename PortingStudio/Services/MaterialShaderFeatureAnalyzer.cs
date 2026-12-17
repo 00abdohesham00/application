@@ -46,7 +46,7 @@ public sealed class MaterialShaderFeatureAnalyzer
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (material is null)
-                throw new InvalidDataException("Material analysis received a null material.");
+                continue;
             if (material.Textures is null || material.UnsupportedProperties is null)
                 throw new InvalidDataException($"Material '{material.Name}' contains missing feature collections.");
             if (material.Textures.Count > 256)
