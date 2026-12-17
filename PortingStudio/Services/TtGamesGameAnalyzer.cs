@@ -272,7 +272,8 @@ public sealed class TtGamesGameAnalyzer
             string structuralAssessment;
             try
             {
-                TtGamesDatHeaderReport metadata = new TtGamesDatHeaderInspector().Inspect(dat.FullPath, hasHdr ? hdrPath : null);
+                TtGamesDatHeaderReport metadata = new TtGamesDatHeaderInspector().Inspect(
+                    dat.FullPath, hasHdr ? hdrPath : null, cancellationToken);
                 structuralAssessment = metadata.Assessment;
                 if (metadata.Warnings.Count > 0)
                     warnings.AddRange(metadata.Warnings.Select(w => $"DAT '{dat.RelativePath}': {w}"));
