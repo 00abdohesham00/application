@@ -92,7 +92,8 @@ public sealed class Xbox360TextureMipPackageVerifier
                 }
                 if (level.Level != index)
                     errors.Add($"Mip record {index} has a non-sequential level index.");
-                if (level.WidthInBlocks <= 0 || level.HeightInBlocks <= 0 ||
+                if (level.WidthInBlocks is < 1 or > 8192 ||
+                    level.HeightInBlocks is < 1 or > 8192 ||
                     level.PitchInBlocks < level.WidthInBlocks ||
                     level.PitchInBlocks > 8192 || level.PitchInBlocks % 32 != 0)
                     errors.Add($"Mip level {index} has invalid dimensions or pitch.");
