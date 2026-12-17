@@ -1,6 +1,8 @@
+**Latest source-readiness increment (pending Windows verification):** readiness items now carry their root-relative source path, preserving the distinction between same-named files in separate directories. The report builder also rejects malformed or repeated SHA-256 duplicate groups, duplicate file paths, inconsistent per-group sizes, and aggregate duplicate counts/bytes that exceed the audit totals. Added regressions for same-named nested files and malformed digests. The Windows build and regression-project compilation are pending CI; the full regression suite remains deferred on the development branch.
+
 # Project status — single current checkpoint
 
-**Last consolidated:** 17 December 2026, texture/GLB source-handle hardening and PS4 metadata correlation safety  
+**Last consolidated:** 18 December 2026, source-asset readiness report integrity  
 **Repository:** https://github.com/00abdohesham00/application  
 **Working branch:** `claude-code-development`  
 **Protected baseline:** `main` remains untouched  
