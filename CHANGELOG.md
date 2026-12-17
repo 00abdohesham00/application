@@ -1,3 +1,9 @@
+## 2026-12-17 — Cancellation-aware Xbox 360 material manifest verification
+
+- Material pipeline and shader-binding JSON parsing now propagates the verification cancellation token through recursive duplicate-property checks.
+- Added a pre-cancelled verification regression.
+- Windows .NET 10 WPF Release build and regression-project compilation passed at bd39ef1; full regression execution remains deferred on the development branch.
+
 ## 2026-12-17 — Prepared package manifest integrity hardening
 
 - Manifest verification now parses bounded JSON from the opened read-only handle and rejects duplicate properties recursively, including case-variant names and nested file-record properties.
