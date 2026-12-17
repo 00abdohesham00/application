@@ -223,6 +223,7 @@ public sealed class Xbox360MaterialShaderGenerator
             new(2, "EmissiveCutoff", [emissive[0], emissive[1], emissive[2], (float)options.AlphaTestCutoff])
         };
         float bumpScale = 1f;
+        float normalScaleMultiplier = 1f;
         float ambientOcclusionStrength = 1f;
         var mask = new float[] { 1, 0, 0, 0 };
         foreach (var (role, register) in new[] { ("diffuse", 0), ("normal", 1), ("specular", 2), ("emissive", 3), ("opacity", 4), ("pbr", 5), ("ambientOcclusion", 6) })
@@ -232,8 +233,19 @@ public sealed class Xbox360MaterialShaderGenerator
             constants.Add(new(8 + register, $"{char.ToUpperInvariant(role[0])}{role[1..]}Uv", transform));
             samplers.Add(new(register, texture.Property, texture.RelativePath, clamp ? "Clamp" : "Wrap",
                 role is "normal" or "opacity" or "pbr" or "ambientOcclusion" ? "Data" : "Color"));
-            if (role == "normal" && texture.MapOptions?.TryGetValue("-bm", out string? bm) == true)
-                bumpScale = (float)Math.Clamp(Number(bm, "-bm"), -16, 16);
+            if (role == "normal")
+            {
+                if (texture.MapOptions?.TryGetValue("-bm", out string? bm) == true)
+                    bumpScale = (float)Math.Clamp(Number(bm, "-bm"), -16, 16);
+                if (texture.MapOptions?.TryGetValue("-ps-normal-scale", out string? gltfNormalScale) == true)
+                {
+                    double parsedNormalScale = Number(gltfNormalScale, "-ps-normal-scale");
+                    if (parsedNormalScale < 0)
+                        throw new InvalidDataException("Map option -ps-normal-scale must be non-negative.");
+                    normalScaleMultiplier = (float)parsedNormalScale;
+                    review.Add("The Porting Studio -ps-normal-scale extension preserves the source glTF normalTexture scale.");
+                }
+            }
             if (role == "ambientOcclusion" &&
                 texture.MapOptions?.TryGetValue("-ps-ao-strength", out string? aoStrength) == true)
             {
@@ -256,7 +268,7 @@ public sealed class Xbox360MaterialShaderGenerator
             }
         }
         if (features.HasFlag(Xbox360ShaderFeatures.NormalMap))
-            constants.Add(new(3, "NormalParams", [bumpScale, options.FlipNormalGreen ? -1f : 1f, 0, 0]));
+            constants.Add(new(3, "NormalParams", [bumpScale * normalScaleMultiplier, options.FlipNormalGreen ? -1f : 1f, 0, 0]));
         if (features.HasFlag(Xbox360ShaderFeatures.OpacityMap))
             constants.Add(new(4, "OpacityMask", mask));
         if (features.HasFlag(Xbox360ShaderFeatures.PbrMap))
@@ -311,6 +323,10 @@ public sealed class Xbox360MaterialShaderGenerator
                     double strength = Number(value, key);
                     if (strength is < 0 or > 1)
                         throw new InvalidDataException($"Map option {key} must be between 0 and 1.");
+                    break;
+                case "-ps-normal-scale":
+                    if (Number(value, key) < 0)
+                        throw new InvalidDataException($"Map option {key} must be non-negative.");
                     break;
                 default: review.Add($"{texture.Property} option {key} is not applied."); break;
             }

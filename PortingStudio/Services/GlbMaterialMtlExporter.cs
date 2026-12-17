@@ -107,7 +107,11 @@ public sealed class GlbMaterialMtlExporter
             if (textures.ValueKind is JsonValueKind.Object)
             {
                 textureCount += WriteTexture(textures, "baseColor", "map_Kd", output, directory, i, name, warnings);
-                textureCount += WriteTexture(textures, "normal", "norm", output, directory, i, name, warnings);
+                string normalScaleOption = Math.Abs(normalScale - 1) > 1e-12
+                    ? "-ps-normal-scale " + normalScale.ToString("R", CultureInfo.InvariantCulture)
+                    : string.Empty;
+                textureCount += WriteTexture(textures, "normal", "norm", output, directory, i, name, warnings,
+                    additionalOptions: normalScaleOption);
                 textureCount += WriteTexture(textures, "emissive", "map_Ke", output, directory, i, name, warnings);
                 if (textures.TryGetProperty("metallicRoughness", out _))
                     output.AppendLine("# glTF metallicRoughness uses green=roughness and blue=metallic; map_ORM is a preserved source reference, not a compiled target sampler.");
@@ -132,8 +136,7 @@ public sealed class GlbMaterialMtlExporter
             }
             else if (alphaMode == "BLEND")
                 AddWarning(warnings, $"Material '{name}' uses glTF BLEND alpha; enable the matching blend policy in the target material workflow and verify sorting/depth-write behavior.");
-            if (Math.Abs(normalScale - 1) > 1e-12)
-                AddWarning(warnings, $"Material '{name}' has a glTF normalTexture scale that MTL cannot preserve; review normal intensity in the target material.");
+
 
             if (ReadBoolean(material, "doubleSided", false))
                 AddWarning(warnings, $"Material '{name}' is double-sided in glTF; MTL does not preserve face-culling state.");

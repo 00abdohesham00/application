@@ -434,6 +434,14 @@ public sealed class MtlMaterialConversionService
                 { mapOptions = options; return false; }
                 index++;
             }
+            else if (option == "-ps-normal-scale")
+            {
+                if (index >= arguments.Length ||
+                    !double.TryParse(arguments[index], NumberStyles.Float, CultureInfo.InvariantCulture, out double normalScale) ||
+                    !double.IsFinite(normalScale) || normalScale < 0)
+                { mapOptions = options; return false; }
+                index++;
+            }
             else if (option is "-bm" or "-boost")
             {
                 if (index >= arguments.Length ||

@@ -417,3 +417,10 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - AO strength is supplied through pixel constant c15; the existing AO UV transform remains at c14 and per-frame renderer constants begin at c16. The generated material binding identifies the Porting Studio extension use for review.
 - This is a Porting Studio-specific MTL extension, not a Wavefront standard option. Other MTL consumers may ignore or reject it; the original glTF metadata remains in `materials.json`. Native XDK compilation and Xenos hardware behavior remain unverified.
 - Added regression cases for default and non-default AO strength constants, HLSL application and out-of-range rejection. Tests remain deferred pending the requested final validation pass.
+
+
+## GLB normal-map scale bridge — 17 December 2026
+
+- The GLB-to-MTL bridge now preserves glTF `normalTexture.scale` using the Porting Studio-specific `-ps-normal-scale` map option. The MTL parser validates and retains the non-negative value; shader generation multiplies it with the existing MTL bump scale in the tangent-space normal strength constant.
+- The extension is intentionally namespaced and is not a Wavefront standard option. Other MTL consumers may ignore or reject it; the original glTF metadata remains in `materials.json`. Normal-map output still requires validated tangent streams and target-renderer convention checks.
+- Added regression cases for preserved normal scale and negative-value rejection. Tests remain deferred pending the requested final validation pass.

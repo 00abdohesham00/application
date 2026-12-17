@@ -4814,6 +4814,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pbrMapOnlyReport.MaterialsWithPbrProperties == 1 &&
         pbrMapOnlyReport.Features.Any(feature => feature.Feature == "PBR metallic/roughness"));
 
+    var scaledNormalFixture = new ConvertedMaterialDescription(
+        "ScaledNormal", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
+        new[] { new MaterialTextureReference("norm", "normal.png", true, "normal.png",
+            new Dictionary<string, string> { ["-ps-normal-scale"] = "0.4" }) },
+        Array.Empty<string>());
+    Xbox360MaterialBinding scaledNormalBinding =
+        new Xbox360MaterialShaderGenerator().Generate(new[] { scaledNormalFixture }).Materials[0];
+    Check("Xbox 360 shader generator preserves glTF normalTexture scale",
+        scaledNormalBinding.PixelConstants.Any(constant =>
+            constant.Register == 3 && constant.Name == "NormalParams" &&
+            constant.Value.SequenceEqual(new[] { 0.4f, 1f, 0f, 0f })) &&
+        scaledNormalBinding.ReviewItems.Any(item =>
+            item.Contains("preserves the source glTF normalTexture scale", StringComparison.Ordinal)));
+
     var ambientOcclusionFixture = new ConvertedMaterialDescription(
         "AmbientOcclusionOnly", null, null, null, null, 1.0, 0, 1.0, null, 0, null, null, null,
         new[] { new MaterialTextureReference("map_Ka", "surface_ao.png", true, "surface_ao.png") },
@@ -4898,6 +4912,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { invalidClampOptionRejected = true; }
     Check("Xbox 360 shader generator rejects malformed MTL clamp values",
         invalidClampOptionRejected);
+
+    bool invalidNormalScaleRejected = false;
+    try
+    {
+        var invalidNormalScaleFixture = scaledNormalFixture with
+        {
+            Textures = [scaledNormalFixture.Textures[0] with
+            {
+                MapOptions = new Dictionary<string, string> { ["-ps-normal-scale"] = "-0.1" }
+            }]
+        };
+        new Xbox360MaterialShaderGenerator().Generate(new[] { invalidNormalScaleFixture });
+    }
+    catch (InvalidDataException) { invalidNormalScaleRejected = true; }
+    Check("Xbox 360 shader generator rejects negative glTF normal scale metadata",
+        invalidNormalScaleRejected);
 
     bool invalidAmbientOcclusionStrengthRejected = false;
     try
