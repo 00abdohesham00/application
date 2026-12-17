@@ -82,6 +82,14 @@ try
     Check("Source asset classifier recognizes little-endian TIFF identifier",
         tiffClassification.Kind == SourceAssetKind.TiffTexture &&
         tiffClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+    string invalidKtx2 = Path.Combine(readinessRoot, "invalid-metadata.ktx2");
+    byte[] invalidKtx2Header = (byte[])ktx2Header.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidKtx2Header.AsSpan(48, 4), 80);
+    BinaryPrimitives.WriteUInt32LittleEndian(invalidKtx2Header.AsSpan(52, 4), 1000);
+    File.WriteAllBytes(invalidKtx2, invalidKtx2Header);
+    SourceAssetClassification invalidKtx2Classification = new SourceAssetClassifier().Classify(invalidKtx2);
+    Check("Source asset classifier rejects KTX2 metadata ranges outside the file",
+        invalidKtx2Classification.Evidence == SourceAssetEvidence.MalformedSignature);
     string truncatedKtx2 = Path.Combine(readinessRoot, "truncated.ktx2");
     File.WriteAllBytes(truncatedKtx2, ktx2Header[..32]);
     SourceAssetClassification shortKtx2 = new SourceAssetClassifier().Classify(truncatedKtx2);
