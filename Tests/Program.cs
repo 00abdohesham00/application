@@ -6870,6 +6870,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pkgGameReport.Warnings.Any(w => w.Contains("broken.SFO", StringComparison.Ordinal)) &&
         TtGamesGameAnalyzer.BuildSummary(pkgGameReport).Contains("CUSA00000", StringComparison.Ordinal));
 
+    string ambiguousPkgGameFolder = Path.Combine(temp, "AmbiguousPs4PkgGame");
+    Directory.CreateDirectory(ambiguousPkgGameFolder);
+    File.Copy(syntheticPkg, Path.Combine(ambiguousPkgGameFolder, "game-a.pkg"));
+    File.Copy(syntheticPkg, Path.Combine(ambiguousPkgGameFolder, "game-b.pkg"));
+    File.Copy(syntheticSfo, Path.Combine(ambiguousPkgGameFolder, "PARAM.SFO"));
+    TtGamesGameAnalysisReport ambiguousPkgGameReport =
+        await new TtGamesGameAnalyzer().AnalyzeAsync(ambiguousPkgGameFolder);
+    Check("TT Games analysis does not pair one adjacent SFO with multiple PKGs by proximity",
+        ambiguousPkgGameReport.Ps4MetadataCorrelations?.Count == 0 &&
+        ambiguousPkgGameReport.Warnings.Count(w =>
+            w.Contains("metadata correlation", StringComparison.OrdinalIgnoreCase) &&
+            w.Contains("ambiguous", StringComparison.OrdinalIgnoreCase)) == 2);
+
     byte[] outOfRangeContentPkg = (byte[])pkgHeader.Clone();
     BinaryPrimitives.WriteUInt64BigEndian(outOfRangeContentPkg.AsSpan(0x38), 0x5000);
     File.WriteAllBytes(syntheticPkg, outOfRangeContentPkg);

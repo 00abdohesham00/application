@@ -344,14 +344,20 @@ public sealed class TtGamesGameAnalyzer
                     string.Equals(pkg.ContentId, id, StringComparison.OrdinalIgnoreCase);
             }).ToArray();
 
+            Ps4PkgHeaderReport[] adjacentPackages = pkgReports.Where(item =>
+                    string.Equals(Path.GetDirectoryName(item.SourcePath), packageDirectory,
+                        StringComparison.OrdinalIgnoreCase))
+                .ToArray();
             Ps4SfoReport? selectedSfo = identityMatches.Length == 1
                 ? identityMatches[0]
-                : identityMatches.Length == 0 && adjacentMetadata.Length == 1
+                : identityMatches.Length == 0 &&
+                    adjacentMetadata.Length == 1 &&
+                    adjacentPackages.Length == 1
                     ? adjacentMetadata[0]
                     : null;
             if (selectedSfo is null)
             {
-                warnings.Add($"PS4 metadata correlation for PKG '{Path.GetRelativePath(root, pkg.SourcePath)}' is ambiguous: {adjacentMetadata.Length} adjacent SFO file(s), {identityMatches.Length} unique CONTENT_ID match(es). No arbitrary pairing was made.");
+                warnings.Add($"PS4 metadata correlation for PKG '{Path.GetRelativePath(root, pkg.SourcePath)}' is ambiguous: {adjacentMetadata.Length} adjacent SFO file(s), {adjacentPackages.Length} adjacent PKG file(s), {identityMatches.Length} unique CONTENT_ID match(es). No arbitrary pairing was made.");
                 continue;
             }
 
