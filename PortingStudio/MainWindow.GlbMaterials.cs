@@ -71,7 +71,7 @@ public partial class MainWindow
                 $"Manifest: {result.ManifestPath}\n" +
                 $"MTL bridge: {result.MtlPath}\n" +
                 $"MTL report: {result.MtlReportPath}\n\n" +
-                "A Wavefront MTL approximation was generated so extracted GLB materials can enter the existing material inspection and shader-preparation workflow. Its glb_material_#### names match the material labels preserved by GLB geometry conversion, allowing the PSMB submeshes to bind to this MTL library. The original glTF sampler, UV-transform, alpha-mode and PBR semantics remain documented in materials.json and may require manual target-specific work; this does not create compiled Xbox 360 shaders or native GPU resources.";
+                "A Wavefront MTL approximation was generated so extracted GLB materials can enter the existing material inspection and shader-preparation workflow. Its glb_material_#### names match the material labels preserved by GLB geometry conversion, allowing the PSMB submeshes to bind to this MTL library. Alpha mode/cutoff, unlit state, double-sided state, emissive strength, normal scale and occlusion strength are carried into the preparation path where supported. The original glTF sampler, UV-transform and PBR semantics remain documented in materials.json; rotation, alternate UV sets, sampler filtering, some renderer behavior and PBR fidelity still require review. This does not create compiled Xbox 360 shaders or native GPU resources.";
             if (result.Warnings.Count > 0)
                 summary += "\n\nNOTES:\n" + string.Join("\n", result.Warnings.Take(8));
 
