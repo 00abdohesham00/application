@@ -2277,6 +2277,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             0, 0, 255, 255, 0, 0, 255, 255
         }));
 
+    byte[] rawPacketTga = (byte[])indexedTga.Clone();
+    rawPacketTga[2] = 9;
+    rawPacketTga = rawPacketTga[..24].Concat(new byte[] { 0x01, 5, 6 }).ToArray();
+    string rawPacketTgaPath = Path.Combine(temp, "indexed-rle-raw-packet.tga");
+    File.WriteAllBytes(rawPacketTgaPath, rawPacketTga);
+    TgaDecodedTexture rawPacketTgaDecoded = new TgaTextureDecoder().Decode(rawPacketTgaPath);
+    Check("TGA decoder expands raw RLE packets without changing palette indices",
+        rawPacketTgaDecoded.BgraPixels.SequenceEqual(indexedTgaDecoded.BgraPixels));
+
     byte[] invalidIndexedTga = (byte[])indexedTga.Clone();
     invalidIndexedTga[24] = 7;
     File.WriteAllBytes(indexedTgaDecodePath, invalidIndexedTga);
