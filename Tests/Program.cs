@@ -1127,6 +1127,42 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
             smallVolumeWidth, smallVolumeHeight, smallVolumeDepth, smallVolumePitch,
             smallVolumeBytesPerBlock, Xbox360TextureEndianMode.Swap8In32)
     };
+    string volumePlanPath = Path.Combine(temp, "xenos-3d-mip-layout.json");
+    File.WriteAllText(volumePlanPath, """
+        {
+          "schemaVersion": 1,
+          "levels": [
+            { "dataOffset": 0, "dataLength": 73728, "widthInBlocks": 40, "heightInBlocks": 20, "depthInBlocks": 9, "pitchInBlocks": 64, "bytesPerBlock": 4, "endianMode": "Swap8In32" },
+            { "dataOffset": 73728, "dataLength": 16384, "widthInBlocks": 8, "heightInBlocks": 8, "depthInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "Swap8In32" }
+          ]
+        }
+        """);
+    IReadOnlyList<Xbox360Texture3DMipLevelDescriptor> readVolumePlan =
+        new Xbox360Texture3DMipPackagePlanReader().Read(volumePlanPath);
+    Check("Xenos 3D mip plan reader loads explicit depth-aware mip descriptors",
+        readVolumePlan.SequenceEqual(explicitVolumeMips));
+    string duplicateVolumePlanPath = Path.Combine(temp, "xenos-3d-mip-layout-duplicate.json");
+    File.WriteAllText(duplicateVolumePlanPath, """
+        { "schemaVersion": 1, "levels": [
+          { "dataOffset": 0, "dataOffset": 1, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "depthInBlocks": 2, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "None" }
+        ] }
+        """);
+    bool duplicateVolumePlanRejected = false;
+    try { _ = new Xbox360Texture3DMipPackagePlanReader().Read(duplicateVolumePlanPath); }
+    catch (InvalidDataException) { duplicateVolumePlanRejected = true; }
+    Check("Xenos 3D mip plan reader rejects duplicate JSON properties",
+        duplicateVolumePlanRejected);
+    string invalidVolumePlanPath = Path.Combine(temp, "xenos-3d-mip-layout-invalid-depth.json");
+    File.WriteAllText(invalidVolumePlanPath, """
+        { "schemaVersion": 1, "levels": [
+          { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "depthInBlocks": 1025, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "None" }
+        ] }
+        """);
+    bool invalidVolumePlanRejected = false;
+    try { _ = new Xbox360Texture3DMipPackagePlanReader().Read(invalidVolumePlanPath); }
+    catch (InvalidDataException) { invalidVolumePlanRejected = true; }
+    Check("Xenos 3D mip plan reader rejects depth beyond the supported limit",
+        invalidVolumePlanRejected);
     IReadOnlyList<byte[]> convertedVolumeMips =
         Xbox360TextureSurfaceConverter3D.ConvertTiledMipChain3D(volumeMipPayload, explicitVolumeMips);
     byte[] expectedSmallVolume = Xbox360TextureEndian.Apply(
