@@ -2300,6 +2300,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TGA decoder expands raw RLE packets without changing palette indices",
         rawPacketTgaDecoded.BgraPixels.SequenceEqual(indexedTgaDecoded.BgraPixels));
 
+    byte[] oversizedRleTga = (byte[])indexedTga.Clone();
+    oversizedRleTga[2] = 9;
+    oversizedRleTga = oversizedRleTga[..24].Concat(new byte[] { 0x82, 5 }).ToArray();
+    string oversizedRleTgaPath = Path.Combine(temp, "indexed-rle-overflow.tga");
+    File.WriteAllBytes(oversizedRleTgaPath, oversizedRleTga);
+    bool oversizedRlePacketRejected = false;
+    try { new TgaTextureDecoder().Decode(oversizedRleTgaPath); }
+    catch (InvalidDataException) { oversizedRlePacketRejected = true; }
+    Check("TGA decoder rejects RLE packets that expand beyond image dimensions",
+        oversizedRlePacketRejected);
+
+    byte[] truncatedRleTga = (byte[])indexedTga.Clone();
+    truncatedRleTga[2] = 9;
+    truncatedRleTga = truncatedRleTga[..24].Concat(new byte[] { 0x81 }).ToArray();
+    string truncatedRleTgaPath = Path.Combine(temp, "indexed-rle-truncated.tga");
+    File.WriteAllBytes(truncatedRleTgaPath, truncatedRleTga);
+    bool truncatedRlePacketRejected = false;
+    try { new TgaTextureDecoder().Decode(truncatedRleTgaPath); }
+    catch (InvalidDataException) { truncatedRlePacketRejected = true; }
+    Check("TGA decoder rejects truncated repeated RLE pixel payloads",
+        truncatedRlePacketRejected);
+
     byte[] invalidIndexedTga = (byte[])indexedTga.Clone();
     invalidIndexedTga[24] = 7;
     File.WriteAllBytes(indexedTgaDecodePath, invalidIndexedTga);
