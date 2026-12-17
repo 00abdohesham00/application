@@ -539,3 +539,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - The parser now allocates only after checking the opened handle's actual length and reads exactly that many bytes from the same locked source revision.
 - Cancellation is checked before and after the bounded read; existing per-entry cancellation and all SFO parsing limits remain in place.
 - Windows .NET 10 CI at commit 4d13bcd passed: WPF Release build; main regression 778/0; semantic validation 17/0; shader generation 33/0; Xenos DDS tiler 71/0; source-asset cancellation 7/0; Xbox 360 vertex-stream 13/0.
+
+- PS4 game-folder analysis now correlates each package with a unique adjacent PARAM.SFO by matching CONTENT_ID first, and only falls back to a sole adjacent SFO. Ambiguous multi-package/multi-SFO folders are reported instead of producing misleading cross-pair mismatch warnings.
