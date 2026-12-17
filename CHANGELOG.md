@@ -1,3 +1,9 @@
+## 2026-12-18 — Format-specific source readiness guidance
+
+- Readiness items now recommend the actual integrated structural inspector for supported PS4 package, SFO, DDS, PNG, raster-image, GLB and OBJ formats.
+- KTX2 and TT Games DAT/HDR candidates receive explicit scope and pairing cautions; unsupported formats are not presented as automatically convertible.
+- Added regressions for PNG and OBJ next-step recommendations. Windows build and regression-project compilation are pending CI; full regression execution remains deferred on the development branch.
+
 ## 2026-12-18 — Source readiness detail in the desktop audit
 
 - The Audit Source Assets view now lists the first 50 per-file readiness findings, their relative paths, sizes, and concrete next steps instead of showing only aggregate counts and duplicate groups.
