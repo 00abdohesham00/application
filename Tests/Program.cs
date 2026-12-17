@@ -2305,6 +2305,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string originalXboxMaterialManifest = File.ReadAllText(xboxMaterialManifestPath);
     File.WriteAllText(xboxMaterialManifestPath,
         originalXboxMaterialManifest.Replace(
+            "\"TextureIntegrityAlgorithm\": \"SHA-256\"",
+            "\"TextureIntegrityAlgorithm\": \"MD5\"",
+            StringComparison.Ordinal));
+    bool unsupportedMaterialIntegrityAlgorithmRejected = false;
+    try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
+    catch (InvalidDataException) { unsupportedMaterialIntegrityAlgorithmRejected = true; }
+    Check("Xbox 360 material package verifier rejects unsupported integrity algorithm declarations",
+        unsupportedMaterialIntegrityAlgorithmRejected);
+    File.WriteAllText(xboxMaterialManifestPath, originalXboxMaterialManifest);
+    File.WriteAllText(xboxMaterialManifestPath,
+        originalXboxMaterialManifest.Replace(
             "textures/texture_0000.ppm", "../texture_0000.ppm", StringComparison.Ordinal));
     bool traversalMaterialPathRejected = false;
     try { Xbox360MaterialAssetPackageVerifier.Verify(xboxMaterialPackagePath); }
