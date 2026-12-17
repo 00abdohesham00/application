@@ -56,7 +56,7 @@ public sealed class Xbox360TextureMipPackageVerifier
             byte[] manifestBytes = new byte[checked((int)input.Length)];
             input.ReadExactly(manifestBytes);
             using (JsonDocument document = JsonDocument.Parse(manifestBytes))
-                RejectDuplicateProperties(document.RootElement, "$");
+                RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
             manifest = JsonSerializer.Deserialize<Xbox360TextureMipPackageManifest>(manifestBytes, JsonOptions)
                 ?? throw new InvalidDataException("Xenos mip package manifest is empty or invalid.");
         }
@@ -263,23 +263,29 @@ public sealed class Xbox360TextureMipPackageVerifier
         };
     }
 
-    private static void RejectDuplicateProperties(JsonElement element, string path)
+    private static void RejectDuplicateProperties(
+        JsonElement element, string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (element.ValueKind == JsonValueKind.Object)
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (JsonProperty property in element.EnumerateObject())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!names.Add(property.Name))
                     throw new InvalidDataException($"Xenos mip package manifest contains duplicate property '{property.Name}' at {path}.");
-                RejectDuplicateProperties(property.Value, path + "." + property.Name);
+                RejectDuplicateProperties(property.Value, path + "." + property.Name, cancellationToken);
             }
         }
         else if (element.ValueKind == JsonValueKind.Array)
         {
             int index = 0;
             foreach (JsonElement item in element.EnumerateArray())
-                RejectDuplicateProperties(item, $"{path}[{index++}]");
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                RejectDuplicateProperties(item, $"{path}[{index++}]", cancellationToken);
+            }
         }
     }
 

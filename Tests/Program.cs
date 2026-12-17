@@ -741,6 +741,19 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         mipPackageVerification.IsValid &&
         mipPackageVerification.ActualOutputBytes == mipPackage.Manifest.OutputBytes &&
         mipPackageVerification.ActualOutputSha256 == mipPackage.Manifest.OutputSha256);
+    bool cancelledMipVerificationObserved = false;
+    using (var cancelledMipVerification = new CancellationTokenSource())
+    {
+        cancelledMipVerification.Cancel();
+        try
+        {
+            _ = new Xbox360TextureMipPackageVerifier().Verify(
+                mipPackage.ManifestPath, cancelledMipVerification.Token);
+        }
+        catch (OperationCanceledException) { cancelledMipVerificationObserved = true; }
+    }
+    Check("Xenos mip package verification observes cancellation before manifest parsing",
+        cancelledMipVerificationObserved);
     var legacy2DMipManifest = System.Text.Json.Nodes.JsonNode.Parse(
         File.ReadAllText(mipPackage.ManifestPath))!.AsObject();
     foreach (System.Text.Json.Nodes.JsonNode? level in legacy2DMipManifest["levels"]!.AsArray())
