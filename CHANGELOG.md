@@ -1,4 +1,5 @@
 # Unreleased
+- Kept classic TIFF and BigTIFF extension expectations variant-specific: classic TIFF content with `.btf`/`.tf8` is now reported as a signature/extension mismatch rather than verified. Added regression coverage.
 - Rooted source inventory now rejects reparse points in the selected root or its parent path before processing inventory inputs, matching the existing source-file safety policy.
 - Truncated TIFF byte-order/magic prefixes are explicitly reported as malformed rather than falling through to an extension-only candidate; added a three-byte prefix fixture.
 - Tightened KTX2 dimensional validation: cubemaps must be square, and 3D textures cannot declare array layers. Added malformed cubemap and 3D-array fixtures.
