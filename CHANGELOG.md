@@ -503,3 +503,9 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Aligned material feature analysis with actual unlit shader behavior: unlit materials are recognized explicitly, while ambient, specular, normal-map and PBR inputs are described as preserved-but-ignored instead of being presented as active lighting work. Added a regression covering all four categories together.
 
 - Added bounded input validation to material feature analysis: missing collections, null/empty texture references, null material entries, empty unsupported-property entries and excessive per-material/aggregate texture inventories now fail with explicit validation errors rather than null-reference failures or unbounded analysis. Added malformed-input regression cases.
+
+
+## Typeless BC4/BC5 decode safety — 17 December 2026
+
+- The BC4/BC5 preview decoder now rejects DXGI typeless variants instead of silently treating them as UNORM. A concrete UNORM or SNORM view interpretation is required before pixel decoding.
+- Added regression cases for both BC4_TYPELESS and BC5_TYPELESS. Existing UNORM and SNORM decoding paths are unchanged.
