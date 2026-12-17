@@ -489,3 +489,5 @@ All previously supplied inspection, asset browser, compatibility analysis, textu
 - Added a validation boundary to the public material translation planner so directly supplied material descriptions cannot serialize NaN/infinite color or scalar data, out-of-range opacity/roughness/metallic/alpha cutoff values, negative shininess, invalid sharpness, malformed color vectors or empty unsupported-property entries.
 - Added regression cases for invalid alpha cutoff, non-finite diffuse color and out-of-range opacity. These checks happen before a plan is written.
 - Parser-originated material data remains compatible with its existing clamping and validation rules. Full build and regression execution remain deferred.
+
+- Corrected estimated shader sampler/stage counts so lighting-only maps are excluded for unlit materials, while active packed-PBR, ambient-occlusion, emissive and opacity maps are represented for lit materials. Added regression fixtures for both paths.

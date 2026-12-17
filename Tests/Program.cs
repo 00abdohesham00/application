@@ -4846,6 +4846,43 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         factorOnlyAlphaReport.Features.Any(feature =>
             feature.Feature == "Transparency/alpha test" &&
             feature.SourceEvidence.Contains("ps_alpha_mode", StringComparison.Ordinal)));
+    var unlitIgnoredSamplerFixture = glbUnlitPlannerFixture with
+    {
+        Name = "UnlitIgnoredMaps",
+        Textures =
+        [
+            new MaterialTextureReference("norm", "normal.png", true, "normal.png"),
+            new MaterialTextureReference("map_ORM", "orm.png", true, "orm.png"),
+            new MaterialTextureReference("map_Ka", "ao.png", true, "ao.png"),
+            new MaterialTextureReference("map_Ks", "specular.png", true, "specular.png")
+        ]
+    };
+    MaterialShaderTranslationPlanResult unlitIgnoredSamplerPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { unlitIgnoredSamplerFixture }, Path.Combine(temp, "unlit-ignored-samplers.json"));
+    Check("Material translation planner excludes lighting-only maps from unlit shader sampler and stage estimates",
+        unlitIgnoredSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 1 &&
+        unlitIgnoredSamplerPlan.Plan.Materials.Single().EstimatedTextureStages == 1);
+
+    var litPbrSamplerFixture = glbUnlitPlannerFixture with
+    {
+        Name = "LitPbrSamplerEstimate",
+        IlluminationModel = 2,
+        Textures =
+        [
+            new MaterialTextureReference("map_ORM", "orm.png", true, "orm.png"),
+            new MaterialTextureReference("map_Ka", "ao.png", true, "ao.png"),
+            new MaterialTextureReference("map_Ke", "emissive.png", true, "emissive.png"),
+            new MaterialTextureReference("map_d", "opacity.png", true, "opacity.png")
+        ]
+    };
+    MaterialShaderTranslationPlanResult litPbrSamplerPlan =
+        new MaterialShaderTranslationPlanner().CreateAndWrite(
+            new[] { litPbrSamplerFixture }, Path.Combine(temp, "lit-pbr-samplers.json"));
+    Check("Material translation planner counts active packed-PBR, AO, emissive and opacity shader samplers",
+        litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureSamplers == 5 &&
+        litPbrSamplerPlan.Plan.Materials.Single().EstimatedTextureStages == 5);
+
     bool invalidPlannerCutoffRejected = false;
     try
     {
