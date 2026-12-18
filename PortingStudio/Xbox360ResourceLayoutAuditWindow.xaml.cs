@@ -77,11 +77,22 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
                     () => new Xbox360TextureResourceAddressAuditor().Audit(
                         packageReport.Layout, cancellation.Token),
                     cancellation.Token);
-            Xbox360TextureResourceStoragePlan storagePlan =
-                await Task.Run(
+            Xbox360TextureResourceStoragePlan? storagePlan = null;
+            Xbox360Texture3DGuestLayoutPlan? volumeGuestPlan = null;
+            if (packageReport.Layout.Dimension == Xbox360TextureResourceDimension.Texture3D)
+            {
+                volumeGuestPlan = await Task.Run(
+                    () => new Xbox360Texture3DGuestLayoutPlanner().Plan(
+                        packageReport.Layout, cancellation.Token),
+                    cancellation.Token);
+            }
+            else
+            {
+                storagePlan = await Task.Run(
                     () => new Xbox360TextureResourceStoragePlanner().Plan(
                         packageReport.Layout, cancellation.Token),
                     cancellation.Token);
+            }
 
             var output = new StringBuilder();
             output.AppendLine($"Descriptor/package validation: {(packageReport.IsValid ? "PASSED" : "FAILED")}");
@@ -110,37 +121,74 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
             }
 
             output.AppendLine();
-            output.AppendLine($"Xenia guest storage-size bookkeeping: {(storagePlan.IsAssessable ? "ASSESSED" : "NOT ASSESSED")}");
-            if (storagePlan.IsAssessable)
+            if (volumeGuestPlan is not null)
             {
-                output.AppendLine(
-                    $"Base region: declared {storagePlan.DeclaredBaseRegionBytes:N0} bytes; " +
-                    $"reference requirement {storagePlan.RequiredBaseRegionBytes:N0} bytes; " +
-                    $"{(storagePlan.BaseRegionCoversReferenceSize ? "COVERED" : "BELOW REFERENCE SIZE")}.");
-                output.AppendLine(
-                    $"Mip region: declared {storagePlan.DeclaredMipRegionBytes:N0} bytes; " +
-                    $"reference requirement {storagePlan.RequiredMipRegionBytes:N0} bytes; " +
-                    $"{(storagePlan.MipRegionCoversReferenceSize ? "COVERED" : "BELOW REFERENCE SIZE")}.");
-                output.AppendLine(
-                    $"Descriptor pitches match the reference for every mip/slice: " +
-                    $"{(storagePlan.AllDescriptorPitchesMatchReference ? "YES" : "NO")}.");
-                foreach (Xbox360TextureMipStorageExtent mip in storagePlan.MipLevels)
+                output.AppendLine($"Xenia 3D guest layout: {(volumeGuestPlan.IsAssessable ? "ASSESSED" : "NOT ASSESSED")}");
+                if (volumeGuestPlan.IsAssessable)
                 {
                     output.AppendLine(
-                        $"Storage mip {mip.MipLevel}: {mip.WidthTexels}x{mip.HeightTexels} texels; " +
-                        $"pitch {mip.ReferencePitchInBlocks} blocks; aligned height {mip.AlignedHeightInBlocks} blocks; " +
-                        $"stored {mip.RequiredStoredBytes:N0} bytes at mip-region offset {mip.RegionOffsetBytes:N0}.");
+                        $"Base region: declared {volumeGuestPlan.DeclaredBaseRegionBytes:N0} bytes; " +
+                        $"reference extent {volumeGuestPlan.RequiredBaseRegionBytes:N0} bytes; " +
+                        $"{(volumeGuestPlan.BaseRegionCoversReferenceExtent ? "COVERED" : "BELOW REFERENCE EXTENT")}.");
+                    output.AppendLine(
+                        $"Mip region: declared {volumeGuestPlan.DeclaredMipRegionBytes:N0} bytes; " +
+                        $"reference extent {volumeGuestPlan.RequiredMipRegionBytes:N0} bytes; " +
+                        $"{(volumeGuestPlan.MipRegionCoversReferenceExtent ? "COVERED" : "BELOW REFERENCE EXTENT")}.");
+                    foreach (Xbox360Texture3DGuestMipLayout mip in volumeGuestPlan.MipLevels)
+                    {
+                        output.AppendLine(
+                            $"3D mip {mip.MipLevel}: {mip.WidthTexels}x{mip.HeightTexels}x{mip.DepthTexels}; " +
+                            $"row pitch {mip.RowPitchBytes:N0} bytes; Z stride {mip.ZSliceStrideBytes:N0} bytes; " +
+                            $"depth stride {mip.ArraySliceStrideBytes:N0} bytes; " +
+                            $"data extent {mip.AddressDataExtentBytes:N0} bytes; " +
+                            $"mip offset {mip.RegionOffsetBytes:N0} bytes.");
+                    }
+                }
+                else
+                {
+                    output.AppendLine(volumeGuestPlan.Limitation);
+                }
+                if (volumeGuestPlan.Warnings.Count > 0)
+                {
+                    output.AppendLine("3D STORAGE WARNINGS:");
+                    foreach (string warning in volumeGuestPlan.Warnings)
+                        output.AppendLine("- " + warning);
                 }
             }
-            else
+            else if (storagePlan is not null)
             {
-                output.AppendLine(storagePlan.Limitation);
-            }
-            if (storagePlan.Warnings.Count > 0)
-            {
-                output.AppendLine("STORAGE WARNINGS:");
-                foreach (string warning in storagePlan.Warnings)
-                    output.AppendLine("- " + warning);
+                output.AppendLine($"Xenia guest storage-size bookkeeping: {(storagePlan.IsAssessable ? "ASSESSED" : "NOT ASSESSED")}");
+                if (storagePlan.IsAssessable)
+                {
+                    output.AppendLine(
+                        $"Base region: declared {storagePlan.DeclaredBaseRegionBytes:N0} bytes; " +
+                        $"reference requirement {storagePlan.RequiredBaseRegionBytes:N0} bytes; " +
+                        $"{(storagePlan.BaseRegionCoversReferenceSize ? "COVERED" : "BELOW REFERENCE SIZE")}.");
+                    output.AppendLine(
+                        $"Mip region: declared {storagePlan.DeclaredMipRegionBytes:N0} bytes; " +
+                        $"reference requirement {storagePlan.RequiredMipRegionBytes:N0} bytes; " +
+                        $"{(storagePlan.MipRegionCoversReferenceSize ? "COVERED" : "BELOW REFERENCE SIZE")}.");
+                    output.AppendLine(
+                        $"Descriptor pitches match the reference for every mip/slice: " +
+                        $"{(storagePlan.AllDescriptorPitchesMatchReference ? "YES" : "NO")}.");
+                    foreach (Xbox360TextureMipStorageExtent mip in storagePlan.MipLevels)
+                    {
+                        output.AppendLine(
+                            $"Storage mip {mip.MipLevel}: {mip.WidthTexels}x{mip.HeightTexels} texels; " +
+                            $"pitch {mip.ReferencePitchInBlocks} blocks; aligned height {mip.AlignedHeightInBlocks} blocks; " +
+                            $"stored {mip.RequiredStoredBytes:N0} bytes at mip-region offset {mip.RegionOffsetBytes:N0}.");
+                    }
+                }
+                else
+                {
+                    output.AppendLine(storagePlan.Limitation);
+                }
+                if (storagePlan.Warnings.Count > 0)
+                {
+                    output.AppendLine("STORAGE WARNINGS:");
+                    foreach (string warning in storagePlan.Warnings)
+                        output.AppendLine("- " + warning);
+                }
             }
 
             if (packageReport.Errors.Count > 0)
