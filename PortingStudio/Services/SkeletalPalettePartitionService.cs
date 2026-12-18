@@ -130,6 +130,7 @@ public sealed class SkeletalPalettePartitionService
                 {
                     paletteLookup.Add(joint, palette.Count);
                     palette.Add(joint);
+                }
             }
 
             foreach (int sourceVertex in sourceTriangle)
