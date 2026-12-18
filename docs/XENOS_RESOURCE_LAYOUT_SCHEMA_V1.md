@@ -103,6 +103,8 @@ This verifies descriptor-to-file length consistency and records package identity
 
 `Xbox360TextureResourceStoragePlanner` calculates the pinned Xenia guest `TextureExtent` bookkeeping for non-packed 2D arrays and a single six-face cube. It uses the explicit base pitch, 32-block pitch/height alignment, power-of-two mip dimensions for lower levels, visible base/final mip extents, and full aligned intermediate mip extents. It compares the resulting base/mip region requirements with the descriptor's declared region lengths and checks descriptor pitch consistency. It explicitly declines 3D volumes, 1D resources, and cube arrays rather than inferring unsupported rules. This is an emulator-reference estimate, not an official hardware allocation guarantee.
 
+Packed mip tails remain unsupported by schema-v1 even though their block offsets and aggregate address extents can now be calculated for research. Do not treat this as full tail allocation/placement support.
+
 ## Desktop audit workflow
 
 The main window exposes **Audit Xenos Resource**. Select the schema-v1 layout JSON and the corresponding package file. The window reports descriptor/package consistency, actual package length, SHA-256, and each subresource's declared length versus its 2D/3D reference address upper bound. The package can pass descriptor/file verification while individual subresources receive below-upper-bound screening warnings; these are deliberately separate results. Because the function is conservative, a warning is not proof that a native allocation is undersized. Cancellation is supported during package hashing and address auditing.
