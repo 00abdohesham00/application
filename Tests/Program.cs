@@ -9348,6 +9348,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         duplicateAudit.DuplicateGroups[0].SizeBytes == 5 &&
         duplicateAudit.Warnings.Count == 1 &&
         File.ReadAllBytes(duplicateA).SequenceEqual(new byte[] { 1, 3, 5, 7, 9 }));
+    SourceAssetDuplicateAuditReport repeatedPathAudit = new SourceAssetDuplicateAnalyzer().Analyze(
+        new[] { duplicateA, Path.Combine(Path.GetDirectoryName(duplicateA)!, ".", Path.GetFileName(duplicateA)) });
+    Check("Source duplicate audit does not report a repeated input path as a duplicate asset",
+        repeatedPathAudit.FilesHashed == 1 &&
+        repeatedPathAudit.DuplicateGroups.Count == 0 &&
+        repeatedPathAudit.Warnings.Count == 1);
     string sameSizeUnique = Path.Combine(temp, "same-size-unique.bin");
     File.WriteAllBytes(sameSizeUnique, new byte[] { 1, 3, 5, 7, 8 });
     SourceAssetDuplicateAuditReport sameSizeAudit = new SourceAssetDuplicateAnalyzer().Analyze(
