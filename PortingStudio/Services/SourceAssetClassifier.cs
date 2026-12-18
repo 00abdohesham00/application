@@ -340,6 +340,8 @@ public sealed class SourceAssetClassifier
         byte compression = data[26];
         byte filter = data[27];
         byte interlace = data[28];
+        uint expectedIhdrCrc = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(29, 4));
+        uint actualIhdrCrc = ComputePngCrc32(data.Slice(12, 17));
         bool validBitDepth = colorType switch
         {
             0 => bitDepth is 1 or 2 or 4 or 8 or 16,
@@ -352,7 +354,20 @@ public sealed class SourceAssetClassifier
         return width is > 0 and <= 32_768 &&
             height is > 0 and <= 32_768 &&
             (ulong)width * height <= 268_435_456 &&
-            validBitDepth && compression == 0 && filter == 0 && interlace <= 1;
+            validBitDepth && compression == 0 && filter == 0 && interlace <= 1 &&
+            actualIhdrCrc == expectedIhdrCrc;
+    }
+
+    private static uint ComputePngCrc32(ReadOnlySpan<byte> data)
+    {
+        uint crc = 0xFFFF_FFFF;
+        foreach (byte value in data)
+        {
+            crc ^= value;
+            for (int bit = 0; bit < 8; bit++)
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB8_8320 : crc >> 1;
+        }
+        return ~crc;
     }
 
     private static bool IsTiffByteOrderAndMagic(ReadOnlySpan<byte> data)
