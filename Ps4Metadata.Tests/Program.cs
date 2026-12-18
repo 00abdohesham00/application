@@ -108,4 +108,96 @@ finally
     Directory.Delete(tempRoot, recursive: true);
 }
 
+
+    string extractionPkg = Path.Combine(tempRoot, "extractable.pkg");
+    byte[] extractionPayload = Encoding.ASCII.GetBytes("public plaintext metadata");
+    File.WriteAllBytes(extractionPkg, BuildPkgWithEntries(
+        (0x1000u, 0u, extractionPayload),
+        (0x9999u, 0u, Encoding.ASCII.GetBytes("untrusted name table path"))));
+    string extractionOutput = Path.Combine(tempRoot, "extracted");
+    Ps4PkgMetadataExtractionResult extraction = new Ps4PkgUnencryptedMetadataExtractor()
+        .Extract(extractionPkg, extractionOutput);
+    string copiedMetadata = Path.Combine(extractionOutput, "param.sfo");
+    if (!File.Exists(copiedMetadata) ||
+        !File.ReadAllBytes(copiedMetadata).SequenceEqual(extractionPayload) ||
+        extraction.Report.ExtractedEntries.Count != 1 ||
+        extraction.Report.SkippedEntries.Count != 1 ||
+        !File.Exists(extraction.ReportPath))
+        throw new Exception("Safe PKG metadata extraction did not copy only the fixed allowlist path.");
+    
+    string encryptedPkg = Path.Combine(tempRoot, "encrypted.pkg");
+    File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(
+        (0x1000u, 0x80000000u, extractionPayload)));
+    string encryptedOutput = Path.Combine(tempRoot, "encrypted-output");
+    Ps4PkgMetadataExtractionResult encryptedExtraction = new Ps4PkgUnencryptedMetadataExtractor()
+        .Extract(encryptedPkg, encryptedOutput);
+    if (encryptedExtraction.Report.ExtractedEntries.Count != 0 ||
+        encryptedExtraction.Report.SkippedEntries.Count != 1 ||
+        Directory.EnumerateFiles(encryptedOutput, "*", SearchOption.AllDirectories)
+            .Any(path => !Path.GetFileName(path).Equals(Ps4PkgUnencryptedMetadataExtractor.ReportFileName, StringComparison.Ordinal)))
+        throw new Exception("Encrypted PKG metadata entry was not safely skipped.");
+    
+    string invalidRangePkg = Path.Combine(tempRoot, "invalid-range.pkg");
+    File.WriteAllBytes(invalidRangePkg, BuildPkgWithEntries(
+        (0x1000u, 0u, extractionPayload), corruptFirstEntryOffset: true));
+    string invalidRangeOutput = Path.Combine(tempRoot, "invalid-range-output");
+    bool invalidRangeRejected = false;
+    try { new Ps4PkgUnencryptedMetadataExtractor().Extract(invalidRangePkg, invalidRangeOutput); }
+    catch (InvalidDataException) { invalidRangeRejected = true; }
+    if (!invalidRangeRejected || Directory.Exists(invalidRangeOutput))
+        throw new Exception("Invalid PKG entry ranges must be rejected before creating output.");
+    
+    string duplicatePkg = Path.Combine(tempRoot, "duplicate.pkg");
+    File.WriteAllBytes(duplicatePkg, BuildPkgWithEntries(
+        (0x1000u, 0u, extractionPayload),
+        (0x1000u, 0u, Encoding.ASCII.GetBytes("second copy"))));
+    string duplicateOutput = Path.Combine(tempRoot, "duplicate-output");
+    bool duplicateRejected = false;
+    try { new Ps4PkgUnencryptedMetadataExtractor().Extract(duplicatePkg, duplicateOutput); }
+    catch (InvalidDataException) { duplicateRejected = true; }
+    if (!duplicateRejected ||
+        Directory.EnumerateFileSystemEntries(duplicateOutput).Any())
+        throw new Exception("Duplicate allowlisted destinations must fail without publishing partial output.");
+
+    static byte[] BuildPkgWithEntries(
+        params (uint Id, uint Flags1, byte[] Payload)[] entries) =>
+        BuildPkgWithEntries(entries, corruptFirstEntryOffset: false);
+
+    static byte[] BuildPkgWithEntries(
+        (uint Id, uint Flags1, byte[] Payload)[] entries,
+        bool corruptFirstEntryOffset)
+    {
+        const int headerSize = 0x5A0;
+        const int entrySize = 0x20;
+        int payloadStart = checked(headerSize + entries.Length * entrySize);
+        int totalPayloadBytes = entries.Sum(entry => entry.Payload.Length);
+        byte[] bytes = new byte[checked(payloadStart + totalPayloadBytes)];
+        bytes[0] = 0x7F;
+        bytes[1] = (byte)'C';
+        bytes[2] = (byte)'N';
+        bytes[3] = (byte)'T';
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0x0C), (uint)entries.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0x10), (uint)entries.Length);
+        BinaryPrimitives.WriteUInt16BigEndian(bytes.AsSpan(0x16), checked((ushort)entries.Length));
+        BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(0x18), headerSize);
+        Encoding.ASCII.GetBytes("UP0000-CUSA00001_00-EXAMPLE000000001").CopyTo(bytes, 0x40);
+        BinaryPrimitives.WriteUInt64BigEndian(bytes.AsSpan(0x430), (ulong)bytes.Length);
+        int payloadOffset = payloadStart;
+        for (int index = 0; index < entries.Length; index++)
+        {
+            int record = headerSize + index * entrySize;
+            var entry = entries[index];
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record), entry.Id);
+            // Deliberately hostile name-table offsets must not influence the fixed ID-to-path mapping.
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 4), 0xFFFFFFF0);
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 8), entry.Flags1);
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 0x10),
+                corruptFirstEntryOffset && index == 0 ? 0xFFFFFFF0 : (uint)payloadOffset);
+            BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 0x14), (uint)entry.Payload.Length);
+            entry.Payload.CopyTo(bytes, payloadOffset);
+            payloadOffset += entry.Payload.Length;
+        }
+        return bytes;
+    }
+
 Console.WriteLine("PS4 metadata interpretation and binary parser checks passed.");
