@@ -95,6 +95,79 @@ try
         parsedSfo.Metadata.ContentId != "CONTENT-A")
         throw new Exception("Binary PARAM.SFO parser did not return expected metadata.");
 
+    void AssertSfoRejected(string name, byte[] fixture)
+    {
+        string malformedPath = Path.Combine(tempRoot, name + ".sfo");
+        File.WriteAllBytes(malformedPath, fixture);
+        bool rejected = false;
+        try { new Ps4SfoInspector().Inspect(malformedPath); }
+        catch (InvalidDataException) { rejected = true; }
+        if (!rejected)
+            throw new Exception($"Malformed PARAM.SFO fixture '{name}' was not rejected.");
+    }
+
+    byte[] invalidUtf8Key = BuildSfoFixture();
+    int keyTableOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(invalidUtf8Key.AsSpan(8)));
+    invalidUtf8Key[keyTableOffset] = 0xFF;
+    AssertSfoRejected("invalid-utf8-key", invalidUtf8Key);
+
+    byte[] unterminatedKey = BuildSfoFixture();
+    int dataTableOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(unterminatedKey.AsSpan(12)));
+    unterminatedKey[dataTableOffset - 1] = (byte)'X';
+    AssertSfoRejected("unterminated-key", unterminatedKey);
+
+    byte[] unterminatedString = BuildSfoFixture();
+    int firstValueOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(
+        unterminatedString.AsSpan(20 + 12)));
+    int firstValueLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(
+        unterminatedString.AsSpan(20 + 4)));
+    unterminatedString[dataTableOffset + firstValueOffset + firstValueLength - 1] = (byte)'X';
+    AssertSfoRejected("unterminated-string", unterminatedString);
+
+    byte[] malformedInteger = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(malformedInteger.AsSpan(20 + 3 * 16 + 4), 3);
+    AssertSfoRejected("malformed-integer-length", malformedInteger);
+
+    byte[] embeddedNulString = BuildSfoFixture();
+    int embeddedNulDataOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(embeddedNulString.AsSpan(12)));
+    embeddedNulString[embeddedNulDataOffset + 1] = 0;
+    AssertSfoRejected("embedded-nul-string", embeddedNulString);
+
+    byte[] invalidUtf8Value = BuildSfoFixture();
+    int invalidUtf8DataOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(invalidUtf8Value.AsSpan(12)));
+    invalidUtf8Value[invalidUtf8DataOffset] = 0xFF;
+    AssertSfoRejected("invalid-utf8-value", invalidUtf8Value);
+
+    byte[] zeroLengthString = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(zeroLengthString.AsSpan(20 + 4), 0);
+    AssertSfoRejected("zero-length-string", zeroLengthString);
+
+    byte[] inconsistentStringCapacity = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(inconsistentStringCapacity.AsSpan(20 + 8), 1);
+    AssertSfoRejected("string-length-exceeds-capacity", inconsistentStringCapacity);
+
+    byte[] outOfRangeValue = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(outOfRangeValue.AsSpan(20 + 12), uint.MaxValue);
+    AssertSfoRejected("out-of-range-value", outOfRangeValue);
+
+    byte[] outOfRangeKey = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt16LittleEndian(outOfRangeKey.AsSpan(20), ushort.MaxValue);
+    AssertSfoRejected("out-of-range-key", outOfRangeKey);
+
+    byte[] excessiveEntryCount = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(excessiveEntryCount.AsSpan(16), 4097);
+    AssertSfoRejected("excessive-entry-count", excessiveEntryCount);
+
+    byte[] duplicateBinaryKey = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt16LittleEndian(duplicateBinaryKey.AsSpan(20 + 16), 0);
+    string duplicateBinaryPath = Path.Combine(tempRoot, "duplicate-key.sfo");
+    File.WriteAllBytes(duplicateBinaryPath, duplicateBinaryKey);
+    Ps4SfoReport duplicateBinaryReport = new Ps4SfoInspector().Inspect(duplicateBinaryPath);
+    if (!duplicateBinaryReport.Warnings.Any(warning =>
+            warning.Contains("Duplicate SFO key 'TITLE'", StringComparison.Ordinal)) ||
+        duplicateBinaryReport.Entries.Count(entry => entry.Key == "TITLE") != 2)
+        throw new Exception("Binary duplicate SFO keys must be reported rather than silently hidden.");
+
     string pkgPath = Path.Combine(tempRoot, "sample.pkg");
     File.WriteAllBytes(pkgPath, BuildPkgFixture(0x1E));
     Ps4PkgHeaderReport parsedPkg = new Ps4PkgHeaderInspector().Inspect(pkgPath);
