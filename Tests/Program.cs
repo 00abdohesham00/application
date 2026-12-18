@@ -2777,6 +2777,48 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tgaConversion[0].Width == 2 && tgaConversion[0].Height == 1 &&
         File.Exists(tgaConversion[0].Output));
 
+    TgaXbox360TiledSurfaceResult tgaXenosSurface =
+        new TgaToXbox360TiledSurfaceEncoder().Encode(
+            tgaConversionPath, 32, Xbox360TextureEndianMode.None);
+    byte[] tgaXenosLinear = Xbox360TextureSurfaceConverter.ConvertTiled2D(
+        tgaXenosSurface.TiledData,
+        new Xbox360Texture2DDescriptor(2, 1, 32, 4, Xbox360TextureEndianMode.None));
+    Check("TGA-to-Xenos RGBA8 encoder produces an auditable tiled surface that round-trips to RGBA pixels",
+        tgaXenosSurface.Width == 2 && tgaXenosSurface.Height == 1 &&
+        tgaXenosSurface.PitchInBlocks == 32 &&
+        tgaXenosSurface.SourceSha256 == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(tgaConversionPath))) &&
+        tgaXenosSurface.OutputSha256 == Convert.ToHexString(SHA256.HashData(tgaXenosSurface.TiledData)) &&
+        tgaXenosLinear.SequenceEqual(new byte[]
+        {
+            255, 0, 0, 255, 0, 255, 0, 255
+        }) &&
+        tgaXenosSurface.Limitations.Count >= 3);
+
+    bool invalidTgaXenosPitchRejected = false;
+    try
+    {
+        new TgaToXbox360TiledSurfaceEncoder().Encode(
+            tgaConversionPath, 2, Xbox360TextureEndianMode.None);
+    }
+    catch (ArgumentOutOfRangeException) { invalidTgaXenosPitchRejected = true; }
+    Check("TGA-to-Xenos encoder rejects a pitch that is not aligned to 32 pixels",
+        invalidTgaXenosPitchRejected);
+
+    using (var cancelledTgaXenos = new CancellationTokenSource())
+    {
+        cancelledTgaXenos.Cancel();
+        bool observed = false;
+        try
+        {
+            new TgaToXbox360TiledSurfaceEncoder().Encode(
+                tgaConversionPath, 32, Xbox360TextureEndianMode.None,
+                cancelledTgaXenos.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("TGA-to-Xenos encoder observes cancellation before opening the source",
+            observed);
+    }
+
     string converted = Path.Combine(temp, "Converted");
     var converter = new TextureConversionService();
     bool textureSafetyBlocked = false;
