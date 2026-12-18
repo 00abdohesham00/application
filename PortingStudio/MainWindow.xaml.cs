@@ -341,6 +341,70 @@ public partial class MainWindow : Window
         FooterText.Text = "Finishing the current safe inspection step. No source files will be changed.";
     }
 
+    private async void VerifyCc4OpaqueExtraction_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFolderDialog folderDialog = new()
+        {
+            Title = "Select an opaque CC4 extraction folder containing manifest.json",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true)
+            return;
+
+        System.Windows.Controls.Button? verifyButton = sender as System.Windows.Controls.Button;
+        if (verifyButton is not null)
+            verifyButton.IsEnabled = false;
+
+        try
+        {
+            StatusText.Text = "Verifying opaque CC4 extraction...";
+            FooterText.Text = "Checking manifest paths, record file sizes, and SHA-256 hashes. No record contents are decoded.";
+            TtGamesDatOpaqueVerificationReport report = await Task.Run(
+                () => new TtGamesDatOpaqueExtractionVerifier().Verify(folderDialog.FolderName));
+
+            if (report.IsValid)
+            {
+                StatusText.Text = $"CC4 extraction verified: {report.RecordsVerified:N0} record(s)";
+                FooterText.Text = $"Verified {report.BytesVerified:N0} bytes against manifest SHA-256 hashes.";
+                MessageBox.Show(this,
+                    $"INTEGRITY VERIFICATION PASSED\n\n" +
+                    $"Records verified: {report.RecordsVerified:N0}\n" +
+                    $"Bytes verified: {report.BytesVerified:N0}\n" +
+                    $"Folder: {report.OutputDirectory}\n\n" +
+                    "Every listed record exists, has the expected stored size, and matches its SHA-256 hash. " +
+                    "This verifies file integrity only; it does not decode or identify game assets.",
+                    "CC4 extraction integrity verified",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                StatusText.Text = $"CC4 extraction verification found {report.Issues.Count:N0} issue(s)";
+                FooterText.Text = $"Verified {report.RecordsVerified:N0} of {report.RecordsDeclared:N0} records; inspect the report for missing or changed files.";
+                string details = string.Join("\n", report.Issues.Take(12).Select(issue => "• " + issue.Message));
+                if (report.Issues.Count > 12)
+                    details += $"\n...and {report.Issues.Count - 12:N0} more issue(s).";
+                MessageBox.Show(this,
+                    $"INTEGRITY VERIFICATION FAILED\n\n" +
+                    $"Records declared: {report.RecordsDeclared:N0}\n" +
+                    $"Records verified: {report.RecordsVerified:N0}\n" +
+                    $"Issues: {report.Issues.Count:N0}\n\n{details}",
+                    "CC4 extraction integrity issues",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "CC4 extraction verification failed";
+            MessageBox.Show(this, ex.Message, "CC4 verification error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (verifyButton is not null)
+                verifyButton.IsEnabled = true;
+        }
+    }
+
     private async void ExtractCc4OpaqueRecords_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog datDialog = new()
