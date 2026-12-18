@@ -74,6 +74,17 @@ try
         streamPackage.Verification.VerticesVerified == result.OutputVertexCount &&
         streamPackage.Verification.TrianglesVerified == result.OutputTriangleCount,
         "skinned vertex/index payloads pass binary read-back verification");
+
+    using (var cancelledVerification = new CancellationTokenSource())
+    {
+        cancelledVerification.Cancel();
+        try
+        {
+            new Xbox360SkinnedVertexStreamPackageWriter().Verify(streamOutput, cancelledVerification.Token);
+            throw new Exception("pre-cancelled skinned stream verification should throw");
+        }
+        catch (OperationCanceledException) { }
+    }
     string firstVertexPayload = Path.Combine(streamOutput, streamPackage.Manifest.Batches[0].VertexRelativePath);
     byte[] vertexPayload = File.ReadAllBytes(firstVertexPayload);
     Assert(vertexPayload.Length == 3 * Xbox360SkinnedVertexStreamPackageWriter.VertexStride,
