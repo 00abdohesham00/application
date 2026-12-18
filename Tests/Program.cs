@@ -742,6 +742,50 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout reader rejects undeclared JSON fields",
         unknownResourceLayoutRejected);
 
+    var oneDimensionalResourceLayout = new Xbox360TextureResourceLayout(
+        1, Xbox360TextureResourceDimension.Texture1D, 128, 1, 1, 2,
+        Xbox360TextureResourceFormat.R8, Xbox360TextureEndianMode.None,
+        true, false, 0, 2, 0, 8192, 8192, 192,
+        new[]
+        {
+            new Xbox360TextureResourceSubresource(0, 0, 0, 4096, 128, 1, 1, 128),
+            new Xbox360TextureResourceSubresource(0, 1, 4096, 4096, 128, 1, 1, 128),
+            new Xbox360TextureResourceSubresource(1, 0, 8192, 64, 64, 1, 1, 64),
+            new Xbox360TextureResourceSubresource(1, 1, 8256, 64, 64, 1, 1, 64),
+            new Xbox360TextureResourceSubresource(2, 0, 8320, 32, 32, 1, 1, 32),
+            new Xbox360TextureResourceSubresource(2, 1, 8352, 32, 1, 1, 1, 32)
+        });
+    Check("Xenos resource layout validates a complete 1D array mip chain",
+        resourceLayoutReader.Validate(oneDimensionalResourceLayout).IsValid);
+    Check("Xenos resource layout rejects non-unit 1D height",
+        !resourceLayoutReader.Validate(oneDimensionalResourceLayout with { Height = 2 }).IsValid);
+
+    var cubeResourceLayout = new Xbox360TextureResourceLayout(
+        1, Xbox360TextureResourceDimension.Cube, 16, 16, 1, 6,
+        Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
+        true, false, 0, 0, 0, 3072, 3072, 0,
+        Enumerable.Range(0, 6).Select(face =>
+            new Xbox360TextureResourceSubresource(0, face, face * 512, 512, 4, 4, 1, 32)).ToArray());
+    Check("Xenos resource layout validates all six independently stored cube faces",
+        resourceLayoutReader.Validate(cubeResourceLayout).IsValid);
+    Check("Xenos resource layout rejects cube arrays without complete six-face groups",
+        !resourceLayoutReader.Validate(cubeResourceLayout with { ArraySize = 5 }).IsValid);
+
+    var volumeResourceLayout = new Xbox360TextureResourceLayout(
+        1, Xbox360TextureResourceDimension.Texture3D, 32, 16, 8, 1,
+        Xbox360TextureResourceFormat.RGBA8, Xbox360TextureEndianMode.Swap8In16,
+        true, false, 0, 2, 0, 16384, 16384, 2304,
+        new[]
+        {
+            new Xbox360TextureResourceSubresource(0, 0, 0, 16384, 32, 16, 8, 32),
+            new Xbox360TextureResourceSubresource(1, 0, 16384, 2048, 16, 8, 4, 32),
+            new Xbox360TextureResourceSubresource(2, 0, 18432, 256, 8, 4, 2, 32)
+        });
+    Check("Xenos resource layout validates 3D volume depth across every mip level",
+        resourceLayoutReader.Validate(volumeResourceLayout).IsValid);
+    Check("Xenos resource layout rejects array slices on 3D volume resources",
+        !resourceLayoutReader.Validate(volumeResourceLayout with { ArraySize = 2 }).IsValid);
+
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
     for (int y = 0; y < 32; y++)
