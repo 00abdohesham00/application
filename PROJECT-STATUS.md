@@ -591,3 +591,8 @@ The prepared-package dependency graph now has a negative regression for tampered
 
 **Latest branch head:** `5976716`  
 **Overall engineering estimate:** **48%**. Native Xbox 360 runtime/resource integration and real-game validation remain open.
+
+
+## 2026-12-19 — Skeletal material-binding geometry coverage (CI pending)
+
+Prepared-package semantic validation now loads the unique sibling skeletal interchange for each material-binding sidecar and verifies that the final contiguous primitive vertex/index ranges cover the complete skeletal geometry. This prevents a syntactically valid but truncated binding sidecar from being counted as semantically valid. Added a focused regression that shortens a primitive vertex range and expects package validation to reject it. The implementation and test are committed as `e6e069f823dfe135b98d7e2df0f61e8127fb18bb` and `a6653f7cc9e0e77652ae74bb0d0f87f3ee90c0ba`. CI has not yet been observed for this code; do not report it as verified until the Windows workflow passes.
