@@ -847,6 +847,36 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos packed mip planner rejects unsupported 1D packed-mip declarations",
         packedMip1DRejected);
 
+    var packedMipTailExtentCalculator = new Xbox360PackedMipTailExtentCalculator();
+    Xbox360PackedMipTailExtentReport squarePackedTailExtent =
+        packedMipTailExtentCalculator.Calculate(squarePackedMipPlan);
+    Xbox360PackedMipTailExtentReport rectangularPackedTailExtent =
+        packedMipTailExtentCalculator.Calculate(rectangularPackedMipPlan);
+    Xbox360PackedMipTailExtentReport volumePackedTailExtent =
+        packedMipTailExtentCalculator.Calculate(volumePackedMipPlan);
+    Check("Xenos packed mip extent calculator aggregates square and rectangular tail block extents",
+        squarePackedTailExtent.IsAssessable &&
+        squarePackedTailExtent.WidthInBlocks == 8 &&
+        squarePackedTailExtent.HeightInBlocks == 4 &&
+        squarePackedTailExtent.ConservativeAddressUpperBoundBytes == 8192 &&
+        rectangularPackedTailExtent.IsAssessable &&
+        rectangularPackedTailExtent.WidthInBlocks == 32 &&
+        rectangularPackedTailExtent.HeightInBlocks == 32 &&
+        rectangularPackedTailExtent.ConservativeAddressUpperBoundBytes == 4096);
+    Check("Xenos packed mip extent calculator includes 3D Z offsets in the shared tail extent",
+        volumePackedTailExtent.IsAssessable &&
+        volumePackedTailExtent.DepthInBlocks == 32 &&
+        volumePackedTailExtent.ConservativeAddressUpperBoundBytes > 0);
+
+    Xbox360PackedMipTailPlan noPackedMipPlan = packedMipPlanner.Plan(
+        Xbox360TextureResourceDimension.Texture2D, 256, 256, 1,
+        Xbox360TextureResourceFormat.BC1, 2);
+    Xbox360PackedMipTailExtentReport noPackedTailExtent =
+        packedMipTailExtentCalculator.Calculate(noPackedMipPlan);
+    Check("Xenos packed mip extent calculator distinguishes a mip chain with no packed levels",
+        noPackedTailExtent.IsAssessable && !noPackedTailExtent.HasPackedMipLevels &&
+        noPackedTailExtent.ConservativeAddressUpperBoundBytes == 0);
+
     Check("Xenos 2D address extent matches the reference 32x32 BC1 tile span",
         Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(16, 16, 32, 8) == 8192);
     Check("Xenos 2D address extent uses the special one-byte and two-byte bank/pipe spans",
