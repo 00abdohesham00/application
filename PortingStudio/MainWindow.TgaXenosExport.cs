@@ -118,11 +118,15 @@ public partial class MainWindow
                     "The generated TGA Xenos package did not pass source replay verification: " +
                     string.Join("; ", verification.Issues));
 
-            StatusText.Text = "TGA Xenos surface package verified";
+            string layoutPath = await Task.Run(
+                () => new Xbox360TextureResourceLayoutDescriptorWriter()
+                    .WriteTgaRgba8Surface(result.OutputDirectory, result.Manifest));
+
+            StatusText.Text = "TGA Xenos surface package and layout descriptor verified";
             FooterText.Text =
                 $"RGBA8 {result.Manifest.Width}x{result.Manifest.Height}; " +
                 $"pitch {result.Manifest.PitchInBlocks}; " +
-                $"{verification.ActualOutputBytes:N0} output bytes; source replay passed.";
+                $"{verification.ActualOutputBytes:N0} output bytes; source replay passed; layout descriptor created.";
 
             MessageBox.Show(this,
                 "TGA XENOS SURFACE PACKAGE CREATED\n\n" +
@@ -132,7 +136,8 @@ public partial class MainWindow
                 $"RGBA8 pitch: {result.Manifest.PitchInBlocks} pixels\n" +
                 $"Endian mode: {result.Manifest.EndianMode}\n" +
                 $"Output bytes: {verification.ActualOutputBytes:N0}\n" +
-                "SHA-256 and source replay verification: PASSED\n\n" +
+                $"Layout descriptor: {layoutPath}\n" +
+                "SHA-256, source replay, and descriptor validation: PASSED\n\n" +
                 "This is an intermediate Xenos tiled surface only. It is not a native XPR/XG resource and does not include game-specific texture metadata, mip tails, or runtime bindings.",
                 "TGA Xenos export complete",
                 MessageBoxButton.OK,
