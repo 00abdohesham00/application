@@ -15,7 +15,7 @@
 - Optional `inverseBindMatrices` (`FLOAT MAT4`); identity matrices are used when absent.
 - Parent relationships are resolved through intermediary non-joint nodes so joint ancestry is retained.
 
-The importer validates finite values, bounds, index references, influence totals, unique joint names, and the resulting skeleton hierarchy using the existing skeletal mesh validator.
+Sparse accessors are rejected rather than partially interpreted. The importer validates the embedded buffer declaration, finite values, bounds, index references, influence totals, unique joint names, inverse-bind count and the resulting skeleton hierarchy using the existing skeletal mesh validator.
 
 ## Deliberate limitations
 

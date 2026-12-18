@@ -139,15 +139,13 @@ public sealed class GlbSkeletalInterchangeImporter
             }
         }
 
-        if (root.TryGetProperty("buffers", out JsonElement buffers))
-        {
-            if (buffers.ValueKind != JsonValueKind.Array || buffers.GetArrayLength() != 1 ||
-                buffers[0].TryGetProperty("uri", out _))
-                throw new InvalidDataException("Only one embedded GLB buffer without an external URI is supported.");
-            int declaredLength = buffers[0].GetProperty("byteLength").GetInt32();
-            if (declaredLength < 0 || declaredLength > binary.Length || binary.Length - declaredLength > 3)
-                throw new InvalidDataException("GLB embedded buffer byteLength does not match the BIN chunk.");
-        }
+        if (!root.TryGetProperty("buffers", out JsonElement buffers) ||
+            buffers.ValueKind != JsonValueKind.Array || buffers.GetArrayLength() != 1 ||
+            buffers[0].TryGetProperty("uri", out _))
+            throw new InvalidDataException("GLB must contain exactly one embedded buffer without an external URI.");
+        int declaredLength = buffers[0].GetProperty("byteLength").GetInt32();
+        if (declaredLength <= 0 || declaredLength > binary.Length || binary.Length - declaredLength > 3)
+            throw new InvalidDataException("GLB embedded buffer byteLength does not match the BIN chunk.");
 
         Matrix4x4[] inverseBind = Enumerable.Repeat(Matrix4x4.Identity, jointCount).ToArray();
         if (skin.TryGetProperty("inverseBindMatrices", out JsonElement inverseAccessor))
@@ -155,6 +153,8 @@ public sealed class GlbSkeletalInterchangeImporter
             if (!inverseAccessor.TryGetInt32(out int inverseIndex))
                 throw new InvalidDataException("GLB inverseBindMatrices must reference an accessor.");
             float[] values = ReadFloatAccessor(inverseIndex, "MAT4", 16, jointCount, accessors, views, binary);
+            if (values.Length != checked(jointCount * 16))
+                throw new InvalidDataException("GLB inverseBindMatrices accessor count must match the skin joint count.");
             for (int i = 0; i < jointCount; i++)
             {
                 int at = i * 16;
@@ -171,8 +171,13 @@ public sealed class GlbSkeletalInterchangeImporter
         {
             int nodeIndex = jointNodeIndices[i];
             int parentNode = parentNodes[nodeIndex];
+            var visitedAncestors = new HashSet<int> { nodeIndex };
             while (parentNode >= 0 && !nodeToJoint.ContainsKey(parentNode))
+            {
+                if (!visitedAncestors.Add(parentNode))
+                    throw new InvalidDataException("GLB node hierarchy contains a parent cycle.");
                 parentNode = parentNodes[parentNode];
+            }
             int parentJoint = parentNode >= 0 ? nodeToJoint[parentNode] : -1;
             string name = nodes[nodeIndex].TryGetProperty("name", out JsonElement nameElement)
                 ? nameElement.GetString() ?? $"joint_{i}" : $"joint_{i}";
@@ -324,6 +329,8 @@ public sealed class GlbSkeletalInterchangeImporter
         int component = accessor.GetProperty("componentType").GetInt32();
         bool normalized = accessor.TryGetProperty("normalized", out JsonElement normalizedElement) && normalizedElement.GetBoolean();
         int width = component switch { 5126 => 4, 5121 => 1, 5123 => 2, _ => throw new InvalidDataException("WEIGHTS_0 must use FLOAT, unsigned byte or unsigned short components.") };
+        if (component == 5126 && normalized)
+            throw new InvalidDataException("FLOAT WEIGHTS_0 accessors must not be marked normalized.");
         if (component != 5126 && !normalized)
             throw new InvalidDataException("Integer WEIGHTS_0 accessors must set normalized=true.");
         int count = GetCount(accessor, MaximumVertices);
@@ -401,6 +408,8 @@ public sealed class GlbSkeletalInterchangeImporter
     private static ReadOnlySpan<byte> GetAccessorBytes(JsonElement accessor, JsonElement views,
         ReadOnlyMemory<byte> binary, int elementBytes, out int stride)
     {
+        if (accessor.TryGetProperty("sparse", out _))
+            throw new InvalidDataException("Sparse GLB accessors are not supported by the skinned-mesh importer.");
         if (!accessor.TryGetProperty("bufferView", out JsonElement viewElement) ||
             !viewElement.TryGetInt32(out int viewIndex) || viewIndex < 0 || viewIndex >= views.GetArrayLength())
             throw new InvalidDataException("GLB accessor must reference an embedded bufferView.");

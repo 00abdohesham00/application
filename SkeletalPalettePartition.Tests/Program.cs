@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json;
 using PortingStudio.Services;
 
 var joints = Enumerable.Range(0, 5)
@@ -30,6 +31,23 @@ Assert(result.OutputVertexCount == 6, "shared vertex is duplicated across batche
 Assert(result.DuplicatedVertexCount == 1, "one cross-batch vertex duplication is reported");
 Assert(result.Batches[0].GlobalJointIndices.SequenceEqual(new[] { 0, 1, 2 }), "first palette is deterministic");
 Assert(result.Batches[1].GlobalJointIndices.SequenceEqual(new[] { 2, 3, 4 }), "second palette is deterministic");
+
+string outputDirectory = Path.Combine(Path.GetTempPath(), "PortingStudio.Palette.Tests." + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(outputDirectory);
+try
+{
+    string outputPath = Path.Combine(outputDirectory, "partition.pspalette.json");
+    new SkeletalPalettePartitionFileService().Save(outputPath, "source.psskel.json", result);
+    using JsonDocument saved = JsonDocument.Parse(File.ReadAllText(outputPath));
+    Assert(saved.RootElement.GetProperty("schema").GetString() ==
+        SkeletalPalettePartitionFileService.CurrentSchema, "versioned partition document is written");
+    Assert(saved.RootElement.GetProperty("partition").GetProperty("batches").GetArrayLength() == 2,
+        "all palette batches are serialized");
+}
+finally
+{
+    try { Directory.Delete(outputDirectory, true); } catch { }
+}
 
 foreach (SkeletalPaletteBatch batch in result.Batches)
 {
