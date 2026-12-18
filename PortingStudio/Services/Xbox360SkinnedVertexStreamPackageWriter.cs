@@ -26,6 +26,8 @@ public sealed record Xbox360SkinnedVertexStreamManifest(
     string SourcePaletteSha256,
     int SourceVertexCount,
     int SourceTriangleCount,
+    int OutputVertexCount,
+    int OutputTriangleCount,
     int JointCount,
     int WeightedVertices,
     int MaximumInfluencesPerVertex,
@@ -167,6 +169,7 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                 Path.GetFileName(skeletonPath), skeletonHash,
                 Path.GetFileName(palettePath), paletteHash,
                 skeletal.MeshReport.VertexCount, skeletal.MeshReport.TriangleCount,
+                partition.OutputVertexCount, partition.OutputTriangleCount,
                 skeletal.MeshReport.JointCount, skeletal.MeshReport.WeightedVertexCount,
                 skeletal.MeshReport.MaximumInfluencesPerVertex,
                 skeletal.Document.Animation is null ? 0 : 1,
@@ -244,12 +247,20 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             manifest.VertexStride != VertexStride ||
             manifest.VertexByteOrder != "LittleEndian" ||
             manifest.IndexFormat != "UInt32" || manifest.IndexByteOrder != "LittleEndian" ||
-            manifest.Attributes is null || manifest.Attributes.Count != 3 ||
+            manifest.Attributes is null ||
+            !manifest.Attributes.SequenceEqual(new[]
+            {
+                "POSITION:FLOAT32x3@0",
+                "BLENDINDICES:UINT16x8@12",
+                "BLENDWEIGHT:FLOAT32x8@28"
+            }, StringComparer.Ordinal) ||
             manifest.Batches is null || manifest.Batches.Count is < 1 or > MaximumBatches ||
             manifest.JointCount is < 1 or > 256 ||
             manifest.SourceVertexCount is < 1 or > 10_000_000 ||
             manifest.SourceTriangleCount is < 1 or > MaximumTriangles ||
-            manifest.WeightedVertices is < 0 or > manifest.SourceVertexCount ||
+            manifest.OutputVertexCount is < 1 or > MaximumOutputVertices ||
+            manifest.OutputTriangleCount != manifest.SourceTriangleCount ||
+            (manifest.WeightedVertices < 0 || manifest.WeightedVertices > manifest.SourceVertexCount) ||
             manifest.MaximumInfluencesPerVertex is < 1 or > 8 ||
             manifest.AnimationClips is < 0 or > 1 ||
             manifest.AnimationTracks < 0 || manifest.AnimationKeyframes < 0 ||
@@ -342,6 +353,10 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
         }
         if (filesVerified + 1 != expectedFiles.Count)
             issues.Add("Skinned vertex-stream file verification count is inconsistent.");
+        if (verticesVerified != manifest.OutputVertexCount ||
+            trianglesVerified != manifest.OutputTriangleCount ||
+            trianglesVerified != manifest.SourceTriangleCount)
+            issues.Add("Skinned vertex-stream aggregate geometry counts do not match the manifest/source summary.");
 
         return new Xbox360SkinnedVertexStreamVerification(
             issues.Count == 0, filesVerified + 1, batchesVerified,

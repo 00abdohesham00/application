@@ -257,3 +257,8 @@ The combined GLB asset-package builder now runs `PreparedPackageSemanticValidato
 ## 2026-12-18 — Skinned vertex/index stream intermediate
 
 Added `Xbox360SkinnedVertexStreamPackageWriter` as a separate path, leaving the existing static vertex-stream writer and manifest unchanged. It consumes the validated skeletal interchange and palette sidecar, writes per-batch 60-byte vertices (FLOAT32 position, eight UInt16 palette-local blend indices, eight FLOAT32 blend weights) and UInt32 index payloads, and emits a versioned manifest with palette global-joint mappings, source hashes and animation metadata. Read-back verification checks payload hashes/lengths, finite positions and weights, normalized weight sums, local joint indices, and index bounds. Standalone prepared-package skeletal integration and combined GLB package generation now include this output. Added tests for payload layout, read-back counts and tamper rejection. This is an application-defined intermediate, not an XDK-native declaration or XG/XPR resource.
+
+
+## 2026-12-18 — Skinned stream CI compile correction
+
+The first Windows CI for commit `5655b934` failed during WPF compilation at a relational pattern that incorrectly used a non-constant manifest field as a pattern bound. Replaced it with explicit integer comparisons. The follow-up also records aggregate output vertex/triangle counts in the skinned-stream manifest, validates them against read-back payload totals, and requires the exact declared vertex attribute layout. The failed run did not reach tests; the corrected commit needs a fresh CI run.

@@ -31,3 +31,6 @@ Both the combined GLB package builder and the standalone prepared-package skelet
 ## Skinned vertex-stream payloads
 
 Standalone skeletal package integration also writes `SkinnedVertexStreams` under the skeletal asset folder. This separate package contains per-palette-batch 60-byte vertex records and UInt32 indices, with source and palette SHA-256 references. The static mesh vertex-stream schema is not changed. The skinned writer verifies its binary payloads before the supplemental prepared-package manifest is created. These are application-defined intermediates, not native Xbox 360 GPU resources.
+
+
+The skinned stream verifier checks aggregate output geometry totals against its batch payloads and enforces the exact 60-byte attribute declaration.

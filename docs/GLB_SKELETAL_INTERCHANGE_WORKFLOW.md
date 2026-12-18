@@ -65,3 +65,6 @@ The combined GLB package builder now runs prepared-package semantic validation b
 ## Skinned vertex/index stream preparation
 
 For skinned GLBs, the combined package also generates `skeletal/skinned-vertex-streams`. Each palette batch has a 60-byte little-endian vertex record (FLOAT32 position at byte 0, eight UInt16 palette-local joint indices at byte 12, eight FLOAT32 weights at byte 28) and a UInt32 little-endian triangle index buffer. The manifest records each batch's global-joint palette mapping, payload sizes/hashes and source skeleton/palette hashes. The writer reads back and verifies generated binary payloads before package publication. This is an application-defined intermediate layout only; no native Xbox 360 declaration, fetch descriptor, shader, XG/XPR resource or runtime binding is generated.
+
+
+The skinned stream manifest also records aggregate output vertex/triangle counts and verifies these against the sum of read-back batch payloads. The verifier requires the exact declared attribute strings and source skeleton/palette SHA-256 values.
