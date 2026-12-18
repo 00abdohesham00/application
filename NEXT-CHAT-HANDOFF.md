@@ -494,3 +494,17 @@ Prepared-package semantic validation now loads the unique sibling skeletal inter
 - Windows CI for the latest combined checkpoint has not yet been observed. Do not treat this batch as verified until the build and focused suites pass.
 
 The current engineering estimate remains approximately **48% overall**. This batch improves reliability and traceability of the skeletal material pipeline; it does not add native Xbox 360 resource serialization, shader bytecode, runtime integration, or real-game conversion validation.
+
+
+
+## Latest verified checkpoint — 2026-12-19
+
+- Latest code/test fix: `895e28718a584eab2b8153c6c69780cca06285b5`.
+- Latest source work includes duplicate MTL material declaration detection, cancellable SHA-256 verification of skeletal/palette sidecars, and cancellation propagation through PSMB reads in prepared mesh-quality analysis.
+- Added tests for duplicate MTL declarations and pre-cancelled mesh-quality analysis.
+- Windows push CI [#50409763618](https://github.com/00abdohesham00/application/actions/runs/50409763618) and PR CI [#50409768237](https://github.com/00abdohesham00/application/actions/runs/50409768237) both passed.
+- WPF Release build, regression-project compilation, focused skeletal GLB/palette/prepared-package suites, TT Games DAT tests, Xbox 360 vertex-stream tests, PS4 metadata and PKG fingerprint tests, and semantic-validation tests passed.
+- This workflow intentionally skipped the full regression suite, shader-generation tests, Xenos DDS tiler tests, and source-asset cancellation tests. Do not claim these skipped suites passed in this checkpoint.
+- Current overall engineering estimate remains **48%**. Native Xbox 360 resource serialization/runtime integration, full shader bytecode/runtime integration, legitimate-key-dependent PS4 package decryption/extraction, and validation with real LEGO Batman 3 assets remain major gaps.
+
+**Current remote branch head before docs update:** `895e287`. The documentation update itself will advance the branch; check the branch head and CI again before telling the user to pull.
