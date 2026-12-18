@@ -1,5 +1,11 @@
 # Changelog
 
+## 18 December 2026 — Xenos resource-layout descriptor schema
+- Added strict schema-v1 JSON descriptors for explicit 1D, 2D, 3D and cube texture resources, including format block geometry, endian mode, base/mip data regions and individual subresource ranges.
+- Added validation for complete mip/array-face coverage, legal mip-chain length, 2D/3D dimension bounds, 32-block pitch alignment, range containment, overlap, duplicate properties and unknown fields.
+- Added regression fixtures for valid BC1 mip metadata, format geometry, JSON round-trip, missing mip levels, impossible mip counts, invalid formats, oversized 3D dimensions and malformed/unknown JSON fields.
+- Added `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md` with the schema and its limitations. Packed mip tails remain explicitly unsupported; this is not native XPR/XG generation or certified GPU allocation calculation.
+
 ## 18 December 2026 — strict Xenos resource-layout descriptors
 - Added a versioned JSON resource-layout model for explicit 1D, 2D, 3D and cube metadata, supported format block geometry, endian mode, base/mip regions and per-subresource ranges.
 - Added strict enum/field parsing, case-insensitive duplicate-property rejection, bounded reads, checked range arithmetic, mip/slice coverage checks, overlap detection and explicit rejection of packed mip tails until independently implemented.
