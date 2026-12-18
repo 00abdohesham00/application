@@ -847,6 +847,43 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos packed mip planner rejects unsupported 1D packed-mip declarations",
         packedMip1DRejected);
 
+    var packedMipOccupancyValidator = new Xbox360PackedMipTailOccupancyValidator();
+    Xbox360PackedMipTailOccupancyReport squareTailOccupancy =
+        packedMipOccupancyValidator.Validate(squarePackedMipPlan);
+    Xbox360PackedMipTailOccupancyReport rectangularTailOccupancy =
+        packedMipOccupancyValidator.Validate(rectangularPackedMipPlan);
+    Check("Xenos packed mip occupancy validator accepts non-overlapping square and rectangular mip tails",
+        squareTailOccupancy.IsValid && squareTailOccupancy.CheckedMipLevels.Count == 5 &&
+        rectangularTailOccupancy.IsValid && rectangularTailOccupancy.CheckedMipLevels.Count == 5);
+
+    Xbox360PackedMipTailPlan overlappingPackedMipPlan = squarePackedMipPlan with
+    {
+        Levels = squarePackedMipPlan.Levels.Select(level =>
+            level.MipLevel == 5
+                ? level with { OffsetXInBlocks = 4, OffsetYInBlocks = 0 }
+                : level).ToArray()
+    };
+    Xbox360PackedMipTailOccupancyReport overlappingTailOccupancy =
+        packedMipOccupancyValidator.Validate(overlappingPackedMipPlan);
+    Check("Xenos packed mip occupancy validator detects overlapping tail rectangles",
+        !overlappingTailOccupancy.IsValid &&
+        overlappingTailOccupancy.Errors.Any(issue => issue.Contains("overlaps mip 4",
+            StringComparison.Ordinal)));
+
+    Xbox360PackedMipTailPlan outOfBoundsPackedMipPlan = squarePackedMipPlan with
+    {
+        Levels = squarePackedMipPlan.Levels.Select(level =>
+            level.MipLevel == 4
+                ? level with { OffsetXInBlocks = 31 }
+                : level).ToArray()
+    };
+    Xbox360PackedMipTailOccupancyReport outOfBoundsTailOccupancy =
+        packedMipOccupancyValidator.Validate(outOfBoundsPackedMipPlan);
+    Check("Xenos packed mip occupancy validator rejects rectangles outside the shared tile",
+        !outOfBoundsTailOccupancy.IsValid &&
+        outOfBoundsTailOccupancy.Errors.Any(issue => issue.Contains("exceeds the shared",
+            StringComparison.Ordinal)));
+
     Check("Xenos 2D address extent matches the reference 32x32 BC1 tile span",
         Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(16, 16, 32, 8) == 8192);
     Check("Xenos 2D address extent uses the special one-byte and two-byte bank/pipe spans",
