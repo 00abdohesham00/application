@@ -882,6 +882,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout rejects non-unit 1D height",
         !resourceLayoutReader.Validate(oneDimensionalResourceLayout with { Height = 2 }).IsValid);
 
+    var resourceAddressAuditor = new Xbox360TextureResourceAddressAuditor(resourceLayoutReader);
     Xbox360TextureResourceAddressAuditReport oneDimensionalAddressAudit =
         resourceAddressAuditor.Audit(oneDimensionalResourceLayout);
     Check("Xenos resource address auditor marks 1D subresources as not assessable instead of guessing",
@@ -904,7 +905,6 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout rejects cube arrays without complete six-face groups",
         !resourceLayoutReader.Validate(cubeResourceLayout with { ArraySize = 5 }).IsValid);
 
-    var resourceAddressAuditor = new Xbox360TextureResourceAddressAuditor(resourceLayoutReader);
     Xbox360TextureResourceAddressAuditReport undersizedCubeAddressAudit =
         resourceAddressAuditor.Audit(cubeResourceLayout);
     Check("Xenos resource address auditor reports per-face tiled address extents without rejecting the descriptor",
