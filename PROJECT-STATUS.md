@@ -419,3 +419,6 @@ The skinned vertex-stream payloads are explicitly application-defined intermedia
 
 
 **2026-12-18 — Skinned stream semantic package gate (CI pending):** the prepared-package semantic validator now verifies each embedded skinned-stream package, every batch payload hash, and the stream manifest's source skeletal/palette filenames and SHA-256 values against the paired sidecars. GLB package summaries expose the verified stream-package count. Semantic report schema advanced to v3 with that count. Added tests for valid stream packages and payload tampering.
+
+
+**2026-12-18 — Dependency graph regression string-literal correction:** CI caught malformed escaping in four test assertions that searched the serialized graph for quoted relationship names. Simplified those assertions to search the relationship values directly. Production code was not implicated; rerun pending.

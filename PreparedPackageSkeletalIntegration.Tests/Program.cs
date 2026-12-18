@@ -54,10 +54,10 @@ try
     Assert(dependencyResult.ModelsAnalyzed == 0 && dependencyResult.UnresolvedReferences == 0,
         "skeletal-only prepared packages can be dependency-analyzed without an OBJ model");
     string dependencyJson = File.ReadAllText(dependencyResult.OutputPath);
-    Assert(dependencyJson.Contains("\\"palette-partition\\"") &&
-        dependencyJson.Contains("\\"skinned-vertex-streams\\"") &&
-        dependencyJson.Contains("\\"vertex-payload\\"") &&
-        dependencyJson.Contains("\\"index-payload\\""),
+    Assert(dependencyJson.Contains("palette-partition") &&
+        dependencyJson.Contains("skinned-vertex-streams") &&
+        dependencyJson.Contains("vertex-payload") &&
+        dependencyJson.Contains("index-payload"),
         "dependency graph links skeletal interchange, palette, skinned stream manifest and binary payloads");
 
     ExpectIOException(() =>

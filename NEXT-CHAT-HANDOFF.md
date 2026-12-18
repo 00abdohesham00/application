@@ -324,3 +324,6 @@ Additional regression: the dependency graph test now deliberately removes the pa
 - GLB package build result and WPF summary expose the number of stream packages validated.
 - Semantic tests build a real synthetic skinned stream package and assert payload tampering is rejected.
 - CI pending. This remains integrity validation for application-defined intermediate files, not console-native validation.
+
+
+CI for the dependency graph test batch exposed malformed C# escaping in its four JSON substring assertions. Replaced them with plain relationship-name checks; no production change. Fresh CI pending.
