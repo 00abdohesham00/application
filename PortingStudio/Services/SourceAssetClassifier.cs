@@ -295,7 +295,8 @@ public sealed class SourceAssetClassifier
             IsValidPngHeader(data, fileLength))
             return new(SourceAssetKind.PngTexture, "png", new[] { ".png" });
 
-        if (data.Length >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff)
+        if (data.Length >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff &&
+            IsValidJpegFrameHeader(data, fileLength))
             return new(SourceAssetKind.JpegTexture, "jpeg", new[] { ".jpg", ".jpeg" });
 
         if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) &&
@@ -321,6 +322,60 @@ public sealed class SourceAssetClassifier
             return new(SourceAssetKind.PsmbIntermediateMesh, "porting-studio-psmb", new[] { ".psmb" });
 
         return null;
+    }
+
+    private static bool IsValidJpegFrameHeader(ReadOnlySpan<byte> data, long fileLength)
+    {
+        // Require a complete Start Of Frame segment before claiming a JPEG
+        // signature is verified. The SOI marker alone is common in truncated
+        // files and does not establish image dimensions or component layout.
+        if (data.Length < 4 || fileLength < 4 || data[0] != 0xff || data[1] != 0xd8)
+            return false;
+
+        int offset = 2;
+        while (offset < data.Length)
+        {
+            if (data[offset] != 0xff)
+                return false;
+            while (offset < data.Length && data[offset] == 0xff)
+                offset++;
+            if (offset >= data.Length)
+                return false;
+
+            byte marker = data[offset++];
+            if (marker == 0xd9 || marker == 0xda)
+                return false;
+            if (marker == 0x01 || marker is >= 0xd0 and <= 0xd7)
+                continue;
+            if (offset + 2 > data.Length)
+                return false;
+
+            int segmentLength = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset, 2));
+            if (segmentLength < 2 || segmentLength > data.Length - offset ||
+                segmentLength > fileLength - offset)
+                return false;
+
+            bool isStartOfFrame = marker is >= 0xc0 and <= 0xcf &&
+                marker is not (0xc4 or 0xc8 or 0xcc);
+            if (isStartOfFrame)
+            {
+                if (segmentLength < 8)
+                    return false;
+                byte precision = data[offset + 2];
+                ushort height = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset + 3, 2));
+                ushort width = BinaryPrimitives.ReadUInt16BigEndian(data.Slice(offset + 5, 2));
+                byte components = data[offset + 7];
+                return precision is >= 2 and <= 16 &&
+                    width > 0 && height > 0 &&
+                    (ulong)width * height <= 268_435_456 &&
+                    components is >= 1 and <= 4 &&
+                    segmentLength == 8 + (3 * components);
+            }
+
+            offset += segmentLength;
+        }
+
+        return false;
     }
 
     private static bool IsValidPngHeader(ReadOnlySpan<byte> data, long fileLength)
