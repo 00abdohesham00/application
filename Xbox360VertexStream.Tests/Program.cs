@@ -93,15 +93,15 @@ try
         "f 1/1/1 2/2/1 3/3/1\n");
     string sourceObj2 = Path.Combine(sourceProject, "triangle-second.obj");
     File.WriteAllText(sourceObj2,
-        "o triangle-second\\n" +
-        "v 0 0 0\\n" +
-        "v 2 0 0\\n" +
-        "v 0 2 0\\n" +
-        "vt 0 0\\n" +
-        "vt 1 0\\n" +
-        "vt 0 1\\n" +
-        "vn 0 0 1\\n" +
-        "f 1/1/1 2/2/1 3/3/1\\n");
+        "o triangle-second\n" +
+        "v 0 0 0\n" +
+        "v 2 0 0\n" +
+        "v 0 2 0\n" +
+        "vt 0 0\n" +
+        "vt 1 0\n" +
+        "vt 0 1\n" +
+        "vn 0 0 1\n" +
+        "f 1/1/1 2/2/1 3/3/1\n");
     string integratedPackage = Path.Combine(root, "integrated-prepared-package");
     PreparedAssetPackageResult prepared = await new PreparedAssetPackageBuilder().BuildAsync(
         [sourceObj, sourceObj2], sourceProject, integratedPackage);
