@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -19,7 +20,13 @@ public sealed record GlbAssetPackageBuildResult(
     int Materials,
     int Images,
     long PackageBytes,
-    int PackageFiles);
+    int PackageFiles,
+    string? SkeletalInterchangePath = null,
+    string? SkeletalPalettePartitionPath = null,
+    int SkeletalJoints = 0,
+    int SkeletalAnimationClips = 0,
+    int SkeletalAnimationTracks = 0,
+    int SkeletalAnimationKeyframes = 0);
 
 /// <summary>
 /// Builds one transactional GLB interchange package containing a validated PSMB
@@ -68,6 +75,27 @@ public sealed class GlbAssetPackageBuilder
                 source, Path.Combine(staging, "geometry.psmb"), transform, meshOptions, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
+            GlbSkeletalImportResult? skeletal = null;
+            string? skeletalInterchangeRelativePath = null;
+            string? skeletalPaletteRelativePath = null;
+            if (ContainsSkinnedMeshNode(source, cancellationToken))
+            {
+                skeletal = new GlbSkeletalInterchangeImporter().Import(source, cancellationToken);
+                string skeletalDirectory = Path.Combine(staging, "skeletal");
+                Directory.CreateDirectory(skeletalDirectory);
+                skeletalInterchangeRelativePath = "skeletal/skeleton.psskel.json";
+                skeletalPaletteRelativePath = "skeletal/skeleton.pspalette.json";
+                new SkeletalInterchangeFileService().Save(
+                    Path.Combine(staging, skeletalInterchangeRelativePath),
+                    skeletal.Mesh, skeletal.Animation, cancellationToken);
+                SkeletalPalettePartitionResult palette = new SkeletalPalettePartitionService().Partition(
+                    skeletal.Mesh, cancellationToken: cancellationToken);
+                new SkeletalPalettePartitionFileService().Save(
+                    Path.Combine(staging, skeletalPaletteRelativePath),
+                    Path.GetFileName(source), palette, cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+
             GlbMaterialTextureExtractionResult materials = new GlbMaterialTextureExtractor().Extract(
                 source, Path.Combine(staging, "materials"), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -102,11 +130,25 @@ public sealed class GlbAssetPackageBuilder
                     mtl = "materials/materials.mtl",
                     mtlReport = "materials/materials-mtl-report.json"
                 },
+                skeletal = skeletal is null ? null : new
+                {
+                    schema = SkeletalInterchangeFileService.CurrentSchema,
+                    interchange = skeletalInterchangeRelativePath,
+                    palettePartition = skeletalPaletteRelativePath,
+                    joints = skeletal.Mesh.Joints.Count,
+                    weightedVertices = skeletal.Validation.WeightedVertexCount,
+                    maximumInfluencesPerVertex = skeletal.Validation.MaximumInfluencesPerVertex,
+                    animationClips = skeletal.Animation is null ? 0 : 1,
+                    animationTracks = skeletal.AnimationValidation?.TrackCount ?? 0,
+                    animationKeyframes = skeletal.AnimationValidation?.KeyframeCount ?? 0,
+                    paletteMaximumJoints = 75
+                },
                 limitations = new[]
                 {
                     "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
                     "Extracted image files are copied, not pixel-decoded or transcoded.",
                     "PBR metadata is preserved for interchange; shader generation and Xenos texture packing are not performed.",
+                    "When one skinned mesh node is present, neutral skeleton/weights/optional animation and a palette-planning sidecar are included; these are not native Xbox 360 skinning or animation resources.",
                     "PS4 encrypted package extraction, proprietary game-resource decoding, executable conversion and runtime validation are not performed."
                 }
             };
@@ -140,13 +182,69 @@ public sealed class GlbAssetPackageBuilder
                 materials.MaterialsWritten,
                 materials.Images.Count,
                 manifest.TotalBytes,
-                manifest.FileCount);
+                manifest.FileCount,
+                skeletal is null ? null : Path.Combine(destination, skeletalInterchangeRelativePath!),
+                skeletal is null ? null : Path.Combine(destination, skeletalPaletteRelativePath!),
+                skeletal?.Mesh.Joints.Count ?? 0,
+                skeletal?.Animation is null ? 0 : 1,
+                skeletal?.AnimationValidation?.TrackCount ?? 0,
+                skeletal?.AnimationValidation?.KeyframeCount ?? 0);
         }
         catch
         {
             try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
             catch { /* Preserve the original package-build failure. */ }
             throw;
+        }
+    }
+
+    private static bool ContainsSkinnedMeshNode(string path, CancellationToken cancellationToken)
+    {
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.SequentialScan);
+        if (stream.Length is < 20 or > 512L * 1024 * 1024)
+            throw new InvalidDataException("GLB source is outside the supported package-builder size range.");
+
+        Span<byte> header = stackalloc byte[20];
+        stream.ReadExactly(header);
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header[..4]) != 0x46546C67 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(4, 4)) != 2 ||
+            BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(8, 4)) != stream.Length)
+            throw new InvalidDataException("The source is not a valid GLB 2.0 binary container.");
+
+        int jsonLength = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(12, 4)));
+        uint jsonType = BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(16, 4));
+        if (jsonType != 0x4E4F534A || jsonLength <= 0 || jsonLength > 256 * 1024 * 1024 ||
+            jsonLength > stream.Length - 20)
+            throw new InvalidDataException("GLB JSON chunk is missing or exceeds the supported limit.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        byte[] json = new byte[jsonLength];
+        stream.ReadExactly(json);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(
+                json, new JsonDocumentOptions { MaxDepth = 64 });
+            if (!document.RootElement.TryGetProperty("nodes", out JsonElement nodes) ||
+                nodes.ValueKind != JsonValueKind.Array)
+                return false;
+            foreach (JsonElement node in nodes.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (node.ValueKind == JsonValueKind.Object &&
+                    node.TryGetProperty("mesh", out JsonElement mesh) &&
+                    mesh.ValueKind == JsonValueKind.Number &&
+                    node.TryGetProperty("skin", out JsonElement skin) &&
+                    skin.ValueKind == JsonValueKind.Number)
+                    return true;
+            }
+            return false;
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException("GLB JSON chunk is malformed.", ex);
         }
     }
 

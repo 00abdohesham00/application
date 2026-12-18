@@ -45,3 +45,15 @@ The importer deliberately rejects STEP and CUBICSPLINE interpolation, multiple c
 
 
 The skin importer accepts the paired JOINTS_0/WEIGHTS_0 and optional JOINTS_1/WEIGHTS_1 attributes (up to eight source influences per vertex). The two sets are combined, duplicate joint references are merged, positive weights are normalized together, and the neutral mesh validator checks the resulting influences. Supplying only one attribute from the second set is rejected.
+
+
+## Combined GLB asset package
+
+The combined GLB package builder detects a node that references both a mesh and a skin. For supported files containing exactly one skinned mesh node, it now adds:
+
+- `skeletal/skeleton.psskel.json`: validated neutral skeleton, mesh, skin weights and optional supported LINEAR animation clip.
+- `skeletal/skeleton.pspalette.json`: palette partition planning sidecar with local joint indices and global-joint mappings.
+
+The ordinary `geometry.psmb`, material/image extraction and package SHA-256 manifest remain in the same package. Static GLBs continue through the existing static geometry/material path and do not receive skeletal sidecars. The focused skeletal GLB test now builds a combined package, reloads the packaged animation, and verifies the package manifest.
+
+Limitations: the importer currently accepts one skinned mesh node, embedded GLB buffer data, and the documented supported accessor/animation subset. This does not produce native Xbox 360 skinning declarations, fetch descriptors, animation resources or game runtime data.

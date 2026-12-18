@@ -38,6 +38,22 @@ try
     Assert(roundTrip.Document.Animation?.Tracks[0].Keyframes.Count == 2,
         "animation survives skeletal interchange save/load");
 
+    string packagePath = Path.Combine(temp, "combined-skinned-package");
+    GlbAssetPackageBuildResult package = new GlbAssetPackageBuilder().Build(validPath, packagePath);
+    Assert(package.SkeletalInterchangePath is not null && File.Exists(package.SkeletalInterchangePath),
+        "combined GLB package contains its skeletal interchange");
+    Assert(package.SkeletalPalettePartitionPath is not null && File.Exists(package.SkeletalPalettePartitionPath),
+        "combined GLB package contains its palette partition sidecar");
+    Assert(package.SkeletalJoints == 2 && package.SkeletalAnimationClips == 1 &&
+        package.SkeletalAnimationTracks == 1 && package.SkeletalAnimationKeyframes == 2,
+        "combined package summary reports skeleton and animation data");
+    SkeletalInterchangeLoadResult packagedSkeletal = interchange.Load(package.SkeletalInterchangePath!);
+    Assert(packagedSkeletal.Document.Animation?.Tracks[0].Keyframes.Count == 2,
+        "animation survives combined asset-package generation");
+    PreparedPackageVerificationResult packageVerification = new PreparedPackageManifestService().Verify(
+        package.PackageDirectory, package.PackageManifestPath);
+    Assert(packageVerification.IsValid, "combined package manifest verifies skeletal and static assets");
+
     string invalidPath = Path.Combine(temp, "bad-joint-reference.glb");
     File.WriteAllBytes(invalidPath, CreateGlb(invalidJoint: true));
     ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(invalidPath),
