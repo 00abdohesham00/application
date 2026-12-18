@@ -135,6 +135,9 @@ public sealed class Xbox360TextureResourceLayoutReader
         if (layout.Width is < 1 or > 8192 || layout.Height is < 1 or > 8192 ||
             layout.Depth is < 1 or > 2048 || layout.ArraySize is < 1 or > 2048)
             errors.Add("Resource dimensions or array size are outside supported bounds.");
+        if (layout.Dimension == Xbox360TextureResourceDimension.Texture3D &&
+            (layout.Width > 2048 || layout.Height > 2048 || layout.Depth > 1024))
+            errors.Add("3D volume dimensions exceed the supported 2048x2048x1024 block-addressing bounds.");
         if (layout.Dimension == Xbox360TextureResourceDimension.Texture1D &&
             (layout.Height != 1 || layout.Depth != 1 || layout.ArraySize < 1))
             errors.Add("A 1D texture must have height and depth equal to one.");
