@@ -6023,6 +6023,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         verifiedBc1MipPackage.SourceSha256 == ddsBc1MipPackage.SourceSha256 &&
         ddsBc1MipPackage.SourceSha256.Length == 64);
 
+    Xbox360DdsMipResourcePackageAssemblyResult assembledBc1Resource =
+        new Xbox360DdsMipResourcePackageAssembler().Assemble(ddsBc1MipPackagePath);
+    Xbox360TextureResourceLayout assembledBc1Layout =
+        new Xbox360TextureResourceLayoutReader().Read(assembledBc1Resource.LayoutPath);
+    Xbox360TextureResourcePackageVerificationReport assembledBc1Verification =
+        new Xbox360TextureResourcePackageVerifier().Verify(
+            assembledBc1Resource.LayoutPath, assembledBc1Resource.PackagePath);
+    Xbox360TextureResourceAddressAuditReport assembledBc1AddressAudit =
+        new Xbox360TextureResourceAddressAuditor().Audit(assembledBc1Layout);
+    Check("DDS BC1 mip packages assemble into one contiguous schema-v1 Xenos resource package",
+        File.Exists(assembledBc1Resource.PackagePath) &&
+        File.Exists(assembledBc1Resource.LayoutPath) &&
+        assembledBc1Resource.PackageBytes == verifiedBc1MipPackage.TotalBytes &&
+        new FileInfo(assembledBc1Resource.PackagePath).Length == verifiedBc1MipPackage.TotalBytes &&
+        assembledBc1Resource.PackageSha256.Length == 64 &&
+        assembledBc1Layout.Format == Xbox360TextureResourceFormat.BC1 &&
+        assembledBc1Layout.MaximumMipLevel == verifiedBc1MipPackage.MipCount - 1 &&
+        assembledBc1Layout.Subresources.Count == verifiedBc1MipPackage.MipCount);
+    Check("Assembled DDS resource descriptor passes package verification and per-mip address assessment",
+        assembledBc1Verification.IsValid &&
+        assembledBc1AddressAudit.LayoutIsStructurallyValid &&
+        assembledBc1AddressAudit.AllSubresourcesAssessable &&
+        assembledBc1AddressAudit.Subresources.Count == verifiedBc1MipPackage.MipCount);
+    bool duplicateDdsResourceAssemblyRejected = false;
+    try { _ = new Xbox360DdsMipResourcePackageAssembler().Assemble(ddsBc1MipPackagePath); }
+    catch (IOException) { duplicateDdsResourceAssemblyRejected = true; }
+    Check("DDS resource assembler refuses to overwrite an existing combined package",
+        duplicateDdsResourceAssemblyRejected);
+
     string bc1ManifestText = File.ReadAllText(
         Path.Combine(ddsBc1MipPackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName));
     string duplicateBc1ManifestText = bc1ManifestText.Replace(
