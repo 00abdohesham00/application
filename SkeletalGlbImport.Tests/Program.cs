@@ -24,6 +24,9 @@ try
         Math.Abs(x.Single(w => w.JointIndex == 1).Weight - 0.25f) < 0.0001f),
         "both influence sets are combined and normalized");
     Assert(imported.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 1, 2 }), "indices retained");
+    Assert(imported.PrimitiveMaterialBindings?.Count == 1 &&
+        imported.PrimitiveMaterialBindings[0] == new GlbSkeletalPrimitiveMaterialBinding(0, 0, 0, 3, 0, 3),
+        "skinned primitive material index and source vertex/index ranges are preserved");
 
     string interleavedPath = Path.Combine(temp, "interleaved-positions.glb");
     File.WriteAllBytes(interleavedPath, CreateGlb(invalidJoint: false, interleavedPositions: true));
@@ -86,6 +89,19 @@ try
     GlbAssetPackageBuildResult package = new GlbAssetPackageBuilder().Build(validPath, packagePath);
     Assert(package.SkeletalInterchangePath is not null && File.Exists(package.SkeletalInterchangePath),
         "combined GLB package contains its skeletal interchange");
+    string materialBindingsPath = Path.Combine(packagePath, "skeletal", "material-bindings.json");
+    SkeletalMaterialBindingLoadResult materialBindings = new SkeletalMaterialBindingFileService().Load(
+        materialBindingsPath, package.SourceSha256, expectedMaterialCount: package.Materials);
+    Assert(materialBindings.Bindings.Count == 1 &&
+        materialBindings.Bindings[0] == new GlbSkeletalPrimitiveMaterialBinding(0, 0, 0, 3, 0, 3),
+        "combined package material-binding sidecar links the skinned primitive to the extracted material manifest");
+    string invalidMaterialBindingsPath = Path.Combine(temp, "invalid-material-bindings.json");
+    JsonObject invalidMaterialBindings = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
+    invalidMaterialBindings["bindings"]![0]!["materialIndex"] = 1;
+    File.WriteAllText(invalidMaterialBindingsPath, invalidMaterialBindings.ToJsonString());
+    ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
+        invalidMaterialBindingsPath, package.SourceSha256, expectedMaterialCount: package.Materials),
+        "material-binding sidecar rejects references outside the extracted material manifest");
     Assert(package.SkeletalPalettePartitionPath is not null && File.Exists(package.SkeletalPalettePartitionPath),
         "combined GLB package contains its palette partition sidecar");
     Assert(package.SkeletalJoints == 2 && package.SkeletalAnimationClips == 1 &&
@@ -338,8 +354,9 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
         },
         meshes = new[]
         {
-            new { primitives = new[] { new { attributes, indices = 3 } } }
+            new { primitives = new[] { new { attributes, indices = 3, material = 0 } } }
         },
+        materials = new[] { new { name = "skin-test-material", pbrMetallicRoughness = new { metallicFactor = 0.2, roughnessFactor = 0.8 } } },
         nodes = new object[]
         {
             new { mesh = 0, skin = 0 },

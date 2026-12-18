@@ -93,6 +93,12 @@ The focused GLB fixture suite exercises all three supported TEXCOORD_0 component
 The schema-v2 skinned stream manifest identifies the optional vertex semantics that are present. The fixed 96-byte application-defined intermediate record reserves stable offsets for all supported attributes and skinning data. It is not a native Xbox 360 fetch declaration.
 
 
+## Skinned primitive material bindings
+
+For the selected skinned mesh, each primitive's optional glTF `material` index is retained together with its primitive index and contiguous vertex/index ranges. The combined GLB package writes `skeletal/material-bindings.json`, linked to `materials/materials.json` by the original GLB SHA-256 and material count. The writer validates material references, ordered primitive ranges, and source-manifest identity, then reads the sidecar back before package publication. A missing material reference remains an explicit null binding (the glTF default material); it is not silently assigned to material zero.
+
+This closes the primitive-to-material association gap for skinned geometry, but does not yet compile a skinned material shader, bind texture samplers at runtime, or create native Xbox 360 resources.
+
 ## glTF accessor validation hardening
 
 The skinned importer validates accessor component alignment and embedded bufferView bounds. Explicit vertex byteStride values must be 4-byte aligned, between 4 and 252 bytes, large enough for the accessor element, and aligned to the accessor component width. Mesh index accessors must use unsigned integer components and must not be normalized. Focused regression cases reject malformed strides and normalized index accessors. These checks do not imply support for sparse accessors or external GLB buffers.

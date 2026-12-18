@@ -405,3 +405,13 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - The synthetic skeletal GLB fixture now exercises valid 16-byte interleaved FLOAT POSITION records with a 4-byte padding field, in addition to the malformed-stride rejection case. The import result is checked against the expected three positions.
 - This confirms the importer respects the declared vertex stride instead of assuming tightly packed POSITION data.
 - Overall project estimate remains 47%. The next substantial feature work should focus on preserving per-primitive material bindings and their texture dependencies, then expanding skeletal UV-set support.
+
+
+## Skinned primitive material binding implementation — 2026-12-19 (CI pending)
+
+- The skinned GLB importer now captures each primitive's material index and its primitive index, vertex start/count, and index start/count. A missing material remains an explicit null/default-material reference.
+- Material references are checked against the GLB materials array during import.
+- Combined GLB packages now emit `skeletal/material-bindings.json`, linked to the extracted `materials/materials.json` using the source GLB SHA-256 and material count.
+- The sidecar writer validates material index ranges, primitive ordering and contiguous geometry ranges; the package builder reads it back before publication.
+- Focused tests cover the valid primitive-to-material association and rejection of an out-of-range material reference.
+- This preserves the association and dependencies but does not yet compile a skinned material shader or create native Xbox runtime bindings/resources.

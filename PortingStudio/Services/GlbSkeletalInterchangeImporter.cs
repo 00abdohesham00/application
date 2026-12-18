@@ -4,6 +4,14 @@ using System.Text.Json;
 
 namespace PortingStudio.Services;
 
+public sealed record GlbSkeletalPrimitiveMaterialBinding(
+    int PrimitiveIndex,
+    int? MaterialIndex,
+    int VertexStart,
+    int VertexCount,
+    int IndexStart,
+    int IndexCount);
+
 public sealed record GlbSkeletalImportResult(
     SkeletalMeshData Mesh,
     SkeletalMeshValidationReport Validation,
@@ -12,7 +20,8 @@ public sealed record GlbSkeletalImportResult(
     int SkinIndex,
     SkeletalAnimationClip? Animation,
     SkeletalAnimationValidationReport? AnimationValidation,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<GlbSkeletalPrimitiveMaterialBinding>? PrimitiveMaterialBindings = null);
 
 /// <summary>
 /// Imports one embedded, skinned glTF 2.0 binary asset into the engine-neutral
@@ -188,6 +197,14 @@ public sealed class GlbSkeletalInterchangeImporter
 
         JsonElement mesh = meshes[selected.Mesh];
         JsonElement primitives = RequiredArray(mesh, "primitives");
+        JsonElement materialDefinitions = root.TryGetProperty("materials", out JsonElement materialArray)
+            ? materialArray : default;
+        if (materialDefinitions.ValueKind is not (JsonValueKind.Array or JsonValueKind.Undefined) ||
+            (materialDefinitions.ValueKind == JsonValueKind.Array && materialDefinitions.GetArrayLength() > 16384))
+            throw new InvalidDataException("GLB materials must be an array containing no more than 16384 entries.");
+        int materialCount = materialDefinitions.ValueKind == JsonValueKind.Array
+            ? materialDefinitions.GetArrayLength() : 0;
+        var primitiveMaterialBindings = new List<GlbSkeletalPrimitiveMaterialBinding>();
         var positions = new List<Vector3>();
         var weights = new List<IReadOnlyList<BoneWeight>>();
         var normals = new List<Vector3>();
@@ -241,6 +258,15 @@ public sealed class GlbSkeletalInterchangeImporter
                 weightValues1 = ReadWeightVector4(weights1Accessor, vertexCount, accessors, views, binary);
             }
             int vertexBase = positions.Count;
+            int indexBase = indices.Count;
+            int? materialIndex = null;
+            if (primitive.TryGetProperty("material", out JsonElement materialElement))
+            {
+                if (!materialElement.TryGetInt32(out int parsedMaterial) ||
+                    parsedMaterial < 0 || parsedMaterial >= materialCount)
+                    throw new InvalidDataException($"Skinned primitive {primitiveCount} references an invalid material index.");
+                materialIndex = parsedMaterial;
+            }
             for (int v = 0; v < vertexCount; v++)
             {
                 positions.Add(primitivePositions[v]);
@@ -279,6 +305,8 @@ public sealed class GlbSkeletalInterchangeImporter
                 throw new InvalidDataException("Skinned GLB exceeds the 6-million-index safety limit.");
             foreach (int index in primitiveIndices)
                 indices.Add(checked(vertexBase + index));
+            primitiveMaterialBindings.Add(new GlbSkeletalPrimitiveMaterialBinding(
+                primitiveCount, materialIndex, vertexBase, vertexCount, indexBase, primitiveIndices.Length));
             primitiveCount++;
         }
         if (primitiveCount == 0)
@@ -296,7 +324,7 @@ public sealed class GlbSkeletalInterchangeImporter
         {
             "Imported one embedded GLB skinned mesh node and its JOINTS_0/WEIGHTS_0 skin data into the neutral skeletal interchange model.",
             "Only one skinned mesh node, one skin, triangle-list primitives, up to JOINTS_0/WEIGHTS_0 and JOINTS_1/WEIGHTS_1, and embedded GLB buffer data are supported.",
-            "Node transforms on the mesh object, multiple skin-weight sets, morph targets, material bindings and retargeting are not imported.",
+            "Node transforms on the mesh object, morph targets and retargeting are not imported. Per-primitive material indices are preserved in the companion skeletal material-binding sidecar.",
             "Optional NORMAL and TANGENT are imported from FLOAT accessors; TEXCOORD_0 supports FLOAT or normalized unsigned-byte/unsigned-short VEC2 accessors. Each semantic must be present consistently across every primitive; other UV sets are not imported.",
             "Animation import supports one clip with LINEAR translation, rotation and scale channels targeting joints in the selected skin. STEP, CUBICSPLINE, morph-weight and non-joint channels are rejected.",
             "This is a neutral interchange import only; it does not decode encrypted PS4 game assets or generate Xbox 360-native skinning or animation resources."
@@ -305,7 +333,7 @@ public sealed class GlbSkeletalInterchangeImporter
             warnings.Add("The source GLB contains no skeletal animation clip.");
         return new GlbSkeletalImportResult(
             skeletalMesh, validation, Path.GetFileName(fullPath), selected.Node, selected.Skin,
-            animation, animationValidation, warnings);
+            animation, animationValidation, warnings, primitiveMaterialBindings.AsReadOnly());
     }
 
     private sealed record AnimationChannelData(float[] Times, float[] Values, int Components);

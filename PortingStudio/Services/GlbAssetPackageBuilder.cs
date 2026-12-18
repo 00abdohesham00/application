@@ -86,6 +86,7 @@ public sealed class GlbAssetPackageBuilder
             GlbSkeletalImportResult? skeletal = null;
             string? skeletalInterchangeRelativePath = null;
             string? skeletalPaletteRelativePath = null;
+            string? skeletalMaterialBindingsRelativePath = null;
             string? skinnedVertexStreamRelativePath = null;
             Xbox360SkinnedVertexStreamPackageResult? skinnedStreams = null;
             if (ContainsSkinnedMeshNode(source, cancellationToken))
@@ -140,6 +141,19 @@ public sealed class GlbAssetPackageBuilder
 
             GlbMaterialTextureExtractionResult materials = new GlbMaterialTextureExtractor().Extract(
                 source, Path.Combine(staging, "materials"), cancellationToken);
+            if (skeletal is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                skeletalMaterialBindingsRelativePath = "skeletal/material-bindings.json";
+                new SkeletalMaterialBindingFileService().Save(
+                    Path.Combine(staging, skeletalMaterialBindingsRelativePath),
+                    Path.GetFileName(source), sourceHash, materials.ManifestPath,
+                    skeletal.PrimitiveMaterialBindings ?? Array.Empty<GlbSkeletalPrimitiveMaterialBinding>(),
+                    cancellationToken);
+                _ = new SkeletalMaterialBindingFileService().Load(
+                    Path.Combine(staging, skeletalMaterialBindingsRelativePath),
+                    sourceHash, materials.MaterialsWritten, cancellationToken);
+            }
             cancellationToken.ThrowIfCancellationRequested();
 
             string sourceHashAfter = HashFile(source, cancellationToken);
@@ -177,6 +191,7 @@ public sealed class GlbAssetPackageBuilder
                     schema = SkeletalInterchangeFileService.CurrentSchema,
                     interchange = skeletalInterchangeRelativePath,
                     palettePartition = skeletalPaletteRelativePath,
+                    materialBindings = skeletalMaterialBindingsRelativePath,
                     skinnedVertexStreams = skinnedVertexStreamRelativePath,
                     skinnedVertexStreamBatches = skinnedStreams?.Manifest.Batches.Count ?? 0,
                     skinnedVertexStreamStride = Xbox360SkinnedVertexStreamPackageWriter.VertexStride,
@@ -202,7 +217,7 @@ public sealed class GlbAssetPackageBuilder
                     "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
                     "Extracted image files are copied, not pixel-decoded or transcoded.",
                     "PBR metadata is preserved for interchange; shader generation and Xenos texture packing are not performed.",
-                    "When one skinned mesh node is present, neutral skeleton/weights/optional animation, a palette-planning sidecar and application-defined skinned vertex/index streams are included; these are not native Xbox 360 skinning or animation resources.",
+                    "When one skinned mesh node is present, neutral skeleton/weights/optional animation, primitive-to-material bindings, a palette-planning sidecar and application-defined skinned vertex/index streams are included; these are not native Xbox 360 skinning or animation resources.",
                     "PS4 encrypted package extraction, proprietary game-resource decoding, executable conversion and runtime validation are not performed."
                 }
             };

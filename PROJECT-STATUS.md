@@ -543,3 +543,8 @@ WPF Release build, regression project compilation, skeletal GLB import, skeletal
 - The test verifies the imported positions remain correct, proving that the importer honors the declared byteStride for valid interleaved data.
 - The same suite rejects invalid stride values and normalized mesh-index accessors.
 - Overall engineering estimate remains 47%; native Xbox 360 resource/runtime integration and real-game validation remain major open milestones.
+
+
+## Skinned primitive material binding implementation (CI pending)
+
+The skinned GLB path now retains per-primitive material indices and source geometry ranges, emits a source-hash-linked `skeletal/material-bindings.json` sidecar alongside extracted PBR materials, and validates/read-backs the sidecar during package assembly. Focused tests cover valid linkage and out-of-range material references. Native shader compilation and runtime texture/sampler bindings remain open.
