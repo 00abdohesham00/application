@@ -166,6 +166,13 @@ public sealed class Xbox360DdsMipResourcePackageAssembler
 
             string writtenLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
                 .WriteDescriptor(layout, packagePath, layoutPath, cancellationToken);
+            Xbox360TextureResourcePackageVerificationReport finalVerification =
+                new Xbox360TextureResourcePackageVerifier().Verify(
+                    writtenLayoutPath, packagePath, cancellationToken);
+            if (!finalVerification.IsValid ||
+                !string.Equals(finalVerification.PackageSha256, packageHash, StringComparison.OrdinalIgnoreCase))
+                throw new IOException(
+                    "Combined DDS resource package failed its final descriptor, length or SHA-256 verification.");
 
             return new(
                 packagePath, writtenLayoutPath, writtenBytes, packageHash, layout);
