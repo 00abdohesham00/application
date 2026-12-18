@@ -3264,6 +3264,35 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tgaXenosPackageVerification.ConversionReplayed &&
         tgaXenosPackageVerification.ActualOutputSha256 == tgaXenosPackage.Manifest.OutputSha256);
 
+    string tgaResourceLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
+        .WriteTgaRgba8Surface(tgaXenosPackageDirectory, tgaXenosPackage.Manifest);
+    Xbox360TextureResourceLayout generatedTgaResourceLayout =
+        new Xbox360TextureResourceLayoutReader().Read(tgaResourceLayoutPath);
+    Xbox360TextureResourceAddressAuditReport generatedTgaAddressAudit =
+        new Xbox360TextureResourceAddressAuditor().Audit(generatedTgaResourceLayout);
+    Xbox360TextureResourcePackageVerificationReport generatedTgaPackageAudit =
+        new Xbox360TextureResourcePackageVerifier().Verify(
+            tgaResourceLayoutPath, tgaXenosPackage.TextureDataPath);
+    Check("Verified TGA Xenos exports generate a schema-v1 RGBA8 resource descriptor",
+        File.Exists(tgaResourceLayoutPath) &&
+        generatedTgaResourceLayout.Dimension == Xbox360TextureResourceDimension.Texture2D &&
+        generatedTgaResourceLayout.Format == Xbox360TextureResourceFormat.RGBA8 &&
+        generatedTgaResourceLayout.Subresources.Count == 1 &&
+        generatedTgaResourceLayout.Subresources[0].DataLength == tgaXenosPackage.Manifest.OutputBytes);
+    Check("Generated TGA resource descriptor passes package verification and tiled-address assessment",
+        generatedTgaPackageAudit.IsValid &&
+        generatedTgaAddressAudit.LayoutIsStructurallyValid &&
+        generatedTgaAddressAudit.AllSubresourcesAssessable);
+    bool duplicateTgaResourceLayoutRejected = false;
+    try
+    {
+        new Xbox360TextureResourceLayoutDescriptorWriter()
+            .WriteTgaRgba8Surface(tgaXenosPackageDirectory, tgaXenosPackage.Manifest);
+    }
+    catch (IOException) { duplicateTgaResourceLayoutRejected = true; }
+    Check("TGA resource descriptor writer refuses to overwrite an existing sidecar",
+        duplicateTgaResourceLayoutRejected);
+
     byte[] originalTgaXenosPackageBytes = File.ReadAllBytes(tgaXenosPackage.TextureDataPath);
     File.WriteAllBytes(tgaXenosPackage.TextureDataPath,
         originalTgaXenosPackageBytes.Concat(new byte[] { 0x5a }).ToArray());
