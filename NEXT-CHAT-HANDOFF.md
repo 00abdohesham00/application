@@ -383,3 +383,16 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - Full regression, shader generation, Xenos DDS tiler and source cancellation were skipped.
 - Updated progress estimates: A 73%, B 55%, C 42%, D 28%, E 75%, F 9%, G 52%, H 75%, overall 47%.
 - Next high-value tasks: support additional UV sets and material bindings for skinned GLBs, preserve material/texture dependencies through prepared-package assembly, expand normalized/strided accessor support carefully, then deepen native Xenos/Xbox resource and runtime work.
+
+
+## Verified GLB accessor hardening checkpoint — 2026-12-19
+
+- Code commits: `be5ad72e04d24c47cdfb679652f6aa3fe35a978d` (accessor alignment/stride validation) and `b3aae232d7212b8787e24dcfde5a13b3e6f43333` (reject normalized mesh indices).
+- Windows CI run #2741 passed for the first code commit: https://github.com/00abdohesham00/application/actions/runs/50400380144.
+- Windows CI run #2743 passed for the second code commit: https://github.com/00abdohesham00/application/actions/runs/50400607340. PR validation run #2744 also passed: https://github.com/00abdohesham00/application/actions/runs/50400615059.
+- Accessor reads now validate component-width alignment, embedded view bounds, and explicit byteStride constraints (4–252 bytes, divisible by four, and at least the element width).
+- Mesh index accessors marked normalized are rejected as invalid glTF input.
+- Regression tests cover malformed byteStride and normalized index accessors. Existing valid skeletal import, palette partition, prepared-package integration, TT Games extraction, Xbox vertex streams, PS4 metadata/fingerprinting and semantic validation checks passed.
+- Full regression, shader-generation, Xenos DDS tiler and source-cancellation suites remain skipped by the workflow.
+- Latest known overall engineering estimate remains 47%; these reliability fixes do not close the larger missing native Xbox resource/runtime and real-game validation milestones.
+- Next substantial implementation target: preserve skinned GLB primitive/material bindings and connect their texture/material dependencies into prepared-package validation, then broaden skeletal attributes beyond TEXCOORD_0.

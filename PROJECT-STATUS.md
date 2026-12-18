@@ -514,3 +514,21 @@ WPF Release build, regression project compilation, skeletal GLB import, skeletal
 | **Overall end-to-end project** | **47%** |
 
 These are engineering estimates, not end-to-end game-port success. The current stream files remain application-defined intermediates. Native Xbox 360 resource serialization/runtime execution, additional UV sets, material bindings, and real-game validation remain open work.
+
+
+---
+
+## Verified GLB accessor hardening checkpoint — 2026-12-19
+
+**Code commits:** `be5ad72e04d24c47cdfb679652f6aa3fe35a978d`, `b3aae232d7212b8787e24dcfde5a13b3e6f43333`  
+**Windows CI:** [run #2741 — passed](https://github.com/00abdohesham00/application/actions/runs/50400380144), [run #2743 — passed](https://github.com/00abdohesham00/application/actions/runs/50400607340), [PR run #2744 — passed](https://github.com/00abdohesham00/application/actions/runs/50400615059)
+
+- GLB accessor reads now enforce component-width alignment and bufferView bounds.
+- Explicit byteStride values are restricted to valid 4-byte-aligned values from 4 through 252 bytes and must be large enough for the accessor element.
+- Normalized mesh index accessors are rejected; glTF mesh indices must be unsigned integer values, not normalized vertex attributes.
+- Added focused regression cases for malformed byteStride and normalized indices.
+- The 47% overall project estimate remains unchanged; these are reliability improvements, not native Xbox 360 runtime integration.
+
+### CI coverage
+
+WPF Release build, regression project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex streams, PS4 metadata, PS4 PKG fingerprinting and semantic validation passed. Full regression, shader generation, Xenos DDS tiler and source cancellation were skipped.

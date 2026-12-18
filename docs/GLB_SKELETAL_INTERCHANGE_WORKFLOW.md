@@ -64,7 +64,7 @@ The combined GLB package builder now runs prepared-package semantic validation b
 
 ## Skinned vertex/index stream preparation
 
-For skinned GLBs, the combined package also generates `skeletal/skinned-vertex-streams`. Each palette batch has a 60-byte little-endian vertex record (FLOAT32 position at byte 0, eight UInt16 palette-local joint indices at byte 12, eight FLOAT32 weights at byte 28) and a UInt32 little-endian triangle index buffer. The manifest records each batch's global-joint palette mapping, payload sizes/hashes and source skeleton/palette hashes. The writer reads back and verifies generated binary payloads before package publication. This is an application-defined intermediate layout only; no native Xbox 360 declaration, fetch descriptor, shader, XG/XPR resource or runtime binding is generated.
+For skinned GLBs, the combined package also generates `skeletal/skinned-vertex-streams`. Each palette batch has a 96-byte little-endian vertex record: FLOAT32 position at byte 0, optional FLOAT32 normal at byte 12, optional FLOAT32 tangent (including handedness) at byte 24, optional FLOAT32 TEXCOORD_0 at byte 40, eight UInt16 palette-local joint indices at byte 48, and eight FLOAT32 weights at byte 64. Missing optional attributes are zero-filled and omitted from the manifest's semantic attribute list. Each batch also has a UInt32 little-endian triangle index buffer. The manifest records each batch's global-joint palette mapping, payload sizes/hashes and source skeleton/palette hashes. The writer reads back and verifies generated binary payloads before package publication. This is an application-defined intermediate layout only; no native Xbox 360 declaration, fetch descriptor, shader, XG/XPR resource or runtime binding is generated.
 
 
 The skinned stream manifest also records aggregate output vertex/triangle counts and verifies these against the sum of read-back batch payloads. The verifier requires the exact declared attribute strings and source skeleton/palette SHA-256 values.
@@ -91,3 +91,8 @@ The focused GLB fixture suite exercises all three supported TEXCOORD_0 component
 
 
 The schema-v2 skinned stream manifest identifies the optional vertex semantics that are present. The fixed 96-byte application-defined intermediate record reserves stable offsets for all supported attributes and skinning data. It is not a native Xbox 360 fetch declaration.
+
+
+## glTF accessor validation hardening
+
+The skinned importer validates accessor component alignment and embedded bufferView bounds. Explicit vertex byteStride values must be 4-byte aligned, between 4 and 252 bytes, large enough for the accessor element, and aligned to the accessor component width. Mesh index accessors must use unsigned integer components and must not be normalized. Focused regression cases reject malformed strides and normalized index accessors. These checks do not imply support for sparse accessors or external GLB buffers.
