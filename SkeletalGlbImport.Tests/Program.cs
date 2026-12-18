@@ -111,6 +111,13 @@ try
     ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
         unknownMaterialBindingPath, package.SourceSha256, expectedMaterialCount: package.Materials),
         "material-binding sidecar rejects unknown root fields");
+    string unknownPrimitiveBindingPath = Path.Combine(temp, "unknown-primitive-binding-field.json");
+    JsonObject unknownPrimitiveBinding = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
+    unknownPrimitiveBinding["bindings"]![0]!["unexpected"] = true;
+    File.WriteAllText(unknownPrimitiveBindingPath, unknownPrimitiveBinding.ToJsonString());
+    ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
+        unknownPrimitiveBindingPath, package.SourceSha256, expectedMaterialCount: package.Materials),
+        "material-binding sidecar rejects unknown primitive-binding fields");
     string duplicateMaterialBindingPath = Path.Combine(temp, "duplicate-material-binding-field.json");
     string materialBindingJson = File.ReadAllText(materialBindingsPath);
     File.WriteAllText(duplicateMaterialBindingPath,
