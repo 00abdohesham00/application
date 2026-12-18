@@ -3058,6 +3058,30 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         !duplicateTgaXenosManifest.IsValid &&
         duplicateTgaXenosManifest.Issues.Any(issue =>
             issue.Contains("duplicate JSON property", StringComparison.OrdinalIgnoreCase)));
+
+    string caseVariantDuplicateTgaManifest = tgaXenosManifestText.Replace(
+        "\"schemaVersion\": 1,",
+        "\"schemaVersion\": 1,\n  \"SchemaVersion\": 1,",
+        StringComparison.Ordinal);
+    File.WriteAllText(tgaXenosPackage.ManifestPath, caseVariantDuplicateTgaManifest);
+    TgaXbox360TextureVerificationReport caseVariantDuplicateTgaVerification =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaXenosPackage.ManifestPath);
+    Check("TGA Xenos package verifier rejects case-variant duplicate manifest properties",
+        !caseVariantDuplicateTgaVerification.IsValid &&
+        caseVariantDuplicateTgaVerification.Issues.Any(issue =>
+            issue.Contains("duplicate JSON property", StringComparison.OrdinalIgnoreCase)));
+
+    string unknownTgaManifest = tgaXenosManifestText.Replace(
+        "\"schemaVersion\": 1,",
+        "\"schemaVersion\": 1,\n  \"untrustedExtra\": true,",
+        StringComparison.Ordinal);
+    File.WriteAllText(tgaXenosPackage.ManifestPath, unknownTgaManifest);
+    TgaXbox360TextureVerificationReport unknownTgaManifestVerification =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaXenosPackage.ManifestPath);
+    Check("TGA Xenos package verifier rejects undeclared manifest properties",
+        !unknownTgaManifestVerification.IsValid &&
+        unknownTgaManifestVerification.Issues.Any(issue =>
+            issue.Contains("untrustedExtra", StringComparison.OrdinalIgnoreCase)));
     File.WriteAllBytes(tgaXenosPackage.ManifestPath, originalTgaXenosManifestBytes);
 
     bool duplicateTgaXenosPackageRejected = false;
