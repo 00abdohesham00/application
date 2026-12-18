@@ -614,3 +614,20 @@ Prepared-package semantic validation now loads the unique sibling skeletal inter
 - Windows CI for the latest combined checkpoint has not yet been observed. Do not treat this batch as verified until the build and focused suites pass.
 
 The current engineering estimate remains approximately **48% overall**. This batch improves reliability and traceability of the skeletal material pipeline; it does not add native Xbox 360 resource serialization, shader bytecode, runtime integration, or real-game conversion validation.
+
+
+
+## 2026-12-19 — Semantic validation and mesh-analysis cancellation follow-up (verified)
+
+**Code/test checkpoint:** `b1eb2a61111b299f007333de37c7302c6aada804`  
+**Regression-fixture correction:** `895e28718a584eab2b8153c6c69780cca06285b5`  
+**Windows push CI:** [run #50409763618 — passed](https://github.com/00abdohesham00/application/actions/runs/50409763618)  
+**Windows PR CI:** [run #50409768237 — passed](https://github.com/00abdohesham00/application/actions/runs/50409768237)
+
+- Prepared-package semantic validation now reports duplicate `newmtl` declarations within one MTL library instead of silently collapsing them into a set.
+- Hashing the skeletal and palette source sidecars for skinned vertex-stream package validation now uses bounded incremental SHA-256 reads and checks the cancellation token between chunks.
+- Prepared mesh-quality analysis now checks cancellation at entry, passes the token into `IndexedMeshBufferReader.Read`, and checks cancellation before publishing its report.
+- Added regression coverage for duplicate MTL declarations and pre-cancelled mesh-quality analysis. The first CI attempt exposed an incorrectly escaped newline in the new test fixture; the fixture was corrected in commit `895e287`, and the latest push and PR workflows passed.
+- Latest push workflow verified the WPF Release build, regression-project compilation, focused skeletal/PS4/TT Games/Xbox vertex-stream suites, and semantic-validation tests. The workflow policy skipped the full regression, shader, Xenos DDS tiler, and source-asset cancellation suites; these are not newly verified by this run.
+
+The overall engineering estimate remains approximately **48%**. These changes improve validation reliability and cancellation responsiveness; they do not add native Xbox 360 resource serialization, final shader bytecode/runtime integration, encrypted PS4 package extraction, or real-game conversion validation.
