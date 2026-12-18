@@ -918,6 +918,50 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
             !item.DeclaredRangeCoversConservativeUpperBound) &&
         belowUpperBoundCubeAddressAudit.Warnings.Count == 6);
 
+    var arrayResourceLayout = new Xbox360TextureResourceLayout(
+        1, Xbox360TextureResourceDimension.Texture2D, 64, 32, 1, 2,
+        Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
+        true, false, 0, 2, 0, 4096, 4096, 17408,
+        new[]
+        {
+            new Xbox360TextureResourceSubresource(0, 0, 0, 2048, 16, 8, 1, 32),
+            new Xbox360TextureResourceSubresource(0, 1, 2048, 2048, 16, 8, 1, 32),
+            new Xbox360TextureResourceSubresource(1, 0, 4096, 8192, 8, 4, 1, 32),
+            new Xbox360TextureResourceSubresource(1, 1, 12288, 8192, 8, 4, 1, 32),
+            new Xbox360TextureResourceSubresource(2, 0, 20480, 512, 4, 2, 1, 32),
+            new Xbox360TextureResourceSubresource(2, 1, 20992, 512, 4, 2, 1, 32)
+        });
+    Check("Xenos resource layout accepts a complete two-layer 2D mip package",
+        resourceLayoutReader.Validate(arrayResourceLayout).IsValid);
+
+    Xbox360TextureResourceStoragePlan arrayStoragePlan =
+        new Xbox360TextureResourceStoragePlanner(resourceLayoutReader).Plan(arrayResourceLayout);
+    Check("Xenia-reference storage planner matches visible base and aligned intermediate/final mip sizes",
+        arrayStoragePlan.IsAssessable &&
+        arrayStoragePlan.LayerCount == 2 &&
+        arrayStoragePlan.RequiredBaseRegionBytes == 4096 &&
+        arrayStoragePlan.RequiredMipRegionBytes == 17408 &&
+        arrayStoragePlan.BaseRegionCoversReferenceSize &&
+        arrayStoragePlan.MipRegionCoversReferenceSize &&
+        arrayStoragePlan.MipLevels[1].AllBlocksBytes == 16384 &&
+        arrayStoragePlan.MipLevels[1].RequiredStoredBytes == 16384 &&
+        arrayStoragePlan.MipLevels[2].VisibleBlocksBytes == 1024 &&
+        arrayStoragePlan.MipLevels[2].RegionOffsetBytes == 16384);
+
+    Xbox360TextureResourceStoragePlan mismatchedArrayPitchPlan =
+        new Xbox360TextureResourceStoragePlanner(resourceLayoutReader).Plan(
+            arrayResourceLayout with
+            {
+                Subresources = arrayResourceLayout.Subresources.Select(item =>
+                    item.MipLevel == 1 && item.ArraySlice == 1
+                        ? item with { PitchInBlocks = 64 }
+                        : item).ToArray()
+            });
+    Check("Xenia-reference storage planner reports descriptor pitch differences without changing its size estimate",
+        !mismatchedArrayPitchPlan.AllDescriptorPitchesMatchReference &&
+        mismatchedArrayPitchPlan.Warnings.Any(warning =>
+            warning.Contains("Mip 1", StringComparison.Ordinal)));
+
     var volumeResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture3D, 32, 16, 8, 1,
         Xbox360TextureResourceFormat.RGBA8, Xbox360TextureEndianMode.Swap8In16,
