@@ -230,3 +230,11 @@ The local pull brings down the branch commits that are actually pushed to GitHub
 - Added a dedicated cancellation control and pass the token through inspection, conversion and verification.
 - The output is an intermediate Xenos tiled block surface only. It does not create native XPR/XG resources, convert lower mips, infer game-specific formats, or provide runtime bindings.
 - Windows WPF build and regression-project compilation for this UI increment are pending CI. Existing service regression fixtures cover the BC3 conversion and verifier path; the development-branch workflow skips full regression execution.
+
+## 2026-12-18 — DDS BC mip-chain package workflow
+
+- Added a BC1/BC2/BC3/BC5 DDS mip-chain package builder and a desktop toolbar action.
+- The workflow validates a single 2D non-cubemap source, reads a bounded source snapshot, tiles each declared mip independently, checks source identity/metadata consistency, and writes hash-inventoried payloads.
+- The UI supports cancellation, keeps generated output outside the source project, and verifies the resulting mip package before reporting success.
+- Regression coverage includes BC1 and BC3 package generation/verification and pre-cancellation. CI execution is pending; do not interpret compilation as execution.
+- This remains an intermediate asset-data workflow, not a native XPR/XG resource or a complete game port. Packed mip tails, title-specific metadata and runtime bindings are not generated.
