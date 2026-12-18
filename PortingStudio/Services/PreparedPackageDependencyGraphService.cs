@@ -416,8 +416,18 @@ public sealed class PreparedPackageDependencyGraphService
                         throw new InvalidDataException("Skeletal material-binding sidecar has invalid source/material manifest metadata.");
 
                     string sourceHash = hashElement.GetString()!;
-                    _ = new SkeletalMaterialBindingFileService().Load(
-                        materialBindingPath, sourceHash, materialCount, cancellationToken);
+                    SkeletalMaterialBindingLoadResult bindingLoad =
+                        new SkeletalMaterialBindingFileService().Load(
+                            materialBindingPath, sourceHash, materialCount, cancellationToken);
+                    SkeletalInterchangeLoadResult skeletalLoad =
+                        new SkeletalInterchangeFileService().Load(skeletalPath, cancellationToken);
+                    GlbSkeletalPrimitiveMaterialBinding lastBinding = bindingLoad.Bindings[^1];
+                    long boundVertexEnd = checked((long)lastBinding.VertexStart + lastBinding.VertexCount);
+                    long boundIndexEnd = checked((long)lastBinding.IndexStart + lastBinding.IndexCount);
+                    if (boundVertexEnd != skeletalLoad.Document.Mesh.Positions.Count ||
+                        boundIndexEnd != skeletalLoad.Document.Mesh.TriangleIndices.Count)
+                        throw new InvalidDataException(
+                            "Skeletal material-binding primitive ranges do not cover the complete sibling skeletal interchange geometry.");
                     string materialManifestPath = Path.Combine(root, "materials", "materials.json");
                     if (!File.Exists(materialManifestPath))
                         throw new InvalidDataException("Skeletal material-binding material manifest is missing.");
