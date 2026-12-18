@@ -136,3 +136,10 @@ This is an integrity gate for the application's own opaque byte copy; it does no
 
 
 The extractor now checks every existing output-parent ancestor for reparse points before creating the parent directory, then rechecks the parent and the newly created private staging directory. This avoids traversing a linked output parent before the safety check. A focused regression attempts a symbolic-link parent and confirms no destination is created through it when the platform permits creating the link.
+
+
+## Synthetic CC4/HDR parser regression coverage (2026-12-18)
+
+The focused TT Games extraction test executable now builds synthetic CC4/0TAD companion headers and exercises the physical-record parser. Fixtures cover the public-research-derived record-type branches -13, -12, -10 and -9, including compressed-size/flag handling and the packed high/low offset form. Additional cases cover a valid in-bounds record, an out-of-DAT range, a truncated physical table and pre-cancelled inspection.
+
+These tests validate the implementation against controlled byte fixtures only. They do not establish that every branch is used by LEGO Batman 3 or another retail title; real authorized DAT/HDR samples are still required to validate title/build applicability.

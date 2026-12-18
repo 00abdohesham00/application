@@ -178,3 +178,10 @@ The full game-port boundary is unchanged: no encrypted PFS extraction, native XP
 Added Ps4PkgFingerprintComparisonService and a desktop toolbar action **Compare Two PKGs**. Select two authorized PKGs in baseline/newer order; the workflow computes bounded raw SHA-256 fingerprints for both and writes a JSON report. Entry IDs are classified as unchanged, changed, added, removed or ambiguous. Duplicate IDs are never paired heuristically. Offsets are ignored, encrypted payloads remain ciphertext, and the report is explicitly non-semantic.
 
 Focused test fixtures cover all five classifications, invalid SHA-256 rejection and cancellation. The latest code commit at the time of this note must be checked in CI before pulling; do not claim validation until the current workflow run has completed.
+
+
+## 2026-12-18 — CC4 physical-record parser coverage
+
+Added synthetic CC4/0TAD HDR fixtures in TtGamesDatExtraction.Tests. Tests exercise record-layout branches -13, -12, -10 and -9, compressed-size/flag interpretation, split high/low payload offsets, valid and out-of-bounds ranges, truncated tables and cancellation. These controlled fixtures validate parser behavior but do not prove a branch is used by a specific LEGO retail title.
+
+Latest code checkpoint: `a803dd3d9f2a336f44ad1013506e8aca0ebb7c19`. GitHub Actions run `50381081973` passed WPF Release build, regression project compilation, TT Games extraction tests, Xbox 360 vertex-stream tests, PS4 metadata checks and PS4 PKG fingerprint/comparison checks. Full regression, semantic validation, shader generation and Xenos tiler suites remain deferred by development workflow policy.
