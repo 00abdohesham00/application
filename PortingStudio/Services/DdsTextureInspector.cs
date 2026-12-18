@@ -145,6 +145,10 @@ public sealed class DdsTextureInspector
                 depth = CheckedDimension(ReadUInt32(header, 24), "depth");
                 resourceDimension = "Texture3D";
             }
+            else
+            {
+                resourceDimension = "Texture2D";
+            }
             if (isCubeMap)
             {
                 cubeFaceCount = BitOperations.PopCount(caps2 & 0x0000fc00u);
