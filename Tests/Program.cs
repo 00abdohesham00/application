@@ -826,7 +826,8 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos packed mip planner handles rectangular textures with a shorter-side tail",
         rectangularPackedMipPlan.FirstPackedMipLevel == 2 &&
         rectangularPackedMipPlan.Levels[2] is { IsPacked: true, OffsetXInBlocks: 0, OffsetYInBlocks: 16 } &&
-        rectangularPackedMipPlan.Levels[4] is { IsPacked: true, OffsetXInBlocks: 2, OffsetYInBlocks: 0 });
+        rectangularPackedMipPlan.Levels[4] is { IsPacked: true, OffsetXInBlocks: 0, OffsetYInBlocks: 4 } &&
+        rectangularPackedMipPlan.Levels[5] is { IsPacked: true, OffsetXInBlocks: 16, OffsetYInBlocks: 0 });
 
     Xbox360PackedMipTailPlan volumePackedMipPlan = packedMipPlanner.Plan(
         Xbox360TextureResourceDimension.Texture3D, 32, 32, 64,
