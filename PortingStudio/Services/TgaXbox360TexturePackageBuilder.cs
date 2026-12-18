@@ -27,6 +27,14 @@ public sealed record TgaXbox360TexturePackageResult(
     string ManifestPath,
     TgaXbox360TexturePackageManifest Manifest);
 
+public sealed record TgaXbox360TextureVerificationReport(
+    bool IsValid,
+    bool SourceVerified,
+    bool ConversionReplayed,
+    long ActualOutputBytes,
+    string? ActualOutputSha256,
+    IReadOnlyList<string> Issues);
+
 /// <summary>
 /// Persists an explicitly configured TGA-to-Xenos RGBA8 tiled surface with a
 /// hash-backed manifest. This is an intermediate surface package, not a
