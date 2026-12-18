@@ -4634,6 +4634,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             file.SourceRelativePath.EndsWith("second.obj", StringComparison.OrdinalIgnoreCase)
                 ? file.SubmeshDetails.All(detail => detail.ConnectedComponents == 2)
                 : file.SubmeshDetails.All(detail => detail.ConnectedComponents == 1)));
+    using (var cancelledMeshQuality = new CancellationTokenSource())
+    {
+        cancelledMeshQuality.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(
+                sharedPackageOutput, batchMeshConversion, cancelledMeshQuality.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Prepared mesh quality analysis honors pre-cancellation before touching output",
+            cancellationObserved);
+    }
 
     string budgetTgaPath = Path.Combine(sharedPackageOutput, "Textures", "budget-fixture.tga");
     Directory.CreateDirectory(Path.GetDirectoryName(budgetTgaPath)!);
