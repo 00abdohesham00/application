@@ -203,8 +203,11 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         double maxU = double.NegativeInfinity, maxV = double.NegativeInfinity;
         int outsideUv = 0;
 
-        foreach (IndexedMeshVertex vertex in submesh.Vertices)
+        for (int vertexIndex = 0; vertexIndex < submesh.Vertices.Count; vertexIndex++)
         {
+            if ((vertexIndex & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            IndexedMeshVertex vertex = submesh.Vertices[vertexIndex];
             minX = Math.Min(minX, vertex.PositionX); minY = Math.Min(minY, vertex.PositionY); minZ = Math.Min(minZ, vertex.PositionZ);
             maxX = Math.Max(maxX, vertex.PositionX); maxY = Math.Max(maxY, vertex.PositionY); maxZ = Math.Max(maxZ, vertex.PositionZ);
             minU = Math.Min(minU, vertex.TextureU); minV = Math.Min(minV, vertex.TextureV);
@@ -212,6 +215,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
             if (vertex.TextureU < 0 || vertex.TextureU > 1 || vertex.TextureV < 0 || vertex.TextureV > 1)
                 outsideUv++;
         }
+        cancellationToken.ThrowIfCancellationRequested();
 
         double dx = maxX - minX, dy = maxY - minY, dz = maxZ - minZ;
         double diagonalSquared = dx * dx + dy * dy + dz * dz;
@@ -300,10 +304,16 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 opposite++;
         }
 
-        int connectedComponents = referencedVertices
-            .Select(index => FindComponent(index))
-            .Distinct()
-            .Count();
+        var componentRoots = new HashSet<int>();
+        int referencedIndex = 0;
+        foreach (ushort index in referencedVertices)
+        {
+            if ((referencedIndex++ & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            componentRoots.Add(FindComponent(index));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        int connectedComponents = componentRoots.Count;
 
         return new MeshSubmeshQuality(
             submesh.MaterialName, submesh.Vertices.Count, submesh.Indices.Count / 3,
