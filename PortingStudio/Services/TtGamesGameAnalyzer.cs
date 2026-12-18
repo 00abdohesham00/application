@@ -504,7 +504,24 @@ public sealed class TtGamesGameAnalyzer
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
             text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], prefix SHA-256 (first up to 64 KiB): {dat.PrefixSha256}, HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
+        {
             text.AppendLine($"    Structure: {dat.StructuralAssessment}");
+            if (dat.PhysicalRecords is { Count: > 0 } records)
+            {
+                text.AppendLine($"    CC4 physical record metadata: {records.Count:N0} retained; {dat.PhysicalRecordsOmitted:N0} omitted.");
+                foreach (TtGamesDatPhysicalRecord record in records.Take(8))
+                {
+                    text.AppendLine(
+                        $"      Record {record.Index:N0}: DAT offset 0x{record.PayloadOffset:X}, stored {FormatBytes(record.StoredSize)}, unpacked {FormatBytes(record.UnpackedSize)}, compressed: {(record.IsCompressed ? "yes" : "no")}, within DAT bounds: {(record.IsWithinDatBounds ? "yes" : "no")}");
+                }
+                if (records.Count > 8)
+                    text.AppendLine($"      ... {records.Count - 8:N0} additional retained record(s) are available in the JSON report.");
+            }
+            else if (dat.PhysicalRecordsOmitted > 0)
+            {
+                text.AppendLine($"    CC4 physical record metadata: {dat.PhysicalRecordsOmitted:N0} records omitted from the report preview.");
+            }
+        }
         if (report.SourceAssetInventory is { } sourceInventory)
         {
             int verified = sourceInventory.Files.Count(item =>
