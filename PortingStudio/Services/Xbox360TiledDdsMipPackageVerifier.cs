@@ -13,7 +13,8 @@ public static class Xbox360TiledDdsMipPackageVerifier
 
     public static Xbox360TiledDdsMipPackageManifest Verify(
         string packageDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? originalSourcePath = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
         cancellationToken.ThrowIfCancellationRequested();
@@ -74,6 +75,25 @@ public static class Xbox360TiledDdsMipPackageVerifier
         if (manifest.Mips is null || manifest.MipCount is < 1 or > Xbox360TiledDdsMipPackageWriter.MaximumMipCount ||
             manifest.Mips.Count != manifest.MipCount)
             throw new InvalidDataException("Package manifest mip count is invalid.");
+
+        if (originalSourcePath is not null)
+        {
+            string source = Path.GetFullPath(originalSourcePath);
+            if (!File.Exists(source) || HasReparsePointInPath(source))
+                throw new InvalidDataException("Original DDS source is missing or traverses a reparse point.");
+            if (manifest.SourceFileName is null || !manifest.SourceBytes.HasValue ||
+                manifest.SourceSha256 is null)
+                throw new InvalidDataException("Package manifest does not contain source identity required for source verification.");
+            var sourceInfo = new FileInfo(source);
+            if (!string.Equals(sourceInfo.Name, manifest.SourceFileName, StringComparison.Ordinal) ||
+                sourceInfo.Length != manifest.SourceBytes.Value)
+                throw new InvalidDataException("Original DDS source filename or byte count does not match the package manifest.");
+            string actualSourceHash = HashFile(source, cancellationToken);
+            if (!CryptographicOperations.FixedTimeEquals(
+                    Convert.FromHexString(actualSourceHash),
+                    Convert.FromHexString(manifest.SourceSha256)))
+                throw new InvalidDataException("Original DDS source SHA-256 does not match the package manifest.");
+        }
 
         int expectedBytesPerBlock = manifest.Format == "BC1" ? 8 : 16;
         int baseWidth = manifest.Mips[0]?.Width ?? 0;
