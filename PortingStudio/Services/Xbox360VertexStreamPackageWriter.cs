@@ -123,6 +123,7 @@ public sealed class Xbox360VertexStreamPackageWriter
         {
             string submeshDirectory = Path.Combine(staging, "submeshes");
             Directory.CreateDirectory(submeshDirectory);
+            FileSystemPathSafety.RejectReparsePoints(submeshDirectory, "Vertex-stream submesh directory");
             var records = new List<Xbox360VertexStreamSubmesh>(document.Submeshes.Count);
             long totalPayloadBytes = 0;
             int totalVertices = 0;
