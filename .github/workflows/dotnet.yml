@@ -41,6 +41,10 @@ jobs:
         run: dotnet build TtGamesDatExtraction.Tests/TtGamesDatExtraction.Tests.csproj --configuration Release
       - name: Run TT Games opaque DAT extraction tests
         run: dotnet run --project TtGamesDatExtraction.Tests/TtGamesDatExtraction.Tests.csproj --configuration Release
+      - name: Build Xbox 360 vertex-stream focused tests
+        run: dotnet build Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
+      - name: Run Xbox 360 vertex-stream focused tests
+        run: dotnet run --project Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
       - name: Build PS4 metadata focused test project
         run: dotnet build Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
       - name: Run PS4 metadata focused checks
@@ -64,6 +68,3 @@ jobs:
       - name: Run source asset cancellation tests
         if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project SourceAssetCancellation.Tests/SourceAssetCancellation.Tests.csproj --configuration Release
-      - name: Run Xbox 360 vertex-stream tests
-        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
-        run: dotnet run --project Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
