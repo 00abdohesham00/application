@@ -645,6 +645,78 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos 2D tiling maps a 64x64 multi-macro-tile surface for every supported block size",
         largeSurfacePeriodsValid);
 
+    // Versioned Xenos resource-layout descriptors validate metadata and explicit package ranges.
+    var resourceLayout = new Xbox360TextureResourceLayout(
+        1, Xbox360TextureResourceDimension.Texture2D, 64, 64, 1, 1,
+        Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
+        true, false, 0, 1, 0, 2048, 2048, 512,
+        new[]
+        {
+            new Xbox360TextureResourceSubresource(0, 0, 0, 2048, 16, 16, 1, 32),
+            new Xbox360TextureResourceSubresource(1, 0, 2048, 512, 8, 8, 1, 32)
+        });
+    var resourceLayoutReader = new Xbox360TextureResourceLayoutReader();
+    Xbox360TextureResourceLayoutValidation validResourceLayout =
+        resourceLayoutReader.Validate(resourceLayout);
+    Check("Xenos resource layout validates explicit BC1 mip dimensions and separated base/mip ranges",
+        validResourceLayout.IsValid && validResourceLayout.DeclaredPackageEnd == 2560);
+    Check("Xenos resource format geometry exposes BC1 4x4 blocks and 8-byte payloads",
+        Xbox360TextureResourceLayoutReader.GetGeometry(Xbox360TextureResourceFormat.BC1) ==
+            new Xbox360TextureResourceFormatGeometry(4, 4, 8));
+    string resourceLayoutPath = Path.Combine(temp, "xenos-resource-layout.json");
+    File.WriteAllText(resourceLayoutPath, System.Text.Json.JsonSerializer.Serialize(
+        resourceLayout, new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        }));
+    Xbox360TextureResourceLayout loadedResourceLayout = resourceLayoutReader.Read(resourceLayoutPath);
+    Check("Xenos resource layout reader round-trips a strict versioned descriptor",
+        loadedResourceLayout == resourceLayout &&
+        loadedResourceLayout.Subresources.SequenceEqual(resourceLayout.Subresources));
+    Xbox360TextureResourceLayout missingResourceSubresource = resourceLayout with
+    {
+        Subresources = new[] { resourceLayout.Subresources[0] }
+    };
+    Check("Xenos resource layout rejects incomplete mip coverage",
+        !resourceLayoutReader.Validate(missingResourceSubresource).IsValid);
+    Xbox360TextureResourceLayout overlappingResourceSubresources = resourceLayout with
+    {
+        Subresources = new[]
+        {
+            resourceLayout.Subresources[0],
+            resourceLayout.Subresources[1] with { DataOffset = 2040 }
+        }
+    };
+    Check("Xenos resource layout rejects overlapping and cross-region subresource ranges",
+        !resourceLayoutReader.Validate(overlappingResourceSubresources).IsValid);
+    Xbox360TextureResourceLayout invalidResourceFormat = resourceLayout with
+    {
+        Format = (Xbox360TextureResourceFormat)999
+    };
+    Check("Xenos resource layout reports unknown format values as validation errors",
+        !resourceLayoutReader.Validate(invalidResourceFormat).IsValid);
+    string duplicateResourceLayoutPath = Path.Combine(temp, "xenos-resource-layout-duplicate.json");
+    File.WriteAllText(duplicateResourceLayoutPath,
+        File.ReadAllText(resourceLayoutPath).Replace(
+            "\"schemaVersion\": 1", "\"schemaVersion\": 1, \"SchemaVersion\": 1",
+            StringComparison.Ordinal));
+    bool duplicateResourceLayoutRejected = false;
+    try { _ = resourceLayoutReader.Read(duplicateResourceLayoutPath); }
+    catch (InvalidDataException) { duplicateResourceLayoutRejected = true; }
+    Check("Xenos resource layout reader rejects case-variant duplicate JSON properties",
+        duplicateResourceLayoutRejected);
+    string unknownResourceLayoutPath = Path.Combine(temp, "xenos-resource-layout-unknown.json");
+    File.WriteAllText(unknownResourceLayoutPath,
+        File.ReadAllText(resourceLayoutPath).Replace(
+            "\"schemaVersion\": 1", "\"schemaVersion\": 1, \"untrustedExtra\": true",
+            StringComparison.Ordinal));
+    bool unknownResourceLayoutRejected = false;
+    try { _ = resourceLayoutReader.Read(unknownResourceLayoutPath); }
+    catch (System.Text.Json.JsonException) { unknownResourceLayoutRejected = true; }
+    Check("Xenos resource layout reader rejects undeclared JSON fields",
+        unknownResourceLayoutRejected);
+
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
     for (int y = 0; y < 32; y++)
