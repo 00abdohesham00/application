@@ -26,3 +26,8 @@ This is an integration of neutral interchange and palette-planning data. It does
 ## Palette sidecar read-back validation
 
 Both the combined GLB package builder and the standalone prepared-package skeletal integration now reload the generated palette sidecar before publishing success. The loader checks schema and safety bounds, palette uniqueness and limits, local joint indices, normalized weights, batch index ranges, aggregate counts and (when the source mesh is supplied) global-joint mappings, source positions, source influence equivalence and exact source triangle order. This is structural/source-consistency validation only; it does not certify a target-console vertex format.
+
+
+## Skinned vertex-stream payloads
+
+Standalone skeletal package integration also writes `SkinnedVertexStreams` under the skeletal asset folder. This separate package contains per-palette-batch 60-byte vertex records and UInt32 indices, with source and palette SHA-256 references. The static mesh vertex-stream schema is not changed. The skinned writer verifies its binary payloads before the supplemental prepared-package manifest is created. These are application-defined intermediates, not native Xbox 360 GPU resources.

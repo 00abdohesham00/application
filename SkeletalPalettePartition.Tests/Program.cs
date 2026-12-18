@@ -60,6 +60,24 @@ try
     File.WriteAllText(corruptedPath, corrupted);
     ExpectInvalidData(() => new SkeletalPalettePartitionFileService().Load(corruptedPath, mesh),
         "out-of-range palette-local joint indices are rejected");
+
+    string skeletalPath = Path.Combine(outputDirectory, "source.psskel.json");
+    new SkeletalInterchangeFileService().Save(skeletalPath, mesh);
+    string streamOutput = Path.Combine(outputDirectory, "skinned-streams");
+    Xbox360SkinnedVertexStreamPackageResult streamPackage =
+        new Xbox360SkinnedVertexStreamPackageWriter().Write(skeletalPath, outputPath, streamOutput);
+    Assert(streamPackage.Manifest.VertexStride == 60 &&
+        streamPackage.Manifest.Batches.Count == result.Batches.Count,
+        "skinned vertex streams use the documented 60-byte layout and preserve palette batches");
+    Assert(streamPackage.Verification.IsValid &&
+        streamPackage.Verification.VerticesVerified == result.OutputVertexCount &&
+        streamPackage.Verification.TrianglesVerified == result.OutputTriangleCount,
+        "skinned vertex/index payloads pass binary read-back verification");
+    string firstVertexPayload = Path.Combine(streamOutput, streamPackage.Manifest.Batches[0].VertexRelativePath);
+    using (var tamper = new FileStream(firstVertexPayload, FileMode.Open, FileAccess.Write, FileShare.None))
+        tamper.WriteByte(0xFF);
+    Assert(!new Xbox360SkinnedVertexStreamPackageWriter().Verify(streamOutput).IsValid,
+        "tampered skinned vertex payload fails package verification");
 }
 finally
 {

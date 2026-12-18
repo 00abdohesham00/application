@@ -29,7 +29,10 @@ public sealed record GlbAssetPackageBuildResult(
     int SkeletalAnimationKeyframes = 0,
     string? SemanticValidationReportPath = null,
     int SkeletalInterchangesValidated = 0,
-    int SkeletalPalettePartitionsValidated = 0);
+    int SkeletalPalettePartitionsValidated = 0,
+    string? SkinnedVertexStreamDirectory = null,
+    int SkinnedVertexStreamBatches = 0,
+    long SkinnedVertexStreamPayloadBytes = 0);
 
 /// <summary>
 /// Builds one transactional GLB interchange package containing a validated PSMB
@@ -81,6 +84,8 @@ public sealed class GlbAssetPackageBuilder
             GlbSkeletalImportResult? skeletal = null;
             string? skeletalInterchangeRelativePath = null;
             string? skeletalPaletteRelativePath = null;
+            string? skinnedVertexStreamRelativePath = null;
+            Xbox360SkinnedVertexStreamPackageResult? skinnedStreams = null;
             if (ContainsSkinnedMeshNode(source, cancellationToken))
             {
                 skeletal = new GlbSkeletalInterchangeImporter().Import(source, cancellationToken);
@@ -138,6 +143,10 @@ public sealed class GlbAssetPackageBuilder
                     schema = SkeletalInterchangeFileService.CurrentSchema,
                     interchange = skeletalInterchangeRelativePath,
                     palettePartition = skeletalPaletteRelativePath,
+                    skinnedVertexStreams = skinnedVertexStreamRelativePath,
+                    skinnedVertexStreamBatches = skinnedStreams?.Manifest.Batches.Count ?? 0,
+                    skinnedVertexStreamStride = Xbox360SkinnedVertexStreamPackageWriter.VertexStride,
+                    skinnedVertexStreamPayloadBytes = skinnedStreams?.Verification.PayloadBytes ?? 0,
                     joints = skeletal.Mesh.Joints.Count,
                     weightedVertices = skeletal.Validation.WeightedVertexCount,
                     maximumInfluencesPerVertex = skeletal.Validation.MaximumInfluencesPerVertex,
@@ -151,7 +160,7 @@ public sealed class GlbAssetPackageBuilder
                     "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
                     "Extracted image files are copied, not pixel-decoded or transcoded.",
                     "PBR metadata is preserved for interchange; shader generation and Xenos texture packing are not performed.",
-                    "When one skinned mesh node is present, neutral skeleton/weights/optional animation and a palette-planning sidecar are included; these are not native Xbox 360 skinning or animation resources.",
+                    "When one skinned mesh node is present, neutral skeleton/weights/optional animation, a palette-planning sidecar and application-defined skinned vertex/index streams are included; these are not native Xbox 360 skinning or animation resources.",
                     "PS4 encrypted package extraction, proprietary game-resource decoding, executable conversion and runtime validation are not performed."
                 }
             };
@@ -203,7 +212,10 @@ public sealed class GlbAssetPackageBuilder
                 skeletal?.AnimationValidation?.KeyframeCount ?? 0,
                 Path.Combine(destination, Path.GetRelativePath(staging, semanticReportPath)),
                 semanticValidation.SkeletalInterchangesChecked,
-                semanticValidation.SkeletalPalettePartitionsChecked);
+                semanticValidation.SkeletalPalettePartitionsChecked,
+                skinnedStreams is null ? null : Path.Combine(destination, skinnedVertexStreamRelativePath!),
+                skinnedStreams?.Manifest.Batches.Count ?? 0,
+                skinnedStreams?.Verification.PayloadBytes ?? 0);
         }
         catch
         {

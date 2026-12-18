@@ -72,14 +72,17 @@ public partial class MainWindow
                     : $"Skeletal joints: {result.SkeletalJoints:N0}\n" +
                       $"Skeletal animation clips / tracks / keyframes: {result.SkeletalAnimationClips:N0} / {result.SkeletalAnimationTracks:N0} / {result.SkeletalAnimationKeyframes:N0}\n" +
                       $"Skeletal interchange: {result.SkeletalInterchangePath}\n" +
-                      $"Palette partition: {result.SkeletalPalettePartitionPath}\n") +
+                      $"Palette partition: {result.SkeletalPalettePartitionPath}\n" +
+                      $"Skinned vertex-stream batches: {result.SkinnedVertexStreamBatches:N0}\n" +
+                      $"Skinned vertex-stream payload: {result.SkinnedVertexStreamPayloadBytes:N0} bytes\n" +
+                      $"Skinned vertex streams: {result.SkinnedVertexStreamDirectory}\n") +
                 $"Inventoried files: {result.PackageFiles:N0}\n" +
                 $"Package payload: {result.PackageBytes:N0} bytes\n" +
                 $"Source SHA-256: {result.SourceSha256}\n" +
                 $"Semantic validation report: {result.SemanticValidationReportPath}\n" +
                 $"Skeletal sidecars validated: {result.SkeletalInterchangesValidated} interchange / {result.SkeletalPalettePartitionsValidated} palette\n" +
                 $"Package manifest: {result.PackageManifestPath}\n\n" +
-                "This is a verified Porting Studio interchange package. When one skinned mesh node is present, skeleton, skin weights, supported animation and a joint-palette planning sidecar are included. PSMB and skeletal sidecars are not Xbox 360-native resources; shader generation, Xenos packing, PS4 encrypted extraction and executable conversion are not performed.";
+                "This is a verified Porting Studio interchange package. When one skinned mesh node is present, skeleton, skin weights, supported animation, a joint-palette sidecar and application-defined skinned vertex/index streams are included. PSMB and skeletal sidecars are not Xbox 360-native resources; shader generation, Xenos packing, PS4 encrypted extraction and executable conversion are not performed.";
 
             InspectionText.Text = summary;
             StatusText.Text = "GLB asset package complete";

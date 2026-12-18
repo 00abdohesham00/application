@@ -252,3 +252,8 @@ Hardened palette sidecar loading with explicit aggregate vertex/triangle bounds,
 ## 2026-12-18 — Semantic validation gate in combined GLB package generation
 
 The combined GLB asset-package builder now runs `PreparedPackageSemanticValidator` before manifest creation, rejects semantic issues rather than publishing a questionable package, writes `portingstudio-semantic-validation.json` into the staging package, then creates the final SHA-256 manifest covering the report and all other package assets. This validates extracted MTL texture references and, for skinned GLBs, the paired skeletal/palette sidecars against the source mesh. WPF completion summary reports the semantic report path and skeletal validation counts. Focused GLB tests assert report presence, skeletal checks and final manifest validity.
+
+
+## 2026-12-18 — Skinned vertex/index stream intermediate
+
+Added `Xbox360SkinnedVertexStreamPackageWriter` as a separate path, leaving the existing static vertex-stream writer and manifest unchanged. It consumes the validated skeletal interchange and palette sidecar, writes per-batch 60-byte vertices (FLOAT32 position, eight UInt16 palette-local blend indices, eight FLOAT32 blend weights) and UInt32 index payloads, and emits a versioned manifest with palette global-joint mappings, source hashes and animation metadata. Read-back verification checks payload hashes/lengths, finite positions and weights, normalized weight sums, local joint indices, and index bounds. Standalone prepared-package skeletal integration and combined GLB package generation now include this output. Added tests for payload layout, read-back counts and tamper rejection. This is an application-defined intermediate, not an XDK-native declaration or XG/XPR resource.

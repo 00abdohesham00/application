@@ -49,6 +49,13 @@ try
         "combined package summary reports skeleton and animation data");
     _ = new SkeletalPalettePartitionFileService().Load(
         package.SkeletalPalettePartitionPath!, imported.Mesh);
+    Assert(package.SkinnedVertexStreamDirectory is not null &&
+        File.Exists(Path.Combine(package.SkinnedVertexStreamDirectory,
+            Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)),
+        "combined GLB package contains a verified skinned vertex-stream package");
+    Assert(package.SkinnedVertexStreamBatches == imported.Mesh.TriangleIndices.Count / 3 &&
+        package.SkinnedVertexStreamPayloadBytes > 0,
+        "combined GLB package reports its skinned vertex-stream batches and payload size");
     SkeletalInterchangeLoadResult packagedSkeletal = interchange.Load(package.SkeletalInterchangePath!);
     Assert(packagedSkeletal.Document.Animation?.Tracks[0].Keyframes.Count == 2,
         "animation survives combined asset-package generation");

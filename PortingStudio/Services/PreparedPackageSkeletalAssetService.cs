@@ -17,7 +17,10 @@ public sealed record PreparedPackageSkeletalIntegrationResult(
     int AnimationTracks,
     int AnimationKeyframes,
     int PaletteBatches,
-    int FilesVerified);
+    int FilesVerified,
+    string SkinnedVertexStreamDirectory,
+    int SkinnedVertexStreamBatches,
+    long SkinnedVertexStreamPayloadBytes);
 
 /// <summary>
 /// Adds a validated neutral skeletal interchange and a palette-partition sidecar
@@ -88,6 +91,13 @@ public sealed class PreparedPackageSkeletalAssetService
 
             _ = new SkeletalPalettePartitionFileService().Load(
                 paletteOutput, loaded.Document.Mesh, cancellationToken);
+            string skinnedStreamDirectory = Path.Combine(staging, "SkinnedVertexStreams");
+            Xbox360SkinnedVertexStreamPackageResult skinnedStreams =
+                new Xbox360SkinnedVertexStreamPackageWriter().Write(
+                    interchangeOutput, paletteOutput, skinnedStreamDirectory, cancellationToken);
+            if (!skinnedStreams.Verification.IsValid)
+                throw new InvalidDataException("Generated skinned vertex streams failed verification: " +
+                    string.Join("; ", skinnedStreams.Verification.Issues));
 
             cancellationToken.ThrowIfCancellationRequested();
             if (new FileInfo(source).Length != sourceInfo.Length)
@@ -129,7 +139,10 @@ public sealed class PreparedPackageSkeletalAssetService
                 animation?.TrackCount ?? 0,
                 animation?.KeyframeCount ?? 0,
                 partition.Batches.Count,
-                verification.VerifiedFileCount);
+                verification.VerifiedFileCount,
+                Path.Combine(outputDirectory, "SkinnedVertexStreams"),
+                skinnedStreams.Manifest.Batches.Count,
+                skinnedStreams.Verification.PayloadBytes);
         }
         catch
         {

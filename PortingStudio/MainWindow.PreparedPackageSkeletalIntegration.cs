@@ -82,11 +82,14 @@ public partial class MainWindow
                 $"Animation tracks: {result.AnimationTracks:N0}\n" +
                 $"Animation keyframes: {result.AnimationKeyframes:N0}\n" +
                 $"Palette batches: {result.PaletteBatches:N0}\n" +
+                $"Skinned vertex-stream batches: {result.SkinnedVertexStreamBatches:N0}\n" +
+                $"Skinned vertex-stream payload: {result.SkinnedVertexStreamPayloadBytes:N0} bytes\n" +
+                $"Skinned vertex streams: {result.SkinnedVertexStreamDirectory}\n" +
                 $"Package files verified: {result.FilesVerified:N0}\n\n" +
                 $"Skeletal interchange: {result.InterchangePath}\n" +
                 $"Palette partition: {result.PalettePartitionPath}\n" +
                 $"Supplemental manifest: {result.PackageManifestPath}\n\n" +
-                "The original package-manifest.json was not overwritten. The supplemental package-manifest.skeletal.json verifies the package after skeletal integration. Palette data is neutral planning output, not a native Xbox 360 skinning resource.";
+                "The original package-manifest.json was not overwritten. The supplemental package-manifest.skeletal.json verifies the package after skeletal integration. Skinned vertex streams are a documented intermediate layout, not native Xbox 360 resources.";
 
             InspectionText.Text = summary;
             StatusText.Text = "Skeletal assets integrated and package manifest verified";
