@@ -89,6 +89,31 @@ public sealed class GlbAssetPackageBuilder
             if (ContainsSkinnedMeshNode(source, cancellationToken))
             {
                 skeletal = new GlbSkeletalInterchangeImporter().Import(source, cancellationToken);
+                MeshCoordinateTransform effectiveTransform = transform ?? new MeshCoordinateTransform();
+                var skeletalTransform = new MeshCoordinateTransform(
+                    effectiveTransform.Scale,
+                    effectiveTransform.FlipX,
+                    effectiveTransform.FlipY,
+                    effectiveTransform.FlipZ,
+                    FlipTextureV: false);
+                CoordinateSystemConversionResult convertedSkeletal =
+                    new CoordinateSystemConversionService().Convert(
+                        skeletal.Mesh, skeletalTransform, skeletal.Animation, cancellationToken);
+                SkeletalMeshValidationReport convertedMeshReport =
+                    new SkeletalMeshDataValidator().Validate(convertedSkeletal.Mesh);
+                SkeletalAnimationValidationReport? convertedAnimationReport =
+                    convertedSkeletal.Animation is null
+                        ? null
+                        : new SkeletalAnimationDataValidator().Validate(
+                            convertedSkeletal.Animation, convertedSkeletal.Mesh.Joints.Count);
+                skeletal = skeletal with
+                {
+                    Mesh = convertedSkeletal.Mesh,
+                    Validation = convertedMeshReport,
+                    Animation = convertedSkeletal.Animation,
+                    AnimationValidation = convertedAnimationReport,
+                    Warnings = skeletal.Warnings.Concat(convertedSkeletal.Warnings).ToArray()
+                };
                 string skeletalDirectory = Path.Combine(staging, "skeletal");
                 Directory.CreateDirectory(skeletalDirectory);
                 skeletalInterchangeRelativePath = "skeletal/skeleton.psskel.json";
@@ -161,7 +186,15 @@ public sealed class GlbAssetPackageBuilder
                     animationClips = skeletal.Animation is null ? 0 : 1,
                     animationTracks = skeletal.AnimationValidation?.TrackCount ?? 0,
                     animationKeyframes = skeletal.AnimationValidation?.KeyframeCount ?? 0,
-                    paletteMaximumJoints = 75
+                    paletteMaximumJoints = 75,
+                    coordinateTransform = new
+                    {
+                        effectiveTransform.Scale,
+                        effectiveTransform.FlipX,
+                        effectiveTransform.FlipY,
+                        effectiveTransform.FlipZ,
+                        effectiveTransform.FlipTextureV
+                    }
                 },
                 limitations = new[]
                 {

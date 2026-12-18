@@ -71,3 +71,8 @@ The skinned stream manifest also records aggregate output vertex/triangle counts
 
 
 The combined GLB builder invokes the skinned vertex-stream writer after saving and source-validating the palette sidecar. The resulting binary package is included in the semantic validation scan and final SHA-256 package manifest.
+
+
+## Shared coordinate conversion
+
+The combined GLB package builder applies the same scale and axis reflections to both PSMB scene geometry and skeletal sidecars. Skeletal conversion includes positions, inverse-bind matrix basis conjugation, animation translations/rotations and winding reversal when handedness changes. Texture-V flipping affects the PSMB/material UV path only and is not applied to skeletal coordinates. The selected transform is recorded in `glb-package-info.json`. This is an explicit user-selected transform, not automatic detection of proprietary game coordinate conventions.

@@ -272,3 +272,8 @@ The Windows workflow for `5655b934` built the WPF app and regression test projec
 ## 2026-12-18 — Skinned stream binary-layout tests
 
 Expanded `SkeletalPalettePartition.Tests` to read the generated binary payloads and assert the exact 60-byte vertex stride and byte offsets for FLOAT32 position, UInt16 palette-local joint index, FLOAT32 weight, plus little-endian UInt32 triangle indices. Expanded standalone prepared-package integration tests to assert skinned stream manifest/batch/payload inclusion. Expanded combined GLB package tests to assert animation track/keyframe metadata is carried into the skinned-stream manifest. Prior implementation commit `6bd0dc2` passed all configured focused CI checks.
+
+
+## 2026-12-18 — Shared GLB coordinate conversion
+
+Fixed a consistency gap in combined GLB package generation: PSMB geometry honored the caller's `MeshCoordinateTransform`, while skeletal sidecars previously stayed in source coordinates. The builder now applies the same unit scale and axis reflections to skeletal positions, inverse-bind matrices, animation translations/rotations and winding. Texture-V flipping is explicitly excluded from the skeletal transform. The effective transform is recorded in `glb-package-info.json`. Added a focused regression fixture checking transformed vertex position, winding, animation translation and regenerated skinned streams.

@@ -374,3 +374,6 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — Skinned stream binary-layout regression coverage (CI pending):** extended focused tests to inspect raw vertex/index bytes at the documented offsets: FLOAT32 position, palette-local UInt16 blend index, FLOAT32 blend weight, and UInt32 triangle indices. Added prepared-package integration assertions for the skinned stream manifest/batch/payload and GLB package assertions that animation track/keyframe metadata survives into the skinned-stream manifest. Previous implementation commit `6bd0dc2` passed all configured focused CI checks; these additional assertions are pending.
+
+
+**2026-12-18 — Shared coordinate conversion for GLB skeletal packages (CI pending):** corrected combined-package consistency when callers request scale/axis reflections. The GLB builder now applies the same scale and X/Y/Z reflection basis to skeletal positions, inverse-bind matrices, animation translations/rotations and triangle winding as the PSMB export. Texture-V flipping is intentionally excluded from skeletal coordinates. The effective transform is recorded in package metadata. Added a transformed skinned-GLB package regression test.

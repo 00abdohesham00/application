@@ -64,6 +64,23 @@ try
             skinnedManifest.RootElement.GetProperty("animationKeyframes").GetInt32() == 2,
             "skinned vertex-stream manifest retains imported animation metadata");
     }
+
+    string transformedPackagePath = Path.Combine(temp, "transformed-skinned-package");
+    GlbAssetPackageBuildResult transformedPackage = new GlbAssetPackageBuilder().Build(
+        validPath, transformedPackagePath,
+        new MeshCoordinateTransform(Scale: 2.0, FlipX: true, FlipTextureV: true));
+    SkeletalInterchangeLoadResult transformedSkeletal =
+        interchange.Load(transformedPackage.SkeletalInterchangePath!);
+    Assert(Math.Abs(transformedSkeletal.Document.Mesh.Positions[1].X + 2f) < 0.0001f,
+        "combined package applies the same scale and axis reflection to skeletal positions as PSMB");
+    Assert(transformedSkeletal.Document.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 2, 1 }),
+        "handedness-changing package transform reverses skeletal triangle winding");
+    Assert(Math.Abs(transformedSkeletal.Document.Animation!.Tracks[0].Keyframes[1].Translation.Y - 2f) < 0.0001f,
+        "combined package applies the same unit scale to skeletal animation translations");
+    Assert(transformedPackage.SkinnedVertexStreamDirectory is not null &&
+        File.Exists(Path.Combine(transformedPackage.SkinnedVertexStreamDirectory,
+            Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)),
+        "transformed skeletal package regenerates verified skinned vertex streams");
     SkeletalInterchangeLoadResult packagedSkeletal = interchange.Load(package.SkeletalInterchangePath!);
     Assert(packagedSkeletal.Document.Animation?.Tracks[0].Keyframes.Count == 2,
         "animation survives combined asset-package generation");
