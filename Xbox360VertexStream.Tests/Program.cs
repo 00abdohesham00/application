@@ -96,15 +96,8 @@ try
         [sourceObj], sourceProject, integratedPackage);
     PreparedPackageMeshConversionResult converted =
         await new PreparedPackageMeshConversionService().ConvertAsync(integratedPackage);
-    string[] integratedPsmbs = Directory.GetFiles(converted.OutputRoot, "*.psmb", SearchOption.AllDirectories);
-    int integratedVertexPackages = 0;
-    foreach (string psmb in integratedPsmbs)
-    {
-        string vertexPackage = Path.Combine(Path.GetDirectoryName(psmb)!,
-            Path.GetFileNameWithoutExtension(psmb) + ".vertex-streams");
-        new Xbox360VertexStreamPackageWriter().Write(psmb, vertexPackage);
-        integratedVertexPackages++;
-    }
+    PreparedPackageVertexStreamBatchResult vertexBatch =
+        await new PreparedPackageVertexStreamBatchService().ConvertAsync(integratedPackage);
     string integratedManifestPath = Path.Combine(integratedPackage, "portingstudio-package-manifest.json");
     PreparedPackageManifest integratedManifest = new PreparedPackageManifestService().Create(
         integratedPackage, integratedManifestPath, sourceProject, "Synthetic integration profile");
@@ -113,9 +106,25 @@ try
     Check("Prepared package pipeline can add verified vertex-stream packages before final manifest hashing",
         prepared.ModelsPrepared == 1 &&
         converted.ModelsConverted == 1 &&
-        integratedVertexPackages == 1 &&
+        vertexBatch.ModelsDiscovered == 1 &&
+        vertexBatch.ModelsConverted == 1 &&
+        vertexBatch.Items[0].FilesVerified == 3 &&
+        File.Exists(vertexBatch.ReportPath) &&
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
+
+    using (var cancellation = new CancellationTokenSource())
+    {
+        cancellation.Cancel();
+        bool batchCancelled = false;
+        try
+        {
+            await new PreparedPackageVertexStreamBatchService().ConvertAsync(integratedPackage, cancellation.Token);
+        }
+        catch (OperationCanceledException) { batchCancelled = true; }
+        Check("Prepared-package vertex-stream batch observes cancellation before staging output",
+            batchCancelled && !Directory.Exists(Path.Combine(integratedPackage, "Xbox360-Preparation", "VertexStreams")));
+    }
 
     string tamperedOutput = Path.Combine(root, "tampered-index");
     DirectoryCopy(outputV2, tamperedOutput);
