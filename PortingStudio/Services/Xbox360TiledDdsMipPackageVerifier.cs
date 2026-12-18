@@ -37,8 +37,14 @@ public static class Xbox360TiledDdsMipPackageVerifier
         try
         {
             using var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            manifest = JsonSerializer.Deserialize<Xbox360TiledDdsMipPackageManifest>(
-                stream, new JsonSerializerOptions { MaxDepth = 16 })
+            using JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions
+            {
+                MaxDepth = 16,
+                CommentHandling = JsonCommentHandling.Disallow,
+                AllowTrailingCommas = false
+            });
+            RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
+            manifest = document.RootElement.Deserialize<Xbox360TiledDdsMipPackageManifest>()
                 ?? throw new InvalidDataException("Package manifest contains no JSON object.");
         }
         catch (JsonException ex)
@@ -53,6 +59,15 @@ public static class Xbox360TiledDdsMipPackageVerifier
             throw new InvalidDataException("Package manifest declares an unsupported BC format.");
         if (manifest.CreatedUtc == default)
             throw new InvalidDataException("Package manifest creation timestamp is missing or invalid.");
+        bool hasSourceIdentity = manifest.SourceFileName is not null ||
+            manifest.SourceBytes.HasValue || manifest.SourceSha256 is not null;
+        if (hasSourceIdentity &&
+            (string.IsNullOrWhiteSpace(manifest.SourceFileName) ||
+             manifest.SourceFileName != Path.GetFileName(manifest.SourceFileName) ||
+             !manifest.SourceBytes.HasValue || manifest.SourceBytes.Value <= 0 ||
+             manifest.SourceSha256 is not { Length: 64 } ||
+             !manifest.SourceSha256.All(Uri.IsHexDigit)))
+            throw new InvalidDataException("Package manifest source identity is incomplete or invalid.");
         if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 32 ||
             manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 1024))
             throw new InvalidDataException("Package manifest limitations are missing or exceed the supported bounds.");
@@ -161,6 +176,32 @@ public static class Xbox360TiledDdsMipPackageVerifier
             throw new InvalidDataException("Package directory path changed during verification.");
 
         return manifest;
+    }
+
+    private static void RejectDuplicateProperties(
+        JsonElement element,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!names.Add(property.Name))
+                    throw new InvalidDataException(
+                        $"Package manifest contains duplicate JSON property '{path}.{property.Name}'.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name, cancellationToken);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, $"{path}[{index++}]", cancellationToken);
+        }
     }
 
     private static int MaximumMipLevels(int width, int height)
