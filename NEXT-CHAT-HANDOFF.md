@@ -30,14 +30,16 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 - The user is running a second independent Codex workstream on branch `codex/ps4-package-development` for Part D. Do not modify or merge that branch; review it for integration only when the user asks.
 - Keep working on `claude-code-development`. Do not ask the user to pull until explicitly reporting that the current batch is ready.
 
-## Latest implementation (CI pending)
+## Latest implementation (Windows CI pending)
 
-- Added `Xbox360TextureResourcePackageVerifier`. It reads the strict schema-v1 layout descriptor, verifies the referenced package exists and is not reached through reparse points, enforces the 512 MiB package limit, checks the package is at least as long as the declared base/mip regions, and streams SHA-256 from the same read-only file handle.
-- Added `Xbox360PackedMipTailPlanner`, a reference-based implementation of Xenia's `GetPackedMipOffset` algorithm. It reports packed-tail start level and X/Y/Z block offsets for explicit 2D, 3D and cube dimensions. It does not yet calculate full tail extents or enable packed tails in the strict resource-layout schema; that reader still rejects packed-tail packages.
-- Added focused regression source for valid package coverage, truncated-package rejection, pre-cancelled verification, square and rectangular 2D packed tails, 3D Z placement, and unsupported 1D packed tails. These tests have not yet been executed.
-- Updated `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md` to state exactly what package verification does and does not establish. It still does not calculate hardware allocation spans or prove native XPR/XG compatibility.
-- Changed `.github/workflows/dotnet.yml` so comprehensive regression suites are deferred until final verification (or an explicit manual workflow dispatch). The development workflow still compiles the regression project.
-- Current branch head at handoff: `cb78ed8909a7632932c2a8aa5b65a000d98b3aff`. GitHub Actions run #2286 is queued for WPF build and regression-project compilation; full suites are deferred. Do not claim build verification until it completes.
+- Added `Xbox360TextureResourcePackageVerifier`: strict schema-v1 descriptor parsing, package existence/reparse-point checks, 512 MiB bound, declared-region length check, and streaming SHA-256 from one read-only package handle.
+- Added `Xbox360PackedMipTailPlanner`: Xenia-reference packed-mip start-level and per-level X/Y/Z block coordinates for explicit 2D, 3D and cube dimensions. Full packed-tail extents and native placement remain unsupported; schema-v1 still rejects packed-tail packages.
+- Added `Xbox360TextureAddressExtentCalculator` for Xenia-reference 2D/3D address upper bounds, including the special one-byte/two-byte spans.
+- Added `Xbox360TextureResourceAddressAuditor`: compares each structurally valid 2D/cube or 3D subresource's declared byte length with the reference address upper bound. Undersized ranges are warnings, and unsupported 1D or out-of-bound inputs are reported as not assessable rather than guessed. This remains a conservative emulator-reference audit, not certified hardware allocation sizing.
+- Added the **Audit Xenos Resource** main-toolbar workflow. It accepts schema-v1 layout JSON plus a package file, verifies package length/hash, displays per-mip/per-slice address findings, and supports cancellation. It does not modify the input.
+- Added focused regression source for package coverage/truncation/cancellation, packed mip coordinate cases, 2D/3D address bounds, per-face address auditing, 1D unsupported auditing, and unsupported 3D pitch handling. The full regression suites have not been run; the workflow compiles the regression project only on this branch.
+- Updated `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md` and `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md` with audit scope and UI behavior.
+- Current branch head at handoff: `bec9a160e572a94100fa5ff399937440e1067524`. GitHub Actions runs #2317/#2318 are pending for WPF build and regression-project compilation. Do not claim this batch is build-verified until a run for the latest code checkpoint completes. Full suites remain deferred.
 
 ## Latest implementation
 
