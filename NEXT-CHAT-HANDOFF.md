@@ -39,7 +39,7 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 - Added the **Audit Xenos Resource** main-toolbar workflow. It accepts schema-v1 layout JSON plus a package file, verifies package length/hash, displays per-mip/per-slice address findings, and supports cancellation. It does not modify the input.
 - Added focused regression source for package coverage/truncation/cancellation, packed mip coordinate cases, 2D/3D address bounds, per-face address auditing, 1D unsupported auditing, and unsupported 3D pitch handling. The full regression suites have not been run; the workflow compiles the regression project only on this branch.
 - Updated `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md` and `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md` with audit scope and UI behavior.
-- Current code checkpoint: `e0dd5e91b580da00c67e336f67ee5ed2ce565836`. GitHub Actions run #2322 is pending for WPF build and regression-project compilation. A prior run caught a regression-test declaration-order error after the WPF build succeeded; the declaration was moved before its first use and the corrected checkpoint is awaiting CI. Do not claim the batch is build-verified until a run for the corrected code completes. Full suites remain deferred.
+- Current code checkpoint: `2fb7b93504df96a64c59bd401ee565265126938a`. GitHub Actions run #2350 completed successfully: Windows WPF Release build and regression-project compilation passed. Full regression/specialized suites were skipped by the development-branch policy and remain deferred until final verification. This compile result covers the resource auditor, storage planner, and new WPF audit window.
 
 ## Latest implementation
 
