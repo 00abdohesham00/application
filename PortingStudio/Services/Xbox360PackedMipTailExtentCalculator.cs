@@ -37,7 +37,8 @@ public sealed class Xbox360PackedMipTailExtentCalculator
         }
         if (plan.Width is < 1 or > 8192 || plan.Height is < 1 or > 8192 ||
             plan.Depth is < 1 or > 2048 || !Enum.IsDefined(plan.Format) ||
-            plan.Levels is null || plan.FirstPackedMipLevel < 0)
+            plan.Levels is null || plan.FirstPackedMipLevel < 0 ||
+            plan.FirstPackedMipLevel >= Xbox360TextureResourceLayoutReader.MaximumMipLevels)
         {
             return NotAssessable(plan, "Packed mip plan dimensions, format, mip list, or first packed level are invalid.");
         }
@@ -82,10 +83,11 @@ public sealed class Xbox360PackedMipTailExtentCalculator
                 errors.Add($"Packed mip {level.MipLevel} has an invalid or duplicate mip identity.");
                 continue;
             }
-            if (level.OffsetXInBlocks < 0 || level.OffsetYInBlocks < 0 ||
-                level.OffsetZInBlocks < 0)
+            if (level.OffsetXInBlocks is < 0 or > 8192 ||
+                level.OffsetYInBlocks is < 0 or > 8192 ||
+                level.OffsetZInBlocks is < 0 or > 2048)
             {
-                errors.Add($"Packed mip {level.MipLevel} has a negative block offset.");
+                errors.Add($"Packed mip {level.MipLevel} has a negative or out-of-range block offset.");
                 continue;
             }
 
