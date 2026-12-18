@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Buffers.Binary;
 using PortingStudio.Services;
 
 string root = Path.Combine(Path.GetTempPath(), "TtGamesOpaqueExtraction_" + Guid.NewGuid().ToString("N"));
@@ -15,6 +16,35 @@ try
     byte[] payload = Enumerable.Range(0, 512).Select(value => (byte)(value % 251)).ToArray();
     string dat = Path.Combine(root, "GAME.DAT");
     File.WriteAllBytes(dat, payload);
+
+    string cc4HeaderPath = Path.Combine(root, "GAME.HDR");
+    File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(128, 4, 4));
+    TtGamesDatHeaderReport cc4Report =
+        new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
+    Check("Recognizes a bounded CC4/0TAD companion header and decodes its physical record range",
+        cc4Report.Format == "CC4/0TAD" && cc4Report.FormatVersion == 2 &&
+        cc4Report.FileCount == 1 && cc4Report.PhysicalRecords?.Count == 1 &&
+        cc4Report.PhysicalRecords[0].PayloadOffset == 128 &&
+        cc4Report.PhysicalRecords[0].StoredSize == 4 &&
+        cc4Report.PhysicalRecords[0].UnpackedSize == 4 &&
+        cc4Report.PhysicalRecords[0].IsWithinDatBounds);
+    File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(510, 8, 8));
+    TtGamesDatHeaderReport outOfBoundsCc4 =
+        new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
+    Check("Flags CC4 physical payload ranges that extend beyond the DAT file",
+        outOfBoundsCc4.PhysicalRecords?.Count == 1 &&
+        !outOfBoundsCc4.PhysicalRecords[0].IsWithinDatBounds &&
+        outOfBoundsCc4.Warnings.Any(warning => warning.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(128, 4, 4)[..^1]);
+    ExpectFailure("Rejects a truncated CC4 physical record table", () =>
+        new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath), typeof(InvalidDataException));
+    using (var cancelledHeaderInspection = new CancellationTokenSource())
+    {
+        cancelledHeaderInspection.Cancel();
+        ExpectFailure("Observes cancellation before CC4 header inspection", () =>
+            new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath, cancelledHeaderInspection.Token),
+            typeof(OperationCanceledException));
+    }
     string output = Path.Combine(root, "extracted");
     var records = new[]
     {
@@ -257,6 +287,27 @@ try
 finally
 {
     try { Directory.Delete(root, recursive: true); } catch { }
+}
+
+
+byte[] BuildCc4Header(uint payloadOffset, uint storedSize, uint unpackedSize)
+{
+    byte[] header = new byte[64];
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 60);
+    ".CC4"u8.CopyTo(header.AsSpan(8));
+    "0TAD"u8.CopyTo(header.AsSpan(12));
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(20), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(24), 1);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(28), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(32), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(40), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(44), 1);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(48), payloadOffset >> 8);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(52), storedSize);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(56), unpackedSize);
+    header[60] = 0;
+    header[63] = (byte)(payloadOffset & 0xff);
+    return header;
 }
 
 void Check(string name, bool condition)
