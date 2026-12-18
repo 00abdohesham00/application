@@ -305,3 +305,10 @@ The PS4 metadata report validator now requires every root, extracted-entry and s
 
 
 **Latest TT Games parser coverage (Windows CI passed):** added synthetic CC4/0TAD HDR fixtures to the focused extraction test project. The fixtures exercise physical record types -13, -12, -10 and -9, including compressed metadata and the split high/low payload offset, plus out-of-bounds, truncated-table and cancellation cases. This is parser regression coverage against controlled fixtures, not proof of the layout for a specific retail LEGO build. Commit `a803dd3d9f2a336f44ad1013506e8aca0ebb7c19` passed GitHub Actions run `50381081973`: WPF Release build, regression project compilation, TT Games extraction tests, Xbox 360 vertex-stream tests, PS4 metadata tests and PS4 PKG fingerprint/comparison tests. Full regression, semantic, shader and Xenos tiler suites were skipped by development workflow policy.
+
+
+## Prepared-package vertex-stream batch conversion
+
+The prepared asset-package build now automatically converts every generated PSMB intermediate into an application-defined vertex/index stream package under `Xbox360-Preparation/VertexStreams`. The batch is staged and published as one directory, each model package is independently read-back verified, and a batch JSON report records model/submesh/vertex/triangle totals and limitations. The final prepared-package manifest is generated after this stage so it includes the vertex and index payloads.
+
+The batch supports up to 256 PSMB models, nested relative paths, cancellation, no-overwrite behavior and reparse-point rejection. It is still not a native XDK vertex declaration, XG/XPR resource, or game-ready mesh. Skinning, morphs, animation, LODs and collision are not represented. Multi-model synthetic integration coverage is included in the Xbox 360 vertex-stream focused test executable.

@@ -185,3 +185,10 @@ Focused test fixtures cover all five classifications, invalid SHA-256 rejection 
 Added synthetic CC4/0TAD HDR fixtures in TtGamesDatExtraction.Tests. Tests exercise record-layout branches -13, -12, -10 and -9, compressed-size/flag interpretation, split high/low payload offsets, valid and out-of-bounds ranges, truncated tables and cancellation. These controlled fixtures validate parser behavior but do not prove a branch is used by a specific LEGO retail title.
 
 Latest code checkpoint: `a803dd3d9f2a336f44ad1013506e8aca0ebb7c19`. GitHub Actions run `50381081973` passed WPF Release build, regression project compilation, TT Games extraction tests, Xbox 360 vertex-stream tests, PS4 metadata checks and PS4 PKG fingerprint/comparison checks. Full regression, semantic validation, shader generation and Xenos tiler suites remain deferred by development workflow policy.
+
+
+## 2026-12-18 — Prepared-package vertex-stream batch
+
+Added `PreparedPackageVertexStreamBatchService`. The prepared asset-package workflow now runs it immediately after PSMB mesh conversion and report verification. It converts all PSMB models, preserves nested source-relative paths, validates each generated vertex/index package using the existing independent verifier, writes `vertex-stream-batch-report.json`, and atomically publishes the complete output folder. The final package manifest is built later and hashes the emitted payloads.
+
+The focused Xbox 360 vertex-stream tests now exercise a two-model OBJ → prepared package → PSMB → vertex-stream batch → final manifest flow, as well as pre-cancellation. The stream output remains an application-defined intermediate, not a native XDK/XPR resource or proof of game runtime compatibility.

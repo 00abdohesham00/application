@@ -39,3 +39,10 @@ When PSMB v2 supplies tangent vectors, the writer normalizes the normal and appl
 
 
 The PSMB reader retains its existing strict input checks: tangent frames must already be normalized and orthogonal within its documented numeric tolerance. The writer's Gram-Schmidt pass then removes the remaining small residual before 16-bit packing; it is not a substitute for accepting invalid source tangent frames.
+
+
+## Automatic batch conversion from prepared packages
+
+The prepared-package build now automatically runs `PreparedPackageVertexStreamBatchService` after the PSMB batch conversion and independent PSMB report verification. All discovered PSMB models are converted into separate vertex/index packages under `Xbox360-Preparation/VertexStreams`, retaining nested relative directories. Each model package is verified before publication; the batch writes `vertex-stream-batch-report.json` and publishes the complete directory atomically. The prepared package's final hash manifest is generated after this stage.
+
+The service enforces a 256-model limit, refuses an existing output folder, rejects reparse points, observes cancellation, and cleans its staging directory on failure. This remains an application-defined intermediate format; it is not a native Xbox 360 XG/XPR package or compiled GPU fetch declaration.
