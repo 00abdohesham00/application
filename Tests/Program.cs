@@ -826,7 +826,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
 
     string invalidMipPlanPath = Path.Combine(temp, "xenos-mip-layout-invalid.json");
     File.WriteAllText(invalidMipPlanPath, """
-        { "schemaVersion": 1, "levels": [
+        { "schemaVersion":1, "levels": [
           { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" },
           { "dataOffset": 64, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" }
         ] }
@@ -838,7 +838,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
 
     string numericEndianPlanPath = Path.Combine(temp, "xenos-mip-layout-numeric-endian.json");
     File.WriteAllText(numericEndianPlanPath, """
-        { "schemaVersion": 1, "levels": [
+        { "schemaVersion":1, "levels": [
           { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": 1 }
         ] }
         """);
@@ -850,7 +850,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
 
     string unknownFieldPlanPath = Path.Combine(temp, "xenos-mip-layout-unknown-field.json");
     File.WriteAllText(unknownFieldPlanPath, """
-        { "schemaVersion": 1, "unexpected": true, "levels": [
+        { "schemaVersion":1, "unexpected": true, "levels": [
           { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" }
         ] }
         """);
@@ -861,7 +861,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
 
     string duplicatePlanPath = Path.Combine(temp, "xenos-mip-layout-duplicate-property.json");
     File.WriteAllText(duplicatePlanPath, """
-        { "schemaVersion": 1, "levels": [
+        { "schemaVersion":1, "levels": [
           { "dataOffset": 0, "dataOffset": 32, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 8, "endianMode": "Swap8In16" }
         ] }
         """);
@@ -1330,7 +1330,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     string volumePlanPath = Path.Combine(temp, "xenos-3d-mip-layout.json");
     File.WriteAllText(volumePlanPath, """
         {
-          "schemaVersion": 1,
+          "schemaVersion":1,
           "levels": [
             { "dataOffset": 0, "dataLength": 98304, "widthInBlocks": 40, "heightInBlocks": 20, "depthInBlocks": 9, "pitchInBlocks": 64, "bytesPerBlock": 4, "endianMode": "Swap8In32" },
             { "dataOffset": 98304, "dataLength": 16384, "widthInBlocks": 8, "heightInBlocks": 8, "depthInBlocks": 4, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "Swap8In32" }
@@ -1343,7 +1343,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         readVolumePlan.SequenceEqual(explicitVolumeMips));
     string duplicateVolumePlanPath = Path.Combine(temp, "xenos-3d-mip-layout-duplicate.json");
     File.WriteAllText(duplicateVolumePlanPath, """
-        { "schemaVersion": 1, "levels": [
+        { "schemaVersion":1, "levels": [
           { "dataOffset": 0, "dataOffset": 1, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "depthInBlocks": 2, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "None" }
         ] }
         """);
@@ -1354,7 +1354,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         duplicateVolumePlanRejected);
     string invalidVolumePlanPath = Path.Combine(temp, "xenos-3d-mip-layout-invalid-depth.json");
     File.WriteAllText(invalidVolumePlanPath, """
-        { "schemaVersion": 1, "levels": [
+        { "schemaVersion":1, "levels": [
           { "dataOffset": 0, "dataLength": 128, "widthInBlocks": 4, "heightInBlocks": 4, "depthInBlocks": 1025, "pitchInBlocks": 32, "bytesPerBlock": 4, "endianMode": "None" }
         ] }
         """);
