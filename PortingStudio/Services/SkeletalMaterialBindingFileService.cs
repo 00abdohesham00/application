@@ -188,6 +188,8 @@ public sealed class SkeletalMaterialBindingFileService
         for (int i = 0; i < bindings.Count; i++)
         {
             GlbSkeletalPrimitiveMaterialBinding binding = bindings[i];
+            if (binding is null)
+                throw new InvalidDataException($"Skeletal material binding {i} is null.");
             if (i == 0 && (binding.VertexStart != 0 || binding.IndexStart != 0))
                 throw new InvalidDataException("Skeletal primitive material-binding ranges must begin at zero.");
             if (binding.PrimitiveIndex != i ||
