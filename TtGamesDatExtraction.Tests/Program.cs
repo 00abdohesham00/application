@@ -69,6 +69,29 @@ try
     File.WriteAllText(Path.Combine(unknownRecordDirectory, "manifest.json"), unknownRecordManifest);
     ExpectFailure("Rejects unknown record manifest properties", () =>
         verifier.Verify(unknownRecordDirectory), typeof(InvalidDataException));
+    string unsafeSourceDirectory = Path.Combine(root, "unsafe-source-name");
+    Directory.CreateDirectory(unsafeSourceDirectory);
+    string unsafeSourceManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
+        .Replace("\"sourceFile\": \"GAME.DAT\"", "\"sourceFile\": \"../GAME.DAT\"", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(unsafeSourceDirectory, "manifest.json"), unsafeSourceManifest);
+    ExpectFailure("Rejects source filenames containing directory traversal", () =>
+        verifier.Verify(unsafeSourceDirectory), typeof(InvalidDataException));
+
+    string negativeLengthDirectory = Path.Combine(root, "negative-source-length");
+    Directory.CreateDirectory(negativeLengthDirectory);
+    string negativeLengthManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
+        .Replace("\"sourceLength\": 512", "\"sourceLength\": -1", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(negativeLengthDirectory, "manifest.json"), negativeLengthManifest);
+    ExpectFailure("Rejects negative source lengths", () =>
+        verifier.Verify(negativeLengthDirectory), typeof(InvalidDataException));
+
+    string outOfSourceRangeDirectory = Path.Combine(root, "out-of-source-range");
+    Directory.CreateDirectory(outOfSourceRangeDirectory);
+    string outOfSourceRangeManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
+        .Replace("\"PayloadOffset\": 100", "\"PayloadOffset\": 500", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(outOfSourceRangeDirectory, "manifest.json"), outOfSourceRangeManifest);
+    ExpectFailure("Rejects record ranges beyond the declared source length", () =>
+        verifier.Verify(outOfSourceRangeDirectory), typeof(InvalidDataException));
     string inconsistentManifestDirectory = Path.Combine(root, "inconsistent-manifest");
     Directory.CreateDirectory(inconsistentManifestDirectory);
     string inconsistentManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
