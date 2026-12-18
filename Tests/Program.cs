@@ -8149,6 +8149,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         reflectedCoordinateResult.Mesh.VertexWeights.SelectMany(weights => weights)
             .SequenceEqual(validSkin.VertexWeights.SelectMany(weights => weights)));
 
+    var orientedSkin = validSkin with
+    {
+        Normals = Enumerable.Repeat(Vector3.UnitZ, 3).ToArray(),
+        Tangents = Enumerable.Repeat(new Vector4(1, 0, 0, 1), 3).ToArray(),
+        TextureCoordinates = new[] { Vector2.Zero, Vector2.UnitX, Vector2.UnitY }
+    };
+    SkeletalMeshData convertedOrientedSkin = coordinateConversion.Convert(
+        orientedSkin, new MeshCoordinateTransform(Scale: 2, FlipX: true)).Mesh;
+    Check("Skeletal coordinate conversion preserves UVs and transforms normal/tangent orientation",
+        convertedOrientedSkin.Normals!.SequenceEqual(Enumerable.Repeat(Vector3.UnitZ, 3)) &&
+        convertedOrientedSkin.Tangents!.All(tangent =>
+            tangent.X == -1f && tangent.Y == 0f && tangent.Z == 0f && tangent.W == -1f) &&
+        convertedOrientedSkin.TextureCoordinates!.SequenceEqual(orientedSkin.TextureCoordinates!));
+
     var translatedBindSkin = validSkin with
     {
         Joints = new[]
