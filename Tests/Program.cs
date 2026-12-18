@@ -2860,6 +2860,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             issue.Contains("length", StringComparison.OrdinalIgnoreCase)));
     File.WriteAllBytes(tgaXenosPackage.TextureDataPath, originalTgaXenosPackageBytes);
 
+    byte[] originalTgaXenosManifestBytes = File.ReadAllBytes(tgaXenosPackage.ManifestPath);
+    string tgaXenosManifestText = System.Text.Encoding.UTF8.GetString(originalTgaXenosManifestBytes);
+    string duplicateSchemaManifest = tgaXenosManifestText.Replace(
+        "\"schemaVersion\": 1,",
+        "\"schemaVersion\": 1,\n  \"schemaVersion\": 1,",
+        StringComparison.Ordinal);
+    File.WriteAllText(tgaXenosPackage.ManifestPath, duplicateSchemaManifest);
+    TgaXbox360TextureVerificationReport duplicateTgaXenosManifest =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaXenosPackage.ManifestPath);
+    Check("TGA Xenos package verifier rejects duplicate manifest properties",
+        !duplicateTgaXenosManifest.IsValid &&
+        duplicateTgaXenosManifest.Issues.Any(issue =>
+            issue.Contains("duplicate JSON property", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllBytes(tgaXenosPackage.ManifestPath, originalTgaXenosManifestBytes);
+
     bool duplicateTgaXenosPackageRejected = false;
     try
     {
