@@ -150,7 +150,7 @@ public sealed class TtGamesDatOpaqueRecordExtractor
             return new TtGamesDatOpaqueExtractionReport(
                 Path.GetFileName(source), sourceLength, extracted.Count, bytesWritten,
                 destination, extracted.AsReadOnly(),
-                "Opaque stored byte ranges only. Compression is not reversed and records are not identified as game assets.");
+                "Opaque stored byte ranges only. No decompression is performed and records are not identified as game assets.");
         }
         catch
         {
