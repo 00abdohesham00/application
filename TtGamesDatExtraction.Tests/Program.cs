@@ -40,6 +40,41 @@ try
         manifest.RootElement.GetProperty("interpretation").GetString()!.Contains("not confirmed decoded assets", StringComparison.Ordinal) &&
         report.Limitation.Contains("no decompression", StringComparison.OrdinalIgnoreCase));
 
+    var verifier = new TtGamesDatOpaqueExtractionVerifier();
+    var validVerification = verifier.Verify(output);
+    Check("Verifier accepts a complete extraction with matching record sizes and SHA-256 hashes",
+        validVerification.IsValid && validVerification.RecordsDeclared == 2 &&
+        validVerification.RecordsVerified == 2 && validVerification.BytesVerified == 48);
+
+    File.WriteAllBytes(Path.Combine(output, "record-00000002.bin"), new byte[16]);
+    var tamperedVerification = verifier.Verify(output);
+    Check("Verifier detects a record whose bytes were modified after extraction",
+        !tamperedVerification.IsValid &&
+        tamperedVerification.Issues.Any(issue => issue.Code == "hash-mismatch"));
+    File.WriteAllBytes(Path.Combine(output, "record-00000002.bin"), record2);
+
+    File.Delete(Path.Combine(output, "record-00000007.bin"));
+    var missingVerification = verifier.Verify(output);
+    Check("Verifier detects a record file missing from the extraction folder",
+        !missingVerification.IsValid &&
+        missingVerification.Issues.Any(issue => issue.Code == "missing-file"));
+    File.WriteAllBytes(Path.Combine(output, "record-00000007.bin"), record7);
+
+    File.WriteAllBytes(Path.Combine(output, "record-99999999.bin"), new byte[] { 1, 2, 3 });
+    var extraVerification = verifier.Verify(output);
+    Check("Verifier detects unlisted binary files in the extraction folder",
+        !extraVerification.IsValid &&
+        extraVerification.Issues.Any(issue => issue.Code == "unlisted-file"));
+    File.Delete(Path.Combine(output, "record-99999999.bin"));
+
+    string unsafeManifestDirectory = Path.Combine(root, "unsafe-manifest");
+    Directory.CreateDirectory(unsafeManifestDirectory);
+    string unsafeManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
+        .Replace("record-00000002.bin", "../outside.bin", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(unsafeManifestDirectory, "manifest.json"), unsafeManifest);
+    ExpectFailure("Rejects manifest filenames that attempt directory traversal", () =>
+        verifier.Verify(unsafeManifestDirectory), typeof(InvalidDataException));
+
     ExpectFailure("Rejects output overwrite", () =>
         new TtGamesDatOpaqueRecordExtractor().Extract(dat, records, output), typeof(IOException));
     ExpectFailure("Rejects duplicate record indexes", () =>
