@@ -345,7 +345,11 @@ public sealed class PreparedPackageSemanticValidator
                 {
                     if (tokens.Count < 2) AddIssue($"{Relative(root, materialPath)}: empty newmtl declaration.");
                     else
-                        names.Add(string.Join(" ", tokens.Skip(1)));
+                    {
+                        string materialName = string.Join(" ", tokens.Skip(1));
+                        if (!names.Add(materialName))
+                            AddIssue($"{Relative(root, materialPath)}: material '{materialName}' is declared more than once in the same MTL library.");
+                    }
                     continue;
                 }
 
