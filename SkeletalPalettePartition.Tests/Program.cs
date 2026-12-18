@@ -77,6 +77,39 @@ try
         () => new SkeletalPalettePartitionFileService().Load(mismatchedSourcePath, mesh),
         "palette sidecar positions must match their referenced source vertices");
 
+    SkeletalMeshData attributedMesh = mesh with
+    {
+        Normals = Enumerable.Repeat(Vector3.UnitZ, mesh.Positions.Count).ToArray(),
+        Tangents = Enumerable.Repeat(new Vector4(1, 0, 0, 1), mesh.Positions.Count).ToArray(),
+        TextureCoordinates = Enumerable.Range(0, mesh.Positions.Count)
+            .Select(index => new Vector2(index * 0.25f, index * 0.5f)).ToArray()
+    };
+    SkeletalPalettePartitionResult attributedPartition = service.Partition(attributedMesh, 3);
+    string attributedPath = Path.Combine(outputDirectory, "attributed.pspalette.json");
+    new SkeletalPalettePartitionFileService().Save(
+        attributedPath, "attributed.psskel.json", attributedPartition);
+    SkeletalPalettePartitionLoadResult attributedLoad =
+        new SkeletalPalettePartitionFileService().Load(attributedPath, attributedMesh);
+    Assert(attributedLoad.VerifiedVertices == attributedPartition.OutputVertexCount,
+        "palette sidecar preserves and validates optional normal, tangent and UV streams");
+
+    SkeletalPaletteBatch attributedFirstBatch = attributedPartition.Batches[0];
+    Vector3[] alteredNormals = attributedFirstBatch.Normals!.ToArray();
+    alteredNormals[0] = -Vector3.UnitZ;
+    SkeletalPalettePartitionResult alteredAttributePartition = attributedPartition with
+    {
+        Batches = new[]
+        {
+            attributedFirstBatch with { Normals = alteredNormals }
+        }.Concat(attributedPartition.Batches.Skip(1)).ToArray()
+    };
+    string alteredAttributePath = Path.Combine(outputDirectory, "altered-attributes.pspalette.json");
+    new SkeletalPalettePartitionFileService().Save(
+        alteredAttributePath, "attributed.psskel.json", alteredAttributePartition);
+    ExpectInvalidData(
+        () => new SkeletalPalettePartitionFileService().Load(alteredAttributePath, attributedMesh),
+        "palette sidecar optional attributes must match their source vertices");
+
     string skeletalPath = Path.Combine(outputDirectory, "source.psskel.json");
     new SkeletalInterchangeFileService().Save(skeletalPath, mesh);
     string streamOutput = Path.Combine(outputDirectory, "skinned-streams");
