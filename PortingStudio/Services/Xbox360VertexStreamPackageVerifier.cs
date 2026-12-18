@@ -24,6 +24,7 @@ public sealed class Xbox360VertexStreamPackageVerifier
     private const int MaximumSubmeshes = 100_000;
     private const long MaximumPayloadBytes = 1024L * 1024 * 1024;
     private const int MaximumIssues = 1_000;
+    private const int MaximumInventoryEntries = 200_000;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -217,12 +218,37 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 manifest.TriangleCount != aggregateTriangles)
                 AddIssue(issues, "Aggregate vertex or triangle totals do not match the verified submeshes.");
 
-            foreach (string file in EnumerateFilesWithoutReparsePoints(root, cancellationToken))
+            // The package has one permitted directory ("submeshes"). Audit
+            // directories as well as files so empty or deeply nested folders
+            // cannot evade the exact package-layout check.
+            var pendingDirectories = new Stack<string>();
+            pendingDirectories.Push(root);
+            int inventoryEntries = 0;
+            while (pendingDirectories.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (!expectedFiles.Contains(relative))
-                    AddIssue(issues, $"Unexpected file is present in the vertex-stream package: {relative}");
+                string directory = pendingDirectories.Pop();
+                FileSystemPathSafety.RejectReparsePoints(directory, "Vertex-stream package directory");
+                foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (++inventoryEntries > MaximumInventoryEntries)
+                        throw new InvalidDataException("Vertex-stream package exceeds the 200,000-entry inventory limit.");
+                    FileAttributes attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        throw new InvalidDataException("Vertex-stream packages cannot contain reparse points.");
+                    string relative = Path.GetRelativePath(root, entry).Replace('\\', '/');
+                    if ((attributes & FileAttributes.Directory) != 0)
+                    {
+                        if (!string.Equals(relative, "submeshes", StringComparison.Ordinal))
+                            AddIssue(issues, $"Unexpected directory is present in the vertex-stream package: {relative}");
+                        pendingDirectories.Push(entry);
+                    }
+                    else if (!expectedFiles.Contains(relative))
+                    {
+                        AddIssue(issues, $"Unexpected file is present in the vertex-stream package: {relative}");
+                    }
+                }
             }
 
             return CreateReport(root, issues.Count == 0, filesVerified, submeshesVerified,

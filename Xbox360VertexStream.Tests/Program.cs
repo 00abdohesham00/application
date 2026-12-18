@@ -123,6 +123,15 @@ try
         new Xbox360VertexStreamPackageVerifier().Verify(extraOutput);
     Check("Verifier rejects unexpected files in a vertex-stream package", !extra.IsValid);
 
+    string emptyDirectoryOutput = Path.Combine(root, "empty-directory");
+    DirectoryCopy(outputV2, emptyDirectoryOutput);
+    Directory.CreateDirectory(Path.Combine(emptyDirectoryOutput, "unexpected-empty-folder"));
+    Xbox360VertexStreamPackageVerificationReport emptyDirectory =
+        new Xbox360VertexStreamPackageVerifier().Verify(emptyDirectoryOutput);
+    Check("Verifier rejects unexpected empty directories in a vertex-stream package",
+        !emptyDirectory.IsValid && emptyDirectory.Issues.Any(issue =>
+            issue.Contains("Unexpected directory", StringComparison.OrdinalIgnoreCase)));
+
     string traversalOutput = Path.Combine(root, "traversal");
     DirectoryCopy(outputV2, traversalOutput);
     string traversalManifestPath = Path.Combine(traversalOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
