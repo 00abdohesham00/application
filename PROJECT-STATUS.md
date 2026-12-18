@@ -285,3 +285,17 @@ The PS4 plaintext metadata read-back verifier now validates the extraction repor
 - PS4 metadata focused checks: passed, including the new strict report JSON tests.
 - PS4 PKG fingerprint focused checks: passed.
 - Full regression, semantic validation, shader generation and Xenos tiler executions were skipped by the active development workflow policy.
+
+
+## 2026-12-18 — Required PS4 report fields and final focused verification
+
+The PS4 metadata report validator now requires every root, extracted-entry and skipped-entry schema property to be present. The regression test removes a required root field using a JSON DOM (not fragile string matching) and confirms rejection. The previous strict checks for duplicate/case-variant fields, unknown fields, comments, non-object roots and malformed arrays remain covered.
+
+**Latest Windows CI:** pull-request run `50378473749` passed for commit `d9063e91301769eac71ab81a48ba4d6b604211a3`:
+- WPF Release build: passed.
+- Regression project compilation: passed.
+- TT Games opaque extraction: passed.
+- Xbox 360 vertex-stream focused tests: passed.
+- PS4 metadata focused checks: passed, including required-field rejection.
+- PS4 PKG fingerprint focused checks: passed.
+- Full regression, semantic, shader and Xenos tiler execution was skipped by the active development workflow policy.

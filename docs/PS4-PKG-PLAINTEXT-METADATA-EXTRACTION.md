@@ -65,3 +65,6 @@ The folder inventory is audited without recursive traversal through reparse poin
 ## Strict extraction-report validation
 
 The read-back verifier now parses the report as bounded JSON before deserialization. It rejects non-object roots, comments, nesting beyond 32 levels, duplicate or case-variant properties, and unknown properties at the report and extracted/skipped-entry levels. It also validates the limitations array shape. The report is read through a bounded file handle and checked for growth while being read. Focused tests cover duplicate root properties, unknown nested fields, a non-object root, and JSON comments.
+
+
+The report schema now also requires every defined root property and every extracted/skipped-entry property to be present, not merely permitted. The verifier rejects incomplete records rather than allowing serializer defaults to stand in for omitted metadata.

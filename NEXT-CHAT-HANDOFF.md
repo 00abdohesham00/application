@@ -154,3 +154,20 @@ The PS4 PKG plaintext metadata extraction verifier now validates its report as b
 Latest code checkpoint: `11a35b67c6bef56918e56205c480583894a1bc3d`.
 
 GitHub Actions run `50377446903` passed the WPF Release build, regression-project compilation, TT Games focused tests (**35/35**), Xbox 360 vertex-stream tests (**20/20**), PS4 metadata focused checks and PS4 PKG fingerprint focused checks. Full regression/semantic/shader/Xenos suites were skipped under the development-branch policy. No encrypted PS4 PFS extraction, native XPR/XG generation, real LEGO asset validation or Xbox 360 runtime compatibility is claimed.
+
+
+## 2026-12-18 — Latest verified checkpoint
+
+Latest code checkpoint: `d9063e91301769eac71ab81a48ba4d6b604211a3`. Since the user's previous local pull baseline `9258db0b9885003add40a4f24bb5d00f00543f0d`, the branch has advanced by 25 commits.
+
+The PS4 plaintext metadata verifier now requires all schema properties at report, extracted-entry and skipped-entry levels. Its tests remove a required root field using JsonNode and verify that the report is rejected. This supplements strict JSON parsing, unknown/duplicate property rejection, comments/depth/root checks and bounded file/directory inventory.
+
+GitHub Actions PR run `50378473749` passed at the latest code checkpoint:
+- WPF Release build and regression-project compilation passed.
+- TT Games opaque extraction tests passed.
+- Xbox 360 vertex-stream tests passed.
+- PS4 metadata focused checks passed, including the required-field test.
+- PS4 PKG fingerprint focused checks passed.
+- Broad regression, semantic, shader and Xenos suites remain deferred on this development branch.
+
+The full game-port boundary is unchanged: no encrypted PFS extraction, native XPR/XG/XDK output, real LEGO game-asset validation or Xbox 360 runtime validation is claimed.
