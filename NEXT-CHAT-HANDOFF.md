@@ -367,3 +367,5 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 
 
 - Additional GLB UV handling: TEXCOORD_0 supports FLOAT, normalized unsigned byte and normalized unsigned short VEC2 accessors; the synthetic GLB regression fixture now exercises normalized unsigned-short decoding. CI pending.
+
+- Expanded the GLB test fixture to cover all currently supported TEXCOORD_0 encodings: FLOAT, normalized UBYTE and normalized USHORT; integer accessors decode to the normalized [0,1] range. CI pending.

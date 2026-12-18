@@ -478,3 +478,5 @@ These remain engineering estimates. No proprietary PS4 game assets or keys have 
 
 
 **Additional GLB attribute support (CI pending):** the skinned importer now accepts TEXCOORD_0 as FLOAT, normalized unsigned byte, or normalized unsigned short VEC2 data. The focused synthetic GLB fixture now uses normalized unsigned-short UVs and checks that the decoded coordinates survive import, interchange, partitioning and stream serialization.
+
+**Normalized UV coverage expanded (CI pending):** added dedicated synthetic GLB cases for FLOAT, normalized unsigned-byte and normalized unsigned-short TEXCOORD_0 accessors. All three encodings are expected to decode to equivalent 0–1 coordinates.

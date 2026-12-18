@@ -27,6 +27,17 @@ try
     Assert(imported.Mesh.Normals?.Count == 3 && imported.Mesh.Normals.All(normal => Math.Abs(normal.Z - 1f) < 0.0001f), "FLOAT NORMAL attributes imported");
     Assert(imported.Mesh.Tangents?.Count == 3 && imported.Mesh.Tangents.All(tangent => Math.Abs(tangent.X - 1f) < 0.0001f && Math.Abs(tangent.W - 1f) < 0.0001f), "FLOAT TANGENT attributes and handedness imported");
     Assert(imported.Mesh.TextureCoordinates?.Count == 3 && imported.Mesh.TextureCoordinates[1].X == 1f && imported.Mesh.TextureCoordinates[2].Y == 1f, "TEXCOORD_0 attributes imported");
+    foreach (int uvType in new[] { 5121, 5123 })
+    {
+        string normalizedUvPath = Path.Combine(temp, $"normalized-uv-{uvType}.glb");
+        File.WriteAllBytes(normalizedUvPath, CreateGlb(false, uvComponentType: uvType));
+        SkeletalMeshData normalizedUvMesh = new GlbSkeletalInterchangeImporter().Import(normalizedUvPath).Mesh;
+        Assert(normalizedUvMesh.TextureCoordinates?.Count == 3 &&
+            Math.Abs(normalizedUvMesh.TextureCoordinates[1].X - 1f) < 0.0001f &&
+            Math.Abs(normalizedUvMesh.TextureCoordinates[2].Y - 1f) < 0.0001f,
+            $"normalized unsigned UV component type {uvType} decodes to [0,1]");
+    }
+
     ExpectInvalidData(() => new SkeletalMeshDataValidator().Validate(
         imported.Mesh with { Normals = new[] { System.Numerics.Vector3.UnitZ } }),
         "optional vertex attribute counts must match positions");
@@ -195,7 +206,7 @@ finally
     try { Directory.Delete(temp, true); } catch { }
 }
 
-static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false)
+static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126)
 {
     using var binary = new MemoryStream();
     void WriteFloat(float value)
@@ -246,7 +257,21 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
     }
     for (int i = 0; i < 3; i++) { WriteFloat(0); WriteFloat(0); WriteFloat(1); }
     for (int i = 0; i < 3; i++) { WriteFloat(1); WriteFloat(0); WriteFloat(0); WriteFloat(1); }
-    WriteU16(0); WriteU16(0); WriteU16(65535); WriteU16(0); WriteU16(0); WriteU16(65535);
+    if (uvComponentType == 5126)
+    {
+        WriteFloat(0); WriteFloat(0); WriteFloat(1); WriteFloat(0); WriteFloat(0); WriteFloat(1);
+    }
+    else if (uvComponentType == 5123)
+    {
+        WriteU16(0); WriteU16(0); WriteU16(65535); WriteU16(0); WriteU16(0); WriteU16(65535);
+    }
+    else if (uvComponentType == 5121)
+    {
+        binary.WriteByte(0); binary.WriteByte(0);
+        binary.WriteByte(255); binary.WriteByte(0);
+        binary.WriteByte(0); binary.WriteByte(255);
+    }
+    else throw new InvalidDataException("Unsupported UV fixture component type.");
     byte[] bin = binary.ToArray();
 
     var attributes = new Dictionary<string, int>
@@ -274,7 +299,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { buffer = 0, byteOffset = 300, byteLength = 48 },
             new { buffer = 0, byteOffset = 348, byteLength = 36 },
             new { buffer = 0, byteOffset = 384, byteLength = 48 },
-            new { buffer = 0, byteOffset = 432, byteLength = 12 }
+            new { buffer = 0, byteOffset = 432, byteLength = uvComponentType == 5126 ? 24 : uvComponentType == 5123 ? 12 : 6 }
         },
         accessors = new object[]
         {
@@ -289,7 +314,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { bufferView = 8, componentType = 5126, count = 3, type = "VEC4" },
             new { bufferView = 9, componentType = 5126, count = 3, type = "VEC3" },
             new { bufferView = 10, componentType = 5126, count = 3, type = "VEC4" },
-            new { bufferView = 11, componentType = 5123, normalized = true, count = 3, type = "VEC2" }
+            new { bufferView = 11, componentType = uvComponentType, normalized = uvComponentType != 5126, count = 3, type = "VEC2" }
         },
         meshes = new[]
         {

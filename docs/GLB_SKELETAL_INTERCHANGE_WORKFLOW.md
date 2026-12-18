@@ -85,3 +85,6 @@ Schema v2 preserves optional per-vertex `NORMAL` (FLOAT3), `TANGENT` (FLOAT4 inc
 The palette partition duplicates these attributes alongside positions when vertices are shared across palette batches. Coordinate conversion reflects/normalizes normal and tangent directions, flips tangent handedness for handedness-reversing transforms, and leaves UVs unchanged. Skeletal interchange and palette sidecar readers continue to accept schema-v1 files; missing optional attributes deserialize as absent.
 
 The skinned vertex-stream intermediate now uses a 96-byte fixed record: POSITION FLOAT3 at byte 0, optional NORMAL FLOAT3 at 12, optional TANGENT FLOAT4 at 24, optional TEXCOORD_0 FLOAT2 at 40, eight palette-local UInt16 indices at 48, and eight FLOAT32 weights at 64. Missing optional attributes are zero-filled and omitted from the manifest's semantic attribute list. This remains an application-defined intermediate, not a native Xbox 360 fetch declaration or resource.
+
+
+The focused GLB fixture suite exercises all three supported TEXCOORD_0 component forms: FLOAT, normalized unsigned byte, and normalized unsigned short. Integer UV encodings are decoded into the neutral 0–1 range before mesh validation.
