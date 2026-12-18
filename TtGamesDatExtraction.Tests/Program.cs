@@ -48,6 +48,31 @@ try
         new TtGamesDatOpaqueRecordExtractor().Extract(dat,
             [new TtGamesDatPhysicalRecord(10, 500, 20, 20, false, true)],
             Path.Combine(root, "changed-source")), typeof(InvalidDataException));
+    ExpectFailure("Rejects an individual record larger than the per-record limit", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat,
+            [new TtGamesDatPhysicalRecord(11, 0, TtGamesDatOpaqueRecordExtractor.MaximumRecordBytes + 1, 1, true, true)],
+            Path.Combine(root, "oversized-record")), typeof(InvalidDataException));
+    var aggregateLimitRecords = Enumerable.Range(0, 5)
+        .Select(index => new TtGamesDatPhysicalRecord(
+            (uint)index, 0, TtGamesDatOpaqueRecordExtractor.MaximumRecordBytes,
+            1, true, true)).ToArray();
+    ExpectFailure("Rejects aggregate stored bytes above the extraction limit", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat, aggregateLimitRecords,
+            Path.Combine(root, "oversized-total")), typeof(InvalidDataException));
+    var tooManyRecords = Enumerable.Range(0, TtGamesDatOpaqueRecordExtractor.MaximumRecords + 1)
+        .Select(index => new TtGamesDatPhysicalRecord((uint)index, 0, 0, 0, false, true)).ToArray();
+    ExpectFailure("Rejects record inventories above the extraction count limit", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat, tooManyRecords,
+            Path.Combine(root, "too-many-records")), typeof(InvalidDataException));
+    string rollbackOutput = Path.Combine(root, "rollback");
+    ExpectFailure("Removes staged files when a later source range fails revalidation", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat,
+            [new TtGamesDatPhysicalRecord(1, 8, 8, 8, false, true),
+             new TtGamesDatPhysicalRecord(2, 500, 20, 20, false, true)],
+            rollbackOutput), typeof(InvalidDataException));
+    Check("Failed extraction publishes no destination and removes its partial staging directory",
+        !Directory.Exists(rollbackOutput) &&
+        !Directory.EnumerateDirectories(root, ".rollback.*.partial").Any());
     using (var cancelled = new CancellationTokenSource())
     {
         cancelled.Cancel();
