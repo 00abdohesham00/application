@@ -106,6 +106,7 @@ public sealed class Xbox360DdsMipResourcePackageAssembler
 
         string stagingPath = packagePath + ".staging-" + Guid.NewGuid().ToString("N");
         bool packagePublished = false;
+        bool layoutPublished = false;
         try
         {
             string packageHash;
@@ -166,6 +167,7 @@ public sealed class Xbox360DdsMipResourcePackageAssembler
 
             string writtenLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
                 .WriteDescriptor(layout, packagePath, layoutPath, cancellationToken);
+            layoutPublished = true;
             Xbox360TextureResourcePackageVerificationReport finalVerification =
                 new Xbox360TextureResourcePackageVerifier().Verify(
                     writtenLayoutPath, packagePath, cancellationToken);
@@ -181,6 +183,11 @@ public sealed class Xbox360DdsMipResourcePackageAssembler
         {
             try { if (File.Exists(stagingPath)) File.Delete(stagingPath); }
             catch { /* preserve the original assembly failure */ }
+            if (layoutPublished)
+            {
+                try { if (File.Exists(layoutPath)) File.Delete(layoutPath); }
+                catch { /* preserve the original assembly failure */ }
+            }
             if (packagePublished)
             {
                 try { if (File.Exists(packagePath)) File.Delete(packagePath); }
