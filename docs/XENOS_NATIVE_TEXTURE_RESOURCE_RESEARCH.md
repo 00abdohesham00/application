@@ -1,0 +1,72 @@
+# Xenos native texture-resource research notes
+
+Last reviewed: 2026-12-18
+
+## Purpose and scope
+
+This note records implementation constraints found in the public Xenia Xbox 360 emulator source. Xenia is a valuable independent implementation/reference, not a complete official Xbox 360 hardware specification and not proof that a particular game uses a particular layout. These notes guide future work; they do not certify this application's intermediate texture packages as native Xbox 360 resources.
+
+## Resource metadata that must be known
+
+Xenia's texture-fetch interpretation carries substantially more information than a width, height, format and byte array:
+
+- Resource dimension: 1D, 2D/stacked array, 3D volume, or cube.
+- Logical width, height and depth/array-layer count.
+- GPU texture format and format-specific block geometry/bytes per block.
+- Endian mode.
+- Tiled versus linear storage.
+- Whether packed mip storage is enabled.
+- Minimum and maximum mip levels.
+- Base and mip memory locations, which can be separate.
+- Pitch, which is not always identical to logical width.
+
+The source maps these values from the Xbox 360 texture fetch constant and then calculates extents and memory ranges. A conversion plan that omits these fields cannot safely claim to reconstruct the original resource layout.
+
+## Storage and tiling constraints
+
+The Xenia address implementation documents these important rules:
+
+- 2D storage dimensions are aligned to 32x32 blocks for subresource/macro-tile calculations.
+- 3D storage dimensions use 32x32x4 alignment, while the 3D macro tile is 32x16x4.
+- Non-base mip dimensions may require power-of-two alignment before address calculation.
+- Linear rows have a 256-byte alignment rule in the documented storage calculations.
+- Tiled address calculation uses macro-tile, micro-tile, pipe and bank components. It is not simply row-major data with a Morton swizzle.
+- Merely multiplying aligned pitch, height and depth is not always a safe allocation-size estimate; tightly allocated resources can omit padding that a naive estimate would read.
+
+The application's current explicit 2D/3D tilers cover address transforms for caller-supplied subresource descriptors. They do not yet implement every resource-allocation, base/mip placement or fetch-constant rule.
+
+## Packed mip tails
+
+Packed mips are a separate layout problem, not just a list of independently tiled mip surfaces. Xenia's implementation walks the mip chain, identifies the transition into a shared packed tile, and calculates per-level offsets within that tile. Its comments describe small mip levels (including 16x16 and smaller cases) sharing a tile, with layout dependent on aspect ratio and format block geometry.
+
+The current Porting Studio mip-package workflows deliberately require explicit per-level descriptors and keep levels independent. They must not infer or claim packed-tail support until the layout has been independently implemented and regression-tested against trusted examples.
+
+## Format mapping
+
+Xenia's format metadata distinguishes block width, block height and bits per pixel. Examples include:
+
+- DXT1: 4x4 blocks, 4 bits per pixel.
+- DXT2/3 and DXT4/5: 4x4 blocks, 8 bits per pixel.
+- DXN: 4x4 blocks, 8 bits per pixel.
+- Additional Xenos-only formats and special interpretations exist beyond the common DDS BC formats.
+
+This is why source DDS format names should not be treated as a complete Xbox 360 GPU format descriptor. BC block-byte preservation is useful intermediate work, but native format codes, channel interpretation and title-specific usage still need evidence.
+
+## Recommended implementation sequence
+
+1. Keep the current TGA/DDS outputs explicitly labeled as intermediate tiled surfaces/packages.
+2. Add a strict, versioned Xenos resource-layout descriptor model that requires all dimensions, format, endian, tiling, mip and array/volume fields to be supplied or verified.
+3. Add independent calculations for per-subresource extents and allocation ranges, including 2D/3D alignment and separate base/mip regions.
+4. Implement packed mip tails only from verified reference layouts and dedicated fixtures.
+5. Research XPR/XG container headers and game-specific resource registration separately; do not assume a tiled payload plus a JSON manifest is a native resource.
+6. Validate against legally obtained reference assets and, ultimately, the target Xbox 360 runtime/emulator.
+
+## Public reference implementation
+
+- Xenia texture metadata and mip placement: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_info.h
+- Xenia texture metadata calculations and packed mip placement: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_info.cc
+- Xenia format block geometry: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_info_formats.cc
+- Xenia texture address calculations and storage-alignment notes: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_address.h
+- Xenia texture-fetch/resource interpretation: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_cache.cc
+
+Xenia is released under the BSD license. This project uses the files as references for research; this note does not copy source implementation code.
