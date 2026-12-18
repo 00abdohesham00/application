@@ -25,6 +25,12 @@ public sealed class Xbox360PackedMipTailOccupancyValidator
             return new(false, Array.Empty<int>(),
                 new[] { "Packed-tail rectangle occupancy validation currently supports 2D and cube resources only." });
         }
+        if (plan.Width is < 1 or > 8192 || plan.Height is < 1 or > 8192 ||
+            !Enum.IsDefined(plan.Format) || plan.Levels is null)
+        {
+            return new(false, Array.Empty<int>(),
+                new[] { "Packed-tail plan dimensions, format, or mip list are invalid." });
+        }
 
         Xbox360TextureResourceFormatGeometry geometry =
             Xbox360TextureResourceLayoutReader.GetGeometry(plan.Format);
@@ -52,11 +58,17 @@ public sealed class Xbox360PackedMipTailOccupancyValidator
             int mipHeight = Math.Max(1, paddedHeight >> level.MipLevel);
             int widthBlocks = DivideRoundUp(mipWidth, geometry.BlockWidth);
             int heightBlocks = DivideRoundUp(mipHeight, geometry.BlockHeight);
-            int right = checked(level.OffsetXInBlocks + widthBlocks);
-            int bottom = checked(level.OffsetYInBlocks + heightBlocks);
 
-            if (level.OffsetXInBlocks < 0 || level.OffsetYInBlocks < 0 ||
-                right > 32 || bottom > 32)
+            if (level.OffsetXInBlocks is < 0 or >= 32 ||
+                level.OffsetYInBlocks is < 0 or >= 32)
+            {
+                errors.Add($"Mip {level.MipLevel} has a negative or out-of-tile packed offset.");
+                continue;
+            }
+
+            int right = level.OffsetXInBlocks + widthBlocks;
+            int bottom = level.OffsetYInBlocks + heightBlocks;
+            if (right > 32 || bottom > 32)
             {
                 errors.Add(
                     $"Mip {level.MipLevel} occupies block rectangle " +
