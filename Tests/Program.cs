@@ -8327,12 +8327,29 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     BinaryPrimitives.WriteUInt32BigEndian(validPngIhdrBytes.AsSpan(20, 4), 480);
     validPngIhdrBytes[24] = 8;
     validPngIhdrBytes[25] = 6;
+    uint pngIhdrCrc = 0xFFFF_FFFF;
+    foreach (byte value in validPngIhdrBytes.AsSpan(12, 17))
+    {
+        pngIhdrCrc ^= value;
+        for (int bit = 0; bit < 8; bit++)
+            pngIhdrCrc = (pngIhdrCrc & 1) != 0 ? (pngIhdrCrc >> 1) ^ 0xEDB8_8320 : pngIhdrCrc >> 1;
+    }
+    BinaryPrimitives.WriteUInt32BigEndian(validPngIhdrBytes.AsSpan(29, 4), ~pngIhdrCrc);
     File.WriteAllBytes(pngPath, validPngIhdrBytes);
     SourceAssetClassification pngClassification = sourceClassifier.Classify(pngPath);
     Check("Source classifier verifies PNG signatures only after validating the fixed IHDR header",
         pngClassification.Kind == SourceAssetKind.PngTexture &&
         pngClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
         pngClassification.HasVerifiedFormatSignature);
+
+    string badPngCrcPath = Path.Combine(temp, "bad-ihdr-crc.png");
+    byte[] badPngCrcBytes = validPngIhdrBytes.ToArray();
+    badPngCrcBytes[32] ^= 0x01;
+    File.WriteAllBytes(badPngCrcPath, badPngCrcBytes);
+    SourceAssetClassification badPngCrcClassification = sourceClassifier.Classify(badPngCrcPath);
+    Check("Source classifier rejects PNG files with an invalid IHDR CRC",
+        badPngCrcClassification.Evidence == SourceAssetEvidence.MalformedSignature &&
+        !badPngCrcClassification.HasVerifiedFormatSignature);
 
     string truncatedPngPath = Path.Combine(temp, "truncated-signature.png");
     File.WriteAllBytes(truncatedPngPath, validPngIhdrBytes.AsSpan(0, 12).ToArray());
