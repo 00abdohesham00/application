@@ -54,6 +54,21 @@ try
     ExpectFailure("Rejects case-variant duplicate manifest properties", () =>
         verifier.Verify(duplicateManifestDirectory), typeof(InvalidDataException));
 
+    string unknownRootDirectory = Path.Combine(root, "unknown-root-property");
+    Directory.CreateDirectory(unknownRootDirectory);
+    string unknownRootManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
+        .Replace("\\\"records\\\": [", "\\\"unexpected\\\": true,\\n  \\\"records\\\": [", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(unknownRootDirectory, "manifest.json"), unknownRootManifest);
+    ExpectFailure("Rejects unknown root manifest properties", () =>
+        verifier.Verify(unknownRootDirectory), typeof(InvalidDataException));
+
+    string unknownRecordDirectory = Path.Combine(root, "unknown-record-property");
+    Directory.CreateDirectory(unknownRecordDirectory);
+    string unknownRecordManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
+        .Replace("\\\"Index\\\": 2,", "\\\"Index\\\": 2,\\n      \\\"Unexpected\\\": true,", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(unknownRecordDirectory, "manifest.json"), unknownRecordManifest);
+    ExpectFailure("Rejects unknown record manifest properties", () =>
+        verifier.Verify(unknownRecordDirectory), typeof(InvalidDataException));
     string inconsistentManifestDirectory = Path.Combine(root, "inconsistent-manifest");
     Directory.CreateDirectory(inconsistentManifestDirectory);
     string inconsistentManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
