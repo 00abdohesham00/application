@@ -179,7 +179,7 @@ try
     string sourceTraversalManifestPath = Path.Combine(sourceTraversalOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
     string sourceTraversalManifest = File.ReadAllText(sourceTraversalManifestPath)
         .Replace("\"sourceFileName\": \"triangle-v2.psmb\"",
-            "\\"sourceFileName\\": \\"../triangle-v2.psmb\\"", StringComparison.Ordinal);
+            "\"sourceFileName\": \"../triangle-v2.psmb\"", StringComparison.Ordinal);
     File.WriteAllText(sourceTraversalManifestPath, sourceTraversalManifest);
     Xbox360VertexStreamPackageVerificationReport sourceTraversal =
         new Xbox360VertexStreamPackageVerifier().Verify(sourceTraversalOutput);
