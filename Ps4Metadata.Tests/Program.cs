@@ -316,6 +316,15 @@ try
             !extraVerification.Issues.Any(issue => issue.Contains("Unexpected file", StringComparison.Ordinal)))
             throw new Exception("PKG metadata verifier did not detect unlisted output files.");
 
+        string emptyFolderMetadata = Path.Combine(extractionRoot, "empty-folder-metadata");
+        CopyDirectory(extractionOutput, emptyFolderMetadata);
+        Directory.CreateDirectory(Path.Combine(emptyFolderMetadata, "unexpected-empty-folder"));
+        Ps4PkgMetadataVerificationReport emptyFolderVerification =
+            new Ps4PkgMetadataExtractionVerifier().Verify(emptyFolderMetadata);
+        if (emptyFolderVerification.IsValid ||
+            !emptyFolderVerification.Issues.Any(issue => issue.Contains("Unexpected directory", StringComparison.Ordinal)))
+            throw new Exception("PKG metadata verifier did not detect an unexpected empty directory.");
+
         string nestedPkg = Path.Combine(extractionRoot, "nested.pkg");
         byte[] nestedPayload = Encoding.ASCII.GetBytes("nested PlayGo metadata");
         File.WriteAllBytes(nestedPkg, BuildPkgWithEntries(false, false,

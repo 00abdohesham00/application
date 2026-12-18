@@ -23,6 +23,7 @@ public sealed class Ps4PkgMetadataExtractionVerifier
     public const int MaximumReportBytes = 16 * 1024 * 1024;
     private const int BufferSize = 128 * 1024;
     private const int MaximumEntries = 100_000;
+    private const int MaximumInventoryEntries = 200_000;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -144,14 +145,48 @@ public sealed class Ps4PkgMetadataExtractionVerifier
         if (declaredBytes != report.BytesWritten)
             throw new InvalidDataException("PKG metadata report byte total does not match its extracted entries.");
 
-        var actualFiles = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories);
-        foreach (string file in actualFiles)
+        // Derive the only permitted directory paths from the allowlisted
+        // output files. Walk manually so reparse-point directories are rejected
+        // before traversal and unexpected empty folders cannot go unnoticed.
+        var expectedDirectories = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string expectedFile in expectedFiles)
+        {
+            int separator = expectedFile.LastIndexOf('/');
+            while (separator > 0)
+            {
+                expectedDirectories.Add(expectedFile[..separator]);
+                separator = expectedFile.LastIndexOf('/', separator - 1);
+            }
+        }
+
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(root);
+        int inventoryEntries = 0;
+        while (pendingDirectories.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            FileSystemPathSafety.RejectReparsePoints(file, "PKG metadata output file");
-            string relative = Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, '/');
-            if (!expectedFiles.Contains(relative))
-                issues.Add($"Unexpected file is present in extraction output: {relative}");
+            string directory = pendingDirectories.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "PKG metadata output directory");
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++inventoryEntries > MaximumInventoryEntries)
+                    throw new InvalidDataException("PKG metadata output exceeds the 200,000-entry inventory limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("PKG metadata output cannot contain reparse points.");
+                string relative = Path.GetRelativePath(root, entry).Replace(Path.DirectorySeparatorChar, '/');
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    if (!expectedDirectories.Contains(relative))
+                        issues.Add($"Unexpected directory is present in extraction output: {relative}");
+                    pendingDirectories.Push(entry);
+                }
+                else if (!expectedFiles.Contains(relative))
+                {
+                    issues.Add($"Unexpected file is present in extraction output: {relative}");
+                }
+            }
         }
 
         return new Ps4PkgMetadataVerificationReport(
