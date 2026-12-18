@@ -215,3 +215,8 @@ Do not describe the 75-joint planning cap as a confirmed hardware specification.
 The skinned GLB importer now also reads one animation clip with LINEAR translation/rotation/scale channels targeting joints in the selected skin. Per-joint channel timelines are merged, vector channels are linearly sampled, quaternion channels use spherical interpolation, and non-animated TRS properties use node defaults. The WPF import flow saves the optional clip into .psskel.json and reports track/keyframe counts.
 
 Focused tests include a synthetic animated skinned triangle, save/load round-trip and rejection of STEP interpolation. The importer explicitly rejects multiple clips, CUBICSPLINE, morph weights, non-joint targets, sampler reuse and matrix-authored animated joints. This remains neutral interchange animation data, not a native Xbox 360 animation package or PS4 proprietary animation decoder.
+
+
+## 2026-12-18 — Eight-influence skin import
+
+Skinned GLB import now accepts JOINTS_0/WEIGHTS_0 plus the optional paired JOINTS_1/WEIGHTS_1 set. Up to eight influences per vertex are combined; repeated joint indices are merged and positive weights are normalized. The synthetic animated GLB test fixture now covers two joints, both influence sets, and animation targeting the child joint. Incomplete second-set pairs are rejected. This remains neutral import data rather than an Xbox 360-native skinning declaration.

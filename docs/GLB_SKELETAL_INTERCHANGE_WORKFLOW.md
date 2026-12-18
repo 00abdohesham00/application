@@ -42,3 +42,6 @@ The palette limit is a configurable planning constraint, not a claim about a uni
 The Import Skinned GLB action now also imports one skeletal animation clip when present. It supports LINEAR translation, rotation and scale channels targeting joints in the selected skin. Multiple channel time grids are merged into a common track timeline; vector channels are linearly sampled and quaternion channels use spherical interpolation. Node TRS defaults fill channels that are not animated. The clip is saved in the optional animation field of the existing versioned .psskel.json interchange document.
 
 The importer deliberately rejects STEP and CUBICSPLINE interpolation, multiple clips, reused samplers, morph-weight channels, channels targeting non-skin nodes, and animated joint nodes expressed with matrix transforms. This avoids silently changing animation semantics. The resulting clip is neutral local-space data, not a target-specific Xbox 360 animation package.
+
+
+The skin importer accepts the paired JOINTS_0/WEIGHTS_0 and optional JOINTS_1/WEIGHTS_1 attributes (up to eight source influences per vertex). The two sets are combined, duplicate joint references are merged, positive weights are normalized together, and the neutral mesh validator checks the resulting influences. Supplying only one attribute from the second set is rejected.

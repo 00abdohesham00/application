@@ -337,3 +337,10 @@ This is a target-neutral palette planning artifact, not proof of a fixed Xbox 36
 Extended the skinned GLB importer to read one embedded glTF 2.0 animation clip in addition to mesh/skeleton/skin data. LINEAR translation, rotation and scale channels targeting selected skin joints are imported; channel timelines are merged per joint, vector values are linearly sampled, and quaternion values use spherical interpolation. Unanimated TRS properties use node defaults. The existing versioned skeletal interchange writer now persists the clip and the WPF import summary reports clip, track and keyframe counts.
 
 The focused GLB tests now include a synthetic animated skinned triangle, animation round-trip through .psskel.json, and rejection of unsupported STEP interpolation. Multiple clips, CUBICSPLINE, morph weights, non-joint targets, reused samplers and matrix-authored animated joints are rejected explicitly. This does not decode proprietary PS4 animation files or generate native Xbox 360 animation resources.
+
+
+## 2026-12-18 — Eight-influence skinned GLB support
+
+Expanded the skinned GLB importer to accept optional JOINTS_1/WEIGHTS_1 alongside the required JOINTS_0/WEIGHTS_0 pair. The two sets are combined into up to eight influences per vertex, duplicate references to the same joint are merged, and positive weights are normalized as one set before the skeletal validator runs. Incomplete second-set attribute pairs are rejected. Focused GLB fixture now uses two joints, both influence sets, and an animated child joint.
+
+This improves neutral glTF interchange coverage; it does not prove the target game uses eight influences or that the target runtime accepts the same skinning layout.

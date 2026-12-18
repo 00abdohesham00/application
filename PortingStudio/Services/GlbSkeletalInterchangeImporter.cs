@@ -213,26 +213,48 @@ public sealed class GlbSkeletalInterchangeImporter
                 throw new InvalidDataException("Skinned GLB exceeds the 2-million-vertex safety limit.");
             int[][] jointValues = ReadUnsignedVector4(jointsAccessor, vertexCount, accessors, views, binary);
             float[][] weightValues = ReadWeightVector4(weightsAccessor, vertexCount, accessors, views, binary);
+            int[][]? jointValues1 = null;
+            float[][]? weightValues1 = null;
+            bool hasJoints1 = attributes.TryGetProperty("JOINTS_1", out JsonElement joints1Element);
+            bool hasWeights1 = attributes.TryGetProperty("WEIGHTS_1", out JsonElement weights1Element);
+            if (hasJoints1 != hasWeights1)
+                throw new InvalidDataException("JOINTS_1 and WEIGHTS_1 must either both be present or both be absent.");
+            if (hasJoints1)
+            {
+                if (!joints1Element.TryGetInt32(out int joints1Accessor) ||
+                    !weights1Element.TryGetInt32(out int weights1Accessor))
+                    throw new InvalidDataException("JOINTS_1 and WEIGHTS_1 must reference valid accessors.");
+                jointValues1 = ReadUnsignedVector4(joints1Accessor, vertexCount, accessors, views, binary);
+                weightValues1 = ReadWeightVector4(weights1Accessor, vertexCount, accessors, views, binary);
+            }
             int vertexBase = positions.Count;
             for (int v = 0; v < vertexCount; v++)
             {
                 positions.Add(primitivePositions[v]);
-                float sum = weightValues[v].Sum();
+                var combined = new Dictionary<int, float>();
+                float sum = 0;
+                for (int set = 0; set < (hasJoints1 ? 2 : 1); set++)
+                {
+                    int[] setJoints = set == 0 ? jointValues[v] : jointValues1![v];
+                    float[] setWeights = set == 0 ? weightValues[v] : weightValues1![v];
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int joint = setJoints[k];
+                        float weight = setWeights[k];
+                        if (joint < 0 || joint >= jointCount)
+                            throw new InvalidDataException($"Skinned primitive vertex {v} references joint {joint} outside the selected skin.");
+                        if (weight < 0 || !float.IsFinite(weight))
+                            throw new InvalidDataException($"Skinned primitive vertex {v} has an invalid weight.");
+                        if (weight <= 0) continue;
+                        sum += weight;
+                        combined[joint] = combined.TryGetValue(joint, out float previous)
+                            ? previous + weight : weight;
+                    }
+                }
                 if (!float.IsFinite(sum) || sum <= 1e-8f)
                     throw new InvalidDataException($"Skinned primitive vertex {v} has zero or invalid total bone weight.");
-                var influences = new List<BoneWeight>(4);
-                for (int k = 0; k < 4; k++)
-                {
-                    int joint = jointValues[v][k];
-                    float weight = weightValues[v][k];
-                    if (joint < 0 || joint >= jointCount)
-                        throw new InvalidDataException($"Skinned primitive vertex {v} references joint {joint} outside the selected skin.");
-                    if (weight < 0 || !float.IsFinite(weight))
-                        throw new InvalidDataException($"Skinned primitive vertex {v} has an invalid weight.");
-                    if (weight > 0)
-                        influences.Add(new BoneWeight(joint, weight / sum));
-                }
-                weights.Add(influences);
+                weights.Add(combined.OrderBy(pair => pair.Key)
+                    .Select(pair => new BoneWeight(pair.Key, pair.Value / sum)).ToArray());
             }
 
             int[] primitiveIndices = primitive.TryGetProperty("indices", out JsonElement indexElement)
@@ -256,7 +278,7 @@ public sealed class GlbSkeletalInterchangeImporter
         var warnings = new List<string>
         {
             "Imported one embedded GLB skinned mesh node and its JOINTS_0/WEIGHTS_0 skin data into the neutral skeletal interchange model.",
-            "Only one skinned mesh node, one skin, triangle-list primitives, JOINTS_0/WEIGHTS_0, and embedded GLB buffer data are supported.",
+            "Only one skinned mesh node, one skin, triangle-list primitives, up to JOINTS_0/WEIGHTS_0 and JOINTS_1/WEIGHTS_1, and embedded GLB buffer data are supported.",
             "Node transforms on the mesh object, multiple skin-weight sets, morph targets, vertex normals/tangents/UVs, material bindings and retargeting are not imported.",
             "Animation import supports one clip with LINEAR translation, rotation and scale channels targeting joints in the selected skin. STEP, CUBICSPLINE, morph-weight and non-joint channels are rejected.",
             "This is a neutral interchange import only; it does not decode encrypted PS4 game assets or generate Xbox 360-native skinning or animation resources."
