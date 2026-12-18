@@ -19,8 +19,6 @@ on:
         type: boolean
         default: false
 
-# Keep branch verification runs queued instead of cancelling an in-flight build/test job.
-# This ensures each pushed checkpoint can finish and report a durable result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -47,6 +45,10 @@ jobs:
         run: dotnet build Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
       - name: Run PS4 metadata focused checks
         run: dotnet run --project Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
+      - name: Build PS4 PKG fingerprint focused test project
+        run: dotnet build Ps4PkgFingerprint.Tests/Ps4PkgFingerprint.Tests.csproj --configuration Release
+      - name: Run PS4 PKG fingerprint focused checks
+        run: dotnet run --project Ps4PkgFingerprint.Tests/Ps4PkgFingerprint.Tests.csproj --configuration Release
       - name: Run regression tests
         if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame

@@ -1,0 +1,22 @@
+# PS4 PKG raw-entry fingerprinting
+
+The application can calculate a SHA-256 fingerprint for every entry payload in a structurally valid PS4 PKG without extracting or interpreting its contents.
+
+## What is hashed
+
+- The exact stored byte range declared by each validated PKG entry.
+- Encrypted entries are included as raw ciphertext/stored bytes and retain their encrypted flag in the report.
+- Empty entries receive the SHA-256 of an empty byte sequence.
+- Entry order and metadata are retained in the returned report.
+
+## Safety limits
+
+- Maximum 100,000 entries.
+- Maximum 2 GiB aggregate payload bytes read per operation.
+- Uses the existing PKG header/entry-table inspector, including its bounds and overlap rejection.
+- Holds a read-only source handle while validating and hashing; checks cancellation during each payload.
+- Does not write to or modify the source package.
+
+## Important limitations
+
+A matching hash establishes byte-for-byte identity for the hashed stored payload only. It does not prove package authenticity, signature validity, successful decryption, decompression, or compatibility with a PS4 or Xbox 360 runtime. No keys are derived and no encrypted content is decrypted. This is an integrity and comparison primitive for authorized package analysis, not a game-content extractor.
