@@ -8319,15 +8319,27 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     // Source asset classification is signature-led; extensions are candidate hints only.
     var sourceClassifier = new SourceAssetClassifier();
     string pngPath = Path.Combine(temp, "signature-test.png");
-    File.WriteAllBytes(pngPath, new byte[]
-    {
-        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0
-    });
+    byte[] pngHeader = new byte[33];
+    new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }.CopyTo(pngHeader, 0);
+    BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(8, 4), 13);
+    "IHDR"u8.CopyTo(pngHeader.AsSpan(12, 4));
+    BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(16, 4), 640);
+    BinaryPrimitives.WriteUInt32BigEndian(pngHeader.AsSpan(20, 4), 480);
+    pngHeader[24] = 8;
+    pngHeader[25] = 6;
+    File.WriteAllBytes(pngPath, pngHeader);
     SourceAssetClassification pngClassification = sourceClassifier.Classify(pngPath);
-    Check("Source classifier verifies PNG content signatures",
+    Check("Source classifier verifies PNG signatures only after validating the fixed IHDR header",
         pngClassification.Kind == SourceAssetKind.PngTexture &&
         pngClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
         pngClassification.HasVerifiedFormatSignature);
+
+    string truncatedPngPath = Path.Combine(temp, "truncated-signature.png");
+    File.WriteAllBytes(truncatedPngPath, pngHeader.AsSpan(0, 12).ToArray());
+    SourceAssetClassification truncatedPngClassification = sourceClassifier.Classify(truncatedPngPath);
+    Check("Source classifier marks PNG signature-only truncated files as malformed rather than verified",
+        truncatedPngClassification.Evidence == SourceAssetEvidence.MalformedSignature &&
+        !truncatedPngClassification.HasVerifiedFormatSignature);
 
     string signatureDdsPath = Path.Combine(temp, "signature-test.dds");
     byte[] ddsHeader = new byte[128];
