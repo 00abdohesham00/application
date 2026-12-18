@@ -70,9 +70,12 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifestInfo.Length is <= 0 or > MaximumManifestBytes)
                 return Invalid(root, "Vertex-stream manifest size is outside the supported limits.");
 
-            Xbox360VertexStreamManifest? manifest;
-            using (var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                manifest = JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(stream, JsonOptions);
+            byte[] manifestBytes = File.ReadAllBytes(manifestPath);
+            using JsonDocument manifestDocument = JsonDocument.Parse(manifestBytes,
+                new JsonDocumentOptions { MaxDepth = 32, CommentHandling = JsonCommentHandling.Disallow });
+            ValidateManifestJson(manifestDocument.RootElement);
+            Xbox360VertexStreamManifest? manifest =
+                JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(manifestBytes, JsonOptions);
             if (manifest is null)
                 return Invalid(root, "Vertex-stream manifest is empty or invalid.");
 
@@ -228,6 +231,74 @@ public sealed class Xbox360VertexStreamPackageVerifier
         }
     }
 
+
+    private static void ValidateManifestJson(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Vertex-stream manifest root must be a JSON object.");
+        ValidateObject(root,
+            ["schemaVersion", "createdUtc", "packageKind", "sourceFileName", "sourceSha256",
+             "sourcePsmbVersion", "submeshCount", "vertexCount", "triangleCount",
+             "indexFormat", "byteOrder", "limitations", "submeshes"],
+            "manifest");
+
+        if (root.TryGetProperty("submeshes", out JsonElement submeshes) &&
+            submeshes.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement submesh in submeshes.EnumerateArray())
+            {
+                if (submesh.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Vertex-stream submesh entries must be JSON objects.");
+                ValidateObject(submesh,
+                    ["index", "materialName", "vertexCount", "indexCount", "triangleCount",
+                     "vertexStride", "attributes", "vertexPayload", "indexPayload"],
+                    "submesh");
+                if (submesh.TryGetProperty("attributes", out JsonElement attributes) &&
+                    attributes.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement attribute in attributes.EnumerateArray())
+                    {
+                        if (attribute.ValueKind != JsonValueKind.Object)
+                            throw new InvalidDataException("Vertex-stream attributes must be JSON objects.");
+                        ValidateObject(attribute,
+                            ["semantic", "format", "offset", "sizeBytes", "normalized"],
+                            "attribute");
+                    }
+                }
+                ValidatePayloadObject(submesh, "vertexPayload");
+                ValidatePayloadObject(submesh, "indexPayload");
+            }
+        }
+    }
+
+    private static void ValidatePayloadObject(JsonElement parent, string propertyName)
+    {
+        if (!parent.TryGetProperty(propertyName, out JsonElement payload))
+            return;
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Vertex-stream payload declarations must be JSON objects.");
+        ValidateObject(payload, ["relativePath", "sizeBytes", "sha256"], "payload");
+    }
+
+    private static void ValidateObject(
+        JsonElement element,
+        IReadOnlyCollection<string> allowedProperties,
+        string description)
+    {
+        var allowed = new HashSet<string>(allowedProperties, StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (!seen.Add(property.Name))
+                throw new InvalidDataException(
+                    "Vertex-stream " + description + " contains a duplicate or case-variant JSON property '" +
+                    property.Name + "'.");
+            if (!allowed.Contains(property.Name))
+                throw new InvalidDataException(
+                    "Vertex-stream " + description + " contains an unsupported JSON property '" +
+                    property.Name + "'.");
+        }
+    }
 
     private static IEnumerable<string> EnumerateFilesWithoutReparsePoints(
         string root,
