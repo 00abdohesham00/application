@@ -1,0 +1,85 @@
+using System.Numerics;
+using PortingStudio.Services;
+
+var joints = Enumerable.Range(0, 5)
+    .Select(i => new SkeletonJoint("joint_" + i, i == 0 ? -1 : i - 1, Matrix4x4.Identity))
+    .ToArray();
+var mesh = new SkeletalMeshData(
+    new[]
+    {
+        new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0),
+        new Vector3(1, 1, 0), new Vector3(2, 1, 0)
+    },
+    joints,
+    new IReadOnlyList<BoneWeight>[]
+    {
+        new[] { new BoneWeight(0, 1f) },
+        new[] { new BoneWeight(1, 1f) },
+        new[] { new BoneWeight(2, 1f) },
+        new[] { new BoneWeight(3, 1f) },
+        new[] { new BoneWeight(4, 1f) }
+    },
+    new[] { 0, 1, 2, 2, 3, 4 });
+
+var service = new SkeletalPalettePartitionService();
+SkeletalPalettePartitionResult result = service.Partition(mesh, 3);
+Assert(result.Batches.Count == 2, "greedy partition creates two palette batches");
+Assert(result.SourceTriangleCount == 2 && result.OutputTriangleCount == 2, "all triangles are retained");
+Assert(result.Batches.All(batch => batch.GlobalJointIndices.Count <= 3), "palette limit is enforced");
+Assert(result.OutputVertexCount == 6, "shared vertex is duplicated across batches");
+Assert(result.DuplicatedVertexCount == 1, "one cross-batch vertex duplication is reported");
+Assert(result.Batches[0].GlobalJointIndices.SequenceEqual(new[] { 0, 1, 2 }), "first palette is deterministic");
+Assert(result.Batches[1].GlobalJointIndices.SequenceEqual(new[] { 2, 3, 4 }), "second palette is deterministic");
+
+foreach (SkeletalPaletteBatch batch in result.Batches)
+{
+    for (int i = 0; i < batch.TriangleIndices.Count; i++)
+        Assert(batch.TriangleIndices[i] >= 0 && batch.TriangleIndices[i] < batch.Positions.Count,
+            "batch indices address local vertices");
+    for (int vertex = 0; vertex < batch.VertexWeights.Count; vertex++)
+        foreach (BoneWeight influence in batch.VertexWeights[vertex])
+        {
+            Assert(influence.JointIndex >= 0 && influence.JointIndex < batch.GlobalJointIndices.Count,
+                "skin weights use palette-local joint indices");
+            int sourceVertex = batch.SourceVertexIndices[vertex];
+            int globalJoint = batch.GlobalJointIndices[influence.JointIndex];
+            Assert(mesh.VertexWeights[sourceVertex].Any(source => source.JointIndex == globalJoint),
+                "palette-local weights map back to the original joint");
+        }
+}
+
+SkeletalPalettePartitionResult repeated = service.Partition(mesh, 3);
+Assert(repeated.Batches.SelectMany(x => x.GlobalJointIndices).SequenceEqual(
+    result.Batches.SelectMany(x => x.GlobalJointIndices)), "partition order is deterministic");
+ExpectArgumentOutOfRange(() => service.Partition(mesh, 0), "zero palette limit is rejected");
+ExpectInvalidData(() => service.Partition(mesh, 2), "a triangle that cannot fit the palette is rejected");
+
+using var cancelled = new CancellationTokenSource();
+cancelled.Cancel();
+try
+{
+    service.Partition(mesh, 3, cancelled.Token);
+    throw new Exception("pre-cancelled partition should throw");
+}
+catch (OperationCanceledException) { }
+
+Console.WriteLine("Skeletal palette partition tests passed; 0 failures.");
+
+static void Assert(bool condition, string message)
+{
+    if (!condition) throw new Exception("Assertion failed: " + message);
+}
+
+static void ExpectArgumentOutOfRange(Action action, string message)
+{
+    try { action(); }
+    catch (ArgumentOutOfRangeException) { return; }
+    throw new Exception("Expected ArgumentOutOfRangeException: " + message);
+}
+
+static void ExpectInvalidData(Action action, string message)
+{
+    try { action(); }
+    catch (InvalidDataException) { return; }
+    throw new Exception("Expected InvalidDataException: " + message);
+}

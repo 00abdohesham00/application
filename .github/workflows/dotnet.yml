@@ -41,6 +41,10 @@ jobs:
         run: dotnet build SkeletalGlbImport.Tests/SkeletalGlbImport.Tests.csproj --configuration Release
       - name: Run skeletal GLB import focused tests
         run: dotnet run --project SkeletalGlbImport.Tests/SkeletalGlbImport.Tests.csproj --configuration Release
+      - name: Build skeletal palette partition focused tests
+        run: dotnet build SkeletalPalettePartition.Tests/SkeletalPalettePartition.Tests.csproj --configuration Release
+      - name: Run skeletal palette partition focused tests
+        run: dotnet run --project SkeletalPalettePartition.Tests/SkeletalPalettePartition.Tests.csproj --configuration Release
       - name: Build TT Games opaque DAT extraction tests
         run: dotnet build TtGamesDatExtraction.Tests/TtGamesDatExtraction.Tests.csproj --configuration Release
       - name: Run TT Games opaque DAT extraction tests

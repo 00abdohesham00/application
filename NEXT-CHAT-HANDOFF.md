@@ -199,3 +199,12 @@ The focused Xbox 360 vertex-stream tests now exercise a two-model OBJ → prepar
 The new `Import Skinned GLB` toolbar action imports a supported embedded glTF 2.0 skinned mesh into the existing neutral skeletal interchange file. It uses `GlbSkeletalInterchangeImporter`, validates the result with `SkeletalMeshDataValidator`, and writes a separate `.psskel.json` file. Supported subset and limitations are documented in `docs/GLB_SKELETAL_INTERCHANGE_WORKFLOW.md`.
 
 The focused CI project `SkeletalGlbImport.Tests` builds a synthetic GLB fixture and tests success, normalized weights, index retention, invalid joint references, invalid GLB header and cancellation. Do not describe this as PS4 extraction or native Xbox 360 skinning support. Next steps: run the focused CI workflow to completion, then expand to GLB animation import and/or connect skeletal payloads to a clearly versioned target-neutral prepared package. Native XDK/XPR/XG layout and real game/runtime compatibility remain separate research and implementation gaps.
+
+
+## 2026-12-18 — Skeletal palette planning milestone
+
+Added SkeletalPalettePartitionService and WPF **Partition Skeletal Palettes** action. Given a validated .psskel.json, the service greedily partitions triangles into deterministic batches with at most 75 global joints per local palette, remaps per-vertex weights to local palette indices, duplicates vertices crossing batch boundaries, and writes a versioned .pspalette.json output. The file writer is bounded and stages before atomic publication.
+
+The focused SkeletalPalettePartition.Tests project covers two-batch splitting, deterministic palette order, preserved triangles, shared-vertex duplication, local-to-global joint mapping, impossible palette size, invalid configuration and cancellation. CI is configured to build and run it.
+
+Do not describe the 75-joint planning cap as a confirmed hardware specification. This is still neutral planning data; native Xbox 360 vertex declaration/fetch descriptors, target shader integration, animation packing, XPR/XG resource creation, PS4 source decoding and real game runtime checks remain open.

@@ -43,6 +43,7 @@ public partial class MainWindow
                 AddNormalizeSkeletalInterchangeButton(toolbar);
                 AddSkeletalCoordinateConversionButton(toolbar);
                 AddSkinnedGlbImportButton(toolbar);
+                AddSkeletalPalettePartitionButton(toolbar);
                 return;
             }
         }
@@ -59,6 +60,7 @@ public partial class MainWindow
         AddNormalizeSkeletalInterchangeButton(toolbar);
         AddSkeletalCoordinateConversionButton(toolbar);
         AddSkinnedGlbImportButton(toolbar);
+        AddSkeletalPalettePartitionButton(toolbar);
     }
 
     private void AddSkinnedGlbImportButton(WrapPanel toolbar)

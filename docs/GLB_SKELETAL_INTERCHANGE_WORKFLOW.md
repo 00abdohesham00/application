@@ -28,3 +28,10 @@ The Model Preview toolbar exposes **Import Skinned GLB**. Select a supported `.g
 ## Verification
 
 `SkeletalGlbImport.Tests` creates a synthetic GLB fixture and checks successful position/skin/index import, normalized weights, invalid joint rejection, invalid container rejection, and cancellation. The focused test project is included in the CI workflow.
+
+
+## Palette partition preparation
+
+The Model Preview toolbar also exposes **Partition Skeletal Palettes**. Select a validated .psskel.json input and save a .pspalette.json output. The current workflow uses a conservative maximum of 75 global joints per batch. The output maps each batch's palette-local influence indices back to the original skeleton and reports duplicated boundary vertices.
+
+The palette limit is a configurable planning constraint, not a claim about a universal Xbox 360 hardware limit. The output is not a native console mesh or runtime-ready package.

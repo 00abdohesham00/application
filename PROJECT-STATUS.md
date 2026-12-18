@@ -321,3 +321,12 @@ Added `GlbSkeletalInterchangeImporter` and a WPF `Import Skinned GLB` action. Th
 A new `SkeletalGlbImport.Tests` focused project builds a synthetic binary GLB and checks the successful import, weight normalization, index retention, invalid joint rejection, malformed container rejection and cancellation. The CI workflow now builds and runs this focused test project.
 
 This closes the skinned-GLB input gap only. It does not decode PS4 proprietary/encrypted source assets, import GLB animation clips or morph targets, carry materials/normals/UVs into this skeletal interchange, or generate native Xbox 360 skinning/palette/animation resources. No LEGO game asset or console runtime validation has been performed.
+
+
+## 2026-12-18 — Skeletal joint-palette partitioning
+
+Added SkeletalPalettePartitionService to split a validated neutral skinned mesh into deterministic triangle batches constrained by a local joint palette (conservative planner ceiling: 75). It preserves triangle order, creates a per-batch global-joint map, remaps vertex influences to palette-local joint indices, duplicates shared vertices across batch boundaries, and validates generated local indices and normalized weights. The WPF Model Preview toolbar now exposes **Partition Skeletal Palettes**, which saves a versioned .pspalette.json payload through an atomic, bounded file writer.
+
+A focused SkeletalPalettePartition.Tests project checks deterministic partitioning, triangle preservation, palette bounds, cross-batch vertex duplication, local-to-global joint mapping, impossible palette limits, invalid configuration and cancellation. CI builds and runs the new test project.
+
+This is a target-neutral palette planning artifact, not proof of a fixed Xbox 360 hardware palette limit and not a native Xbox 360 vertex/fetch/shader/animation resource. It does not solve source game decoding or runtime compatibility.
