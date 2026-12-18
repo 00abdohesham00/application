@@ -2612,6 +2612,15 @@ public partial class MainWindow : Window
                     "The prepared mesh conversion report failed verification: " +
                     string.Join("; ", meshVerification.Issues));
 
+            StatusText.Text = "Converting every prepared PSMB mesh to verified Xbox 360-oriented vertex/index streams...";
+            PreparedPackageVertexStreamBatchResult vertexStreamBatch =
+                await new PreparedPackageVertexStreamBatchService().ConvertAsync(
+                    folderPicker.FolderName, cancellationToken);
+
+            StatusText.Text =
+                $"Verified vertex-stream intermediates: {vertexStreamBatch.ModelsConverted:N0} models, " +
+                $"{vertexStreamBatch.TotalVertices:N0} vertices, {vertexStreamBatch.TotalTriangles:N0} triangles.";
+
             StatusText.Text = "Analyzing mesh bounds, triangle quality, winding, and UV ranges...";
             PreparedPackageMeshQualityResult meshQuality = await Task.Run(() =>
                 new PreparedPackageMeshQualityAnalyzer().AnalyzeAndWrite(
