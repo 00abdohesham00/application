@@ -599,3 +599,16 @@ Prepared-package semantic validation now loads the unique sibling skeletal inter
 
 
 **Follow-up — dependency graph consistency:** the prepared-package dependency graph now performs the same sibling skeletal geometry coverage check before resolving primitive-material-binding edges. This keeps semantic validation and dependency analysis aligned when a package is inspected independently. Commit: `ba1347656eab02c649b8409fdbef31cc81766b90`. Windows CI run #2773 is executing the preceding validator/test checkpoint; the graph follow-up run is queued. No new verification claim is made yet.
+
+
+## 2026-12-19 — Skeletal material-binding identity and dependency integrity (CI pending)
+
+- The skeletal material-binding writer now validates the extracted material manifest schema version, source filename, source SHA-256, material count and bounded entry count before emitting the sidecar.
+- Material-binding JSON rejects duplicate/case-variant properties and unknown fields at the root and primitive-binding levels; source filenames containing path separators or drive delimiters are rejected.
+- Primitive vertex/index range adjacency uses 64-bit arithmetic to avoid integer-overflow acceptance.
+- Prepared-package semantic validation and dependency-graph analysis now require the material manifest to identify the same source filename/hash/material count as the binding sidecar, and reject duplicate material-manifest properties.
+- Added regressions for mismatched source filenames, path traversal, unknown nested fields, duplicate fields, and dependency graph edges from skeletal primitive bindings to the material manifest.
+- Relevant implementation/test commits include `d625aab`, `f44df76`, `70a5fe1`, `a097687`, `d7461e8`, `d9172f7`, and `ee6564a`.
+- Windows CI for the latest combined checkpoint has not yet been observed. Do not treat this batch as verified until the build and focused suites pass.
+
+The current engineering estimate remains approximately **48% overall**. This batch improves reliability and traceability of the skeletal material pipeline; it does not add native Xbox 360 resource serialization, shader bytecode, runtime integration, or real-game conversion validation.
