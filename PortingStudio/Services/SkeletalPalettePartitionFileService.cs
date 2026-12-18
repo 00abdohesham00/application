@@ -93,7 +93,7 @@ public sealed class SkeletalPalettePartitionFileService
                 (batch.Normals is not null && batch.Normals.Count != batch.Positions.Count) ||
                 (batch.Tangents is not null && batch.Tangents.Count != batch.Positions.Count) ||
                 (batch.TextureCoordinates is not null && batch.TextureCoordinates.Count != batch.Positions.Count) ||
-                (sourceMesh is not null &&
+                (sourceMesh is not null && document.Schema == CurrentSchema &&
                     ((batch.Normals is null) != (sourceMesh.Normals is null) ||
                      (batch.Tangents is null) != (sourceMesh.Tangents is null) ||
                      (batch.TextureCoordinates is null) != (sourceMesh.TextureCoordinates is null))))
@@ -151,9 +151,9 @@ public sealed class SkeletalPalettePartitionFileService
                     IReadOnlyList<BoneWeight> sourceWeights = sourceMesh.VertexWeights[sourceVertex];
                     if (sourceWeights.Count != weights.Count)
                         throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} influence count differs from its source.");
-                    if (!MatchesOptional(batch.Normals, sourceMesh.Normals, vertex, sourceVertex) ||
-                        !MatchesOptional(batch.Tangents, sourceMesh.Tangents, vertex, sourceVertex) ||
-                        !MatchesOptional(batch.TextureCoordinates, sourceMesh.TextureCoordinates, vertex, sourceVertex))
+                    if ((batch.Normals is not null && !MatchesOptional(batch.Normals, sourceMesh.Normals, vertex, sourceVertex)) ||
+                        (batch.Tangents is not null && !MatchesOptional(batch.Tangents, sourceMesh.Tangents, vertex, sourceVertex)) ||
+                        (batch.TextureCoordinates is not null && !MatchesOptional(batch.TextureCoordinates, sourceMesh.TextureCoordinates, vertex, sourceVertex)))
                         throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} optional attributes differ from their source.");
                     foreach (BoneWeight influence in weights)
                     {
