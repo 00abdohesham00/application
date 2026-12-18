@@ -368,6 +368,14 @@ public sealed class PreparedPackageDependencyGraphService
         }
     }
 
+    private static bool HasDuplicateProperties(JsonElement value)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in value.EnumerateObject())
+            if (!names.Add(property.Name)) return true;
+        return false;
+    }
+
     private static string HashFile(string path)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -438,13 +446,24 @@ public sealed class PreparedPackageDependencyGraphService
                     using JsonDocument materialDocument = JsonDocument.Parse(File.ReadAllBytes(materialManifestPath),
                         new JsonDocumentOptions { MaxDepth = 32 });
                     JsonElement materialRoot = materialDocument.RootElement;
-                    if (!materialRoot.TryGetProperty("sourceSha256", out JsonElement materialHash) ||
+                    if (materialRoot.ValueKind != JsonValueKind.Object ||
+                        HasDuplicateProperties(materialRoot) ||
+                        !materialRoot.TryGetProperty("schemaVersion", out JsonElement schemaElement) ||
+                        !schemaElement.TryGetInt32(out int manifestSchema) || manifestSchema != 1 ||
+                        !materialRoot.TryGetProperty("sourceFile", out JsonElement manifestSourceFile) ||
+                        manifestSourceFile.ValueKind != JsonValueKind.String ||
+                        !string.Equals(manifestSourceFile.GetString(),
+                            bindingLoad.Document.SourceFile, StringComparison.Ordinal) ||
+                        !materialRoot.TryGetProperty("sourceSha256", out JsonElement materialHash) ||
                         materialHash.ValueKind != JsonValueKind.String ||
                         !string.Equals(materialHash.GetString(), sourceHash, StringComparison.OrdinalIgnoreCase) ||
                         !materialRoot.TryGetProperty("materialCount", out JsonElement extractedCount) ||
                         !extractedCount.TryGetInt32(out int extractedMaterialCount) ||
-                        extractedMaterialCount != materialCount)
-                        throw new InvalidDataException("Material manifest does not match the skeletal material-binding source hash/count.");
+                        extractedMaterialCount != materialCount ||
+                        !materialRoot.TryGetProperty("materials", out JsonElement materialArray) ||
+                        materialArray.ValueKind != JsonValueKind.Array ||
+                        materialArray.GetArrayLength() != materialCount)
+                        throw new InvalidDataException("Material manifest schema/source/hash/count does not match the skeletal material-binding sidecar.");
 
                     AddEdge(edges, new(relativeSkeleton, "primitive-material-bindings",
                         Path.GetFileName(materialBindingPath), relativeBinding, true));
