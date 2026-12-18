@@ -5536,7 +5536,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games game analysis carries bounded CC4 physical records into its DAT archive report",
         cc4AnalysisReport.DatArchives is [{ PhysicalRecords.Count: 2, PhysicalRecordsOmitted: 0 }] &&
         cc4AnalysisReport.DatArchives[0].PhysicalRecords![0].PayloadOffset == 100 &&
-        cc4AnalysisReport.DatArchives[0].PhysicalRecords[1].PayloadOffset == 110);
+        cc4AnalysisReport.DatArchives[0].PhysicalRecords![1].PayloadOffset == 110);
     string cc4AnalysisSummary = TtGamesGameAnalyzer.BuildSummary(cc4AnalysisReport);
     Check("TT Games analysis summary previews CC4 physical records and clearly labels stored versus unpacked sizes",
         cc4AnalysisSummary.Contains("CC4 physical record metadata: 2 retained", StringComparison.Ordinal) &&
