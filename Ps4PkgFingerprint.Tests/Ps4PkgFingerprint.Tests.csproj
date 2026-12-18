@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../PortingStudio/Services/Ps4PkgHeaderInspector.cs" />
     <Compile Include="../PortingStudio/Services/Ps4PkgEntryFingerprintService.cs" />
+    <Compile Include="../PortingStudio/Services/Ps4PkgFingerprintComparisonService.cs" />
     <Compile Include="../PortingStudio/Services/FileSystemPathSafety.cs" />
   </ItemGroup>
 </Project>

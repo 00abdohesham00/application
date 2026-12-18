@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _preparedPackageCancellation;
     private CancellationTokenSource? _pkgMetadataExtractionCancellation;
     private CancellationTokenSource? _pkgFingerprintCancellation;
+    private CancellationTokenSource? _pkgFingerprintComparisonCancellation;
     private CancellationTokenSource? _analysisCancellation;
     private CancellationTokenSource? _cc4OpaqueExtractionCancellation;
 
@@ -741,6 +742,125 @@ public partial class MainWindow : Window
             if (fingerprintButton is not null)
                 fingerprintButton.IsEnabled = true;
         }
+    }
+
+
+    private async void ComparePkgFingerprints_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog packageDialog = new()
+        {
+            Title = "Select exactly two authorized PS4 PKG files to compare",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = true
+        };
+        if (packageDialog.ShowDialog(this) != true) return;
+        if (packageDialog.FileNames.Length != 2)
+        {
+            MessageBox.Show(this, "Select exactly two PKG files: the older/baseline package first and the newer package second.",
+                "Two packages required", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        string beforePath = Path.GetFullPath(packageDialog.FileNames[0]);
+        string afterPath = Path.GetFullPath(packageDialog.FileNames[1]);
+        StringComparison pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(beforePath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "Choose two different PKG files.", "Duplicate package selection",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save PS4 PKG fingerprint comparison report",
+            Filter = "JSON report (*.json)|*.json", DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileNameWithoutExtension(afterPath) + ".pkg-comparison.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true) return;
+        string reportPath = Path.GetFullPath(saveDialog.FileName);
+        if (string.Equals(reportPath, beforePath, pathComparison) ||
+            string.Equals(reportPath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "The comparison report must not overwrite either source PKG.",
+                "Invalid report path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_pkgFingerprintComparisonCancellation is not null) return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintComparisonCancellation = cancellation;
+        CancelPkgFingerprintComparisonButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null) actionButton.IsEnabled = false;
+        StatusText.Text = "Fingerprinting and comparing both PS4 packages...";
+        FooterText.Text = "Matching is by entry ID and raw SHA-256. Encrypted bytes are hashed as stored; no decryption is attempted.";
+
+        try
+        {
+            Ps4PkgFingerprintComparisonReport report = await Task.Run(() =>
+            {
+                var fingerprinter = new Ps4PkgEntryFingerprintService();
+                Ps4PkgFingerprintReport before = fingerprinter.Fingerprint(beforePath, cancellation.Token);
+                Ps4PkgFingerprintReport after = fingerprinter.Fingerprint(afterPath, cancellation.Token);
+                return new Ps4PkgFingerprintComparisonService().Compare(before, after, cancellation.Token);
+            }, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            string json = JsonSerializer.Serialize(report, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true
+            });
+            string temporary = reportPath + "." + Guid.NewGuid().ToString("N") + ".partial";
+            try
+            {
+                await File.WriteAllTextAsync(temporary, json, cancellation.Token);
+                cancellation.Token.ThrowIfCancellationRequested();
+                File.Move(temporary, reportPath, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            }
+
+            StatusText.Text = "PS4 PKG comparison complete";
+            FooterText.Text = $"Unchanged {report.UnchangedEntries:N0}; changed {report.ChangedEntries:N0}; added {report.AddedEntries:N0}; removed {report.RemovedEntries:N0}; ambiguous {report.AmbiguousEntries:N0}.";
+            MessageBox.Show(this,
+                $"PS4 PKG RAW ENTRY COMPARISON COMPLETE\n\n" +
+                $"Before: {report.BeforePackage} ({report.BeforeContentId})\n" +
+                $"After: {report.AfterPackage} ({report.AfterContentId})\n\n" +
+                $"Entry IDs compared: {report.EntryIdsCompared:N0}\nUnchanged: {report.UnchangedEntries:N0}\n" +
+                $"Changed: {report.ChangedEntries:N0}\nAdded: {report.AddedEntries:N0}\nRemoved: {report.RemovedEntries:N0}\n" +
+                $"Ambiguous duplicate IDs: {report.AmbiguousEntries:N0}\n\nReport: {reportPath}\n\n" +
+                "Raw stored-byte comparison only. It does not decrypt, decode, or explain semantic changes.",
+                "PS4 PKG comparison", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PS4 PKG comparison cancelled";
+            FooterText.Text = "No source PKG was modified and no partial comparison report was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PS4 PKG comparison failed";
+            MessageBox.Show(this, ex.Message, "PS4 PKG comparison error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintComparisonCancellation = null;
+            CancelPkgFingerprintComparisonButton.IsEnabled = false;
+            if (actionButton is not null) actionButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelPkgFingerprintComparison_Click(object sender, RoutedEventArgs e)
+    {
+        _pkgFingerprintComparisonCancellation?.Cancel();
+        StatusText.Text = "PS4 PKG comparison cancellation requested...";
+        FooterText.Text = "The current bounded fingerprint operation will stop before the report is published.";
     }
 
     private void CancelPkgFingerprint_Click(object sender, RoutedEventArgs e)

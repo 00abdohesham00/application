@@ -150,6 +150,24 @@
                     Margin="0,0,10,0"
                     Background="#526B82"
                     ToolTip="Hash validated raw PKG entry payloads, including encrypted stored bytes, into a JSON inventory; no decryption or extraction is performed"/>
+            <Button x:Name="CancelPkgFingerprintComparisonButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel PKG Compare"
+                    Click="CancelPkgFingerprintComparison_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel fingerprinting and comparison of two PS4 PKG files."/>
+            <Button DockPanel.Dock="Right"
+                    Content="Compare Two PKGs"
+                    Click="ComparePkgFingerprints_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#526B82"
+                    ToolTip="Compare raw entry fingerprints from two PS4 packages to identify unchanged, changed, added, removed and ambiguous entry IDs. No decryption is performed."/>
 
             <Button DockPanel.Dock="Right"
                     Content="Export Vertex Streams"

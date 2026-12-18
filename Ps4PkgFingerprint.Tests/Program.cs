@@ -24,6 +24,56 @@ try
     if (report.Limitations.Count < 3)
         throw new Exception("Fingerprint report must state its security and compatibility limitations.");
 
+
+    var beforeInventory = new Ps4PkgFingerprintReport(
+        1, "before.pkg", 1024, "CONTENT-A", 5, 20, 3,
+        new Ps4PkgEntryFingerprint[]
+        {
+            new(0x1000, "param.sfo", 100, 3, false, new string('A', 64)),
+            new(0x1001, "playgo-chunk.dat", 200, 4, true, new string('B', 64)),
+            new(0x1002, "playgo-chunk.sha", 300, 5, false, new string('C', 64)),
+            new(0x2000, "duplicate-a", 400, 4, false, new string('D', 64)),
+            new(0x2000, "duplicate-b", 500, 4, false, new string('E', 64))
+        }, Array.Empty<string>());
+    var afterInventory = new Ps4PkgFingerprintReport(
+        1, "after.pkg", 2048, "CONTENT-A", 5, 20, 3,
+        new Ps4PkgEntryFingerprint[]
+        {
+            new(0x1000, "param.sfo", 150, 3, false, new string('A', 64)),
+            new(0x1001, "playgo-chunk.dat", 250, 4, true, new string('F', 64)),
+            new(0x1003, "new-entry", 350, 4, false, new string('G', 64)),
+            new(0x2000, "duplicate-a", 450, 4, false, new string('D', 64)),
+            new(0x2000, "duplicate-b", 550, 4, false, new string('E', 64))
+        }, Array.Empty<string>());
+    var comparisonService = new Ps4PkgFingerprintComparisonService();
+    Ps4PkgFingerprintComparisonReport comparison =
+        comparisonService.Compare(beforeInventory, afterInventory);
+    if (comparison.EntryIdsCompared != 5 || comparison.UnchangedEntries != 1 ||
+        comparison.ChangedEntries != 1 || comparison.AddedEntries != 1 ||
+        comparison.RemovedEntries != 1 || comparison.AmbiguousEntries != 1 ||
+        comparison.Changes.Single(change => change.EntryId == 0x1000).Change != "Unchanged")
+        throw new Exception("PS4 PKG comparison did not classify unchanged, changed, added, removed and ambiguous IDs correctly.");
+
+    var invalidInventory = afterInventory with
+    {
+        Entries = afterInventory.Entries.Select((entry, index) => index == 0
+            ? entry with { RawPayloadSha256 = "not-a-hash" }
+            : entry).ToArray()
+    };
+    bool invalidComparisonRejected = false;
+    try { comparisonService.Compare(beforeInventory, invalidInventory); }
+    catch (InvalidDataException) { invalidComparisonRejected = true; }
+    if (!invalidComparisonRejected)
+        throw new Exception("PS4 PKG comparison accepted an invalid SHA-256 value.");
+
+    using var cancelledComparison = new CancellationTokenSource();
+    cancelledComparison.Cancel();
+    bool comparisonCancellationObserved = false;
+    try { comparisonService.Compare(beforeInventory, afterInventory, cancelledComparison.Token); }
+    catch (OperationCanceledException) { comparisonCancellationObserved = true; }
+    if (!comparisonCancellationObserved)
+        throw new Exception("PS4 PKG comparison did not observe cancellation.");
+
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();
     bool cancellationObserved = false;
