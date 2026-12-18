@@ -76,6 +76,26 @@ try
     catch (OperationCanceledException) { }
     Assert(!Directory.Exists(Path.Combine(secondPackage, "Xbox360-Preparation", "SkeletalAssets")),
         "pre-cancelled integration publishes no skeletal output");
+
+    string damagedPackage = Path.Combine(temporaryRoot, "damaged-package");
+    Directory.CreateDirectory(damagedPackage);
+    PreparedPackageSkeletalIntegrationResult damagedIntegration =
+        new PreparedPackageSkeletalAssetService().Integrate(damagedPackage, source);
+    File.Delete(damagedIntegration.PalettePartitionPath);
+    string damagedVertexPayload = Directory.GetFiles(
+        damagedIntegration.SkinnedVertexStreamDirectory, "*.vertices.bin", SearchOption.AllDirectories).Single();
+    using (var payload = new FileStream(damagedVertexPayload, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    {
+        int firstByte = payload.ReadByte();
+        if (firstByte < 0) throw new Exception("Expected a non-empty skinned vertex payload.");
+        payload.Position = 0;
+        payload.WriteByte((byte)(firstByte ^ 0xFF));
+        payload.Flush(true);
+    }
+    PreparedPackageDependencyGraphResult damagedDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(damagedPackage);
+    Assert(damagedDependencies.UnresolvedReferences >= 2,
+        "dependency graph reports both a missing palette partner and tampered skinned payload package");
 }
 finally
 {

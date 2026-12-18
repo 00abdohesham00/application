@@ -312,3 +312,6 @@ Updated estimates at this checkpoint: A 71%, B 55%, C 42%, D 28%, E 72%, F 9%, G
 - Missing palette sidecars or invalid stream payload references are surfaced as unresolved dependencies.
 - Added a prepared-package integration regression that analyzes a skeletal-only package and checks the graph relationships.
 - CI is pending. These remain application-defined intermediate assets, not native Xbox 360 resources.
+
+
+Additional regression: the dependency graph test now deliberately removes the palette partner and flips a byte in a skinned vertex payload. It asserts both conditions are surfaced as unresolved dependencies rather than treating the package as dependency-closed.

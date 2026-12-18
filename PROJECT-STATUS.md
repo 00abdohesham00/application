@@ -413,3 +413,6 @@ The skinned vertex-stream payloads are explicitly application-defined intermedia
 
 
 **2026-12-18 — Skeletal-aware prepared-package dependency graph (CI pending):** extended dependency analysis beyond OBJ/MTL-only packages. It now supports skeletal-only prepared packages, links each `.psskel.json` interchange to its `.pspalette.json` partner, verifies optional sibling skinned-stream packages, and records per-batch vertex/index payload edges. Missing palette partners and corrupt stream payload references increase unresolved dependency counts. Added integration regression coverage using a skeletal-only prepared package. No native Xbox 360 format support is implied.
+
+
+**2026-12-18 — Dependency graph corruption regression coverage (CI pending):** extended the skeletal integration suite to remove a required palette sidecar and tamper with a skinned vertex payload. The dependency graph must report both the missing paired sidecar and the failed payload-integrity verification as unresolved dependencies.
