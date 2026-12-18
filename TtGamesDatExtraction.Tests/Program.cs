@@ -69,6 +69,22 @@ try
             verifier.Verify(output, cancelledVerification.Token), typeof(OperationCanceledException));
     }
 
+    string invalidHashDirectory = Path.Combine(root, "invalid-hash-manifest");
+    Directory.CreateDirectory(invalidHashDirectory);
+    string invalidHashManifest = File.ReadAllText(Path.Combine(output, "manifest.json"));
+    string validRecordHash = report.Records.Single(item => item.Index == 2).Sha256;
+    invalidHashManifest = invalidHashManifest.Replace(validRecordHash, new string('Z', 64), StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(invalidHashDirectory, "manifest.json"), invalidHashManifest);
+    ExpectFailure("Rejects non-hexadecimal SHA-256 manifest values", () =>
+        verifier.Verify(invalidHashDirectory), typeof(InvalidDataException));
+
+    File.WriteAllBytes(Path.Combine(output, "record-00000002.bin"), new byte[15]);
+    var sizeMismatchVerification = verifier.Verify(output);
+    Check("Verifier detects record files whose stored size differs from the manifest",
+        !sizeMismatchVerification.IsValid &&
+        sizeMismatchVerification.Issues.Any(issue => issue.Code == "size-mismatch"));
+    File.WriteAllBytes(Path.Combine(output, "record-00000002.bin"), record2);
+
     File.WriteAllBytes(Path.Combine(output, "record-00000002.bin"), new byte[16]);
     var tamperedVerification = verifier.Verify(output);
     Check("Verifier detects a record whose bytes were modified after extraction",
