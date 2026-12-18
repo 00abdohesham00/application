@@ -847,6 +847,23 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos packed mip planner rejects unsupported 1D packed-mip declarations",
         packedMip1DRejected);
 
+    Check("Xenos 2D address extent matches the reference 32x32 BC1 tile span",
+        Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(16, 16, 32, 8) == 8192);
+    Check("Xenos 2D address extent uses the special one-byte and two-byte bank/pipe spans",
+        Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(32, 32, 32, 1) == 0xA00 &&
+        Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(32, 32, 32, 2) == 0xC00);
+    Check("Xenos 3D address extent matches the reference 32x32x8 RGBA8 address region",
+        Xbox360TextureAddressExtentCalculator.Calculate3DUpperBound(
+            32, 16, 4, 32, 32, 4) == 16384);
+    bool undersizedTiledPitchRejected = false;
+    try
+    {
+        _ = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(33, 16, 32, 8);
+    }
+    catch (ArgumentOutOfRangeException) { undersizedTiledPitchRejected = true; }
+    Check("Xenos address extent calculator rejects pitch smaller than visible width",
+        undersizedTiledPitchRejected);
+
     var oneDimensionalResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture1D, 128, 1, 1, 2,
         Xbox360TextureResourceFormat.R8, Xbox360TextureEndianMode.None,
