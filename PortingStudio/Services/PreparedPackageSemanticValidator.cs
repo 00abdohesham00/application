@@ -208,8 +208,9 @@ public sealed class PreparedPackageSemanticValidator
                     new JsonDocumentOptions { MaxDepth = 32 });
                 JsonElement bindingRoot = bindingJson.RootElement;
                 string sourceHash = ReadRequiredManifestHash(bindingRoot, "sourceSha256");
+                string sourceFileName = ReadRequiredManifestFileName(bindingRoot, "sourceFile");
                 if (!bindingRoot.TryGetProperty("materialCount", out JsonElement materialCountValue) ||
-                    !materialCountValue.TryGetInt32(out int materialCount) || materialCount < 0 ||
+                    !materialCountValue.TryGetInt32(out int materialCount) || materialCount is < 0 or > 16384 ||
                     !bindingRoot.TryGetProperty("materialManifest", out JsonElement materialManifestValue) ||
                     materialManifestValue.ValueKind != JsonValueKind.String ||
                     materialManifestValue.GetString() != "materials/materials.json")
@@ -221,12 +222,22 @@ public sealed class PreparedPackageSemanticValidator
                 using JsonDocument materialJson = JsonDocument.Parse(File.ReadAllBytes(materialManifestPath),
                     new JsonDocumentOptions { MaxDepth = 32 });
                 JsonElement materialRoot = materialJson.RootElement;
-                if (!materialRoot.TryGetProperty("sourceSha256", out JsonElement materialHash) ||
+                if (materialRoot.ValueKind != JsonValueKind.Object ||
+                    HasDuplicateProperties(materialRoot) ||
+                    !materialRoot.TryGetProperty("schemaVersion", out JsonElement materialSchema) ||
+                    !materialSchema.TryGetInt32(out int materialSchemaVersion) || materialSchemaVersion != 1 ||
+                    !materialRoot.TryGetProperty("sourceFile", out JsonElement materialSourceFile) ||
+                    materialSourceFile.ValueKind != JsonValueKind.String ||
+                    !string.Equals(materialSourceFile.GetString(), sourceFileName, StringComparison.Ordinal) ||
+                    !materialRoot.TryGetProperty("sourceSha256", out JsonElement materialHash) ||
                     materialHash.ValueKind != JsonValueKind.String ||
                     !string.Equals(materialHash.GetString(), sourceHash, StringComparison.OrdinalIgnoreCase) ||
                     !materialRoot.TryGetProperty("materialCount", out JsonElement extractedCount) ||
                     !extractedCount.TryGetInt32(out int extractedMaterialCount) ||
-                    extractedMaterialCount != materialCount)
+                    extractedMaterialCount != materialCount ||
+                    !materialRoot.TryGetProperty("materials", out JsonElement materialArray) ||
+                    materialArray.ValueKind != JsonValueKind.Array ||
+                    materialArray.GetArrayLength() != materialCount)
                     throw new InvalidDataException("Skeletal material-binding and extracted material manifests do not identify the same GLB source/material set.");
 
                 SkeletalMaterialBindingLoadResult bindingLoad =
@@ -385,6 +396,14 @@ public sealed class PreparedPackageSemanticValidator
         string stem = fileName[..^suffix.Length];
         string directory = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
         return directory.Length == 0 ? stem : directory + "/" + stem;
+    }
+
+    private static bool HasDuplicateProperties(JsonElement value)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in value.EnumerateObject())
+            if (!names.Add(property.Name)) return true;
+        return false;
     }
 
     private static string ReadRequiredManifestFileName(JsonElement root, string propertyName)
