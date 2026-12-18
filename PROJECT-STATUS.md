@@ -661,3 +661,20 @@ These changes improve responsiveness and safe report publication. They do not im
 - Both Windows workflows passed WPF Release build, regression-project compilation, and the branch's selected focused suites (skeletal GLB/palette/prepared-package integration, TT Games DAT, Xbox 360 vertex streams, PS4 metadata/PKG fingerprint, and semantic validation). Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy and are not newly verified.
 
 These are reliability and responsiveness improvements, not new native-console output capabilities. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode compilation, encrypted PS4 package extraction and real-game validation remain major gaps. Overall engineering estimate remains approximately **48%**.
+
+
+## 2026-12-19 — Skeletal palette validation and cancellation hardening (verified)
+
+**Code checkpoint:** `9e3495424d7a5791a9d02961badf0779482f1427`  
+**Windows push CI:** [run #50412886408 — passed](https://github.com/00abdohesham00/application/actions/runs/50412886408)  
+**Windows PR CI:** [run #50412892596 — passed](https://github.com/00abdohesham00/application/actions/runs/50412892596)
+
+- `SkeletalPalettePartitionService` now propagates cancellation into skeletal mesh validation and checks cancellation during joint collection, local-weight remapping, batch validation, aggregate counting and referenced-source-vertex counting. Large LINQ aggregate passes were replaced with bounded loops.
+- `Xbox360SkinnedVertexStreamPackageWriter.Verify` now hashes large payloads incrementally with cancellation checks. Batch global-joint validation no longer relies on uncancellable `Any`/`Distinct` scans.
+- `SkeletalPalettePartitionFileService.Load` now validates palette mappings, unique source vertices, source positions, weights and optional normal/tangent/UV preservation; it checks cancellation during large validation passes and rejects unreferenced output vertices.
+- Legacy v1 palette sidecars remain readable when optional attributes were omitted by that schema. Current v2 sidecars receive strict optional-attribute presence and value validation.
+- Added focused tests for cancellation, tampered source positions, altered optional attributes, unreferenced palette vertices and skinned-stream verification cancellation.
+- Both Windows workflows passed WPF Release build, regression-project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex-stream, PS4 metadata, PS4 PKG fingerprint and semantic-validation focused checks.
+- The full regression suite, shader-generation suite, Xenos DDS tiler suite and source-asset cancellation suite were skipped by branch policy; they are not newly verified by this checkpoint.
+
+These are skeletal-data integrity and responsiveness improvements. They do not make the intermediate vertex streams native XDK/XPR resources. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode compilation, encrypted PS4 package extraction and real-game validation remain major gaps. Overall engineering estimate remains approximately **48%**.
