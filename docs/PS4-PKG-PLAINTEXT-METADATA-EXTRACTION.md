@@ -43,3 +43,17 @@ This is a fixed ID-to-path map. The extractor does not trust filenames supplied 
 The signed/encrypted PFS image is not decrypted, mounted, parsed or extracted. The nested PFSC payload and game-content archive formats are not opened. This feature does not bypass DRM, derive entitlement keys, decode proprietary models/textures/materials/animations, or produce Xbox 360 resources.
 
 The documented PKG structure distinguishes ordinary plaintext metadata entries from the signed/encrypted PFS image. The plaintext allowlist follows public PKG entry tables and published entry-ID notes; individual packages can vary, so every source range is validated before copying.
+
+
+## Read-back verification
+
+Every staged extraction is now reopened and verified before any staged file is published. The verifier checks:
+
+- Report schema and aggregate entry/byte counts.
+- Each output path against the same fixed allowlist used by extraction.
+- No rooted paths, traversal segments, alternate separators, or reparse points.
+- Exact output file lengths and SHA-256 values using bounded streaming reads.
+- No unexpected or unlisted files in the extraction tree.
+- Per-entry and aggregate size limits and cancellation.
+
+The verifier can also be run independently against an existing output folder through `Ps4PkgMetadataExtractionVerifier`. It verifies the bytes against the extraction report; it does not validate PS4 signatures, parse the semantics of SFO/XML/PlayGo files, or prove that a package is authentic.

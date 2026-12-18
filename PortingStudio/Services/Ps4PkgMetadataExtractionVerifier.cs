@@ -84,11 +84,12 @@ public sealed class Ps4PkgMetadataExtractionVerifier
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (entry is null || entry.SizeBytes is <= 0 or > 256L * 1024 * 1024 ||
-                entry.EntryId == 0 || !entryIds.Add(entry.EntryId))
+                !entryIds.Add(entry.EntryId))
                 throw new InvalidDataException("PKG metadata report contains an invalid or duplicate extracted entry.");
 
             string relative = ValidateRelativePath(entry.RelativePath);
-            if (!expectedFiles.Add(relative))
+            string manifestRelative = relative.Replace(Path.DirectorySeparatorChar, '/');
+            if (!expectedFiles.Add(manifestRelative))
                 throw new InvalidDataException("PKG metadata report contains duplicate output paths.");
             if (entry.Sha256 is null || entry.Sha256.Length != 64 ||
                 !entry.Sha256.All(Uri.IsHexDigit))
