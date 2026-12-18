@@ -227,5 +227,6 @@ The local pull brings down the branch commits that are actually pushed to GitHub
 
 - Added a toolbar action for the selected DDS asset, limited to single non-cubemap 2D BC2/BC3 textures.
 - The workflow chooses a 32-block-aligned top-mip pitch, creates the existing tiled-surface package, and requires SHA-256 plus original-source replay verification before reporting success.
+- Added a dedicated cancellation control and pass the token through inspection, conversion and verification.
 - The output is an intermediate Xenos tiled block surface only. It does not create native XPR/XG resources, convert lower mips, infer game-specific formats, or provide runtime bindings.
 - Windows WPF build and regression-project compilation for this UI increment are pending CI. Existing service regression fixtures cover the BC3 conversion and verifier path; the development-branch workflow skips full regression execution.
