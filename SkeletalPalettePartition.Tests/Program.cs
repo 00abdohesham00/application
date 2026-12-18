@@ -110,6 +110,26 @@ try
         () => new SkeletalPalettePartitionFileService().Load(alteredAttributePath, attributedMesh),
         "palette sidecar optional attributes must match their source vertices");
 
+    SkeletalPaletteBatch batchWithUnusedVertex = firstBatch with
+    {
+        SourceVertexIndices = firstBatch.SourceVertexIndices.Append(4).ToArray(),
+        Positions = firstBatch.Positions.Append(mesh.Positions[4]).ToArray(),
+        VertexWeights = firstBatch.VertexWeights
+            .Append((IReadOnlyList<BoneWeight>)new[] { new BoneWeight(0, 1f) }).ToArray()
+    };
+    SkeletalPalettePartitionResult partitionWithUnusedVertex = result with
+    {
+        OutputVertexCount = result.OutputVertexCount + 1,
+        DuplicatedVertexCount = result.DuplicatedVertexCount + 1,
+        Batches = new[] { batchWithUnusedVertex }.Concat(result.Batches.Skip(1)).ToArray()
+    };
+    string unusedVertexPath = Path.Combine(outputDirectory, "unused-vertex.pspalette.json");
+    new SkeletalPalettePartitionFileService().Save(
+        unusedVertexPath, "source.psskel.json", partitionWithUnusedVertex);
+    ExpectInvalidData(
+        () => new SkeletalPalettePartitionFileService().Load(unusedVertexPath),
+        "palette batches must not contain unreferenced output vertices");
+
     string skeletalPath = Path.Combine(outputDirectory, "source.psskel.json");
     new SkeletalInterchangeFileService().Save(skeletalPath, mesh);
     string streamOutput = Path.Combine(outputDirectory, "skinned-streams");
