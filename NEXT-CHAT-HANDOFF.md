@@ -28,7 +28,7 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 - The user has requested implementation-first development. Do not run the full regression suites after every implementation batch.
 - The GitHub workflow now builds the WPF application and compiles the regression project on development-branch pushes and pull requests. Full regression/specialized suites run on `main` or when explicitly requested with workflow dispatch input `run_full_regression=true`.
 - Codex published Part D work on `codex/ps4-package-development` at `508d906638d24597b137071c3d1754d5c9cf46de`, based on `adf446f`. Its six-file change set was reviewed and selectively ported onto `integration/ps4-metadata-codex`, which starts from the newer `claude-code-development` head. Do not pull or merge the stale Codex branch directly.
-- The integration branch preserves all newer Xenos work and adds PS4 SFO title interpretation, global unique CONTENT_ID matching, PS4 PKG content-type labels, unpaired HDR inventory, and focused binary metadata tests. Its Windows CI is pending; do not advance `claude-code-development` or ask the user to pull until the exact final integration commit passes.
+- The integration branch preserved all newer Xenos work and added PS4 SFO title interpretation, global unique CONTENT_ID matching, PS4 PKG content-type labels, unpaired HDR inventory, and focused binary metadata tests. It passed Windows CI run #2406 and was fast-forwarded onto `claude-code-development` at `02e32d893029364102f8e8695d1693e515c1200f`. The Codex branch remains untouched.
 
 ## Codex Part D review and integration
 
@@ -40,7 +40,7 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 - Added unpaired `.hdr` inventory and report output.
 - Added a small focused test project with binary SFO and PKG fixtures; the development workflow builds and runs these focused checks. The full 900+ regression suites remain deferred.
 - Encrypted PKG/PFS extraction, proprietary content decoding, and validation against real game packages remain unimplemented/not verified.
-- Current review branch: `integration/ps4-metadata-codex`. Wait for its latest Windows CI run, then fast-forward the integration commit onto `claude-code-development` before telling the user to pull.
+- The integrated code checkpoint on `claude-code-development` is `02e32d893029364102f8e8695d1693e515c1200f`; Windows CI run #2406 passed the WPF Release build, regression-project compilation, focused PS4 metadata test-project build, and focused binary metadata checks. The full regression suites were skipped as requested. A subsequent documentation-only handoff update may advance the branch SHA without changing verified source code.
 ## Latest implementation (Windows build/compile passed; full suites deferred)
 
 - Added `Xbox360TextureResourcePackageVerifier`: strict schema-v1 descriptor parsing, package existence/reparse-point checks, 512 MiB bound, declared-region length check, and streaming SHA-256 from one read-only package handle.
