@@ -810,6 +810,42 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
             resourcePackageCancellationObserved);
     }
 
+    var packedMipPlanner = new Xbox360PackedMipTailPlanner();
+    Xbox360PackedMipTailPlan squarePackedMipPlan = packedMipPlanner.Plan(
+        Xbox360TextureResourceDimension.Texture2D, 256, 256, 1,
+        Xbox360TextureResourceFormat.BC1, 8);
+    Check("Xenos packed mip planner identifies the first 16x16-level tail in a square texture",
+        squarePackedMipPlan.FirstPackedMipLevel == 4 &&
+        squarePackedMipPlan.Levels[3] is { IsPacked: false } &&
+        squarePackedMipPlan.Levels[4] is { IsPacked: true, OffsetXInBlocks: 4, OffsetYInBlocks: 0 } &&
+        squarePackedMipPlan.Levels[5] is { IsPacked: true, OffsetXInBlocks: 2, OffsetYInBlocks: 0 });
+
+    Xbox360PackedMipTailPlan rectangularPackedMipPlan = packedMipPlanner.Plan(
+        Xbox360TextureResourceDimension.Texture2D, 128, 64, 1,
+        Xbox360TextureResourceFormat.RGBA8, 6);
+    Check("Xenos packed mip planner handles rectangular textures with a shorter-side tail",
+        rectangularPackedMipPlan.FirstPackedMipLevel == 2 &&
+        rectangularPackedMipPlan.Levels[2] is { IsPacked: true, OffsetXInBlocks: 0, OffsetYInBlocks: 16 } &&
+        rectangularPackedMipPlan.Levels[4] is { IsPacked: true, OffsetXInBlocks: 2, OffsetYInBlocks: 0 });
+
+    Xbox360PackedMipTailPlan volumePackedMipPlan = packedMipPlanner.Plan(
+        Xbox360TextureResourceDimension.Texture3D, 32, 32, 64,
+        Xbox360TextureResourceFormat.BC1, 6);
+    Check("Xenos packed mip planner calculates Z placement for the smallest 3D tail levels",
+        volumePackedMipPlan.FirstPackedMipLevel == 1 &&
+        volumePackedMipPlan.Levels[6] is { IsPacked: true, OffsetZInBlocks: 4 });
+
+    bool packedMip1DRejected = false;
+    try
+    {
+        _ = packedMipPlanner.Plan(
+            Xbox360TextureResourceDimension.Texture1D, 256, 1, 1,
+            Xbox360TextureResourceFormat.R8, 8);
+    }
+    catch (NotSupportedException) { packedMip1DRejected = true; }
+    Check("Xenos packed mip planner rejects unsupported 1D packed-mip declarations",
+        packedMip1DRejected);
+
     var oneDimensionalResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture1D, 128, 1, 1, 2,
         Xbox360TextureResourceFormat.R8, Xbox360TextureEndianMode.None,
