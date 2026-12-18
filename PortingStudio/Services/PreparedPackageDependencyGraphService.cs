@@ -293,8 +293,9 @@ public sealed class PreparedPackageDependencyGraphService
                     _ = new SkeletalMaterialBindingFileService().Load(
                         materialBindingPath, sourceHash, materialCount, cancellationToken);
                     string materialManifestPath = Path.Combine(root, "materials", "materials.json");
-                    if (!File.Exists(materialManifestPath) || HasReparsePointInPath(materialManifestPath))
-                        throw new InvalidDataException("Skeletal material-binding material manifest is missing or unsafe.");
+                    if (!File.Exists(materialManifestPath))
+                        throw new InvalidDataException("Skeletal material-binding material manifest is missing.");
+                    FileSystemPathSafety.RejectReparsePoints(materialManifestPath, "Skeletal material-binding material manifest");
                     var materialInfo = new FileInfo(materialManifestPath);
                     if (materialInfo.Length is <= 0 or > 16L * 1024 * 1024)
                         throw new InvalidDataException("Extracted material manifest is outside the 16-MiB dependency-analysis limit.");
