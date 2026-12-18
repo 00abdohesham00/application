@@ -31,3 +31,8 @@ Regression coverage includes case-variant duplicate root properties and unknown 
 
 
 The vertex-stream verifier also audits directory entries, not just files: the only permitted package subdirectory is `submeshes`. Unexpected empty folders and nested directories are rejected, reparse points are never followed, and the inventory walk is bounded to 200,000 entries. Development-branch CI now builds and runs the focused vertex-stream test project on each push.
+
+
+## Tangent-frame packing
+
+When PSMB v2 supplies tangent vectors, the writer normalizes the normal and applies Gram-Schmidt orthogonalization to each tangent against that normal before quantizing to signed normalized 16-bit components. Tangent handedness must be approximately -1 or +1; degenerate tangents that become zero after orthogonalization are rejected. The focused tests include a deliberately non-perpendicular source tangent, a degenerate tangent, and invalid handedness. This improves consistency of the intermediate tangent frame but does not define a title-specific tangent basis or certify an Xbox 360 vertex declaration.
