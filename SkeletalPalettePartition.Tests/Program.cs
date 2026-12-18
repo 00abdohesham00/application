@@ -67,9 +67,9 @@ try
     string streamOutput = Path.Combine(outputDirectory, "skinned-streams");
     Xbox360SkinnedVertexStreamPackageResult streamPackage =
         new Xbox360SkinnedVertexStreamPackageWriter().Write(skeletalPath, outputPath, streamOutput);
-    Assert(streamPackage.Manifest.VertexStride == 60 &&
+    Assert(streamPackage.Manifest.SchemaVersion == 2 && streamPackage.Manifest.VertexStride == 96 &&
         streamPackage.Manifest.Batches.Count == result.Batches.Count,
-        "skinned vertex streams use the documented 60-byte layout and preserve palette batches");
+        "skinned vertex streams use the version-2 96-byte layout and preserve palette batches");
     Assert(streamPackage.Verification.IsValid &&
         streamPackage.Verification.VerticesVerified == result.OutputVertexCount &&
         streamPackage.Verification.TrianglesVerified == result.OutputTriangleCount,
@@ -77,13 +77,13 @@ try
     string firstVertexPayload = Path.Combine(streamOutput, streamPackage.Manifest.Batches[0].VertexRelativePath);
     byte[] vertexPayload = File.ReadAllBytes(firstVertexPayload);
     Assert(vertexPayload.Length == 3 * Xbox360SkinnedVertexStreamPackageWriter.VertexStride,
-        "skinned vertex payload uses exactly 60 bytes per vertex");
+        "skinned vertex payload uses exactly 96 bytes per vertex");
     Assert(Math.Abs(BitConverter.Int32BitsToSingle(
         BinaryPrimitives.ReadInt32LittleEndian(vertexPayload.AsSpan(0, 4))) - 0f) < 0.0001f &&
-        BinaryPrimitives.ReadUInt16LittleEndian(vertexPayload.AsSpan(12, 2)) == 0 &&
+        BinaryPrimitives.ReadUInt16LittleEndian(vertexPayload.AsSpan(48, 2)) == 0 &&
         Math.Abs(BitConverter.Int32BitsToSingle(
-            BinaryPrimitives.ReadInt32LittleEndian(vertexPayload.AsSpan(28, 4))) - 1f) < 0.0001f,
-        "binary payload stores FLOAT3 position, palette-local UInt16 joint and FLOAT32 weight at documented offsets");
+            BinaryPrimitives.ReadInt32LittleEndian(vertexPayload.AsSpan(64, 4))) - 1f) < 0.0001f,
+        "binary payload stores FLOAT3 position, palette-local UInt16 joint and FLOAT32 weight at version-2 documented offsets");
     string firstIndexPayload = Path.Combine(streamOutput, streamPackage.Manifest.Batches[0].IndexRelativePath);
     byte[] indexPayload = File.ReadAllBytes(firstIndexPayload);
     Assert(indexPayload.Length == 3 * sizeof(uint) &&
