@@ -55,6 +55,10 @@ This calculator provides an address upper bound for one explicit tiled subresour
 
 `Xbox360TextureResourceStoragePlanner` now translates the relevant 2D/cube portion of Xenia's `TextureExtent::Calculate` and `TextureInfo::SetupMemoryInfo` bookkeeping. For supported non-packed 2D arrays and one six-face cube, it reports visible base/final mip byte requirements, fully aligned intermediate mip sizes, mip-region offsets, and whether the explicit descriptor pitches match the reference-derived pitches. It declines 3D, 1D and cube-array cases. The planner is deliberately separate from the conservative tiled-address upper-bound audit: Xenia's own memory bookkeeping uses visible extents for the base and final mip, while intermediate mips use the full aligned extent.
 
+## Non-packed 3D guest layout planning
+
+`Xbox360Texture3DGuestLayoutPlanner` ports the 3D path of Xenia's `GetGuestTextureLayout` for schema-v1 non-packed volume layouts beginning at mip zero. It calculates 32-block-aligned row pitch and Z-slice rows, aligns volume depth to four slices, aligns each mip stride to 4 KiB, computes tiled or linear per-mip data extents, and derives offsets/total extent for the mip region. The linear path applies the 256-byte row alignment to non-base mips. It reports descriptor offset/pitch/length mismatches as warnings. This remains a pinned emulator-reference calculation, not a certified hardware layout.
+
 ## Desktop resource-layout audit
 
 The main toolbar now exposes **Audit Xenos Resource**, a WPF workflow that combines the strict schema-v1 descriptor/package verifier with `Xbox360TextureResourceAddressAuditor`. It displays the package byte count and SHA-256 alongside per-mip/per-slice conservative address-upper-bound findings and Xenia-reference base/mip storage estimates, and supports cancellation. It is an inspection workflow only; it does not modify or convert the package.
