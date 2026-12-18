@@ -4,15 +4,15 @@ public sealed record Xbox360TextureSubresourceAddressAudit(
     int MipLevel,
     int ArraySlice,
     bool IsAssessable,
-    long RequiredAddressBytes,
+    long ConservativeAddressUpperBoundBytes,
     long DeclaredDataBytes,
-    bool DeclaredRangeCoversAddressExtent,
+    bool DeclaredRangeCoversConservativeUpperBound,
     string? Limitation);
 
 public sealed record Xbox360TextureResourceAddressAuditReport(
     bool LayoutIsStructurallyValid,
     bool AllSubresourcesAssessable,
-    bool AllDeclaredRangesCoverAddressExtents,
+    bool AllDeclaredRangesCoverConservativeUpperBounds,
     IReadOnlyList<Xbox360TextureSubresourceAddressAudit> Subresources,
     IReadOnlyList<string> Errors,
     IReadOnlyList<string> Warnings);
@@ -123,14 +123,14 @@ public sealed class Xbox360TextureResourceAddressAuditor
             {
                 warnings.Add(
                     $"Mip {subresource.MipLevel}, slice {subresource.ArraySlice} declares " +
-                    $"{subresource.DataLength} bytes but the reference tiled address upper bound is " +
-                    $"{requiredBytes} bytes.");
+                    $"{subresource.DataLength} bytes, below the conservative reference tiled-address upper bound " +
+                    $"of {requiredBytes} bytes. This is a screening warning, not proof that a native allocation is undersized.");
             }
         }
 
         bool allAssessable = results.All(item => item.IsAssessable);
         bool allCovered = allAssessable &&
-            results.All(item => item.DeclaredRangeCoversAddressExtent);
+            results.All(item => item.DeclaredRangeCoversConservativeUpperBound);
         return new(
             true, allAssessable, allCovered,
             results.AsReadOnly(),
