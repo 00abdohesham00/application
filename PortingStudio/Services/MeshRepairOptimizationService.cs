@@ -306,28 +306,73 @@ public sealed class MeshRepairOptimizationService
         int degenerateRemoved = 0;
         if (options.RemoveDegenerateTriangles)
         {
-            triangles.RemoveAll(t =>
+            var retainedTriangles = new List<Triangle>(triangles.Count);
+            for (int triangleIndex = 0; triangleIndex < triangles.Count; triangleIndex++)
             {
-                var c = t.Corners;
-                bool bad = c[0].V == c[1].V || c[1].V == c[2].V || c[2].V == c[0].V ||
+                if ((triangleIndex & 0x3FF) == 0) ct.ThrowIfCancellationRequested();
+                Triangle triangle = triangles[triangleIndex];
+                FaceCorner[] corners = triangle.Corners;
+                bool bad = corners[0].V == corners[1].V || corners[1].V == corners[2].V || corners[2].V == corners[0].V ||
                     IsDegenerateTriangle(
-                        positions[Canonical(c[0].V, remap)],
-                        positions[Canonical(c[1].V, remap)],
-                        positions[Canonical(c[2].V, remap)]);
+                        positions[Canonical(corners[0].V, remap)],
+                        positions[Canonical(corners[1].V, remap)],
+                        positions[Canonical(corners[2].V, remap)]);
                 if (bad) degenerateRemoved++;
-                return bad;
-            });
+                else retainedTriangles.Add(triangle);
+            }
+            triangles = retainedTriangles;
         }
-        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles) : 0;
+        int reoriented = options.RepairFaceWinding ? OrientTriangles(triangles, ct) : 0;
 
-        var used = triangles.SelectMany(t=>t.Corners).Select(c=>c.V).ToHashSet();
-        if (!options.RemoveUnusedVertices) foreach (int i in Enumerable.Range(0,positions.Count).Where(i=>valid[i])) used.Add(remap[i]);
-        var compact = new Dictionary<int,int>(); var outputPositions = new List<(Point3D Position, string SourceLine)>();
-        foreach (int old in used.OrderBy(i=>i)) if (!compact.ContainsKey(old)) { compact[old]=outputPositions.Count+1; outputPositions.Add((positions[old], positionSourceLines[old])); }
-        int duplicatesMerged = inputVertices - positions.Select((v,i)=>(v,i)).Where(x=>valid[x.i]).Select(x=>remap[x.i]).Distinct().Count();
-        int unusedRemoved = Math.Max(0, positions.Select((_,i)=>i).Where(i=>valid[i]).Select(i=>remap[i]).Distinct().Count()-used.Count);
+        var used = new SortedSet<int>();
+        int processedCorners = 0;
+        foreach (Triangle triangle in triangles)
+        {
+            foreach (FaceCorner corner in triangle.Corners)
+            {
+                if ((processedCorners++ & 0x3FF) == 0) ct.ThrowIfCancellationRequested();
+                used.Add(corner.V);
+            }
+        }
+        if (!options.RemoveUnusedVertices)
+        {
+            for (int index = 0; index < positions.Count; index++)
+            {
+                if ((index & 0x3FF) == 0) ct.ThrowIfCancellationRequested();
+                if (valid[index]) used.Add(remap[index]);
+            }
+        }
 
-        var trianglesByLine = triangles.GroupBy(t=>t.LineIndex).ToDictionary(g=>g.Key,g=>g.ToList());
+        var compact = new Dictionary<int,int>();
+        var outputPositions = new List<(Point3D Position, string SourceLine)>();
+        foreach (int old in used)
+        {
+            if ((outputPositions.Count & 0x3FF) == 0) ct.ThrowIfCancellationRequested();
+            if (!compact.ContainsKey(old))
+            {
+                compact[old] = outputPositions.Count + 1;
+                outputPositions.Add((positions[old], positionSourceLines[old]));
+            }
+        }
+
+        var uniqueRemappedVertices = new HashSet<int>();
+        for (int index = 0; index < positions.Count; index++)
+        {
+            if ((index & 0x3FF) == 0) ct.ThrowIfCancellationRequested();
+            if (valid[index]) uniqueRemappedVertices.Add(remap[index]);
+        }
+        int duplicatesMerged = inputVertices - uniqueRemappedVertices.Count;
+        int unusedRemoved = Math.Max(0, uniqueRemappedVertices.Count - used.Count);
+
+        var trianglesByLine = new Dictionary<int, List<Triangle>>();
+        for (int triangleIndex = 0; triangleIndex < triangles.Count; triangleIndex++)
+        {
+            if ((triangleIndex & 0x3FF) == 0) ct.ThrowIfCancellationRequested();
+            Triangle triangle = triangles[triangleIndex];
+            if (!trianglesByLine.TryGetValue(triangle.LineIndex, out List<Triangle>? group))
+                trianglesByLine.Add(triangle.LineIndex, group = new List<Triangle>());
+            group.Add(triangle);
+        }
         var sb = new StringBuilder(); bool wroteVertices = false;
         for (int li=0;li<lines.Count;li++)
         {
@@ -650,15 +695,77 @@ public sealed class MeshRepairOptimizationService
         }
     }
 
-    private static int OrientTriangles(List<Triangle> triangles)
+    private static int OrientTriangles(List<Triangle> triangles, CancellationToken cancellationToken)
     {
-        var edges=new Dictionary<(int,int),List<(int Face,int Direction)>>();
-        for(int fi=0;fi<triangles.Count;fi++) for(int e=0;e<3;e++) { int a=triangles[fi].Corners[e].V,b=triangles[fi].Corners[(e+1)%3].V; if(a==b)continue; var key=a<b?(a,b):(b,a); int dir=a<b?1:-1; if(!edges.TryGetValue(key,out var l))edges[key]=l=new(); l.Add((fi,dir)); }
-        var adj=Enumerable.Range(0,triangles.Count).Select(_=>new List<(int Other,bool MustFlip)>()).ToArray();
-        foreach(var list in edges.Values) if(list.Count==2) { var a=list[0];var b=list[1]; bool flip=a.Direction==b.Direction;adj[a.Face].Add((b.Face,flip));adj[b.Face].Add((a.Face,flip)); }
-        var seen=new bool[triangles.Count]; int changed=0;
-        for(int start=0;start<triangles.Count;start++) if(!seen[start]) { var q=new Queue<int>();q.Enqueue(start);seen[start]=true;while(q.Count>0){int f=q.Dequeue();foreach(var (other,mustFlip) in adj[f]){bool desired=triangles[f].Flip ^ mustFlip;if(!seen[other]){seen[other]=true;triangles[other].Flip=desired;q.Enqueue(other);}}} }
-        foreach(var t in triangles)if(t.Flip)changed++; return changed;
+        var edges = new Dictionary<(int, int), List<(int Face, int Direction)>>();
+        for (int faceIndex = 0; faceIndex < triangles.Count; faceIndex++)
+        {
+            if ((faceIndex & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            for (int edgeIndex = 0; edgeIndex < 3; edgeIndex++)
+            {
+                int a = triangles[faceIndex].Corners[edgeIndex].V;
+                int b = triangles[faceIndex].Corners[(edgeIndex + 1) % 3].V;
+                if (a == b) continue;
+                var key = a < b ? (a, b) : (b, a);
+                int direction = a < b ? 1 : -1;
+                if (!edges.TryGetValue(key, out List<(int Face, int Direction)>? uses))
+                    edges[key] = uses = new List<(int Face, int Direction)>();
+                uses.Add((faceIndex, direction));
+            }
+        }
+
+        var adjacency = new List<(int Other, bool MustFlip)>[triangles.Count];
+        for (int index = 0; index < adjacency.Length; index++)
+        {
+            if ((index & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            adjacency[index] = new List<(int Other, bool MustFlip)>();
+        }
+
+        int processedEdgeGroups = 0;
+        foreach (List<(int Face, int Direction)> uses in edges.Values)
+        {
+            if ((processedEdgeGroups++ & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (uses.Count != 2) continue;
+            var left = uses[0];
+            var right = uses[1];
+            bool mustFlip = left.Direction == right.Direction;
+            adjacency[left.Face].Add((right.Face, mustFlip));
+            adjacency[right.Face].Add((left.Face, mustFlip));
+        }
+
+        var seen = new bool[triangles.Count];
+        int processedFaces = 0;
+        for (int start = 0; start < triangles.Count; start++)
+        {
+            if ((start & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (seen[start]) continue;
+            var queue = new Queue<int>();
+            queue.Enqueue(start);
+            seen[start] = true;
+            while (queue.Count > 0)
+            {
+                if ((processedFaces++ & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
+                int face = queue.Dequeue();
+                foreach (var (other, mustFlip) in adjacency[face])
+                {
+                    bool desired = triangles[face].Flip ^ mustFlip;
+                    if (!seen[other])
+                    {
+                        seen[other] = true;
+                        triangles[other].Flip = desired;
+                        queue.Enqueue(other);
+                    }
+                }
+            }
+        }
+
+        int changed = 0;
+        for (int index = 0; index < triangles.Count; index++)
+        {
+            if ((index & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (triangles[index].Flip) changed++;
+        }
+        return changed;
     }
     private static bool WithinTolerance(Point3D a, Point3D b, double tolerance)
     {
