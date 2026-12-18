@@ -95,6 +95,10 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifest.CreatedUtc == default)
                 AddIssue(issues, "Vertex-stream manifest has no valid creation timestamp.");
             if (string.IsNullOrWhiteSpace(manifest.SourceFileName) ||
+                manifest.SourceFileName is "." or ".." ||
+                manifest.SourceFileName.Contains('/') ||
+                manifest.SourceFileName.Contains('\\') ||
+                manifest.SourceFileName.Contains(':') ||
                 !IsSha256(manifest.SourceSha256))
                 AddIssue(issues, "Vertex-stream manifest source identity or SHA-256 is invalid.");
             if (manifest.SourcePsmbVersion is < 1 or > 2)

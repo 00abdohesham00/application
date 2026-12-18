@@ -174,6 +174,18 @@ try
         new Xbox360VertexStreamPackageVerifier().Verify(traversalOutput);
     Check("Verifier rejects package payload path traversal", !traversal.IsValid);
 
+    string sourceTraversalOutput = Path.Combine(root, "source-traversal");
+    DirectoryCopy(outputV2, sourceTraversalOutput);
+    string sourceTraversalManifestPath = Path.Combine(sourceTraversalOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string sourceTraversalManifest = File.ReadAllText(sourceTraversalManifestPath)
+        .Replace("\\"sourceFileName\\": \\"triangle-v2.psmb\\"",
+            "\\"sourceFileName\\": \\"../triangle-v2.psmb\\"", StringComparison.Ordinal);
+    File.WriteAllText(sourceTraversalManifestPath, sourceTraversalManifest);
+    Xbox360VertexStreamPackageVerificationReport sourceTraversal =
+        new Xbox360VertexStreamPackageVerifier().Verify(sourceTraversalOutput);
+    Check("Verifier rejects path components in the source filename metadata", !sourceTraversal.IsValid &&
+        sourceTraversal.Issues.Any(issue => issue.Contains("source identity", StringComparison.OrdinalIgnoreCase)));
+
     string duplicateJsonOutput = Path.Combine(root, "duplicate-json-output");
     DirectoryCopy(outputV2, duplicateJsonOutput);
     string duplicateJsonPath = Path.Combine(duplicateJsonOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
