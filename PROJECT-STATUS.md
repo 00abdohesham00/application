@@ -560,3 +560,8 @@ Prepared-package semantic validation now independently checks the skinned primit
 The prepared-package dependency graph now represents and validates the relationship between skinned geometry, its primitive material-binding sidecar, and the extracted PBR material manifest. This makes the material dependency chain visible to downstream package analysis.
 
 Material binding tests additionally cover explicit default-material behavior and invalid source material references.
+
+
+## GLB PBR texture/image dependency graph (CI pending)
+
+The package dependency graph now traces extracted GLB PBR texture slots through the material manifest to image payloads and verifies image byte lengths/SHA-256 before resolving those dependencies. The synthetic GLB test now includes an embedded PNG base-color image and asserts its extraction and graph linkage.

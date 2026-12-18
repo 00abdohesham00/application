@@ -112,3 +112,5 @@ The prepared-package semantic validator independently discovers each skeletal ma
 The prepared-package dependency graph now includes explicit edges from the skeletal interchange to `skeletal/material-bindings.json`, and from that sidecar to `materials/materials.json`. It verifies the sidecar and confirms the extracted material manifest shares the same source hash and material count before marking the dependencies resolved.
 
 Focused tests also cover primitives with no explicit material (preserved as a null/default-material binding) and rejection of out-of-range material indices.
+
+The dependency graph also reads the extracted GLB image inventory in `materials/materials.json`, verifies each image payload's declared byte length and SHA-256, and emits dependency edges for image payloads and individual PBR texture slots (base color, normal, emissive, metallic/roughness and occlusion where present). Missing, altered, unsafe or untracked image payloads are reported as unresolved rather than treated as valid merely because a file exists.

@@ -113,6 +113,8 @@ try
         "material-binding sidecar rejects references outside the extracted material manifest");
     Assert(package.SkeletalPalettePartitionPath is not null && File.Exists(package.SkeletalPalettePartitionPath),
         "combined GLB package contains its palette partition sidecar");
+    Assert(package.Images == 1 && File.Exists(Path.Combine(packagePath, "materials", "image_0000.png")),
+        "combined package extracts the embedded PBR base-color image");
     Assert(package.SkeletalJoints == 2 && package.SkeletalAnimationClips == 1 &&
         package.SkeletalAnimationTracks == 1 && package.SkeletalAnimationKeyframes == 2,
         "combined package summary reports skeleton and animation data");
@@ -216,8 +218,10 @@ try
     Assert(glbDependencyGraph.Contains("primitive-material-bindings", StringComparison.Ordinal) &&
         glbDependencyGraph.Contains("material-manifest", StringComparison.Ordinal) &&
         glbDependencyGraph.Contains("skeletal/material-bindings.json", StringComparison.Ordinal) &&
-        glbDependencyGraph.Contains("materials/materials.json", StringComparison.Ordinal),
-        "dependency graph links the skinned primitive binding sidecar to extracted PBR material metadata");
+        glbDependencyGraph.Contains("materials/materials.json", StringComparison.Ordinal) &&
+        glbDependencyGraph.Contains("texture-slot:baseColor", StringComparison.Ordinal) &&
+        glbDependencyGraph.Contains("materials/image_0000.png", StringComparison.Ordinal),
+        "dependency graph links skinned primitive bindings through PBR slots to extracted image payloads");
     Assert(package.SkeletalInterchangesValidated == 1 && package.SkeletalPalettePartitionsValidated == 1,
         "combined package semantic gate validates both skeletal sidecars");
     PreparedPackageVerificationResult packageVerification = new PreparedPackageManifestService().Verify(
@@ -338,6 +342,10 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
         binary.WriteByte(0); binary.WriteByte(255);
     }
     else throw new InvalidDataException("Unsupported UV fixture component type.");
+    while (binary.Length % 4 != 0) binary.WriteByte(0);
+    int imageOffset = checked((int)binary.Position);
+    byte[] imagePayload = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j7ZkAAAAASUVORK5CYII=");
+    binary.Write(imagePayload);
     byte[] bin = binary.ToArray();
 
     var attributes = new Dictionary<string, int>
@@ -372,7 +380,8 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { buffer = 0, byteOffset = interleavedPositions ? 312 : 300, byteLength = 48 },
             new { buffer = 0, byteOffset = interleavedPositions ? 360 : 348, byteLength = 36 },
             new { buffer = 0, byteOffset = interleavedPositions ? 396 : 384, byteLength = 48 },
-            new { buffer = 0, byteOffset = interleavedPositions ? 444 : 432, byteLength = uvComponentType == 5126 ? 24 : uvComponentType == 5123 ? 12 : 6 }
+            new { buffer = 0, byteOffset = interleavedPositions ? 444 : 432, byteLength = uvComponentType == 5126 ? 24 : uvComponentType == 5123 ? 12 : 6 },
+            new { buffer = 0, byteOffset = imageOffset, byteLength = imagePayload.Length }
         },
         accessors = new object[]
         {
@@ -393,7 +402,9 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
         {
             new { primitives = new[] { primitiveDefinition } }
         },
-        materials = new[] { new { name = "skin-test-material", pbrMetallicRoughness = new { metallicFactor = 0.2, roughnessFactor = 0.8 } } },
+        materials = new[] { new { name = "skin-test-material", pbrMetallicRoughness = new { metallicFactor = 0.2, roughnessFactor = 0.8, baseColorTexture = new { index = 0 } } } },
+        images = new[] { new { bufferView = 12, mimeType = "image/png" } },
+        textures = new[] { new { source = 0 } },
         nodes = new object[]
         {
             new { mesh = 0, skin = 0 },

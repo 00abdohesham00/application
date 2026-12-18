@@ -194,6 +194,7 @@ public sealed class PreparedPackageDependencyGraphService
             }
         }
 
+        AddGlbMaterialDependencies(root, edges, warnings, ref unresolved, cancellationToken);
         AddSkeletalDependencies(root, files, edges, warnings, ref unresolved, cancellationToken);
 
         string outputDirectory = Path.Combine(root, "Xbox360-Preparation", "Dependencies");
@@ -247,6 +248,131 @@ public sealed class PreparedPackageDependencyGraphService
 
         return new(outputPath, nodes.Count, objFiles.Length, materialLibraries.Count,
             edges.Count, unresolved, warnings);
+    }
+
+    private static void AddGlbMaterialDependencies(
+        string root,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved,
+        CancellationToken cancellationToken)
+    {
+        string manifestPath = Path.Combine(root, "materials", "materials.json");
+        if (!File.Exists(manifestPath)) return;
+        const string relativeManifest = "materials/materials.json";
+        try
+        {
+            FileSystemPathSafety.RejectReparsePoints(manifestPath, "GLB material dependency manifest");
+            var manifestInfo = new FileInfo(manifestPath);
+            if (manifestInfo.Length is <= 0 or > 64L * 1024 * 1024)
+                throw new InvalidDataException("GLB material manifest is outside the 64-MiB dependency-analysis limit.");
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(manifestPath),
+                new JsonDocumentOptions { MaxDepth = 48 });
+            JsonElement manifest = document.RootElement;
+            if (!manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
+                !schema.TryGetInt32(out int schemaVersion) || schemaVersion != 1 ||
+                !manifest.TryGetProperty("materialCount", out JsonElement countElement) ||
+                !countElement.TryGetInt32(out int materialCount) || materialCount < 0 ||
+                !manifest.TryGetProperty("materials", out JsonElement materials) ||
+                materials.ValueKind != JsonValueKind.Array || materials.GetArrayLength() != materialCount ||
+                !manifest.TryGetProperty("images", out JsonElement images) ||
+                images.ValueKind != JsonValueKind.Array || images.GetArrayLength() > 4096)
+                throw new InvalidDataException("GLB material manifest schema, material count or image inventory is invalid.");
+
+            var imageInventory = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var verifiedImages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string materialDirectory = Path.GetDirectoryName(manifestPath)!;
+            foreach (JsonElement image in images.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (image.ValueKind != JsonValueKind.Object ||
+                    !image.TryGetProperty("FileName", out JsonElement fileElement) ||
+                    fileElement.ValueKind != JsonValueKind.String ||
+                    !image.TryGetProperty("ByteLength", out JsonElement lengthElement) ||
+                    !lengthElement.TryGetInt32(out int byteLength) || byteLength <= 0 ||
+                    !image.TryGetProperty("Sha256", out JsonElement hashElement) ||
+                    hashElement.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("GLB material image inventory entry is malformed.");
+                string fileName = fileElement.GetString() ?? string.Empty;
+                string expectedHash = hashElement.GetString() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(fileName) || Path.IsPathRooted(fileName) ||
+                    !string.Equals(fileName, Path.GetFileName(fileName), StringComparison.Ordinal) ||
+                    fileName.Contains(':') || fileName.Contains('/') || fileName.Contains('\\') ||
+                    expectedHash.Length != 64 || expectedHash.Any(c => !Uri.IsHexDigit(c)) ||
+                    !imageInventory.TryAdd(fileName, expectedHash))
+                    throw new InvalidDataException("GLB material image inventory contains an unsafe, duplicate or invalid file reference.");
+
+                string imagePath = Path.Combine(materialDirectory, fileName);
+                if (!File.Exists(imagePath))
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeManifest, "image-payload", fileName, null, false));
+                    AddWarning(warnings, $"{relativeManifest}: extracted image '{fileName}' is missing.");
+                    continue;
+                }
+                FileSystemPathSafety.RejectReparsePoints(imagePath, "GLB extracted image dependency");
+                var imageInfo = new FileInfo(imagePath);
+                if (imageInfo.Length != byteLength ||
+                    !string.Equals(HashFile(imagePath), expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeManifest, "image-payload", fileName, null, false));
+                    AddWarning(warnings, $"{relativeManifest}: extracted image '{fileName}' does not match its declared size/hash.");
+                    continue;
+                }
+                verifiedImages.Add(fileName);
+                AddEdge(edges, new(relativeManifest, "image-payload", fileName,
+                    ToRelative(root, imagePath), true));
+            }
+
+            for (int materialIndex = 0; materialIndex < materials.GetArrayLength(); materialIndex++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                JsonElement material = materials[materialIndex];
+                if (!material.TryGetProperty("textures", out JsonElement textures)) continue;
+                if (textures.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"GLB material {materialIndex} texture slots must be an object.");
+                foreach (JsonProperty slot in textures.EnumerateObject())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (slot.Value.ValueKind != JsonValueKind.Object ||
+                        !slot.Value.TryGetProperty("file", out JsonElement fileElement) ||
+                        fileElement.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException($"GLB material {materialIndex} texture slot '{slot.Name}' has no extracted image file.");
+                    string fileName = fileElement.GetString() ?? string.Empty;
+                    if (!imageInventory.ContainsKey(fileName) || !verifiedImages.Contains(fileName))
+                    {
+                        unresolved++;
+                        AddEdge(edges, new(relativeManifest, "texture-slot:" + slot.Name,
+                            fileName, null, false));
+                        AddWarning(warnings, $"{relativeManifest}: material {materialIndex} texture slot '{slot.Name}' references an image that is absent from the inventory or failed payload verification.");
+                        continue;
+                    }
+                    string imagePath = Path.Combine(materialDirectory, fileName);
+                    bool exists = File.Exists(imagePath);
+                    AddEdge(edges, new(relativeManifest, "texture-slot:" + slot.Name,
+                        fileName, exists ? ToRelative(root, imagePath) : null, exists));
+                    if (!exists)
+                    {
+                        unresolved++;
+                        AddWarning(warnings, $"{relativeManifest}: material {materialIndex} texture slot '{slot.Name}' references missing image '{fileName}'.");
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+            ArgumentException or InvalidOperationException or JsonException or OverflowException)
+        {
+            unresolved++;
+            AddWarning(warnings, $"{relativeManifest}: GLB material/image dependency validation failed: {ex.Message}");
+        }
+    }
+
+    private static string HashFile(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.SequentialScan);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
     }
 
     private static void AddSkeletalDependencies(

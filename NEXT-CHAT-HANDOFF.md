@@ -433,3 +433,11 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - The GLB focused test verifies both dependency edges and their package-relative paths.
 
 - Additional focused cases verify null/default material preservation when a primitive omits its material property and reject an out-of-range material index.
+
+
+## GLB PBR texture/image dependency graph — 2026-12-19 (CI pending)
+
+- The prepared-package dependency graph now reads the GLB material manifest's image inventory and per-material texture slots.
+- Each extracted image is checked against its declared byte length and SHA-256 before its image-payload edge is marked resolved.
+- Texture-slot edges are emitted for each PBR slot and point to the extracted image payload; slots whose image is missing, unsafe, absent from the inventory or hash-invalid remain unresolved.
+- Synthetic GLB fixture now embeds a PNG base-color image; the package test verifies the image is extracted and the graph links the baseColor slot to `materials/image_0000.png`.
