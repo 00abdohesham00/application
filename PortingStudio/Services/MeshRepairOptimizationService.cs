@@ -268,7 +268,7 @@ public sealed class MeshRepairOptimizationService
             if (!ok) { invalidFaceLines.Add(li); continue; }
             if (options.TriangulatePolygons)
             {
-                if (!TryTriangulatePolygon(corners, positions, out List<FaceCorner[]> faceTriangles))
+                if (!TryTriangulatePolygon(corners, positions, ct, out List<FaceCorner[]> faceTriangles))
                 {
                     invalidFaceLines.Add(li);
                     continue;
@@ -494,8 +494,10 @@ public sealed class MeshRepairOptimizationService
     private static bool TryTriangulatePolygon(
         IReadOnlyList<FaceCorner> corners,
         IReadOnlyList<Point3D> positions,
+        CancellationToken cancellationToken,
         out List<FaceCorner[]> triangles)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         triangles = new List<FaceCorner[]>();
         if (corners.Count < 3)
             return false;
@@ -513,6 +515,7 @@ public sealed class MeshRepairOptimizationService
         double nx = 0, ny = 0, nz = 0;
         for (int i = 0; i < corners.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Point3D a = positions[corners[i].V];
             Point3D b = positions[corners[(i + 1) % corners.Count].V];
             double currentX = a.X - origin.X, currentY = a.Y - origin.Y, currentZ = a.Z - origin.Z;
@@ -530,6 +533,7 @@ public sealed class MeshRepairOptimizationService
         var projected = new Point[corners.Count];
         for (int i = 0; i < corners.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Point3D p = positions[corners[i].V];
             projected[i] = ax >= ay && ax >= az
                 ? new Point(p.Y - origin.Y, p.Z - origin.Z)
@@ -549,6 +553,7 @@ public sealed class MeshRepairOptimizationService
 
         for (int i = 0; i < projected.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Point a = projected[i], b = projected[(i + 1) % projected.Length];
             if (Math.Abs(a.X - b.X) <= coordinateEpsilon &&
                 Math.Abs(a.Y - b.Y) <= coordinateEpsilon)
@@ -558,6 +563,7 @@ public sealed class MeshRepairOptimizationService
         double signedAreaTwice = 0;
         for (int i = 0; i < projected.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Point a = projected[i], b = projected[(i + 1) % projected.Length];
             signedAreaTwice += a.X * b.Y - b.X * a.Y;
         }
@@ -567,9 +573,11 @@ public sealed class MeshRepairOptimizationService
 
         for (int i = 0; i < projected.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Point a = projected[i], b = projected[(i + 1) % projected.Length];
             for (int j = i + 1; j < projected.Length; j++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (j == i || j == (i + 1) % projected.Length || (j + 1) % projected.Length == i)
                     continue;
 
@@ -586,9 +594,11 @@ public sealed class MeshRepairOptimizationService
 
         while (remaining.Count > 3 && attempts++ < maximumAttempts)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             bool clipped = false;
             for (int i = 0; i < remaining.Count; i++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int previous = remaining[(i - 1 + remaining.Count) % remaining.Count];
                 int current = remaining[i];
                 int next = remaining[(i + 1) % remaining.Count];
@@ -600,6 +610,7 @@ public sealed class MeshRepairOptimizationService
                 bool containsOtherPoint = false;
                 foreach (int candidate in remaining)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (candidate == previous || candidate == current || candidate == next)
                         continue;
                     if (PointInTriangle(projected[candidate], a, b, c, orientation, areaEpsilon))
