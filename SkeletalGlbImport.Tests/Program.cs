@@ -24,6 +24,14 @@ try
         Math.Abs(x.Single(w => w.JointIndex == 1).Weight - 0.25f) < 0.0001f),
         "both influence sets are combined and normalized");
     Assert(imported.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 1, 2 }), "indices retained");
+
+    string interleavedPath = Path.Combine(temp, "interleaved-positions.glb");
+    File.WriteAllBytes(interleavedPath, CreateGlb(invalidJoint: false, interleavedPositions: true));
+    SkeletalMeshData interleavedMesh = new GlbSkeletalInterchangeImporter().Import(interleavedPath).Mesh;
+    Assert(interleavedMesh.Positions.Count == 3 &&
+        interleavedMesh.Positions[1] == Vector3.UnitX &&
+        interleavedMesh.Positions[2] == Vector3.UnitY,
+        "interleaved FLOAT POSITION data honors the declared 16-byte vertex stride");
     Assert(imported.Mesh.Normals?.Count == 3 && imported.Mesh.Normals.All(normal => Math.Abs(normal.Z - 1f) < 0.0001f), "FLOAT NORMAL attributes imported");
     Assert(imported.Mesh.Tangents?.Count == 3 && imported.Mesh.Tangents.All(tangent => Math.Abs(tangent.X - 1f) < 0.0001f && Math.Abs(tangent.W - 1f) < 0.0001f), "FLOAT TANGENT attributes and handedness imported");
     Assert(imported.Mesh.TextureCoordinates?.Count == 3 && imported.Mesh.TextureCoordinates[1].X == 1f && imported.Mesh.TextureCoordinates[2].Y == 1f, "TEXCOORD_0 attributes imported");
@@ -216,7 +224,7 @@ finally
     try { Directory.Delete(temp, true); } catch { }
 }
 
-static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126, bool invalidByteStride = false, bool normalizedIndices = false)
+static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126, bool invalidByteStride = false, bool normalizedIndices = false, bool interleavedPositions = false)
 {
     using var binary = new MemoryStream();
     void WriteFloat(float value)
@@ -232,9 +240,11 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
         binary.Write(bytes);
     }
 
-    WriteFloat(0); WriteFloat(0); WriteFloat(0);
-    WriteFloat(1); WriteFloat(0); WriteFloat(0);
-    WriteFloat(0); WriteFloat(1); WriteFloat(0);
+    foreach (Vector3 position in new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitY })
+    {
+        WriteFloat(position.X); WriteFloat(position.Y); WriteFloat(position.Z);
+        if (interleavedPositions) WriteFloat(1234f);
+    }
     for (int i = 0; i < 3; i++)
     {
         WriteU16(invalidJoint ? (ushort)3 : (ushort)0);
@@ -298,18 +308,18 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
         buffers = new[] { new { byteLength = bin.Length } },
         bufferViews = new object[]
         {
-            new Dictionary<string, object> { ["buffer"] = 0, ["byteOffset"] = 0, ["byteLength"] = 36, ["byteStride"] = invalidByteStride ? 6 : 12 },
-            new { buffer = 0, byteOffset = 36, byteLength = 24 },
-            new { buffer = 0, byteOffset = 60, byteLength = 48 },
-            new { buffer = 0, byteOffset = 108, byteLength = 6 },
-            new { buffer = 0, byteOffset = 116, byteLength = 128 },
-            new { buffer = 0, byteOffset = 244, byteLength = 8 },
-            new { buffer = 0, byteOffset = 252, byteLength = 24 },
-            new { buffer = 0, byteOffset = 276, byteLength = 24 },
-            new { buffer = 0, byteOffset = 300, byteLength = 48 },
-            new { buffer = 0, byteOffset = 348, byteLength = 36 },
-            new { buffer = 0, byteOffset = 384, byteLength = 48 },
-            new { buffer = 0, byteOffset = 432, byteLength = uvComponentType == 5126 ? 24 : uvComponentType == 5123 ? 12 : 6 }
+            new Dictionary<string, object> { ["buffer"] = 0, ["byteOffset"] = 0, ["byteLength"] = interleavedPositions ? 48 : 36, ["byteStride"] = invalidByteStride ? 6 : interleavedPositions ? 16 : 12 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 48 : 36, byteLength = 24 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 72 : 60, byteLength = 48 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 120 : 108, byteLength = 6 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 128 : 116, byteLength = 128 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 256 : 244, byteLength = 8 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 264 : 252, byteLength = 24 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 288 : 276, byteLength = 24 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 312 : 300, byteLength = 48 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 360 : 348, byteLength = 36 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 396 : 384, byteLength = 48 },
+            new { buffer = 0, byteOffset = interleavedPositions ? 444 : 432, byteLength = uvComponentType == 5126 ? 24 : uvComponentType == 5123 ? 12 : 6 }
         },
         accessors = new object[]
         {
