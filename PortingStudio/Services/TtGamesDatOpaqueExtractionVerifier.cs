@@ -82,8 +82,13 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
             ?? throw new InvalidDataException("Manifest is missing its source filename.");
         if (string.IsNullOrWhiteSpace(sourceFile) || Path.GetFileName(sourceFile) != sourceFile)
             throw new InvalidDataException("Manifest source filename must not contain directory components.");
-        if (GetInt64(manifest, "sourceLength", "SourceLength") < 0)
+        long sourceLength = GetInt64(manifest, "sourceLength", "SourceLength");
+        if (sourceLength < 0)
             throw new InvalidDataException("Manifest source length cannot be negative.");
+        string manifestInterpretation = GetString(manifest, "interpretation", "Interpretation")
+            ?? throw new InvalidDataException("Manifest interpretation is missing.");
+        if (string.IsNullOrWhiteSpace(manifestInterpretation))
+            throw new InvalidDataException("Manifest interpretation cannot be empty.");
 
         if (!manifest.TryGetProperty("records", out JsonElement recordsElement) ||
             recordsElement.ValueKind != JsonValueKind.Array)
@@ -124,8 +129,11 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
                 ?? throw new InvalidDataException("Record interpretation is missing.");
             if (string.IsNullOrWhiteSpace(interpretation))
                 throw new InvalidDataException("Record interpretation cannot be empty.");
-            try { _ = checked(payloadOffset + storedSize); }
+            ulong payloadEnd;
+            try { payloadEnd = checked(payloadOffset + storedSize); }
             catch (OverflowException ex) { throw new InvalidDataException("Record payload range overflows.", ex); }
+            if (payloadEnd > (ulong)sourceLength)
+                throw new InvalidDataException("Record payload range exceeds the source length recorded in the manifest.");
             string expectedHash = GetString(record, "Sha256", "sha256")
                 ?? throw new InvalidDataException($"Record {index} has no SHA-256 value.");
 
