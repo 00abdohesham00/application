@@ -41,6 +41,14 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 - Added a small focused test project with binary SFO and PKG fixtures; the development workflow builds and runs these focused checks. The full 900+ regression suites remain deferred.
 - Encrypted PKG/PFS extraction, proprietary content decoding, and validation against real game packages remain unimplemented/not verified.
 - The integrated code checkpoint on `claude-code-development` is `02e32d893029364102f8e8695d1693e515c1200f`; Windows CI run #2406 passed the WPF Release build, regression-project compilation, focused PS4 metadata test-project build, and focused binary metadata checks. The full regression suites were skipped as requested. A subsequent documentation-only handoff update may advance the branch SHA without changing verified source code.
+## Latest Xenos package-to-layout integration (CI pending)
+
+- Added `Xbox360TextureResourceLayoutDescriptorWriter`. Verified single-level TGA RGBA8 exports now receive a strict schema-v1 `texture.xenos2d.layout.json` sidecar, derived only from the TGA package manifest and verified payload hash.
+- Added `Xbox360DdsMipResourcePackageAssembler`. It re-verifies a DDS BC1/BC2/BC3/BC5 mip package, concatenates its independently tiled mip payloads into `texture.xenos2d`, re-hashes each mip while copying to close the verify/copy race, and writes a schema-v1 descriptor with explicit base/mip regions and per-mip offsets.
+- DDS export UI now runs the assembler after the existing source and mip package verification. It reports the combined package path, descriptor path and combined SHA-256. The TGA export UI writes the single-level descriptor sidecar after source replay and payload verification.
+- Focused regression coverage now checks TGA sidecar generation, strict reader round-trip, package verification, address audit, DDS BC1 assembly, per-mip address assessment and overwrite rejection. Full regression suites remain deferred.
+- This bridges existing intermediate texture export into the resource-layout audit workflow. It is still not native XPR/XG output, packed-tail placement, hardware-certified allocation, title-specific GPU metadata or runtime integration.
+- Latest branch commit at this checkpoint: `a1b7465e0ddaf472d4c794c0bea87687e3d9101d`. GitHub Actions run #2425 for the preceding code commit is pending; verify the newest run before asking the user to pull.
 ## Latest implementation (Windows build/compile passed; full suites deferred)
 
 - Added `Xbox360TextureResourcePackageVerifier`: strict schema-v1 descriptor parsing, package existence/reparse-point checks, 512 MiB bound, declared-region length check, and streaming SHA-256 from one read-only package handle.
