@@ -41,7 +41,7 @@ try
         {
             new(0x1000, "param.sfo", 150, 3, false, new string('A', 64)),
             new(0x1001, "playgo-chunk.dat", 250, 4, true, new string('F', 64)),
-            new(0x1003, "new-entry", 350, 4, false, new string('G', 64)),
+            new(0x1003, "new-entry", 350, 4, false, new string('7', 64)),
             new(0x2000, "duplicate-a", 450, 4, false, new string('D', 64)),
             new(0x2000, "duplicate-b", 550, 4, false, new string('E', 64))
         }, Array.Empty<string>());
