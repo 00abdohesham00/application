@@ -47,9 +47,13 @@ This calculator provides an address upper bound for one explicit tiled subresour
 
 `Xbox360TextureResourceAddressAuditor` now applies the independently implemented 2D/3D upper-bound functions to every explicit subresource in a structurally valid layout. It reports whether each declared range covers the reference address span, and distinguishes unsupported 1D assessment from a passing result. This is intentionally a separate audit rather than a schema-reader rejection: existing descriptors may represent logical payload lengths rather than padded tiled allocations. A warning identifies a range that is too short for the address function, but a passing result is not proof of the complete GPU allocation, base/mip stride, or native resource registration.
 
+## Guest texture storage-size planning
+
+`Xbox360TextureResourceStoragePlanner` now translates the relevant 2D/cube portion of Xenia's `TextureExtent::Calculate` and `TextureInfo::SetupMemoryInfo` bookkeeping. For supported non-packed 2D arrays and one six-face cube, it reports visible base/final mip byte requirements, fully aligned intermediate mip sizes, mip-region offsets, and whether the explicit descriptor pitches match the reference-derived pitches. It declines 3D, 1D and cube-array cases. The planner is deliberately separate from the conservative tiled-address upper-bound audit: Xenia's own memory bookkeeping uses visible extents for the base and final mip, while intermediate mips use the full aligned extent.
+
 ## Desktop resource-layout audit
 
-The main toolbar now exposes **Audit Xenos Resource**, a WPF workflow that combines the strict schema-v1 descriptor/package verifier with `Xbox360TextureResourceAddressAuditor`. It displays the package byte count and SHA-256 alongside per-mip/per-slice address-extent findings, and supports cancellation. It is an inspection workflow only; it does not modify or convert the package.
+The main toolbar now exposes **Audit Xenos Resource**, a WPF workflow that combines the strict schema-v1 descriptor/package verifier with `Xbox360TextureResourceAddressAuditor`. It displays the package byte count and SHA-256 alongside per-mip/per-slice conservative address-upper-bound findings and Xenia-reference base/mip storage estimates, and supports cancellation. It is an inspection workflow only; it does not modify or convert the package.
 
 ## Guest storage extents and allocation-size distinctions
 
