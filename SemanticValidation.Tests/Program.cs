@@ -144,8 +144,9 @@ try
     string reportText = File.ReadAllText(reportPath);
     using JsonDocument reportJson = JsonDocument.Parse(reportText);
     Check("semantic report exports schema, validity and counts without absolute paths",
-        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 3 &&
+        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 4 &&
         reportJson.RootElement.GetProperty("isValid").GetBoolean() &&
+        reportJson.RootElement.GetProperty("skeletalMaterialBindingsChecked").GetInt32() == 0 &&
         !reportText.Contains(root, StringComparison.OrdinalIgnoreCase));
     string sourceProject = Path.Combine(root, "source-project");
     Directory.CreateDirectory(sourceProject);
