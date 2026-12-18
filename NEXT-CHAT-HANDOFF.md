@@ -462,3 +462,8 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - Added a package-copy regression that alters the extracted PNG while keeping the file present; the dependency graph must mark image payload and PBR texture-slot dependencies unresolved because the SHA-256 no longer matches the manifest.
 - Latest verified project estimate remains 48%. Current branch head: `5976716`.
 - The next major geometry increment is additional UV-set preservation through skeletal interchange, palette partitioning and the skinned vertex-stream intermediate. Native Xbox 360 resource/runtime integration remains the largest gap.
+
+
+## 2026-12-19 — Skeletal material-binding geometry coverage (CI pending)
+
+Prepared-package semantic validation now loads the unique sibling skeletal interchange for each material-binding sidecar and verifies that the final contiguous primitive vertex/index ranges cover the complete skeletal geometry. This prevents a syntactically valid but truncated binding sidecar from being counted as semantically valid. Added a focused regression that shortens a primitive vertex range and expects package validation to reject it. The implementation and test are committed as `e6e069f823dfe135b98d7e2df0f61e8127fb18bb` and `a6653f7cc9e0e77652ae74bb0d0f87f3ee90c0ba`. CI has not yet been observed for this code; do not report it as verified until the Windows workflow passes.
