@@ -27,9 +27,20 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 
 - The user has requested implementation-first development. Do not run the full regression suites after every implementation batch.
 - The GitHub workflow now builds the WPF application and compiles the regression project on development-branch pushes and pull requests. Full regression/specialized suites run on `main` or when explicitly requested with workflow dispatch input `run_full_regression=true`.
-- The user is running a second independent Codex workstream on branch `codex/ps4-package-development` for Part D. Do not modify or merge that branch; review it for integration only when the user asks.
-- Keep working on `claude-code-development`. Do not ask the user to pull until explicitly reporting that the current batch is ready.
+- Codex published Part D work on `codex/ps4-package-development` at `508d906638d24597b137071c3d1754d5c9cf46de`, based on `adf446f`. Its six-file change set was reviewed and selectively ported onto `integration/ps4-metadata-codex`, which starts from the newer `claude-code-development` head. Do not pull or merge the stale Codex branch directly.
+- The integration branch preserves all newer Xenos work and adds PS4 SFO title interpretation, global unique CONTENT_ID matching, PS4 PKG content-type labels, unpaired HDR inventory, and focused binary metadata tests. Its Windows CI is pending; do not advance `claude-code-development` or ask the user to pull until the exact final integration commit passes.
 
+## Codex Part D review and integration
+
+- Codex's published branch was based on `adf446f`, while `claude-code-development` had advanced 55 commits from that common ancestor. The branches were divergent; a direct checkout/pull was not appropriate.
+- Reviewed the six changed files and selectively ported the changes to `integration/ps4-metadata-codex`, based on the current development head. The Codex branch remains untouched.
+- Added `Ps4SfoMetadataInterpreter` for TITLE/TITLE_xx, TITLE_ID, CONTENT_ID, CATEGORY, APP_VER, VERSION, CONTENT_VER, SYSTEM_VER, and APP_TYPE. Duplicate or wrongly typed identity fields remain ambiguous rather than guessed.
+- PKG content types now name PS4 game data (0x1A), additional content (0x1B), additional license (0x1C), and delta patch (0x1E), while preserving unknown numeric values.
+- PKG/SFO correlation now accepts a CONTENT_ID match across folders only when the identity is unique among both scanned package and SFO inventories; ambiguous pairings are not selected. Unique same-folder proximity remains a fallback only when no identity match exists.
+- Added unpaired `.hdr` inventory and report output.
+- Added a small focused test project with binary SFO and PKG fixtures; the development workflow builds and runs these focused checks. The full 900+ regression suites remain deferred.
+- Encrypted PKG/PFS extraction, proprietary content decoding, and validation against real game packages remain unimplemented/not verified.
+- Current review branch: `integration/ps4-metadata-codex`. Wait for its latest Windows CI run, then fast-forward the integration commit onto `claude-code-development` before telling the user to pull.
 ## Latest implementation (Windows build/compile passed; full suites deferred)
 
 - Added `Xbox360TextureResourcePackageVerifier`: strict schema-v1 descriptor parsing, package existence/reparse-point checks, 512 MiB bound, declared-region length check, and streaming SHA-256 from one read-only package handle.
