@@ -467,3 +467,6 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 ## 2026-12-19 — Skeletal material-binding geometry coverage (CI pending)
 
 Prepared-package semantic validation now loads the unique sibling skeletal interchange for each material-binding sidecar and verifies that the final contiguous primitive vertex/index ranges cover the complete skeletal geometry. This prevents a syntactically valid but truncated binding sidecar from being counted as semantically valid. Added a focused regression that shortens a primitive vertex range and expects package validation to reject it. The implementation and test are committed as `e6e069f823dfe135b98d7e2df0f61e8127fb18bb` and `a6653f7cc9e0e77652ae74bb0d0f87f3ee90c0ba`. CI has not yet been observed for this code; do not report it as verified until the Windows workflow passes.
+
+
+**Follow-up — dependency graph consistency:** the prepared-package dependency graph now performs the same sibling skeletal geometry coverage check before resolving primitive-material-binding edges. This keeps semantic validation and dependency analysis aligned when a package is inspected independently. Commit: `ba1347656eab02c649b8409fdbef31cc81766b90`. Windows CI run #2773 is executing the preceding validator/test checkpoint; the graph follow-up run is queued. No new verification claim is made yet.
