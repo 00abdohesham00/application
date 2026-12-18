@@ -213,8 +213,8 @@ try
     DirectoryCopy(outputV2, invalidMaterialOutput);
     string invalidMaterialPath = Path.Combine(invalidMaterialOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
     string invalidMaterialJson = File.ReadAllText(invalidMaterialPath)
-        .Replace("\\"materialName\\": \\"fixture-material\\"",
-            "\\"materialName\\": \\" \\"", StringComparison.Ordinal);
+        .Replace("\"materialName\": \"fixture-material\"",
+            "\"materialName\": \" \"", StringComparison.Ordinal);
     File.WriteAllText(invalidMaterialPath, invalidMaterialJson);
     Xbox360VertexStreamPackageVerificationReport invalidMaterial =
         new Xbox360VertexStreamPackageVerifier().Verify(invalidMaterialOutput);
@@ -225,8 +225,8 @@ try
     DirectoryCopy(outputV2, oversizedMaterialOutput);
     string oversizedMaterialPath = Path.Combine(oversizedMaterialOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
     string oversizedMaterialJson = File.ReadAllText(oversizedMaterialPath)
-        .Replace("\\"materialName\\": \\"fixture-material\\"",
-            "\\"materialName\\": \\"" + new string('M', 4_097) + "\\"", StringComparison.Ordinal);
+        .Replace("\"materialName\": \"fixture-material\"",
+            "\"materialName\": \"" + new string('M', 4_097) + "\"", StringComparison.Ordinal);
     File.WriteAllText(oversizedMaterialPath, oversizedMaterialJson);
     Xbox360VertexStreamPackageVerificationReport oversizedMaterial =
         new Xbox360VertexStreamPackageVerifier().Verify(oversizedMaterialOutput);
