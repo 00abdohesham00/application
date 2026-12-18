@@ -172,8 +172,8 @@ public sealed class PreparedPackageSemanticValidator
                     throw new InvalidDataException("Skinned stream source skeletal interchange or palette sidecar is missing beside its stream package.");
                 if (HasReparsePointInPath(sourceSkeletalPath) || HasReparsePointInPath(sourcePalettePath))
                     throw new InvalidDataException("Skinned stream source sidecar traverses a symbolic link or reparse point.");
-                if (!string.Equals(HashFile(sourceSkeletalPath), skeletalHash, StringComparison.OrdinalIgnoreCase) ||
-                    !string.Equals(HashFile(sourcePalettePath), paletteHash, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(HashFile(sourceSkeletalPath, cancellationToken), skeletalHash, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(HashFile(sourcePalettePath, cancellationToken), paletteHash, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Skinned stream source sidecar hashes do not match the manifest.");
                 if (!skeletalByKey.ContainsKey(SkeletalPairKey(root, sourceSkeletalPath, ".psskel.json")) ||
                     !paletteByKey.ContainsKey(SkeletalPairKey(root, sourcePalettePath, ".pspalette.json")))
@@ -434,11 +434,20 @@ public sealed class PreparedPackageSemanticValidator
         return hash;
     }
 
-    private static string HashFile(string path)
+    private static string HashFile(string path, CancellationToken cancellationToken)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             128 * 1024, FileOptions.SequentialScan);
-        return Convert.ToHexString(SHA256.HashData(stream));
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int bytesRead;
+        while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, bytesRead);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static IEnumerable<string> EnumerateFiles(string root, CancellationToken cancellationToken)
