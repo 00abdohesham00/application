@@ -8607,6 +8607,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     catch (InvalidDataException) { outOfRangeAccessorRejected = true; }
     Check("GLB inspector rejects accessors whose element range exceeds their bufferView", outOfRangeAccessorRejected);
 
+    string deepNodeJson = "{\"asset\":{\"version\":\"2.0\"},\"bufferViews\":[],\"accessors\":[],\"meshes\":[],\"nodes\":[" +
+        string.Join(",", Enumerable.Range(0, 258).Select(i => i == 257 ? "{}" : $"{{\"children\":[{i + 1}]}}")) +
+        "],\"scenes\":[{\"nodes\":[0]}]}";
+    string deepNodeGlbPath = Path.Combine(temp, "deep-node-hierarchy.glb");
+    File.WriteAllBytes(deepNodeGlbPath, CreateGlbFixture(deepNodeJson, null));
+    bool deepNodeHierarchyRejected = false;
+    try { new GlbGeometryImporter().ExportObj(deepNodeGlbPath, Path.Combine(temp, "deep-node.obj")); }
+    catch (InvalidDataException ex) { deepNodeHierarchyRejected = ex.Message.Contains("depth limit", StringComparison.Ordinal); }
+    Check("GLB geometry importer rejects node hierarchies beyond its bounded traversal depth", deepNodeHierarchyRejected);
+
     string triangleGlbPath = Path.Combine(temp, "triangle-geometry.glb");
     byte[] trianglePositions = new byte[36];
     float[] triangleValues = [0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f, 0f];
