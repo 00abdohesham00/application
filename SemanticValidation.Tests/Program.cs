@@ -191,7 +191,7 @@ try
     File.WriteAllText(materialManifestPath, validMaterialManifest);
 
     File.WriteAllText(materialManifestPath,
-        .Replace("{", """{"schemaVersion":1,""", StringComparison.Ordinal);
+        validMaterialManifest.Replace("{", """{"schemaVersion":1,""", StringComparison.Ordinal));
     var duplicateMaterialManifestResult = validator.Validate(skeletalPackage);
     Check("semantic validation rejects duplicate material-manifest properties",
         !duplicateMaterialManifestResult.IsValid && duplicateMaterialManifestResult.Issues.Any(x =>
