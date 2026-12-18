@@ -84,8 +84,8 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
             output.AppendLine($"Declared package end: {packageReport.RequiredPackageBytes:N0}");
             output.AppendLine($"Package SHA-256: {packageReport.PackageSha256}");
             output.AppendLine();
-            output.AppendLine($"Address audit: {(addressReport.AllSubresourcesAssessable ? "ASSESSED" : "PARTIALLY ASSESSED")}");
-            output.AppendLine($"All declared ranges cover reference extents: {(addressReport.AllDeclaredRangesCoverAddressExtents ? "YES" : "NO")}");
+            output.AppendLine($"Conservative address-upper-bound audit: {(addressReport.AllSubresourcesAssessable ? "ASSESSED" : "PARTIALLY ASSESSED")}");
+            output.AppendLine($"All declared ranges cover conservative reference upper bounds: {(addressReport.AllDeclaredRangesCoverConservativeUpperBounds ? "YES" : "NO")}");
             output.AppendLine();
 
             foreach (Xbox360TextureSubresourceAddressAudit item in addressReport.Subresources)
@@ -98,9 +98,9 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
                 else
                 {
                     output.AppendLine(
-                        $"{(item.DeclaredRangeCoversAddressExtent ? "COVERED" : "UNDERSIZED")} — " +
+                        $"{(item.DeclaredRangeCoversConservativeUpperBound ? "COVERED" : "BELOW CONSERVATIVE UPPER BOUND")} — " +
                         $"declared {item.DeclaredDataBytes:N0} bytes; " +
-                        $"reference address upper bound {item.RequiredAddressBytes:N0} bytes.");
+                        $"conservative reference address upper bound {item.ConservativeAddressUpperBoundBytes:N0} bytes.");
                 }
             }
 
@@ -120,7 +120,7 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
             }
 
             output.AppendLine();
-            output.AppendLine("Scope: this validates descriptor/file consistency and compares explicit subresource ranges with Xenia-reference address upper bounds. It does not calculate complete GPU allocation/stride rules, certify hardware allocation, generate XPR/XG, or validate title-specific runtime bindings.");
+            output.AppendLine("Scope: this validates descriptor/file consistency and compares explicit subresource ranges with Xenia-reference address upper bounds. The upper bound may exceed tighter allocation lengths used by Xenia for some layouts, so a range below it is a screening warning rather than proof of an undersized native allocation. This does not calculate every GPU allocation/stride rule, certify hardware allocation, generate XPR/XG, or validate title-specific runtime bindings.");
             ReportBox.Text = output.ToString();
             StatusText.Text = packageReport.IsValid
                 ? "Audit complete. Review each subresource result and any warnings."
