@@ -13,7 +13,7 @@ Directory.CreateDirectory(root);
 try
 {
     string psmbV2 = Path.Combine(root, "triangle-v2.psmb");
-    CreatePsmbFixture(psmbV2, version: 2, tangentZ: 0.25f);
+    CreatePsmbFixture(psmbV2, version: 2, tangentZ: 0.019f);
     string outputV2 = Path.Combine(root, "vertex-stream-v2");
     Xbox360VertexStreamPackageResult v2 = new Xbox360VertexStreamPackageWriter().Write(psmbV2, outputV2);
     Check("PSMB v2 converts into a read-back-verified vertex/index package",
@@ -48,7 +48,7 @@ try
     double packedTangentZ = Math.Max(-1.0,
         BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(24, 2)) / 32767.0);
     Check("Writer orthogonalizes non-perpendicular source tangents against packed normals",
-        Math.Abs(packedNormalZ * packedTangentZ) < 0.025);
+        Math.Abs(packedNormalZ * packedTangentZ) < 0.005);
 
     string parallelTangentPsmb = Path.Combine(root, "parallel-tangent.psmb");
     CreatePsmbFixture(parallelTangentPsmb, version: 2, tangentX: 0f, tangentZ: 1f);
@@ -56,7 +56,7 @@ try
     bool parallelTangentRejected = false;
     try { new Xbox360VertexStreamPackageWriter().Write(parallelTangentPsmb, parallelTangentOutput); }
     catch (InvalidDataException) { parallelTangentRejected = true; }
-    Check("Writer rejects a tangent that becomes degenerate after orthogonalization",
+    Check("PSMB reader rejects a tangent parallel to its normal",
         parallelTangentRejected && !Directory.Exists(parallelTangentOutput));
 
     string invalidHandednessPsmb = Path.Combine(root, "invalid-handedness.psmb");
@@ -65,7 +65,7 @@ try
     bool invalidHandednessRejected = false;
     try { new Xbox360VertexStreamPackageWriter().Write(invalidHandednessPsmb, invalidHandednessOutput); }
     catch (InvalidDataException) { invalidHandednessRejected = true; }
-    Check("Writer rejects invalid tangent handedness instead of emitting a verifier-invalid package",
+    Check("PSMB reader rejects invalid tangent handedness before package output",
         invalidHandednessRejected && !Directory.Exists(invalidHandednessOutput));
 
     string psmbV1 = Path.Combine(root, "triangle-v1.psmb");
