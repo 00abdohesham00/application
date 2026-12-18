@@ -185,6 +185,11 @@ try
     ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(stepPath),
         "STEP animation interpolation is explicitly rejected");
 
+    string invalidStridePath = Path.Combine(temp, "invalid-byte-stride.glb");
+    File.WriteAllBytes(invalidStridePath, CreateGlb(invalidJoint: false, invalidByteStride: true));
+    ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(invalidStridePath),
+        "misaligned glTF vertex byteStride values are rejected");
+
     string truncatedPath = Path.Combine(temp, "truncated.glb");
     File.WriteAllBytes(truncatedPath, new byte[20]);
     ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(truncatedPath),
@@ -206,7 +211,7 @@ finally
     try { Directory.Delete(temp, true); } catch { }
 }
 
-static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126)
+static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126, bool invalidByteStride = false)
 {
     using var binary = new MemoryStream();
     void WriteFloat(float value)
@@ -288,7 +293,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
         buffers = new[] { new { byteLength = bin.Length } },
         bufferViews = new object[]
         {
-            new { buffer = 0, byteOffset = 0, byteLength = 36 },
+            new Dictionary<string, object> { ["buffer"] = 0, ["byteOffset"] = 0, ["byteLength"] = 36, ["byteStride"] = invalidByteStride ? 6 : 12 },
             new { buffer = 0, byteOffset = 36, byteLength = 24 },
             new { buffer = 0, byteOffset = 60, byteLength = 48 },
             new { buffer = 0, byteOffset = 108, byteLength = 6 },

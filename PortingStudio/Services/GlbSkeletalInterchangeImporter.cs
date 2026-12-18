@@ -771,13 +771,25 @@ public sealed class GlbSkeletalInterchangeImporter
             throw new InvalidDataException("Only the first embedded GLB buffer is supported.");
         int viewOffset = view.TryGetProperty("byteOffset", out JsonElement viewOffsetElement) ? viewOffsetElement.GetInt32() : 0;
         int viewLength = view.GetProperty("byteLength").GetInt32();
-        stride = view.TryGetProperty("byteStride", out JsonElement strideElement) ? strideElement.GetInt32() : elementBytes;
+        bool hasExplicitStride = view.TryGetProperty("byteStride", out JsonElement strideElement);
+        stride = hasExplicitStride ? strideElement.GetInt32() : elementBytes;
         int accessorOffset = GetOffset(accessor);
         int count = GetCount(accessor, MaximumIndices);
+        int componentType = accessor.GetProperty("componentType").GetInt32();
+        int componentWidth = componentType switch
+        {
+            5120 or 5121 => 1,
+            5122 or 5123 => 2,
+            5125 or 5126 => 4,
+            _ => throw new InvalidDataException("GLB accessor component type is unsupported.")
+        };
         long end = (long)accessorOffset + (long)(count - 1) * stride + elementBytes;
-        if (viewOffset < 0 || viewLength < 0 || stride < elementBytes || end > viewLength ||
-            (long)viewOffset + viewLength > binary.Length)
-            throw new InvalidDataException("GLB accessor exceeds its embedded bufferView or binary chunk.");
+        if (viewOffset < 0 || viewLength < 0 ||
+            (hasExplicitStride && (stride is < 4 or > 252 || stride % 4 != 0)) ||
+            stride < elementBytes || stride % componentWidth != 0 ||
+            ((long)viewOffset + accessorOffset) % componentWidth != 0 ||
+            end > viewLength || (long)viewOffset + viewLength > binary.Length)
+            throw new InvalidDataException("GLB accessor alignment, byteStride or range is invalid for its embedded bufferView.");
         return binary.Span.Slice(viewOffset, viewLength);
     }
 }
