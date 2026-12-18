@@ -12,6 +12,8 @@ public sealed record Ps4SfoReport(
     IReadOnlyList<Ps4SfoEntry> Entries,
     IReadOnlyList<string> Warnings)
 {
+    public Ps4TitleMetadata Metadata => Ps4SfoMetadataInterpreter.Interpret(this);
+
     public string? GetValue(string key) =>
         Entries.FirstOrDefault(entry => entry.Key.Equals(key, StringComparison.Ordinal))?.Value;
 }
