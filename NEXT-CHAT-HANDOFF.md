@@ -348,3 +348,6 @@ CI for the dependency graph test batch exposed malformed C# escaping in its four
 3. Add explicit material/texture bindings to skeletal mesh packages and dependency validation.
 4. Continue Xenos resource-layout and shader-generation work without labeling intermediate files as native resources.
 5. Expand PS4 package extraction only where public structure and safe, lawful inputs allow; encrypted content remains blocked without authorized keys/specifications.
+
+
+The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc95d253e077de33c`. Windows CI run #2727 passed on that exact head: https://github.com/00abdohesham00/application/actions/runs/50396185224. No source code changed in that documentation-only commit.

@@ -469,3 +469,6 @@ The skinned vertex-stream payloads are explicitly application-defined intermedia
 | **Overall end-to-end project** | **46%** |
 
 These remain engineering estimates. No proprietary PS4 game assets or keys have been used for validation, and no native Xbox 360 resource/runtime compatibility is claimed.
+
+
+**Documentation/CI confirmation:** the checkpoint documentation itself was committed at `cfb5970e69ef000cc947c70cc95d253e077de33c`; Windows CI run [#2727](https://github.com/00abdohesham00/application/actions/runs/50396185224) passed on that exact branch head. The latest code-bearing implementation remains `db17e33f61b196fc25f083dd031598814c025ce4`.
