@@ -38,6 +38,7 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _preparedPackageCancellation;
     private CancellationTokenSource? _pkgMetadataExtractionCancellation;
     private CancellationTokenSource? _analysisCancellation;
+    private CancellationTokenSource? _cc4OpaqueExtractionCancellation;
 
     private readonly List<GeometryModel3D> _currentGeometryModels = new();
     private readonly Dictionary<GeometryModel3D, Material> _originalMaterials = new();
@@ -338,6 +339,123 @@ public partial class MainWindow : Window
         _analysisCancellation?.Cancel();
         StatusText.Text = "Analysis cancellation requested...";
         FooterText.Text = "Finishing the current safe inspection step. No source files will be changed.";
+    }
+
+    private async void ExtractCc4OpaqueRecords_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog datDialog = new()
+        {
+            Title = "Select an authorized TT Games DAT file",
+            Filter = "DAT archives (*.dat)|*.dat|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (datDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFolderDialog parentDialog = new()
+        {
+            Title = "Choose the parent folder for a new opaque-record output directory",
+            FolderName = Path.GetDirectoryName(datDialog.FileName) ?? string.Empty,
+            Multiselect = false
+        };
+        if (parentDialog.ShowDialog(this) != true)
+            return;
+
+        if (_cc4OpaqueExtractionCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _cc4OpaqueExtractionCancellation = cancellation;
+        CancelCc4OpaqueExtractionButton.IsEnabled = true;
+        System.Windows.Controls.Button? extractionButton = sender as System.Windows.Controls.Button;
+        if (extractionButton is not null)
+            extractionButton.IsEnabled = false;
+
+        try
+        {
+            StatusText.Text = "Inspecting CC4 physical record table...";
+            FooterText.Text = "Only bounded metadata is read before extraction. Stored record bytes remain opaque.";
+            TtGamesDatHeaderReport metadata = await Task.Run(
+                () => new TtGamesDatHeaderInspector().Inspect(datDialog.FileName, cancellationToken: token),
+                token);
+            token.ThrowIfCancellationRequested();
+
+            TtGamesDatPhysicalRecord[] records = metadata.PhysicalRecords?.ToArray() ?? Array.Empty<TtGamesDatPhysicalRecord>();
+            if (metadata.Format != "CC4/0TAD" || records.Length == 0)
+            {
+                MessageBox.Show(this,
+                    "No supported CC4 physical record inventory was available for this DAT/HDR pair. No output was created.\n\n" +
+                    metadata.Assessment,
+                    "CC4 record extraction unavailable",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string omissionNote = metadata.PhysicalRecordsOmitted == 0
+                ? string.Empty
+                : $"\n\nThe inspector retained the first {records.Length:N0} records and omitted {metadata.PhysicalRecordsOmitted:N0} additional records due to its reporting cap.";
+            MessageBoxResult approval = MessageBox.Show(this,
+                $"The metadata inspector found {records.Length:N0} physical record candidate(s).\n" +
+                $"If any selected record is outside DAT bounds, extraction stops and staged output is discarded.\n\n" +
+                "This operation copies stored byte ranges only. It does not decompress, decrypt, recover filenames, or identify game assets." +
+                omissionNote + "\n\nContinue?",
+                "Confirm opaque CC4 record copy",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (approval != MessageBoxResult.Yes)
+                return;
+
+            string baseName = Path.GetFileNameWithoutExtension(datDialog.FileName);
+            if (string.IsNullOrWhiteSpace(baseName))
+                baseName = "DAT";
+            string outputDirectory = Path.Combine(
+                parentDialog.FolderName, baseName + ".cc4-opaque-records");
+
+            StatusText.Text = "Copying opaque CC4 record bytes...";
+            FooterText.Text = "Revalidating DAT bounds, enforcing extraction limits, and calculating per-record SHA-256 hashes.";
+            TtGamesDatOpaqueExtractionReport result = await Task.Run(
+                () => new TtGamesDatOpaqueRecordExtractor().Extract(
+                    datDialog.FileName, records, outputDirectory, token),
+                token);
+
+            StatusText.Text = $"Opaque CC4 extraction complete: {result.RecordsWritten:N0} record(s)";
+            FooterText.Text = $"Copied {result.BytesWritten:N0} stored bytes. No decompression or asset identification was performed.";
+            MessageBox.Show(this,
+                $"OPAQUE CC4 RECORD COPY COMPLETE\n\n" +
+                $"Records copied: {result.RecordsWritten:N0}\n" +
+                $"Stored bytes copied: {result.BytesWritten:N0}\n" +
+                $"Output: {result.OutputDirectory}\n\n" +
+                "A manifest.json file contains record offsets, stored/unpacked size metadata, compression indicators, and SHA-256 hashes. " +
+                "The .bin files are raw stored bytes, not confirmed decoded game assets.",
+                "CC4 record copy complete",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "CC4 opaque extraction cancelled";
+            FooterText.Text = "The staged output was discarded. The source DAT/HDR files were not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "CC4 opaque extraction failed";
+            MessageBox.Show(this, ex.Message, "CC4 extraction error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _cc4OpaqueExtractionCancellation = null;
+            CancelCc4OpaqueExtractionButton.IsEnabled = false;
+            if (extractionButton is not null)
+                extractionButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelCc4OpaqueExtraction_Click(object sender, RoutedEventArgs e)
+    {
+        _cc4OpaqueExtractionCancellation?.Cancel();
+        StatusText.Text = "CC4 extraction cancellation requested...";
+        FooterText.Text = "The current copy step will stop and staged output will be discarded.";
     }
 
     private async void ExtractPkgMetadata_Click(object sender, RoutedEventArgs e)
