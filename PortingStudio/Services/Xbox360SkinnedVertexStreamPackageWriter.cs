@@ -276,11 +276,27 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                 batch.VertexCount is < 3 or > MaximumOutputVertices ||
                 batch.TriangleCount is < 1 or > MaximumTriangles ||
                 batch.PaletteJointCount is < 1 or > 75 ||
-                batch.GlobalJointIndices is null || batch.GlobalJointIndices.Count != batch.PaletteJointCount ||
-                batch.GlobalJointIndices.Any(j => j < 0 || j >= manifest.JointCount) ||
-                batch.GlobalJointIndices.Distinct().Count() != batch.GlobalJointIndices.Count)
+                batch.GlobalJointIndices is null || batch.GlobalJointIndices.Count != batch.PaletteJointCount)
             {
                 issues.Add($"Batch {i} metadata is invalid.");
+                continue;
+            }
+
+            var uniqueGlobalJoints = new HashSet<int>();
+            bool invalidGlobalJoint = false;
+            for (int jointIndex = 0; jointIndex < batch.GlobalJointIndices.Count; jointIndex++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int joint = batch.GlobalJointIndices[jointIndex];
+                if (joint < 0 || joint >= manifest.JointCount || !uniqueGlobalJoints.Add(joint))
+                {
+                    invalidGlobalJoint = true;
+                    break;
+                }
+            }
+            if (invalidGlobalJoint)
+            {
+                issues.Add($"Batch {i} global joint palette contains an invalid or duplicate joint index.");
                 continue;
             }
 
@@ -540,9 +556,24 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, HashBufferSize, FileOptions.SequentialScan);
         if (stream.Length != expectedLength)
             return false;
-        string hash = Convert.ToHexString(SHA256.HashData(stream));
+
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[HashBufferSize];
+        long bytesRead = 0;
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            bytesRead = checked(bytesRead + read);
+            if (bytesRead > expectedLength) return false;
+            hash.AppendData(buffer, 0, read);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
-        return string.Equals(hash, expectedHash, StringComparison.OrdinalIgnoreCase) && stream.Length == expectedLength;
+        string actualHash = Convert.ToHexString(hash.GetHashAndReset());
+        return bytesRead == expectedLength &&
+            string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase) &&
+            stream.Length == expectedLength;
     }
 
     private static string HashFile(string path, CancellationToken cancellationToken)
