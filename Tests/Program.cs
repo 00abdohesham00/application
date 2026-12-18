@@ -5528,6 +5528,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         overlappingCc4Report.Warnings.Any(warning =>
             warning.Contains("1 valid payload ranges overlap", StringComparison.OrdinalIgnoreCase) &&
             warning.Contains("1 partial overlaps", StringComparison.OrdinalIgnoreCase)));
+    string cc4AnalysisFixture = Path.Combine(ttGameFixture, "CC4-ANALYSIS");
+    Directory.CreateDirectory(cc4AnalysisFixture);
+    File.WriteAllBytes(Path.Combine(cc4AnalysisFixture, "GAME.DAT"), new byte[256]);
+    File.WriteAllBytes(Path.Combine(cc4AnalysisFixture, "GAME.HDR"), overlappingHdrBytes);
+    TtGamesGameAnalysisReport cc4AnalysisReport = await new TtGamesGameAnalyzer().AnalyzeAsync(cc4AnalysisFixture);
+    Check("TT Games game analysis carries bounded CC4 physical records into its DAT archive report",
+        cc4AnalysisReport.DatArchives is [{ PhysicalRecords.Count: 2, PhysicalRecordsOmitted: 0 }] &&
+        cc4AnalysisReport.DatArchives[0].PhysicalRecords![0].PayloadOffset == 100 &&
+        cc4AnalysisReport.DatArchives[0].PhysicalRecords[1].PayloadOffset == 110);
     Check("TT Games CC4 inspector exposes bounded physical record metadata without reading payloads",
         overlappingCc4Report.PhysicalRecords is { Count: 2 } physicalRecords &&
         overlappingCc4Report.PhysicalRecordsOmitted == 0 &&
@@ -5726,6 +5735,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games CC4 -11 records use 16-byte records, 64-bit byte offsets and packed-size flags",
         wideOffsetReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         wideOffsetReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+    Check("TT Games CC4 -11 physical record exposes its 64-bit offset, sizes, compression flag and bounds result",
+        wideOffsetReport.PhysicalRecords is { Count: 1 } wideRecords &&
+        wideRecords[0].Index == 0 &&
+        wideRecords[0].PayloadOffset == 0x0000000100000000UL &&
+        wideRecords[0].StoredSize == 16 &&
+        wideRecords[0].UnpackedSize == 16 &&
+        wideRecords[0].IsCompressed &&
+        !wideRecords[0].IsWithinDatBounds);
 
     byte[] maximumOffsetHdr = wideOffsetHdr.ToArray();
     BinaryPrimitives.WriteUInt64BigEndian(maximumOffsetHdr.AsSpan(4 + 44, 8), ulong.MaxValue);
