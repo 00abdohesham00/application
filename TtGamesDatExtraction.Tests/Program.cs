@@ -26,6 +26,17 @@ try
         cc4Report.FileCount == 1 && cc4Report.PhysicalRecords is { Count: 1 } validRecords &&
         validRecords[0].PayloadOffset == 128 && validRecords[0].StoredSize == 4 &&
         validRecords[0].UnpackedSize == 4 && validRecords[0].IsWithinDatBounds);
+    foreach (int recordType in new[] { -13, -12, -10, -9 })
+    {
+        File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(128, 4, 8, recordType));
+        TtGamesDatHeaderReport typedRecordReport =
+            new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
+        TtGamesDatPhysicalRecord? typedRecord = typedRecordReport.PhysicalRecords?.SingleOrDefault();
+        Check($"Decodes CC4 physical record layout type {recordType} including compressed-size metadata",
+            typedRecord is not null && typedRecord.PayloadOffset == 128 &&
+            typedRecord.StoredSize == 4 && typedRecord.UnpackedSize == 8 &&
+            typedRecord.IsCompressed && typedRecord.IsWithinDatBounds);
+    }
     File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(510, 8, 8));
     TtGamesDatHeaderReport outOfBoundsCc4 =
         new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
@@ -288,25 +299,55 @@ finally
 }
 
 
-byte[] BuildCc4Header(uint payloadOffset, uint storedSize, uint unpackedSize)
+byte[] BuildCc4Header(
+    uint payloadOffset, uint storedSize, uint unpackedSize, int recordType = 0)
 {
-    byte[] header = new byte[64];
-    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), 60);
+    int recordSize = recordType == -10 ? 12 : 16;
+    byte[] header = new byte[48 + recordSize];
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(4), (uint)(header.Length - 4));
     ".CC4"u8.CopyTo(header.AsSpan(8));
     "0TAD"u8.CopyTo(header.AsSpan(12));
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(20), 2);
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(24), 1);
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(28), 0);
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(32), 0);
-    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(40), 0);
+    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(40), unchecked((uint)recordType));
     BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(44), 1);
-    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(48), payloadOffset >> 8);
-    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(52), storedSize);
-    BinaryPrimitives.WriteUInt32BigEndian(header.AsSpan(56), unpackedSize);
-    header[60] = 0;
-    header[63] = (byte)(payloadOffset & 0xff);
+
+    Span<byte> record = header.AsSpan(48, recordSize);
+    if (recordType <= -13)
+    {
+        BinaryPrimitives.WriteUInt16BigEndian(record, unpackedSize != storedSize ? (ushort)1 : (ushort)0);
+        BinaryPrimitives.WriteUInt32BigEndian(record[4..], payloadOffset);
+        BinaryPrimitives.WriteUInt32BigEndian(record[8..], storedSize);
+        BinaryPrimitives.WriteUInt32BigEndian(record[12..], unpackedSize);
+    }
+    else if (recordType <= -11)
+    {
+        BinaryPrimitives.WriteUInt64BigEndian(record, payloadOffset);
+        BinaryPrimitives.WriteUInt32BigEndian(record[8..], storedSize);
+        uint packedSize = unpackedSize | (unpackedSize != storedSize ? 0x80000000u : 0u);
+        BinaryPrimitives.WriteUInt32BigEndian(record[12..], packedSize);
+    }
+    else if (recordType == -10)
+    {
+        BinaryPrimitives.WriteUInt32BigEndian(record, payloadOffset);
+        BinaryPrimitives.WriteUInt32BigEndian(record[4..], storedSize);
+        uint packedSize = unpackedSize | (unpackedSize != storedSize ? 0x80000000u : 0u);
+        BinaryPrimitives.WriteUInt32BigEndian(record[8..], packedSize);
+    }
+    else
+    {
+        BinaryPrimitives.WriteUInt32BigEndian(record, payloadOffset >> 8);
+        BinaryPrimitives.WriteUInt32BigEndian(record[4..], storedSize);
+        BinaryPrimitives.WriteUInt32BigEndian(record[8..], unpackedSize);
+        record[12] = unpackedSize != storedSize ? (byte)1 : (byte)0;
+        record[15] = (byte)(payloadOffset & 0xff);
+    }
+
     return header;
 }
+
 
 void Check(string name, bool condition)
 {
