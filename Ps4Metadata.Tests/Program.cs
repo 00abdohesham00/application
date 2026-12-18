@@ -95,6 +95,28 @@ try
         parsedSfo.Metadata.ContentId != "CONTENT-A")
         throw new Exception("Binary PARAM.SFO parser did not return expected metadata.");
 
+    byte[] invalidMagicSfo = BuildSfoFixture();
+    invalidMagicSfo[1] = (byte)'X';
+    string invalidMagicSfoPath = Path.Combine(tempRoot, "invalid-magic.sfo");
+    File.WriteAllBytes(invalidMagicSfoPath, invalidMagicSfo);
+    bool invalidMagicSfoRejected = false;
+    try { new Ps4SfoInspector().Inspect(invalidMagicSfoPath); }
+    catch (InvalidDataException) { invalidMagicSfoRejected = true; }
+    if (!invalidMagicSfoRejected)
+        throw new Exception("PARAM.SFO parser must reject an invalid magic value.");
+
+    byte[] unknownFormatSfo = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt16LittleEndian(unknownFormatSfo.AsSpan(20 + 2), 0x7777);
+    string unknownFormatPath = Path.Combine(tempRoot, "unknown-format.sfo");
+    File.WriteAllBytes(unknownFormatPath, unknownFormatSfo);
+    Ps4SfoReport unknownFormatReport = new Ps4SfoInspector().Inspect(unknownFormatPath);
+    Ps4SfoEntry unknownFormatEntry = unknownFormatReport.Entries[0];
+    if (unknownFormatEntry.Type != "unknown-0x7777" ||
+        unknownFormatEntry.Value != Convert.ToHexString(Encoding.UTF8.GetBytes("Example\\0")) ||
+        !unknownFormatReport.Warnings.Any(warning =>
+            warning.Contains("unrecognized format 0x7777", StringComparison.Ordinal)))
+        throw new Exception("Unknown PARAM.SFO formats must remain inspectable as warned raw bytes.");
+
     void AssertSfoRejected(string name, byte[] fixture)
     {
         string malformedPath = Path.Combine(tempRoot, name + ".sfo");
