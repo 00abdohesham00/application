@@ -278,7 +278,8 @@ public sealed class PreparedPackageDependencyGraphService
                 !string.Equals(sourceFile.GetString(), Path.GetFileName(sourceFile.GetString()), StringComparison.Ordinal) ||
                 !manifest.TryGetProperty("sourceSha256", out JsonElement sourceHash) ||
                 sourceHash.ValueKind != JsonValueKind.String ||
-                sourceHash.GetString() is not { Length: 64 } sourceHashText ||
+                sourceHash.GetString() is not string sourceHashText ||
+                sourceHashText.Length != 64 ||
                 sourceHashText.Any(character => !Uri.IsHexDigit(character)) ||
                 !manifest.TryGetProperty("materialCount", out JsonElement countElement) ||
                 !countElement.TryGetInt32(out int materialCount) || materialCount is < 0 or > 16384 ||
