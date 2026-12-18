@@ -10,7 +10,8 @@ public sealed record PreparedPackageSemanticValidationResult(
     IReadOnlyList<string> Issues,
     int SkeletalInterchangesChecked = 0,
     int SkeletalPalettePartitionsChecked = 0,
-    int SkinnedVertexStreamPackagesChecked = 0)
+    int SkinnedVertexStreamPackagesChecked = 0,
+    int SkeletalMaterialBindingsChecked = 0)
 {
     public bool IsValid => Issues.Count == 0;
 }
@@ -27,6 +28,7 @@ public sealed class PreparedPackageSemanticValidator
     private const int MaximumMaterialLibraries = 256;
     private const int MaximumSkeletalAssets = 128;
     private const int MaximumSkinnedStreamPackages = 128;
+    private const int MaximumSkeletalMaterialBindings = 128;
     private const int MaximumReferences = 1_000_000;
     private const int MaximumIssues = 10_000;
     private const long MaximumTextFileBytes = 256L * 1024 * 1024;
@@ -80,6 +82,7 @@ public sealed class PreparedPackageSemanticValidator
         int skeletalChecked = 0;
         int palettesChecked = 0;
         int skinnedStreamPackagesChecked = 0;
+        int skeletalMaterialBindingsChecked = 0;
 
         void AddIssue(string message)
         {
@@ -183,6 +186,57 @@ public sealed class PreparedPackageSemanticValidator
                 ArgumentException or InvalidOperationException or JsonException or OverflowException)
             {
                 AddIssue($"{relativeManifest}: skinned vertex-stream package validation failed: {ex.Message}");
+            }
+        }
+
+        string[] skeletalMaterialBindingFiles = files
+            .Where(path => Path.GetFileName(path).Equals("material-bindings.json", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (skeletalMaterialBindingFiles.Length > MaximumSkeletalMaterialBindings)
+            throw new InvalidDataException($"Package exceeds the {MaximumSkeletalMaterialBindings} skeletal material-binding sidecar limit.");
+
+        foreach (string bindingPath in skeletalMaterialBindingFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string relativeBinding = Relative(root, bindingPath);
+            try
+            {
+                var bindingInfo = new FileInfo(bindingPath);
+                if (bindingInfo.Length is <= 0 or > 16L * 1024 * 1024)
+                    throw new InvalidDataException("Skeletal material-binding sidecar is outside the 16-MiB limit.");
+                using JsonDocument bindingJson = JsonDocument.Parse(File.ReadAllBytes(bindingPath),
+                    new JsonDocumentOptions { MaxDepth = 32 });
+                JsonElement bindingRoot = bindingJson.RootElement;
+                string sourceHash = ReadRequiredManifestHash(bindingRoot, "sourceSha256");
+                if (!bindingRoot.TryGetProperty("materialCount", out JsonElement materialCountValue) ||
+                    !materialCountValue.TryGetInt32(out int materialCount) || materialCount < 0 ||
+                    !bindingRoot.TryGetProperty("materialManifest", out JsonElement materialManifestValue) ||
+                    materialManifestValue.ValueKind != JsonValueKind.String ||
+                    materialManifestValue.GetString() != "materials/materials.json")
+                    throw new InvalidDataException("Skeletal material-binding sidecar has invalid material manifest metadata.");
+
+                string materialManifestPath = Path.Combine(root, "materials", "materials.json");
+                if (!File.Exists(materialManifestPath) || HasReparsePointInPath(materialManifestPath))
+                    throw new InvalidDataException("Skeletal material-binding sidecar references a missing or unsafe materials/materials.json.");
+                using JsonDocument materialJson = JsonDocument.Parse(File.ReadAllBytes(materialManifestPath),
+                    new JsonDocumentOptions { MaxDepth = 32 });
+                JsonElement materialRoot = materialJson.RootElement;
+                if (!materialRoot.TryGetProperty("sourceSha256", out JsonElement materialHash) ||
+                    materialHash.ValueKind != JsonValueKind.String ||
+                    !string.Equals(materialHash.GetString(), sourceHash, StringComparison.OrdinalIgnoreCase) ||
+                    !materialRoot.TryGetProperty("materialCount", out JsonElement extractedCount) ||
+                    !extractedCount.TryGetInt32(out int extractedMaterialCount) ||
+                    extractedMaterialCount != materialCount)
+                    throw new InvalidDataException("Skeletal material-binding and extracted material manifests do not identify the same GLB source/material set.");
+
+                _ = new SkeletalMaterialBindingFileService().Load(bindingPath, sourceHash, materialCount, cancellationToken);
+                skeletalMaterialBindingsChecked++;
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                ArgumentException or InvalidOperationException or JsonException or OverflowException)
+            {
+                AddIssue($"{relativeBinding}: skeletal material-binding validation failed: {ex.Message}");
             }
         }
 
@@ -300,7 +354,7 @@ public sealed class PreparedPackageSemanticValidator
             issues.Add($"Additional semantic issues omitted: {omittedIssues:N0}.");
         return new PreparedPackageSemanticValidationResult(
             objFiles.Length, materialFiles.Length, references, issues, skeletalChecked, palettesChecked,
-            skinnedStreamPackagesChecked);
+            skinnedStreamPackagesChecked, skeletalMaterialBindingsChecked);
     }
 
     private static string SkeletalPairKey(string root, string path, string suffix)

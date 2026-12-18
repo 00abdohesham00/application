@@ -415,3 +415,11 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - The sidecar writer validates material index ranges, primitive ordering and contiguous geometry ranges; the package builder reads it back before publication.
 - Focused tests cover the valid primitive-to-material association and rejection of an out-of-range material reference.
 - This preserves the association and dependencies but does not yet compile a skinned material shader or create native Xbox runtime bindings/resources.
+
+
+## Package-wide skeletal material binding validation — 2026-12-19 (CI pending)
+
+- Extended prepared-package semantic validation to discover and validate skeletal material-binding sidecars.
+- The validator verifies the sidecar schema/source hash/material count, confirms the referenced extracted PBR manifest belongs to the same source GLB, and checks all material indices and primitive ranges.
+- Semantic validation reports now include the number of skeletal material-binding sidecars checked (report schema v4).
+- The skeletal GLB focused test asserts that a complete combined package passes the package-wide semantic check and reports one validated binding sidecar.

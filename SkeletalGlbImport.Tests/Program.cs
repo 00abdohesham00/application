@@ -188,6 +188,10 @@ try
         "animation survives combined asset-package generation");
     Assert(package.SemanticValidationReportPath is not null && File.Exists(package.SemanticValidationReportPath),
         "combined package includes a semantic validation report");
+    PreparedPackageSemanticValidationResult materialSemanticValidation =
+        new PreparedPackageSemanticValidator().Validate(packagePath);
+    Assert(materialSemanticValidation.IsValid && materialSemanticValidation.SkeletalMaterialBindingsChecked == 1,
+        "prepared-package semantic validation verifies source-linked skinned primitive material bindings");
     Assert(package.SkeletalInterchangesValidated == 1 && package.SkeletalPalettePartitionsValidated == 1,
         "combined package semantic gate validates both skeletal sidecars");
     PreparedPackageVerificationResult packageVerification = new PreparedPackageManifestService().Verify(

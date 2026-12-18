@@ -105,3 +105,6 @@ The skinned importer validates accessor component alignment and embedded bufferV
 
 
 The synthetic GLB import regression also includes a valid interleaved POSITION bufferView with a 16-byte byteStride (FLOAT3 plus four bytes of padding). It verifies the decoded positions, complementing the malformed-stride rejection case.
+
+
+The prepared-package semantic validator independently discovers each skeletal material-binding sidecar, checks its source hash and declared material count against the extracted PBR manifest, and verifies every material reference and primitive range. The semantic report records the number of material-binding sidecars checked.

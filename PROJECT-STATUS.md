@@ -548,3 +548,8 @@ WPF Release build, regression project compilation, skeletal GLB import, skeletal
 ## Skinned primitive material binding implementation (CI pending)
 
 The skinned GLB path now retains per-primitive material indices and source geometry ranges, emits a source-hash-linked `skeletal/material-bindings.json` sidecar alongside extracted PBR materials, and validates/read-backs the sidecar during package assembly. Focused tests cover valid linkage and out-of-range material references. Native shader compilation and runtime texture/sampler bindings remain open.
+
+
+## Package-wide skeletal material binding validation (CI pending)
+
+Prepared-package semantic validation now independently checks the skinned primitive material-binding sidecar against the extracted PBR material manifest and source GLB hash. Semantic reports record the binding-sidecar validation count; the focused GLB package test verifies this path.
