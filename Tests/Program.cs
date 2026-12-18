@@ -8342,14 +8342,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         pngClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
         pngClassification.HasVerifiedFormatSignature);
 
-    string badPngCrcPath = Path.Combine(temp, "bad-ihdr-crc.png");
-    byte[] badPngCrcBytes = validPngIhdrBytes.ToArray();
-    badPngCrcBytes[32] ^= 0x01;
-    File.WriteAllBytes(badPngCrcPath, badPngCrcBytes);
-    SourceAssetClassification badPngCrcClassification = sourceClassifier.Classify(badPngCrcPath);
+    string badSourcePngIhdrCrcPath = Path.Combine(temp, "bad-ihdr-crc.png");
+    byte[] badSourcePngIhdrCrcBytes = validPngIhdrBytes.ToArray();
+    badSourcePngIhdrCrcBytes[32] ^= 0x01;
+    File.WriteAllBytes(badSourcePngIhdrCrcPath, badSourcePngIhdrCrcBytes);
+    SourceAssetClassification badSourcePngIhdrCrcClassification = sourceClassifier.Classify(badSourcePngIhdrCrcPath);
     Check("Source classifier rejects PNG files with an invalid IHDR CRC",
-        badPngCrcClassification.Evidence == SourceAssetEvidence.MalformedSignature &&
-        !badPngCrcClassification.HasVerifiedFormatSignature);
+        badSourcePngIhdrCrcClassification.Evidence == SourceAssetEvidence.MalformedSignature &&
+        !badSourcePngIhdrCrcClassification.HasVerifiedFormatSignature);
 
     string truncatedPngPath = Path.Combine(temp, "truncated-signature.png");
     File.WriteAllBytes(truncatedPngPath, validPngIhdrBytes.AsSpan(0, 12).ToArray());
