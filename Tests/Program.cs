@@ -5531,6 +5531,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string ddsMipOutputRoot = Path.Combine(project, "Generated");
     Directory.CreateDirectory(ddsMipOutputRoot);
+    string nestedDdsMipPackagePath = Path.Combine(
+        Path.GetDirectoryName(ddsFixture)!, "nested-xenos-mip-package");
+    bool nestedOutputRejected = false;
+    try
+    {
+        await new DdsXbox360MipPackageBuilder().BuildAsync(ddsFixture, nestedDdsMipPackagePath);
+    }
+    catch (InvalidOperationException) { nestedOutputRejected = true; }
+    Check("DDS mip-chain builder refuses output inside the source asset directory",
+        nestedOutputRejected && !Directory.Exists(nestedDdsMipPackagePath));
+
     string ddsBc1MipPackagePath = Path.Combine(ddsMipOutputRoot, "xenos-bc1-mip-package");
     DdsXbox360MipPackageBuildResult ddsBc1MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsFixture, ddsBc1MipPackagePath);
@@ -5613,6 +5624,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         verifiedBc3MipPackage.Format == "BC3" &&
         verifiedBc3MipPackage.MipCount == 1 &&
         verifiedBc3MipPackage.Mips[0].SizeBytes > 0);
+
+    byte[] ddsBc2Bytes = ddsBc3Bytes.ToArray();
+    "DXT3"u8.CopyTo(ddsBc2Bytes.AsSpan(84, 4));
+    string ddsBc2Path = Path.Combine(project, "Textures", "fixture-dxt3.dds");
+    File.WriteAllBytes(ddsBc2Path, ddsBc2Bytes);
+    string ddsBc2MipPackagePath = Path.Combine(ddsMipOutputRoot, "xenos-bc2-mip-package");
+    DdsXbox360MipPackageBuildResult ddsBc2MipPackage =
+        await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc2Path, ddsBc2MipPackagePath);
+    Xbox360TiledDdsMipPackageManifest verifiedBc2MipPackage =
+        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc2MipPackagePath, originalSourcePath: ddsBc2Path);
+    Check("DDS BC2 DXT3 mip-chain builder creates and source-verifies an independently tiled package",
+        ddsBc2MipPackage.Manifest.Format == "BC2" &&
+        verifiedBc2MipPackage.Format == "BC2" &&
+        verifiedBc2MipPackage.MipCount == 1);
 
     byte[] ddsBc5Bytes = ddsBc3Bytes.ToArray();
     "ATI2"u8.CopyTo(ddsBc5Bytes.AsSpan(84, 4));
