@@ -226,6 +226,13 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
                 reportStream.Flush(flushToDisk: true);
             }
 
+            Ps4PkgMetadataVerificationReport stagedVerification =
+                new Ps4PkgMetadataExtractionVerifier().Verify(stagingRoot, cancellationToken);
+            if (!stagedVerification.IsValid)
+                throw new InvalidDataException(
+                    "Staged PKG metadata extraction failed read-back verification: " +
+                    string.Join("; ", stagedVerification.Issues.Take(8)));
+
             cancellationToken.ThrowIfCancellationRequested();
             string[] stagedFiles = Directory.EnumerateFiles(
                 stagingRoot, "*", SearchOption.AllDirectories).ToArray();

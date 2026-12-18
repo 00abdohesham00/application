@@ -268,6 +268,30 @@ try
             extraction.Report.SkippedEntries.Count != 1 ||
             !File.Exists(extraction.ReportPath))
             throw new Exception("Safe PKG metadata extraction did not copy only the fixed allowlist path.");
+
+        Ps4PkgMetadataVerificationReport extractionVerification =
+            new Ps4PkgMetadataExtractionVerifier().Verify(extractionOutput);
+        if (!extractionVerification.IsValid || extractionVerification.EntriesVerified != 1 ||
+            extractionVerification.BytesVerified != extractionPayload.Length)
+            throw new Exception("PKG metadata extraction read-back verification failed.");
+
+        string corruptedMetadata = Path.Combine(extractionRoot, "corrupted-metadata");
+        CopyDirectory(extractionOutput, corruptedMetadata);
+        File.WriteAllText(Path.Combine(corruptedMetadata, "param.sfo"), "tampered");
+        Ps4PkgMetadataVerificationReport corruptedVerification =
+            new Ps4PkgMetadataExtractionVerifier().Verify(corruptedMetadata);
+        if (corruptedVerification.IsValid ||
+            !corruptedVerification.Issues.Any(issue => issue.Contains("Size mismatch", StringComparison.Ordinal)))
+            throw new Exception("PKG metadata verifier did not detect a tampered extracted file.");
+
+        string extraMetadata = Path.Combine(extractionRoot, "extra-metadata");
+        CopyDirectory(extractionOutput, extraMetadata);
+        File.WriteAllText(Path.Combine(extraMetadata, "unlisted.bin"), "unexpected");
+        Ps4PkgMetadataVerificationReport extraVerification =
+            new Ps4PkgMetadataExtractionVerifier().Verify(extraMetadata);
+        if (extraVerification.IsValid ||
+            !extraVerification.Issues.Any(issue => issue.Contains("Unexpected file", StringComparison.Ordinal)))
+            throw new Exception("PKG metadata verifier did not detect unlisted output files.");
         
         string encryptedPkg = Path.Combine(extractionRoot, "encrypted.pkg");
         File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(false, false,
@@ -342,6 +366,18 @@ finally
     try { Directory.Delete(extractionRoot, recursive: true); }
     catch { }
 }
+
+    static void CopyDirectory(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(source, file);
+            string target = Path.Combine(destination, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target);
+        }
+    }
 
     static byte[] BuildPkgWithEntries(
         bool corruptFirstEntryOffset,

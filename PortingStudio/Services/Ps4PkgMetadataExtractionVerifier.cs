@@ -1,0 +1,196 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record Ps4PkgMetadataVerificationReport(
+    string OutputDirectory,
+    int EntriesDeclared,
+    int EntriesVerified,
+    long BytesVerified,
+    IReadOnlyList<string> Issues)
+{
+    public bool IsValid => Issues.Count == 0 && EntriesDeclared == EntriesVerified;
+}
+
+/// <summary>
+/// Reopens a plaintext PKG metadata extraction and verifies its manifest,
+/// file boundaries, exact file set, lengths, and SHA-256 hashes. It does not
+/// interpret or decrypt the extracted metadata.
+/// </summary>
+public sealed class Ps4PkgMetadataExtractionVerifier
+{
+    public const int MaximumReportBytes = 16 * 1024 * 1024;
+    private const int BufferSize = 128 * 1024;
+    private const int MaximumEntries = 100_000;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
+    public Ps4PkgMetadataVerificationReport Verify(
+        string outputRoot,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputRoot);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string root = Path.GetFullPath(outputRoot);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("PS4 PKG metadata extraction directory was not found.");
+        FileSystemPathSafety.RejectReparsePoints(root, "PS4 PKG metadata output root");
+
+        string reportPath = Path.Combine(root, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        if (!File.Exists(reportPath))
+            throw new FileNotFoundException("PS4 PKG metadata extraction report was not found.", reportPath);
+        FileSystemPathSafety.RejectReparsePoints(reportPath, "PS4 PKG metadata report");
+
+        Ps4PkgMetadataExtractionReport? report;
+        using (var stream = new FileStream(
+            reportPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            BufferSize, FileOptions.SequentialScan))
+        {
+            if (stream.Length is <= 0 or > MaximumReportBytes)
+                throw new InvalidDataException("PS4 PKG metadata report size is outside verifier limits.");
+            report = JsonSerializer.Deserialize<Ps4PkgMetadataExtractionReport>(stream, JsonOptions);
+        }
+
+        if (report is null || report.SchemaVersion != 1 ||
+            report.CreatedUtc == default ||
+            string.IsNullOrWhiteSpace(report.SourceFileName) ||
+            Path.GetFileName(report.SourceFileName) != report.SourceFileName ||
+            string.IsNullOrWhiteSpace(report.ContentId) ||
+            report.EntriesExamined < 0 ||
+            report.Limitations is null || report.Limitations.Count == 0 ||
+            report.Limitations.Any(string.IsNullOrWhiteSpace) ||
+            report.ExtractedEntries is null || report.SkippedEntries is null ||
+            report.ExtractedEntries.Count > MaximumEntries ||
+            report.SkippedEntries.Count > MaximumEntries ||
+            report.EntriesExamined != report.ExtractedEntries.Count + report.SkippedEntries.Count)
+            throw new InvalidDataException("PS4 PKG metadata report schema or summary fields are invalid.");
+
+        var issues = new List<string>();
+        var expectedFiles = new HashSet<string>(PathComparer())
+        {
+            Ps4PkgUnencryptedMetadataExtractor.ReportFileName
+        };
+        var entryIds = new HashSet<uint>();
+        long declaredBytes = 0;
+        long verifiedBytes = 0;
+        int verifiedEntries = 0;
+
+        foreach (Ps4PkgExtractedMetadataEntry entry in report.ExtractedEntries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry is null || entry.SizeBytes is <= 0 or > 256L * 1024 * 1024 ||
+                entry.EntryId == 0 || !entryIds.Add(entry.EntryId))
+                throw new InvalidDataException("PKG metadata report contains an invalid or duplicate extracted entry.");
+
+            string relative = ValidateRelativePath(entry.RelativePath);
+            if (!expectedFiles.Add(relative))
+                throw new InvalidDataException("PKG metadata report contains duplicate output paths.");
+            if (entry.Sha256 is null || entry.Sha256.Length != 64 ||
+                !entry.Sha256.All(Uri.IsHexDigit))
+                throw new InvalidDataException($"PKG metadata entry {entry.EntryId} has an invalid SHA-256 value.");
+
+            declaredBytes = checked(declaredBytes + entry.SizeBytes);
+            if (declaredBytes > 1024L * 1024 * 1024)
+                throw new InvalidDataException("PKG metadata report exceeds the 1 GiB aggregate verifier limit.");
+
+            string filePath = SafePath(root, relative);
+            if (!File.Exists(filePath))
+            {
+                issues.Add($"Missing extracted metadata file: {relative}");
+                continue;
+            }
+            FileSystemPathSafety.RejectReparsePoints(filePath, $"PKG metadata file {relative}");
+
+            using var file = new FileStream(
+                filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                BufferSize, FileOptions.SequentialScan);
+            if (file.Length != entry.SizeBytes)
+            {
+                issues.Add($"Size mismatch for {relative}: expected {entry.SizeBytes}, found {file.Length}.");
+                continue;
+            }
+
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[BufferSize];
+            int read;
+            while ((read = file.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                hash.AppendData(buffer, 0, read);
+            }
+            if (file.Length != entry.SizeBytes)
+            {
+                issues.Add($"File length changed while verifying {relative}.");
+                continue;
+            }
+
+            byte[] expected = Convert.FromHexString(entry.Sha256);
+            if (!CryptographicOperations.FixedTimeEquals(expected, hash.GetHashAndReset()))
+            {
+                issues.Add($"SHA-256 mismatch for {relative}.");
+                continue;
+            }
+
+            verifiedEntries++;
+            verifiedBytes = checked(verifiedBytes + entry.SizeBytes);
+        }
+
+        if (declaredBytes != report.BytesWritten)
+            throw new InvalidDataException("PKG metadata report byte total does not match its extracted entries.");
+
+        var actualFiles = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories);
+        foreach (string file in actualFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            FileSystemPathSafety.RejectReparsePoints(file, "PKG metadata output file");
+            string relative = Path.GetRelativePath(root, file).Replace(Path.DirectorySeparatorChar, '/');
+            if (!expectedFiles.Contains(relative))
+                issues.Add($"Unexpected file is present in extraction output: {relative}");
+        }
+
+        return new Ps4PkgMetadataVerificationReport(
+            root, report.ExtractedEntries.Count, verifiedEntries,
+            verifiedBytes, issues.AsReadOnly());
+    }
+
+    private static string ValidateRelativePath(string? relative)
+    {
+        if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative) ||
+            relative.Contains(':') || relative.Contains('\\') ||
+            relative.Split('/').Any(part => part.Length == 0 || part is "." or ".."))
+            throw new InvalidDataException("PKG metadata report contains an unsafe relative path.");
+
+        string normalized = relative.Replace('/', Path.DirectorySeparatorChar);
+        string[] allowed =
+        [
+            "param.sfo", "playgo-chunk.dat", "playgo-chunk.sha",
+            "playgo-manifest.xml", "pronunciation.xml", "pronunciation.sig",
+            "app/playgo-chunk.dat", "app/playgo-chunk.sha", "app/playgo-manifest.xml",
+            "icon0.png", "pic0.png", "snd0.at9", "changeinfo/changeinfo.xml",
+            "icon0.dds", "pic0.dds", "trophy/trophy00.trp"
+        ];
+        if (!allowed.Contains(relative, StringComparer.Ordinal))
+            throw new InvalidDataException("PKG metadata report references a path outside the extraction allowlist.");
+        return normalized;
+    }
+
+    private static string SafePath(string root, string relative)
+    {
+        string full = Path.GetFullPath(Path.Combine(root, relative));
+        string prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(prefix, PathComparison()))
+            throw new InvalidDataException("PKG metadata report path escapes its output directory.");
+        return full;
+    }
+
+    private static StringComparer PathComparer() =>
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private static StringComparison PathComparison() =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+}
