@@ -70,7 +70,15 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifestInfo.Length is <= 0 or > MaximumManifestBytes)
                 return Invalid(root, "Vertex-stream manifest size is outside the supported limits.");
 
-            byte[] manifestBytes = File.ReadAllBytes(manifestPath);
+            byte[] manifestBytes = new byte[checked((int)manifestInfo.Length)];
+            using (var manifestStream = new FileStream(
+                manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                64 * 1024, FileOptions.SequentialScan))
+            {
+                manifestStream.ReadExactly(manifestBytes);
+                if (manifestStream.ReadByte() != -1)
+                    return Invalid(root, "Vertex-stream manifest grew beyond its inspected size.");
+            }
             using JsonDocument manifestDocument = JsonDocument.Parse(manifestBytes,
                 new JsonDocumentOptions { MaxDepth = 32, CommentHandling = JsonCommentHandling.Disallow });
             ValidateManifestJson(manifestDocument.RootElement);
