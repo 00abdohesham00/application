@@ -49,7 +49,7 @@ try
     string duplicateManifestDirectory = Path.Combine(root, "duplicate-manifest");
     Directory.CreateDirectory(duplicateManifestDirectory);
     string duplicatePropertyManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
-        .Replace("\\\"format\\\":", "\\\"Format\\\":\\\"unexpected\\\",\\\"format\\\":", StringComparison.Ordinal);
+        .Replace("\"format\":", "\"Format\":\"unexpected\",\"format\":", StringComparison.Ordinal);
     File.WriteAllText(Path.Combine(duplicateManifestDirectory, "manifest.json"), duplicatePropertyManifest);
     ExpectFailure("Rejects case-variant duplicate manifest properties", () =>
         verifier.Verify(duplicateManifestDirectory), typeof(InvalidDataException));
@@ -57,7 +57,7 @@ try
     string inconsistentManifestDirectory = Path.Combine(root, "inconsistent-manifest");
     Directory.CreateDirectory(inconsistentManifestDirectory);
     string inconsistentManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
-        .Replace("\\\"bytesWritten\\\": 48", "\\\"bytesWritten\\\": 47", StringComparison.Ordinal);
+        .Replace("\"bytesWritten\": 48", "\"bytesWritten\": 47", StringComparison.Ordinal);
     File.WriteAllText(Path.Combine(inconsistentManifestDirectory, "manifest.json"), inconsistentManifest);
     ExpectFailure("Rejects manifest aggregate byte totals that disagree with record sizes", () =>
         verifier.Verify(inconsistentManifestDirectory), typeof(InvalidDataException));
