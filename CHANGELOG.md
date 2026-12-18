@@ -2,7 +2,7 @@
 
 - Added a bounded TGA-to-Xenos surface encoder that decodes supported TGA variants, converts BGRA pixels to explicit RGBA8 channel order, and uses the existing Xenos tiled-surface encoder.
 - Requires caller-supplied 32-pixel-aligned pitch and endian mode; records source/output SHA-256 values and clearly states that this is an intermediate tiled surface, not a game-native XPR/XG resource.
-- Added regression coverage for a decoded-color round trip, hash consistency, invalid pitch and pre-cancellation. Windows build/compile and regression execution are pending CI.
+- Added regression coverage for a decoded-color round trip, hash consistency, invalid pitch, pre-cancellation and an explicit Swap8In32 round trip. The initial WPF Release build and regression-project compilation passed on the encoder/test checkpoint; the additional endian fixture is awaiting its own CI compile. Full regression execution remains deferred on the development branch.
 
 ## 2026-12-18 — Source readiness input consistency checks
 
