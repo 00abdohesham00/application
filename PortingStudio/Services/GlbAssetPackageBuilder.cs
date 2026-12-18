@@ -101,6 +101,14 @@ public sealed class GlbAssetPackageBuilder
                 new SkeletalPalettePartitionFileService().Save(
                     Path.Combine(staging, skeletalPaletteRelativePath),
                     Path.GetFileName(source), palette, cancellationToken);
+                _ = new SkeletalPalettePartitionFileService().Load(
+                    Path.Combine(staging, skeletalPaletteRelativePath), skeletal.Mesh, cancellationToken);
+                skinnedVertexStreamRelativePath = "skeletal/skinned-vertex-streams";
+                skinnedStreams = new Xbox360SkinnedVertexStreamPackageWriter().Write(
+                    Path.Combine(staging, skeletalInterchangeRelativePath),
+                    Path.Combine(staging, skeletalPaletteRelativePath),
+                    Path.Combine(staging, skinnedVertexStreamRelativePath),
+                    cancellationToken);
             }
             cancellationToken.ThrowIfCancellationRequested();
 

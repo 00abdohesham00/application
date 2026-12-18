@@ -262,3 +262,8 @@ Added `Xbox360SkinnedVertexStreamPackageWriter` as a separate path, leaving the 
 ## 2026-12-18 — Skinned stream CI compile correction
 
 The first Windows CI for commit `5655b934` failed during WPF compilation at a relational pattern that incorrectly used a non-constant manifest field as a pattern bound. Replaced it with explicit integer comparisons. The follow-up also records aggregate output vertex/triangle counts in the skinned-stream manifest, validates them against read-back payload totals, and requires the exact declared vertex attribute layout. The failed run did not reach tests; the corrected commit needs a fresh CI run.
+
+
+## 2026-12-18 — GLB skinned-stream integration wiring correction
+
+The Windows workflow for `5655b934` built the WPF app and regression test project successfully (0 warnings/errors), but `SkeletalGlbImport.Tests` failed because the combined GLB builder had declared the skinned-stream result fields without actually invoking the writer in its skinned-node branch. Added the missing palette sidecar read-back and `Xbox360SkinnedVertexStreamPackageWriter.Write` call before semantic validation and manifest creation. The standalone prepared-package skeletal integration already invoked the writer. Awaiting fresh CI.

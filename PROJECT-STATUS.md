@@ -368,3 +368,6 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — Skinned stream CI correction (rerun pending):** first workflow for the new skinned stream writer found one C# compile error: a relational pattern used a non-constant manifest field as its upper bound. Replaced that expression with ordinary numeric comparisons. Also strengthened the stream manifest with output vertex/triangle totals and exact attribute-layout validation. The initial run failed at WPF compilation before tests; the corrected commit is awaiting a fresh Windows build.
+
+
+**2026-12-18 — GLB skinned-stream wiring correction (CI pending):** the new writer and prepared-package path compiled, but the focused GLB package test found that the builder's skinned-stream writer call had not actually been inserted (the manifest result fields existed but the writer result remained null). Wired the palette sidecar read-back and skinned-stream writer into the GLB builder's skinned-node branch. The prior workflow passed WPF build and test-project compilation, then failed at this focused integration assertion. New CI pending.

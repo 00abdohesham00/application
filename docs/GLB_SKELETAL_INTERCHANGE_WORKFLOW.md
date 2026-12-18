@@ -68,3 +68,6 @@ For skinned GLBs, the combined package also generates `skeletal/skinned-vertex-s
 
 
 The skinned stream manifest also records aggregate output vertex/triangle counts and verifies these against the sum of read-back batch payloads. The verifier requires the exact declared attribute strings and source skeleton/palette SHA-256 values.
+
+
+The combined GLB builder invokes the skinned vertex-stream writer after saving and source-validating the palette sidecar. The resulting binary package is included in the semantic validation scan and final SHA-256 package manifest.
