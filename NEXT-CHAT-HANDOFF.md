@@ -25,6 +25,8 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 
 ## Latest implementation
 
+- Added a schema-v1 explicit Xenos resource-layout descriptor reader covering resource dimension, format block geometry, endian mode, base/mip regions and per-subresource metadata. It rejects incomplete mip/slice coverage, invalid ranges, overlap, duplicate/unknown JSON fields and packed mip-tail declarations. Focused regression coverage was added; this increment is awaiting Windows CI. It is metadata validation, not native XPR/XG generation or certified GPU allocation calculation.
+
 The latest fully verified code checkpoint is `2268830f61f010aa078ee0581869b2ccad345902`. A subsequent documentation-only commit added `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md`; further handoff/status documentation updates may also follow.
 
 Additional fixes in the verified checkpoint:
