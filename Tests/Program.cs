@@ -8358,6 +8358,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         truncatedPngClassification.Evidence == SourceAssetEvidence.MalformedSignature &&
         !truncatedPngClassification.HasVerifiedFormatSignature);
 
+    string jpegSignaturePath = Path.Combine(temp, "signature-test.jpg");
+    byte[] validJpegFrame = { 0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x01, 0x11, 0x00 };
+    File.WriteAllBytes(jpegSignaturePath, validJpegFrame);
+    SourceAssetClassification jpegClassification = sourceClassifier.Classify(jpegSignaturePath);
+    Check("Source classifier verifies JPEG only after reading a structurally valid SOF frame header",
+        jpegClassification.Kind == SourceAssetKind.JpegTexture &&
+        jpegClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
+        jpegClassification.HasVerifiedFormatSignature);
+
+    string truncatedJpegPath = Path.Combine(temp, "truncated-signature.jpg");
+    File.WriteAllBytes(truncatedJpegPath, new byte[] { 0xff, 0xd8, 0xff });
+    SourceAssetClassification truncatedJpegClassification = sourceClassifier.Classify(truncatedJpegPath);
+    Check("Source classifier does not treat a JPEG SOI prefix alone as a verified image",
+        truncatedJpegClassification.Evidence == SourceAssetEvidence.ExtensionCandidate &&
+        !truncatedJpegClassification.HasVerifiedFormatSignature);
+
     string signatureDdsPath = Path.Combine(temp, "signature-test.dds");
     byte[] ddsHeader = new byte[128];
     "DDS "u8.CopyTo(ddsHeader);
