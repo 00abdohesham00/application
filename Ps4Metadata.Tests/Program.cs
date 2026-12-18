@@ -299,7 +299,7 @@ try
         CopyDirectory(extractionOutput, unsafeManifestDirectory);
         string unsafeManifestPath = Path.Combine(unsafeManifestDirectory, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
         string unsafeManifest = File.ReadAllText(unsafeManifestPath)
-            .Replace("\"relativePath\": \"param.sfo\"", "\"relativePath\": \"../escape.bin\"", StringComparison.Ordinal);
+            .Replace("\"relativePath\":", "\"unexpectedField\": true,\n      \"relativePath\":", StringComparison.Ordinal);
         File.WriteAllText(unsafeManifestPath, unsafeManifest);
         bool unsafeManifestRejected = false;
         try { new Ps4PkgMetadataExtractionVerifier().Verify(unsafeManifestDirectory); }
@@ -320,7 +320,7 @@ try
         CopyDirectory(extractionOutput, duplicateReport);
         string duplicateReportPath = Path.Combine(duplicateReport, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
         string duplicateReportJson = File.ReadAllText(duplicateReportPath)
-            .Replace("\\"schemaVersion\\": 1,", "\\"schemaVersion\\": 1,\\n  \\"SchemaVersion\\": 1,", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1,\n  \"SchemaVersion\": 1,", StringComparison.Ordinal);
         File.WriteAllText(duplicateReportPath, duplicateReportJson);
         bool duplicateReportRejected = false;
         try { new Ps4PkgMetadataExtractionVerifier().Verify(duplicateReport); }
@@ -332,7 +332,7 @@ try
         CopyDirectory(extractionOutput, unknownReport);
         string unknownReportPath = Path.Combine(unknownReport, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
         string unknownReportJson = File.ReadAllText(unknownReportPath)
-            .Replace("\\"relativePath\\":", "\\"unexpectedField\\": true,\\n      \\"relativePath\\":", StringComparison.Ordinal);
+            .Replace("\"relativePath\":", "\"unexpectedField\": true,\n      \"relativePath\":", StringComparison.Ordinal);
         File.WriteAllText(unknownReportPath, unknownReportJson);
         bool unknownReportRejected = false;
         try { new Ps4PkgMetadataExtractionVerifier().Verify(unknownReport); }
