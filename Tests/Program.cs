@@ -5528,6 +5528,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         overlappingCc4Report.Warnings.Any(warning =>
             warning.Contains("1 valid payload ranges overlap", StringComparison.OrdinalIgnoreCase) &&
             warning.Contains("1 partial overlaps", StringComparison.OrdinalIgnoreCase)));
+    Check("TT Games CC4 inspector exposes bounded physical record metadata without reading payloads",
+        overlappingCc4Report.PhysicalRecords is { Count: 2 } physicalRecords &&
+        overlappingCc4Report.PhysicalRecordsOmitted == 0 &&
+        physicalRecords[0].Index == 0 && physicalRecords[0].PayloadOffset == 100 &&
+        physicalRecords[0].StoredSize == 20 && physicalRecords[0].UnpackedSize == 20 &&
+        !physicalRecords[0].IsCompressed && physicalRecords[0].IsWithinDatBounds &&
+        physicalRecords[1].Index == 1 && physicalRecords[1].PayloadOffset == 110 &&
+        physicalRecords[1].IsWithinDatBounds);
 
     byte[] aliasedCc4Header = new byte[92];
     overlappingCc4Header.AsSpan(0, 44).CopyTo(aliasedCc4Header);

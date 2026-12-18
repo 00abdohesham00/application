@@ -3,6 +3,14 @@ using System.Text;
 
 namespace PortingStudio.Services;
 
+public sealed record TtGamesDatPhysicalRecord(
+    uint Index,
+    ulong PayloadOffset,
+    uint StoredSize,
+    uint UnpackedSize,
+    bool IsCompressed,
+    bool IsWithinDatBounds);
+
 public sealed record TtGamesDatHeaderReport(
     string SourcePath,
     string Format,
@@ -14,7 +22,9 @@ public sealed record TtGamesDatHeaderReport(
     uint NameCount,
     uint NameTableBytes,
     string Assessment,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<TtGamesDatPhysicalRecord>? PhysicalRecords = null,
+    uint PhysicalRecordsOmitted = 0);
 
 /// <summary>
 /// Bounded, read-only structural inspection of documented TT Games DAT/HDR
@@ -26,6 +36,7 @@ public sealed class TtGamesDatHeaderInspector
 {
     private const long MaximumHeaderBytes = 64L * 1024 * 1024;
     private const uint MaximumEntries = 2_000_000;
+    private const int MaximumExposedPhysicalRecords = 100_000;
 
     public TtGamesDatHeaderReport Inspect(
         string datPath,
@@ -183,6 +194,8 @@ public sealed class TtGamesDatHeaderInspector
         uint inspectedRecords = 0;
         uint compressedRecords = 0;
         uint outOfBoundsRecords = 0;
+        uint physicalRecordsOmitted = 0;
+        var physicalRecords = new List<TtGamesDatPhysicalRecord>(Math.Min((int)tableFiles, MaximumExposedPhysicalRecords));
         var validPayloadRanges = new List<(ulong Start, ulong End)>();
         for (uint i = 0; i < tableFiles; i++)
         {
@@ -192,6 +205,7 @@ public sealed class TtGamesDatHeaderInspector
             ulong payloadOffset;
             uint compressedSize;
             uint unpackedSize;
+            bool isCompressed;
             int type = unchecked((int)tableType);
             if (type <= -13)
             {
@@ -199,7 +213,7 @@ public sealed class TtGamesDatHeaderInspector
                 payloadOffset = U32BE(data, entry + 4);
                 compressedSize = U32BE(data, entry + 8);
                 unpackedSize = U32BE(data, entry + 12);
-                if (packedFlag != 0 || compressedSize != unpackedSize) compressedRecords++;
+                isCompressed = packedFlag != 0 || compressedSize != unpackedSize;
             }
             else if (type <= -11)
             {
@@ -209,8 +223,7 @@ public sealed class TtGamesDatHeaderInspector
                 compressedSize = U32BE(data, entry + 8);
                 uint packedSize = U32BE(data, entry + 12);
                 unpackedSize = packedSize & 0x7fffffff;
-                if ((packedSize & 0x80000000) != 0 || compressedSize != unpackedSize)
-                    compressedRecords++;
+                isCompressed = (packedSize & 0x80000000) != 0 || compressedSize != unpackedSize;
             }
             else if (type <= -10)
             {
@@ -218,7 +231,7 @@ public sealed class TtGamesDatHeaderInspector
                 compressedSize = U32BE(data, entry + 4);
                 uint packedSize = U32BE(data, entry + 8);
                 unpackedSize = packedSize & 0x7fffffff;
-                if ((packedSize & 0x80000000) != 0 || compressedSize != unpackedSize) compressedRecords++;
+                isCompressed = (packedSize & 0x80000000) != 0 || compressedSize != unpackedSize;
             }
             else
             {
@@ -228,11 +241,13 @@ public sealed class TtGamesDatHeaderInspector
                 byte packedFlag = data[entry + 12];
                 byte lowOffset = data[entry + 15];
                 payloadOffset = ((ulong)highOffset << 8) | lowOffset;
-                if (packedFlag != 0 || compressedSize != unpackedSize) compressedRecords++;
+                isCompressed = packedFlag != 0 || compressedSize != unpackedSize;
             }
 
-            if (payloadOffset > (ulong)datLength ||
-                compressedSize > (ulong)datLength - payloadOffset)
+            if (isCompressed) compressedRecords++;
+            bool isWithinDatBounds = payloadOffset <= (ulong)datLength &&
+                compressedSize <= (ulong)datLength - payloadOffset;
+            if (!isWithinDatBounds)
             {
                 outOfBoundsRecords++;
             }
@@ -244,6 +259,11 @@ public sealed class TtGamesDatHeaderInspector
                 // reference one stored blob from multiple logical resources.
                 validPayloadRanges.Add((payloadOffset, checked(payloadOffset + compressedSize)));
             }
+            if (physicalRecords.Count < MaximumExposedPhysicalRecords)
+                physicalRecords.Add(new TtGamesDatPhysicalRecord(
+                    i, payloadOffset, compressedSize, unpackedSize, isCompressed, isWithinDatBounds));
+            else
+                physicalRecordsOmitted++;
             inspectedRecords++;
         }
 
@@ -291,7 +311,8 @@ public sealed class TtGamesDatHeaderInspector
         if (headerSize != 0 && headerSize > remaining)
             warnings.Add("CC4 header-size field exceeds the available metadata source; field semantics may vary by title.");
         return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, reportOffset, remaining,
-            files, names, namesSize, assessment, warnings);
+            files, names, namesSize, assessment, warnings,
+            physicalRecords.AsReadOnly(), physicalRecordsOmitted);
     }
 
     private static TtGamesDatHeaderReport InspectLegacy(string source, byte[] data, long start, long metadataEnd, bool separate, long reportOffset)
