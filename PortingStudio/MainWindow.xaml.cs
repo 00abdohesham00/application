@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     private ObjMeshData? _currentObjMesh;
     private CancellationTokenSource? _preparedPackageCancellation;
     private CancellationTokenSource? _pkgMetadataExtractionCancellation;
+    private CancellationTokenSource? _pkgFingerprintCancellation;
     private CancellationTokenSource? _analysisCancellation;
     private CancellationTokenSource? _cc4OpaqueExtractionCancellation;
 
@@ -617,6 +618,104 @@ public partial class MainWindow : Window
             if (extractionButton is not null)
                 extractionButton.IsEnabled = true;
         }
+    }
+
+    private async void FingerprintPkgEntries_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog pkgDialog = new()
+        {
+            Title = "Select an authorized PS4 PKG file to fingerprint",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (pkgDialog.ShowDialog(this) != true)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save raw PKG entry fingerprint inventory",
+            Filter = "JSON report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileNameWithoutExtension(pkgDialog.FileName) + ".pkg-fingerprints.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        if (_pkgFingerprintCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintCancellation = cancellation;
+        CancelPkgFingerprintButton.IsEnabled = true;
+        System.Windows.Controls.Button? fingerprintButton = sender as System.Windows.Controls.Button;
+        if (fingerprintButton is not null)
+            fingerprintButton.IsEnabled = false;
+        StatusText.Text = "Fingerprinting validated raw PS4 PKG entry payloads...";
+        FooterText.Text = "Encrypted payloads are hashed as stored bytes. No decryption or extraction is performed.";
+
+        try
+        {
+            Ps4PkgFingerprintReport report = await Task.Run(() =>
+                new Ps4PkgEntryFingerprintService().Fingerprint(
+                    pkgDialog.FileName, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+
+            string json = JsonSerializer.Serialize(report, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = true
+            });
+            await File.WriteAllTextAsync(saveDialog.FileName, json, cancellation.Token);
+
+            StatusText.Text = $"PKG fingerprinting complete: {report.EntryCount:N0} entry payload(s)";
+            FooterText.Text =
+                $"Hashed {report.BytesHashed:N0} raw bytes; {report.EncryptedEntryCount:N0} encrypted entry/entries included as stored bytes.";
+            MessageBox.Show(
+                this,
+                $"RAW PKG ENTRY FINGERPRINTING COMPLETE\n\n" +
+                $"Content ID: {report.ContentId}\n" +
+                $"Entries fingerprinted: {report.EntryCount:N0}\n" +
+                $"Encrypted entries fingerprinted as stored bytes: {report.EncryptedEntryCount:N0}\n" +
+                $"Bytes hashed: {report.BytesHashed:N0}\n\n" +
+                $"Report: {saveDialog.FileName}\n\n" +
+                "SHA-256 identifies the stored payload bytes only. It does not validate signatures, decrypt content, or prove runtime compatibility.",
+                "PS4 PKG entry fingerprints",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PKG fingerprinting cancelled";
+            FooterText.Text = "Hashing stopped. The source package was not modified and no report was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG fingerprinting failed";
+            MessageBox.Show(
+                this,
+                "The PKG source was not modified. Fingerprinting could not complete:\n\n" + ex.Message,
+                "PS4 PKG fingerprint error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintCancellation = null;
+            CancelPkgFingerprintButton.IsEnabled = false;
+            if (fingerprintButton is not null)
+                fingerprintButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelPkgFingerprint_Click(object sender, RoutedEventArgs e)
+    {
+        _pkgFingerprintCancellation?.Cancel();
+        StatusText.Text = "PKG fingerprint cancellation requested...";
+        FooterText.Text = "The current payload hash will stop at its next cancellation check.";
     }
 
     private static string BuildAssetInventorySummary(ScanReport report)
