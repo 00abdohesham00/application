@@ -115,7 +115,7 @@ try
 {
     string extractionPkg = Path.Combine(extractionRoot, "extractable.pkg");
         byte[] extractionPayload = Encoding.ASCII.GetBytes("public plaintext metadata");
-        File.WriteAllBytes(extractionPkg, BuildPkgWithEntries(false,
+        File.WriteAllBytes(extractionPkg, BuildPkgWithEntries(false, false,
             (0x1000u, 0u, extractionPayload),
             (0x9999u, 0u, Encoding.ASCII.GetBytes("untrusted name table path"))));
         string extractionOutput = Path.Combine(extractionRoot, "extracted");
@@ -130,7 +130,7 @@ try
             throw new Exception("Safe PKG metadata extraction did not copy only the fixed allowlist path.");
         
         string encryptedPkg = Path.Combine(extractionRoot, "encrypted.pkg");
-        File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(false,
+        File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(false, false,
             (0x1000u, 0x80000000u, extractionPayload)));
         string encryptedOutput = Path.Combine(extractionRoot, "encrypted-output");
         Ps4PkgMetadataExtractionResult encryptedExtraction = new Ps4PkgUnencryptedMetadataExtractor()
@@ -142,7 +142,7 @@ try
             throw new Exception("Encrypted PKG metadata entry was not safely skipped.");
         
         string invalidRangePkg = Path.Combine(extractionRoot, "invalid-range.pkg");
-        File.WriteAllBytes(invalidRangePkg, BuildPkgWithEntries(true,
+        File.WriteAllBytes(invalidRangePkg, BuildPkgWithEntries(true, false,
             (0x1000u, 0u, extractionPayload)));
         string invalidRangeOutput = Path.Combine(extractionRoot, "invalid-range-output");
         bool invalidRangeRejected = false;
@@ -150,9 +150,20 @@ try
         catch (InvalidDataException) { invalidRangeRejected = true; }
         if (!invalidRangeRejected || Directory.Exists(invalidRangeOutput))
             throw new Exception("Invalid PKG entry ranges must be rejected before creating output.");
+
+        string overlappingPkg = Path.Combine(extractionRoot, "overlapping.pkg");
+        File.WriteAllBytes(overlappingPkg, BuildPkgWithEntries(false, true,
+            (0x1000u, 0u, extractionPayload),
+            (0x1001u, 0u, Encoding.ASCII.GetBytes("overlapping payload"))));
+        string overlappingOutput = Path.Combine(extractionRoot, "overlapping-output");
+        bool overlappingRejected = false;
+        try { new Ps4PkgUnencryptedMetadataExtractor().Extract(overlappingPkg, overlappingOutput); }
+        catch (InvalidDataException) { overlappingRejected = true; }
+        if (!overlappingRejected || Directory.Exists(overlappingOutput))
+            throw new Exception("Overlapping PKG payload ranges must be rejected before creating output.");
         
         string duplicatePkg = Path.Combine(extractionRoot, "duplicate.pkg");
-        File.WriteAllBytes(duplicatePkg, BuildPkgWithEntries(false,
+        File.WriteAllBytes(duplicatePkg, BuildPkgWithEntries(false, false,
             (0x1000u, 0u, extractionPayload),
             (0x1000u, 0u, Encoding.ASCII.GetBytes("second copy"))));
         string duplicateOutput = Path.Combine(extractionRoot, "duplicate-output");
@@ -194,6 +205,7 @@ finally
 
     static byte[] BuildPkgWithEntries(
         bool corruptFirstEntryOffset,
+        bool overlapSecondEntry,
         params (uint Id, uint Flags1, byte[] Payload)[] entries)
     {
         const int headerSize = 0x5A0;
@@ -220,8 +232,11 @@ finally
             // Deliberately hostile name-table offsets must not influence the fixed ID-to-path mapping.
             BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 4), 0xFFFFFFF0);
             BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 8), entry.Flags1);
+            uint entryPayloadOffset = overlapSecondEntry && index == 1
+                ? (uint)payloadStart
+                : (uint)payloadOffset;
             BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 0x10),
-                corruptFirstEntryOffset && index == 0 ? 0xFFFFFFF0 : (uint)payloadOffset);
+                corruptFirstEntryOffset && index == 0 ? 0xFFFFFFF0 : entryPayloadOffset);
             BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(record + 0x14), (uint)entry.Payload.Length);
             entry.Payload.CopyTo(bytes, payloadOffset);
             payloadOffset += entry.Payload.Length;
