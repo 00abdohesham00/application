@@ -644,6 +644,20 @@ public partial class MainWindow : Window
         if (saveDialog.ShowDialog(this) != true)
             return;
 
+        if (string.Equals(
+                Path.GetFullPath(pkgDialog.FileName),
+                Path.GetFullPath(saveDialog.FileName),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            MessageBox.Show(
+                this,
+                "The fingerprint report must not overwrite the source PKG file.",
+                "Invalid fingerprint output path",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
         if (_pkgFingerprintCancellation is not null)
             return;
 
@@ -669,7 +683,25 @@ public partial class MainWindow : Window
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
                 WriteIndented = true
             });
-            await File.WriteAllTextAsync(saveDialog.FileName, json, cancellation.Token);
+            string temporaryReport = saveDialog.FileName + "." + Guid.NewGuid().ToString("N") + ".partial";
+            try
+            {
+                await File.WriteAllTextAsync(temporaryReport, json, cancellation.Token);
+                cancellation.Token.ThrowIfCancellationRequested();
+                File.Move(temporaryReport, saveDialog.FileName, overwrite: true);
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(temporaryReport))
+                        File.Delete(temporaryReport);
+                }
+                catch
+                {
+                    // Do not hide the original report write, cancellation, or publication failure.
+                }
+            }
 
             StatusText.Text = $"PKG fingerprinting complete: {report.EntryCount:N0} entry payload(s)";
             FooterText.Text =
