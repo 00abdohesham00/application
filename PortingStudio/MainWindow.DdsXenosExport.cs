@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,6 +12,13 @@ namespace PortingStudio;
 
 public partial class MainWindow
 {
+    private CancellationTokenSource? _ddsXenosExportCancellation;
+
+    private void CancelDdsXenosExport_Click(object sender, RoutedEventArgs e)
+    {
+        _ddsXenosExportCancellation?.Cancel();
+    }
+
     private async void ExportSelectedDdsToXenos_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(_selectedPath))
@@ -72,6 +80,10 @@ public partial class MainWindow
         Button? actionButton = sender as Button;
         if (actionButton is not null)
             actionButton.IsEnabled = false;
+        CancelDdsXenosExportButton.IsEnabled = true;
+        using var cancellation = new CancellationTokenSource();
+        _ddsXenosExportCancellation = cancellation;
+        CancellationToken token = cancellation.Token;
 
         try
         {
@@ -80,7 +92,7 @@ public partial class MainWindow
                 "Inspecting DDS metadata, extracting the top mip's compressed blocks, and preparing an auditable tiled package.";
 
             DdsTextureInspectionReport inspection = await Task.Run(
-                () => new DdsTextureInspector().Inspect(sourcePath));
+                () => new DdsTextureInspector().Inspect(sourcePath, token));
             if (!inspection.IsBlockCompressed ||
                 !(inspection.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) ||
                   inspection.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase)) ||
@@ -96,10 +108,10 @@ public partial class MainWindow
 
             DdsXbox360TextureConversionResult result = await Task.Run(
                 () => new DdsToXbox360TextureConversionService().ConvertTopMip(
-                    sourcePath, outputDirectory, pitchInBlocks, Xbox360TextureEndianMode.None));
+                    sourcePath, outputDirectory, pitchInBlocks, Xbox360TextureEndianMode.None, token));
             DdsXbox360TextureVerificationReport verification = await Task.Run(
                 () => new DdsXbox360TextureConversionVerifier().Verify(
-                    result.ManifestPath, sourcePath));
+                    result.ManifestPath, sourcePath, token));
             if (!verification.IsValid || !verification.SourceVerified ||
                 !verification.ConversionReplayed)
                 throw new InvalidDataException(
@@ -126,6 +138,11 @@ public partial class MainWindow
                 "Only the top mip is converted. This is an intermediate Xenos tiled block surface, not a native XPR/XG resource; lower mips, native GPU metadata, game-specific format mapping, and runtime bindings are not generated.",
                 "DDS Xenos export complete", MessageBoxButton.OK, MessageBoxImage.Information);
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            StatusText.Text = "DDS Xenos export cancelled";
+            FooterText.Text = "The conversion was cancelled. No incomplete package is published.";
+        }
         catch (Exception ex)
         {
             StatusText.Text = "DDS Xenos export failed";
@@ -135,6 +152,9 @@ public partial class MainWindow
         }
         finally
         {
+            if (ReferenceEquals(_ddsXenosExportCancellation, cancellation))
+                _ddsXenosExportCancellation = null;
+            CancelDdsXenosExportButton.IsEnabled = false;
             if (actionButton is not null)
                 actionButton.IsEnabled = true;
         }
