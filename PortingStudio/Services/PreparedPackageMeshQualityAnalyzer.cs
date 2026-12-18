@@ -70,6 +70,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         PreparedPackageMeshConversionResult conversion,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         ArgumentNullException.ThrowIfNull(conversion);
         string root = Path.GetFullPath(packageRoot);
@@ -108,7 +109,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 throw new FileNotFoundException("Converted mesh intermediate is missing.", path);
             FileSystemPathSafety.RejectReparsePoints(path, "Mesh quality input");
 
-            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(path);
+            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(path, cancellationToken);
             if (document.Submeshes.Count != item.Submeshes ||
                 document.VertexCount != item.Vertices ||
                 document.TriangleCount != item.Triangles)
@@ -178,6 +179,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 JsonSerializer.Serialize(stream, report, new JsonSerializerOptions { WriteIndented = true });
                 stream.Flush(true);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, outputPath, false);
         }
         finally
