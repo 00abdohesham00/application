@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -11,6 +12,7 @@ public partial class MainWindow
 {
     private Button? _skeletalInterchangeButton;
     private Button? _normalizeSkeletalInterchangeButton;
+    private Button? _importSkinnedGlbButton;
     private int _skeletalInterchangeInitializationAttempts;
 
     private void InitializeSkeletalInterchangeFeature()
@@ -40,6 +42,7 @@ public partial class MainWindow
                 _skeletalInterchangeButton.Click += SkeletalInterchangeButton_Click;
                 AddNormalizeSkeletalInterchangeButton(toolbar);
                 AddSkeletalCoordinateConversionButton(toolbar);
+                AddSkinnedGlbImportButton(toolbar);
                 return;
             }
         }
@@ -55,6 +58,106 @@ public partial class MainWindow
         toolbar.Children.Add(_skeletalInterchangeButton);
         AddNormalizeSkeletalInterchangeButton(toolbar);
         AddSkeletalCoordinateConversionButton(toolbar);
+        AddSkinnedGlbImportButton(toolbar);
+    }
+
+    private void AddSkinnedGlbImportButton(WrapPanel toolbar)
+    {
+        if (_importSkinnedGlbButton is not null)
+            return;
+
+        foreach (UIElement child in toolbar.Children)
+        {
+            if (child is Button existing &&
+                string.Equals(existing.Content?.ToString(), "Import Skinned GLB", StringComparison.OrdinalIgnoreCase))
+            {
+                _importSkinnedGlbButton = existing;
+                _importSkinnedGlbButton.Click -= ImportSkinnedGlbButton_Click;
+                _importSkinnedGlbButton.Click += ImportSkinnedGlbButton_Click;
+                return;
+            }
+        }
+
+        _importSkinnedGlbButton = new Button
+        {
+            Content = "Import Skinned GLB",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            ToolTip = "Import one embedded skinned GLB mesh into the neutral skeletal interchange format."
+        };
+        _importSkinnedGlbButton.Click += ImportSkinnedGlbButton_Click;
+        toolbar.Children.Add(_importSkinnedGlbButton);
+    }
+
+    private async void ImportSkinnedGlbButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog openDialog = new()
+        {
+            Title = "Select a skinned glTF binary file",
+            Filter = "glTF binary (*.glb)|*.glb|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (openDialog.ShowDialog(this) != true)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save neutral skeletal interchange",
+            Filter = "Skeletal interchange (*.psskel.json)|*.psskel.json|JSON (*.json)|*.json",
+            DefaultExt = ".psskel.json",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(openDialog.FileName) + ".psskel.json"
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        if (_importSkinnedGlbButton is not null)
+            _importSkinnedGlbButton.IsEnabled = false;
+        StatusText.Text = "Importing skinned GLB…";
+        try
+        {
+            GlbSkeletalImportResult imported = await Task.Run(() =>
+            {
+                GlbSkeletalImportResult result =
+                    new GlbSkeletalInterchangeImporter().Import(openDialog.FileName);
+                new SkeletalInterchangeFileService().Save(
+                    saveDialog.FileName, result.Mesh);
+                return result;
+            });
+
+            StatusText.Text =
+                $"Skinned GLB imported: {imported.Validation.VertexCount:N0} vertices, {imported.Validation.JointCount:N0} joints";
+            string summary =
+                "SKINNED GLB IMPORT COMPLETE\n\n" +
+                $"Source: {imported.SourceFileName}\n" +
+                $"Vertices: {imported.Validation.VertexCount:N0}\n" +
+                $"Triangles: {imported.Validation.TriangleCount:N0}\n" +
+                $"Joints: {imported.Validation.JointCount:N0}\n" +
+                $"Weighted vertices: {imported.Validation.WeightedVertexCount:N0}\n" +
+                $"Output: {saveDialog.FileName}\n\n" +
+                string.Join("\n\n", imported.Warnings);
+            InspectionText.Text = summary;
+            MessageBox.Show(this, summary, "Skinned GLB import", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (
+            ex is IOException or UnauthorizedAccessException or InvalidDataException or
+            ArgumentException or InvalidOperationException or OverflowException or JsonException)
+        {
+            StatusText.Text = "Skinned GLB import failed";
+            MessageBox.Show(
+                this,
+                "The skinned GLB could not be imported:\n\n" + ex.Message,
+                "Skinned GLB import error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (_importSkinnedGlbButton is not null)
+                _importSkinnedGlbButton.IsEnabled = true;
+        }
     }
 
     private void AddNormalizeSkeletalInterchangeButton(WrapPanel toolbar)

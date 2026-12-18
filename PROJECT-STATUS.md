@@ -312,3 +312,12 @@ The PS4 metadata report validator now requires every root, extracted-entry and s
 The prepared asset-package build now automatically converts every generated PSMB intermediate into an application-defined vertex/index stream package under `Xbox360-Preparation/VertexStreams`. The batch is staged and published as one directory, each model package is independently read-back verified, and a batch JSON report records model/submesh/vertex/triangle totals and limitations. The final prepared-package manifest is generated after this stage so it includes the vertex and index payloads.
 
 The batch supports up to 256 PSMB models, nested relative paths, cancellation, no-overwrite behavior and reparse-point rejection. It is still not a native XDK vertex declaration, XG/XPR resource, or game-ready mesh. Skinning, morphs, animation, LODs and collision are not represented. Multi-model synthetic integration coverage is included in the Xbox 360 vertex-stream focused test executable.
+
+
+## 2026-12-18 — Skinned GLB to neutral skeletal interchange
+
+Added `GlbSkeletalInterchangeImporter` and a WPF `Import Skinned GLB` action. The importer supports one embedded GLB 2.0 skinned mesh node, one skin (up to 256 joints), triangle-list primitives, POSITION, JOINTS_0, WEIGHTS_0, optional indices and optional inverse-bind matrices. It resolves joint ancestry through intermediary non-joint nodes, normalizes positive per-vertex influences, applies bounded input checks, and validates the resulting neutral skeletal mesh before saving a `.psskel.json` interchange file.
+
+A new `SkeletalGlbImport.Tests` focused project builds a synthetic binary GLB and checks the successful import, weight normalization, index retention, invalid joint rejection, malformed container rejection and cancellation. The CI workflow now builds and runs this focused test project.
+
+This closes the skinned-GLB input gap only. It does not decode PS4 proprietary/encrypted source assets, import GLB animation clips or morph targets, carry materials/normals/UVs into this skeletal interchange, or generate native Xbox 360 skinning/palette/animation resources. No LEGO game asset or console runtime validation has been performed.

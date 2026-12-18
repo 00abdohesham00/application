@@ -192,3 +192,10 @@ Latest code checkpoint: `a803dd3d9f2a336f44ad1013506e8aca0ebb7c19`. GitHub Actio
 Added `PreparedPackageVertexStreamBatchService`. The prepared asset-package workflow now runs it immediately after PSMB mesh conversion and report verification. It converts all PSMB models, preserves nested source-relative paths, validates each generated vertex/index package using the existing independent verifier, writes `vertex-stream-batch-report.json`, and atomically publishes the complete output folder. The final package manifest is built later and hashes the emitted payloads.
 
 The focused Xbox 360 vertex-stream tests now exercise a two-model OBJ → prepared package → PSMB → vertex-stream batch → final manifest flow, as well as pre-cancellation. The stream output remains an application-defined intermediate, not a native XDK/XPR resource or proof of game runtime compatibility.
+
+
+## 2026-12-18 — Skinned GLB import milestone
+
+The new `Import Skinned GLB` toolbar action imports a supported embedded glTF 2.0 skinned mesh into the existing neutral skeletal interchange file. It uses `GlbSkeletalInterchangeImporter`, validates the result with `SkeletalMeshDataValidator`, and writes a separate `.psskel.json` file. Supported subset and limitations are documented in `docs/GLB_SKELETAL_INTERCHANGE_WORKFLOW.md`.
+
+The focused CI project `SkeletalGlbImport.Tests` builds a synthetic GLB fixture and tests success, normalized weights, index retention, invalid joint references, invalid GLB header and cancellation. Do not describe this as PS4 extraction or native Xbox 360 skinning support. Next steps: run the focused CI workflow to completion, then expand to GLB animation import and/or connect skeletal payloads to a clearly versioned target-neutral prepared package. Native XDK/XPR/XG layout and real game/runtime compatibility remain separate research and implementation gaps.

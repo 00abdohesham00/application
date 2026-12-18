@@ -21,6 +21,10 @@ The importer validates finite values, bounds, index references, influence totals
 
 This import does not decode proprietary/encrypted PS4 assets. It does not import node transforms, normals, tangents, UVs, materials, morph targets, additional skin-weight sets, animation clips, or retargeting data. It does not create Xbox 360-native vertex declarations, palettes, compressed animation, XPR/XG resources, or game-ready packages. The output is a neutral skeletal interchange structure.
 
+## WPF workflow
+
+The Model Preview toolbar exposes **Import Skinned GLB**. Select a supported `.glb` file and a destination `.psskel.json` path; the app imports and validates the neutral mesh before saving it. The source file is not modified.
+
 ## Verification
 
 `SkeletalGlbImport.Tests` creates a synthetic GLB fixture and checks successful position/skin/index import, normalized weights, invalid joint rejection, invalid container rejection, and cancellation. The focused test project is included in the CI workflow.
