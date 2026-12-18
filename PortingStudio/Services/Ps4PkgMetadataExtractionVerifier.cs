@@ -30,6 +30,15 @@ public sealed class Ps4PkgMetadataExtractionVerifier
         PropertyNameCaseInsensitive = true
     };
 
+    private static readonly HashSet<string> AllowedRelativePaths = new(StringComparer.Ordinal)
+    {
+        "param.sfo", "playgo-chunk.dat", "playgo-chunk.sha",
+        "playgo-manifest.xml", "pronunciation.xml", "pronunciation.sig",
+        "app/playgo-chunk.dat", "app/playgo-chunk.sha", "app/playgo-manifest.xml",
+        "icon0.png", "pic0.png", "snd0.at9", "changeinfo/changeinfo.xml",
+        "icon0.dds", "pic0.dds", "trophy/trophy00.trp"
+    };
+
     public Ps4PkgMetadataVerificationReport Verify(
         string outputRoot,
         CancellationToken cancellationToken = default)
@@ -202,15 +211,7 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             throw new InvalidDataException("PKG metadata report contains an unsafe relative path.");
 
         string normalized = relative.Replace('/', Path.DirectorySeparatorChar);
-        string[] allowed =
-        [
-            "param.sfo", "playgo-chunk.dat", "playgo-chunk.sha",
-            "playgo-manifest.xml", "pronunciation.xml", "pronunciation.sig",
-            "app/playgo-chunk.dat", "app/playgo-chunk.sha", "app/playgo-manifest.xml",
-            "icon0.png", "pic0.png", "snd0.at9", "changeinfo/changeinfo.xml",
-            "icon0.dds", "pic0.dds", "trophy/trophy00.trp"
-        ];
-        if (!allowed.Contains(relative, StringComparer.Ordinal))
+        if (!AllowedRelativePaths.Contains(relative))
             throw new InvalidDataException("PKG metadata report references a path outside the extraction allowlist.");
         return normalized;
     }
