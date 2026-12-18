@@ -209,6 +209,30 @@ try
     Check("Verifier rejects path components in the source filename metadata", !sourceTraversal.IsValid &&
         sourceTraversal.Issues.Any(issue => issue.Contains("source identity", StringComparison.OrdinalIgnoreCase)));
 
+    string invalidMaterialOutput = Path.Combine(root, "invalid-material-name");
+    DirectoryCopy(outputV2, invalidMaterialOutput);
+    string invalidMaterialPath = Path.Combine(invalidMaterialOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string invalidMaterialJson = File.ReadAllText(invalidMaterialPath)
+        .Replace("\\"materialName\\": \\"fixture-material\\"",
+            "\\"materialName\\": \\" \\"", StringComparison.Ordinal);
+    File.WriteAllText(invalidMaterialPath, invalidMaterialJson);
+    Xbox360VertexStreamPackageVerificationReport invalidMaterial =
+        new Xbox360VertexStreamPackageVerifier().Verify(invalidMaterialOutput);
+    Check("Verifier rejects blank material identity metadata", !invalidMaterial.IsValid &&
+        invalidMaterial.Issues.Any(issue => issue.Contains("material metadata", StringComparison.OrdinalIgnoreCase)));
+
+    string oversizedMaterialOutput = Path.Combine(root, "oversized-material-name");
+    DirectoryCopy(outputV2, oversizedMaterialOutput);
+    string oversizedMaterialPath = Path.Combine(oversizedMaterialOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string oversizedMaterialJson = File.ReadAllText(oversizedMaterialPath)
+        .Replace("\\"materialName\\": \\"fixture-material\\"",
+            "\\"materialName\\": \\"" + new string('M', 4_097) + "\\"", StringComparison.Ordinal);
+    File.WriteAllText(oversizedMaterialPath, oversizedMaterialJson);
+    Xbox360VertexStreamPackageVerificationReport oversizedMaterial =
+        new Xbox360VertexStreamPackageVerifier().Verify(oversizedMaterialOutput);
+    Check("Verifier rejects oversized material identity metadata", !oversizedMaterial.IsValid &&
+        oversizedMaterial.Issues.Any(issue => issue.Contains("material metadata", StringComparison.OrdinalIgnoreCase)));
+
     string duplicateJsonOutput = Path.Combine(root, "duplicate-json-output");
     DirectoryCopy(outputV2, duplicateJsonOutput);
     string duplicateJsonPath = Path.Combine(duplicateJsonOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
