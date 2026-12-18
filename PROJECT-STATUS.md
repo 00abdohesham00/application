@@ -377,3 +377,6 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — Shared coordinate conversion for GLB skeletal packages (CI pending):** corrected combined-package consistency when callers request scale/axis reflections. The GLB builder now applies the same scale and X/Y/Z reflection basis to skeletal positions, inverse-bind matrices, animation translations/rotations and triangle winding as the PSMB export. Texture-V flipping is intentionally excluded from skeletal coordinates. The effective transform is recorded in package metadata. Added a transformed skinned-GLB package regression test.
+
+
+**2026-12-18 — Focused test compile correction (CI pending):** CI found that the new binary-layout test referenced `firstVertexPayload` before its declaration. Moved the declaration above the first payload read; no production code change was needed. The GLB transform implementation is included in this branch head and awaits the next CI run.

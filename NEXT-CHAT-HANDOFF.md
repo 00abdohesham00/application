@@ -277,3 +277,8 @@ Expanded `SkeletalPalettePartition.Tests` to read the generated binary payloads 
 ## 2026-12-18 — Shared GLB coordinate conversion
 
 Fixed a consistency gap in combined GLB package generation: PSMB geometry honored the caller's `MeshCoordinateTransform`, while skeletal sidecars previously stayed in source coordinates. The builder now applies the same unit scale and axis reflections to skeletal positions, inverse-bind matrices, animation translations/rotations and winding. Texture-V flipping is explicitly excluded from the skeletal transform. The effective transform is recorded in `glb-package-info.json`. Added a focused regression fixture checking transformed vertex position, winding, animation translation and regenerated skinned streams.
+
+
+## 2026-12-18 — Binary-layout test declaration correction
+
+The focused palette test project did not compile because the new raw-byte assertion referenced `firstVertexPayload` before its declaration. Moved the declaration to precede the read; production code was unaffected. The shared coordinate-transform implementation is included in the current branch and awaits fresh CI.

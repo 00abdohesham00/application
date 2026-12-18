@@ -74,6 +74,7 @@ try
         streamPackage.Verification.VerticesVerified == result.OutputVertexCount &&
         streamPackage.Verification.TrianglesVerified == result.OutputTriangleCount,
         "skinned vertex/index payloads pass binary read-back verification");
+    string firstVertexPayload = Path.Combine(streamOutput, streamPackage.Manifest.Batches[0].VertexRelativePath);
     byte[] vertexPayload = File.ReadAllBytes(firstVertexPayload);
     Assert(vertexPayload.Length == 3 * Xbox360SkinnedVertexStreamPackageWriter.VertexStride,
         "skinned vertex payload uses exactly 60 bytes per vertex");
@@ -90,7 +91,6 @@ try
         BinaryPrimitives.ReadUInt32LittleEndian(indexPayload.AsSpan(4, 4)) == 1 &&
         BinaryPrimitives.ReadUInt32LittleEndian(indexPayload.AsSpan(8, 4)) == 2,
         "index payload stores triangle indices as little-endian UInt32");
-    string firstVertexPayload = Path.Combine(streamOutput, streamPackage.Manifest.Batches[0].VertexRelativePath);
     using (var tamper = new FileStream(firstVertexPayload, FileMode.Open, FileAccess.Write, FileShare.None))
         tamper.WriteByte(0xFF);
     Assert(!new Xbox360SkinnedVertexStreamPackageWriter().Verify(streamOutput).IsValid,
