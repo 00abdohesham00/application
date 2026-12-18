@@ -150,7 +150,11 @@ public sealed class Xbox360TextureResourceLayoutReader
             layout.MaximumMipLevel >= MaximumMipLevels)
             errors.Add("Mip range must start at level zero and contain no more than 32 levels.");
 
-        Xbox360TextureResourceFormatGeometry geometry = GetGeometry(layout.Format);
+        Xbox360TextureResourceFormatGeometry geometry = new(1, 1, 1);
+        if (Enum.IsDefined(layout.Format))
+            geometry = GetGeometry(layout.Format);
+        else
+            errors.Add("Resource format is unsupported.");
         if (layout.BaseDataOffset < 0 || layout.BaseDataLength <= 0 ||
             layout.MipDataOffset < 0 || layout.MipDataLength < 0)
             errors.Add("Base and mip data regions must have non-negative offsets and valid lengths.");
