@@ -7,7 +7,7 @@ Last updated: 2026-12-18
 - Repository: https://github.com/00abdohesham00/application
 - Active development branch: `claude-code-development`
 - Local working folder: `C:\Users\Bob\AI-Workspace\application`
-- Continuation PR: https://github.com/00abdohesham00/application/pull/35 (head `claude-code-development`, base `part-a-development`, currently open and mergeable).
+- Continuation PR: https://github.com/00abdohesham00/application/pull/35 (head `claude-code-development`, base `part-a-development`). The branch is the active work stream; re-check PR mergeability and CI after new commits.
 - The existing PR #1 targets `main` from a different branch (`codex/a-d-mesh-winding-validation`). Do not confuse it with this continuation branch.
 
 ## Pull latest work
@@ -25,6 +25,14 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 
 ## Latest implementation
 
+The latest fully verified code checkpoint is `2268830f61f010aa078ee0581869b2ccad345902`. A subsequent documentation-only commit added `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md`; further handoff/status documentation updates may also follow.
+
+Additional fixes in the verified checkpoint:
+- TGA and DDS Xenos package verifiers now deserialize the camel-case manifests emitted by their builders.
+- Corrected 2D, 3D and DDS conversion round-trip regression expectations to assert that decode/read-back restores the original linear source bytes.
+- Full CI on the pull-request workflow passed after these fixes.
+
+
 The current branch includes the existing project foundation plus continued asset preparation and Xbox 360 intermediate-output work. The latest batches include:
 
 - TGA-to-Xenos RGBA8 tiled-surface package generation and verification.
@@ -37,11 +45,17 @@ The current branch includes the existing project foundation plus continued asset
 
 ## Verification status
 
-- GitHub Actions run `50191998537` for commit `eb4431ed7515515629b52d2abba1fc20bdfb4c89` completed successfully.
+- GitHub Actions pull-request run `50193182158` for code checkpoint `2268830f61f010aa078ee0581869b2ccad345902` completed successfully.
 - Windows WPF Release build: passed.
 - Regression test project compilation: passed.
-- Full regression executables: skipped on the development-branch push by workflow policy. Do not describe these tests as having run.
-- A pull request targeting `main` will trigger the full test steps under the current workflow policy.
+- Main regression executable: **899 passed / 0 failed**.
+- Semantic validation: **17 passed / 0 failed**.
+- Shader generation: **33 passed / 0 failed**.
+- Xenos DDS tiler: **71 passed / 0 failed**.
+- Source asset cancellation: **7 passed / 0 failed**.
+- Xbox 360 vertex-stream: **13 passed / 0 failed**.
+- Development-branch push runs intentionally skip full execution; use the PR workflow result above as the full-suite evidence.
+
 
 ## Important limitations
 
@@ -49,11 +63,12 @@ The TGA and DDS Xenos exports are intermediate tiled texture data/packages. They
 
 ## Next development priorities
 
-1. Inspect the latest PR/CI results and fix any real build or test failures before expanding the pipeline.
-2. Extend bounded GLB/texture extraction and material binding where the existing APIs support it.
-3. Improve DDS mip-chain validation with additional fixtures and independent format cross-checks.
-4. Continue research into native Xenos resource descriptors only with authoritative evidence; never guess XPR/XG headers or packed mip-tail rules.
-5. Keep all progress and claims tied to actual CI evidence; defer full game-file testing until suitable authorized samples are available.
+1. Implement a strict, versioned Xenos resource-layout descriptor model using the constraints documented in `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md`.
+2. Add independent subresource/allocation calculations for 2D, 3D, arrays, cubes, base/mip regions and storage alignment.
+3. Research and implement packed mip tails only against verified reference layouts and dedicated fixtures.
+4. Research native XPR/XG container headers and game-specific runtime registration separately; do not treat current intermediate tiled packages as native resources.
+5. Continue bounded GLB/texture extraction and material binding where supported by the existing APIs.
+6. Keep progress tied to CI evidence; defer full game-file testing until suitable authorized samples are available.
 
 ## Working preference
 
