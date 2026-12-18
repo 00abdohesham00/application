@@ -165,8 +165,8 @@ public sealed class SkeletalPalettePartitionFileService
                         if (matching is null || Math.Abs(matching.Weight - influence.Weight) > 0.0001f)
                             throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} local influence does not map to its source joint/weight.");
                     }
-                    }
                 }
+
             }
 
             var referencedBatchVertices = new bool[batch.Positions.Count];
