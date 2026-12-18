@@ -933,6 +933,20 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout rejects array slices on 3D volume resources",
         !resourceLayoutReader.Validate(volumeResourceLayout with { ArraySize = 2 }).IsValid);
 
+    Xbox360TextureResourceLayout oversized3DPitchLayout = volumeResourceLayout with
+    {
+        Subresources = volumeResourceLayout.Subresources.Select(item =>
+            item with { PitchInBlocks = 4096 }).ToArray()
+    };
+    Xbox360TextureResourceAddressAuditReport unsupported3DPitchAudit =
+        resourceAddressAuditor.Audit(oversized3DPitchLayout);
+    Check("Xenos resource address auditor reports structurally valid but unsupported 3D pitches without throwing",
+        unsupported3DPitchAudit.LayoutIsStructurallyValid &&
+        !unsupported3DPitchAudit.AllSubresourcesAssessable &&
+        unsupported3DPitchAudit.Subresources.Count == 3 &&
+        unsupported3DPitchAudit.Subresources.All(item =>
+            !item.IsAssessable && item.Limitation is not null));
+
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
     for (int y = 0; y < 32; y++)
