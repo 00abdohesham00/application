@@ -73,24 +73,45 @@ public sealed class Xbox360TextureResourceAddressAuditor
             }
 
             long requiredBytes;
-            if (layout.Dimension == Xbox360TextureResourceDimension.Texture3D)
+            try
             {
-                int alignedHeight = AlignUp(subresource.HeightInBlocks, 32);
-                requiredBytes = Xbox360TextureAddressExtentCalculator.Calculate3DUpperBound(
-                    subresource.WidthInBlocks,
-                    subresource.HeightInBlocks,
-                    subresource.DepthInBlocks,
-                    subresource.PitchInBlocks,
-                    alignedHeight,
-                    geometry.BytesPerBlock);
+                if (layout.Dimension == Xbox360TextureResourceDimension.Texture3D)
+                {
+                    int alignedHeight = AlignUp(subresource.HeightInBlocks, 32);
+                    requiredBytes = Xbox360TextureAddressExtentCalculator.Calculate3DUpperBound(
+                        subresource.WidthInBlocks,
+                        subresource.HeightInBlocks,
+                        subresource.DepthInBlocks,
+                        subresource.PitchInBlocks,
+                        alignedHeight,
+                        geometry.BytesPerBlock);
+                }
+                else
+                {
+                    requiredBytes = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
+                        subresource.WidthInBlocks,
+                        subresource.HeightInBlocks,
+                        subresource.PitchInBlocks,
+                        geometry.BytesPerBlock);
+                }
             }
-            else
+            catch (ArgumentException ex)
             {
-                requiredBytes = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
-                    subresource.WidthInBlocks,
-                    subresource.HeightInBlocks,
-                    subresource.PitchInBlocks,
-                    geometry.BytesPerBlock);
+                string limitation = "The subresource metadata is outside the address calculator's supported bounds: " + ex.Message;
+                results.Add(new(
+                    subresource.MipLevel, subresource.ArraySlice,
+                    false, 0, subresource.DataLength, false, limitation));
+                warnings.Add($"Mip {subresource.MipLevel}, slice {subresource.ArraySlice}: {limitation}");
+                continue;
+            }
+            catch (OverflowException)
+            {
+                const string limitation = "The calculated tiled address extent overflowed the supported integer range.";
+                results.Add(new(
+                    subresource.MipLevel, subresource.ArraySlice,
+                    false, 0, subresource.DataLength, false, limitation));
+                warnings.Add($"Mip {subresource.MipLevel}, slice {subresource.ArraySlice}: {limitation}");
+                continue;
             }
 
             bool covered = subresource.DataLength >= requiredBytes;
