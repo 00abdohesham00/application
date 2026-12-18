@@ -175,6 +175,51 @@ try
         parsedPkg.DeclaredPackageSize != (ulong)new FileInfo(pkgPath).Length ||
         parsedPkg.InvalidEntryRangeCount != 0)
         throw new Exception("Binary PKG header parser did not return expected content metadata.");
+
+    byte[] invalidMagicPkg = BuildPkgFixture(0x1A);
+    invalidMagicPkg[0] = 0;
+    string invalidMagicPkgPath = Path.Combine(tempRoot, "invalid-magic.pkg");
+    File.WriteAllBytes(invalidMagicPkgPath, invalidMagicPkg);
+    bool invalidMagicRejected = false;
+    try { new Ps4PkgHeaderInspector().Inspect(invalidMagicPkgPath); }
+    catch (InvalidDataException) { invalidMagicRejected = true; }
+    if (!invalidMagicRejected)
+        throw new Exception("PKG parser must reject an invalid package magic value.");
+
+    byte[] invalidTablePkg = BuildPkgWithEntries(false, false,
+        (0x1000u, 0u, Encoding.ASCII.GetBytes("metadata")));
+    BinaryPrimitives.WriteUInt32BigEndian(invalidTablePkg.AsSpan(0x18), uint.MaxValue);
+    string invalidTablePath = Path.Combine(tempRoot, "invalid-entry-table.pkg");
+    File.WriteAllBytes(invalidTablePath, invalidTablePkg);
+    Ps4PkgHeaderReport invalidTableReport = new Ps4PkgHeaderInspector().Inspect(invalidTablePath);
+    if (!invalidTableReport.Warnings.Any(warning =>
+            warning.Contains("entry table extends beyond", StringComparison.OrdinalIgnoreCase)))
+        throw new Exception("PKG parser must report an entry table that extends beyond the file.");
+    bool invalidTableReadRejected = false;
+    try { new Ps4PkgHeaderInspector().ReadEntries(invalidTablePath); }
+    catch (InvalidDataException) { invalidTableReadRejected = true; }
+    if (!invalidTableReadRejected)
+        throw new Exception("PKG entry enumeration must reject an out-of-range entry table.");
+
+    byte[] inconsistentHeaderPkg = BuildPkgWithEntries(false, true,
+        (0x9999u, 0u, Encoding.ASCII.GetBytes("first payload")),
+        (0x9998u, 0u, Encoding.ASCII.GetBytes("second payload")));
+    BinaryPrimitives.WriteUInt16BigEndian(inconsistentHeaderPkg.AsSpan(0x16), 7);
+    BinaryPrimitives.WriteUInt64BigEndian(inconsistentHeaderPkg.AsSpan(0x430),
+        (ulong)inconsistentHeaderPkg.Length + 1);
+    string inconsistentHeaderPath = Path.Combine(tempRoot, "inconsistent-header.pkg");
+    File.WriteAllBytes(inconsistentHeaderPath, inconsistentHeaderPkg);
+    Ps4PkgHeaderReport inconsistentHeaderReport =
+        new Ps4PkgHeaderInspector().Inspect(inconsistentHeaderPath);
+    if (!inconsistentHeaderReport.Warnings.Any(warning =>
+            warning.Contains("secondary 16-bit entry-count", StringComparison.Ordinal)) ||
+        !inconsistentHeaderReport.Warnings.Any(warning =>
+            warning.Contains("differs from actual file size", StringComparison.Ordinal)) ||
+        inconsistentHeaderReport.InvalidEntryRangeCount == 0 ||
+        !inconsistentHeaderReport.Warnings.Any(warning =>
+            warning.Contains("payload range(s) overlap", StringComparison.Ordinal)) ||
+        inconsistentHeaderReport.EntryPreview[0].KnownName != "entry-id-0x9999")
+        throw new Exception("PKG parser must preserve unknown IDs and report header and payload inconsistencies.");
 }
 finally
 {
