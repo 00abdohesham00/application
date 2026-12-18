@@ -97,10 +97,15 @@ public partial class MainWindow
                 throw new InvalidDataException(
                     "The generated DDS mip-chain package did not match its verified manifest.");
 
-            StatusText.Text = "DDS Xenos mip-chain package verified";
+            Xbox360DdsMipResourcePackageAssemblyResult resourcePackage =
+                await Task.Run(
+                    () => new Xbox360DdsMipResourcePackageAssembler().Assemble(outputDirectory, token),
+                    token);
+
+            StatusText.Text = "DDS Xenos mip-chain and resource layout verified";
             FooterText.Text =
-                $"{verified.Format} · {verified.MipCount} independently tiled mip levels · " +
-                $"{verified.TotalBytes:N0} bytes · SHA-256 payload verification passed.";
+                $"{verified.Format} · {verified.MipCount} mip levels · " +
+                $"{verified.TotalBytes:N0} tiled bytes · combined resource package and layout descriptor created.";
 
             MessageBox.Show(this,
                 "DDS XENOS MIP-CHAIN PACKAGE CREATED\n\n" +
@@ -109,6 +114,9 @@ public partial class MainWindow
                 $"Format: {verified.Format}\n" +
                 $"Mip levels: {verified.MipCount}\n" +
                 $"Package payload: {verified.TotalBytes:N0} bytes\n" +
+                $"Combined resource: {resourcePackage.PackagePath}\n" +
+                $"Layout descriptor: {resourcePackage.LayoutPath}\n" +
+                $"Combined SHA-256: {resourcePackage.PackageSha256}\n" +
                 $"Source SHA-256: {result.SourceSha256}\n" +
                 "All mip payload SHA-256 checks: PASSED\n\n" +
                 "Each mip is stored as an independent tiled intermediate allocation. Packed Xenos mip tails, native XPR/XG resources, GPU metadata, title-specific layout, and runtime bindings are not generated.",
