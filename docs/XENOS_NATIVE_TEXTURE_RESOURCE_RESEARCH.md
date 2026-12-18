@@ -35,6 +35,14 @@ The Xenia address implementation documents these important rules:
 
 The application's current explicit 2D/3D tilers cover address transforms for caller-supplied subresource descriptors. They do not yet implement every resource-allocation, base/mip placement or fetch-constant rule.
 
+## Tiled address extent calculation
+
+The application now includes `Xbox360TextureAddressExtentCalculator`, which translates Xenia's `GetTiledAddressUpperBound2D` and `GetTiledAddressUpperBound3D` helpers into bounded C# calculations. Inputs are explicit visible block extents, aligned pitch/height and bytes per block. The implementation accounts for the special one-byte and two-byte address spans as well as the normal larger-block spans.
+
+Reference: [Xenia `texture_util.cc`](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/gpu/texture_util.cc), functions `GetTiledAddressUpperBound2D` and `GetTiledAddressUpperBound3D`.
+
+This calculator provides an address upper bound for one explicit tiled subresource. It does not determine game-specific pitch, derive mip/array/face strides, estimate allocation padding across the whole resource, or resolve packed mip-tail placement. It is an emulator-reference calculation, not an official hardware allocation guarantee.
+
 ## Packed mip tails
 
 Packed mips are a separate layout problem, not just a list of independently tiled mip surfaces. Xenia's implementation walks the mip chain, identifies the transition into a shared packed tile, and calculates per-level offsets within that tile. Its comments describe small mip levels (including 16x16 and smaller cases) sharing a tile, with layout dependent on aspect ratio and format block geometry.
