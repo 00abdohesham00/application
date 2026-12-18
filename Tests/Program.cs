@@ -8921,7 +8921,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
 
     string excessiveSparseCountGlb = Path.Combine(temp, "excessive-sparse-count.glb");
     File.WriteAllBytes(excessiveSparseCountGlb, CreateGlbFixture(
-        "{\\"asset\\":{\\"version\\":\\"2.0\\"},\\"buffers\\":[{\\"byteLength\\":40}],\\"bufferViews\\":[{\\"buffer\\":0,\\"byteLength\\":3},{\\"buffer\\":0,\\"byteOffset\\":4,\\"byteLength\\":36}],\\"accessors\\":[{\\"componentType\\":5126,\\"count\\":3,\\"type\\":\\"VEC3\\",\\"sparse\\":{\\"count\\":4,\\"indices\\":{\\"bufferView\\":0,\\"componentType\\":5121},\\"values\\":{\\"bufferView\\":1}}}],\\"meshes\\":[{\\"primitives\\":[{\\"attributes\\":{\\"POSITION\\":0}}]}]}",
+        """{"asset":{"version":"2.0"},"buffers":[{"byteLength":40}],"bufferViews":[{"buffer":0,"byteLength":3},{"buffer":0,"byteOffset":4,"byteLength":36}],"accessors":[{"componentType":5126,"count":3,"type":"VEC3","sparse":{"count":4,"indices":{"bufferView":0,"componentType":5121},"values":{"bufferView":1}}}],"meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}]}""",
         sparseOnlyPositionData));
     string excessiveSparseCountObj = Path.Combine(temp, "excessive-sparse-count.obj");
     bool excessiveSparseCountRejected = false;
