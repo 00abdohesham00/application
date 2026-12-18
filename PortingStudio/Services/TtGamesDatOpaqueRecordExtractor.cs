@@ -143,6 +143,16 @@ public sealed class TtGamesDatOpaqueRecordExtractor
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
             cancellationToken.ThrowIfCancellationRequested();
 
+            // Verify the staged files and manifest from disk before publishing.
+            // This catches short writes, altered bytes, missing files, and
+            // unexpected binary outputs while the destination is still private.
+            TtGamesDatOpaqueVerificationReport verification =
+                new TtGamesDatOpaqueExtractionVerifier().Verify(staging, cancellationToken);
+            if (!verification.IsValid)
+                throw new InvalidDataException(
+                    "The staged TT Games opaque-record extraction failed read-back verification: " +
+                    string.Join("; ", verification.Issues.Take(8)));
+
             if (Directory.Exists(destination) || File.Exists(destination))
                 throw new IOException("Output directory appeared during extraction; existing content was not overwritten.");
             Directory.Move(staging, destination);

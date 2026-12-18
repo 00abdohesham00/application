@@ -126,3 +126,10 @@ Important safety requirements before implementing a parser:
 - A parser must return "unknown/unsupported" rather than guess when header fields are inconsistent.
 
 The current application only records a small header preview and companion presence. None of the index structures above has been implemented yet.
+
+
+## Opaque DAT record extraction safety update — 18 December 2026
+
+The CC4 physical-record copy workflow now verifies its staged output before publishing the destination directory. After copying selected stored byte ranges and writing the manifest, the extractor reopens the staging directory with the independent TtGamesDatOpaqueExtractionVerifier. Publication is refused if any record is missing, has an unexpected size, fails its SHA-256 check, or if the manifest/file inventory is inconsistent. Cancellation is also observed during this read-back pass.
+
+This is an integrity gate for the application's own opaque byte copy; it does not validate that the CC4 interpretation is correct for a particular game build, identify the records as assets, or decompress them. The existing verifier remains independently callable for later audits.
