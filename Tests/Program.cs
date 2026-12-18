@@ -5584,6 +5584,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS mip package verifier detects payload tampering by SHA-256",
         mipPayloadTamperingRejected);
 
+    byte[] originalBc1Source = File.ReadAllBytes(ddsFixture);
+    byte[] changedBc1Source = originalBc1Source.ToArray();
+    changedBc1Source[^1] ^= 0x40;
+    File.WriteAllBytes(ddsFixture, changedBc1Source);
+    bool changedSourceRejected = false;
+    try
+    {
+        _ = Xbox360TiledDdsMipPackageVerifier.Verify(
+            ddsBc1MipPackagePath, originalSourcePath: ddsFixture);
+    }
+    catch (InvalidDataException ex) when (
+        ex.Message.Contains("source SHA-256", StringComparison.OrdinalIgnoreCase))
+    {
+        changedSourceRejected = true;
+    }
+    File.WriteAllBytes(ddsFixture, originalBc1Source);
+    Check("DDS mip package verifier detects when the original source file changes",
+        changedSourceRejected);
+
     string ddsBc3MipPackagePath = Path.Combine(ddsMipOutputRoot, "xenos-bc3-mip-package");
     DdsXbox360MipPackageBuildResult ddsBc3MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc3Path, ddsBc3MipPackagePath);
