@@ -1,0 +1,80 @@
+using System.Numerics;
+using PortingStudio.Services;
+
+string temporaryRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio.PreparedSkeletal.Tests." + Guid.NewGuid().ToString("N"));
+string packageRoot = Path.Combine(temporaryRoot, "prepared-package");
+string sourceRoot = Path.Combine(temporaryRoot, "source");
+Directory.CreateDirectory(packageRoot);
+Directory.CreateDirectory(sourceRoot);
+try
+{
+    File.WriteAllText(Path.Combine(packageRoot, "existing-asset.txt"), "prepared asset fixture");
+    string source = Path.Combine(sourceRoot, "animated-character.psskel.json");
+    var mesh = new SkeletalMeshData(
+        new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0) },
+        new[] { new SkeletonJoint("root", -1, Matrix4x4.Identity) },
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) }
+        },
+        new[] { 0, 1, 2 });
+    new SkeletalInterchangeFileService().Save(source, mesh);
+
+    PreparedPackageSkeletalIntegrationResult result =
+        new PreparedPackageSkeletalAssetService().Integrate(packageRoot, source);
+    Assert(result.Vertices == 3 && result.Triangles == 1, "mesh geometry summary is retained");
+    Assert(result.Joints == 1 && result.WeightedVertices == 3, "skeleton and skin weights are retained");
+    Assert(result.PaletteBatches == 1, "a palette sidecar is generated");
+    Assert(File.Exists(result.InterchangePath), "original skeletal interchange is copied into the package");
+    Assert(File.Exists(result.PalettePartitionPath), "palette partition is included in the package");
+    Assert(File.Exists(result.PackageManifestPath), "supplemental package manifest is generated");
+    Assert(result.FilesVerified >= 3, "package manifest verifies existing and skeletal package assets");
+
+    SkeletalInterchangeLoadResult roundTrip =
+        new SkeletalInterchangeFileService().Load(result.InterchangePath);
+    Assert(roundTrip.Document.Mesh.Joints.Count == 1, "copied skeleton can be loaded");
+    Assert(roundTrip.Document.Mesh.VertexWeights.All(weights =>
+        weights.Count == 1 && weights[0].JointIndex == 0 && Math.Abs(weights[0].Weight - 1f) < 0.0001f),
+        "copied skin weights are preserved");
+    PreparedPackageVerificationResult verified =
+        new PreparedPackageManifestService().Verify(packageRoot, result.PackageManifestPath);
+    Assert(verified.IsValid, "supplemental prepared-package manifest passes read-back verification");
+
+    ExpectIOException(() =>
+        new PreparedPackageSkeletalAssetService().Integrate(packageRoot, source),
+        "existing skeletal output is never overwritten");
+
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    string secondPackage = Path.Combine(temporaryRoot, "cancelled-package");
+    Directory.CreateDirectory(secondPackage);
+    try
+    {
+        new PreparedPackageSkeletalAssetService().Integrate(secondPackage, source, cancellationToken: cancelled.Token);
+        throw new Exception("pre-cancelled integration should throw");
+    }
+    catch (OperationCanceledException) { }
+    Assert(!Directory.Exists(Path.Combine(secondPackage, "Xbox360-Preparation", "SkeletalAssets")),
+        "pre-cancelled integration publishes no skeletal output");
+}
+finally
+{
+    try { Directory.Delete(temporaryRoot, true); } catch { }
+}
+
+Console.WriteLine("Prepared package skeletal integration tests passed; 0 failures.");
+
+static void Assert(bool condition, string message)
+{
+    if (!condition) throw new Exception("Assertion failed: " + message);
+}
+
+static void ExpectIOException(Action action, string message)
+{
+    try { action(); }
+    catch (IOException) { return; }
+    throw new Exception("Expected IOException: " + message);
+}

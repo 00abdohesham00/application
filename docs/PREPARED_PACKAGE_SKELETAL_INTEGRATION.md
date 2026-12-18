@@ -1,0 +1,23 @@
+# Prepared-package skeletal asset integration
+
+The prepared-package skeletal integration workflow adds a neutral skeletal mesh/skin/animation interchange document to an existing prepared asset folder and produces a separate palette-partition planning sidecar.
+
+## Inputs
+
+- An existing prepared package directory.
+- A validated `.psskel.json` document created by the skeletal interchange workflow.
+- An optional palette limit from 1 to 75 joints (default 75).
+
+The source interchange must be outside the prepared package. The source document is validated before publication. Its bytes are copied without rewriting, so any imported animation clip and its tracks/keyframes remain available in the package.
+
+## Outputs
+
+- `Xbox360-Preparation/SkeletalAssets/skeleton.psskel.json`: original neutral skeletal interchange, including its optional animation.
+- `Xbox360-Preparation/SkeletalAssets/skeleton.pspalette.json`: versioned palette partition output. Vertices are duplicated across palette batches when necessary; batch weights use palette-local joint indices and each batch carries the global-joint mapping.
+- `package-manifest.skeletal.json`: supplemental full-package SHA-256 inventory, generated after the sidecars are published and independently verified.
+
+The service stages the new sidecars, refuses to overwrite an existing skeletal output, checks cancellation while copying, and removes newly published outputs if manifest generation or read-back verification fails. The existing `package-manifest.json` is not overwritten; use the supplemental manifest for verification of the package after skeletal integration.
+
+## Limitations
+
+This is an integration of neutral interchange and palette-planning data. It does not convert skin weights into a confirmed Xbox 360 vertex-fetch declaration, serialize native XG/XPR resources, compile a skinning shader, package animation for a specific engine, decode proprietary PS4 animation/model files, or prove compatibility with LEGO Batman 3 or LEGO DC Super-Villains. The 75-joint default is a conservative planning cap, not a verified hardware specification.

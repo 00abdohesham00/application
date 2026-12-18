@@ -1,0 +1,190 @@
+using System.Security.Cryptography;
+
+namespace PortingStudio.Services;
+
+public sealed record PreparedPackageSkeletalIntegrationResult(
+    string PackageRoot,
+    string SkeletalOutputDirectory,
+    string InterchangePath,
+    string PalettePartitionPath,
+    string PackageManifestPath,
+    int Vertices,
+    int Triangles,
+    int Joints,
+    int WeightedVertices,
+    int MaximumInfluencesPerVertex,
+    int AnimationClips,
+    int AnimationTracks,
+    int AnimationKeyframes,
+    int PaletteBatches,
+    int FilesVerified);
+
+/// <summary>
+/// Adds a validated neutral skeletal interchange and a palette-partition sidecar
+/// to an existing prepared package. The original skeleton/animation document is
+/// preserved byte-for-byte; palette output is additional planning data, not a
+/// native Xbox 360 skinning resource.
+/// </summary>
+public sealed class PreparedPackageSkeletalAssetService
+{
+    public const string PackageManifestFileName = "package-manifest.skeletal.json";
+    private const int CopyBufferSize = 128 * 1024;
+
+    public PreparedPackageSkeletalIntegrationResult Integrate(
+        string preparedPackageRoot,
+        string skeletalInterchangePath,
+        int maximumPaletteJoints = 75,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(preparedPackageRoot);
+        ArgumentException.ThrowIfNullOrWhiteSpace(skeletalInterchangePath);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string root = Path.GetFullPath(preparedPackageRoot);
+        string source = Path.GetFullPath(skeletalInterchangePath);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
+        if (!File.Exists(source))
+            throw new FileNotFoundException("Skeletal interchange file was not found.", source);
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
+        FileSystemPathSafety.RejectReparsePoints(source, "Skeletal interchange source");
+        if (IsWithin(root, source))
+            throw new InvalidOperationException("Select a skeletal interchange source outside the prepared package to avoid importing a package file into itself.");
+
+        var sourceInfo = new FileInfo(source);
+        if (sourceInfo.Length is <= 0 or > SkeletalInterchangeFileService.MaximumFileBytes)
+            throw new InvalidDataException("Skeletal interchange source is outside the supported size limit.");
+
+        string outputDirectory = Path.Combine(root, "Xbox360-Preparation", "SkeletalAssets");
+        string packageManifest = Path.Combine(root, PackageManifestFileName);
+        if (Directory.Exists(outputDirectory) || File.Exists(outputDirectory))
+            throw new IOException("The prepared package already contains SkeletalAssets output. Use a fresh package or remove that output deliberately.");
+        if (File.Exists(packageManifest))
+            throw new IOException($"The supplemental package manifest already exists: {PackageManifestFileName}");
+
+        SkeletalInterchangeLoadResult loaded =
+            new SkeletalInterchangeFileService().Load(source, cancellationToken);
+        SkeletalPalettePartitionResult partition =
+            new SkeletalPalettePartitionService().Partition(
+                loaded.Document.Mesh, maximumPaletteJoints, cancellationToken);
+
+        string outputParent = Path.GetDirectoryName(outputDirectory)!;
+        FileSystemPathSafety.RejectReparsePoints(outputParent, "Prepared skeletal output parent");
+        Directory.CreateDirectory(outputParent);
+        FileSystemPathSafety.RejectReparsePoints(outputParent, "Prepared skeletal output parent");
+
+        string staging = Path.Combine(outputParent, ".portingstudio-skeletal-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        FileSystemPathSafety.RejectReparsePoints(staging, "Prepared skeletal staging directory");
+        bool published = false;
+        bool manifestCreated = false;
+        try
+        {
+            string interchangeOutput = Path.Combine(staging, "skeleton.psskel.json");
+            CopyBounded(source, interchangeOutput, sourceInfo.Length, cancellationToken);
+            string paletteOutput = Path.Combine(staging, "skeleton.pspalette.json");
+            new SkeletalPalettePartitionFileService().Save(
+                paletteOutput, Path.GetFileName(source), partition, cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (new FileInfo(source).Length != sourceInfo.Length)
+                throw new IOException("Skeletal interchange source length changed while it was being integrated.");
+            FileSystemPathSafety.RejectReparsePoints(outputParent, "Prepared skeletal output parent");
+            if (Directory.Exists(outputDirectory) || File.Exists(outputDirectory))
+                throw new IOException("Skeletal output was created by another process during integration.");
+
+            Directory.Move(staging, outputDirectory);
+            published = true;
+
+            PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
+                root, packageManifest, source,
+                "Prepared package with neutral skeletal mesh, animation and palette-partition sidecars",
+                cancellationToken);
+            manifestCreated = true;
+
+            PreparedPackageVerificationResult verification =
+                new PreparedPackageManifestService().Verify(root, packageManifest, cancellationToken);
+            if (!verification.IsValid)
+                throw new InvalidDataException(
+                    "Supplemental skeletal package manifest failed read-back verification: " +
+                    string.Join("; ", verification.Issues));
+
+            SkeletalMeshValidationReport mesh = loaded.MeshReport;
+            SkeletalAnimationValidationReport? animation = loaded.AnimationReport;
+            return new PreparedPackageSkeletalIntegrationResult(
+                root,
+                outputDirectory,
+                Path.Combine(outputDirectory, "skeleton.psskel.json"),
+                Path.Combine(outputDirectory, "skeleton.pspalette.json"),
+                packageManifest,
+                mesh.VertexCount,
+                mesh.TriangleCount,
+                mesh.JointCount,
+                mesh.WeightedVertexCount,
+                mesh.MaximumInfluencesPerVertex,
+                animation is null ? 0 : 1,
+                animation?.TrackCount ?? 0,
+                animation?.KeyframeCount ?? 0,
+                partition.Batches.Count,
+                verification.VerifiedFileCount);
+        }
+        catch
+        {
+            if (manifestCreated)
+            {
+                try { File.Delete(packageManifest); } catch { }
+            }
+            if (published)
+            {
+                try { if (Directory.Exists(outputDirectory)) Directory.Delete(outputDirectory, true); } catch { }
+            }
+            throw;
+        }
+        finally
+        {
+            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+        }
+    }
+
+    private static void CopyBounded(
+        string source,
+        string destination,
+        long expectedLength,
+        CancellationToken cancellationToken)
+    {
+        using var input = new FileStream(
+            source, FileMode.Open, FileAccess.Read, FileShare.Read,
+            CopyBufferSize, FileOptions.SequentialScan);
+        if (input.Length != expectedLength)
+            throw new IOException("Skeletal interchange source changed before it could be copied.");
+        using var output = new FileStream(
+            destination, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            CopyBufferSize, FileOptions.WriteThrough);
+        byte[] buffer = new byte[CopyBufferSize];
+        long copied = 0;
+        int read;
+        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            copied = checked(copied + read);
+            if (copied > expectedLength)
+                throw new IOException("Skeletal interchange source grew beyond its inspected length.");
+            output.Write(buffer, 0, read);
+        }
+        if (copied != expectedLength || input.Length != expectedLength)
+            throw new IOException("Skeletal interchange source changed or ended early during copy.");
+        output.Flush(true);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
+    private static bool IsWithin(string root, string path)
+    {
+        string normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string normalizedPath = Path.GetFullPath(path);
+        if (string.Equals(normalizedRoot, normalizedPath, StringComparison.OrdinalIgnoreCase))
+            return true;
+        return normalizedPath.StartsWith(
+            normalizedRoot + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase);
+    }
+}

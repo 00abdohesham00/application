@@ -220,3 +220,10 @@ Focused tests include a synthetic animated skinned triangle, save/load round-tri
 ## 2026-12-18 — Eight-influence skin import
 
 Skinned GLB import now accepts JOINTS_0/WEIGHTS_0 plus the optional paired JOINTS_1/WEIGHTS_1 set. Up to eight influences per vertex are combined; repeated joint indices are merged and positive weights are normalized. The synthetic animated GLB test fixture now covers two joints, both influence sets, and animation targeting the child joint. Incomplete second-set pairs are rejected. This remains neutral import data rather than an Xbox 360-native skinning declaration.
+
+
+## 2026-12-18 — Prepared-package skeletal integration
+
+Added `PreparedPackageSkeletalAssetService` to integrate a validated `.psskel.json` into an existing prepared package. It preserves the original skeletal interchange byte-for-byte (including an optional animation clip), generates a versioned `.pspalette.json` sidecar using the existing deterministic palette partitioner, and writes a supplemental `package-manifest.skeletal.json` after all sidecars are published. The supplemental manifest inventories the entire package and is independently verified before the operation reports success. Existing skeletal output is never overwritten; copying is bounded and cancellation-aware, and newly published outputs are rolled back if manifest generation or verification fails.
+
+A new focused `PreparedPackageSkeletalIntegration.Tests` project covers integration, skeleton/weight round-trip, manifest verification, overwrite refusal and pre-cancelled operation. The development-branch workflow now builds and runs these focused tests. This is neutral interchange plus palette planning; the original `package-manifest.json` is intentionally not overwritten, and the supplemental manifest is the verification target after integration. No native Xbox 360 skinning resource or runtime compatibility is claimed. CI for this commit is pending.
