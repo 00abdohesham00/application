@@ -1,0 +1,139 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace PortingStudio.Services;
+
+/// <summary>
+/// Writes a schema-v1 sidecar descriptor for the existing single-level TGA
+/// RGBA8 tiled-surface package. The descriptor records only dimensions, pitch,
+/// endian mode and verified byte ranges supplied by that package's manifest.
+/// It does not infer native XPR/XG metadata or GPU allocation registers.
+/// </summary>
+public sealed class Xbox360TextureResourceLayoutDescriptorWriter
+{
+    public const string TgaLayoutFileName = "texture.xenos2d.layout.json";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false) }
+    };
+
+    public string WriteTgaRgba8Surface(
+        string packageDirectory,
+        TgaXbox360TexturePackageManifest manifest,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
+        ArgumentNullException.ThrowIfNull(manifest);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string directory = Path.GetFullPath(packageDirectory);
+        if (!Directory.Exists(directory))
+            throw new DirectoryNotFoundException("TGA Xenos package directory was not found.");
+        FileSystemPathSafety.RejectReparsePoints(directory, "TGA Xenos package directory");
+
+        if (manifest.SchemaVersion != 1 ||
+            !string.Equals(manifest.SourcePixelFormat, "RGBA8", StringComparison.Ordinal) ||
+            manifest.Width is < 1 or > 8192 ||
+            manifest.Height is < 1 or > 8192 ||
+            manifest.PitchInBlocks < manifest.Width ||
+            manifest.PitchInBlocks > 8192 ||
+            manifest.PitchInBlocks % 32 != 0 ||
+            manifest.BytesPerBlock != 4 ||
+            !Enum.IsDefined(manifest.EndianMode) ||
+            !string.Equals(manifest.OutputFileName, TgaXbox360TexturePackageBuilder.DataFileName,
+                StringComparison.Ordinal) ||
+            manifest.OutputBytes <= 0 ||
+            manifest.OutputBytes > Xbox360TextureResourceLayoutReader.MaximumPackageBytes ||
+            !IsSha256(manifest.OutputSha256))
+            throw new InvalidDataException("TGA Xenos manifest does not describe a supported schema-v1 RGBA8 surface.");
+
+        string dataPath = Path.Combine(directory, TgaXbox360TexturePackageBuilder.DataFileName);
+        if (!File.Exists(dataPath))
+            throw new FileNotFoundException("TGA Xenos surface payload is missing.", dataPath);
+        FileSystemPathSafety.RejectReparsePoints(dataPath, "TGA Xenos surface payload");
+
+        string actualHash;
+        using (var stream = new FileStream(
+            dataPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan))
+        {
+            if (stream.Length != manifest.OutputBytes)
+                throw new InvalidDataException("TGA Xenos payload length does not match its manifest.");
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[128 * 1024];
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                hash.AppendData(buffer, 0, read);
+            }
+            if (stream.Length != manifest.OutputBytes)
+                throw new IOException("TGA Xenos payload length changed while its descriptor was being prepared.");
+            actualHash = Convert.ToHexString(hash.GetHashAndReset());
+        }
+        if (!string.Equals(actualHash, manifest.OutputSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("TGA Xenos payload SHA-256 does not match its manifest.");
+
+        var layout = new Xbox360TextureResourceLayout(
+            1,
+            Xbox360TextureResourceDimension.Texture2D,
+            manifest.Width,
+            manifest.Height,
+            1,
+            1,
+            Xbox360TextureResourceFormat.RGBA8,
+            manifest.EndianMode,
+            true,
+            false,
+            0,
+            0,
+            0,
+            manifest.OutputBytes,
+            manifest.OutputBytes,
+            0,
+            new[]
+            {
+                new Xbox360TextureResourceSubresource(
+                    0, 0, 0, manifest.OutputBytes,
+                    manifest.Width, manifest.Height, 1, manifest.PitchInBlocks)
+            });
+
+        Xbox360TextureResourceLayoutValidation validation =
+            new Xbox360TextureResourceLayoutReader().Validate(layout, cancellationToken);
+        if (!validation.IsValid)
+            throw new InvalidDataException(
+                "Generated TGA Xenos resource descriptor failed schema validation: " +
+                string.Join(" ", validation.Errors));
+
+        string destination = Path.Combine(directory, TgaLayoutFileName);
+        if (File.Exists(destination) || Directory.Exists(destination))
+            throw new IOException("TGA Xenos resource descriptor already exists.");
+
+        string staging = destination + ".staging-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var output = new FileStream(
+                staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(output, layout, JsonOptions);
+                output.Flush(flushToDisk: true);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(staging, destination);
+            return destination;
+        }
+        catch
+        {
+            try { if (File.Exists(staging)) File.Delete(staging); }
+            catch { /* preserve the original descriptor failure */ }
+            throw;
+        }
+    }
+
+    private static bool IsSha256(string value) =>
+        value is { Length: 64 } && value.All(Uri.IsHexDigit);
+}
