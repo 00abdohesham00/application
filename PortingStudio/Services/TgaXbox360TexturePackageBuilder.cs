@@ -149,6 +149,7 @@ public sealed class TgaXbox360TexturePackageVerifier
     private const long MaximumPayloadBytes = 512L * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = false
     };
 
