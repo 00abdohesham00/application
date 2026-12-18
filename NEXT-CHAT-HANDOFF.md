@@ -33,10 +33,11 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 ## Latest implementation (CI pending)
 
 - Added `Xbox360TextureResourcePackageVerifier`. It reads the strict schema-v1 layout descriptor, verifies the referenced package exists and is not reached through reparse points, enforces the 512 MiB package limit, checks the package is at least as long as the declared base/mip regions, and streams SHA-256 from the same read-only file handle.
-- Added focused regression source for valid package coverage, truncated-package rejection and pre-cancelled verification. These tests have not yet been executed.
+- Added `Xbox360PackedMipTailPlanner`, a reference-based implementation of Xenia's `GetPackedMipOffset` algorithm. It reports packed-tail start level and X/Y/Z block offsets for explicit 2D, 3D and cube dimensions. It does not yet calculate full tail extents or enable packed tails in the strict resource-layout schema; that reader still rejects packed-tail packages.
+- Added focused regression source for valid package coverage, truncated-package rejection, pre-cancelled verification, square and rectangular 2D packed tails, 3D Z placement, and unsupported 1D packed tails. These tests have not yet been executed.
 - Updated `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md` to state exactly what package verification does and does not establish. It still does not calculate hardware allocation spans or prove native XPR/XG compatibility.
 - Changed `.github/workflows/dotnet.yml` so comprehensive regression suites are deferred until final verification (or an explicit manual workflow dispatch). The development workflow still compiles the regression project.
-- Current branch head at handoff: `ef642c587a9fa600b8a3725d511d1e4e3dc7d480`. GitHub Actions run #2274 is queued; do not claim build verification until it completes.
+- Current branch head at handoff: `cb78ed8909a7632932c2a8aa5b65a000d98b3aff`. GitHub Actions run #2286 is queued for WPF build and regression-project compilation; full suites are deferred. Do not claim build verification until it completes.
 
 ## Latest implementation
 
