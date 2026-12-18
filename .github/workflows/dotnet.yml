@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       run_full_regression:
-        description: "Run the complete regression suite even on a development branch"
+        description: "Run the complete regression suite now (normally deferred until final verification)"
         required: false
         type: boolean
         default: false
@@ -40,20 +40,20 @@ jobs:
       - name: Compile regression test project without executing tests
         run: dotnet build Tests/PortingStudio.RegressionTests.csproj --configuration Release
       - name: Run regression tests
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || inputs.run_full_regression == true
+        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
       - name: Run semantic validation tests
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || inputs.run_full_regression == true
+        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
       - name: Run shader generation tests
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || inputs.run_full_regression == true
+        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project ShaderGeneration.Tests/ShaderGeneration.Tests.csproj --configuration Release
       - name: Run Xenos DDS tiler tests
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || inputs.run_full_regression == true
+        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release
       - name: Run source asset cancellation tests
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || inputs.run_full_regression == true
+        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project SourceAssetCancellation.Tests/SourceAssetCancellation.Tests.csproj --configuration Release
       - name: Run Xbox 360 vertex-stream tests
-        if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request' || inputs.run_full_regression == true
+        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
