@@ -111,7 +111,7 @@ finally
 
     string extractionPkg = Path.Combine(tempRoot, "extractable.pkg");
     byte[] extractionPayload = Encoding.ASCII.GetBytes("public plaintext metadata");
-    File.WriteAllBytes(extractionPkg, BuildPkgWithEntries(
+    File.WriteAllBytes(extractionPkg, BuildPkgWithEntries(false,
         (0x1000u, 0u, extractionPayload),
         (0x9999u, 0u, Encoding.ASCII.GetBytes("untrusted name table path"))));
     string extractionOutput = Path.Combine(tempRoot, "extracted");
@@ -126,7 +126,7 @@ finally
         throw new Exception("Safe PKG metadata extraction did not copy only the fixed allowlist path.");
     
     string encryptedPkg = Path.Combine(tempRoot, "encrypted.pkg");
-    File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(
+    File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(false,
         (0x1000u, 0x80000000u, extractionPayload)));
     string encryptedOutput = Path.Combine(tempRoot, "encrypted-output");
     Ps4PkgMetadataExtractionResult encryptedExtraction = new Ps4PkgUnencryptedMetadataExtractor()
@@ -138,8 +138,8 @@ finally
         throw new Exception("Encrypted PKG metadata entry was not safely skipped.");
     
     string invalidRangePkg = Path.Combine(tempRoot, "invalid-range.pkg");
-    File.WriteAllBytes(invalidRangePkg, BuildPkgWithEntries(
-        (0x1000u, 0u, extractionPayload), corruptFirstEntryOffset: true));
+    File.WriteAllBytes(invalidRangePkg, BuildPkgWithEntries(true,
+        (0x1000u, 0u, extractionPayload)));
     string invalidRangeOutput = Path.Combine(tempRoot, "invalid-range-output");
     bool invalidRangeRejected = false;
     try { new Ps4PkgUnencryptedMetadataExtractor().Extract(invalidRangePkg, invalidRangeOutput); }
@@ -148,7 +148,7 @@ finally
         throw new Exception("Invalid PKG entry ranges must be rejected before creating output.");
     
     string duplicatePkg = Path.Combine(tempRoot, "duplicate.pkg");
-    File.WriteAllBytes(duplicatePkg, BuildPkgWithEntries(
+    File.WriteAllBytes(duplicatePkg, BuildPkgWithEntries(false,
         (0x1000u, 0u, extractionPayload),
         (0x1000u, 0u, Encoding.ASCII.GetBytes("second copy"))));
     string duplicateOutput = Path.Combine(tempRoot, "duplicate-output");
@@ -159,13 +159,10 @@ finally
         Directory.EnumerateFileSystemEntries(duplicateOutput).Any())
         throw new Exception("Duplicate allowlisted destinations must fail without publishing partial output.");
 
-    static byte[] BuildPkgWithEntries(
-        params (uint Id, uint Flags1, byte[] Payload)[] entries) =>
-        BuildPkgWithEntries(entries, corruptFirstEntryOffset: false);
 
     static byte[] BuildPkgWithEntries(
-        (uint Id, uint Flags1, byte[] Payload)[] entries,
-        bool corruptFirstEntryOffset)
+        bool corruptFirstEntryOffset,
+        params (uint Id, uint Flags1, byte[] Payload)[] entries)
     {
         const int headerSize = 0x5A0;
         const int entrySize = 0x20;
