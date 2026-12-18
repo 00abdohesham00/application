@@ -48,6 +48,15 @@ try
         rootedInventory.Warnings.Count == 1 &&
         rootedInventory.Files.All(item => !Path.IsPathRooted(item.RelativePath)));
 
+    SourceAssetInventoryReport repeatedPathInventory =
+        new SourceAssetClassifier().ClassifyFiles([
+            readinessPngA,
+            Path.Combine(readinessRoot, ".", Path.GetFileName(readinessPngA))]);
+    Check("Source inventory does not count repeated input paths as separate assets",
+        repeatedPathInventory.FilesClassified == 1 &&
+        repeatedPathInventory.TotalBytes == readinessPng.LongLength &&
+        repeatedPathInventory.Warnings.Count == 1);
+
     SourceAssetDuplicateAuditReport readinessDuplicates =
         new SourceAssetDuplicateAnalyzer().Analyze([
             readinessPngA, readinessPngB]);
