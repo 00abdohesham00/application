@@ -5452,6 +5452,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS inspector identifies legacy DXT1 and estimates complete mip payload",
         ddsReport.Width == 4 && ddsReport.Height == 4 && ddsReport.MipCount == 3 &&
         ddsReport.PixelFormat == "BC1/DXT1" && ddsReport.IsBlockCompressed &&
+        ddsReport.ResourceDimension == "Texture2D" &&
         ddsReport.EstimatedPayloadBytes == 24 && !ddsReport.HasDx10Header);
     Check("DDS inspector does not claim Xenos-native texture compatibility",
         ddsReport.CompatibilityAssessment.Contains("not validated", StringComparison.OrdinalIgnoreCase));
