@@ -41,6 +41,14 @@ Packed mips are a separate layout problem, not just a list of independently tile
 
 The current Porting Studio mip-package workflows deliberately require explicit per-level descriptors and keep levels independent. They must not infer or claim packed-tail support until the layout has been independently implemented and regression-tested against trusted examples.
 
+## Packed mip-tail coordinate planner
+
+The application now includes `Xbox360PackedMipTailPlanner`, a deliberately narrow implementation of Xenia's `GetPackedMipOffset` algorithm. Given explicit logical dimensions, dimension type, format block geometry and a mip index, it reports the first packed mip level and each packed level's X/Y/Z block coordinates within the shared tail tile.
+
+Reference implementation: [Xenia `texture_util.cc`](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/gpu/texture_util.cc), function `GetPackedMipOffset`. Xenia is an independent emulator implementation and research reference, not an official hardware specification.
+
+This planner does **not** yet enable `packedMipTail=true` in the schema-v1 resource reader. It does not calculate the full packed-tail extent, base/mip memory placement, per-face/per-slice stride, address upper bounds, or the native XPR/XG container. The schema reader continues to reject packed-tail packages until those additional calculations and reference fixtures exist.
+
 ## Format mapping
 
 Xenia's format metadata distinguishes block width, block height and bits per pixel. Examples include:
