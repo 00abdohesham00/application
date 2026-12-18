@@ -110,8 +110,50 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
                 string.Join(" ", validation.Errors));
 
         string destination = Path.Combine(directory, TgaLayoutFileName);
+        return WriteDescriptor(layout, dataPath, destination, cancellationToken);
+    }
+
+    public string WriteDescriptor(
+        Xbox360TextureResourceLayout layout,
+        string packagePath,
+        string descriptorPath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(descriptorPath);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Xbox360TextureResourceLayoutValidation validation =
+            new Xbox360TextureResourceLayoutReader().Validate(layout, cancellationToken);
+        if (!validation.IsValid)
+            throw new InvalidDataException(
+                "Cannot write an invalid Xenos resource descriptor: " +
+                string.Join(" ", validation.Errors));
+
+        string package = Path.GetFullPath(packagePath);
+        if (!File.Exists(package))
+            throw new FileNotFoundException("Xenos resource package was not found.", package);
+        FileSystemPathSafety.RejectReparsePoints(package, "Xenos resource package");
+        using (var input = new FileStream(
+            package, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.SequentialScan))
+        {
+            if (input.Length < validation.DeclaredPackageEnd ||
+                input.Length > Xbox360TextureResourceLayoutReader.MaximumPackageBytes)
+                throw new InvalidDataException(
+                    "Xenos package length does not cover the descriptor's declared ranges or exceeds the package limit.");
+        }
+
+        string destination = Path.GetFullPath(descriptorPath);
+        string? parent = Path.GetDirectoryName(destination);
+        if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent))
+            throw new DirectoryNotFoundException("Xenos descriptor destination directory does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(parent, "Xenos descriptor destination directory");
+        if (string.Equals(package, destination, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Xenos descriptor and package paths must be different.");
         if (File.Exists(destination) || Directory.Exists(destination))
-            throw new IOException("TGA Xenos resource descriptor already exists.");
+            throw new IOException("Xenos resource descriptor already exists.");
 
         string staging = destination + ".staging-" + Guid.NewGuid().ToString("N");
         try
