@@ -5749,7 +5749,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         wideRecords[0].IsCompressed &&
         !wideRecords[0].IsWithinDatBounds);
     const uint oversizedPhysicalRecordCount = 100_001;
-    byte[] oversizedPhysicalRecordHeader = new byte[4 + 44 + oversizedPhysicalRecordCount * 16];
+    byte[] oversizedPhysicalRecordHeader = new byte[checked(4 + 44 + (int)oversizedPhysicalRecordCount * 16)];
     Array.Copy(hdrBytes, oversizedPhysicalRecordHeader, 4 + 44);
     BinaryPrimitives.WriteUInt32BigEndian(
         oversizedPhysicalRecordHeader.AsSpan(4, 4),
