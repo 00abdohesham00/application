@@ -23,17 +23,15 @@ try
         new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
     Check("Recognizes a bounded CC4/0TAD companion header and decodes its physical record range",
         cc4Report.Format == "CC4/0TAD" && cc4Report.FormatVersion == 2 &&
-        cc4Report.FileCount == 1 && cc4Report.PhysicalRecords?.Count == 1 &&
-        cc4Report.PhysicalRecords[0].PayloadOffset == 128 &&
-        cc4Report.PhysicalRecords[0].StoredSize == 4 &&
-        cc4Report.PhysicalRecords[0].UnpackedSize == 4 &&
-        cc4Report.PhysicalRecords[0].IsWithinDatBounds);
+        cc4Report.FileCount == 1 && cc4Report.PhysicalRecords is { Count: 1 } validRecords &&
+        validRecords[0].PayloadOffset == 128 && validRecords[0].StoredSize == 4 &&
+        validRecords[0].UnpackedSize == 4 && validRecords[0].IsWithinDatBounds);
     File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(510, 8, 8));
     TtGamesDatHeaderReport outOfBoundsCc4 =
         new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
     Check("Flags CC4 physical payload ranges that extend beyond the DAT file",
-        outOfBoundsCc4.PhysicalRecords?.Count == 1 &&
-        !outOfBoundsCc4.PhysicalRecords[0].IsWithinDatBounds &&
+        outOfBoundsCc4.PhysicalRecords is { Count: 1 } outOfBoundsRecords &&
+        !outOfBoundsRecords[0].IsWithinDatBounds &&
         outOfBoundsCc4.Warnings.Any(warning => warning.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
     File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(128, 4, 4)[..^1]);
     ExpectFailure("Rejects a truncated CC4 physical record table", () =>
