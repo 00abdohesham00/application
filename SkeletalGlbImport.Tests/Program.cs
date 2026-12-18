@@ -114,7 +114,7 @@ try
     string duplicateMaterialBindingPath = Path.Combine(temp, "duplicate-material-binding-field.json");
     string materialBindingJson = File.ReadAllText(materialBindingsPath);
     File.WriteAllText(duplicateMaterialBindingPath,
-        materialBindingJson.Replace("{", "{\\n  \\"schemaVersion\\": 1,", StringComparison.Ordinal));
+        materialBindingJson.Replace("{", "{\n  \"schemaVersion\": 1,", StringComparison.Ordinal));
     ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
         duplicateMaterialBindingPath, package.SourceSha256, expectedMaterialCount: package.Materials),
         "material-binding sidecar rejects duplicate root fields");
