@@ -205,7 +205,8 @@ public sealed class Xbox360TextureResourceLayoutReader
                 errors.Add($"Subresource {i} is null.");
                 continue;
             }
-            if (item.MipLevel < 0 || item.MipLevel > layout.MaximumMipLevel ||
+            if (item.MipLevel < 0 || item.MipLevel >= MaximumMipLevels ||
+                item.MipLevel > layout.MaximumMipLevel ||
                 item.ArraySlice < 0 || item.ArraySlice >= expectedSlices)
             {
                 errors.Add($"Subresource {i} has an invalid mip level or array slice.");
