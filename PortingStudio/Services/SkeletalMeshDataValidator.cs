@@ -16,7 +16,10 @@ public sealed record SkeletalMeshData(
     IReadOnlyList<Vector3> Positions,
     IReadOnlyList<SkeletonJoint> Joints,
     IReadOnlyList<IReadOnlyList<BoneWeight>> VertexWeights,
-    IReadOnlyList<int> TriangleIndices);
+    IReadOnlyList<int> TriangleIndices,
+    IReadOnlyList<Vector3>? Normals = null,
+    IReadOnlyList<Vector4>? Tangents = null,
+    IReadOnlyList<Vector2>? TextureCoordinates = null);
 
 public sealed record SkeletalMeshValidationReport(
     int VertexCount,
@@ -54,6 +57,28 @@ public sealed class SkeletalMeshDataValidator
         for (int i = 0; i < data.Positions.Count; i++)
             if (!IsFinite(data.Positions[i]))
                 throw new InvalidDataException($"Vertex {i} contains a non-finite position.");
+
+        ValidateAttributeCount(data.Normals, data.Positions.Count, "normal");
+        ValidateAttributeCount(data.Tangents, data.Positions.Count, "tangent");
+        ValidateAttributeCount(data.TextureCoordinates, data.Positions.Count, "texture coordinate");
+        if (data.Normals is not null)
+            for (int i = 0; i < data.Normals.Count; i++)
+                if (!IsFinite(data.Normals[i]) || data.Normals[i].LengthSquared() < 1e-12f)
+                    throw new InvalidDataException($"Vertex {i} has an invalid normal.");
+        if (data.Tangents is not null)
+            for (int i = 0; i < data.Tangents.Count; i++)
+            {
+                Vector4 tangent = data.Tangents[i];
+                if (!float.IsFinite(tangent.X) || !float.IsFinite(tangent.Y) ||
+                    !float.IsFinite(tangent.Z) || !float.IsFinite(tangent.W) ||
+                    new Vector3(tangent.X, tangent.Y, tangent.Z).LengthSquared() < 1e-12f ||
+                    Math.Abs(Math.Abs(tangent.W) - 1f) > 0.001f)
+                    throw new InvalidDataException($"Vertex {i} has an invalid tangent or handedness.");
+            }
+        if (data.TextureCoordinates is not null)
+            for (int i = 0; i < data.TextureCoordinates.Count; i++)
+                if (!IsFinite(data.TextureCoordinates[i]))
+                    throw new InvalidDataException($"Vertex {i} has a non-finite texture coordinate.");
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int rootCount = 0;
@@ -122,7 +147,7 @@ public sealed class SkeletalMeshDataValidator
 
         var warnings = new List<string>
         {
-            "Validated neutral skeleton and skin weights only; proprietary source decoding, bind-pose convention conversion, animation, retargeting and Xbox 360 vertex/palette packing are not implemented."
+            "Validated neutral skeleton, skin weights and optional vertex attributes only; proprietary source decoding, bind-pose convention conversion, animation, retargeting and Xbox 360-native vertex/palette packing are not implemented."
         };
         if (data.Joints.Count > 75)
             warnings.Add("The skeleton exceeds a conservative 75-joint palette guideline; target draw partitioning or palette remapping may be required.");
@@ -130,6 +155,15 @@ public sealed class SkeletalMeshDataValidator
             data.Positions.Count, data.Joints.Count, data.TriangleIndices.Count / 3,
             weightedVertices, maximumInfluences, warnings);
     }
+
+    private static void ValidateAttributeCount<T>(IReadOnlyList<T>? values, int vertexCount, string name)
+    {
+        if (values is not null && values.Count != vertexCount)
+            throw new InvalidDataException($"Optional {name} count must match the skeletal vertex count.");
+    }
+
+    private static bool IsFinite(Vector2 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y);
 
     private static bool IsFinite(Vector3 value) =>
         float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);

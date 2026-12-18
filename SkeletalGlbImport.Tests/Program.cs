@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PortingStudio.Services;
 
 string temp = Path.Combine(Path.GetTempPath(), "PortingStudio.SkeletalGlb.Tests." + Guid.NewGuid().ToString("N"));
@@ -22,6 +24,14 @@ try
         Math.Abs(x.Single(w => w.JointIndex == 1).Weight - 0.25f) < 0.0001f),
         "both influence sets are combined and normalized");
     Assert(imported.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 1, 2 }), "indices retained");
+    Assert(imported.Mesh.Normals?.Count == 3 && imported.Mesh.Normals.All(normal => Math.Abs(normal.Z - 1f) < 0.0001f), "FLOAT NORMAL attributes imported");
+    Assert(imported.Mesh.Tangents?.Count == 3 && imported.Mesh.Tangents.All(tangent => Math.Abs(tangent.X - 1f) < 0.0001f && Math.Abs(tangent.W - 1f) < 0.0001f), "FLOAT TANGENT attributes and handedness imported");
+    Assert(imported.Mesh.TextureCoordinates?.Count == 3 && imported.Mesh.TextureCoordinates[1].X == 1f && imported.Mesh.TextureCoordinates[2].Y == 1f, "TEXCOORD_0 attributes imported");
+    ExpectInvalidData(() => new SkeletalMeshDataValidator().Validate(
+        imported.Mesh with { Normals = new[] { System.Numerics.Vector3.UnitZ } }),
+        "optional vertex attribute counts must match positions");
+
+
     Assert(imported.Animation is not null, "one skeletal animation clip is imported");
     Assert(imported.AnimationValidation?.TrackCount == 1, "one joint animation track is validated");
     Assert(imported.Animation!.Tracks[0].JointIndex == 1, "animation channel maps to the selected child joint");
@@ -37,6 +47,21 @@ try
     SkeletalInterchangeLoadResult roundTrip = interchange.Load(interchangePath);
     Assert(roundTrip.Document.Animation?.Tracks[0].Keyframes.Count == 2,
         "animation survives skeletal interchange save/load");
+    Assert(roundTrip.Document.Schema == SkeletalInterchangeFileService.CurrentSchema &&
+        roundTrip.Document.Mesh.Normals?.SequenceEqual(imported.Mesh.Normals!) == true &&
+        roundTrip.Document.Mesh.Tangents?.SequenceEqual(imported.Mesh.Tangents!) == true &&
+        roundTrip.Document.Mesh.TextureCoordinates?.SequenceEqual(imported.Mesh.TextureCoordinates!) == true,
+        "schema-v2 interchange preserves optional vertex attributes");
+    string legacyInterchangePath = Path.Combine(temp, "legacy-v1.psskel.json");
+    JsonObject legacyDocument = JsonNode.Parse(File.ReadAllText(interchangePath))!.AsObject();
+    legacyDocument["schema"] = SkeletalInterchangeFileService.LegacySchema;
+    JsonObject legacyMesh = legacyDocument["mesh"]!.AsObject();
+    legacyMesh.Remove("normals"); legacyMesh.Remove("tangents"); legacyMesh.Remove("textureCoordinates");
+    File.WriteAllText(legacyInterchangePath, legacyDocument.ToJsonString());
+    SkeletalInterchangeLoadResult legacyRoundTrip = interchange.Load(legacyInterchangePath);
+    Assert(legacyRoundTrip.Document.Mesh.Normals is null && legacyRoundTrip.Document.Mesh.Tangents is null &&
+        legacyRoundTrip.Document.Mesh.TextureCoordinates is null, "schema-v1 interchange remains readable");
+
 
     string packagePath = Path.Combine(temp, "combined-skinned-package");
     GlbAssetPackageBuildResult package = new GlbAssetPackageBuilder().Build(validPath, packagePath);
@@ -49,6 +74,26 @@ try
         "combined package summary reports skeleton and animation data");
     _ = new SkeletalPalettePartitionFileService().Load(
         package.SkeletalPalettePartitionPath!, imported.Mesh);
+    SkeletalPalettePartitionLoadResult partitionWithAttributes = new SkeletalPalettePartitionFileService().Load(package.SkeletalPalettePartitionPath!, imported.Mesh);
+    Assert(partitionWithAttributes.Document.Partition.Batches.All(batch =>
+        batch.Normals?.Count == batch.Positions.Count && batch.Tangents?.Count == batch.Positions.Count &&
+        batch.TextureCoordinates?.Count == batch.Positions.Count), "palette partition preserves normals, tangents and UVs");
+    string legacyPalettePath = Path.Combine(temp, "legacy-v1.pspalette.json");
+    JsonObject legacyPalette = JsonNode.Parse(File.ReadAllText(package.SkeletalPalettePartitionPath!))!.AsObject();
+    legacyPalette["schema"] = "PortingStudio.SkeletalPalettePartition.v1";
+    foreach (JsonNode? batch in legacyPalette["partition"]!["batches"]!.AsArray())
+    {
+        JsonObject batchObject = batch!.AsObject();
+        batchObject.Remove("normals"); batchObject.Remove("tangents"); batchObject.Remove("textureCoordinates");
+    }
+    File.WriteAllText(legacyPalettePath, legacyPalette.ToJsonString());
+    SkeletalPalettePartitionLoadResult legacyPaletteRead =
+        new SkeletalPalettePartitionFileService().Load(legacyPalettePath, imported.Mesh);
+    Assert(legacyPaletteRead.Document.Partition.Batches.All(batch =>
+        batch.Normals is null && batch.Tangents is null && batch.TextureCoordinates is null),
+        "schema-v1 palette partitions remain readable with no optional attributes");
+
+
     Assert(package.SkinnedVertexStreamDirectory is not null &&
         File.Exists(Path.Combine(package.SkinnedVertexStreamDirectory,
             Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)),
@@ -63,7 +108,23 @@ try
         Assert(skinnedManifest.RootElement.GetProperty("animationTracks").GetInt32() == 1 &&
             skinnedManifest.RootElement.GetProperty("animationKeyframes").GetInt32() == 2,
             "skinned vertex-stream manifest retains imported animation metadata");
+        Assert(skinnedManifest.RootElement.GetProperty("schemaVersion").GetInt32() == 2 &&
+            skinnedManifest.RootElement.GetProperty("vertexStride").GetInt32() == 96 &&
+            skinnedManifest.RootElement.GetProperty("attributes").EnumerateArray().Select(x => x.GetString())
+                .SequenceEqual(new[] { "POSITION:FLOAT32x3@0", "NORMAL:FLOAT32x3@12",
+                    "TANGENT:FLOAT32x4@24", "TEXCOORD_0:FLOAT32x2@40",
+                    "BLENDINDICES:UINT16x8@48", "BLENDWEIGHT:FLOAT32x8@64" }),
+            "skinned stream layout declares optional normals, tangents and UVs at stable offsets");
     }
+    byte[] streamVertices = File.ReadAllBytes(Path.Combine(package.SkinnedVertexStreamDirectory!,
+        "batches", "00000.vertices.bin"));
+    Assert(streamVertices.Length == 3 * Xbox360SkinnedVertexStreamPackageWriter.VertexStride &&
+        Math.Abs(BitConverter.ToSingle(streamVertices, 20) - 1f) < 0.0001f &&
+        Math.Abs(BitConverter.ToSingle(streamVertices, 24) - 1f) < 0.0001f &&
+        Math.Abs(BitConverter.ToSingle(streamVertices, 36) - 1f) < 0.0001f &&
+        Math.Abs(BitConverter.ToSingle(streamVertices, 40) - 0f) < 0.0001f &&
+        Math.Abs(BitConverter.ToSingle(streamVertices, 44) - 0f) < 0.0001f,
+        "binary skinned stream readback contains normal, tangent and UV attributes");
 
     string transformedPackagePath = Path.Combine(temp, "transformed-skinned-package");
     GlbAssetPackageBuildResult transformedPackage = new GlbAssetPackageBuilder().Build(
@@ -77,6 +138,12 @@ try
         "handedness-changing package transform reverses skeletal triangle winding");
     Assert(Math.Abs(transformedSkeletal.Document.Animation!.Tracks[0].Keyframes[1].Translation.Y - 2f) < 0.0001f,
         "combined package applies the same unit scale to skeletal animation translations");
+    Assert(Math.Abs(transformedSkeletal.Document.Mesh.Normals![0].Z - 1f) < 0.0001f &&
+        Math.Abs(transformedSkeletal.Document.Mesh.Tangents![0].X + 1f) < 0.0001f &&
+        Math.Abs(transformedSkeletal.Document.Mesh.Tangents![0].W + 1f) < 0.0001f &&
+        transformedSkeletal.Document.Mesh.TextureCoordinates![1].X == 1f,
+        "coordinate conversion reflects tangent direction/handedness and preserves normals/UVs");
+
     Assert(transformedPackage.SkinnedVertexStreamDirectory is not null &&
         File.Exists(Path.Combine(transformedPackage.SkinnedVertexStreamDirectory,
             Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)),
@@ -177,12 +244,16 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
     {
         WriteFloat(0.25f); WriteFloat(0); WriteFloat(0); WriteFloat(0);
     }
+    for (int i = 0; i < 3; i++) { WriteFloat(0); WriteFloat(0); WriteFloat(1); }
+    for (int i = 0; i < 3; i++) { WriteFloat(1); WriteFloat(0); WriteFloat(0); WriteFloat(1); }
+    WriteFloat(0); WriteFloat(0); WriteFloat(1); WriteFloat(0); WriteFloat(0); WriteFloat(1);
     byte[] bin = binary.ToArray();
 
     var attributes = new Dictionary<string, int>
     {
         ["POSITION"] = 0, ["JOINTS_0"] = 1, ["WEIGHTS_0"] = 2,
-        ["JOINTS_1"] = 7, ["WEIGHTS_1"] = 8
+        ["JOINTS_1"] = 7, ["WEIGHTS_1"] = 8,
+        ["NORMAL"] = 9, ["TANGENT"] = 10, ["TEXCOORD_0"] = 11
     };
     if (incompleteSecondSet) attributes.Remove("WEIGHTS_1");
 
@@ -200,7 +271,10 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { buffer = 0, byteOffset = 244, byteLength = 8 },
             new { buffer = 0, byteOffset = 252, byteLength = 24 },
             new { buffer = 0, byteOffset = 276, byteLength = 24 },
-            new { buffer = 0, byteOffset = 300, byteLength = 48 }
+            new { buffer = 0, byteOffset = 300, byteLength = 48 },
+            new { buffer = 0, byteOffset = 348, byteLength = 36 },
+            new { buffer = 0, byteOffset = 384, byteLength = 48 },
+            new { buffer = 0, byteOffset = 432, byteLength = 24 }
         },
         accessors = new object[]
         {
@@ -212,7 +286,10 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { bufferView = 5, componentType = 5126, count = 2, type = "SCALAR" },
             new { bufferView = 6, componentType = 5126, count = 2, type = "VEC3" },
             new { bufferView = 7, componentType = 5123, count = 3, type = "VEC4" },
-            new { bufferView = 8, componentType = 5126, count = 3, type = "VEC4" }
+            new { bufferView = 8, componentType = 5126, count = 3, type = "VEC4" },
+            new { bufferView = 9, componentType = 5126, count = 3, type = "VEC3" },
+            new { bufferView = 10, componentType = 5126, count = 3, type = "VEC4" },
+            new { bufferView = 11, componentType = 5126, count = 3, type = "VEC2" }
         },
         meshes = new[]
         {

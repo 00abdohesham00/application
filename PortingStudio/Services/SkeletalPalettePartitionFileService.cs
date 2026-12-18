@@ -17,7 +17,8 @@ public sealed record SkeletalPalettePartitionLoadResult(
 /// <summary>Safely persists a bounded skeletal palette partition report and payload.</summary>
 public sealed class SkeletalPalettePartitionFileService
 {
-    public const string CurrentSchema = "PortingStudio.SkeletalPalettePartition.v1";
+    public const string CurrentSchema = "PortingStudio.SkeletalPalettePartition.v2";
+    public const string LegacySchema = "PortingStudio.SkeletalPalettePartition.v1";
     public const long MaximumFileBytes = 256L * 1024 * 1024;
 
     private static readonly JsonSerializerOptions Options = new()
@@ -53,7 +54,7 @@ public sealed class SkeletalPalettePartitionFileService
             throw new InvalidDataException("Skeletal palette partition JSON is malformed or incompatible.", ex);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        if (document is null || document.Schema != CurrentSchema ||
+        if (document is null || (document.Schema != CurrentSchema && document.Schema != LegacySchema) ||
             string.IsNullOrWhiteSpace(document.SourceFileName) || document.Partition is null)
             throw new InvalidDataException("Skeletal palette partition schema or required metadata is missing.");
 
@@ -104,6 +105,11 @@ public sealed class SkeletalPalettePartitionFileService
                 if (sourceVertex < 0 || sourceVertex >= partition.SourceVertexCount ||
                     !float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
                     throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} has an invalid source index or position.");
+
+                if ((batch.Normals is not null && !IsFinite(batch.Normals[vertex])) ||
+                    (batch.Tangents is not null && !IsFinite(batch.Tangents[vertex])) ||
+                    (batch.TextureCoordinates is not null && !IsFinite(batch.TextureCoordinates[vertex])))
+                    throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} has non-finite optional attributes.");
 
                 IReadOnlyList<BoneWeight> weights = batch.VertexWeights[vertex];
                 if (weights is null || weights.Count == 0)
@@ -224,4 +230,14 @@ public sealed class SkeletalPalettePartitionFileService
             catch (UnauthorizedAccessException) { }
         }
     }
+    private static bool IsFinite(Vector3 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
+    private static bool IsFinite(Vector4 value) => float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z) && float.IsFinite(value.W);
+    private static bool IsFinite(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y);
+
+    private static bool MatchesOptional<T>(IReadOnlyList<T>? batch, IReadOnlyList<T>? source, int batchIndex, int sourceIndex)
+    {
+        if ((batch is null) != (source is null)) return false;
+        return batch is null || EqualityComparer<T>.Default.Equals(batch[batchIndex], source![sourceIndex]);
+    }
+
 }

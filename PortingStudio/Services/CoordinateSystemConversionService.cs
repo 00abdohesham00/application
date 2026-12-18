@@ -55,6 +55,17 @@ public sealed class CoordinateSystemConversionService
             positions[i] = Vector3.Transform(mesh.Positions[i], basis);
         }
 
+        Vector3[]? normals = mesh.Normals?.Select(normal =>
+            Vector3.Normalize(Vector3.TransformNormal(normal, basis))).ToArray();
+        Vector4[]? tangents = mesh.Tangents?.Select(tangent =>
+        {
+            Vector3 direction = Vector3.Normalize(Vector3.TransformNormal(
+                new Vector3(tangent.X, tangent.Y, tangent.Z), basis));
+            float handedness = transform.ReversesHandedness ? -tangent.W : tangent.W;
+            return new Vector4(direction, handedness);
+        }).ToArray();
+        Vector2[]? textureCoordinates = mesh.TextureCoordinates?.ToArray();
+
         var joints = new SkeletonJoint[mesh.Joints.Count];
         for (int i = 0; i < joints.Length; i++)
         {
@@ -87,7 +98,8 @@ public sealed class CoordinateSystemConversionService
                 : mesh.TriangleIndices[i + 2];
         }
 
-        var convertedMesh = new SkeletalMeshData(positions, joints, weights, indices);
+        var convertedMesh = new SkeletalMeshData(positions, joints, weights, indices,
+            normals, tangents, textureCoordinates);
         cancellationToken.ThrowIfCancellationRequested();
         _meshValidator.Validate(convertedMesh);
 

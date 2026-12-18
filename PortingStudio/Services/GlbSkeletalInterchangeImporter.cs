@@ -190,6 +190,10 @@ public sealed class GlbSkeletalInterchangeImporter
         JsonElement primitives = RequiredArray(mesh, "primitives");
         var positions = new List<Vector3>();
         var weights = new List<IReadOnlyList<BoneWeight>>();
+        var normals = new List<Vector3>();
+        var tangents = new List<Vector4>();
+        var textureCoordinates = new List<Vector2>();
+        bool? hasNormals = null, hasTangents = null, hasTextureCoordinates = null;
         var indices = new List<int>();
         int primitiveCount = 0;
         foreach (JsonElement primitive in primitives.EnumerateArray())
@@ -209,6 +213,15 @@ public sealed class GlbSkeletalInterchangeImporter
 
             Vector3[] primitivePositions = ReadVector3(positionAccessor, accessors, views, binary);
             int vertexCount = primitivePositions.Length;
+            Vector3[]? primitiveNormals = ReadOptionalVector3("NORMAL", attributes, vertexCount, accessors, views, binary);
+            Vector4[]? primitiveTangents = ReadOptionalVector4("TANGENT", attributes, vertexCount, accessors, views, binary);
+            Vector2[]? primitiveTextureCoordinates = ReadOptionalVector2("TEXCOORD_0", attributes, vertexCount, accessors, views, binary);
+            hasNormals = CheckAttributeConsistency(hasNormals, primitiveNormals is not null, "NORMAL");
+            hasTangents = CheckAttributeConsistency(hasTangents, primitiveTangents is not null, "TANGENT");
+            hasTextureCoordinates = CheckAttributeConsistency(hasTextureCoordinates, primitiveTextureCoordinates is not null, "TEXCOORD_0");
+            if (primitiveNormals is not null) normals.AddRange(primitiveNormals);
+            if (primitiveTangents is not null) tangents.AddRange(primitiveTangents);
+            if (primitiveTextureCoordinates is not null) textureCoordinates.AddRange(primitiveTextureCoordinates);
             if (positions.Count + vertexCount > MaximumVertices)
                 throw new InvalidDataException("Skinned GLB exceeds the 2-million-vertex safety limit.");
             int[][] jointValues = ReadUnsignedVector4(jointsAccessor, vertexCount, accessors, views, binary);
@@ -271,7 +284,11 @@ public sealed class GlbSkeletalInterchangeImporter
         if (primitiveCount == 0)
             throw new InvalidDataException("Selected skinned GLB mesh has no primitives.");
 
-        var skeletalMesh = new SkeletalMeshData(positions, joints, weights, indices);
+        var skeletalMesh = new SkeletalMeshData(
+            positions, joints, weights, indices,
+            hasNormals == true ? normals : null,
+            hasTangents == true ? tangents : null,
+            hasTextureCoordinates == true ? textureCoordinates : null);
         SkeletalMeshValidationReport validation = new SkeletalMeshDataValidator().Validate(skeletalMesh);
         (SkeletalAnimationClip? animation, SkeletalAnimationValidationReport? animationValidation) =
             ImportAnimation(root, nodes, nodeToJoint, accessors, views, binary, cancellationToken);
@@ -279,7 +296,8 @@ public sealed class GlbSkeletalInterchangeImporter
         {
             "Imported one embedded GLB skinned mesh node and its JOINTS_0/WEIGHTS_0 skin data into the neutral skeletal interchange model.",
             "Only one skinned mesh node, one skin, triangle-list primitives, up to JOINTS_0/WEIGHTS_0 and JOINTS_1/WEIGHTS_1, and embedded GLB buffer data are supported.",
-            "Node transforms on the mesh object, multiple skin-weight sets, morph targets, vertex normals/tangents/UVs, material bindings and retargeting are not imported.",
+            "Node transforms on the mesh object, multiple skin-weight sets, morph targets, material bindings and retargeting are not imported.",
+            "Optional NORMAL, TANGENT and TEXCOORD_0 attributes are imported as FLOAT accessors when present consistently across every primitive; other UV sets and normalized integer encodings are not imported.",
             "Animation import supports one clip with LINEAR translation, rotation and scale channels targeting joints in the selected skin. STEP, CUBICSPLINE, morph-weight and non-joint channels are rejected.",
             "This is a neutral interchange import only; it does not decode encrypted PS4 game assets or generate Xbox 360-native skinning or animation resources."
         };
@@ -514,6 +532,60 @@ public sealed class GlbSkeletalInterchangeImporter
         if (!parent.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException($"GLB requires a valid {name} array.");
         return value;
+    }
+
+    private static bool? CheckAttributeConsistency(bool? previous, bool present, string semantic)
+    {
+        if (previous.HasValue && previous.Value != present)
+            throw new InvalidDataException($"Skinned GLB {semantic} must be present on every primitive or none.");
+        return present;
+    }
+
+    private static Vector3[]? ReadOptionalVector3(string semantic, JsonElement attributes, int count,
+        JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary)
+    {
+        if (!attributes.TryGetProperty(semantic, out JsonElement accessorElement)) return null;
+        if (!accessorElement.TryGetInt32(out int accessor))
+            throw new InvalidDataException($"GLB {semantic} must reference a valid accessor.");
+        Vector3[] values = ReadVector3(accessor, accessors, views, binary);
+        if (values.Length != count)
+            throw new InvalidDataException($"GLB {semantic} accessor count must match POSITION.");
+        return values;
+    }
+
+    private static Vector4[]? ReadOptionalVector4(string semantic, JsonElement attributes, int count,
+        JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary)
+    {
+        if (!attributes.TryGetProperty(semantic, out JsonElement accessorElement)) return null;
+        if (!accessorElement.TryGetInt32(out int accessor))
+            throw new InvalidDataException($"GLB {semantic} must reference a valid accessor.");
+        float[] values = ReadFloatAccessor(accessor, "VEC4", 4, MaximumVertices, accessors, views, binary);
+        if (values.Length / 4 != count)
+            throw new InvalidDataException($"GLB {semantic} accessor count must match POSITION.");
+        var result = new Vector4[count];
+        for (int i = 0; i < count; i++)
+        {
+            float handedness = values[i * 4 + 3];
+            if (Math.Abs(Math.Abs(handedness) - 1f) > 0.001f)
+                throw new InvalidDataException($"GLB {semantic} vertex {i} tangent handedness must be -1 or 1.");
+            result[i] = new Vector4(values[i * 4], values[i * 4 + 1], values[i * 4 + 2], handedness);
+        }
+        return result;
+    }
+
+    private static Vector2[]? ReadOptionalVector2(string semantic, JsonElement attributes, int count,
+        JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary)
+    {
+        if (!attributes.TryGetProperty(semantic, out JsonElement accessorElement)) return null;
+        if (!accessorElement.TryGetInt32(out int accessor))
+            throw new InvalidDataException($"GLB {semantic} must reference a valid accessor.");
+        float[] values = ReadFloatAccessor(accessor, "VEC2", 2, MaximumVertices, accessors, views, binary);
+        if (values.Length / 2 != count)
+            throw new InvalidDataException($"GLB {semantic} accessor count must match POSITION.");
+        var result = new Vector2[count];
+        for (int i = 0; i < count; i++)
+            result[i] = new Vector2(values[i * 2], values[i * 2 + 1]);
+        return result;
     }
 
     private static Vector3[] ReadVector3(int index, JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary)

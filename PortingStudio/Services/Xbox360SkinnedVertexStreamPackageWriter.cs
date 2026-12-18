@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -65,7 +66,7 @@ public sealed record Xbox360SkinnedVertexStreamPackageResult(
 public sealed class Xbox360SkinnedVertexStreamPackageWriter
 {
     public const string ManifestFileName = "portingstudio-xbox360-skinned-streams.json";
-    public const int VertexStride = 60;
+    public const int VertexStride = 96;
     private const int MaximumBatches = 100_000;
     private const int MaximumOutputVertices = 20_000_000;
     private const int MaximumTriangles = 10_000_000;
@@ -159,13 +160,13 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             string[] limitations =
             [
                 "This is an application-defined skinned vertex/index intermediate, not an Xbox 360 XDK vertex declaration, XG/XPR resource or compiled GPU fetch descriptor.",
-                "Vertex layout is Position FLOAT3, eight palette-local UInt16 blend indices and eight FLOAT32 blend weights (60-byte stride), all little-endian.",
+                "Vertex layout reserves 96 little-endian bytes: Position FLOAT3@0, optional Normal FLOAT3@12, optional Tangent FLOAT4@24, optional TEXCOORD_0 FLOAT2@40, eight palette-local UInt16 blend indices@48 and eight FLOAT32 blend weights@64. Missing optional attributes are zero-filled and omitted from the manifest attribute list.",
                 "Index payloads use UInt32 little-endian so palette batches are not artificially limited to 65535 vertices.",
                 "The 75-joint palette cap is a conservative planning limit, not a verified hardware or title-specific limit.",
-                "Normals, tangents, UVs, colors, morph targets, LODs, collision, animation compression, runtime bindings and native resource packaging are not generated."
+                "Colors, additional UV sets, morph targets, LODs, collision, animation compression, runtime bindings and native resource packaging are not generated."
             ];
             var manifest = new Xbox360SkinnedVertexStreamManifest(
-                1, "PortingStudio.Xbox360SkinnedVertexStreamIntermediate",
+                2, "PortingStudio.Xbox360SkinnedVertexStreamIntermediate",
                 Path.GetFileName(skeletonPath), skeletonHash,
                 Path.GetFileName(palettePath), paletteHash,
                 skeletal.MeshReport.VertexCount, skeletal.MeshReport.TriangleCount,
@@ -176,7 +177,7 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                 skeletal.AnimationReport?.TrackCount ?? 0,
                 skeletal.AnimationReport?.KeyframeCount ?? 0,
                 VertexStride, "LittleEndian", "UInt32", "LittleEndian",
-                ["POSITION:FLOAT32x3@0", "BLENDINDICES:UINT16x8@12", "BLENDWEIGHT:FLOAT32x8@28"],
+                BuildAttributeLayout(skeletal.Document.Mesh),
                 records.AsReadOnly(), limitations);
 
             string manifestPath = Path.Combine(staging, ManifestFileName);
@@ -242,18 +243,13 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             return Failure("Skinned vertex-stream manifest could not be read: " + ex.Message);
         }
 
-        if (manifest is null || manifest.SchemaVersion != 1 ||
+        if (manifest is null || manifest.SchemaVersion != 2 ||
             manifest.PackageKind != "PortingStudio.Xbox360SkinnedVertexStreamIntermediate" ||
             manifest.VertexStride != VertexStride ||
             manifest.VertexByteOrder != "LittleEndian" ||
             manifest.IndexFormat != "UInt32" || manifest.IndexByteOrder != "LittleEndian" ||
             manifest.Attributes is null ||
-            !manifest.Attributes.SequenceEqual(new[]
-            {
-                "POSITION:FLOAT32x3@0",
-                "BLENDINDICES:UINT16x8@12",
-                "BLENDWEIGHT:FLOAT32x8@28"
-            }, StringComparer.Ordinal) ||
+            !IsSupportedAttributeLayout(manifest.Attributes) ||
             manifest.Batches is null || manifest.Batches.Count is < 1 or > MaximumBatches ||
             manifest.JointCount is < 1 or > 256 ||
             manifest.SourceVertexCount is < 1 or > 10_000_000 ||
@@ -328,7 +324,11 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                     issues.Add($"Batch {i} payload is missing or fails its SHA-256/size check.");
                     continue;
                 }
-                if (!ValidateVertexPayload(vertexPath, batch.VertexCount, batch.PaletteJointCount, cancellationToken) ||
+                if (!ValidateVertexPayload(vertexPath, batch.VertexCount, batch.PaletteJointCount,
+                    manifest.Attributes.Contains("NORMAL:FLOAT32x3@12", StringComparer.Ordinal),
+                    manifest.Attributes.Contains("TANGENT:FLOAT32x4@24", StringComparer.Ordinal),
+                    manifest.Attributes.Contains("TEXCOORD_0:FLOAT32x2@40", StringComparer.Ordinal),
+                    cancellationToken) ||
                     !ValidateIndexPayload(indexPath, batch.VertexCount, batch.TriangleCount, cancellationToken))
                 {
                     issues.Add($"Batch {i} vertex/index payload contains invalid values.");
@@ -378,6 +378,22 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             WriteFloat(buffer, 0, position.X);
             WriteFloat(buffer, 4, position.Y);
             WriteFloat(buffer, 8, position.Z);
+            if (batch.Normals is not null)
+            {
+                Vector3 normal = batch.Normals[vertex];
+                WriteFloat(buffer, 12, normal.X); WriteFloat(buffer, 16, normal.Y); WriteFloat(buffer, 20, normal.Z);
+            }
+            if (batch.Tangents is not null)
+            {
+                Vector4 tangent = batch.Tangents[vertex];
+                WriteFloat(buffer, 24, tangent.X); WriteFloat(buffer, 28, tangent.Y);
+                WriteFloat(buffer, 32, tangent.Z); WriteFloat(buffer, 36, tangent.W);
+            }
+            if (batch.TextureCoordinates is not null)
+            {
+                Vector2 uv = batch.TextureCoordinates[vertex];
+                WriteFloat(buffer, 40, uv.X); WriteFloat(buffer, 44, uv.Y);
+            }
             IReadOnlyList<BoneWeight> weights = batch.VertexWeights[vertex];
             if (weights.Count is < 1 or > 8)
                 throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} has an unsupported influence count.");
@@ -388,8 +404,8 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                 if (weight.JointIndex < 0 || weight.JointIndex >= batch.GlobalJointIndices.Count ||
                     !float.IsFinite(weight.Weight) || weight.Weight <= 0)
                     throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} has an invalid influence.");
-                BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(12 + influence * 2, 2), checked((ushort)weight.JointIndex));
-                WriteFloat(buffer, 28 + influence * 4, weight.Weight);
+                BinaryPrimitives.WriteUInt16LittleEndian(buffer.Slice(48 + influence * 2, 2), checked((ushort)weight.JointIndex));
+                WriteFloat(buffer, 64 + influence * 4, weight.Weight);
                 sum += weight.Weight;
             }
             if (Math.Abs(sum - 1f) > 0.001f)
@@ -414,7 +430,8 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
         stream.Flush(true);
     }
 
-    private static bool ValidateVertexPayload(string path, int vertexCount, int paletteCount, CancellationToken cancellationToken)
+    private static bool ValidateVertexPayload(string path, int vertexCount, int paletteCount,
+        bool hasNormals, bool hasTangents, bool hasTextureCoordinates, CancellationToken cancellationToken)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, HashBufferSize, FileOptions.SequentialScan);
         Span<byte> buffer = stackalloc byte[VertexStride];
@@ -425,12 +442,28 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             float x = ReadFloat(buffer, 0), y = ReadFloat(buffer, 4), z = ReadFloat(buffer, 8);
             if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
                 return false;
+            if (hasNormals)
+            {
+                float nx = ReadFloat(buffer, 12), ny = ReadFloat(buffer, 16), nz = ReadFloat(buffer, 20);
+                if (!float.IsFinite(nx) || !float.IsFinite(ny) || !float.IsFinite(nz) ||
+                    nx * nx + ny * ny + nz * nz < 1e-12f) return false;
+            }
+            if (hasTangents)
+            {
+                float tx = ReadFloat(buffer, 24), ty = ReadFloat(buffer, 28);
+                float tz = ReadFloat(buffer, 32), tw = ReadFloat(buffer, 36);
+                if (!float.IsFinite(tx) || !float.IsFinite(ty) || !float.IsFinite(tz) ||
+                    !float.IsFinite(tw) || tx * tx + ty * ty + tz * tz < 1e-12f ||
+                    Math.Abs(Math.Abs(tw) - 1f) > 0.001f) return false;
+            }
+            if (hasTextureCoordinates &&
+                (!float.IsFinite(ReadFloat(buffer, 40)) || !float.IsFinite(ReadFloat(buffer, 44)))) return false;
             float total = 0;
             bool zeroSeen = false;
             for (int influence = 0; influence < 8; influence++)
             {
-                ushort joint = BinaryPrimitives.ReadUInt16LittleEndian(buffer.Slice(12 + influence * 2, 2));
-                float weight = ReadFloat(buffer, 28 + influence * 4);
+                ushort joint = BinaryPrimitives.ReadUInt16LittleEndian(buffer.Slice(48 + influence * 2, 2));
+                float weight = ReadFloat(buffer, 64 + influence * 4);
                 if (!float.IsFinite(weight) || weight < 0)
                     return false;
                 if (weight == 0)
@@ -461,6 +494,33 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                 return false;
         }
         return stream.Position == stream.Length;
+    }
+
+    private static IReadOnlyList<string> BuildAttributeLayout(SkeletalMeshData mesh)
+    {
+        var attributes = new List<string> { "POSITION:FLOAT32x3@0" };
+        if (mesh.Normals is not null) attributes.Add("NORMAL:FLOAT32x3@12");
+        if (mesh.Tangents is not null) attributes.Add("TANGENT:FLOAT32x4@24");
+        if (mesh.TextureCoordinates is not null) attributes.Add("TEXCOORD_0:FLOAT32x2@40");
+        attributes.Add("BLENDINDICES:UINT16x8@48");
+        attributes.Add("BLENDWEIGHT:FLOAT32x8@64");
+        return attributes.AsReadOnly();
+    }
+
+    private static bool IsSupportedAttributeLayout(IReadOnlyList<string>? attributes)
+    {
+        if (attributes is null) return false;
+        var expected = new List<string> { "POSITION:FLOAT32x3@0" };
+        foreach (string optional in new[]
+        {
+            "NORMAL:FLOAT32x3@12",
+            "TANGENT:FLOAT32x4@24",
+            "TEXCOORD_0:FLOAT32x2@40"
+        })
+            if (attributes.Contains(optional, StringComparer.Ordinal)) expected.Add(optional);
+        expected.Add("BLENDINDICES:UINT16x8@48");
+        expected.Add("BLENDWEIGHT:FLOAT32x8@64");
+        return attributes.SequenceEqual(expected, StringComparer.Ordinal);
     }
 
     private static void WriteFloat(Span<byte> buffer, int offset, float value)

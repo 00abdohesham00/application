@@ -8,7 +8,10 @@ public sealed record SkeletalPaletteBatch(
     IReadOnlyList<int> SourceVertexIndices,
     IReadOnlyList<Vector3> Positions,
     IReadOnlyList<IReadOnlyList<BoneWeight>> VertexWeights,
-    IReadOnlyList<int> TriangleIndices);
+    IReadOnlyList<int> TriangleIndices,
+    IReadOnlyList<Vector3>? Normals = null,
+    IReadOnlyList<Vector4>? Tangents = null,
+    IReadOnlyList<Vector2>? TextureCoordinates = null);
 
 public sealed record SkeletalPalettePartitionResult(
     int MaximumPaletteJoints,
@@ -51,6 +54,9 @@ public sealed class SkeletalPalettePartitionService
         var sourceVertices = new List<int>();
         var positions = new List<Vector3>();
         var vertexWeights = new List<IReadOnlyList<BoneWeight>>();
+        var normals = mesh.Normals is null ? null : new List<Vector3>();
+        var tangents = mesh.Tangents is null ? null : new List<Vector4>();
+        var textureCoordinates = mesh.TextureCoordinates is null ? null : new List<Vector2>();
         var triangleIndices = new List<int>();
         int outputVertexCount = 0;
 
@@ -65,13 +71,19 @@ public sealed class SkeletalPalettePartitionService
                 sourceVertices.ToArray(),
                 positions.ToArray(),
                 vertexWeights.ToArray(),
-                triangleIndices.ToArray()));
+                triangleIndices.ToArray(),
+                normals?.ToArray(),
+                tangents?.ToArray(),
+                textureCoordinates?.ToArray()));
             palette.Clear();
             paletteLookup.Clear();
             sourceToBatchVertex.Clear();
             sourceVertices.Clear();
             positions.Clear();
             vertexWeights.Clear();
+            normals?.Clear();
+            tangents?.Clear();
+            textureCoordinates?.Clear();
             triangleIndices.Clear();
         }
 
@@ -121,6 +133,9 @@ public sealed class SkeletalPalettePartitionService
                             paletteLookup[influence.JointIndex], influence.Weight))
                         .OrderBy(influence => influence.JointIndex)
                         .ToArray());
+                    if (normals is not null) normals.Add(mesh.Normals![sourceVertex]);
+                    if (tangents is not null) tangents.Add(mesh.Tangents![sourceVertex]);
+                    if (textureCoordinates is not null) textureCoordinates.Add(mesh.TextureCoordinates![sourceVertex]);
                     outputVertexCount++;
                 }
                 triangleIndices.Add(batchVertex);

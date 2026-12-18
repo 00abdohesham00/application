@@ -351,3 +351,16 @@ CI for the dependency graph test batch exposed malformed C# escaping in its four
 
 
 The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc95d253e077de33c`. Windows CI run #2727 passed on that exact head: https://github.com/00abdohesham00/application/actions/runs/50396185224. No source code changed in that documentation-only commit.
+
+
+## Latest skeletal attribute preservation batch — 2026-12-18 (CI pending)
+
+- Skeletal mesh model adds optional per-vertex normals (Vector3), tangents (Vector4 including handedness), and TEXCOORD_0 (Vector2).
+- Skeletal interchange schema is now v2; the reader remains backward-compatible with v1 files whose mesh JSON lacks these optional arrays.
+- GLB skinned import reads FLOAT NORMAL, TANGENT and TEXCOORD_0 accessors, validates vertex counts and consistent semantic presence across all primitives.
+- Mesh validator rejects mismatched counts, non-finite values, zero-length normals/tangent directions, and invalid tangent handedness.
+- Coordinate conversion applies axis reflections to normals/tangents, normalizes directions, flips tangent W when handedness changes, and preserves UV values.
+- Palette partition batches duplicate and preserve the optional attributes; palette sidecar reader validates counts, finite values, and correspondence to source vertices.
+- Skinned stream writer now serializes a 96-byte intermediate record with stable offsets for position, optional normal/tangent/UV, blend indices and weights; manifest attribute list identifies the semantics actually present. This is not a native Xbox 360 fetch declaration.
+- Tests extend the synthetic GLB fixture and cover schema-v1 read compatibility, schema-v2 round-trip, partition propagation, coordinate reflections, and binary stream attribute offsets.
+- CI pending. Remaining gaps include normalized integer attribute accessors, additional UV sets, colors, morph targets, material bindings and actual native resource/runtime integration.

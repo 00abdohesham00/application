@@ -472,3 +472,6 @@ These remain engineering estimates. No proprietary PS4 game assets or keys have 
 
 
 **Documentation/CI confirmation:** the checkpoint documentation itself was committed at `cfb5970e69ef000cc947c70cc95d253e077de33c`; Windows CI run [#2727](https://github.com/00abdohesham00/application/actions/runs/50396185224) passed on that exact branch head. The latest code-bearing implementation remains `db17e33f61b196fc25f083dd031598814c025ce4`.
+
+
+**2026-12-18 — Skeletal vertex attribute preservation (CI pending):** upgraded skeletal interchange to schema v2 while retaining schema-v1 read compatibility. Skinned GLB import now reads FLOAT NORMAL, TANGENT (including handedness), and TEXCOORD_0 accessors; validates optional semantic consistency/counts; and carries the data through mesh validation, coordinate conversion, palette partitioning and palette sidecar validation. Skinned stream payloads now use a 96-byte application-defined layout with optional attribute descriptors and updated blend offsets. Added synthetic GLB, v1 compatibility, coordinate reflection, partition preservation and binary read-back regression checks. This does not add additional UV sets, normalized integer attribute decoding, morph targets, or native Xbox resource output.
