@@ -107,6 +107,19 @@ try
         [sourceObj, sourceObj2], sourceProject, integratedPackage);
     PreparedPackageMeshConversionResult converted =
         await new PreparedPackageMeshConversionService().ConvertAsync(integratedPackage);
+    using (var cancellation = new CancellationTokenSource())
+    {
+        cancellation.Cancel();
+        bool batchCancelled = false;
+        try
+        {
+            await new PreparedPackageVertexStreamBatchService().ConvertAsync(integratedPackage, cancellation.Token);
+        }
+        catch (OperationCanceledException) { batchCancelled = true; }
+        Check("Prepared-package vertex-stream batch observes cancellation before staging output",
+            batchCancelled && !Directory.Exists(Path.Combine(integratedPackage, "Xbox360-Preparation", "VertexStreams")));
+    }
+
     PreparedPackageVertexStreamBatchResult vertexBatch =
         await new PreparedPackageVertexStreamBatchService().ConvertAsync(integratedPackage);
     string integratedManifestPath = Path.Combine(integratedPackage, "portingstudio-package-manifest.json");
@@ -126,19 +139,6 @@ try
         File.Exists(vertexBatch.ReportPath) &&
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
-
-    using (var cancellation = new CancellationTokenSource())
-    {
-        cancellation.Cancel();
-        bool batchCancelled = false;
-        try
-        {
-            await new PreparedPackageVertexStreamBatchService().ConvertAsync(integratedPackage, cancellation.Token);
-        }
-        catch (OperationCanceledException) { batchCancelled = true; }
-        Check("Prepared-package vertex-stream batch observes cancellation before staging output",
-            batchCancelled && !Directory.Exists(Path.Combine(integratedPackage, "Xbox360-Preparation", "VertexStreams")));
-    }
 
     string tamperedOutput = Path.Combine(root, "tampered-index");
     DirectoryCopy(outputV2, tamperedOutput);
