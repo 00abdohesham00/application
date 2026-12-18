@@ -109,56 +109,68 @@ finally
 }
 
 
-    string extractionPkg = Path.Combine(tempRoot, "extractable.pkg");
-    byte[] extractionPayload = Encoding.ASCII.GetBytes("public plaintext metadata");
-    File.WriteAllBytes(extractionPkg, BuildPkgWithEntries(false,
-        (0x1000u, 0u, extractionPayload),
-        (0x9999u, 0u, Encoding.ASCII.GetBytes("untrusted name table path"))));
-    string extractionOutput = Path.Combine(tempRoot, "extracted");
-    Ps4PkgMetadataExtractionResult extraction = new Ps4PkgUnencryptedMetadataExtractor()
-        .Extract(extractionPkg, extractionOutput);
-    string copiedMetadata = Path.Combine(extractionOutput, "param.sfo");
-    if (!File.Exists(copiedMetadata) ||
-        !File.ReadAllBytes(copiedMetadata).SequenceEqual(extractionPayload) ||
-        extraction.Report.ExtractedEntries.Count != 1 ||
-        extraction.Report.SkippedEntries.Count != 1 ||
-        !File.Exists(extraction.ReportPath))
-        throw new Exception("Safe PKG metadata extraction did not copy only the fixed allowlist path.");
+    string extractionRoot = Path.Combine(Path.GetTempPath(), "Ps4Metadata.ExtractionTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(extractionRoot);
+try
+{
+    string extractionPkg = Path.Combine(extractionRoot, "extractable.pkg");
+        byte[] extractionPayload = Encoding.ASCII.GetBytes("public plaintext metadata");
+        File.WriteAllBytes(extractionPkg, BuildPkgWithEntries(false,
+            (0x1000u, 0u, extractionPayload),
+            (0x9999u, 0u, Encoding.ASCII.GetBytes("untrusted name table path"))));
+        string extractionOutput = Path.Combine(extractionRoot, "extracted");
+        Ps4PkgMetadataExtractionResult extraction = new Ps4PkgUnencryptedMetadataExtractor()
+            .Extract(extractionPkg, extractionOutput);
+        string copiedMetadata = Path.Combine(extractionOutput, "param.sfo");
+        if (!File.Exists(copiedMetadata) ||
+            !File.ReadAllBytes(copiedMetadata).SequenceEqual(extractionPayload) ||
+            extraction.Report.ExtractedEntries.Count != 1 ||
+            extraction.Report.SkippedEntries.Count != 1 ||
+            !File.Exists(extraction.ReportPath))
+            throw new Exception("Safe PKG metadata extraction did not copy only the fixed allowlist path.");
+        
+        string encryptedPkg = Path.Combine(extractionRoot, "encrypted.pkg");
+        File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(false,
+            (0x1000u, 0x80000000u, extractionPayload)));
+        string encryptedOutput = Path.Combine(extractionRoot, "encrypted-output");
+        Ps4PkgMetadataExtractionResult encryptedExtraction = new Ps4PkgUnencryptedMetadataExtractor()
+            .Extract(encryptedPkg, encryptedOutput);
+        if (encryptedExtraction.Report.ExtractedEntries.Count != 0 ||
+            encryptedExtraction.Report.SkippedEntries.Count != 1 ||
+            Directory.EnumerateFiles(encryptedOutput, "*", SearchOption.AllDirectories)
+                .Any(path => !Path.GetFileName(path).Equals(Ps4PkgUnencryptedMetadataExtractor.ReportFileName, StringComparison.Ordinal)))
+            throw new Exception("Encrypted PKG metadata entry was not safely skipped.");
+        
+        string invalidRangePkg = Path.Combine(extractionRoot, "invalid-range.pkg");
+        File.WriteAllBytes(invalidRangePkg, BuildPkgWithEntries(true,
+            (0x1000u, 0u, extractionPayload)));
+        string invalidRangeOutput = Path.Combine(extractionRoot, "invalid-range-output");
+        bool invalidRangeRejected = false;
+        try { new Ps4PkgUnencryptedMetadataExtractor().Extract(invalidRangePkg, invalidRangeOutput); }
+        catch (InvalidDataException) { invalidRangeRejected = true; }
+        if (!invalidRangeRejected || Directory.Exists(invalidRangeOutput))
+            throw new Exception("Invalid PKG entry ranges must be rejected before creating output.");
+        
+        string duplicatePkg = Path.Combine(extractionRoot, "duplicate.pkg");
+        File.WriteAllBytes(duplicatePkg, BuildPkgWithEntries(false,
+            (0x1000u, 0u, extractionPayload),
+            (0x1000u, 0u, Encoding.ASCII.GetBytes("second copy"))));
+        string duplicateOutput = Path.Combine(extractionRoot, "duplicate-output");
+        bool duplicateRejected = false;
+        try { new Ps4PkgUnencryptedMetadataExtractor().Extract(duplicatePkg, duplicateOutput); }
+        catch (InvalidDataException) { duplicateRejected = true; }
+        if (!duplicateRejected ||
+            Directory.EnumerateFileSystemEntries(duplicateOutput).Any())
+            throw new Exception("Duplicate allowlisted destinations must fail without publishing partial output.");
     
-    string encryptedPkg = Path.Combine(tempRoot, "encrypted.pkg");
-    File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(false,
-        (0x1000u, 0x80000000u, extractionPayload)));
-    string encryptedOutput = Path.Combine(tempRoot, "encrypted-output");
-    Ps4PkgMetadataExtractionResult encryptedExtraction = new Ps4PkgUnencryptedMetadataExtractor()
-        .Extract(encryptedPkg, encryptedOutput);
-    if (encryptedExtraction.Report.ExtractedEntries.Count != 0 ||
-        encryptedExtraction.Report.SkippedEntries.Count != 1 ||
-        Directory.EnumerateFiles(encryptedOutput, "*", SearchOption.AllDirectories)
-            .Any(path => !Path.GetFileName(path).Equals(Ps4PkgUnencryptedMetadataExtractor.ReportFileName, StringComparison.Ordinal)))
-        throw new Exception("Encrypted PKG metadata entry was not safely skipped.");
     
-    string invalidRangePkg = Path.Combine(tempRoot, "invalid-range.pkg");
-    File.WriteAllBytes(invalidRangePkg, BuildPkgWithEntries(true,
-        (0x1000u, 0u, extractionPayload)));
-    string invalidRangeOutput = Path.Combine(tempRoot, "invalid-range-output");
-    bool invalidRangeRejected = false;
-    try { new Ps4PkgUnencryptedMetadataExtractor().Extract(invalidRangePkg, invalidRangeOutput); }
-    catch (InvalidDataException) { invalidRangeRejected = true; }
-    if (!invalidRangeRejected || Directory.Exists(invalidRangeOutput))
-        throw new Exception("Invalid PKG entry ranges must be rejected before creating output.");
     
-    string duplicatePkg = Path.Combine(tempRoot, "duplicate.pkg");
-    File.WriteAllBytes(duplicatePkg, BuildPkgWithEntries(false,
-        (0x1000u, 0u, extractionPayload),
-        (0x1000u, 0u, Encoding.ASCII.GetBytes("second copy"))));
-    string duplicateOutput = Path.Combine(tempRoot, "duplicate-output");
-    bool duplicateRejected = false;
-    try { new Ps4PkgUnencryptedMetadataExtractor().Extract(duplicatePkg, duplicateOutput); }
-    catch (InvalidDataException) { duplicateRejected = true; }
-    if (!duplicateRejected ||
-        Directory.EnumerateFileSystemEntries(duplicateOutput).Any())
-        throw new Exception("Duplicate allowlisted destinations must fail without publishing partial output.");
-
+}
+finally
+{
+    try { Directory.Delete(extractionRoot, recursive: true); }
+    catch { }
+}
 
     static byte[] BuildPkgWithEntries(
         bool corruptFirstEntryOffset,
