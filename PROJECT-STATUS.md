@@ -299,3 +299,6 @@ The PS4 metadata report validator now requires every root, extracted-entry and s
 - PS4 metadata focused checks: passed, including required-field rejection.
 - PS4 PKG fingerprint focused checks: passed.
 - Full regression, semantic, shader and Xenos tiler execution was skipped by the active development workflow policy.
+
+
+**New PS4 package comparison feature (CI pending):** added a bounded Ps4PkgFingerprintComparisonService and WPF **Compare Two PKGs** workflow. Users select a baseline and newer authorized PKG; the app fingerprints each raw entry and produces a JSON diff classifying entry IDs as unchanged, changed, added, removed or ambiguous. Duplicate IDs are explicitly ambiguous rather than guessed; offsets are ignored; ciphertext remains raw bytes. Added focused tests for all five classifications, invalid hash rejection and cancellation. This is a package-level byte comparison, not semantic game-asset diffing.

@@ -20,3 +20,12 @@ The application can calculate a SHA-256 fingerprint for every entry payload in a
 ## Important limitations
 
 A matching hash establishes byte-for-byte identity for the hashed stored payload only. It does not prove package authenticity, signature validity, successful decryption, decompression, or compatibility with a PS4 or Xbox 360 runtime. No keys are derived and no encrypted content is decrypted. This is an integrity and comparison primitive for authorized package analysis, not a game-content extractor.
+
+
+## Comparing two PKG builds
+
+The desktop toolbar also provides **Compare Two PKGs**. Select the baseline package first and the newer package second. The workflow fingerprints both packages with the same bounded raw-entry SHA-256 service, then writes a JSON comparison report.
+
+Entries are matched by numeric PKG entry ID. The report classifies IDs as unchanged, changed, added, removed, or ambiguous. An ID duplicated in either package is marked ambiguous; the comparer does not guess which duplicate corresponds to which. File offsets are ignored because entry placement can change between builds. The report includes before/after entry details and explicit limitations.
+
+This comparison is byte-level only. A changed hash does not explain what changed inside a model, texture, script, or other resource. Encrypted payloads remain ciphertext and are never decrypted. The operation is cancellable and writes the report through a temporary file before publication.

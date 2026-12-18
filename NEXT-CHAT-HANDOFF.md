@@ -171,3 +171,10 @@ GitHub Actions PR run `50378473749` passed at the latest code checkpoint:
 - Broad regression, semantic, shader and Xenos suites remain deferred on this development branch.
 
 The full game-port boundary is unchanged: no encrypted PFS extraction, native XPR/XG/XDK output, real LEGO game-asset validation or Xbox 360 runtime validation is claimed.
+
+
+## 2026-12-18 — PS4 PKG build comparison added
+
+Added Ps4PkgFingerprintComparisonService and a desktop toolbar action **Compare Two PKGs**. Select two authorized PKGs in baseline/newer order; the workflow computes bounded raw SHA-256 fingerprints for both and writes a JSON report. Entry IDs are classified as unchanged, changed, added, removed or ambiguous. Duplicate IDs are never paired heuristically. Offsets are ignored, encrypted payloads remain ciphertext, and the report is explicitly non-semantic.
+
+Focused test fixtures cover all five classifications, invalid SHA-256 rejection and cancellation. The latest code commit at the time of this note must be checked in CI before pulling; do not claim validation until the current workflow run has completed.
