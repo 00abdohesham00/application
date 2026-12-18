@@ -169,11 +169,19 @@ public sealed class SkeletalPalettePartitionFileService
                 }
             }
 
+            var referencedBatchVertices = new bool[batch.Positions.Count];
             foreach (int index in batch.TriangleIndices)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (index < 0 || index >= batch.Positions.Count)
                     throw new InvalidDataException($"Palette batch {batch.BatchIndex} contains an index outside its local vertex array.");
+                referencedBatchVertices[index] = true;
+            }
+            for (int vertex = 0; vertex < referencedBatchVertices.Length; vertex++)
+            {
+                if ((vertex & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
+                if (!referencedBatchVertices[vertex])
+                    throw new InvalidDataException($"Palette batch {batch.BatchIndex} contains an unreferenced output vertex.");
             }
 
             if (sourceMesh is not null)
