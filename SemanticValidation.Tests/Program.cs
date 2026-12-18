@@ -144,6 +144,31 @@ try
         duplicateGraphResult.Warnings.Any(warning =>
             warning.Contains("duplicate", StringComparison.OrdinalIgnoreCase)));
 
+    string oversizedImagePackage = NewPackage("oversized-image-inventory");
+    string oversizedImageMaterialsDirectory = Path.Combine(oversizedImagePackage, "materials");
+    Directory.CreateDirectory(oversizedImageMaterialsDirectory);
+    File.WriteAllText(Path.Combine(oversizedImageMaterialsDirectory, "materials.json"),
+        JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            sourceFile = "oversized.glb",
+            sourceSha256 = new string('A', 64),
+            materialCount = 0,
+            images = Enumerable.Range(0, 9).Select(index => new
+            {
+                FileName = $"image_{index:D4}.png",
+                ByteLength = 64 * 1024 * 1024,
+                Sha256 = new string('A', 64)
+            }).ToArray(),
+            materials = Array.Empty<object>()
+        }));
+    PreparedPackageDependencyGraphResult oversizedImageResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(oversizedImagePackage);
+    Check("dependency graph rejects GLB image inventories above the aggregate payload limit",
+        oversizedImageResult.UnresolvedReferences > 0 &&
+        oversizedImageResult.Warnings.Any(warning =>
+            warning.Contains("512-MiB aggregate payload limit", StringComparison.OrdinalIgnoreCase)));
+
     string materialBindingPath = Path.Combine(skeletalDirectory, "material-bindings.json");
     string validMaterialBinding = File.ReadAllText(materialBindingPath);
     File.WriteAllText(materialBindingPath,
