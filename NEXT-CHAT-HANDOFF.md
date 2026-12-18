@@ -117,3 +117,31 @@ The TGA and DDS Xenos exports are intermediate tiled texture data/packages. They
 ## Working preference
 
 The user wants implementation to continue in substantial batches, not repeated status-only messages. Do not ask them to pull after every commit. Provide a concise status and exact pull command only when a useful checkpoint is ready. The user prefers complete working changes and clear limitations over speculative claims.
+
+
+## 2026-12-18 — Latest implementation handoff
+
+The active branch remains `claude-code-development`. The latest verified code checkpoint is `edd2cd0ca5fc8b0d1e80f90bda5397da5e8d67d3`; later commits on the branch are documentation/metadata-only and the current head must be fetched from GitHub before pulling.
+
+### New work since the previous handoff
+
+- TT Games opaque DAT extraction now verifies staged output before publishing, inventories every file and directory, rejects unexpected nested/empty directories and reparse points, and checks linked output parents before creating directories.
+- PS4 plaintext PKG metadata verification now walks directories manually, checks each existing ancestor for reparse points before traversing, rejects unexpected empty directories, and uses a reusable immutable allowlist.
+- Xbox 360 vertex-stream package verification now rejects unexpected directories, path-bearing source filenames, duplicate or case-variant JSON keys, unknown nested fields, and malformed/oversized manifests.
+- Vertex-stream writer orthogonalizes small residual tangent/normal error before packing; PSMB reader's strict source tangent and handedness validation remains in place.
+- Development-branch CI now executes the focused vertex-stream test project on pushes.
+
+### Verified CI checkpoint
+
+GitHub Actions pull-request run `50376460015` for `edd2cd0ca5fc8b0d1e80f90bda5397da5e8d67d3` passed:
+- WPF Release build: 0 warnings / 0 errors.
+- Regression project compilation: passed.
+- TT Games opaque extraction: **35 passed / 0 failed**, including symbolic-link output-parent rejection.
+- Xbox 360 vertex-stream tests: **20 passed / 0 failed**.
+- PS4 metadata focused checks: passed, including exact file/directory inventory validation.
+- PS4 PKG fingerprint focused checks: passed.
+- Broad regression, semantic validation, shader generation and Xenos tiler suites were skipped by the development workflow policy. No real LEGO asset or Xbox 360 runtime validation is claimed.
+
+### Remaining boundary
+
+The DAT bytes are still opaque stored ranges, not decoded TT Games assets. PS4 encrypted PFS/game content remains outside the plaintext metadata workflow. Vertex-stream and Xenos outputs remain application-defined intermediates rather than native XPR/XG/XDK-validated resources. Continue implementing evidence-backed format support, and keep real-game/runtime validation separate from synthetic CI.

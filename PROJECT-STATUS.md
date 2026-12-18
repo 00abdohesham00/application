@@ -251,3 +251,23 @@ The local pull brings down the branch commits that are actually pushed to GitHub
 - Regression coverage includes BC1, BC3 and BC5 ATI2 package generation/verification, source identity, duplicate-property rejection, payload-tampering detection and pre-cancellation. CI execution is pending; do not interpret compilation as execution.
 - Package manifests preserve the source filename, byte count and SHA-256; the verifier can verify the original source file and rejects source mismatches, incomplete identity and duplicate JSON properties.
 - This remains an intermediate asset-data workflow, not a native XPR/XG resource or a complete game port. Packed mip tails, title-specific metadata and runtime bindings are not generated.
+
+
+## 2026-12-18 — Verified extraction and vertex-stream hardening checkpoint
+
+This section supersedes older "awaiting verification" notes above for the workflows listed here.
+
+- **TT Games opaque DAT extraction:** staged output is independently reopened and verified before publication. The verifier checks every file and directory, rejects unexpected nested/empty folders and reparse points, and bounds its inventory walk. The extractor now rejects linked output-parent ancestors before creating anything and checks its private staging directory.
+- **PS4 plaintext PKG metadata:** read-back verification audits the exact allowlisted file and directory tree without recursively following reparse points. Unexpected empty folders are rejected; the allowlist is reused rather than allocated for each report entry.
+- **Xbox 360 vertex-stream intermediate:** manifest parsing is bounded and strict (duplicate/case-variant keys, unknown nested properties, comments, excessive depth, path traversal and unexpected files/directories are rejected). The source filename is validated as a leaf name. Tangent residuals are orthogonalized against the normalized normal before packing; invalid/degenerate frames and handedness remain rejected by PSMB input validation.
+- Development CI now runs the focused vertex-stream tests on each push, alongside the existing TT Games and PS4 metadata/fingerprint checks.
+
+**Windows CI evidence:** pull-request workflow run `50376460015` completed successfully for code commit `edd2cd0ca5fc8b0d1e80f90bda5397da5e8d67d3`:
+- WPF Release build and regression-project compilation: passed, 0 warnings / 0 errors.
+- TT Games opaque extraction: **35 passed / 0 failed**.
+- Xbox 360 vertex streams: **20 passed / 0 failed**.
+- PS4 metadata focused checks: passed.
+- PS4 PKG fingerprint focused checks: passed.
+- Full broad regression, semantic, shader and Xenos suites remain intentionally deferred on this development-branch workflow; this run is not evidence of a real-game or console-runtime port.
+
+The branch has since received documentation-only updates and additional focused validation metadata. Do not treat the CI checkpoint above as native Xbox 360 format/runtime validation.
