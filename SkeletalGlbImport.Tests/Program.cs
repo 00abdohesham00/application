@@ -104,6 +104,20 @@ try
     Assert(materialBindings.Bindings.Count == 1 &&
         materialBindings.Bindings[0] == new GlbSkeletalPrimitiveMaterialBinding(0, 0, 0, 3, 0, 3),
         "combined package material-binding sidecar links the skinned primitive to the extracted material manifest");
+    string unknownMaterialBindingPath = Path.Combine(temp, "unknown-material-binding-field.json");
+    JsonObject unknownMaterialBinding = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
+    unknownMaterialBinding["unexpected"] = true;
+    File.WriteAllText(unknownMaterialBindingPath, unknownMaterialBinding.ToJsonString());
+    ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
+        unknownMaterialBindingPath, package.SourceSha256, expectedMaterialCount: package.Materials),
+        "material-binding sidecar rejects unknown root fields");
+    string duplicateMaterialBindingPath = Path.Combine(temp, "duplicate-material-binding-field.json");
+    string materialBindingJson = File.ReadAllText(materialBindingsPath);
+    File.WriteAllText(duplicateMaterialBindingPath,
+        materialBindingJson.Replace("{", "{\\n  \\"schemaVersion\\": 1,", StringComparison.Ordinal));
+    ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
+        duplicateMaterialBindingPath, package.SourceSha256, expectedMaterialCount: package.Materials),
+        "material-binding sidecar rejects duplicate root fields");
     string invalidMaterialBindingsPath = Path.Combine(temp, "invalid-material-bindings.json");
     JsonObject invalidMaterialBindings = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
     invalidMaterialBindings["bindings"]![0]!["materialIndex"] = 1;
