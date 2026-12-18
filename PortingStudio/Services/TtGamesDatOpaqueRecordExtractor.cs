@@ -60,6 +60,9 @@ public sealed class TtGamesDatOpaqueRecordExtractor
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent))
             throw new InvalidDataException("Output directory must have a verifiable parent directory.");
+        // Inspect all existing ancestors before creation: checking only after
+        // CreateDirectory could already have traversed a linked parent.
+        FileSystemPathSafety.RejectReparsePoints(parent, "Extraction output parent");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "Extraction output parent");
         if (Directory.Exists(destination) || File.Exists(destination))
@@ -83,6 +86,7 @@ public sealed class TtGamesDatOpaqueRecordExtractor
 
         string staging = Path.Combine(parent, $".{Path.GetFileName(destination)}.{Guid.NewGuid():N}.partial");
         Directory.CreateDirectory(staging);
+        FileSystemPathSafety.RejectReparsePoints(staging, "Opaque extraction staging directory");
         try
         {
             using var input = new FileStream(

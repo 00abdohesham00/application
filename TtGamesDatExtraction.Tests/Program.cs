@@ -183,6 +183,29 @@ try
 
     ExpectFailure("Rejects output overwrite", () =>
         new TtGamesDatOpaqueRecordExtractor().Extract(dat, records, output), typeof(IOException));
+
+    string symlinkTarget = Path.Combine(root, "symlink-target");
+    string symlinkParent = Path.Combine(root, "symlink-parent");
+    Directory.CreateDirectory(symlinkTarget);
+    bool symlinkCreated = false;
+    try
+    {
+        Directory.CreateSymbolicLink(symlinkParent, symlinkTarget);
+        symlinkCreated = true;
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+    {
+        Console.WriteLine("SKIP symbolic-link parent regression (link creation unavailable): " + ex.GetType().Name);
+    }
+    if (symlinkCreated)
+    {
+        string linkedOutput = Path.Combine(symlinkParent, "should-not-exist");
+        ExpectFailure("Rejects a symbolic-link output parent before creating anything through it", () =>
+            new TtGamesDatOpaqueRecordExtractor().Extract(dat, records, linkedOutput), typeof(InvalidDataException));
+        Check("Symbolic-link parent rejection creates no destination under the link target",
+            !Directory.Exists(Path.Combine(symlinkTarget, "should-not-exist")));
+        Directory.Delete(symlinkParent);
+    }
     ExpectFailure("Rejects duplicate record indexes", () =>
         new TtGamesDatOpaqueRecordExtractor().Extract(dat,
             [records[0], records[0]], Path.Combine(root, "duplicate")), typeof(InvalidDataException));
