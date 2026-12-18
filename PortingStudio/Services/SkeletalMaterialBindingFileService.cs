@@ -63,7 +63,7 @@ public sealed class SkeletalMaterialBindingFileService
             manifestHash.ValueKind != JsonValueKind.String ||
             !string.Equals(manifestHash.GetString(), sourceSha256, StringComparison.OrdinalIgnoreCase) ||
             !materialRoot.TryGetProperty("materialCount", out JsonElement countElement) ||
-            !countElement.TryGetInt32(out int materialCount) || materialCount < 0 ||
+            !countElement.TryGetInt32(out int materialCount) || materialCount is < 0 or > 16384 ||
             !materialRoot.TryGetProperty("materials", out JsonElement materialArray) ||
             materialArray.ValueKind != JsonValueKind.Array || materialArray.GetArrayLength() != materialCount)
             throw new InvalidDataException("Extracted material manifest schema, source hash or material count is invalid.");
