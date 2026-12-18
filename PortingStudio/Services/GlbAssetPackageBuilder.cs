@@ -32,7 +32,8 @@ public sealed record GlbAssetPackageBuildResult(
     int SkeletalPalettePartitionsValidated = 0,
     string? SkinnedVertexStreamDirectory = null,
     int SkinnedVertexStreamBatches = 0,
-    long SkinnedVertexStreamPayloadBytes = 0);
+    long SkinnedVertexStreamPayloadBytes = 0,
+    int SkinnedVertexStreamPackagesValidated = 0);
 
 /// <summary>
 /// Builds one transactional GLB interchange package containing a validated PSMB
@@ -256,7 +257,8 @@ public sealed class GlbAssetPackageBuilder
                 semanticValidation.SkeletalPalettePartitionsChecked,
                 skinnedStreams is null ? null : Path.Combine(destination, skinnedVertexStreamRelativePath!),
                 skinnedStreams?.Manifest.Batches.Count ?? 0,
-                skinnedStreams?.Verification.PayloadBytes ?? 0);
+                skinnedStreams?.Verification.PayloadBytes ?? 0,
+                semanticValidation.SkinnedVertexStreamPackagesChecked);
         }
         catch
         {

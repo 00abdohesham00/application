@@ -416,3 +416,6 @@ The skinned vertex-stream payloads are explicitly application-defined intermedia
 
 
 **2026-12-18 — Dependency graph corruption regression coverage (CI pending):** extended the skeletal integration suite to remove a required palette sidecar and tamper with a skinned vertex payload. The dependency graph must report both the missing paired sidecar and the failed payload-integrity verification as unresolved dependencies.
+
+
+**2026-12-18 — Skinned stream semantic package gate (CI pending):** the prepared-package semantic validator now verifies each embedded skinned-stream package, every batch payload hash, and the stream manifest's source skeletal/palette filenames and SHA-256 values against the paired sidecars. GLB package summaries expose the verified stream-package count. Semantic report schema advanced to v3 with that count. Added tests for valid stream packages and payload tampering.

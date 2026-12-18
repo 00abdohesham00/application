@@ -58,10 +58,29 @@ try
     string packagedPalette = Path.Combine(skeletalDirectory, "skeleton.pspalette.json");
     new SkeletalPalettePartitionFileService().Save(
         packagedPalette, "fixture.glb", skeletalPartition);
+    string skinnedStreamDirectory = Path.Combine(skeletalDirectory, "SkinnedVertexStreams");
+    new Xbox360SkinnedVertexStreamPackageWriter().Write(
+        packagedSkeletal, packagedPalette, skinnedStreamDirectory);
     var skeletalResult = validator.Validate(skeletalPackage);
     Check("prepared-package semantic validation verifies paired skeletal interchange and palette sidecars",
         skeletalResult.IsValid && skeletalResult.SkeletalInterchangesChecked == 1 &&
-        skeletalResult.SkeletalPalettePartitionsChecked == 1);
+        skeletalResult.SkeletalPalettePartitionsChecked == 1 &&
+        skeletalResult.SkinnedVertexStreamPackagesChecked == 1);
+
+    string streamVertexPayload = Directory.GetFiles(
+        skinnedStreamDirectory, "*.vertices.bin", SearchOption.AllDirectories).Single();
+    using (var payload = new FileStream(streamVertexPayload, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    {
+        int firstByte = payload.ReadByte();
+        if (firstByte < 0) throw new Exception("Expected a non-empty skinned vertex payload.");
+        payload.Position = 0;
+        payload.WriteByte((byte)(firstByte ^ 0xFF));
+        payload.Flush(true);
+    }
+    var damagedStreamResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects tampered skinned vertex-stream payloads",
+        !damagedStreamResult.IsValid && damagedStreamResult.Issues.Any(x =>
+            x.Contains("skinned vertex-stream payload verification failed", StringComparison.OrdinalIgnoreCase)));
 
     File.Delete(packagedPalette);
     var missingPaletteResult = validator.Validate(skeletalPackage);
@@ -125,7 +144,7 @@ try
     string reportText = File.ReadAllText(reportPath);
     using JsonDocument reportJson = JsonDocument.Parse(reportText);
     Check("semantic report exports schema, validity and counts without absolute paths",
-        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 2 &&
+        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 3 &&
         reportJson.RootElement.GetProperty("isValid").GetBoolean() &&
         !reportText.Contains(root, StringComparison.OrdinalIgnoreCase));
     string sourceProject = Path.Combine(root, "source-project");

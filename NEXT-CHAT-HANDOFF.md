@@ -315,3 +315,12 @@ Updated estimates at this checkpoint: A 71%, B 55%, C 42%, D 28%, E 72%, F 9%, G
 
 
 Additional regression: the dependency graph test now deliberately removes the palette partner and flips a byte in a skinned vertex payload. It asserts both conditions are surfaced as unresolved dependencies rather than treating the package as dependency-closed.
+
+
+## 2026-12-18 — Semantic gate validates skinned stream packages
+
+- Extended semantic validation to discover skinned vertex-stream manifests, run the package read-back/hash verifier, and verify that source skeletal/palette filenames and hashes match the paired sidecars beside the stream directory.
+- Added a `SkinnedVertexStreamPackagesChecked` result/report count; semantic report schema is now v3.
+- GLB package build result and WPF summary expose the number of stream packages validated.
+- Semantic tests build a real synthetic skinned stream package and assert payload tampering is rejected.
+- CI pending. This remains integrity validation for application-defined intermediate files, not console-native validation.

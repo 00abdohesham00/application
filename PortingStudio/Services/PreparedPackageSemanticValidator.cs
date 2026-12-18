@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
 namespace PortingStudio.Services;
 
 public sealed record PreparedPackageSemanticValidationResult(
@@ -6,7 +9,8 @@ public sealed record PreparedPackageSemanticValidationResult(
     int ReferencesChecked,
     IReadOnlyList<string> Issues,
     int SkeletalInterchangesChecked = 0,
-    int SkeletalPalettePartitionsChecked = 0)
+    int SkeletalPalettePartitionsChecked = 0,
+    int SkinnedVertexStreamPackagesChecked = 0)
 {
     public bool IsValid => Issues.Count == 0;
 }
@@ -22,6 +26,7 @@ public sealed class PreparedPackageSemanticValidator
     private const int MaximumObjFiles = 256;
     private const int MaximumMaterialLibraries = 256;
     private const int MaximumSkeletalAssets = 128;
+    private const int MaximumSkinnedStreamPackages = 128;
     private const int MaximumReferences = 1_000_000;
     private const int MaximumIssues = 10_000;
     private const long MaximumTextFileBytes = 256L * 1024 * 1024;
@@ -74,6 +79,7 @@ public sealed class PreparedPackageSemanticValidator
         int references = 0;
         int skeletalChecked = 0;
         int palettesChecked = 0;
+        int skinnedStreamPackagesChecked = 0;
 
         void AddIssue(string message)
         {
@@ -118,6 +124,65 @@ public sealed class PreparedPackageSemanticValidator
                 ArgumentException or InvalidOperationException or System.Text.Json.JsonException or OverflowException)
             {
                 AddIssue($"{Relative(root, skeletalPath!)}: skeletal interchange/palette validation failed: {ex.Message}");
+            }
+        }
+
+        string[] skinnedStreamManifests = files
+            .Where(path => Path.GetFileName(path).Equals(
+                Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName,
+                StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (skinnedStreamManifests.Length > MaximumSkinnedStreamPackages)
+            throw new InvalidDataException($"Package exceeds the {MaximumSkinnedStreamPackages} skinned vertex-stream package limit.");
+
+        foreach (string streamManifestPath in skinnedStreamManifests)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string relativeManifest = Relative(root, streamManifestPath);
+            string streamDirectory = Path.GetDirectoryName(streamManifestPath)!;
+            try
+            {
+                Xbox360SkinnedVertexStreamVerification streamVerification =
+                    new Xbox360SkinnedVertexStreamPackageWriter().Verify(streamDirectory, cancellationToken);
+                if (!streamVerification.IsValid)
+                {
+                    AddIssue($"{relativeManifest}: skinned vertex-stream payload verification failed: " +
+                        string.Join("; ", streamVerification.Issues.Take(12)));
+                    continue;
+                }
+
+                using var manifestStream = new FileStream(
+                    streamManifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (manifestStream.Length is <= 0 or > 64L * 1024 * 1024)
+                    throw new InvalidDataException("Skinned vertex-stream manifest is outside the supported size limit.");
+                using JsonDocument manifestDocument = JsonDocument.Parse(manifestStream);
+                JsonElement manifestRoot = manifestDocument.RootElement;
+                string skeletalFileName = ReadRequiredManifestFileName(manifestRoot, "sourceSkeletalFile");
+                string paletteFileName = ReadRequiredManifestFileName(manifestRoot, "sourcePaletteFile");
+                string skeletalHash = ReadRequiredManifestHash(manifestRoot, "sourceSkeletalSha256");
+                string paletteHash = ReadRequiredManifestHash(manifestRoot, "sourcePaletteSha256");
+                string sourceDirectory = Path.GetDirectoryName(streamDirectory)!;
+                string sourceSkeletalPath = Path.Combine(sourceDirectory, skeletalFileName);
+                string sourcePalettePath = Path.Combine(sourceDirectory, paletteFileName);
+
+                if (!File.Exists(sourceSkeletalPath) || !File.Exists(sourcePalettePath))
+                    throw new InvalidDataException("Skinned stream source skeletal interchange or palette sidecar is missing beside its stream package.");
+                if (HasReparsePointInPath(sourceSkeletalPath) || HasReparsePointInPath(sourcePalettePath))
+                    throw new InvalidDataException("Skinned stream source sidecar traverses a symbolic link or reparse point.");
+                if (!string.Equals(HashFile(sourceSkeletalPath), skeletalHash, StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(HashFile(sourcePalettePath), paletteHash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Skinned stream source sidecar hashes do not match the manifest.");
+                if (!skeletalByKey.ContainsKey(SkeletalPairKey(root, sourceSkeletalPath, ".psskel.json")) ||
+                    !paletteByKey.ContainsKey(SkeletalPairKey(root, sourcePalettePath, ".pspalette.json")))
+                    throw new InvalidDataException("Skinned stream source sidecars are not part of a recognized skeletal/palette pair.");
+
+                skinnedStreamPackagesChecked++;
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                ArgumentException or InvalidOperationException or JsonException or OverflowException)
+            {
+                AddIssue($"{relativeManifest}: skinned vertex-stream package validation failed: {ex.Message}");
             }
         }
 
@@ -234,7 +299,8 @@ public sealed class PreparedPackageSemanticValidator
         if (omittedIssues > 0)
             issues.Add($"Additional semantic issues omitted: {omittedIssues:N0}.");
         return new PreparedPackageSemanticValidationResult(
-            objFiles.Length, materialFiles.Length, references, issues, skeletalChecked, palettesChecked);
+            objFiles.Length, materialFiles.Length, references, issues, skeletalChecked, palettesChecked,
+            skinnedStreamPackagesChecked);
     }
 
     private static string SkeletalPairKey(string root, string path, string suffix)
@@ -244,6 +310,37 @@ public sealed class PreparedPackageSemanticValidator
         string stem = fileName[..^suffix.Length];
         string directory = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
         return directory.Length == 0 ? stem : directory + "/" + stem;
+    }
+
+    private static string ReadRequiredManifestFileName(JsonElement root, string propertyName)
+    {
+        if (!root.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException($"Skinned stream manifest is missing {propertyName}.");
+        string name = value.GetString() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name) || Path.IsPathRooted(name) ||
+            !string.Equals(name, Path.GetFileName(name), StringComparison.Ordinal) ||
+            name.Contains(':') || name.Contains('\\') || name.Contains('/') || name.Contains('\0'))
+            throw new InvalidDataException($"Skinned stream manifest contains an unsafe {propertyName} value.");
+        return name;
+    }
+
+    private static string ReadRequiredManifestHash(JsonElement root, string propertyName)
+    {
+        if (!root.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException($"Skinned stream manifest is missing {propertyName}.");
+        string hash = value.GetString() ?? string.Empty;
+        if (hash.Length != 64 || hash.Any(character => !Uri.IsHexDigit(character)))
+            throw new InvalidDataException($"Skinned stream manifest contains an invalid {propertyName} value.");
+        return hash;
+    }
+
+    private static string HashFile(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 
     private static IEnumerable<string> EnumerateFiles(string root, CancellationToken cancellationToken)

@@ -81,6 +81,7 @@ public partial class MainWindow
                 $"Source SHA-256: {result.SourceSha256}\n" +
                 $"Semantic validation report: {result.SemanticValidationReportPath}\n" +
                 $"Skeletal sidecars validated: {result.SkeletalInterchangesValidated} interchange / {result.SkeletalPalettePartitionsValidated} palette\n" +
+                $"Skinned stream packages validated: {result.SkinnedVertexStreamPackagesValidated:N0}\n" +
                 $"Package manifest: {result.PackageManifestPath}\n\n" +
                 "This is a verified Porting Studio interchange package. When one skinned mesh node is present, skeleton, skin weights, supported animation, a joint-palette sidecar and application-defined skinned vertex/index streams are included. PSMB and skeletal sidecars are not Xbox 360-native resources; shader generation, Xenos packing, PS4 encrypted extraction and executable conversion are not performed.";
 
