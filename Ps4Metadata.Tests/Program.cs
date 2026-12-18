@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text;
 using PortingStudio.Services;
 
@@ -365,9 +366,11 @@ try
         string missingSummaryField = Path.Combine(extractionRoot, "missing-summary-field");
         CopyDirectory(extractionOutput, missingSummaryField);
         string missingSummaryPath = Path.Combine(missingSummaryField, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
-        string missingSummaryJson = File.ReadAllText(missingSummaryPath)
-            .Replace("\"schemaVersion\": 1,\n", "", StringComparison.Ordinal);
-        File.WriteAllText(missingSummaryPath, missingSummaryJson);
+        JsonObject missingSchemaDocument = JsonNode.Parse(File.ReadAllText(missingSummaryPath)) as JsonObject
+            ?? throw new Exception("PS4 metadata report fixture did not parse as a JSON object.");
+        missingSchemaDocument.Remove("schemaVersion");
+        File.WriteAllText(missingSummaryPath,
+            missingSchemaDocument.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         bool missingSummaryRejected = false;
         try { new Ps4PkgMetadataExtractionVerifier().Verify(missingSummaryField); }
         catch (InvalidDataException ex) { missingSummaryRejected = ex.Message.Contains("missing required JSON property", StringComparison.OrdinalIgnoreCase); }
