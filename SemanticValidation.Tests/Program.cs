@@ -91,11 +91,11 @@ try
     {
         JsonElement edges = dependencyGraph.RootElement.GetProperty("edges");
         bool bindingEdge = edges.EnumerateArray().Any(edge =>
-            edge.GetProperty("relationship").GetString() == "primitive-material-bindings" &&
-            edge.GetProperty("resolved").GetBoolean());
+            edge.GetProperty("Relationship").GetString() == "primitive-material-bindings" &&
+            edge.GetProperty("Resolved").GetBoolean());
         bool manifestEdge = edges.EnumerateArray().Any(edge =>
-            edge.GetProperty("relationship").GetString() == "material-manifest" &&
-            edge.GetProperty("resolved").GetBoolean());
+            edge.GetProperty("Relationship").GetString() == "material-manifest" &&
+            edge.GetProperty("Resolved").GetBoolean());
         Check("dependency graph resolves skeletal primitive bindings to their source material manifest",
             bindingEdge && manifestEdge);
     }
@@ -119,8 +119,8 @@ try
     using (JsonDocument invalidGraph = JsonDocument.Parse(File.ReadAllText(invalidGraphResult.OutputPath)))
     {
         bool unresolvedBindingEdge = invalidGraph.RootElement.GetProperty("edges").EnumerateArray().Any(edge =>
-            edge.GetProperty("relationship").GetString() == "primitive-material-bindings" &&
-            !edge.GetProperty("resolved").GetBoolean());
+            edge.GetProperty("Relationship").GetString() == "primitive-material-bindings" &&
+            !edge.GetProperty("Resolved").GetBoolean());
         Check("dependency graph rejects a material manifest from a different GLB source",
             invalidGraphResult.UnresolvedReferences > 0 && unresolvedBindingEdge);
     }
