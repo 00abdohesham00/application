@@ -383,3 +383,30 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — Coordinate-transform scope correction (CI pending):** the first compile of the shared-transform change found that `effectiveTransform` was declared inside the skinned-GLB conditional but also recorded in package metadata outside that scope. Moved the defaulted transform declaration to the package-build scope; this is a compile-scope fix, not a behavior change.
+
+
+---
+
+## Latest verified checkpoint — 2026-12-18
+
+**Branch:** `claude-code-development`  
+**Verified implementation commit:** `8a63fb1b8cbce6c2bd4e09b168adb5d72447a1c6`  
+**Windows CI:** [run #2716 — passed](https://github.com/00abdohesham00/application/actions/runs/50394051654)
+
+The WPF Release build passed with 0 warnings and 0 errors. Regression project compilation passed. Focused tests passed for skeletal GLB import (including transformed package generation), skeletal palette partition and binary layout/tamper verification, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 static vertex streams, PS4 metadata, PS4 PKG fingerprinting, and prepared-package semantic validation. The full regression, shader generation, Xenos DDS tiler and source-cancellation suites remain deferred by the current workflow unless full regression is explicitly requested.
+
+### Updated engineering estimates
+
+| Section | Completion |
+|---|---:|
+| A — Mesh and geometry | 71% |
+| B — Texture pipeline | 55% |
+| C — Materials and shaders | 42% |
+| D — PS4 package/input | 28% |
+| E — Prepared package and validation | 72% |
+| F — Native Xbox 360/runtime integration | 9% |
+| G — Application UI/workflows | 52% |
+| H — Testing/documentation/reliability | 72% |
+| **Overall end-to-end project** | **45%** |
+
+The skinned vertex-stream payloads are explicitly application-defined intermediates. They do not constitute native Xbox 360 XDK/XG/XPR resources or runtime compatibility.
