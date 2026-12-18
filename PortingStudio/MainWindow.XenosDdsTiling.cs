@@ -15,4 +15,10 @@ public partial class MainWindow
         var window = new Xbox360ExplicitMipPackageWindow { Owner = this };
         window.ShowDialog();
     }
+
+    private void OpenXenosResourceAudit_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new Xbox360ResourceLayoutAuditWindow { Owner = this };
+        window.ShowDialog();
+    }
 }
