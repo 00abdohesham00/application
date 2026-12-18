@@ -5529,7 +5529,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             decodedBc1.RgbaPixels[i * 4 + 1] == 0 && decodedBc1.RgbaPixels[i * 4 + 2] == 0 &&
             decodedBc1.RgbaPixels[i * 4 + 3] == 255));
 
-    string ddsBc1MipPackagePath = Path.Combine(project, "Textures", "xenos-bc1-mip-package");
+    string ddsMipOutputRoot = Path.Combine(project, "Generated");
+    Directory.CreateDirectory(ddsMipOutputRoot);
+    string ddsBc1MipPackagePath = Path.Combine(ddsMipOutputRoot, "xenos-bc1-mip-package");
     DdsXbox360MipPackageBuildResult ddsBc1MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsFixture, ddsBc1MipPackagePath);
     Xbox360TiledDdsMipPackageManifest verifiedBc1MipPackage =
@@ -5567,7 +5569,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS mip package verifier rejects duplicate JSON properties",
         duplicateMipManifestRejected);
 
-    string ddsBc3MipPackagePath = Path.Combine(project, "Textures", "xenos-bc3-mip-package");
+    string ddsBc3MipPackagePath = Path.Combine(ddsMipOutputRoot, "xenos-bc3-mip-package");
     DdsXbox360MipPackageBuildResult ddsBc3MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc3Path, ddsBc3MipPackagePath);
     Xbox360TiledDdsMipPackageManifest verifiedBc3MipPackage =
@@ -5582,7 +5584,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     "ATI2"u8.CopyTo(ddsBc5Bytes.AsSpan(84, 4));
     string ddsBc5Path = Path.Combine(project, "Textures", "fixture-ati2.dds");
     File.WriteAllBytes(ddsBc5Path, ddsBc5Bytes);
-    string ddsBc5MipPackagePath = Path.Combine(project, "Textures", "xenos-bc5-mip-package");
+    string ddsBc5MipPackagePath = Path.Combine(ddsMipOutputRoot, "xenos-bc5-mip-package");
     DdsXbox360MipPackageBuildResult ddsBc5MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc5Path, ddsBc5MipPackagePath);
     Xbox360TiledDdsMipPackageManifest verifiedBc5MipPackage =
