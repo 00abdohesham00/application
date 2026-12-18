@@ -201,8 +201,17 @@ try
         new PreparedPackageSemanticValidator().Validate(packagePath);
     Assert(materialSemanticValidation.IsValid && materialSemanticValidation.SkeletalMaterialBindingsChecked == 1,
         "prepared-package semantic validation verifies source-linked skinned primitive material bindings");
+    string graphPackagePath = Path.Combine(temp, "dependency-graph-package-copy");
+    Directory.CreateDirectory(graphPackagePath);
+    foreach (string packageFile in Directory.GetFiles(packagePath, "*", SearchOption.AllDirectories))
+    {
+        string relativeFile = Path.GetRelativePath(packagePath, packageFile);
+        string graphCopyFile = Path.Combine(graphPackagePath, relativeFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(graphCopyFile)!);
+        File.Copy(packageFile, graphCopyFile);
+    }
     PreparedPackageDependencyGraphResult glbDependencies =
-        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(packagePath);
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(graphPackagePath);
     string glbDependencyGraph = File.ReadAllText(glbDependencies.OutputPath);
     Assert(glbDependencyGraph.Contains("primitive-material-bindings", StringComparison.Ordinal) &&
         glbDependencyGraph.Contains("material-manifest", StringComparison.Ordinal) &&
