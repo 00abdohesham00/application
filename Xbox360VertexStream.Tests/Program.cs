@@ -144,7 +144,7 @@ try
     DirectoryCopy(outputV2, duplicateJsonOutput);
     string duplicateJsonPath = Path.Combine(duplicateJsonOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
     string duplicateJson = File.ReadAllText(duplicateJsonPath)
-        .Replace("\\"schemaVersion\\": 1,", "\\"schemaVersion\\": 1,\\n  \\"SchemaVersion\\": 1,", StringComparison.Ordinal);
+        .Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1,\n  \"SchemaVersion\": 1,", StringComparison.Ordinal);
     File.WriteAllText(duplicateJsonPath, duplicateJson);
     Xbox360VertexStreamPackageVerificationReport duplicateJsonReport =
         new Xbox360VertexStreamPackageVerifier().Verify(duplicateJsonOutput);
@@ -156,7 +156,7 @@ try
     DirectoryCopy(outputV2, unknownJsonOutput);
     string unknownJsonPath = Path.Combine(unknownJsonOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
     string unknownJson = File.ReadAllText(unknownJsonPath)
-        .Replace("\\"materialName\\":", "\\"unexpectedField\\": true,\\n      \\"materialName\\":", StringComparison.Ordinal);
+        .Replace("\"materialName\":", "\"unexpectedField\": true,\n      \"materialName\":", StringComparison.Ordinal);
     File.WriteAllText(unknownJsonPath, unknownJson);
     Xbox360VertexStreamPackageVerificationReport unknownJsonReport =
         new Xbox360VertexStreamPackageVerifier().Verify(unknownJsonOutput);
