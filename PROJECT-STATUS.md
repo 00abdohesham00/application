@@ -205,11 +205,11 @@ The overall estimate is intentionally lower than a simple average of the tooling
 
 ## Local pull and verification
 
-Run from the repository root in PowerShell:
+The active development branch for the current continuation is `claude-code-development`. Run from the repository root in PowerShell:
 
 ```powershell
-git checkout part-a-development
-git pull --ff-only origin part-a-development
+git checkout claude-code-development
+git pull --ff-only origin claude-code-development
 dotnet build .\PortingStudio\PortingStudio.csproj -c Release
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release -- .\DemoAssets\PortingStudioDemoGame
 ```
