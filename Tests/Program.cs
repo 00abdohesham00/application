@@ -8367,6 +8367,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         jpegClassification.Evidence == SourceAssetEvidence.SignatureVerified &&
         jpegClassification.HasVerifiedFormatSignature);
 
+    string jpegWithAppPath = Path.Combine(temp, "signature-with-app.jpg");
+    byte[] jpegWithAppAndFrame =
+    {
+        0xff, 0xd8,
+        0xff, 0xe0, 0x00, 0x04, 0x12, 0x34,
+        0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x11, 0x00
+    };
+    File.WriteAllBytes(jpegWithAppPath, jpegWithAppAndFrame);
+    SourceAssetClassification jpegWithAppClassification = sourceClassifier.Classify(jpegWithAppPath);
+    Check("Source classifier skips bounded JPEG APP segments before validating the SOF frame",
+        jpegWithAppClassification.Kind == SourceAssetKind.JpegTexture &&
+        jpegWithAppClassification.Evidence == SourceAssetEvidence.SignatureVerified);
+
+    string invalidJpegFramePath = Path.Combine(temp, "invalid-frame.jpg");
+    byte[] invalidJpegFrame = validJpegFrame.ToArray();
+    invalidJpegFrame[5] = 0x0a;
+    File.WriteAllBytes(invalidJpegFramePath, invalidJpegFrame);
+    SourceAssetClassification invalidJpegFrameClassification = sourceClassifier.Classify(invalidJpegFramePath);
+    Check("Source classifier rejects JPEG SOF segments whose declared length disagrees with component count",
+        invalidJpegFrameClassification.Evidence == SourceAssetEvidence.ExtensionCandidate &&
+        !invalidJpegFrameClassification.HasVerifiedFormatSignature);
+
     string truncatedJpegPath = Path.Combine(temp, "truncated-signature.jpg");
     File.WriteAllBytes(truncatedJpegPath, new byte[] { 0xff, 0xd8, 0xff });
     SourceAssetClassification truncatedJpegClassification = sourceClassifier.Classify(truncatedJpegPath);
