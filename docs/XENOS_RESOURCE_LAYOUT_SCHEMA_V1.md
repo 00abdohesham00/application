@@ -97,11 +97,11 @@ This verifies descriptor-to-file length consistency and records package identity
 
 ## Tiled-address extent audit
 
-`Xbox360TextureResourceAddressAuditor` performs a separate, non-blocking audit of each explicit subresource range. For 2D/cube resources it compares `dataLength` with the reference 2D tiled-address upper bound; for 3D volumes it uses the 3D address function and aligns the supplied block-row height to 32. It reports undersized ranges as warnings and marks 1D resources as not assessable rather than guessing. This audit does not change schema acceptance and does not certify a complete native allocation, resource stride, packed-tail layout, or hardware fetch configuration.
+`Xbox360TextureResourceAddressAuditor` performs a separate, non-blocking audit of each explicit subresource range. For 2D/cube resources it compares `dataLength` with the reference 2D tiled-address upper bound; for 3D volumes it uses the 3D address function and aligns the supplied block-row height to 32. It reports ranges below the conservative upper bound as screening warnings and marks 1D resources as not assessable rather than guessing. A warning is not proof that the native allocation is undersized. This audit does not change schema acceptance and does not certify a complete native allocation, resource stride, packed-tail layout, or hardware fetch configuration.
 
 ## Desktop audit workflow
 
-The main window exposes **Audit Xenos Resource**. Select the schema-v1 layout JSON and the corresponding package file. The window reports descriptor/package consistency, actual package length, SHA-256, and each subresource's declared length versus its 2D/3D reference address upper bound. The package can pass descriptor/file verification while individual subresources receive undersized-range warnings; these are deliberately separate results. Cancellation is supported during package hashing and address auditing.
+The main window exposes **Audit Xenos Resource**. Select the schema-v1 layout JSON and the corresponding package file. The window reports descriptor/package consistency, actual package length, SHA-256, and each subresource's declared length versus its 2D/3D reference address upper bound. The package can pass descriptor/file verification while individual subresources receive below-upper-bound screening warnings; these are deliberately separate results. Because the function is conservative, a warning is not proof that a native allocation is undersized. Cancellation is supported during package hashing and address auditing.
 
 ## Known limitations
 
