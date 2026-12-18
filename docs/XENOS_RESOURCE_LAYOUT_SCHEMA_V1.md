@@ -105,6 +105,8 @@ This verifies descriptor-to-file length consistency and records package identity
 
 Packed mip tails remain unsupported by schema-v1 even though their block offsets and aggregate address extents can now be calculated for research. Do not treat this as full tail allocation/placement support.
 
+The audit workflow now uses the 3D guest-layout planner for 3D volume descriptors; 2D arrays and one six-face cube use the separate `TextureExtent` storage planner. The 3D planner does not enable packed mip tails or native XPR/XG output.
+
 ## Desktop audit workflow
 
 The main window exposes **Audit Xenos Resource**. Select the schema-v1 layout JSON and the corresponding package file. The window reports descriptor/package consistency, actual package length, SHA-256, and each subresource's declared length versus its 2D/3D reference address upper bound. The package can pass descriptor/file verification while individual subresources receive below-upper-bound screening warnings; these are deliberately separate results. Because the function is conservative, a warning is not proof that a native allocation is undersized. Cancellation is supported during package hashing and address auditing.
