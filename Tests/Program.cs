@@ -5748,6 +5748,24 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         wideRecords[0].UnpackedSize == 16 &&
         wideRecords[0].IsCompressed &&
         !wideRecords[0].IsWithinDatBounds);
+    const uint oversizedPhysicalRecordCount = 100_001;
+    byte[] oversizedPhysicalRecordHeader = new byte[4 + 44 + oversizedPhysicalRecordCount * 16];
+    Array.Copy(hdrBytes, oversizedPhysicalRecordHeader, 4 + 44);
+    BinaryPrimitives.WriteUInt32BigEndian(
+        oversizedPhysicalRecordHeader.AsSpan(4, 4),
+        (uint)(44 + oversizedPhysicalRecordCount * 16));
+    BinaryPrimitives.WriteInt32BigEndian(oversizedPhysicalRecordHeader.AsSpan(4 + 36, 4), -11);
+    BinaryPrimitives.WriteUInt32BigEndian(
+        oversizedPhysicalRecordHeader.AsSpan(4 + 40, 4), oversizedPhysicalRecordCount);
+    string oversizedPhysicalRecordPath = Path.Combine(ttGameFixture, "OVERSIZED-RECORD-TABLE.HDR");
+    File.WriteAllBytes(oversizedPhysicalRecordPath, oversizedPhysicalRecordHeader);
+    TtGamesDatHeaderReport oversizedPhysicalRecordReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), oversizedPhysicalRecordPath);
+    Check("TT Games CC4 record reporting caps retained metadata and counts omitted records",
+        oversizedPhysicalRecordReport.PhysicalRecords is { Count: 100_000 } retainedPhysicalRecords &&
+        retainedPhysicalRecords[0].Index == 0 &&
+        retainedPhysicalRecords[^1].Index == 99_999 &&
+        oversizedPhysicalRecordReport.PhysicalRecordsOmitted == 1);
 
     byte[] maximumOffsetHdr = wideOffsetHdr.ToArray();
     BinaryPrimitives.WriteUInt64BigEndian(maximumOffsetHdr.AsSpan(4 + 44, 8), ulong.MaxValue);
