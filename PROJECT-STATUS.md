@@ -631,3 +631,18 @@ The current engineering estimate remains approximately **48% overall**. This bat
 - Latest push workflow verified the WPF Release build, regression-project compilation, focused skeletal/PS4/TT Games/Xbox vertex-stream suites, and semantic-validation tests. The workflow policy skipped the full regression, shader, Xenos DDS tiler, and source-asset cancellation suites; these are not newly verified by this run.
 
 The overall engineering estimate remains approximately **48%**. These changes improve validation reliability and cancellation responsiveness; they do not add native Xbox 360 resource serialization, final shader bytecode/runtime integration, encrypted PS4 package extraction, or real-game conversion validation.
+
+
+## 2026-12-19 — Mesh-quality cancellation and atomic report publication (verified)
+
+**Latest code/test checkpoint:** `8af40eb58de33e25985c2ac5b0ee7ca2ba0a5be6`  
+**Windows push CI:** [run #50410913902 — passed](https://github.com/00abdohesham00/application/actions/runs/50410913902)  
+**Windows PR CI:** [run #50410920303 — passed](https://github.com/00abdohesham00/application/actions/runs/50410920303)
+
+- `PreparedPackageMeshQualityAnalyzer` now checks cancellation during bounded vertex scans and connected-component aggregation, in addition to its existing triangle traversal and PSMB read cancellation.
+- Mesh-quality reports are now written in a unique sibling staging directory and published with a directory rename only after the complete report is flushed. Cancellation or write failure cleans up the staging directory instead of leaving a partially published report folder.
+- `MeshQualityAnalyzer.Analyze` now accepts an optional cancellation token and checks it while parsing OBJ lines, searching duplicate-position buckets, triangulating faces, building/checking edge topology, and counting valid vertices.
+- Added a regression assertion that the OBJ mesh-quality analyzer observes a pre-cancelled token.
+- Both Windows workflows passed WPF Release build, regression-project compilation, and the branch's selected focused checks (skeletal GLB/palette/prepared-package integration, TT Games DAT, Xbox 360 vertex streams, PS4 metadata/PKG fingerprint, and semantic validation). The full regression suite, shader generation, Xenos DDS tiler, and source-asset cancellation suites were skipped by branch policy; they are not newly verified here.
+
+These changes improve responsiveness and safe report publication. They do not implement native Xbox 360 resource serialization, XDK shader compilation/runtime integration, encrypted PS4 package extraction, or validation with real LEGO Batman 3 assets. Overall engineering estimate remains approximately **48%**.
