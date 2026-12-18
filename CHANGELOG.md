@@ -1,3 +1,11 @@
+# Changelog
+
+## 18 December 2026 — strict Xenos resource-layout descriptors
+- Added a versioned JSON resource-layout model for explicit 1D, 2D, 3D and cube metadata, supported format block geometry, endian mode, base/mip regions and per-subresource ranges.
+- Added strict enum/field parsing, case-insensitive duplicate-property rejection, bounded reads, checked range arithmetic, mip/slice coverage checks, overlap detection and explicit rejection of packed mip tails until independently implemented.
+- Added regression fixtures for valid BC1 mip metadata, format geometry, round-trip parsing, missing mip coverage, cross-region overlap, unknown formats, duplicate fields and undeclared fields.
+- This validates explicit metadata and package bookkeeping only; it does not calculate certified GPU allocations or generate native XPR/XG resources.
+
 ## 2026-12-18 — Xenos texture verifier fixes and full regression checkpoint
 
 - Corrected TGA and DDS Xenos manifest deserialization to use the camel-case property names written by the package builders.
