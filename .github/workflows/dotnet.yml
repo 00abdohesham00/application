@@ -69,7 +69,6 @@ jobs:
         if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
       - name: Run semantic validation tests
-        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
       - name: Run shader generation tests
         if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true

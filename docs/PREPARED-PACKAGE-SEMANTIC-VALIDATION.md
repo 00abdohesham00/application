@@ -57,3 +57,6 @@ The harness covers valid quoted references, missing material libraries and defin
 ## Skeletal sidecar validation
 
 Semantic package validation also discovers versioned `.psskel.json` and `.pspalette.json` sidecars. It requires matching pairs in the same directory, validates the skeletal interchange, then validates the palette partition against the loaded source mesh. This checks palette-local joint indices, weights, global-joint mappings, source vertex correspondence and triangle order. The exported semantic report uses schema version 2 and includes the number of skeletal interchanges and palette partitions verified. This remains data-integrity validation, not native Xbox 360 runtime certification.
+
+
+The palette sidecar reader also enforces bounded aggregate counts, sequential batch identifiers, non-negative/in-range global joint references and cancellation checks while traversing large batches. The semantic-validation focused test suite is run on every development-branch push.

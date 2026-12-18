@@ -356,3 +356,6 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — Skeletal sidecars in package semantic validation (CI pending):** extended `PreparedPackageSemanticValidator` to discover paired `.psskel.json` / `.pspalette.json` sidecars, reject missing partners, validate the interchange and cross-check palette data against the source mesh. Validation now checks palette-local indices, normalized weights, global-joint mappings, source positions/influences and triangle order. Semantic result/report schema is v2 and exposes skeletal/palette verification counts. Added synthetic valid-pair and missing-palette tests. CI pending.
+
+
+**2026-12-18 — Skeletal sidecar validation hardening and CI coverage (CI pending):** tightened palette sidecar loading with aggregate safety bounds, sequential batch IDs, non-negative/in-range global joint references, and cancellation checks during vertex/index validation. Semantic validation tests now run on every development-branch push rather than being deferred to the full-regression opt-in. This makes the new paired skeletal-sidecar validation continuously exercised.

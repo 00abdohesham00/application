@@ -59,8 +59,9 @@ public sealed class SkeletalPalettePartitionFileService
 
         SkeletalPalettePartitionResult partition = document.Partition;
         if (partition.MaximumPaletteJoints is < 1 or > 75 ||
-            partition.SourceVertexCount <= 0 || partition.OutputVertexCount <= 0 ||
-            partition.SourceTriangleCount <= 0 ||
+            partition.SourceVertexCount <= 0 || partition.SourceVertexCount > 10_000_000 ||
+            partition.OutputVertexCount <= 0 || partition.OutputVertexCount > 20_000_000 ||
+            partition.SourceTriangleCount <= 0 || partition.SourceTriangleCount > 10_000_000 ||
             partition.OutputTriangleCount != partition.SourceTriangleCount ||
             partition.Batches is null || partition.Batches.Count is < 1 or > 100_000)
             throw new InvalidDataException("Skeletal palette partition summary is outside supported bounds.");
@@ -74,17 +75,19 @@ public sealed class SkeletalPalettePartitionFileService
 
         int vertices = 0;
         int triangles = 0;
-        int duplicated = 0;
         int sourceTriangleCursor = 0;
-        foreach (SkeletalPaletteBatch? batch in partition.Batches)
+        for (int batchIndex = 0; batchIndex < partition.Batches.Count; batchIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (batch is null || batch.GlobalJointIndices is null ||
+            SkeletalPaletteBatch? batch = partition.Batches[batchIndex];
+            if (batch is null || batch.BatchIndex != batchIndex || batch.GlobalJointIndices is null ||
                 batch.SourceVertexIndices is null || batch.Positions is null ||
                 batch.VertexWeights is null || batch.TriangleIndices is null ||
                 batch.GlobalJointIndices.Count is < 1 ||
                 batch.GlobalJointIndices.Count > partition.MaximumPaletteJoints ||
                 batch.GlobalJointIndices.Distinct().Count() != batch.GlobalJointIndices.Count ||
+                batch.GlobalJointIndices.Any(joint => joint < 0 ||
+                    (sourceMesh is not null && joint >= sourceMesh.Joints.Count)) ||
                 batch.SourceVertexIndices.Count == 0 ||
                 batch.SourceVertexIndices.Count != batch.Positions.Count ||
                 batch.SourceVertexIndices.Count != batch.VertexWeights.Count ||
@@ -95,6 +98,7 @@ public sealed class SkeletalPalettePartitionFileService
             triangles = checked(triangles + batch.TriangleIndices.Count / 3);
             for (int vertex = 0; vertex < batch.Positions.Count; vertex++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int sourceVertex = batch.SourceVertexIndices[vertex];
                 Vector3 position = batch.Positions[vertex];
                 if (sourceVertex < 0 || sourceVertex >= partition.SourceVertexCount ||
@@ -138,8 +142,11 @@ public sealed class SkeletalPalettePartitionFileService
             }
 
             foreach (int index in batch.TriangleIndices)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (index < 0 || index >= batch.Positions.Count)
                     throw new InvalidDataException($"Palette batch {batch.BatchIndex} contains an index outside its local vertex array.");
+            }
 
             if (sourceMesh is not null)
             {

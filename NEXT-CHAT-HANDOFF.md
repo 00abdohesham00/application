@@ -242,3 +242,8 @@ Added `SkeletalPalettePartitionFileService.Load` with bounded JSON loading and s
 ## 2026-12-18 — Semantic validation of skeletal package sidecars
 
 Extended `PreparedPackageSemanticValidator` to locate `.psskel.json` and `.pspalette.json` sidecars, require a matching pair in the same directory, load/validate the skeletal interchange and cross-validate the palette sidecar against its source mesh. It reports missing partners and invalid sidecar content. Semantic result and report schema advanced to v2 with counts for skeletal interchanges and palette partitions verified. Added synthetic semantic-validation tests for a valid pair and a missing palette partner. CI pending.
+
+
+## 2026-12-18 — Skeletal validation hardening and CI
+
+Hardened palette sidecar loading with explicit aggregate vertex/triangle bounds, sequential batch IDs, non-negative global joint references (and source-skeleton upper bounds when cross-validating), plus cancellation checks inside large vertex/index loops. Changed the .NET workflow so the semantic-validation focused suite runs on every branch push, ensuring paired skeletal sidecar checks are exercised continuously rather than only during full regression.
