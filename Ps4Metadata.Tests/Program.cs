@@ -112,7 +112,7 @@ try
     Ps4SfoReport unknownFormatReport = new Ps4SfoInspector().Inspect(unknownFormatPath);
     Ps4SfoEntry unknownFormatEntry = unknownFormatReport.Entries[0];
     if (unknownFormatEntry.Type != "unknown-0x7777" ||
-        unknownFormatEntry.Value != Convert.ToHexString(Encoding.UTF8.GetBytes("Example\\0")) ||
+        unknownFormatEntry.Value != Convert.ToHexString(Encoding.UTF8.GetBytes("Example\0")) ||
         !unknownFormatReport.Warnings.Any(warning =>
             warning.Contains("unrecognized format 0x7777", StringComparison.Ordinal)))
         throw new Exception("Unknown PARAM.SFO formats must remain inspectable as warned raw bytes.");
