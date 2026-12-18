@@ -116,7 +116,16 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
             uint index = GetUInt32(record, "Index", "index");
             string fileName = GetString(record, "FileName", "fileName")
                 ?? throw new InvalidDataException($"Record {index} has no file name.");
+            ulong payloadOffset = GetUInt64(record, "PayloadOffset", "payloadOffset");
             uint storedSize = GetUInt32(record, "StoredSize", "storedSize");
+            _ = GetUInt32(record, "UnpackedSize", "unpackedSize");
+            _ = GetBoolean(record, "IsCompressed", "isCompressed");
+            string interpretation = GetString(record, "Interpretation", "interpretation")
+                ?? throw new InvalidDataException("Record interpretation is missing.");
+            if (string.IsNullOrWhiteSpace(interpretation))
+                throw new InvalidDataException("Record interpretation cannot be empty.");
+            try { _ = checked(payloadOffset + storedSize); }
+            catch (OverflowException ex) { throw new InvalidDataException("Record payload range overflows.", ex); }
             string expectedHash = GetString(record, "Sha256", "sha256")
                 ?? throw new InvalidDataException($"Record {index} has no SHA-256 value.");
 
@@ -243,6 +252,24 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
                 return result;
         }
         throw new InvalidDataException($"Manifest record is missing a valid '{first}' value.");
+    }
+
+    private static ulong GetUInt64(JsonElement element, string first, string second)
+    {
+        if (element.TryGetProperty(first, out JsonElement value) || element.TryGetProperty(second, out value))
+        {
+            if (value.TryGetUInt64(out ulong result)) return result;
+        }
+        throw new InvalidDataException("Manifest record is missing a valid " + first + " value.");
+    }
+
+    private static bool GetBoolean(JsonElement element, string first, string second)
+    {
+        if (element.TryGetProperty(first, out JsonElement value) || element.TryGetProperty(second, out value))
+        {
+            if (value.ValueKind == JsonValueKind.True || value.ValueKind == JsonValueKind.False) return value.GetBoolean();
+        }
+        throw new InvalidDataException("Manifest record is missing a valid " + first + " value.");
     }
 
     private static int GetInt32(JsonElement element, string first, string second)
