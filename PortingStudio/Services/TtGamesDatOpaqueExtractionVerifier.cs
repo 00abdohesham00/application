@@ -78,6 +78,13 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
         if (GetString(manifest, "format", "Format") != "tt-games-cc4-opaque-record-inventory")
             throw new InvalidDataException("Manifest format is not a supported TT Games CC4 opaque-record inventory.");
 
+        string sourceFile = GetString(manifest, "sourceFile", "SourceFile")
+            ?? throw new InvalidDataException("Manifest is missing its source filename.");
+        if (string.IsNullOrWhiteSpace(sourceFile) || Path.GetFileName(sourceFile) != sourceFile)
+            throw new InvalidDataException("Manifest source filename must not contain directory components.");
+        if (GetInt64(manifest, "sourceLength", "SourceLength") < 0)
+            throw new InvalidDataException("Manifest source length cannot be negative.");
+
         if (!manifest.TryGetProperty("records", out JsonElement recordsElement) ||
             recordsElement.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("Manifest does not contain a records array.");
