@@ -39,6 +39,10 @@ jobs:
         run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
       - name: Compile regression test project without executing tests
         run: dotnet build Tests/PortingStudio.RegressionTests.csproj --configuration Release
+      - name: Build TT Games opaque DAT extraction tests
+        run: dotnet build TtGamesDatExtraction.Tests/TtGamesDatExtraction.Tests.csproj --configuration Release
+      - name: Run TT Games opaque DAT extraction tests
+        run: dotnet run --project TtGamesDatExtraction.Tests/TtGamesDatExtraction.Tests.csproj --configuration Release
       - name: Build PS4 metadata focused test project
         run: dotnet build Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
       - name: Run PS4 metadata focused checks
