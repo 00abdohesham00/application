@@ -104,6 +104,16 @@ try
     Assert(materialBindings.Bindings.Count == 1 &&
         materialBindings.Bindings[0] == new GlbSkeletalPrimitiveMaterialBinding(0, 0, 0, 3, 0, 3),
         "combined package material-binding sidecar links the skinned primitive to the extracted material manifest");
+    string mismatchedMaterialManifestPath = Path.Combine(temp, "mismatched-source-materials.json");
+    JsonObject mismatchedMaterialManifest = JsonNode.Parse(
+        File.ReadAllText(Path.Combine(packagePath, "materials", "materials.json")))!.AsObject();
+    mismatchedMaterialManifest["sourceFile"] = "different-source.glb";
+    File.WriteAllText(mismatchedMaterialManifestPath, mismatchedMaterialManifest.ToJsonString());
+    ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Save(
+        Path.Combine(temp, "mismatched-source-bindings.json"),
+        "weighted-triangle.glb", package.SourceSha256, mismatchedMaterialManifestPath,
+        materialBindings.Bindings),
+        "material-binding writer rejects a material manifest from a different source filename");
     string unknownMaterialBindingPath = Path.Combine(temp, "unknown-material-binding-field.json");
     JsonObject unknownMaterialBinding = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
     unknownMaterialBinding["unexpected"] = true;
