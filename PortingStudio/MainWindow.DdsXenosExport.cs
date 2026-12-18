@@ -80,6 +80,7 @@ public partial class MainWindow
         Button? actionButton = sender as Button;
         if (actionButton is not null)
             actionButton.IsEnabled = false;
+        ExportSelectedDdsMipChainButton.IsEnabled = false;
         CancelDdsXenosExportButton.IsEnabled = true;
         using var cancellation = new CancellationTokenSource();
         _ddsXenosExportCancellation = cancellation;
@@ -155,6 +156,7 @@ public partial class MainWindow
             if (ReferenceEquals(_ddsXenosExportCancellation, cancellation))
                 _ddsXenosExportCancellation = null;
             CancelDdsXenosExportButton.IsEnabled = false;
+            ExportSelectedDdsMipChainButton.IsEnabled = true;
             if (actionButton is not null)
                 actionButton.IsEnabled = true;
         }
