@@ -1,3 +1,9 @@
+## 2026-12-18 — Explicit TGA-to-Xenos RGBA8 surface encoding
+
+- Added a bounded TGA-to-Xenos surface encoder that decodes supported TGA variants, converts BGRA pixels to explicit RGBA8 channel order, and uses the existing Xenos tiled-surface encoder.
+- Requires caller-supplied 32-pixel-aligned pitch and endian mode; records source/output SHA-256 values and clearly states that this is an intermediate tiled surface, not a game-native XPR/XG resource.
+- Added regression coverage for a decoded-color round trip, hash consistency, invalid pitch and pre-cancellation. Windows build/compile and regression execution are pending CI.
+
 ## 2026-12-18 — Source readiness input consistency checks
 
 - The readiness builder now independently reconciles inventory byte totals and per-format counts against the classified file list before generating a report.
