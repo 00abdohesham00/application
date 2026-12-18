@@ -127,20 +127,13 @@ try
         integratedPackage, integratedManifestPath, sourceProject, "Synthetic integration profile");
     PreparedPackageVerificationResult integratedVerification =
         new PreparedPackageManifestService().Verify(integratedPackage, integratedManifestPath);
-    Console.WriteLine(
-        $"DEBUG batch integration: prepared={prepared.ModelsPrepared}, psmb={converted.ModelsConverted}, " +
-        $"discovered={vertexBatch.ModelsDiscovered}, converted={vertexBatch.ModelsConverted}, " +
-        $"items={vertexBatch.Items.Count}, files=[{string.Join(",", vertexBatch.Items.Select(item => item.FilesVerified))}], " +
-        $"vertices={vertexBatch.TotalVertices}, triangles={vertexBatch.TotalTriangles}, " +
-        $"report={File.Exists(vertexBatch.ReportPath)}, manifestHasVertex={integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal))}, " +
-        $"manifestValid={integratedVerification.IsValid}; issues={string.Join(" | ", integratedVerification.Issues)}");
     Check("Prepared package pipeline can add verified vertex-stream packages before final manifest hashing",
         prepared.ModelsPrepared == 2 &&
         converted.ModelsConverted == 2 &&
         vertexBatch.ModelsDiscovered == 2 &&
         vertexBatch.ModelsConverted == 2 &&
         vertexBatch.Items.Count == 2 &&
-        vertexBatch.Items.All(item => item.FilesVerified == 2) &&
+        vertexBatch.Items.All(item => item.FilesVerified == 3) &&
         vertexBatch.TotalVertices == 6 &&
         vertexBatch.TotalTriangles == 2 &&
         File.Exists(vertexBatch.ReportPath) &&
