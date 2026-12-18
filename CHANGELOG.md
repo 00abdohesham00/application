@@ -1,3 +1,11 @@
+## 2026-12-18 — Desktop DDS BC2/BC3 Xenos top-mip export
+
+- Added a desktop toolbar action for exporting the selected DDS texture when it is a supported single 2D BC2/BC3 resource.
+- The action extracts only the top mip, aligns the explicit block pitch, writes the existing hash-backed Xenos tiled package, and verifies the output by replaying conversion from the original DDS.
+- The UI rejects paths outside the analyzed source root and requires the output parent to be outside the source project.
+- Clearly identifies the result as an intermediate tiled block surface, not a native XPR/XG resource; lower mips and game-specific metadata are not generated.
+- Existing regression fixtures already cover BC3 package creation, round-trip conversion, source replay, manifest validation, output tampering and rejection of unsupported BC1. New WPF UI integration is pending Windows CI build; full regression execution remains deferred on this development branch.
+
 ## 2026-12-18 — TGA Xenos package export workflow
 
 - Added a hash-backed TGA-to-Xenos RGBA8 package builder and verifier with bounded manifest parsing, duplicate-property rejection, output integrity checks, and optional replay against the original TGA.
