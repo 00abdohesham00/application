@@ -267,3 +267,8 @@ The first Windows CI for commit `5655b934` failed during WPF compilation at a re
 ## 2026-12-18 — GLB skinned-stream integration wiring correction
 
 The Windows workflow for `5655b934` built the WPF app and regression test project successfully (0 warnings/errors), but `SkeletalGlbImport.Tests` failed because the combined GLB builder had declared the skinned-stream result fields without actually invoking the writer in its skinned-node branch. Added the missing palette sidecar read-back and `Xbox360SkinnedVertexStreamPackageWriter.Write` call before semantic validation and manifest creation. The standalone prepared-package skeletal integration already invoked the writer. Awaiting fresh CI.
+
+
+## 2026-12-18 — Skinned stream binary-layout tests
+
+Expanded `SkeletalPalettePartition.Tests` to read the generated binary payloads and assert the exact 60-byte vertex stride and byte offsets for FLOAT32 position, UInt16 palette-local joint index, FLOAT32 weight, plus little-endian UInt32 triangle indices. Expanded standalone prepared-package integration tests to assert skinned stream manifest/batch/payload inclusion. Expanded combined GLB package tests to assert animation track/keyframe metadata is carried into the skinned-stream manifest. Prior implementation commit `6bd0dc2` passed all configured focused CI checks.

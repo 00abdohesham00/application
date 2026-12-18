@@ -32,6 +32,12 @@ try
     Assert(File.Exists(result.PalettePartitionPath), "palette partition is included in the package");
     Assert(File.Exists(result.PackageManifestPath), "supplemental package manifest is generated");
     Assert(result.FilesVerified >= 3, "package manifest verifies existing and skeletal package assets");
+    Assert(Directory.Exists(result.SkinnedVertexStreamDirectory) &&
+        File.Exists(Path.Combine(result.SkinnedVertexStreamDirectory,
+            Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)),
+        "prepared-package integration includes the verified skinned vertex-stream package");
+    Assert(result.SkinnedVertexStreamBatches == 1 && result.SkinnedVertexStreamPayloadBytes > 0,
+        "prepared-package integration reports skinned batch and payload totals");
 
     SkeletalInterchangeLoadResult roundTrip =
         new SkeletalInterchangeFileService().Load(result.InterchangePath);

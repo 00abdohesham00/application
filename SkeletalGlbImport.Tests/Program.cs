@@ -56,6 +56,14 @@ try
     Assert(package.SkinnedVertexStreamBatches == imported.Mesh.TriangleIndices.Count / 3 &&
         package.SkinnedVertexStreamPayloadBytes > 0,
         "combined GLB package reports its skinned vertex-stream batches and payload size");
+    using (JsonDocument skinnedManifest = JsonDocument.Parse(File.ReadAllText(
+        Path.Combine(package.SkinnedVertexStreamDirectory!,
+            Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName))))
+    {
+        Assert(skinnedManifest.RootElement.GetProperty("animationTracks").GetInt32() == 1 &&
+            skinnedManifest.RootElement.GetProperty("animationKeyframes").GetInt32() == 2,
+            "skinned vertex-stream manifest retains imported animation metadata");
+    }
     SkeletalInterchangeLoadResult packagedSkeletal = interchange.Load(package.SkeletalInterchangePath!);
     Assert(packagedSkeletal.Document.Animation?.Tracks[0].Keyframes.Count == 2,
         "animation survives combined asset-package generation");

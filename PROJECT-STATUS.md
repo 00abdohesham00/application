@@ -371,3 +371,6 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — GLB skinned-stream wiring correction (CI pending):** the new writer and prepared-package path compiled, but the focused GLB package test found that the builder's skinned-stream writer call had not actually been inserted (the manifest result fields existed but the writer result remained null). Wired the palette sidecar read-back and skinned-stream writer into the GLB builder's skinned-node branch. The prior workflow passed WPF build and test-project compilation, then failed at this focused integration assertion. New CI pending.
+
+
+**2026-12-18 — Skinned stream binary-layout regression coverage (CI pending):** extended focused tests to inspect raw vertex/index bytes at the documented offsets: FLOAT32 position, palette-local UInt16 blend index, FLOAT32 blend weight, and UInt32 triangle indices. Added prepared-package integration assertions for the skinned stream manifest/batch/payload and GLB package assertions that animation track/keyframe metadata survives into the skinned-stream manifest. Previous implementation commit `6bd0dc2` passed all configured focused CI checks; these additional assertions are pending.
