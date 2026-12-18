@@ -128,6 +128,24 @@ try
     BinaryPrimitives.WriteUInt32LittleEndian(malformedInteger.AsSpan(20 + 3 * 16 + 4), 3);
     AssertSfoRejected("malformed-integer-length", malformedInteger);
 
+    byte[] embeddedNulString = BuildSfoFixture();
+    int embeddedNulDataOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(embeddedNulString.AsSpan(12)));
+    embeddedNulString[embeddedNulDataOffset + 1] = 0;
+    AssertSfoRejected("embedded-nul-string", embeddedNulString);
+
+    byte[] invalidUtf8Value = BuildSfoFixture();
+    int invalidUtf8DataOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(invalidUtf8Value.AsSpan(12)));
+    invalidUtf8Value[invalidUtf8DataOffset] = 0xFF;
+    AssertSfoRejected("invalid-utf8-value", invalidUtf8Value);
+
+    byte[] zeroLengthString = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(zeroLengthString.AsSpan(20 + 4), 0);
+    AssertSfoRejected("zero-length-string", zeroLengthString);
+
+    byte[] inconsistentStringCapacity = BuildSfoFixture();
+    BinaryPrimitives.WriteUInt32LittleEndian(inconsistentStringCapacity.AsSpan(20 + 8), 1);
+    AssertSfoRejected("string-length-exceeds-capacity", inconsistentStringCapacity);
+
     byte[] outOfRangeValue = BuildSfoFixture();
     BinaryPrimitives.WriteUInt32LittleEndian(outOfRangeValue.AsSpan(20 + 12), uint.MaxValue);
     AssertSfoRejected("out-of-range-value", outOfRangeValue);
