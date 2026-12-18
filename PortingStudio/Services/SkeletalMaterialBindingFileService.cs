@@ -52,14 +52,20 @@ public sealed class SkeletalMaterialBindingFileService
         using JsonDocument materialDocument = JsonDocument.Parse(File.ReadAllBytes(manifestPath),
             new JsonDocumentOptions { MaxDepth = 32 });
         JsonElement materialRoot = materialDocument.RootElement;
-        if (!materialRoot.TryGetProperty("sourceSha256", out JsonElement manifestHash) ||
+        if (materialRoot.ValueKind != JsonValueKind.Object ||
+            HasDuplicateProperties(materialRoot) ||
+            !materialRoot.TryGetProperty("schemaVersion", out JsonElement schemaElement) ||
+            !schemaElement.TryGetInt32(out int manifestSchema) || manifestSchema != 1 ||
+            !materialRoot.TryGetProperty("sourceFile", out JsonElement sourceFileElement) ||
+            sourceFileElement.ValueKind != JsonValueKind.String ||
+            !materialRoot.TryGetProperty("sourceSha256", out JsonElement manifestHash) ||
             manifestHash.ValueKind != JsonValueKind.String ||
             !string.Equals(manifestHash.GetString(), sourceSha256, StringComparison.OrdinalIgnoreCase) ||
             !materialRoot.TryGetProperty("materialCount", out JsonElement countElement) ||
             !countElement.TryGetInt32(out int materialCount) || materialCount < 0 ||
             !materialRoot.TryGetProperty("materials", out JsonElement materialArray) ||
             materialArray.ValueKind != JsonValueKind.Array || materialArray.GetArrayLength() != materialCount)
-            throw new InvalidDataException("Extracted material manifest does not match the GLB source hash or material count.");
+            throw new InvalidDataException("Extracted material manifest schema, source hash or material count is invalid.");
 
         ValidateBindings(bindings, materialCount);
         var document = new SkeletalMaterialBindingDocument(
@@ -111,7 +117,12 @@ public sealed class SkeletalMaterialBindingFileService
         using JsonDocument json = JsonDocument.Parse(File.ReadAllBytes(fullPath), new JsonDocumentOptions { MaxDepth = 32 });
         ValidateStrictJson(json.RootElement);
         SkeletalMaterialBindingDocument? document = json.RootElement.Deserialize<SkeletalMaterialBindingDocument>(Options);
-        if (document is null || document.SchemaVersion != 1 || document.Schema != CurrentSchema ||
+        if (expectedSourceSha256.Length != 64 || !expectedSourceSha256.All(Uri.IsHexDigit) ||
+            expectedMaterialCount < 0 ||
+            document is null || document.SchemaVersion != 1 || document.Schema != CurrentSchema ||
+            string.IsNullOrWhiteSpace(document.SourceFile) ||
+            document.SourceFile is "." or ".." ||
+            document.SourceFile.IndexOfAny(new[] { '/', '\\\\', ':' }) >= 0 ||
             document.SourceSha256 is null ||
             !string.Equals(document.SourceSha256, expectedSourceSha256, StringComparison.OrdinalIgnoreCase) ||
             document.MaterialCount != expectedMaterialCount || document.Bindings is null ||
@@ -119,6 +130,14 @@ public sealed class SkeletalMaterialBindingFileService
             throw new InvalidDataException("Skeletal material-binding sidecar schema, source hash or material count is invalid.");
         ValidateBindings(document.Bindings, expectedMaterialCount);
         return new SkeletalMaterialBindingLoadResult(document, document.Bindings);
+    }
+
+    private static bool HasDuplicateProperties(JsonElement value)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in value.EnumerateObject())
+            if (!names.Add(property.Name)) return true;
+        return false;
     }
 
     private static void ValidateStrictJson(JsonElement root)
@@ -178,8 +197,8 @@ public sealed class SkeletalMaterialBindingFileService
             if (i > 0)
             {
                 GlbSkeletalPrimitiveMaterialBinding previous = bindings[i - 1];
-                if (binding.VertexStart != previous.VertexStart + previous.VertexCount ||
-                    binding.IndexStart != previous.IndexStart + previous.IndexCount)
+                if ((long)binding.VertexStart != (long)previous.VertexStart + previous.VertexCount ||
+                    (long)binding.IndexStart != (long)previous.IndexStart + previous.IndexCount)
                     throw new InvalidDataException("Skeletal primitive material-binding vertex/index ranges must be contiguous and ordered.");
             }
         }
