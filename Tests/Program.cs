@@ -724,7 +724,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     string duplicateResourceLayoutPath = Path.Combine(temp, "xenos-resource-layout-duplicate.json");
     File.WriteAllText(duplicateResourceLayoutPath,
         File.ReadAllText(resourceLayoutPath).Replace(
-            "\"schemaVersion\": 1", "\"schemaVersion\": 1, \"SchemaVersion\": 1",
+            "\"schemaVersion\":1", "\"schemaVersion\":1, \"SchemaVersion\": 1",
             StringComparison.Ordinal));
     bool duplicateResourceLayoutRejected = false;
     try { _ = resourceLayoutReader.Read(duplicateResourceLayoutPath); }
@@ -734,7 +734,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     string unknownResourceLayoutPath = Path.Combine(temp, "xenos-resource-layout-unknown.json");
     File.WriteAllText(unknownResourceLayoutPath,
         File.ReadAllText(resourceLayoutPath).Replace(
-            "\"schemaVersion\": 1", "\"schemaVersion\": 1, \"untrustedExtra\": true",
+            "\"schemaVersion\":1", "\"schemaVersion\":1, \"untrustedExtra\": true",
             StringComparison.Ordinal));
     bool unknownResourceLayoutRejected = false;
     try { _ = resourceLayoutReader.Read(unknownResourceLayoutPath); }
@@ -1006,11 +1006,11 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
 
     string duplicateManifestPath = Path.Combine(mipPackageOutput, "duplicate-property.manifest.json");
     string duplicateManifest = File.ReadAllText(mipPackage.ManifestPath);
-    int schemaPropertyIndex = duplicateManifest.IndexOf("\"schemaVersion\": 1", StringComparison.Ordinal);
+    int schemaPropertyIndex = duplicateManifest.IndexOf("\"schemaVersion\":1", StringComparison.Ordinal);
     if (schemaPropertyIndex < 0)
         throw new InvalidOperationException("Could not locate schema version in generated manifest fixture.");
     duplicateManifest = duplicateManifest.Insert(
-        schemaPropertyIndex + "\"schemaVersion\": 1".Length, ", \"schemaVersion\": 1");
+        schemaPropertyIndex + "\"schemaVersion\":1".Length, ", \"schemaVersion\":1");
     File.WriteAllText(duplicateManifestPath, duplicateManifest);
     bool duplicateManifestPropertyRejected = false;
     try { _ = new Xbox360TextureMipPackageVerifier().Verify(duplicateManifestPath); }
@@ -1019,7 +1019,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         duplicateManifestPropertyRejected);
     string caseVariantDuplicateManifestPath = Path.Combine(mipPackageOutput, "duplicate-case-property.manifest.json");
     string caseVariantDuplicateManifest = File.ReadAllText(mipPackage.ManifestPath)
-        .Replace("\"schemaVersion\": 1", "\"schemaVersion\": 1, \"SchemaVersion\": 1", StringComparison.Ordinal);
+        .Replace("\"schemaVersion\":1", "\"schemaVersion\":1, \"SchemaVersion\": 1", StringComparison.Ordinal);
     File.WriteAllText(caseVariantDuplicateManifestPath, caseVariantDuplicateManifest);
     bool caseVariantDuplicateRejectedBySourceVerifier = false;
     try
@@ -3047,8 +3047,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     byte[] originalTgaXenosManifestBytes = File.ReadAllBytes(tgaXenosPackage.ManifestPath);
     string tgaXenosManifestText = System.Text.Encoding.UTF8.GetString(originalTgaXenosManifestBytes);
     string duplicateSchemaManifest = tgaXenosManifestText.Replace(
-        "\"schemaVersion\": 1,",
-        "\"schemaVersion\": 1,\n  \"schemaVersion\": 1,",
+        "\"schemaVersion\":1,",
+        "\"schemaVersion\":1,\n  \"schemaVersion\":1,",
         StringComparison.Ordinal);
     File.WriteAllText(tgaXenosPackage.ManifestPath, duplicateSchemaManifest);
     TgaXbox360TextureVerificationReport duplicateTgaXenosManifest =
