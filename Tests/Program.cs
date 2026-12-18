@@ -7931,6 +7931,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Neutral skeletal mesh validates hierarchy, normalized weights and triangle indices",
         skinReport.VertexCount == 3 && skinReport.JointCount == 2 &&
         skinReport.TriangleCount == 1 && skinReport.MaximumInfluencesPerVertex == 2);
+
+    using (var cancelledMeshValidation = new CancellationTokenSource())
+    {
+        cancelledMeshValidation.Cancel();
+        bool observed = false;
+        try { new SkeletalMeshDataValidator().Validate(validSkin, cancelledMeshValidation.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Skeletal mesh validation observes cancellation before traversing mesh data", observed);
+    }
     Check("Neutral skeletal mesh reports proprietary decoding and target packing limitations",
         skinReport.Warnings.Any(w => w.Contains("proprietary source decoding", StringComparison.OrdinalIgnoreCase)));
 
@@ -8057,6 +8066,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     var animationReport = new SkeletalAnimationDataValidator().Validate(validAnimation, 2);
     Check("Neutral skeletal animation validates tracks and transform keyframes",
         animationReport.TrackCount == 2 && animationReport.KeyframeCount == 3);
+
+    using (var cancelledAnimationValidation = new CancellationTokenSource())
+    {
+        cancelledAnimationValidation.Cancel();
+        bool observed = false;
+        try { new SkeletalAnimationDataValidator().Validate(validAnimation, 2, cancelledAnimationValidation.Token); }
+        catch (OperationCanceledException) { observed = true; }
+        Check("Skeletal animation validation observes cancellation before traversing keyframes", observed);
+    }
     Check("Neutral skeletal animation reports proprietary decode and export limitations",
         animationReport.Warnings.Any(w => w.Contains("proprietary PS4 animation decoding", StringComparison.OrdinalIgnoreCase)));
 
