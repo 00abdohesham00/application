@@ -1,0 +1,78 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using PortingStudio.Services;
+
+string root = Path.Combine(Path.GetTempPath(), "TtGamesOpaqueExtraction_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+int passed = 0, failed = 0;
+try
+{
+    byte[] payload = Enumerable.Range(0, 512).Select(value => (byte)(value % 251)).ToArray();
+    string dat = Path.Combine(root, "GAME.DAT");
+    File.WriteAllBytes(dat, payload);
+    string output = Path.Combine(root, "extracted");
+    var records = new[]
+    {
+        new TtGamesDatPhysicalRecord(7, 100, 32, 64, true, true),
+        new TtGamesDatPhysicalRecord(2, 8, 16, 16, false, true)
+    };
+
+    TtGamesDatOpaqueExtractionReport report =
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat, records, output);
+    byte[] record2 = File.ReadAllBytes(Path.Combine(output, "record-00000002.bin"));
+    byte[] record7 = File.ReadAllBytes(Path.Combine(output, "record-00000007.bin"));
+    Check("Copies selected record byte ranges verbatim and orders output by physical index",
+        record2.SequenceEqual(payload.AsSpan(8, 16).ToArray()) &&
+        record7.SequenceEqual(payload.AsSpan(100, 32).ToArray()) &&
+        report.Records.Select(item => item.Index).SequenceEqual(new uint[] { 2, 7 }));
+    Check("Writes SHA-256 hashes that match the exact copied bytes",
+        report.Records.Single(item => item.Index == 2).Sha256 ==
+            Convert.ToHexString(SHA256.HashData(record2)) &&
+        report.Records.Single(item => item.Index == 7).Sha256 ==
+            Convert.ToHexString(SHA256.HashData(record7)));
+    using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(output, "manifest.json")));
+    Check("Manifest labels records as opaque stored bytes and does not claim decoded assets",
+        manifest.RootElement.GetProperty("interpretation").GetString()!.Contains("not confirmed decoded assets", StringComparison.Ordinal) &&
+        report.Limitation.Contains("no decompression", StringComparison.OrdinalIgnoreCase));
+
+    ExpectFailure("Rejects output overwrite", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat, records, output), typeof(IOException));
+    ExpectFailure("Rejects duplicate record indexes", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat,
+            [records[0], records[0]], Path.Combine(root, "duplicate")), typeof(InvalidDataException));
+    ExpectFailure("Rejects records marked outside DAT bounds", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat,
+            [new TtGamesDatPhysicalRecord(9, 500, 20, 20, false, false)],
+            Path.Combine(root, "out-of-bounds")), typeof(InvalidDataException));
+    ExpectFailure("Rejects ranges that became out of bounds after inspection", () =>
+        new TtGamesDatOpaqueRecordExtractor().Extract(dat,
+            [new TtGamesDatPhysicalRecord(10, 500, 20, 20, false, true)],
+            Path.Combine(root, "changed-source")), typeof(InvalidDataException));
+    using (var cancelled = new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        ExpectFailure("Observes cancellation before creating output", () =>
+            new TtGamesDatOpaqueRecordExtractor().Extract(dat, records,
+                Path.Combine(root, "cancelled"), cancelled.Token), typeof(OperationCanceledException));
+        Check("Cancellation leaves no output directory", !Directory.Exists(Path.Combine(root, "cancelled")));
+    }
+
+    Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
+    Environment.ExitCode = failed == 0 ? 0 : 1;
+}
+finally
+{
+    try { Directory.Delete(root, recursive: true); } catch { }
+}
+
+void Check(string name, bool condition)
+{
+    if (condition) { passed++; Console.WriteLine($"PASS {name}"); }
+    else { failed++; Console.WriteLine($"FAIL {name}"); }
+}
+
+void ExpectFailure(string name, Action action, Type expected)
+{
+    try { action(); Check(name, false); }
+    catch (Exception ex) when (expected.IsInstanceOfType(ex)) { Check(name, true); }
+}
