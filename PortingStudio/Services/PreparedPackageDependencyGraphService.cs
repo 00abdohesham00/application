@@ -269,15 +269,24 @@ public sealed class PreparedPackageDependencyGraphService
             using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(manifestPath),
                 new JsonDocumentOptions { MaxDepth = 48 });
             JsonElement manifest = document.RootElement;
-            if (!manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
+            if (manifest.ValueKind != JsonValueKind.Object || HasDuplicateProperties(manifest) ||
+                !manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
                 !schema.TryGetInt32(out int schemaVersion) || schemaVersion != 1 ||
+                !manifest.TryGetProperty("sourceFile", out JsonElement sourceFile) ||
+                sourceFile.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(sourceFile.GetString()) ||
+                !string.Equals(sourceFile.GetString(), Path.GetFileName(sourceFile.GetString()), StringComparison.Ordinal) ||
+                !manifest.TryGetProperty("sourceSha256", out JsonElement sourceHash) ||
+                sourceHash.ValueKind != JsonValueKind.String ||
+                sourceHash.GetString() is not { Length: 64 } sourceHashText ||
+                sourceHashText.Any(character => !Uri.IsHexDigit(character)) ||
                 !manifest.TryGetProperty("materialCount", out JsonElement countElement) ||
-                !countElement.TryGetInt32(out int materialCount) || materialCount < 0 ||
+                !countElement.TryGetInt32(out int materialCount) || materialCount is < 0 or > 16384 ||
                 !manifest.TryGetProperty("materials", out JsonElement materials) ||
                 materials.ValueKind != JsonValueKind.Array || materials.GetArrayLength() != materialCount ||
                 !manifest.TryGetProperty("images", out JsonElement images) ||
                 images.ValueKind != JsonValueKind.Array || images.GetArrayLength() > 4096)
-                throw new InvalidDataException("GLB material manifest schema, material count or image inventory is invalid.");
+                throw new InvalidDataException("GLB material manifest schema, source identity, material count or image inventory is invalid.");
 
             var imageInventory = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var verifiedImages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -285,7 +294,7 @@ public sealed class PreparedPackageDependencyGraphService
             foreach (JsonElement image in images.EnumerateArray())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (image.ValueKind != JsonValueKind.Object ||
+                if (image.ValueKind != JsonValueKind.Object || HasDuplicateProperties(image) ||
                     !image.TryGetProperty("FileName", out JsonElement fileElement) ||
                     fileElement.ValueKind != JsonValueKind.String ||
                     !image.TryGetProperty("ByteLength", out JsonElement lengthElement) ||
@@ -329,13 +338,15 @@ public sealed class PreparedPackageDependencyGraphService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 JsonElement material = materials[materialIndex];
+                if (material.ValueKind != JsonValueKind.Object || HasDuplicateProperties(material))
+                    throw new InvalidDataException($"GLB material {materialIndex} must be an unambiguous JSON object.");
                 if (!material.TryGetProperty("textures", out JsonElement textures)) continue;
-                if (textures.ValueKind != JsonValueKind.Object)
-                    throw new InvalidDataException($"GLB material {materialIndex} texture slots must be an object.");
+                if (textures.ValueKind != JsonValueKind.Object || HasDuplicateProperties(textures))
+                    throw new InvalidDataException($"GLB material {materialIndex} texture slots must be an unambiguous object.");
                 foreach (JsonProperty slot in textures.EnumerateObject())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (slot.Value.ValueKind != JsonValueKind.Object ||
+                    if (slot.Value.ValueKind != JsonValueKind.Object || HasDuplicateProperties(slot.Value) ||
                         !slot.Value.TryGetProperty("file", out JsonElement fileElement) ||
                         fileElement.ValueKind != JsonValueKind.String)
                         throw new InvalidDataException($"GLB material {materialIndex} texture slot '{slot.Name}' has no extracted image file.");
