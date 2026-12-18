@@ -171,11 +171,14 @@ public sealed class TgaXbox360TexturePackageVerifier
             using var manifestStream = new FileStream(
                 manifestFullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
                 64 * 1024, FileOptions.SequentialScan);
-            if (manifestStream.Length <= 0 || manifestStream.Length > MaximumManifestBytes)
+            long manifestLength = manifestStream.Length;
+            if (manifestLength <= 0 || manifestLength > MaximumManifestBytes)
                 throw new InvalidDataException("TGA Xenos manifest must be between 1 byte and 1 MiB.");
-            byte[] manifestBytes = new byte[checked((int)manifestStream.Length)];
+            byte[] manifestBytes = new byte[checked((int)manifestLength)];
             manifestStream.ReadExactly(manifestBytes);
             cancellationToken.ThrowIfCancellationRequested();
+            if (manifestStream.Length != manifestBytes.LongLength)
+                throw new IOException("TGA Xenos manifest length changed during verification.");
 
             using JsonDocument document = JsonDocument.Parse(manifestBytes);
             RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
