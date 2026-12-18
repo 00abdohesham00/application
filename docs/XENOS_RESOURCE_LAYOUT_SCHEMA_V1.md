@@ -99,6 +99,10 @@ This verifies descriptor-to-file length consistency and records package identity
 
 `Xbox360TextureResourceAddressAuditor` performs a separate, non-blocking audit of each explicit subresource range. For 2D/cube resources it compares `dataLength` with the reference 2D tiled-address upper bound; for 3D volumes it uses the 3D address function and aligns the supplied block-row height to 32. It reports ranges below the conservative upper bound as screening warnings and marks 1D resources as not assessable rather than guessing. A warning is not proof that the native allocation is undersized. This audit does not change schema acceptance and does not certify a complete native allocation, resource stride, packed-tail layout, or hardware fetch configuration.
 
+## Xenia-reference guest storage-size planning
+
+`Xbox360TextureResourceStoragePlanner` calculates the pinned Xenia guest `TextureExtent` bookkeeping for non-packed 2D arrays and a single six-face cube. It uses the explicit base pitch, 32-block pitch/height alignment, power-of-two mip dimensions for lower levels, visible base/final mip extents, and full aligned intermediate mip extents. It compares the resulting base/mip region requirements with the descriptor's declared region lengths and checks descriptor pitch consistency. It explicitly declines 3D volumes, 1D resources, and cube arrays rather than inferring unsupported rules. This is an emulator-reference estimate, not an official hardware allocation guarantee.
+
 ## Desktop audit workflow
 
 The main window exposes **Audit Xenos Resource**. Select the schema-v1 layout JSON and the corresponding package file. The window reports descriptor/package consistency, actual package length, SHA-256, and each subresource's declared length versus its 2D/3D reference address upper bound. The package can pass descriptor/file verification while individual subresources receive below-upper-bound screening warnings; these are deliberately separate results. Because the function is conservative, a warning is not proof that a native allocation is undersized. Cancellation is supported during package hashing and address auditing.
