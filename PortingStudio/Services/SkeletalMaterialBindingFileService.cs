@@ -58,6 +58,7 @@ public sealed class SkeletalMaterialBindingFileService
             !schemaElement.TryGetInt32(out int manifestSchema) || manifestSchema != 1 ||
             !materialRoot.TryGetProperty("sourceFile", out JsonElement sourceFileElement) ||
             sourceFileElement.ValueKind != JsonValueKind.String ||
+            !string.Equals(sourceFileElement.GetString(), Path.GetFileName(sourceFile), StringComparison.Ordinal) ||
             !materialRoot.TryGetProperty("sourceSha256", out JsonElement manifestHash) ||
             manifestHash.ValueKind != JsonValueKind.String ||
             !string.Equals(manifestHash.GetString(), sourceSha256, StringComparison.OrdinalIgnoreCase) ||
