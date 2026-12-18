@@ -297,7 +297,7 @@ public sealed class GlbSkeletalInterchangeImporter
             "Imported one embedded GLB skinned mesh node and its JOINTS_0/WEIGHTS_0 skin data into the neutral skeletal interchange model.",
             "Only one skinned mesh node, one skin, triangle-list primitives, up to JOINTS_0/WEIGHTS_0 and JOINTS_1/WEIGHTS_1, and embedded GLB buffer data are supported.",
             "Node transforms on the mesh object, multiple skin-weight sets, morph targets, material bindings and retargeting are not imported.",
-            "Optional NORMAL, TANGENT and TEXCOORD_0 attributes are imported as FLOAT accessors when present consistently across every primitive; other UV sets and normalized integer encodings are not imported.",
+            "Optional NORMAL and TANGENT are imported from FLOAT accessors; TEXCOORD_0 supports FLOAT or normalized unsigned-byte/unsigned-short VEC2 accessors. Each semantic must be present consistently across every primitive; other UV sets are not imported.",
             "Animation import supports one clip with LINEAR translation, rotation and scale channels targeting joints in the selected skin. STEP, CUBICSPLINE, morph-weight and non-joint channels are rejected.",
             "This is a neutral interchange import only; it does not decode encrypted PS4 game assets or generate Xbox 360-native skinning or animation resources."
         };
@@ -579,14 +579,45 @@ public sealed class GlbSkeletalInterchangeImporter
         if (!attributes.TryGetProperty(semantic, out JsonElement accessorElement)) return null;
         if (!accessorElement.TryGetInt32(out int accessor))
             throw new InvalidDataException($"GLB {semantic} must reference a valid accessor.");
-        float[] values = ReadFloatAccessor(accessor, "VEC2", 2, MaximumVertices, accessors, views, binary);
-        if (values.Length / 2 != count)
+        JsonElement uvAccessor = GetAccessor(accessor, accessors);
+        if (uvAccessor.GetProperty("type").GetString() != "VEC2")
+            throw new InvalidDataException($"GLB {semantic} must use a VEC2 accessor.");
+        int componentType = uvAccessor.GetProperty("componentType").GetInt32();
+        bool normalized = uvAccessor.TryGetProperty("normalized", out JsonElement normalizedElement) &&
+            normalizedElement.GetBoolean();
+        int componentWidth = componentType switch
+        {
+            5126 => 4,
+            5121 => 1,
+            5123 => 2,
+            _ => throw new InvalidDataException($"GLB {semantic} must use FLOAT, unsigned byte or unsigned short components.")
+        };
+        if ((componentType == 5126 && normalized) ||
+            (componentType != 5126 && !normalized))
+            throw new InvalidDataException($"GLB {semantic} integer components must be normalized and FLOAT components must not be normalized.");
+        int accessorCount = GetCount(uvAccessor, MaximumVertices);
+        if (accessorCount != count)
             throw new InvalidDataException($"GLB {semantic} accessor count must match POSITION.");
+        ReadOnlySpan<byte> data = GetAccessorBytes(uvAccessor, views, binary, 2 * componentWidth, out int stride);
+        int offset = GetOffset(uvAccessor);
         var result = new Vector2[count];
         for (int i = 0; i < count; i++)
-            result[i] = new Vector2(values[i * 2], values[i * 2 + 1]);
+        {
+            float x = ReadNormalizedUvComponent(data, offset + i * stride, componentType);
+            float y = ReadNormalizedUvComponent(data, offset + i * stride + componentWidth, componentType);
+            result[i] = new Vector2(x, y);
+        }
         return result;
     }
+
+    private static float ReadNormalizedUvComponent(ReadOnlySpan<byte> data, int offset, int componentType) =>
+        componentType switch
+        {
+            5126 => BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data.Slice(offset, 4))),
+            5121 => data[offset] / 255f,
+            5123 => BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(offset, 2)) / 65535f,
+            _ => throw new InvalidDataException("Unsupported texture-coordinate component type.")
+        };
 
     private static Vector3[] ReadVector3(int index, JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary)
     {

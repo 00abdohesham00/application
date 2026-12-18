@@ -246,7 +246,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
     }
     for (int i = 0; i < 3; i++) { WriteFloat(0); WriteFloat(0); WriteFloat(1); }
     for (int i = 0; i < 3; i++) { WriteFloat(1); WriteFloat(0); WriteFloat(0); WriteFloat(1); }
-    WriteFloat(0); WriteFloat(0); WriteFloat(1); WriteFloat(0); WriteFloat(0); WriteFloat(1);
+    WriteU16(0); WriteU16(0); WriteU16(65535); WriteU16(0); WriteU16(0); WriteU16(65535);
     byte[] bin = binary.ToArray();
 
     var attributes = new Dictionary<string, int>
@@ -274,7 +274,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { buffer = 0, byteOffset = 300, byteLength = 48 },
             new { buffer = 0, byteOffset = 348, byteLength = 36 },
             new { buffer = 0, byteOffset = 384, byteLength = 48 },
-            new { buffer = 0, byteOffset = 432, byteLength = 24 }
+            new { buffer = 0, byteOffset = 432, byteLength = 12 }
         },
         accessors = new object[]
         {
@@ -289,7 +289,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { bufferView = 8, componentType = 5126, count = 3, type = "VEC4" },
             new { bufferView = 9, componentType = 5126, count = 3, type = "VEC3" },
             new { bufferView = 10, componentType = 5126, count = 3, type = "VEC4" },
-            new { bufferView = 11, componentType = 5126, count = 3, type = "VEC2" }
+            new { bufferView = 11, componentType = 5123, normalized = true, count = 3, type = "VEC2" }
         },
         meshes = new[]
         {

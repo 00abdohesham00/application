@@ -364,3 +364,6 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - Skinned stream writer now serializes a 96-byte intermediate record with stable offsets for position, optional normal/tangent/UV, blend indices and weights; manifest attribute list identifies the semantics actually present. This is not a native Xbox 360 fetch declaration.
 - Tests extend the synthetic GLB fixture and cover schema-v1 read compatibility, schema-v2 round-trip, partition propagation, coordinate reflections, and binary stream attribute offsets.
 - CI pending. Remaining gaps include normalized integer attribute accessors, additional UV sets, colors, morph targets, material bindings and actual native resource/runtime integration.
+
+
+- Additional GLB UV handling: TEXCOORD_0 supports FLOAT, normalized unsigned byte and normalized unsigned short VEC2 accessors; the synthetic GLB regression fixture now exercises normalized unsigned-short decoding. CI pending.

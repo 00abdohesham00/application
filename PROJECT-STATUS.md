@@ -475,3 +475,6 @@ These remain engineering estimates. No proprietary PS4 game assets or keys have 
 
 
 **2026-12-18 — Skeletal vertex attribute preservation (CI pending):** upgraded skeletal interchange to schema v2 while retaining schema-v1 read compatibility. Skinned GLB import now reads FLOAT NORMAL, TANGENT (including handedness), and TEXCOORD_0 accessors; validates optional semantic consistency/counts; and carries the data through mesh validation, coordinate conversion, palette partitioning and palette sidecar validation. Skinned stream payloads now use a 96-byte application-defined layout with optional attribute descriptors and updated blend offsets. Added synthetic GLB, v1 compatibility, coordinate reflection, partition preservation and binary read-back regression checks. This does not add additional UV sets, normalized integer attribute decoding, morph targets, or native Xbox resource output.
+
+
+**Additional GLB attribute support (CI pending):** the skinned importer now accepts TEXCOORD_0 as FLOAT, normalized unsigned byte, or normalized unsigned short VEC2 data. The focused synthetic GLB fixture now uses normalized unsigned-short UVs and checks that the decoded coordinates survive import, interchange, partitioning and stream serialization.

@@ -80,7 +80,7 @@ The combined GLB package builder applies the same scale and axis reflections to 
 
 ## Skeletal interchange schema v2 — vertex attributes
 
-Schema v2 preserves optional per-vertex `NORMAL` (FLOAT3), `TANGENT` (FLOAT4 including handedness), and `TEXCOORD_0` (FLOAT2) attributes. The GLB importer accepts these semantics when they are FLOAT accessors with counts matching POSITION and requires each optional semantic to be present consistently across all mesh primitives. Other UV sets and normalized integer encodings are not yet imported.
+Schema v2 preserves optional per-vertex `NORMAL` (FLOAT3), `TANGENT` (FLOAT4 including handedness), and `TEXCOORD_0` (FLOAT2) attributes. The GLB importer accepts these semantics when they are FLOAT accessors with counts matching POSITION and requires each optional semantic to be present consistently across all mesh primitives. TEXCOORD_0 accepts FLOAT or normalized unsigned-byte/unsigned-short VEC2 encodings. Other UV sets are not yet imported.
 
 The palette partition duplicates these attributes alongside positions when vertices are shared across palette batches. Coordinate conversion reflects/normalizes normal and tangent directions, flips tangent handedness for handedness-reversing transforms, and leaves UVs unchanged. Skeletal interchange and palette sidecar readers continue to accept schema-v1 files; missing optional attributes deserialize as absent.
 
