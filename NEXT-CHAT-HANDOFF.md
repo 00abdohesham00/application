@@ -369,3 +369,17 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - Additional GLB UV handling: TEXCOORD_0 supports FLOAT, normalized unsigned byte and normalized unsigned short VEC2 accessors; the synthetic GLB regression fixture now exercises normalized unsigned-short decoding. CI pending.
 
 - Expanded the GLB test fixture to cover all currently supported TEXCOORD_0 encodings: FLOAT, normalized UBYTE and normalized USHORT; integer accessors decode to the normalized [0,1] range. CI pending.
+
+
+## Verified attribute-preservation checkpoint — 2026-12-18
+
+- Latest code commit: `f9376fbde24a82020627cb43d96c280575587437`.
+- Windows CI run #2738 passed: https://github.com/00abdohesham00/application/actions/runs/50398729885.
+- Skeletal mesh data now includes optional normals, tangents and TEXCOORD_0. Skeletal interchange v2 writes these attributes while accepting v1 input; palette partition schema v2 writes attributes while accepting v1 input.
+- GLB import supports FLOAT NORMAL/TANGENT and FLOAT/normalized UBYTE/normalized USHORT TEXCOORD_0. Optional attributes must be present consistently across every primitive and match POSITION counts.
+- Coordinate conversion transforms normals/tangents and tangent handedness; UVs remain unchanged.
+- Palette partitioning and 96-byte skinned vertex stream output preserve the imported attributes. The stream manifest is schema v2; offsets: POSITION 0, NORMAL 12, TANGENT 24, TEXCOORD_0 40, blend indices 48, blend weights 64.
+- Focused CI passed WPF Release build, regression compilation, skeletal GLB, palette partition, prepared-package skeletal integration, TT Games DAT, Xbox static vertex stream, PS4 metadata, PS4 PKG fingerprint and semantic validation tests.
+- Full regression, shader generation, Xenos DDS tiler and source cancellation were skipped.
+- Updated progress estimates: A 73%, B 55%, C 42%, D 28%, E 75%, F 9%, G 52%, H 75%, overall 47%.
+- Next high-value tasks: support additional UV sets and material bindings for skinned GLBs, preserve material/texture dependencies through prepared-package assembly, expand normalized/strided accessor support carefully, then deepen native Xenos/Xbox resource and runtime work.

@@ -88,3 +88,6 @@ The skinned vertex-stream intermediate now uses a 96-byte fixed record: POSITION
 
 
 The focused GLB fixture suite exercises all three supported TEXCOORD_0 component forms: FLOAT, normalized unsigned byte, and normalized unsigned short. Integer UV encodings are decoded into the neutral 0–1 range before mesh validation.
+
+
+The schema-v2 skinned stream manifest identifies the optional vertex semantics that are present. The fixed 96-byte application-defined intermediate record reserves stable offsets for all supported attributes and skinning data. It is not a native Xbox 360 fetch declaration.

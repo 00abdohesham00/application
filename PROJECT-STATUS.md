@@ -480,3 +480,37 @@ These remain engineering estimates. No proprietary PS4 game assets or keys have 
 **Additional GLB attribute support (CI pending):** the skinned importer now accepts TEXCOORD_0 as FLOAT, normalized unsigned byte, or normalized unsigned short VEC2 data. The focused synthetic GLB fixture now uses normalized unsigned-short UVs and checks that the decoded coordinates survive import, interchange, partitioning and stream serialization.
 
 **Normalized UV coverage expanded (CI pending):** added dedicated synthetic GLB cases for FLOAT, normalized unsigned-byte and normalized unsigned-short TEXCOORD_0 accessors. All three encodings are expected to decode to equivalent 0–1 coordinates.
+
+
+---
+
+## Verified skeletal vertex attribute checkpoint — 2026-12-18
+
+**Code commit:** `f9376fbde24a82020627cb43d96c280575587437`  
+**Windows CI:** [run #2738 — passed](https://github.com/00abdohesham00/application/actions/runs/50398729885)
+
+- Skeletal interchange schema v2 adds optional normals, tangents and TEXCOORD_0; v1 remains readable.
+- GLB importer reads FLOAT normals/tangents and FLOAT, normalized UBYTE or normalized USHORT TEXCOORD_0.
+- Coordinate conversion, palette partitioning, palette sidecars and skinned vertex-stream output preserve the supported attributes.
+- Skinned stream manifest schema v2 documents a 96-byte record layout with optional attribute descriptors.
+- Focused tests cover all three UV accessor encodings, legacy compatibility, attribute validation, coordinate reflections, partition preservation and binary offsets.
+
+### Verified CI coverage
+
+WPF Release build, regression project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT extraction, static Xbox vertex streams, PS4 metadata, PS4 PKG fingerprinting and semantic validation all passed. Full regression, shader-generation, Xenos DDS tiler and source-cancellation suites were skipped by the development workflow.
+
+### Updated engineering estimates
+
+| Section | Completion |
+|---|---:|
+| A — Mesh and geometry | 73% |
+| B — Texture pipeline | 55% |
+| C — Materials and shaders | 42% |
+| D — PS4 package/input | 28% |
+| E — Prepared package and validation | 75% |
+| F — Native Xbox 360/runtime integration | 9% |
+| G — Application UI/workflows | 52% |
+| H — Testing/documentation/reliability | 75% |
+| **Overall end-to-end project** | **47%** |
+
+These are engineering estimates, not end-to-end game-port success. The current stream files remain application-defined intermediates. Native Xbox 360 resource serialization/runtime execution, additional UV sets, material bindings, and real-game validation remain open work.
