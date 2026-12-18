@@ -775,6 +775,41 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout reader rejects numeric enum values",
         numericResourceEnumRejected);
 
+    string resourcePackagePath = Path.Combine(temp, "xenos-resource-package.bin");
+    File.WriteAllBytes(resourcePackagePath, new byte[2560]);
+    var resourcePackageVerifier = new Xbox360TextureResourcePackageVerifier();
+    Xbox360TextureResourcePackageVerificationReport validResourcePackage =
+        resourcePackageVerifier.Verify(resourceLayoutPath, resourcePackagePath);
+    Check("Xenos resource package verifier accepts a package covering every declared data region",
+        validResourcePackage.IsValid &&
+        validResourcePackage.ActualPackageBytes == 2560 &&
+        validResourcePackage.RequiredPackageBytes == 2560 &&
+        validResourcePackage.PackageSha256.Length == 64);
+
+    string truncatedResourcePackagePath = Path.Combine(temp, "xenos-resource-package-truncated.bin");
+    File.WriteAllBytes(truncatedResourcePackagePath, new byte[2559]);
+    Xbox360TextureResourcePackageVerificationReport truncatedResourcePackage =
+        resourcePackageVerifier.Verify(resourceLayoutPath, truncatedResourcePackagePath);
+    Check("Xenos resource package verifier rejects files shorter than the declared layout",
+        !truncatedResourcePackage.IsValid &&
+        truncatedResourcePackage.Errors.Any(issue => issue.Contains("requires at least 2560 bytes",
+            StringComparison.Ordinal)));
+
+    using (var cancelledResourcePackageVerification = new CancellationTokenSource())
+    {
+        cancelledResourcePackageVerification.Cancel();
+        bool resourcePackageCancellationObserved = false;
+        try
+        {
+            _ = resourcePackageVerifier.Verify(
+                resourceLayoutPath, resourcePackagePath,
+                cancelledResourcePackageVerification.Token);
+        }
+        catch (OperationCanceledException) { resourcePackageCancellationObserved = true; }
+        Check("Xenos resource package verification observes pre-cancellation",
+            resourcePackageCancellationObserved);
+    }
+
     var oneDimensionalResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture1D, 128, 1, 1, 2,
         Xbox360TextureResourceFormat.R8, Xbox360TextureEndianMode.None,
