@@ -283,7 +283,7 @@ public sealed class Xbox360TextureResourceLayoutReader
             ranges.Add((item.DataOffset, end));
         }
 
-        int expectedMipCount = layout.MaximumMipLevel >= 0
+        int expectedMipCount = layout.MaximumMipLevel is >= 0 and < MaximumMipLevels
             ? layout.MaximumMipLevel - layout.MinimumMipLevel + 1 : 0;
         if (expectedMipCount > 0)
         {
