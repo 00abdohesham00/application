@@ -5538,7 +5538,34 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         ddsBc1MipPackage.Manifest.Format == "BC1" &&
         verifiedBc1MipPackage.Format == "BC1" &&
         verifiedBc1MipPackage.MipCount == 3 &&
+        verifiedBc1MipPackage.SourceFileName == Path.GetFileName(ddsFixture) &&
+        verifiedBc1MipPackage.SourceBytes == new FileInfo(ddsFixture).Length &&
+        verifiedBc1MipPackage.SourceSha256 == ddsBc1MipPackage.SourceSha256 &&
         ddsBc1MipPackage.SourceSha256.Length == 64);
+
+    string bc1ManifestText = File.ReadAllText(
+        Path.Combine(ddsBc1MipPackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName));
+    string duplicateBc1ManifestText = bc1ManifestText.Replace(
+        "\\"Format\\": \\"BC1\\",",
+        "\\"Format\\": \\"BC1\\", \\"Format\\": \\"BC1\\",",
+        StringComparison.Ordinal);
+    bool duplicateMipManifestRejected = false;
+    if (duplicateBc1ManifestText != bc1ManifestText)
+    {
+        File.WriteAllText(
+            Path.Combine(ddsBc1MipPackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName),
+            duplicateBc1ManifestText);
+        try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc1MipPackagePath); }
+        catch (InvalidDataException ex) when (ex.Message.Contains("duplicate JSON property", StringComparison.OrdinalIgnoreCase))
+        {
+            duplicateMipManifestRejected = true;
+        }
+        File.WriteAllText(
+            Path.Combine(ddsBc1MipPackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName),
+            bc1ManifestText);
+    }
+    Check("DDS mip package verifier rejects duplicate JSON properties",
+        duplicateMipManifestRejected);
 
     string ddsBc3MipPackagePath = Path.Combine(project, "Textures", "xenos-bc3-mip-package");
     DdsXbox360MipPackageBuildResult ddsBc3MipPackage =
