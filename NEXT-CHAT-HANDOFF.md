@@ -1,3 +1,14 @@
+## Latest checkpoint — cancellable skeletal validation
+
+- Latest code checkpoint before this handoff note: `00c145d6eaadb594878aee45faf452c2a0fb4589`.
+- Added optional `CancellationToken` parameters to `SkeletalMeshDataValidator.Validate` and `SkeletalAnimationDataValidator.Validate`. Existing callers remain source-compatible.
+- Validators observe cancellation during large collection traversals, including vertex positions/attributes, skeleton joints and hierarchy, skin weights, triangle indices and animation keyframes.
+- `CoordinateSystemConversionService` propagates the token into both input and output validation and replaces uncancellable LINQ attribute transforms with bounded cancellation-aware loops.
+- Added regression assertions for pre-cancelled mesh and animation validation.
+- GitHub Actions PR run [#50408370220](https://github.com/00abdohesham00/application/actions/runs/50408370220) passed WPF Release build, regression-project compilation and focused skeletal GLB, palette, prepared-package skeletal integration, TT DAT, Xbox 360 vertex-stream, PS4 metadata, PS4 PKG fingerprint and semantic-validation checks. Main regression, shader, Xenos DDS and source-asset cancellation suites were skipped by branch policy.
+- No proprietary PS4 animation decoder, animation retargeter or Xbox 360-native skinning serializer was added. Those remain major project gaps.
+- The next source change should be built/tested before asking the user to pull. Current local checkout may be behind; use `git pull --ff-only origin claude-code-development` only when explicitly told the remote checkpoint is ready.
+
 # New-chat handoff — PS4-to-Xbox 360 Porting Studio
 
 Last updated: 2026-12-18
