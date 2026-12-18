@@ -119,6 +119,14 @@
                     Background="#713C43"
                     ToolTip="Cancel opaque TT Games DAT record copying and discard staged output."/>
             <Button DockPanel.Dock="Right"
+                    Content="Verify CC4 Extraction"
+                    Click="VerifyCc4OpaqueExtraction_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#426B64"
+                    ToolTip="Verify every opaque record file against manifest.json using file sizes and SHA-256; reports missing, modified, or unlisted files."/>
+            <Button DockPanel.Dock="Right"
                     Content="Extract CC4 Opaque Records"
                     Click="ExtractCc4OpaqueRecords_Click"
                     VerticalAlignment="Center"
