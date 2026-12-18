@@ -51,6 +51,8 @@ public static class Ps4PkgContentTypes
     {
         0x1A => "PS4 game data",
         0x1B => "PS4 additional content",
+        0x1C => "PS4 additional license",
+        0x1E => "PS4 delta patch",
         _ => $"Unknown content type (0x{value:X})"
     };
 }
