@@ -74,6 +74,21 @@ try
     if (!comparisonCancellationObserved)
         throw new Exception("PS4 PKG comparison did not observe cancellation.");
 
+    string updatedPackagePath = Path.Combine(root, "fingerprint-updated.pkg");
+    byte[] changedMetadataPayload = Encoding.ASCII.GetBytes("updated plaintext metadata payload");
+    File.WriteAllBytes(updatedPackagePath,
+        BuildPkg((0x1000u, 0u, changedMetadataPayload), (0x9999u, 0x80000000u, encrypted)));
+    Ps4PkgFingerprintReport actualBefore =
+        new Ps4PkgEntryFingerprintService().Fingerprint(path);
+    Ps4PkgFingerprintReport actualAfter =
+        new Ps4PkgEntryFingerprintService().Fingerprint(updatedPackagePath);
+    Ps4PkgFingerprintComparisonReport actualComparison =
+        comparisonService.Compare(actualBefore, actualAfter);
+    if (actualComparison.ChangedEntries != 1 || actualComparison.UnchangedEntries != 1 ||
+        actualComparison.Changes.Single(change => change.EntryId == 0x1000).Change != "Changed" ||
+        actualComparison.Changes.Single(change => change.EntryId == 0x9999).Change != "Unchanged")
+        throw new Exception("PS4 PKG comparison did not correctly compare two real fingerprint-service outputs.");
+
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();
     bool cancellationObserved = false;
