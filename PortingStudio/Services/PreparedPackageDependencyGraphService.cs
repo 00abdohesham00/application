@@ -269,8 +269,11 @@ public sealed class PreparedPackageDependencyGraphService
             using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(manifestPath),
                 new JsonDocumentOptions { MaxDepth = 48 });
             JsonElement manifest = document.RootElement;
-            if (manifest.ValueKind != JsonValueKind.Object || HasDuplicateProperties(manifest) ||
-                !manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
+            if (manifest.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("GLB material manifest root must be an object.");
+            if (HasDuplicateProperties(manifest))
+                throw new InvalidDataException("GLB material manifest contains duplicate or case-variant properties.");
+            if (!manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
                 !schema.TryGetInt32(out int schemaVersion) || schemaVersion != 1 ||
                 !manifest.TryGetProperty("sourceFile", out JsonElement sourceFile) ||
                 sourceFile.ValueKind != JsonValueKind.String ||
@@ -468,9 +471,11 @@ public sealed class PreparedPackageDependencyGraphService
                     using JsonDocument materialDocument = JsonDocument.Parse(File.ReadAllBytes(materialManifestPath),
                         new JsonDocumentOptions { MaxDepth = 32 });
                     JsonElement materialRoot = materialDocument.RootElement;
-                    if (materialRoot.ValueKind != JsonValueKind.Object ||
-                        HasDuplicateProperties(materialRoot) ||
-                        !materialRoot.TryGetProperty("schemaVersion", out JsonElement schemaElement) ||
+                    if (materialRoot.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException("Skeletal material manifest root must be an object.");
+                    if (HasDuplicateProperties(materialRoot))
+                        throw new InvalidDataException("Skeletal material manifest contains duplicate or case-variant properties.");
+                    if (!materialRoot.TryGetProperty("schemaVersion", out JsonElement schemaElement) ||
                         !schemaElement.TryGetInt32(out int manifestSchema) || manifestSchema != 1 ||
                         !materialRoot.TryGetProperty("sourceFile", out JsonElement manifestSourceFile) ||
                         manifestSourceFile.ValueKind != JsonValueKind.String ||
