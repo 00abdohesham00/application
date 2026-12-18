@@ -71,6 +71,9 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
         if (manifest.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("Opaque extraction manifest root must be an object.");
         RejectDuplicateProperties(manifest, cancellationToken);
+        RejectUnknownProperties(manifest,
+            ["format", "sourceFile", "sourceLength", "recordsWritten", "bytesWritten", "interpretation", "records"],
+            "manifest");
 
         if (GetString(manifest, "format", "Format") != "tt-games-cc4-opaque-record-inventory")
             throw new InvalidDataException("Manifest format is not a supported TT Games CC4 opaque-record inventory.");
@@ -97,6 +100,11 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
             cancellationToken.ThrowIfCancellationRequested();
             if (record.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("Manifest records must contain JSON objects.");
+            RejectUnknownProperties(record,
+                ["Index", "index", "FileName", "fileName", "PayloadOffset", "payloadOffset",
+                 "StoredSize", "storedSize", "UnpackedSize", "unpackedSize",
+                 "IsCompressed", "isCompressed", "Sha256", "sha256", "Interpretation", "interpretation"],
+                "record");
 
             uint index = GetUInt32(record, "Index", "index");
             string fileName = GetString(record, "FileName", "fileName")
@@ -179,6 +187,18 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
         return new(root, declared, verified, bytesVerified, issues.AsReadOnly());
     }
 
+    private static void RejectUnknownProperties(
+        JsonElement element,
+        IReadOnlyCollection<string> allowedNames,
+        string description)
+    {
+        var allowed = new HashSet<string>(allowedNames, StringComparer.Ordinal);
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (!allowed.Contains(property.Name))
+                throw new InvalidDataException("Manifest " + description + " contains unsupported property: " + property.Name);
+        }
+    }
     private static void RejectDuplicateProperties(JsonElement element, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
