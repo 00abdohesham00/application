@@ -145,3 +145,12 @@ GitHub Actions pull-request run `50376460015` for `edd2cd0ca5fc8b0d1e80f90bda539
 ### Remaining boundary
 
 The DAT bytes are still opaque stored ranges, not decoded TT Games assets. PS4 encrypted PFS/game content remains outside the plaintext metadata workflow. Vertex-stream and Xenos outputs remain application-defined intermediates rather than native XPR/XG/XDK-validated resources. Continue implementing evidence-backed format support, and keep real-game/runtime validation separate from synthetic CI.
+
+
+## 2026-12-18 — PS4 report-schema hardening
+
+The PS4 PKG plaintext metadata extraction verifier now validates its report as bounded strict JSON before deserialization. It rejects duplicate/case-variant keys, unknown root and nested fields, comments, non-object roots, malformed array shapes and JSON depth beyond 32 levels. New tests cover duplicate root properties, unknown nested extracted-entry fields, comments and a non-object root. The path allowlist is static/reused; directory inventory is bounded and does not follow reparse points.
+
+Latest code checkpoint: `11a35b67c6bef56918e56205c480583894a1bc3d`.
+
+GitHub Actions run `50377446903` passed the WPF Release build, regression-project compilation, TT Games focused tests (**35/35**), Xbox 360 vertex-stream tests (**20/20**), PS4 metadata focused checks and PS4 PKG fingerprint focused checks. Full regression/semantic/shader/Xenos suites were skipped under the development-branch policy. No encrypted PS4 PFS extraction, native XPR/XG generation, real LEGO asset validation or Xbox 360 runtime compatibility is claimed.

@@ -271,3 +271,17 @@ This section supersedes older "awaiting verification" notes above for the workfl
 - Full broad regression, semantic, shader and Xenos suites remain intentionally deferred on this development-branch workflow; this run is not evidence of a real-game or console-runtime port.
 
 The branch has since received documentation-only updates and additional focused validation metadata. Do not treat the CI checkpoint above as native Xbox 360 format/runtime validation.
+
+
+## 2026-12-18 — Strict PS4 report verification checkpoint
+
+The PS4 plaintext metadata read-back verifier now validates the extraction report's JSON structure before deserialization: bounded depth/size, object root, no comments, duplicate/case-variant property rejection, unknown root/nested property rejection, and correct array shapes. Added regression coverage for duplicate root properties, unknown extracted-entry fields, non-object roots and comments. The report is read through a bounded handle and checked for unexpected growth.
+
+**Windows CI:** workflow run `50377446903` for code commit `11a35b67c6bef56918e56205c480583894a1bc3d` passed:
+- WPF Release build: passed.
+- Regression project compilation: passed.
+- TT Games opaque extraction: passed (35 tests).
+- Xbox 360 vertex-stream tests: passed (20 tests).
+- PS4 metadata focused checks: passed, including the new strict report JSON tests.
+- PS4 PKG fingerprint focused checks: passed.
+- Full regression, semantic validation, shader generation and Xenos tiler executions were skipped by the active development workflow policy.

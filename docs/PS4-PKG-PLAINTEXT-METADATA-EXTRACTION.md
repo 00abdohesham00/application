@@ -60,3 +60,8 @@ The verifier can also be run independently against an existing output folder thr
 
 
 The folder inventory is audited without recursive traversal through reparse points. Empty and nested directories are checked against the parent directories required by the allowlisted output paths, and an inventory-entry ceiling bounds the audit. Unexpected empty directories are therefore rejected just like unexpected files.
+
+
+## Strict extraction-report validation
+
+The read-back verifier now parses the report as bounded JSON before deserialization. It rejects non-object roots, comments, nesting beyond 32 levels, duplicate or case-variant properties, and unknown properties at the report and extracted/skipped-entry levels. It also validates the limitations array shape. The report is read through a bounded file handle and checked for growth while being read. Focused tests cover duplicate root properties, unknown nested fields, a non-object root, and JSON comments.
