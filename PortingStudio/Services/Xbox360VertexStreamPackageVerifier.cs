@@ -106,9 +106,10 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (!string.Equals(manifest.IndexFormat, "UInt16", StringComparison.Ordinal) ||
                 !string.Equals(manifest.ByteOrder, "LittleEndian", StringComparison.Ordinal))
                 AddIssue(issues, "Vertex-stream package index format or byte order is unsupported.");
-            if (manifest.Limitations is null || manifest.Limitations.Count == 0 ||
-                manifest.Limitations.Any(string.IsNullOrWhiteSpace))
-                AddIssue(issues, "Vertex-stream package must state its limitations.");
+            if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 128 ||
+                manifest.Limitations.Any(value =>
+                    string.IsNullOrWhiteSpace(value) || value.Length > 4_096 || value.Any(char.IsControl)))
+                AddIssue(issues, "Vertex-stream package must state a bounded list of valid limitations.");
             if (manifestSubmeshes is null ||
                 manifestSubmeshes.Count is < 1 or > MaximumSubmeshes ||
                 manifest.SubmeshCount != manifestSubmeshes.Count)
@@ -135,12 +136,15 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 }
 
                 if (submesh.Index != i ||
+                    string.IsNullOrWhiteSpace(submesh.MaterialName) ||
+                    submesh.MaterialName.Length > 4_096 ||
+                    submesh.MaterialName.Any(char.IsControl) ||
                     submesh.VertexCount is < 3 or > ushort.MaxValue ||
                     submesh.IndexCount is < 3 or > 30_000_000 ||
                     submesh.IndexCount % 3 != 0 ||
                     submesh.TriangleCount != submesh.IndexCount / 3)
                 {
-                    AddIssue(issues, $"Submesh {i} has invalid identity or geometry counts.");
+                    AddIssue(issues, $"Submesh {i} has invalid identity, material metadata or geometry counts.");
                     continue;
                 }
 
@@ -174,6 +178,14 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 {
                     AddIssue(issues, $"Submesh {i} payload byte lengths do not match its geometry counts.");
                     continue;
+                }
+
+                aggregateVertices = checked(aggregateVertices + submesh.VertexCount);
+                aggregateTriangles = checked(aggregateTriangles + submesh.TriangleCount);
+                if (aggregateVertices > 20_000_000 || aggregateTriangles > 10_000_000)
+                {
+                    AddIssue(issues, "Vertex-stream geometry exceeds the supported aggregate vertex or triangle limit.");
+                    break;
                 }
 
                 aggregatePayloadBytes = checked(aggregatePayloadBytes + expectedVertexBytes + expectedIndexBytes);
@@ -214,8 +226,6 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 submeshesVerified++;
                 verticesVerified = checked(verticesVerified + submesh.VertexCount);
                 trianglesVerified = checked(trianglesVerified + submesh.TriangleCount);
-                aggregateVertices = checked(aggregateVertices + submesh.VertexCount);
-                aggregateTriangles = checked(aggregateTriangles + submesh.TriangleCount);
             }
 
             if (manifest.VertexCount != aggregateVertices ||
