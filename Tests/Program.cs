@@ -5535,7 +5535,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsXbox360MipPackageBuildResult ddsBc1MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsFixture, ddsBc1MipPackagePath);
     Xbox360TiledDdsMipPackageManifest verifiedBc1MipPackage =
-        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc1MipPackagePath);
+        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc1MipPackagePath, originalSourcePath: ddsFixture);
     Check("DDS BC1 mip-chain builder creates and verifies an independently tiled Xenos mip package",
         ddsBc1MipPackage.Manifest.Format == "BC1" &&
         verifiedBc1MipPackage.Format == "BC1" &&
@@ -5588,7 +5588,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsXbox360MipPackageBuildResult ddsBc3MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc3Path, ddsBc3MipPackagePath);
     Xbox360TiledDdsMipPackageManifest verifiedBc3MipPackage =
-        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc3MipPackagePath);
+        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc3MipPackagePath, originalSourcePath: ddsBc3Path);
     Check("DDS BC3 mip-chain builder packages every declared mip and verifies all payload hashes",
         ddsBc3MipPackage.Manifest.Format == "BC3" &&
         verifiedBc3MipPackage.Format == "BC3" &&
@@ -5603,7 +5603,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     DdsXbox360MipPackageBuildResult ddsBc5MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc5Path, ddsBc5MipPackagePath);
     Xbox360TiledDdsMipPackageManifest verifiedBc5MipPackage =
-        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc5MipPackagePath);
+        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc5MipPackagePath, originalSourcePath: ddsBc5Path);
     Check("DDS BC5 ATI2 mip-chain builder creates and verifies an independently tiled package",
         ddsBc5MipPackage.Manifest.Format == "BC5" &&
         verifiedBc5MipPackage.Format == "BC5" &&
