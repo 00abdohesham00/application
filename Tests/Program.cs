@@ -724,7 +724,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     string duplicateResourceLayoutPath = Path.Combine(temp, "xenos-resource-layout-duplicate.json");
     File.WriteAllText(duplicateResourceLayoutPath,
         File.ReadAllText(resourceLayoutPath).Replace(
-            "\"schemaVersion\": 1", "\"schemaVersion\": 1, \"SchemaVersion\": 1",
+            "\"schemaVersion\":1", "\"schemaVersion\":1, \"SchemaVersion\": 1",
             StringComparison.Ordinal));
     bool duplicateResourceLayoutRejected = false;
     try { _ = resourceLayoutReader.Read(duplicateResourceLayoutPath); }
