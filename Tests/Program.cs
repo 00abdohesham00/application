@@ -5569,6 +5569,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS mip package verifier rejects duplicate JSON properties",
         duplicateMipManifestRejected);
 
+    string bc1MipPayloadPath = Path.Combine(ddsBc1MipPackagePath, "mip-00.bin");
+    byte[] originalBc1MipPayload = File.ReadAllBytes(bc1MipPayloadPath);
+    byte[] corruptedBc1MipPayload = originalBc1MipPayload.ToArray();
+    corruptedBc1MipPayload[0] ^= 0x01;
+    File.WriteAllBytes(bc1MipPayloadPath, corruptedBc1MipPayload);
+    bool mipPayloadTamperingRejected = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc1MipPackagePath); }
+    catch (InvalidDataException ex) when (ex.Message.Contains("SHA-256", StringComparison.OrdinalIgnoreCase))
+    {
+        mipPayloadTamperingRejected = true;
+    }
+    File.WriteAllBytes(bc1MipPayloadPath, originalBc1MipPayload);
+    Check("DDS mip package verifier detects payload tampering by SHA-256",
+        mipPayloadTamperingRejected);
+
     string ddsBc3MipPackagePath = Path.Combine(ddsMipOutputRoot, "xenos-bc3-mip-package");
     DdsXbox360MipPackageBuildResult ddsBc3MipPackage =
         await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc3Path, ddsBc3MipPackagePath);
