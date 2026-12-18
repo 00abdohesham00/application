@@ -162,6 +162,26 @@ try
         if (!duplicateRejected ||
             Directory.EnumerateFileSystemEntries(duplicateOutput).Any())
             throw new Exception("Duplicate allowlisted destinations must fail without publishing partial output.");
+
+        string protectedOutput = Path.Combine(extractionRoot, "protected-output");
+        Directory.CreateDirectory(protectedOutput);
+        string protectedFile = Path.Combine(protectedOutput, "keep.txt");
+        File.WriteAllText(protectedFile, "do not overwrite");
+        bool nonEmptyOutputRejected = false;
+        try { new Ps4PkgUnencryptedMetadataExtractor().Extract(extractionPkg, protectedOutput); }
+        catch (IOException) { nonEmptyOutputRejected = true; }
+        if (!nonEmptyOutputRejected || File.ReadAllText(protectedFile) != "do not overwrite" ||
+            Directory.EnumerateFileSystemEntries(protectedOutput).Count() != 1)
+            throw new Exception("Extraction must refuse non-empty output folders without changing existing files.");
+
+        using var cancelled = new CancellationTokenSource();
+        cancelled.Cancel();
+        string cancelledOutput = Path.Combine(extractionRoot, "cancelled-output");
+        bool cancellationObserved = false;
+        try { new Ps4PkgUnencryptedMetadataExtractor().Extract(extractionPkg, cancelledOutput, cancelled.Token); }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        if (!cancellationObserved || Directory.Exists(cancelledOutput))
+            throw new Exception("Pre-cancelled extraction must stop before creating output.");
     
     
     
