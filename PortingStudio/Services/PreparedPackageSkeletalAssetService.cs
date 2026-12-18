@@ -86,6 +86,9 @@ public sealed class PreparedPackageSkeletalAssetService
             new SkeletalPalettePartitionFileService().Save(
                 paletteOutput, Path.GetFileName(source), partition, cancellationToken);
 
+            _ = new SkeletalPalettePartitionFileService().Load(
+                paletteOutput, loaded.Document.Mesh, cancellationToken);
+
             cancellationToken.ThrowIfCancellationRequested();
             if (new FileInfo(source).Length != sourceInfo.Length)
                 throw new IOException("Skeletal interchange source length changed while it was being integrated.");

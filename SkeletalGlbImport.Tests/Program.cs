@@ -47,6 +47,8 @@ try
     Assert(package.SkeletalJoints == 2 && package.SkeletalAnimationClips == 1 &&
         package.SkeletalAnimationTracks == 1 && package.SkeletalAnimationKeyframes == 2,
         "combined package summary reports skeleton and animation data");
+    _ = new SkeletalPalettePartitionFileService().Load(
+        package.SkeletalPalettePartitionPath!, imported.Mesh);
     SkeletalInterchangeLoadResult packagedSkeletal = interchange.Load(package.SkeletalInterchangePath!);
     Assert(packagedSkeletal.Document.Animation?.Tracks[0].Keyframes.Count == 2,
         "animation survives combined asset-package generation");

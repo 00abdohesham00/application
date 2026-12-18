@@ -47,6 +47,19 @@ try
         .GetProperty("batches")[0].GetProperty("positions")[1];
     Assert(Math.Abs(savedPosition.GetProperty("x").GetSingle() - 1f) < 0.0001f,
         "Vector3 position fields are preserved in the JSON output");
+    SkeletalPalettePartitionLoadResult loadedPartition =
+        new SkeletalPalettePartitionFileService().Load(outputPath, mesh);
+    Assert(loadedPartition.VerifiedBatches == 2 &&
+        loadedPartition.VerifiedVertices == result.OutputVertexCount &&
+        loadedPartition.VerifiedTriangles == result.OutputTriangleCount,
+        "palette sidecar read-back validates local weights, global mappings and source topology");
+
+    string corruptedPath = Path.Combine(outputDirectory, "corrupted.pspalette.json");
+    string corrupted = File.ReadAllText(outputPath).Replace(
+        "\"jointIndex\": 0", "\"jointIndex\": 99", StringComparison.Ordinal);
+    File.WriteAllText(corruptedPath, corrupted);
+    ExpectInvalidData(() => new SkeletalPalettePartitionFileService().Load(corruptedPath, mesh),
+        "out-of-range palette-local joint indices are rejected");
 }
 finally
 {

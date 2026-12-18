@@ -107,7 +107,7 @@ public sealed class GlbAssetPackageBuilder
 
             var packageInfo = new
             {
-                schemaVersion = 1,
+                schemaVersion = 2,
                 sourceFile = Path.GetFileName(source),
                 sourceLengthBytes = sourceLength,
                 sourceSha256 = sourceHash,

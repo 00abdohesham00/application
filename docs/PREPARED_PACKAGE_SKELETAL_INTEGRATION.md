@@ -21,3 +21,8 @@ The service stages the new sidecars, refuses to overwrite an existing skeletal o
 ## Limitations
 
 This is an integration of neutral interchange and palette-planning data. It does not convert skin weights into a confirmed Xbox 360 vertex-fetch declaration, serialize native XG/XPR resources, compile a skinning shader, package animation for a specific engine, decode proprietary PS4 animation/model files, or prove compatibility with LEGO Batman 3 or LEGO DC Super-Villains. The 75-joint default is a conservative planning cap, not a verified hardware specification.
+
+
+## Palette sidecar read-back validation
+
+Both the combined GLB package builder and the standalone prepared-package skeletal integration now reload the generated palette sidecar before publishing success. The loader checks schema and safety bounds, palette uniqueness and limits, local joint indices, normalized weights, batch index ranges, aggregate counts and (when the source mesh is supplied) global-joint mappings, source positions, source influence equivalence and exact source triangle order. This is structural/source-consistency validation only; it does not certify a target-console vertex format.
