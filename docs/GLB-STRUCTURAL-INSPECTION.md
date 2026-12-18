@@ -12,7 +12,7 @@
 - Validates the optional embedded buffer declaration against the BIN chunk, including the GLB maximum three-byte padding allowance.
 - Reports mesh, node, material and embedded-buffer counts; unknown chunk types are skipped with warnings.
 - Validates bufferView ranges and references, four-byte offsets, optional stride/target values, accessor component/type/count/alignment and element bounds, plus node-to-mesh references.
-- Validates sparse accessor counts, index component types, sparse bufferView references, offset alignment, forbidden sparse byte strides and index/value payload ranges. Sparse-only accessors (without a base bufferView) are supported for the implemented float and normalized-integer vertex streams and scalar indices.
+- Validates sparse accessor counts, index component types, sparse bufferView references, offset alignment, forbidden sparse byte strides and index/value payload ranges. Sparse-only accessors (without a base bufferView) are supported for the implemented float and normalized-integer vertex streams and scalar indices. The geometry importer independently requires each sparse override count to be positive and no greater than its accessor count before reading sparse payloads.
 - Enforces a 512 MiB file limit and a 32 MiB JSON chunk limit, rejects source-path reparse points, and observes cancellation.
 
 ## Initial geometry extraction
