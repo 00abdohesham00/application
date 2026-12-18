@@ -135,7 +135,7 @@ try
     File.Copy(Path.Combine(skeletalDirectory, "material-bindings.json"),
         Path.Combine(duplicateGraphSkeletalDirectory, "material-bindings.json"));
     string duplicateGraphManifest = File.ReadAllText(Path.Combine(skeletalPackage, "materials", "materials.json"))
-        .Replace("{", "{\\"schemaVersion\\":1,", StringComparison.Ordinal);
+        .Replace("{", """{"schemaVersion":1,""", StringComparison.Ordinal);
     File.WriteAllText(Path.Combine(duplicateGraphMaterialsDirectory, "materials.json"), duplicateGraphManifest);
     PreparedPackageDependencyGraphResult duplicateGraphResult =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(duplicateGraphPackage);
@@ -191,7 +191,7 @@ try
     File.WriteAllText(materialManifestPath, validMaterialManifest);
 
     File.WriteAllText(materialManifestPath,
-        validMaterialManifest.Replace("{", "{\\"schemaVersion\\":1,", StringComparison.Ordinal));
+        .Replace("{", """{"schemaVersion":1,""", StringComparison.Ordinal);
     var duplicateMaterialManifestResult = validator.Validate(skeletalPackage);
     Check("semantic validation rejects duplicate material-manifest properties",
         !duplicateMaterialManifestResult.IsValid && duplicateMaterialManifestResult.Issues.Any(x =>
