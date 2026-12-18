@@ -146,6 +146,14 @@ try
             x.Contains("same GLB source/material set", StringComparison.OrdinalIgnoreCase)));
     File.WriteAllText(materialManifestPath, validMaterialManifest);
 
+    File.WriteAllText(materialManifestPath,
+        validMaterialManifest.Replace("{", "{\\"schemaVersion\\":1,", StringComparison.Ordinal));
+    var duplicateMaterialManifestResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects duplicate material-manifest properties",
+        !duplicateMaterialManifestResult.IsValid && duplicateMaterialManifestResult.Issues.Any(x =>
+            x.Contains("same GLB source/material set", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(materialManifestPath, validMaterialManifest);
+
     string streamVertexPayload = Directory.GetFiles(
         skinnedStreamDirectory, "*.vertices.bin", SearchOption.AllDirectories).Single();
     using (var payload = new FileStream(streamVertexPayload, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
