@@ -190,6 +190,7 @@
                 <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -303,6 +304,12 @@
                         VerticalAlignment="Center"
                         Background="#526B48"
                         ToolTip="Build and verify an explicit RGBA8 Xenos tiled-surface package from the selected TGA; not a native XPR/XG resource"/>
+                <Button Grid.Column="20"
+                        Content="Export Selected DDS to Xenos"
+                        Click="ExportSelectedDdsToXenos_Click"
+                        VerticalAlignment="Center"
+                        Background="#526B48"
+                        ToolTip="Build and replay-verify a BC2/BC3 top-mip Xenos tiled-surface package; not a native XPR/XG resource"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
