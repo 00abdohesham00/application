@@ -158,7 +158,6 @@ public sealed class SkeletalPalettePartitionFileService
                     foreach (BoneWeight influence in weights)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                    {
                         int globalJoint = batch.GlobalJointIndices[influence.JointIndex];
                         if (globalJoint < 0 || globalJoint >= sourceMesh.Joints.Count)
                             throw new InvalidDataException($"Palette batch {batch.BatchIndex} references a global joint outside the source skeleton.");
