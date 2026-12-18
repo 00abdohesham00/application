@@ -1,3 +1,10 @@
+## 2026-12-18 — TGA Xenos package export workflow
+
+- Added a hash-backed TGA-to-Xenos RGBA8 package builder and verifier with bounded manifest parsing, duplicate-property rejection, output integrity checks, and optional replay against the original TGA.
+- Added regression fixtures for package creation, successful source replay, payload tampering, overwrite refusal and cancellation.
+- Added a desktop toolbar action to export the selected TGA into a separate package folder, using a 32-pixel-aligned pitch and requiring source-replay verification before reporting success.
+- Windows WPF Release build and regression-project compilation passed on commit 028c810 in CI run 50190098858; the full test executables were skipped by the development-branch workflow. The desktop UI wiring is a subsequent increment and is pending its own CI verification.
+
 ## 2026-12-18 — Explicit TGA-to-Xenos RGBA8 surface encoding
 
 - Added a bounded TGA-to-Xenos surface encoder that decodes supported TGA variants, converts BGRA pixels to explicit RGBA8 channel order, and uses the existing Xenos tiled-surface encoder.
