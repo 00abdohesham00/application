@@ -5546,8 +5546,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string bc1ManifestText = File.ReadAllText(
         Path.Combine(ddsBc1MipPackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName));
     string duplicateBc1ManifestText = bc1ManifestText.Replace(
-        "\\"Format\\": \\"BC1\\",",
-        "\\"Format\\": \\"BC1\\", \\"Format\\": \\"BC1\\",",
+        "\"Format\": \"BC1\",",
+        "\"Format\": \"BC1\", \"Format\": \"BC1\",",
         StringComparison.Ordinal);
     bool duplicateMipManifestRejected = false;
     if (duplicateBc1ManifestText != bc1ManifestText)
