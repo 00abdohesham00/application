@@ -366,13 +366,13 @@ try
         CopyDirectory(extractionOutput, missingSummaryField);
         string missingSummaryPath = Path.Combine(missingSummaryField, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
         string missingSummaryJson = File.ReadAllText(missingSummaryPath)
-            .Replace("\"bytesWritten\": " + extractionVerification.BytesVerified + ",\n", "", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\": 1,\n", "", StringComparison.Ordinal);
         File.WriteAllText(missingSummaryPath, missingSummaryJson);
         bool missingSummaryRejected = false;
         try { new Ps4PkgMetadataExtractionVerifier().Verify(missingSummaryField); }
         catch (InvalidDataException ex) { missingSummaryRejected = ex.Message.Contains("missing required JSON property", StringComparison.OrdinalIgnoreCase); }
         if (!missingSummaryRejected)
-            throw new Exception("PS4 PKG metadata verifier accepted a report with a missing required summary field.");
+            throw new Exception("PS4 PKG metadata verifier accepted a report with a missing required schema field.");
 
         string emptyFolderMetadata = Path.Combine(extractionRoot, "empty-folder-metadata");
         CopyDirectory(extractionOutput, emptyFolderMetadata);
