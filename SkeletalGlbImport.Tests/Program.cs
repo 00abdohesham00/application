@@ -118,6 +118,13 @@ try
     ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
         duplicateMaterialBindingPath, package.SourceSha256, expectedMaterialCount: package.Materials),
         "material-binding sidecar rejects duplicate root fields");
+    string unsafeMaterialBindingSourcePath = Path.Combine(temp, "unsafe-material-binding-source.json");
+    JsonObject unsafeMaterialBindingSource = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
+    unsafeMaterialBindingSource["sourceFile"] = "../outside.glb";
+    File.WriteAllText(unsafeMaterialBindingSourcePath, unsafeMaterialBindingSource.ToJsonString());
+    ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
+        unsafeMaterialBindingSourcePath, package.SourceSha256, expectedMaterialCount: package.Materials),
+        "material-binding sidecar rejects source filenames containing path traversal");
     string invalidMaterialBindingsPath = Path.Combine(temp, "invalid-material-bindings.json");
     JsonObject invalidMaterialBindings = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
     invalidMaterialBindings["bindings"]![0]!["materialIndex"] = 1;
