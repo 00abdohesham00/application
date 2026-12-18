@@ -125,6 +125,25 @@ try
             invalidGraphResult.UnresolvedReferences > 0 && unresolvedBindingEdge);
     }
 
+    string duplicateGraphPackage = NewPackage("duplicate-material-graph");
+    string duplicateGraphSkeletalDirectory = Path.Combine(duplicateGraphPackage, "skeletal");
+    string duplicateGraphMaterialsDirectory = Path.Combine(duplicateGraphPackage, "materials");
+    Directory.CreateDirectory(duplicateGraphSkeletalDirectory);
+    Directory.CreateDirectory(duplicateGraphMaterialsDirectory);
+    File.Copy(packagedSkeletal, Path.Combine(duplicateGraphSkeletalDirectory, "skeleton.psskel.json"));
+    File.Copy(packagedPalette, Path.Combine(duplicateGraphSkeletalDirectory, "skeleton.pspalette.json"));
+    File.Copy(Path.Combine(skeletalDirectory, "material-bindings.json"),
+        Path.Combine(duplicateGraphSkeletalDirectory, "material-bindings.json"));
+    string duplicateGraphManifest = File.ReadAllText(Path.Combine(skeletalPackage, "materials", "materials.json"))
+        .Replace("{", "{\\"schemaVersion\\":1,", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(duplicateGraphMaterialsDirectory, "materials.json"), duplicateGraphManifest);
+    PreparedPackageDependencyGraphResult duplicateGraphResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(duplicateGraphPackage);
+    Check("dependency graph rejects duplicate GLB material manifest properties",
+        duplicateGraphResult.UnresolvedReferences > 0 &&
+        duplicateGraphResult.Warnings.Any(warning =>
+            warning.Contains("duplicate", StringComparison.OrdinalIgnoreCase)));
+
     string materialBindingPath = Path.Combine(skeletalDirectory, "material-bindings.json");
     string validMaterialBinding = File.ReadAllText(materialBindingPath);
     File.WriteAllText(materialBindingPath,
