@@ -410,3 +410,6 @@ The WPF Release build passed with 0 warnings and 0 errors. Regression project co
 | **Overall end-to-end project** | **45%** |
 
 The skinned vertex-stream payloads are explicitly application-defined intermediates. They do not constitute native Xbox 360 XDK/XG/XPR resources or runtime compatibility.
+
+
+**2026-12-18 — Skeletal-aware prepared-package dependency graph (CI pending):** extended dependency analysis beyond OBJ/MTL-only packages. It now supports skeletal-only prepared packages, links each `.psskel.json` interchange to its `.pspalette.json` partner, verifies optional sibling skinned-stream packages, and records per-batch vertex/index payload edges. Missing palette partners and corrupt stream payload references increase unresolved dependency counts. Added integration regression coverage using a skeletal-only prepared package. No native Xbox 360 format support is implied.

@@ -302,3 +302,13 @@ The first Windows build of the shared-transform change found `effectiveTransform
 - Full regression, shader generation, Xenos DDS tiler and source-cancellation suites were skipped by the workflow's opt-in condition; do not claim them passed.
 
 Updated estimates at this checkpoint: A 71%, B 55%, C 42%, D 28%, E 72%, F 9%, G 52%, H 72%, overall 45%. Remaining critical work is native Xbox 360 resource serialization/runtime integration, proprietary PS4 asset decoding, broader shader/material translation and validation against real game assets/hardware.
+
+
+## 2026-12-18 — Skeletal-aware prepared-package dependency analysis
+
+- Dependency graph analysis no longer rejects packages solely because they contain no OBJ model; GLB/PSMB-oriented and skeletal-only packages can still be inventoried.
+- `.psskel.json` nodes link to their paired `.pspalette.json` sidecar.
+- When a sibling `SkinnedVertexStreams` or `skinned-vertex-streams` package exists, the graph verifies its manifest and hashes, then links the manifest to each batch's vertex and index payload.
+- Missing palette sidecars or invalid stream payload references are surfaced as unresolved dependencies.
+- Added a prepared-package integration regression that analyzes a skeletal-only package and checks the graph relationships.
+- CI is pending. These remain application-defined intermediate assets, not native Xbox 360 resources.

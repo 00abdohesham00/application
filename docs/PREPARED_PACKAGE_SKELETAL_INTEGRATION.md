@@ -34,3 +34,8 @@ Standalone skeletal package integration also writes `SkinnedVertexStreams` under
 
 
 The skinned stream verifier checks aggregate output geometry totals against its batch payloads and enforces the exact 60-byte attribute declaration.
+
+
+## Skeletal dependency graph integration
+
+The prepared-package dependency analyzer also inventories `.psskel.json` assets and links them to their paired `.pspalette.json` sidecar and (when present) the sibling `SkinnedVertexStreams` / `skinned-vertex-streams` package. It verifies the skinned-stream manifest and payload hashes before adding per-batch vertex and index payload edges. Skeletal-only prepared packages are now valid dependency-analysis inputs; an OBJ model is not required when the package is based on GLB/PSMB and skeletal interchange. Missing palette partners or invalid/missing stream payload references are reported as unresolved dependencies. These checks are package-structure and integrity checks, not native Xbox 360 compatibility claims.

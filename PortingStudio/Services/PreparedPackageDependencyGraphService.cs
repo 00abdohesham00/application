@@ -38,9 +38,9 @@ public sealed record PreparedPackageDependencyGraphResult(
     IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Builds a read-only semantic dependency graph for a prepared OBJ/MTL package.
+/// Builds a read-only semantic dependency graph for prepared asset packages.
 /// It validates OBJ-to-MTL and MTL-to-texture references against the final package
-/// tree; it does not certify target-console compatibility.
+/// tree and paired skeletal intermediates; it does not certify target-console compatibility.
 /// </summary>
 public sealed class PreparedPackageDependencyGraphService
 {
@@ -93,8 +93,6 @@ public sealed class PreparedPackageDependencyGraphService
         objFileList.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(
             ToRelative(root, left), ToRelative(root, right)));
         string[] objFiles = objFileList.ToArray();
-        if (objFiles.Length == 0)
-            throw new InvalidDataException("Prepared package contains no OBJ models to analyze.");
         if (objFiles.Length > MaximumModels)
             throw new InvalidDataException($"Prepared package contains more than {MaximumModels} OBJ models.");
 
@@ -196,6 +194,8 @@ public sealed class PreparedPackageDependencyGraphService
             }
         }
 
+        AddSkeletalDependencies(root, files, edges, warnings, ref unresolved, cancellationToken);
+
         string outputDirectory = Path.Combine(root, "Xbox360-Preparation", "Dependencies");
         string outputPath = Path.Combine(outputDirectory, "dependency-graph.json");
         string shaderPlanPath = Path.Combine(outputDirectory, "material-shader-translation-plan.json");
@@ -247,6 +247,133 @@ public sealed class PreparedPackageDependencyGraphService
 
         return new(outputPath, nodes.Count, objFiles.Length, materialLibraries.Count,
             edges.Count, unresolved, warnings);
+    }
+
+    private static void AddSkeletalDependencies(
+        string root,
+        IReadOnlyList<string> packageFiles,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved,
+        CancellationToken cancellationToken)
+    {
+        const string skeletalSuffix = ".psskel.json";
+        string[] skeletalFiles = packageFiles
+            .Where(path => path.EndsWith(skeletalSuffix, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        foreach (string skeletalPath in skeletalFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string relativeSkeleton = ToRelative(root, skeletalPath);
+            string palettePath = skeletalPath[..^skeletalSuffix.Length] + ".pspalette.json";
+            string relativePalette = ToRelative(root, palettePath);
+            if (File.Exists(palettePath))
+            {
+                FileSystemPathSafety.RejectReparsePoints(palettePath, "Skeletal palette dependency");
+                AddEdge(edges, new(relativeSkeleton, "palette-partition",
+                    Path.GetFileName(palettePath), relativePalette, true));
+            }
+            else
+            {
+                unresolved++;
+                AddEdge(edges, new(relativeSkeleton, "palette-partition",
+                    Path.GetFileName(palettePath), null, false));
+                AddWarning(warnings, $"{relativeSkeleton}: paired skeletal palette sidecar is missing.");
+            }
+
+            string parent = Path.GetDirectoryName(skeletalPath)!;
+            string[] streamManifestCandidates =
+            [
+                Path.Combine(parent, "SkinnedVertexStreams", Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName),
+                Path.Combine(parent, "skinned-vertex-streams", Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)
+            ];
+            string? streamManifestPath = streamManifestCandidates.FirstOrDefault(File.Exists);
+            if (streamManifestPath is null)
+                continue;
+
+            FileSystemPathSafety.RejectReparsePoints(streamManifestPath, "Skinned stream dependency manifest");
+            string relativeStreamManifest = ToRelative(root, streamManifestPath);
+            AddEdge(edges, new(relativeSkeleton, "skinned-vertex-streams",
+                Path.GetFileName(Path.GetDirectoryName(streamManifestPath)!), relativeStreamManifest, true));
+
+            string streamDirectory = Path.GetDirectoryName(streamManifestPath)!;
+            Xbox360SkinnedVertexStreamVerification verification;
+            try
+            {
+                verification = new Xbox360SkinnedVertexStreamPackageWriter()
+                    .Verify(streamDirectory, cancellationToken);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeStreamManifest}: skinned stream package could not be verified: {ex.Message}");
+                continue;
+            }
+
+            if (!verification.IsValid)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeStreamManifest}: skinned stream package verification failed: " +
+                    string.Join("; ", verification.Issues.Take(8)));
+                continue;
+            }
+
+            try
+            {
+                using var stream = new FileStream(streamManifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (stream.Length is <= 0 or > 64L * 1024 * 1024)
+                    throw new InvalidDataException("Skinned stream manifest is outside the supported size limit.");
+                using JsonDocument document = JsonDocument.Parse(stream);
+                JsonElement batches = document.RootElement.GetProperty("batches");
+                foreach (JsonElement batch in batches.EnumerateArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    AddStreamPayloadDependency(root, streamDirectory, relativeStreamManifest,
+                        batch, "vertexRelativePath", "vertex-payload", edges, warnings, ref unresolved);
+                    AddStreamPayloadDependency(root, streamDirectory, relativeStreamManifest,
+                        batch, "indexRelativePath", "index-payload", edges, warnings, ref unresolved);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeStreamManifest}: skinned stream payload references could not be read: {ex.Message}");
+            }
+        }
+    }
+
+    private static void AddStreamPayloadDependency(
+        string root,
+        string streamDirectory,
+        string relativeManifest,
+        JsonElement batch,
+        string propertyName,
+        string relationship,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved)
+    {
+        if (!batch.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(value.GetString()))
+        {
+            unresolved++;
+            AddEdge(edges, new(relativeManifest, relationship, propertyName, null, false));
+            AddWarning(warnings, $"{relativeManifest}: batch is missing its {propertyName} reference.");
+            return;
+        }
+
+        string reference = value.GetString()!;
+        if (TryResolve(root, streamDirectory, reference, out string target, out string reason))
+        {
+            AddEdge(edges, new(relativeManifest, relationship, reference, ToRelative(root, target), true));
+            return;
+        }
+
+        unresolved++;
+        AddEdge(edges, new(relativeManifest, relationship, reference, null, false));
+        AddWarning(warnings, $"{relativeManifest}: {relationship} '{reference}' is unresolved: {reason}");
     }
 
     private static List<string> EnumerateFilesSafely(string root, CancellationToken cancellationToken)
