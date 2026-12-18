@@ -282,3 +282,8 @@ Fixed a consistency gap in combined GLB package generation: PSMB geometry honore
 ## 2026-12-18 — Binary-layout test declaration correction
 
 The focused palette test project did not compile because the new raw-byte assertion referenced `firstVertexPayload` before its declaration. Moved the declaration to precede the read; production code was unaffected. The shared coordinate-transform implementation is included in the current branch and awaits fresh CI.
+
+
+## 2026-12-18 — Coordinate-transform variable scope correction
+
+The first Windows build of the shared-transform change found `effectiveTransform` was declared inside the skinned-node conditional but referenced by package metadata outside that block. Moved the declaration to the outer package-build scope so static and skinned GLBs both record the selected/default transform. No transform behavior changed.

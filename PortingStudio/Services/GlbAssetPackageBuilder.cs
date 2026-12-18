@@ -81,6 +81,7 @@ public sealed class GlbAssetPackageBuilder
                 source, Path.Combine(staging, "geometry.psmb"), transform, meshOptions, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
+            MeshCoordinateTransform effectiveTransform = transform ?? new MeshCoordinateTransform();
             GlbSkeletalImportResult? skeletal = null;
             string? skeletalInterchangeRelativePath = null;
             string? skeletalPaletteRelativePath = null;
@@ -89,7 +90,6 @@ public sealed class GlbAssetPackageBuilder
             if (ContainsSkinnedMeshNode(source, cancellationToken))
             {
                 skeletal = new GlbSkeletalInterchangeImporter().Import(source, cancellationToken);
-                MeshCoordinateTransform effectiveTransform = transform ?? new MeshCoordinateTransform();
                 var skeletalTransform = new MeshCoordinateTransform(
                     effectiveTransform.Scale,
                     effectiveTransform.FlipX,

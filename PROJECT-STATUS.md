@@ -380,3 +380,6 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — Focused test compile correction (CI pending):** CI found that the new binary-layout test referenced `firstVertexPayload` before its declaration. Moved the declaration above the first payload read; no production code change was needed. The GLB transform implementation is included in this branch head and awaits the next CI run.
+
+
+**2026-12-18 — Coordinate-transform scope correction (CI pending):** the first compile of the shared-transform change found that `effectiveTransform` was declared inside the skinned-GLB conditional but also recorded in package metadata outside that scope. Moved the defaulted transform declaration to the package-build scope; this is a compile-scope fix, not a behavior change.
