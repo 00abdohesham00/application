@@ -201,6 +201,7 @@
                 <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -314,12 +315,19 @@
                         VerticalAlignment="Center"
                         Background="#526B48"
                         ToolTip="Build and verify an explicit RGBA8 Xenos tiled-surface package from the selected TGA; not a native XPR/XG resource"/>
-                <Button Grid.Column="20"
+                <Button x:Name="ExportSelectedDdsToXenosButton"
+                        Grid.Column="20"
                         Content="Export Selected DDS to Xenos"
                         Click="ExportSelectedDdsToXenos_Click"
                         VerticalAlignment="Center"
                         Background="#526B48"
                         ToolTip="Build and replay-verify a BC2/BC3 top-mip Xenos tiled-surface package; not a native XPR/XG resource"/>
+                <Button Grid.Column="21"
+                        Content="Export DDS Mip Chain"
+                        Click="ExportSelectedDdsMipChainToXenos_Click"
+                        VerticalAlignment="Center"
+                        Background="#47745F"
+                        ToolTip="Package all independently tiled BC1/BC2/BC3/BC5 DDS mip levels with SHA-256 payload verification; intermediate data only"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
