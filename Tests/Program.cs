@@ -882,6 +882,17 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout rejects non-unit 1D height",
         !resourceLayoutReader.Validate(oneDimensionalResourceLayout with { Height = 2 }).IsValid);
 
+    Xbox360TextureResourceAddressAuditReport oneDimensionalAddressAudit =
+        resourceAddressAuditor.Audit(oneDimensionalResourceLayout);
+    Check("Xenos resource address auditor marks 1D subresources as not assessable instead of guessing",
+        oneDimensionalAddressAudit.LayoutIsStructurallyValid &&
+        !oneDimensionalAddressAudit.AllSubresourcesAssessable &&
+        !oneDimensionalAddressAudit.AllDeclaredRangesCoverAddressExtents &&
+        oneDimensionalAddressAudit.Subresources.Count == 6 &&
+        oneDimensionalAddressAudit.Subresources.All(item =>
+            !item.IsAssessable && item.RequiredAddressBytes == 0 &&
+            item.Limitation is not null));
+
     var cubeResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Cube, 16, 16, 1, 6,
         Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
@@ -892,6 +903,20 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         resourceLayoutReader.Validate(cubeResourceLayout).IsValid);
     Check("Xenos resource layout rejects cube arrays without complete six-face groups",
         !resourceLayoutReader.Validate(cubeResourceLayout with { ArraySize = 5 }).IsValid);
+
+    var resourceAddressAuditor = new Xbox360TextureResourceAddressAuditor(resourceLayoutReader);
+    Xbox360TextureResourceAddressAuditReport undersizedCubeAddressAudit =
+        resourceAddressAuditor.Audit(cubeResourceLayout);
+    Check("Xenos resource address auditor reports per-face tiled address extents without rejecting the descriptor",
+        undersizedCubeAddressAudit.LayoutIsStructurallyValid &&
+        undersizedCubeAddressAudit.AllSubresourcesAssessable &&
+        !undersizedCubeAddressAudit.AllDeclaredRangesCoverAddressExtents &&
+        undersizedCubeAddressAudit.Subresources.Count == 6 &&
+        undersizedCubeAddressAudit.Subresources.All(item =>
+            item.RequiredAddressBytes == 8192 &&
+            item.DeclaredDataBytes == 512 &&
+            !item.DeclaredRangeCoversAddressExtent) &&
+        undersizedCubeAddressAudit.Warnings.Count == 6);
 
     var volumeResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture3D, 32, 16, 8, 1,
