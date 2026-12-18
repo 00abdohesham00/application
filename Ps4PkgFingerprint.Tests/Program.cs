@@ -26,7 +26,7 @@ try
 
 
     var beforeInventory = new Ps4PkgFingerprintReport(
-        1, "before.pkg", 1024, "CONTENT-A", 5, 20, 3,
+        1, "before.pkg", 1024, "CONTENT-A", 5, 20, 1,
         new Ps4PkgEntryFingerprint[]
         {
             new(0x1000, "param.sfo", 100, 3, false, new string('A', 64)),
@@ -36,7 +36,7 @@ try
             new(0x2000, "duplicate-b", 500, 4, false, new string('E', 64))
         }, Array.Empty<string>());
     var afterInventory = new Ps4PkgFingerprintReport(
-        1, "after.pkg", 2048, "CONTENT-A", 5, 20, 3,
+        1, "after.pkg", 2048, "CONTENT-A", 5, 19, 1,
         new Ps4PkgEntryFingerprint[]
         {
             new(0x1000, "param.sfo", 150, 3, false, new string('A', 64)),
