@@ -5578,6 +5578,21 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         verifiedBc3MipPackage.MipCount == 1 &&
         verifiedBc3MipPackage.Mips[0].SizeBytes > 0);
 
+    byte[] ddsBc5Bytes = ddsBc3Bytes.ToArray();
+    "ATI2"u8.CopyTo(ddsBc5Bytes.AsSpan(84, 4));
+    string ddsBc5Path = Path.Combine(project, "Textures", "fixture-ati2.dds");
+    File.WriteAllBytes(ddsBc5Path, ddsBc5Bytes);
+    string ddsBc5MipPackagePath = Path.Combine(project, "Textures", "xenos-bc5-mip-package");
+    DdsXbox360MipPackageBuildResult ddsBc5MipPackage =
+        await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc5Path, ddsBc5MipPackagePath);
+    Xbox360TiledDdsMipPackageManifest verifiedBc5MipPackage =
+        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc5MipPackagePath);
+    Check("DDS BC5 ATI2 mip-chain builder creates and verifies an independently tiled package",
+        ddsBc5MipPackage.Manifest.Format == "BC5" &&
+        verifiedBc5MipPackage.Format == "BC5" &&
+        verifiedBc5MipPackage.MipCount == 1 &&
+        verifiedBc5MipPackage.SourceSha256 == ddsBc5MipPackage.SourceSha256);
+
     using (var canceledDdsMipPackage = new CancellationTokenSource())
     {
         canceledDdsMipPackage.Cancel();
