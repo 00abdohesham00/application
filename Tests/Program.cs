@@ -672,7 +672,9 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         }));
     Xbox360TextureResourceLayout loadedResourceLayout = resourceLayoutReader.Read(resourceLayoutPath);
     Check("Xenos resource layout reader round-trips a strict versioned descriptor",
-        loadedResourceLayout == resourceLayout &&
+        loadedResourceLayout.SchemaVersion == resourceLayout.SchemaVersion &&
+        loadedResourceLayout.Dimension == resourceLayout.Dimension &&
+        loadedResourceLayout.Format == resourceLayout.Format &&
         loadedResourceLayout.Subresources.SequenceEqual(resourceLayout.Subresources));
     Xbox360TextureResourceLayout missingResourceSubresource = resourceLayout with
     {
