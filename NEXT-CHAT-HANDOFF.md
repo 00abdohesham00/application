@@ -327,3 +327,24 @@ Additional regression: the dependency graph test now deliberately removes the pa
 
 
 CI for the dependency graph test batch exposed malformed C# escaping in its four JSON substring assertions. Replaced them with plain relationship-name checks; no production change. Fresh CI pending.
+
+
+## Latest verified checkpoint — 2026-12-18 (dependency graph + semantic gate)
+
+- Branch head: `db17e33f61b196fc25f083dd031598814c025ce4`.
+- Windows CI run #2725 passed: [GitHub Actions](https://github.com/00abdohesham00/application/actions/runs/50395774104).
+- Added skeletal/palette/skinned-stream relationships and binary payload dependencies to prepared-package dependency graphs; OBJ is no longer mandatory for graph generation.
+- Dependency graph tests verify skeletal-only package support and detect a missing palette plus tampered stream payload.
+- Semantic validation now verifies skinned stream package payload hashes and confirms the stream manifest's source skeletal/palette file names and hashes match the paired sidecars.
+- Semantic report schema is v3; GLB WPF summary reports verified skinned-stream package count.
+- Passed: WPF Release build, regression-project compilation, skeletal GLB, palette partition, prepared-package skeletal/dependency graph, TT Games DAT, static vertex streams, PS4 metadata, PS4 PKG fingerprint, and semantic validation suites.
+- Skipped by workflow: full regression, shader generation, Xenos DDS tiler, source cancellation.
+- Updated estimates: A 71%, B 55%, C 42%, D 28%, E 74%, F 9%, G 52%, H 73%, overall 46%.
+
+### Next work
+
+1. Extend neutral skeletal interchange to preserve normals, tangents and UVs rather than position/skin data only, with a versioned schema and backward-compatible v1 reading.
+2. Carry those attributes through palette partitioning and skinned stream output, then add binary read-back tests.
+3. Add explicit material/texture bindings to skeletal mesh packages and dependency validation.
+4. Continue Xenos resource-layout and shader-generation work without labeling intermediate files as native resources.
+5. Expand PS4 package extraction only where public structure and safe, lawful inputs allow; encrypted content remains blocked without authorized keys/specifications.

@@ -422,3 +422,50 @@ The skinned vertex-stream payloads are explicitly application-defined intermedia
 
 
 **2026-12-18 — Dependency graph regression string-literal correction:** CI caught malformed escaping in four test assertions that searched the serialized graph for quoted relationship names. Simplified those assertions to search the relationship values directly. Production code was not implicated; rerun pending.
+
+
+---
+
+## Latest verified development checkpoint — 2026-12-18
+
+**Branch:** `claude-code-development`  
+**Verified commit:** `db17e33f61b196fc25f083dd031598814c025ce4`  
+**Windows CI:** [run #2725 — passed](https://github.com/00abdohesham00/application/actions/runs/50395774104)
+
+### New implementation in this batch
+
+- Prepared-package dependency analysis now accepts skeletal/GLB-oriented packages without requiring an OBJ model.
+- Dependency graph links skeletal interchange to palette sidecars, skinned-stream manifests, and per-batch vertex/index payload files.
+- The graph checks stream package payload hashes and reports missing palette partners or corrupted stream payloads as unresolved dependencies.
+- Prepared-package semantic validation now verifies skinned-stream manifests, batch payload hashes, and source skeletal/palette hashes against the adjacent sidecars.
+- Semantic validation report schema advanced to v3 with a skinned-stream package verification count; GLB build results and UI summary expose that count.
+- Regression tests cover a valid skeletal-only package, missing palette sidecars, and tampered vertex payloads.
+
+### CI evidence
+
+- WPF Release build passed.
+- Regression project compilation passed.
+- Skeletal GLB import tests passed.
+- Skeletal palette partition tests passed.
+- Prepared-package skeletal integration and dependency graph tests passed.
+- TT Games DAT extraction tests passed.
+- Xbox 360 static vertex-stream tests passed.
+- PS4 metadata and PKG fingerprint tests passed.
+- Semantic validation tests passed, including skinned-stream tamper detection.
+- Full regression, shader-generation, Xenos DDS tiler and source-cancellation suites were skipped by the workflow's opt-in condition.
+
+### Updated engineering estimates
+
+| Section | Completion |
+|---|---:|
+| A — Mesh and geometry | 71% |
+| B — Texture pipeline | 55% |
+| C — Materials and shaders | 42% |
+| D — PS4 package/input | 28% |
+| E — Prepared package and validation | 74% |
+| F — Native Xbox 360/runtime integration | 9% |
+| G — Application UI/workflows | 52% |
+| H — Testing/documentation/reliability | 73% |
+| **Overall end-to-end project** | **46%** |
+
+These remain engineering estimates. No proprietary PS4 game assets or keys have been used for validation, and no native Xbox 360 resource/runtime compatibility is claimed.
