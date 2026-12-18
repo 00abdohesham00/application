@@ -237,5 +237,5 @@ The local pull brings down the branch commits that are actually pushed to GitHub
 - The workflow validates a single 2D non-cubemap source, reads a bounded source snapshot, tiles each declared mip independently, checks source identity/metadata consistency, and writes hash-inventoried payloads.
 - The UI supports cancellation, keeps generated output outside the source project, and verifies the resulting mip package before reporting success.
 - Regression coverage includes BC1, BC3 and BC5 ATI2 package generation/verification, source identity, duplicate-property rejection, payload-tampering detection and pre-cancellation. CI execution is pending; do not interpret compilation as execution.
-- Package manifests preserve the source filename, byte count and SHA-256; the verifier rejects incomplete source identity and duplicate JSON properties.
+- Package manifests preserve the source filename, byte count and SHA-256; the verifier can verify the original source file and rejects source mismatches, incomplete identity and duplicate JSON properties.
 - This remains an intermediate asset-data workflow, not a native XPR/XG resource or a complete game port. Packed mip tails, title-specific metadata and runtime bindings are not generated.
