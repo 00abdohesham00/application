@@ -1,3 +1,11 @@
+## 2026-12-18 — Xenos texture verifier fixes and full regression checkpoint
+
+- Corrected TGA and DDS Xenos manifest deserialization to use the camel-case property names written by the package builders.
+- Corrected the Xenos 2D, 3D and DDS round-trip assertions so conversion read-back is checked against the original linear source bytes.
+- Added `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md`, documenting independently referenced Xenos resource metadata, storage alignment, format geometry and packed-mip constraints.
+- Full Windows pull-request CI passed on code checkpoint `2268830`: WPF Release build, regression-project compilation, **899 main regressions**, semantic validation (17), shader generation (33), Xenos DDS tiler (71), source-asset cancellation (7), and Xbox 360 vertex-stream tests (13); all passed with zero failures.
+- Current TGA/DDS tiled outputs remain intermediate packages, not native XPR/XG resources. Packed mip tails, native resource headers, fetch constants, game-specific bindings and target-runtime validation remain future work.
+
 ## 2026-12-18 — DDS BC mip-chain Xenos package workflow
 
 - Added a reusable DDS mip-chain package builder for supported single 2D BC1, BC2, BC3 and BC5 textures.
