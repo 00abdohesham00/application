@@ -284,6 +284,29 @@ try
             !corruptedVerification.Issues.Any(issue => issue.Contains("Size mismatch", StringComparison.Ordinal)))
             throw new Exception("PKG metadata verifier did not detect a tampered extracted file.");
 
+        string sameSizeTamper = Path.Combine(extractionRoot, "same-size-tamper");
+        CopyDirectory(extractionOutput, sameSizeTamper);
+        byte[] changedBytes = File.ReadAllBytes(Path.Combine(sameSizeTamper, "param.sfo"));
+        changedBytes[0] ^= 0x01;
+        File.WriteAllBytes(Path.Combine(sameSizeTamper, "param.sfo"), changedBytes);
+        Ps4PkgMetadataVerificationReport hashMismatchVerification =
+            new Ps4PkgMetadataExtractionVerifier().Verify(sameSizeTamper);
+        if (hashMismatchVerification.IsValid ||
+            !hashMismatchVerification.Issues.Any(issue => issue.Contains("SHA-256 mismatch", StringComparison.Ordinal)))
+            throw new Exception("PKG metadata verifier did not detect same-size payload tampering.");
+
+        string unsafeManifestDirectory = Path.Combine(extractionRoot, "unsafe-manifest-path");
+        CopyDirectory(extractionOutput, unsafeManifestDirectory);
+        string unsafeManifestPath = Path.Combine(unsafeManifestDirectory, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        string unsafeManifest = File.ReadAllText(unsafeManifestPath)
+            .Replace("\"relativePath\": \"param.sfo\"", "\"relativePath\": \"../escape.bin\"", StringComparison.Ordinal);
+        File.WriteAllText(unsafeManifestPath, unsafeManifest);
+        bool unsafeManifestRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(unsafeManifestDirectory); }
+        catch (InvalidDataException) { unsafeManifestRejected = true; }
+        if (!unsafeManifestRejected)
+            throw new Exception("PKG metadata verifier accepted a path-traversal manifest entry.");
+
         string extraMetadata = Path.Combine(extractionRoot, "extra-metadata");
         CopyDirectory(extractionOutput, extraMetadata);
         File.WriteAllText(Path.Combine(extraMetadata, "unlisted.bin"), "unexpected");
