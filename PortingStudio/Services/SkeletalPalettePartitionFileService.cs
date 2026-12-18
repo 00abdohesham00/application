@@ -68,7 +68,7 @@ public sealed class SkeletalPalettePartitionFileService
             throw new InvalidDataException("Skeletal palette partition summary is outside supported bounds.");
         if (sourceMesh is not null)
         {
-            new SkeletalMeshDataValidator().Validate(sourceMesh);
+            new SkeletalMeshDataValidator().Validate(sourceMesh, cancellationToken);
             if (sourceMesh.Positions.Count != partition.SourceVertexCount ||
                 sourceMesh.TriangleIndices.Count / 3 != partition.SourceTriangleCount)
                 throw new InvalidDataException("Palette partition source geometry does not match the supplied skeletal mesh.");
@@ -86,15 +86,29 @@ public sealed class SkeletalPalettePartitionFileService
                 batch.VertexWeights is null || batch.TriangleIndices is null ||
                 batch.GlobalJointIndices.Count is < 1 ||
                 batch.GlobalJointIndices.Count > partition.MaximumPaletteJoints ||
-                batch.GlobalJointIndices.Distinct().Count() != batch.GlobalJointIndices.Count ||
-                batch.GlobalJointIndices.Any(joint => joint < 0 ||
-                    (sourceMesh is not null && joint >= sourceMesh.Joints.Count)) ||
                 batch.SourceVertexIndices.Count == 0 ||
                 batch.SourceVertexIndices.Count != batch.Positions.Count ||
                 batch.SourceVertexIndices.Count != batch.VertexWeights.Count ||
-                batch.TriangleIndices.Count == 0 || batch.TriangleIndices.Count % 3 != 0)
+                batch.TriangleIndices.Count == 0 || batch.TriangleIndices.Count % 3 != 0 ||
+                (batch.Normals is not null && batch.Normals.Count != batch.Positions.Count) ||
+                (batch.Tangents is not null && batch.Tangents.Count != batch.Positions.Count) ||
+                (batch.TextureCoordinates is not null && batch.TextureCoordinates.Count != batch.Positions.Count) ||
+                (sourceMesh is not null &&
+                    ((batch.Normals is null) != (sourceMesh.Normals is null) ||
+                     (batch.Tangents is null) != (sourceMesh.Tangents is null) ||
+                     (batch.TextureCoordinates is null) != (sourceMesh.TextureCoordinates is null))))
                 throw new InvalidDataException("Skeletal palette batch contains invalid collection sizes or palette metadata.");
 
+            var uniqueGlobalJoints = new HashSet<int>();
+            foreach (int joint in batch.GlobalJointIndices)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (joint < 0 || (sourceMesh is not null && joint >= sourceMesh.Joints.Count) ||
+                    !uniqueGlobalJoints.Add(joint))
+                    throw new InvalidDataException("Skeletal palette batch contains an invalid or duplicate global joint index.");
+            }
+
+            var uniqueSourceVertices = new HashSet<int>();
             vertices = checked(vertices + batch.Positions.Count);
             triangles = checked(triangles + batch.TriangleIndices.Count / 3);
             for (int vertex = 0; vertex < batch.Positions.Count; vertex++)
@@ -103,6 +117,7 @@ public sealed class SkeletalPalettePartitionFileService
                 int sourceVertex = batch.SourceVertexIndices[vertex];
                 Vector3 position = batch.Positions[vertex];
                 if (sourceVertex < 0 || sourceVertex >= partition.SourceVertexCount ||
+                    !uniqueSourceVertices.Add(sourceVertex) ||
                     !float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
                     throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} has an invalid source index or position.");
 
@@ -118,6 +133,7 @@ public sealed class SkeletalPalettePartitionFileService
                 var localJointIndices = new HashSet<int>();
                 foreach (BoneWeight influence in weights)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (influence.JointIndex < 0 || influence.JointIndex >= batch.GlobalJointIndices.Count ||
                         !float.IsFinite(influence.Weight) || influence.Weight <= 0 ||
                         !localJointIndices.Add(influence.JointIndex))
@@ -135,7 +151,13 @@ public sealed class SkeletalPalettePartitionFileService
                     IReadOnlyList<BoneWeight> sourceWeights = sourceMesh.VertexWeights[sourceVertex];
                     if (sourceWeights.Count != weights.Count)
                         throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} influence count differs from its source.");
+                    if (!MatchesOptional(batch.Normals, sourceMesh.Normals, vertex, sourceVertex) ||
+                        !MatchesOptional(batch.Tangents, sourceMesh.Tangents, vertex, sourceVertex) ||
+                        !MatchesOptional(batch.TextureCoordinates, sourceMesh.TextureCoordinates, vertex, sourceVertex))
+                        throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} optional attributes differ from their source.");
                     foreach (BoneWeight influence in weights)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
                     {
                         int globalJoint = batch.GlobalJointIndices[influence.JointIndex];
                         if (globalJoint < 0 || globalJoint >= sourceMesh.Joints.Count)
@@ -143,6 +165,7 @@ public sealed class SkeletalPalettePartitionFileService
                         BoneWeight? matching = sourceWeights.FirstOrDefault(item => item.JointIndex == globalJoint);
                         if (matching is null || Math.Abs(matching.Weight - influence.Weight) > 0.0001f)
                             throw new InvalidDataException($"Palette batch {batch.BatchIndex} vertex {vertex} local influence does not map to its source joint/weight.");
+                    }
                     }
                 }
             }
@@ -158,10 +181,12 @@ public sealed class SkeletalPalettePartitionFileService
             {
                 for (int triangle = 0; triangle < batch.TriangleIndices.Count; triangle += 3)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (sourceTriangleCursor >= sourceMesh.TriangleIndices.Count)
                         throw new InvalidDataException("Palette partition contains more triangles than the source mesh.");
                     for (int corner = 0; corner < 3; corner++)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         int batchVertex = batch.TriangleIndices[triangle + corner];
                         int actualSourceVertex = batch.SourceVertexIndices[batchVertex];
                         int expectedSourceVertex = sourceMesh.TriangleIndices[sourceTriangleCursor * 3 + corner];
@@ -173,10 +198,30 @@ public sealed class SkeletalPalettePartitionFileService
             }
         }
 
+        var referencedSourceVertices = new HashSet<int>();
+        if (sourceMesh is not null)
+        {
+            for (int index = 0; index < sourceMesh.TriangleIndices.Count; index++)
+            {
+                if ((index & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+                referencedSourceVertices.Add(sourceMesh.TriangleIndices[index]);
+            }
+        }
+        else
+        {
+            foreach (SkeletalPaletteBatch batch in partition.Batches)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (int sourceVertex in batch.SourceVertexIndices)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    referencedSourceVertices.Add(sourceVertex);
+                }
+            }
+        }
+
         if (vertices != partition.OutputVertexCount || triangles != partition.OutputTriangleCount ||
-            partition.DuplicatedVertexCount != partition.OutputVertexCount -
-                (sourceMesh?.TriangleIndices.Distinct().Count() ??
-                 partition.Batches.SelectMany(batch => batch.SourceVertexIndices).Distinct().Count()))
+            partition.DuplicatedVertexCount != partition.OutputVertexCount - referencedSourceVertices.Count)
             throw new InvalidDataException("Skeletal palette partition aggregate counts do not match its batches.");
         if (sourceMesh is not null && sourceTriangleCursor != partition.SourceTriangleCount)
             throw new InvalidDataException("Skeletal palette partition does not cover every source triangle.");
