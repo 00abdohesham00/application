@@ -4,7 +4,9 @@ public sealed record PreparedPackageSemanticValidationResult(
     int ObjFilesChecked,
     int MaterialLibrariesChecked,
     int ReferencesChecked,
-    IReadOnlyList<string> Issues)
+    IReadOnlyList<string> Issues,
+    int SkeletalInterchangesChecked = 0,
+    int SkeletalPalettePartitionsChecked = 0)
 {
     public bool IsValid => Issues.Count == 0;
 }
@@ -19,6 +21,7 @@ public sealed class PreparedPackageSemanticValidator
     private const long MaximumPackageBytes = 4L * 1024 * 1024 * 1024;
     private const int MaximumObjFiles = 256;
     private const int MaximumMaterialLibraries = 256;
+    private const int MaximumSkeletalAssets = 128;
     private const int MaximumReferences = 1_000_000;
     private const int MaximumIssues = 10_000;
     private const long MaximumTextFileBytes = 256L * 1024 * 1024;
@@ -55,9 +58,22 @@ public sealed class PreparedPackageSemanticValidator
             throw new InvalidDataException($"Package exceeds the {MaximumMaterialLibraries} MTL semantic-validation limit.");
         var librariesByObj = new Dictionary<string, HashSet<string>>(PathComparer());
         var usedMaterials = new Dictionary<string, HashSet<string>>(PathComparer());
+        var skeletalFiles = files.Where(path =>
+            path.EndsWith(".psskel.json", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var paletteFiles = files.Where(path =>
+            path.EndsWith(".pspalette.json", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (skeletalFiles.Length > MaximumSkeletalAssets || paletteFiles.Length > MaximumSkeletalAssets)
+            throw new InvalidDataException($"Package exceeds the {MaximumSkeletalAssets} skeletal interchange/palette sidecar limit.");
+
+        var skeletalByKey = skeletalFiles.ToDictionary(
+            path => SkeletalPairKey(root, path, ".psskel.json"), PathComparer());
+        var paletteByKey = paletteFiles.ToDictionary(
+            path => SkeletalPairKey(root, path, ".pspalette.json"), PathComparer());
         var issues = new List<string>();
         int omittedIssues = 0;
         int references = 0;
+        int skeletalChecked = 0;
+        int palettesChecked = 0;
 
         void AddIssue(string message)
         {
@@ -70,6 +86,39 @@ public sealed class PreparedPackageSemanticValidator
             references = checked(references + 1);
             if (references > MaximumReferences)
                 throw new InvalidDataException($"Package exceeds the {MaximumReferences:N0} semantic-reference limit.");
+        }
+
+        foreach (string key in skeletalByKey.Keys.Union(paletteByKey.Keys, PathComparer()))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            bool hasSkeleton = skeletalByKey.TryGetValue(key, out string? skeletalPath);
+            bool hasPalette = paletteByKey.TryGetValue(key, out string? palettePath);
+            if (!hasSkeleton)
+            {
+                AddIssue($"{Relative(root, palettePath!)}: palette partition has no matching .psskel.json source.");
+                continue;
+            }
+            if (!hasPalette)
+            {
+                AddIssue($"{Relative(root, skeletalPath!)}: skeletal interchange has no matching .pspalette.json sidecar.");
+                continue;
+            }
+
+            try
+            {
+                SkeletalInterchangeLoadResult loaded =
+                    new SkeletalInterchangeFileService().Load(skeletalPath!, cancellationToken);
+                _ = new SkeletalPalettePartitionFileService().Load(
+                    palettePath!, loaded.Document.Mesh, cancellationToken);
+                skeletalChecked++;
+                palettesChecked++;
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                ArgumentException or InvalidOperationException or System.Text.Json.JsonException or OverflowException)
+            {
+                AddIssue($"{Relative(root, skeletalPath!)}: skeletal interchange/palette validation failed: {ex.Message}");
+            }
         }
 
         foreach (string objPath in objFiles)
@@ -185,7 +234,16 @@ public sealed class PreparedPackageSemanticValidator
         if (omittedIssues > 0)
             issues.Add($"Additional semantic issues omitted: {omittedIssues:N0}.");
         return new PreparedPackageSemanticValidationResult(
-            objFiles.Length, materialFiles.Length, references, issues);
+            objFiles.Length, materialFiles.Length, references, issues, skeletalChecked, palettesChecked);
+    }
+
+    private static string SkeletalPairKey(string root, string path, string suffix)
+    {
+        string relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+        string fileName = Path.GetFileName(relative);
+        string stem = fileName[..^suffix.Length];
+        string directory = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
+        return directory.Length == 0 ? stem : directory + "/" + stem;
     }
 
     private static IEnumerable<string> EnumerateFiles(string root, CancellationToken cancellationToken)

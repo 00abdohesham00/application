@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using PortingStudio.Services;
 
@@ -34,6 +35,39 @@ try
     Check("valid quoted OBJ/MTL/texture references pass", validResult.IsValid &&
         validResult.ObjFilesChecked == 1 && validResult.MaterialLibrariesChecked == 1 &&
         validResult.ReferencesChecked == 2);
+
+    string skeletalPackage = NewPackage("skeletal-package");
+    string skeletalSource = Path.Combine(root, "skeletal-source.psskel.json");
+    var skeletalMesh = new SkeletalMeshData(
+        new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0) },
+        new[] { new SkeletonJoint("root", -1, Matrix4x4.Identity) },
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) }
+        },
+        new[] { 0, 1, 2 });
+    new SkeletalInterchangeFileService().Save(skeletalSource, skeletalMesh);
+    string skeletalDirectory = Path.Combine(skeletalPackage, "skeletal");
+    Directory.CreateDirectory(skeletalDirectory);
+    string packagedSkeletal = Path.Combine(skeletalDirectory, "skeleton.psskel.json");
+    File.Copy(skeletalSource, packagedSkeletal);
+    SkeletalPalettePartitionResult skeletalPartition =
+        new SkeletalPalettePartitionService().Partition(skeletalMesh);
+    string packagedPalette = Path.Combine(skeletalDirectory, "skeleton.pspalette.json");
+    new SkeletalPalettePartitionFileService().Save(
+        packagedPalette, "fixture.glb", skeletalPartition);
+    var skeletalResult = validator.Validate(skeletalPackage);
+    Check("prepared-package semantic validation verifies paired skeletal interchange and palette sidecars",
+        skeletalResult.IsValid && skeletalResult.SkeletalInterchangesChecked == 1 &&
+        skeletalResult.SkeletalPalettePartitionsChecked == 1);
+
+    File.Delete(packagedPalette);
+    var missingPaletteResult = validator.Validate(skeletalPackage);
+    Check("missing skeletal palette sidecar is reported",
+        !missingPaletteResult.IsValid && missingPaletteResult.Issues.Any(x =>
+            x.Contains("no matching .pspalette.json", StringComparison.OrdinalIgnoreCase)));
 
     string missing = NewPackage("missing");
     File.WriteAllText(Path.Combine(missing, "Models", "mesh.obj"),
@@ -91,7 +125,7 @@ try
     string reportText = File.ReadAllText(reportPath);
     using JsonDocument reportJson = JsonDocument.Parse(reportText);
     Check("semantic report exports schema, validity and counts without absolute paths",
-        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 2 &&
         reportJson.RootElement.GetProperty("isValid").GetBoolean() &&
         !reportText.Contains(root, StringComparison.OrdinalIgnoreCase));
     string sourceProject = Path.Combine(root, "source-project");

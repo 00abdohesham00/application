@@ -237,3 +237,8 @@ Extended `GlbAssetPackageBuilder` to detect skinned GLB mesh nodes. If a support
 ## 2026-12-18 — Skeletal palette sidecar read-back validation
 
 Added `SkeletalPalettePartitionFileService.Load` with bounded JSON loading and structural validation of palette schema, collection sizes, palette limits/uniqueness, local joint references, normalized weights, batch indices and aggregate counts. When supplied the source mesh, it also checks global-joint mappings, positions, exact source influence preservation and source triangle order. The combined GLB package builder and standalone prepared-package skeletal integration both reload and validate the sidecar against the source mesh before package manifest publication. Added tests for successful round-trip and a corrupted local joint reference. Combined GLB package metadata schema is now v2. CI pending.
+
+
+## 2026-12-18 — Semantic validation of skeletal package sidecars
+
+Extended `PreparedPackageSemanticValidator` to locate `.psskel.json` and `.pspalette.json` sidecars, require a matching pair in the same directory, load/validate the skeletal interchange and cross-validate the palette sidecar against its source mesh. It reports missing partners and invalid sidecar content. Semantic result and report schema advanced to v2 with counts for skeletal interchanges and palette partitions verified. Added synthetic semantic-validation tests for a valid pair and a missing palette partner. CI pending.

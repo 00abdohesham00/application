@@ -10,7 +10,9 @@ public sealed record PreparedPackageSemanticValidationReport(
     int ObjFilesChecked,
     int MaterialLibrariesChecked,
     int ReferencesChecked,
-    IReadOnlyList<string> Issues);
+    IReadOnlyList<string> Issues,
+    int SkeletalInterchangesChecked = 0,
+    int SkeletalPalettePartitionsChecked = 0);
 
 /// <summary>
 /// Writes portable semantic-validation reports. Package-local reports are only
@@ -92,14 +94,16 @@ public sealed class PreparedPackageSemanticValidationReportExporter
         string temporary = Path.Combine(parent,
             "." + Path.GetFileName(destination) + "." + Guid.NewGuid().ToString("N") + ".tmp");
         var report = new PreparedPackageSemanticValidationReport(
-            SchemaVersion: 1,
+            SchemaVersion: 2,
             GeneratedAtUtc: DateTime.UtcNow,
             PackageDirectory: Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
             IsValid: result.IsValid,
             ObjFilesChecked: result.ObjFilesChecked,
             MaterialLibrariesChecked: result.MaterialLibrariesChecked,
             ReferencesChecked: result.ReferencesChecked,
-            Issues: result.Issues.ToArray());
+            Issues: result.Issues.ToArray(),
+            SkeletalInterchangesChecked: result.SkeletalInterchangesChecked,
+            SkeletalPalettePartitionsChecked: result.SkeletalPalettePartitionsChecked);
 
         try
         {
