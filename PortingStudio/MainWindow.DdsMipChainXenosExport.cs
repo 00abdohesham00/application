@@ -90,7 +90,7 @@ public partial class MainWindow
             DdsXbox360MipPackageBuildResult result =
                 await new DdsXbox360MipPackageBuilder().BuildAsync(sourcePath, outputDirectory, token);
             Xbox360TiledDdsMipPackageManifest verified =
-                Xbox360TiledDdsMipPackageVerifier.Verify(outputDirectory, token);
+                Xbox360TiledDdsMipPackageVerifier.Verify(outputDirectory, token, sourcePath);
             if (verified.Format != result.Manifest.Format ||
                 verified.MipCount != result.Manifest.MipCount ||
                 verified.TotalBytes != result.Manifest.TotalBytes)
