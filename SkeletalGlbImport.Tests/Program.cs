@@ -142,6 +142,9 @@ try
     ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
         unsafeMaterialBindingSourcePath, package.SourceSha256, expectedMaterialCount: package.Materials),
         "material-binding sidecar rejects source filenames containing path traversal");
+    ExpectInvalidData(() => new SkeletalMaterialBindingFileService().Load(
+        materialBindingsPath, package.SourceSha256, expectedMaterialCount: 16385),
+        "material-binding sidecar rejects material counts above the supported limit");
     string invalidMaterialBindingsPath = Path.Combine(temp, "invalid-material-bindings.json");
     JsonObject invalidMaterialBindings = JsonNode.Parse(File.ReadAllText(materialBindingsPath))!.AsObject();
     invalidMaterialBindings["bindings"]![0]!["materialIndex"] = 1;
