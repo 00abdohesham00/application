@@ -67,8 +67,10 @@ try
         JsonSerializer.Serialize(new
         {
             schemaVersion = 1,
+            sourceFile = "fixture.glb",
             sourceSha256 = skeletalMaterialSourceHash,
             materialCount = 0,
+            images = Array.Empty<object>(),
             materials = Array.Empty<object>()
         }));
     new SkeletalMaterialBindingFileService().Save(
@@ -82,6 +84,21 @@ try
         skeletalResult.SkeletalPalettePartitionsChecked == 1 &&
         skeletalResult.SkinnedVertexStreamPackagesChecked == 1 &&
         skeletalResult.SkeletalMaterialBindingsChecked == 1);
+
+    PreparedPackageDependencyGraphResult dependencyGraphResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(skeletalPackage);
+    using (JsonDocument dependencyGraph = JsonDocument.Parse(File.ReadAllText(dependencyGraphResult.OutputPath)))
+    {
+        JsonElement edges = dependencyGraph.RootElement.GetProperty("edges");
+        bool bindingEdge = edges.EnumerateArray().Any(edge =>
+            edge.GetProperty("relationship").GetString() == "primitive-material-bindings" &&
+            edge.GetProperty("resolved").GetBoolean());
+        bool manifestEdge = edges.EnumerateArray().Any(edge =>
+            edge.GetProperty("relationship").GetString() == "material-manifest" &&
+            edge.GetProperty("resolved").GetBoolean());
+        Check("dependency graph resolves skeletal primitive bindings to their source material manifest",
+            bindingEdge && manifestEdge);
+    }
 
     string materialBindingPath = Path.Combine(skeletalDirectory, "material-bindings.json");
     string validMaterialBinding = File.ReadAllText(materialBindingPath);
