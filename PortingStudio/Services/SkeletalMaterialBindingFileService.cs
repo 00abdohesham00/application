@@ -119,7 +119,7 @@ public sealed class SkeletalMaterialBindingFileService
         ValidateStrictJson(json.RootElement);
         SkeletalMaterialBindingDocument? document = json.RootElement.Deserialize<SkeletalMaterialBindingDocument>(Options);
         if (expectedSourceSha256.Length != 64 || !expectedSourceSha256.All(Uri.IsHexDigit) ||
-            expectedMaterialCount < 0 ||
+            expectedMaterialCount is < 0 or > 16384 ||
             document is null || document.SchemaVersion != 1 || document.Schema != CurrentSchema ||
             string.IsNullOrWhiteSpace(document.SourceFile) ||
             document.SourceFile is "." or ".." ||
@@ -183,7 +183,7 @@ public sealed class SkeletalMaterialBindingFileService
 
     private static void ValidateBindings(IReadOnlyList<GlbSkeletalPrimitiveMaterialBinding> bindings, int materialCount)
     {
-        if (materialCount < 0 || bindings.Count is < 1 or > 16384)
+        if (materialCount is < 0 or > 16384 || bindings.Count is < 1 or > 16384)
             throw new InvalidDataException("Skeletal material-binding material or primitive count is outside supported limits.");
         for (int i = 0; i < bindings.Count; i++)
         {
