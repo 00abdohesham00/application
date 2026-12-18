@@ -149,6 +149,26 @@ public sealed class Xbox360TextureResourceLayoutReader
         if (layout.MinimumMipLevel != 0 || layout.MaximumMipLevel < layout.MinimumMipLevel ||
             layout.MaximumMipLevel >= MaximumMipLevels)
             errors.Add("Mip range must start at level zero and contain no more than 32 levels.");
+        if (layout.Width > 0 && layout.Height > 0 && layout.Depth > 0 &&
+            layout.Dimension != Xbox360TextureResourceDimension.Texture1D &&
+            layout.Dimension != Xbox360TextureResourceDimension.Texture3D)
+        {
+            int largest2DDimension = Math.Max(layout.Width, layout.Height);
+            if (layout.MaximumMipLevel > MaximumMipLevelForDimension(largest2DDimension))
+                errors.Add("Declared mip range exceeds the complete 2D/cube mip chain.");
+        }
+        else if (layout.Width > 0 && layout.Dimension == Xbox360TextureResourceDimension.Texture1D &&
+            layout.MaximumMipLevel > MaximumMipLevelForDimension(layout.Width))
+        {
+            errors.Add("Declared mip range exceeds the complete 1D mip chain.");
+        }
+        else if (layout.Dimension == Xbox360TextureResourceDimension.Texture3D &&
+            layout.Width > 0 && layout.Height > 0 && layout.Depth > 0 &&
+            layout.MaximumMipLevel > MaximumMipLevelForDimension(
+                Math.Max(layout.Width, Math.Max(layout.Height, layout.Depth))))
+        {
+            errors.Add("Declared mip range exceeds the complete 3D mip chain.");
+        }
 
         Xbox360TextureResourceFormatGeometry geometry = new(1, 1, 1);
         if (Enum.IsDefined(layout.Format))
@@ -287,6 +307,17 @@ public sealed class Xbox360TextureResourceLayoutReader
         if (totalDeclaredBytes > MaximumPackageBytes)
             errors.Add("Combined subresource lengths exceed the 512 MiB safety limit.");
         return new(errors.Count == 0, packageEnd, errors.AsReadOnly());
+    }
+
+    private static int MaximumMipLevelForDimension(int dimension)
+    {
+        int level = 0;
+        while (dimension > 1)
+        {
+            dimension >>= 1;
+            level++;
+        }
+        return level;
     }
 
     public static Xbox360TextureResourceFormatGeometry GetGeometry(
