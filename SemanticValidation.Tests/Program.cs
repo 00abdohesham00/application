@@ -89,7 +89,7 @@ try
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(skeletalPackage);
     using (JsonDocument dependencyGraph = JsonDocument.Parse(File.ReadAllText(dependencyGraphResult.OutputPath)))
     {
-        JsonElement edges = dependencyGraph.RootElement.GetProperty("edges");
+        JsonElement edges = dependencyGraph.RootElement.GetProperty("Edges");
         bool bindingEdge = edges.EnumerateArray().Any(edge =>
             edge.GetProperty("Relationship").GetString() == "primitive-material-bindings" &&
             edge.GetProperty("Resolved").GetBoolean());
@@ -118,7 +118,7 @@ try
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(invalidGraphPackage);
     using (JsonDocument invalidGraph = JsonDocument.Parse(File.ReadAllText(invalidGraphResult.OutputPath)))
     {
-        bool unresolvedBindingEdge = invalidGraph.RootElement.GetProperty("edges").EnumerateArray().Any(edge =>
+        bool unresolvedBindingEdge = invalidGraph.RootElement.GetProperty("Edges").EnumerateArray().Any(edge =>
             edge.GetProperty("Relationship").GetString() == "primitive-material-bindings" &&
             !edge.GetProperty("Resolved").GetBoolean());
         Check("dependency graph rejects a material manifest from a different GLB source",
