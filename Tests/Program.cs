@@ -2860,6 +2860,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             issue.Contains("length", StringComparison.OrdinalIgnoreCase)));
     File.WriteAllBytes(tgaXenosPackage.TextureDataPath, originalTgaXenosPackageBytes);
 
+    byte[] sameLengthTamperedTgaXenosBytes = originalTgaXenosPackageBytes.ToArray();
+    sameLengthTamperedTgaXenosBytes[0] ^= 0x01;
+    File.WriteAllBytes(tgaXenosPackage.TextureDataPath, sameLengthTamperedTgaXenosBytes);
+    TgaXbox360TextureVerificationReport sameLengthTamperedTgaXenosPackage =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaXenosPackage.ManifestPath);
+    Check("TGA Xenos package verifier detects same-length payload tampering by SHA-256",
+        !sameLengthTamperedTgaXenosPackage.IsValid &&
+        sameLengthTamperedTgaXenosPackage.Issues.Any(issue =>
+            issue.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllBytes(tgaXenosPackage.TextureDataPath, originalTgaXenosPackageBytes);
+
     byte[] originalTgaXenosManifestBytes = File.ReadAllBytes(tgaXenosPackage.ManifestPath);
     string tgaXenosManifestText = System.Text.Encoding.UTF8.GetString(originalTgaXenosManifestBytes);
     string duplicateSchemaManifest = tgaXenosManifestText.Replace(
