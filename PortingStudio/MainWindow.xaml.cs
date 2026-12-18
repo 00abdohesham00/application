@@ -747,22 +747,27 @@ public partial class MainWindow : Window
 
     private async void ComparePkgFingerprints_Click(object sender, RoutedEventArgs e)
     {
-        OpenFileDialog packageDialog = new()
+        const string packageFilter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*";
+        OpenFileDialog beforeDialog = new()
         {
-            Title = "Select exactly two authorized PS4 PKG files to compare",
-            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            Title = "Select the older/baseline PS4 PKG",
+            Filter = packageFilter,
             CheckFileExists = true,
-            Multiselect = true
+            Multiselect = false
         };
-        if (packageDialog.ShowDialog(this) != true) return;
-        if (packageDialog.FileNames.Length != 2)
+        if (beforeDialog.ShowDialog(this) != true) return;
+
+        OpenFileDialog afterDialog = new()
         {
-            MessageBox.Show(this, "Select exactly two PKG files: the older/baseline package first and the newer package second.",
-                "Two packages required", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        string beforePath = Path.GetFullPath(packageDialog.FileNames[0]);
-        string afterPath = Path.GetFullPath(packageDialog.FileNames[1]);
+            Title = "Select the newer PS4 PKG to compare against the baseline",
+            Filter = packageFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (afterDialog.ShowDialog(this) != true) return;
+
+        string beforePath = Path.GetFullPath(beforeDialog.FileName);
+        string afterPath = Path.GetFullPath(afterDialog.FileName);
         StringComparison pathComparison = OperatingSystem.IsWindows()
             ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (string.Equals(beforePath, afterPath, pathComparison))
