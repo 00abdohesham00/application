@@ -236,5 +236,6 @@ The local pull brings down the branch commits that are actually pushed to GitHub
 - Added a BC1/BC2/BC3/BC5 DDS mip-chain package builder and a desktop toolbar action.
 - The workflow validates a single 2D non-cubemap source, reads a bounded source snapshot, tiles each declared mip independently, checks source identity/metadata consistency, and writes hash-inventoried payloads.
 - The UI supports cancellation, keeps generated output outside the source project, and verifies the resulting mip package before reporting success.
-- Regression coverage includes BC1 and BC3 package generation/verification and pre-cancellation. CI execution is pending; do not interpret compilation as execution.
+- Regression coverage includes BC1, BC3 and BC5 ATI2 package generation/verification, source identity, duplicate-property rejection and pre-cancellation. CI execution is pending; do not interpret compilation as execution.
+- Package manifests preserve the source filename, byte count and SHA-256; the verifier rejects incomplete source identity and duplicate JSON properties.
 - This remains an intermediate asset-data workflow, not a native XPR/XG resource or a complete game port. Packed mip tails, title-specific metadata and runtime bindings are not generated.
