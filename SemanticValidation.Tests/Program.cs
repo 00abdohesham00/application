@@ -62,7 +62,7 @@ try
     new Xbox360SkinnedVertexStreamPackageWriter().Write(
         packagedSkeletal, packagedPalette, skinnedStreamDirectory);
     Directory.CreateDirectory(Path.Combine(skeletalPackage, "materials"));
-    const string skeletalMaterialSourceHash = "A".PadLeft(64, 'A');
+    string skeletalMaterialSourceHash = new('A', 64);
     File.WriteAllText(Path.Combine(skeletalPackage, "materials", "materials.json"),
         JsonSerializer.Serialize(new
         {
