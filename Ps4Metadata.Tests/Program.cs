@@ -20,6 +20,8 @@ if (duplicate.Metadata.ContentId is not null || duplicate.Metadata.Notes.Count =
 
 if (Ps4PkgContentTypes.Describe(0x1A) != "PS4 game data" ||
     Ps4PkgContentTypes.Describe(0x1B) != "PS4 additional content" ||
+    Ps4PkgContentTypes.Describe(0x1C) != "PS4 additional license" ||
+    Ps4PkgContentTypes.Describe(0x1E) != "PS4 delta patch" ||
     !Ps4PkgContentTypes.Describe(0xFE).Contains("0xFE"))
     throw new Exception("Package content types must preserve unknown values.");
 
