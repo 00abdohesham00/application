@@ -216,10 +216,13 @@ public sealed class Ps4PkgMetadataExtractionVerifier
     {
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("PS4 PKG metadata report root must be a JSON object.");
-        ValidateObject(root,
-            ["schemaVersion", "createdUtc", "sourceFileName", "contentId", "entriesExamined",
-             "bytesWritten", "extractedEntries", "skippedEntries", "limitations"],
-            "report");
+        string[] reportProperties =
+        [
+            "schemaVersion", "createdUtc", "sourceFileName", "contentId", "entriesExamined",
+            "bytesWritten", "extractedEntries", "skippedEntries", "limitations"
+        ];
+        ValidateObject(root, reportProperties, "report");
+        RequireProperties(root, reportProperties, "report");
 
         if (root.TryGetProperty("extractedEntries", out JsonElement extracted))
         {
@@ -229,7 +232,9 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             {
                 if (entry.ValueKind != JsonValueKind.Object)
                     throw new InvalidDataException("PS4 PKG extracted entries must be JSON objects.");
-                ValidateObject(entry, ["entryId", "relativePath", "sizeBytes", "sha256"], "extracted entry");
+                string[] properties = ["entryId", "relativePath", "sizeBytes", "sha256"];
+                ValidateObject(entry, properties, "extracted entry");
+                RequireProperties(entry, properties, "extracted entry");
             }
         }
 
@@ -241,7 +246,9 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             {
                 if (entry.ValueKind != JsonValueKind.Object)
                     throw new InvalidDataException("PS4 PKG skipped entries must be JSON objects.");
-                ValidateObject(entry, ["entryId", "entryName", "reason"], "skipped entry");
+                string[] properties = ["entryId", "entryName", "reason"];
+                ValidateObject(entry, properties, "skipped entry");
+                RequireProperties(entry, properties, "skipped entry");
             }
         }
 
@@ -249,6 +256,19 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             (limitations.ValueKind != JsonValueKind.Array ||
              limitations.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String)))
             throw new InvalidDataException("PS4 PKG limitations must be an array of strings.");
+    }
+
+    private static void RequireProperties(
+        JsonElement element,
+        IReadOnlyCollection<string> requiredProperties,
+        string description)
+    {
+        foreach (string required in requiredProperties)
+        {
+            if (!element.TryGetProperty(required, out _))
+                throw new InvalidDataException(
+                    "PS4 PKG " + description + " is missing required JSON property '" + required + "'.");
+        }
     }
 
     private static void ValidateObject(
