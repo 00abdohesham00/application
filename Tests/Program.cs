@@ -5480,8 +5480,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         ddsBc3Package.Manifest.OutputSha256 ==
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(ddsBc3Package.TextureDataPath))) &&
         ddsBc3Package.Manifest.SourceSha256 == Convert.ToHexString(SHA256.HashData(ddsBc3Bytes)) &&
-        ddsBc3RoundTrip.SequenceEqual(
-            Xbox360TextureEndian.Apply(ddsBc3Bytes.AsSpan(128), Xbox360TextureEndianMode.Swap8In32)) &&
+        ddsBc3RoundTrip.SequenceEqual(ddsBc3Bytes.AsSpan(128).ToArray()) &&
         File.Exists(ddsBc3Package.ManifestPath));
     DdsXbox360TextureVerificationReport ddsBc3Verified =
         new DdsXbox360TextureConversionVerifier().Verify(
