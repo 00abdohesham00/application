@@ -2794,6 +2794,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         }) &&
         tgaXenosSurface.Limitations.Count >= 3);
 
+    TgaXbox360TiledSurfaceResult tgaXenosEndianSurface =
+        new TgaToXbox360TiledSurfaceEncoder().Encode(
+            tgaConversionPath, 32, Xbox360TextureEndianMode.Swap8In32);
+    byte[] tgaXenosEndianRoundTrip = Xbox360TextureSurfaceConverter.ConvertTiled2D(
+        tgaXenosEndianSurface.TiledData,
+        new Xbox360Texture2DDescriptor(2, 1, 32, 4, Xbox360TextureEndianMode.Swap8In32));
+    Check("TGA-to-Xenos encoder applies the selected 8-in-32 endian mode and reverses it on read-back",
+        tgaXenosEndianRoundTrip.SequenceEqual(new byte[]
+        {
+            255, 0, 0, 255, 0, 255, 0, 255
+        }) &&
+        !string.Equals(tgaXenosEndianSurface.OutputSha256, tgaXenosSurface.OutputSha256,
+            StringComparison.Ordinal));
+
     bool invalidTgaXenosPitchRejected = false;
     try
     {
