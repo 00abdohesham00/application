@@ -24,6 +24,7 @@ public sealed class DdsXbox360TextureConversionVerifier
         "Extract top-mip BC2/BC3 blocks from DDS, apply the explicitly selected endian transform, then map blocks to Xenos 2D tiled address order.";
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = false
     };
 
