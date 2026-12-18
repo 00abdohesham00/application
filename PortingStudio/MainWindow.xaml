@@ -322,7 +322,8 @@
                         VerticalAlignment="Center"
                         Background="#526B48"
                         ToolTip="Build and replay-verify a BC2/BC3 top-mip Xenos tiled-surface package; not a native XPR/XG resource"/>
-                <Button Grid.Column="21"
+                <Button x:Name="ExportSelectedDdsMipChainButton"
+                        Grid.Column="21"
                         Content="Export DDS Mip Chain"
                         Click="ExportSelectedDdsMipChainToXenos_Click"
                         VerticalAlignment="Center"
