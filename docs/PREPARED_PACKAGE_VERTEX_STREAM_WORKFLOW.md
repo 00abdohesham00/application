@@ -28,3 +28,6 @@ This still does not produce native XG/XPR resources, XDK-validated vertex declar
 The vertex-stream read-back verifier now parses the bounded manifest before deserialization and rejects non-object roots, duplicate or case-variant JSON properties, unknown fields at the package/submesh/attribute/payload levels, comments, and JSON nesting beyond 32 levels. The manifest is read through a bounded file handle and checked for growth during the read. These checks prevent ambiguous metadata from being silently accepted while preserving the schema-v1 writer format.
 
 Regression coverage includes case-variant duplicate root properties and unknown nested submesh properties. The package remains an application-defined intermediate; stricter manifest validation does not imply native Xbox 360 format compatibility.
+
+
+The vertex-stream verifier also audits directory entries, not just files: the only permitted package subdirectory is `submeshes`. Unexpected empty folders and nested directories are rejected, reparse points are never followed, and the inventory walk is bounded to 200,000 entries. Development-branch CI now builds and runs the focused vertex-stream test project on each push.

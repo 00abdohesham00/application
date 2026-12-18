@@ -57,3 +57,6 @@ Every staged extraction is now reopened and verified before any staged file is p
 - Per-entry and aggregate size limits and cancellation.
 
 The verifier can also be run independently against an existing output folder through `Ps4PkgMetadataExtractionVerifier`. It verifies the bytes against the extraction report; it does not validate PS4 signatures, parse the semantics of SFO/XML/PlayGo files, or prove that a package is authentic.
+
+
+The folder inventory is audited without recursive traversal through reparse points. Empty and nested directories are checked against the parent directories required by the allowlisted output paths, and an inventory-entry ceiling bounds the audit. Unexpected empty directories are therefore rejected just like unexpected files.
