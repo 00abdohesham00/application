@@ -340,6 +340,27 @@ try
         if (!unknownReportRejected)
             throw new Exception("PS4 PKG metadata verifier did not reject an unknown nested report property.");
 
+        string wrongRootReport = Path.Combine(extractionRoot, "wrong-root-report");
+        CopyDirectory(extractionOutput, wrongRootReport);
+        File.WriteAllText(Path.Combine(wrongRootReport, Ps4PkgUnencryptedMetadataExtractor.ReportFileName), "[]");
+        bool wrongRootRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(wrongRootReport); }
+        catch (InvalidDataException ex) { wrongRootRejected = ex.Message.Contains("root must be a JSON object", StringComparison.OrdinalIgnoreCase); }
+        if (!wrongRootRejected)
+            throw new Exception("PS4 PKG metadata verifier accepted a non-object JSON root.");
+
+        string commentedReport = Path.Combine(extractionRoot, "commented-report");
+        CopyDirectory(extractionOutput, commentedReport);
+        string commentedReportPath = Path.Combine(commentedReport, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        string commentedReportJson = File.ReadAllText(commentedReportPath)
+            .Replace("{", "{\\n  // comments are not part of the report schema\\n", StringComparison.Ordinal);
+        File.WriteAllText(commentedReportPath, commentedReportJson);
+        bool commentsRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(commentedReport); }
+        catch (JsonException) { commentsRejected = true; }
+        if (!commentsRejected)
+            throw new Exception("PS4 PKG metadata verifier accepted comments in its JSON report.");
+
         string emptyFolderMetadata = Path.Combine(extractionRoot, "empty-folder-metadata");
         CopyDirectory(extractionOutput, emptyFolderMetadata);
         Directory.CreateDirectory(Path.Combine(emptyFolderMetadata, "unexpected-empty-folder"));
