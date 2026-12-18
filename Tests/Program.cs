@@ -918,6 +918,15 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
             !item.DeclaredRangeCoversConservativeUpperBound) &&
         belowUpperBoundCubeAddressAudit.Warnings.Count == 6);
 
+    var resourceStoragePlanner = new Xbox360TextureResourceStoragePlanner(resourceLayoutReader);
+    Xbox360TextureResourceStoragePlan cubeStoragePlan =
+        resourceStoragePlanner.Plan(cubeResourceLayout);
+    Check("Xenia-reference storage planner accounts for all six cube faces in the base region",
+        cubeStoragePlan.IsAssessable &&
+        cubeStoragePlan.LayerCount == 6 &&
+        cubeStoragePlan.RequiredBaseRegionBytes == 6144 &&
+        !cubeStoragePlan.BaseRegionCoversReferenceSize);
+
     var arrayResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture2D, 64, 32, 1, 2,
         Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
@@ -935,7 +944,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         resourceLayoutReader.Validate(arrayResourceLayout).IsValid);
 
     Xbox360TextureResourceStoragePlan arrayStoragePlan =
-        new Xbox360TextureResourceStoragePlanner(resourceLayoutReader).Plan(arrayResourceLayout);
+        resourceStoragePlanner.Plan(arrayResourceLayout);
     Check("Xenia-reference storage planner matches visible base and aligned intermediate/final mip sizes",
         arrayStoragePlan.IsAssessable &&
         arrayStoragePlan.LayerCount == 2 &&
@@ -949,7 +958,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         arrayStoragePlan.MipLevels[2].RegionOffsetBytes == 16384);
 
     Xbox360TextureResourceStoragePlan mismatchedArrayPitchPlan =
-        new Xbox360TextureResourceStoragePlanner(resourceLayoutReader).Plan(
+        resourceStoragePlanner.Plan(
             arrayResourceLayout with
             {
                 Subresources = arrayResourceLayout.Subresources.Select(item =>
@@ -976,6 +985,13 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         resourceLayoutReader.Validate(volumeResourceLayout).IsValid);
     Check("Xenos resource layout rejects array slices on 3D volume resources",
         !resourceLayoutReader.Validate(volumeResourceLayout with { ArraySize = 2 }).IsValid);
+
+    Xbox360TextureResourceStoragePlan unsupportedVolumeStoragePlan =
+        resourceStoragePlanner.Plan(volumeResourceLayout);
+    Check("Xenia-reference 2D/cube storage planner explicitly declines 3D volume allocation estimates",
+        !unsupportedVolumeStoragePlan.IsAssessable &&
+        unsupportedVolumeStoragePlan.Limitation is not null &&
+        unsupportedVolumeStoragePlan.MipLevels.Count == 0);
 
     Xbox360TextureResourceLayout oversized3DPitchLayout = volumeResourceLayout with
     {
