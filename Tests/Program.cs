@@ -753,7 +753,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
             new Xbox360TextureResourceSubresource(1, 0, 8192, 64, 64, 1, 1, 64),
             new Xbox360TextureResourceSubresource(1, 1, 8256, 64, 64, 1, 1, 64),
             new Xbox360TextureResourceSubresource(2, 0, 8320, 32, 32, 1, 1, 32),
-            new Xbox360TextureResourceSubresource(2, 1, 8352, 32, 1, 1, 1, 32)
+            new Xbox360TextureResourceSubresource(2, 1, 8352, 32, 32, 1, 1, 32)
         });
     Check("Xenos resource layout validates a complete 1D array mip chain",
         resourceLayoutReader.Validate(oneDimensionalResourceLayout).IsValid);
