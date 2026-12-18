@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../PortingStudio/Services/Ps4SfoInspector.cs" />
     <Compile Include="../PortingStudio/Services/Ps4PkgHeaderInspector.cs" />
+    <Compile Include="../PortingStudio/Services/Ps4PkgUnencryptedMetadataExtractor.cs" />
     <Compile Include="../PortingStudio/Services/Ps4SfoMetadataInterpreter.cs" />
     <Compile Include="../PortingStudio/Services/FileSystemPathSafety.cs" />
   </ItemGroup>
