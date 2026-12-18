@@ -133,3 +133,6 @@ The current application only records a small header preview and companion presen
 The CC4 physical-record copy workflow now verifies its staged output before publishing the destination directory. After copying selected stored byte ranges and writing the manifest, the extractor reopens the staging directory with the independent TtGamesDatOpaqueExtractionVerifier. Publication is refused if any record is missing, has an unexpected size, fails its SHA-256 check, or if the manifest/file inventory is inconsistent. Cancellation is also observed during this read-back pass.
 
 This is an integrity gate for the application's own opaque byte copy; it does not validate that the CC4 interpretation is correct for a particular game build, identify the records as assets, or decompress them. The existing verifier remains independently callable for later audits.
+
+
+The extractor now checks every existing output-parent ancestor for reparse points before creating the parent directory, then rechecks the parent and the newly created private staging directory. This avoids traversing a linked output parent before the safety check. A focused regression attempts a symbolic-link parent and confirms no destination is created through it when the platform permits creating the link.
