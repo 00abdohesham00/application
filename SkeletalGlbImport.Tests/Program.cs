@@ -27,6 +27,15 @@ try
     Assert(imported.PrimitiveMaterialBindings?.Count == 1 &&
         imported.PrimitiveMaterialBindings[0] == new GlbSkeletalPrimitiveMaterialBinding(0, 0, 0, 3, 0, 3),
         "skinned primitive material index and source vertex/index ranges are preserved");
+    string defaultMaterialPath = Path.Combine(temp, "default-material.glb");
+    File.WriteAllBytes(defaultMaterialPath, CreateGlb(false, omitMaterialIndex: true));
+    GlbSkeletalImportResult defaultMaterialImport = new GlbSkeletalInterchangeImporter().Import(defaultMaterialPath);
+    Assert(defaultMaterialImport.PrimitiveMaterialBindings?.Single().MaterialIndex is null,
+        "a primitive without a material index retains an explicit default-material binding");
+    string invalidMaterialPath = Path.Combine(temp, "invalid-material-index.glb");
+    File.WriteAllBytes(invalidMaterialPath, CreateGlb(false, invalidMaterialIndex: true));
+    ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(invalidMaterialPath),
+        "out-of-range skinned primitive material indices are rejected");
 
     string interleavedPath = Path.Combine(temp, "interleaved-positions.glb");
     File.WriteAllBytes(interleavedPath, CreateGlb(invalidJoint: false, interleavedPositions: true));
@@ -252,7 +261,7 @@ finally
     try { Directory.Delete(temp, true); } catch { }
 }
 
-static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126, bool invalidByteStride = false, bool normalizedIndices = false, bool interleavedPositions = false)
+static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126, bool invalidByteStride = false, bool normalizedIndices = false, bool interleavedPositions = false, bool invalidMaterialIndex = false, bool omitMaterialIndex = false)
 {
     using var binary = new MemoryStream();
     void WriteFloat(float value)
@@ -330,6 +339,13 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
     };
     if (incompleteSecondSet) attributes.Remove("WEIGHTS_1");
 
+    var primitiveDefinition = new Dictionary<string, object>
+    {
+        ["attributes"] = attributes,
+        ["indices"] = 3
+    };
+    if (!omitMaterialIndex) primitiveDefinition["material"] = invalidMaterialIndex ? 1 : 0;
+
     var jsonObject = new
     {
         asset = new { version = "2.0" },
@@ -366,7 +382,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
         },
         meshes = new[]
         {
-            new { primitives = new[] { new { attributes, indices = 3, material = 0 } } }
+            new { primitives = new[] { primitiveDefinition } }
         },
         materials = new[] { new { name = "skin-test-material", pbrMetallicRoughness = new { metallicFactor = 0.2, roughnessFactor = 0.8 } } },
         nodes = new object[]

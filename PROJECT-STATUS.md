@@ -558,3 +558,5 @@ Prepared-package semantic validation now independently checks the skinned primit
 ## Skeletal material dependencies in package graph (CI pending)
 
 The prepared-package dependency graph now represents and validates the relationship between skinned geometry, its primitive material-binding sidecar, and the extracted PBR material manifest. This makes the material dependency chain visible to downstream package analysis.
+
+Material binding tests additionally cover explicit default-material behavior and invalid source material references.

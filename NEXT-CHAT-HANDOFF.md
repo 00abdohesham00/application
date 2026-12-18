@@ -431,3 +431,5 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - It adds explicit `primitive-material-bindings` and `material-manifest` dependency edges.
 - The graph verifies the sidecar, extracted PBR manifest, source GLB SHA-256 and material count before marking both edges resolved; invalid or missing references are reported as unresolved.
 - The GLB focused test verifies both dependency edges and their package-relative paths.
+
+- Additional focused cases verify null/default material preservation when a primitive omits its material property and reject an out-of-range material index.
