@@ -112,12 +112,9 @@ try
 
     string materialManifestPath = Path.Combine(skeletalPackage, "materials", "materials.json");
     string validMaterialManifest = File.ReadAllText(materialManifestPath);
-    using (JsonDocument materialManifestDocument = JsonDocument.Parse(validMaterialManifest))
-    {
-        var alteredManifest = System.Text.Json.Nodes.JsonNode.Parse(validMaterialManifest)!.AsObject();
-        alteredManifest["sourceFile"] = "different-source.glb";
-        File.WriteAllText(materialManifestPath, alteredManifest.ToJsonString());
-    }
+    var alteredManifest = System.Text.Json.Nodes.JsonNode.Parse(validMaterialManifest)!.AsObject();
+    alteredManifest["sourceFile"] = "different-source.glb";
+    File.WriteAllText(materialManifestPath, alteredManifest.ToJsonString());
     var mismatchedMaterialSourceResult = validator.Validate(skeletalPackage);
     Check("semantic validation rejects material manifests with a different source filename",
         !mismatchedMaterialSourceResult.IsValid && mismatchedMaterialSourceResult.Issues.Any(x =>
