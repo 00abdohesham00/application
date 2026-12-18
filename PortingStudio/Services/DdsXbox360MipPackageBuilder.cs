@@ -80,12 +80,15 @@ public sealed class DdsXbox360MipPackageBuilder
             inspection.ArraySize != 1 || inspection.IsCubeMap ||
             inspection.ResourceDimension != "Texture2D" || inspection.Depth != 1)
             throw new NotSupportedException("Only a single non-cubemap 2D DDS texture is supported.");
-        if (!(inspection.PixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase) ||
-              inspection.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) ||
-              inspection.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase) ||
-              inspection.PixelFormat.Contains("BC5", StringComparison.OrdinalIgnoreCase)))
+        bool supportedTilerFormat = inspection.PixelFormat is
+            "BC1/DXT1" or "BC2/DXT3" or "BC3/DXT5" or "BC5_UNORM" or
+            "DXGI BC1_UNORM" or "DXGI BC1_UNORM_SRGB" or
+            "DXGI BC2_UNORM" or "DXGI BC2_UNORM_SRGB" or
+            "DXGI BC3_UNORM" or "DXGI BC3_UNORM_SRGB" or
+            "DXGI BC5_UNORM";
+        if (!supportedTilerFormat)
             throw new NotSupportedException(
-                $"DDS format '{inspection.PixelFormat}' is not supported by the BC1/BC2/BC3/BC5 Xenos tiler.");
+                $"DDS format '{inspection.PixelFormat}' is not supported by the current BC1/BC2/BC3/BC5 Xenos tiler. Typeless, signed-normalized, DXT2/DXT4 and other variants require explicit format handling.");
 
         IReadOnlyList<Xbox360TiledDdsBaseLevel> mips =
             Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(sourceBytes, cancellationToken: cancellationToken);
