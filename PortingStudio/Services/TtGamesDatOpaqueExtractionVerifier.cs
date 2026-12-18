@@ -21,6 +21,10 @@ public sealed record TtGamesDatOpaqueVerificationReport(
 /// </summary>
 public sealed class TtGamesDatOpaqueExtractionVerifier
 {
+    private const int HashBufferBytes = 128 * 1024;
+    private const int MaximumManifestBytes = 64 * 1024 * 1024;
+    private const int MaximumManifestDepth = 32;
+
     public TtGamesDatOpaqueVerificationReport Verify(
         string outputDirectory,
         CancellationToken cancellationToken = default)
@@ -38,8 +42,36 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
             throw new FileNotFoundException("Opaque extraction manifest.json was not found.", manifestPath);
         FileSystemPathSafety.RejectReparsePoints(manifestPath, "Opaque extraction manifest");
 
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        byte[] manifestBytes;
+        using (var manifestStream = new FileStream(
+            manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            HashBufferBytes, FileOptions.SequentialScan))
+        {
+            if (manifestStream.Length > MaximumManifestBytes)
+                throw new InvalidDataException("Opaque extraction manifest exceeds the 64 MiB verifier limit.");
+            manifestBytes = new byte[checked((int)manifestStream.Length)];
+            int offset = 0;
+            while (offset < manifestBytes.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int read = manifestStream.Read(manifestBytes, offset, manifestBytes.Length - offset);
+                if (read == 0)
+                    throw new EndOfStreamException("Opaque extraction manifest changed or ended during reading.");
+                offset += read;
+            }
+        }
+
+        using JsonDocument document = JsonDocument.Parse(manifestBytes, new JsonDocumentOptions
+        {
+            MaxDepth = MaximumManifestDepth,
+            CommentHandling = JsonCommentHandling.Disallow,
+            AllowTrailingCommas = false
+        });
         JsonElement manifest = document.RootElement;
+        if (manifest.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Opaque extraction manifest root must be an object.");
+        RejectDuplicateProperties(manifest, cancellationToken);
+
         if (GetString(manifest, "format", "Format") != "tt-games-cc4-opaque-record-inventory")
             throw new InvalidDataException("Manifest format is not a supported TT Games CC4 opaque-record inventory.");
 
@@ -49,16 +81,23 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
         if (recordsElement.GetArrayLength() > TtGamesDatOpaqueRecordExtractor.MaximumRecords)
             throw new InvalidDataException("Manifest record count exceeds the verifier limit.");
 
+        int declared = recordsElement.GetArrayLength();
+        if (GetInt32(manifest, "recordsWritten", "RecordsWritten") != declared)
+            throw new InvalidDataException("Manifest recordsWritten does not match the records array length.");
+
         var issues = new List<TtGamesDatOpaqueVerificationIssue>();
         var listedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var indexes = new HashSet<uint>();
-        int declared = recordsElement.GetArrayLength();
         int verified = 0;
+        long declaredBytes = 0;
         long bytesVerified = 0;
 
         foreach (JsonElement record in recordsElement.EnumerateArray())
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (record.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Manifest records must contain JSON objects.");
+
             uint index = GetUInt32(record, "Index", "index");
             string fileName = GetString(record, "FileName", "fileName")
                 ?? throw new InvalidDataException($"Record {index} has no file name.");
@@ -76,8 +115,8 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
                 throw new InvalidDataException($"Manifest contains duplicate output filename '{fileName}'.");
             if (storedSize > TtGamesDatOpaqueRecordExtractor.MaximumRecordBytes)
                 throw new InvalidDataException($"Record {index} exceeds the verifier's per-record size limit.");
-            bytesVerified = checked(bytesVerified + storedSize);
-            if (bytesVerified > TtGamesDatOpaqueRecordExtractor.MaximumTotalBytes)
+            declaredBytes = checked(declaredBytes + storedSize);
+            if (declaredBytes > TtGamesDatOpaqueRecordExtractor.MaximumTotalBytes)
                 throw new InvalidDataException("Manifest total stored bytes exceed the verifier limit.");
             if (expectedHash.Length != 64 || !expectedHash.All(Uri.IsHexDigit))
                 throw new InvalidDataException($"Record {index} has an invalid SHA-256 value.");
@@ -88,25 +127,46 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
                 issues.Add(new("missing-file", $"Record {index}: expected file '{fileName}' is missing."));
                 continue;
             }
+
             FileSystemPathSafety.RejectReparsePoints(filePath, $"Opaque record {index}");
-            var info = new FileInfo(filePath);
-            if (info.Length != storedSize)
+            using var stream = new FileStream(
+                filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                HashBufferBytes, FileOptions.SequentialScan);
+            if (stream.Length != storedSize)
             {
-                issues.Add(new("size-mismatch", $"Record {index}: expected {storedSize} bytes but found {info.Length}."));
+                issues.Add(new("size-mismatch", $"Record {index}: expected {storedSize} bytes but found {stream.Length}."));
                 continue;
             }
 
-            using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                128 * 1024, FileOptions.SequentialScan);
-            byte[] actualHash = SHA256.HashData(stream);
-            if (!CryptographicOperations.FixedTimeEquals(
-                Convert.FromHexString(expectedHash), actualHash))
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[HashBufferBytes];
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                hash.AppendData(buffer, 0, read);
+            }
+
+            if (stream.Length != storedSize)
+            {
+                issues.Add(new("size-mismatch", $"Record {index}: file length changed while it was being verified."));
+                continue;
+            }
+
+            byte[] expectedHashBytes = Convert.FromHexString(expectedHash);
+            byte[] actualHash = hash.GetHashAndReset();
+            if (!CryptographicOperations.FixedTimeEquals(expectedHashBytes, actualHash))
             {
                 issues.Add(new("hash-mismatch", $"Record {index}: SHA-256 does not match the manifest."));
                 continue;
             }
+
             verified++;
+            bytesVerified = checked(bytesVerified + storedSize);
         }
+
+        if (GetInt64(manifest, "bytesWritten", "BytesWritten") != declaredBytes)
+            throw new InvalidDataException("Manifest bytesWritten does not match the sum of record stored sizes.");
 
         foreach (string extraFile in Directory.EnumerateFiles(root, "*.bin", SearchOption.TopDirectoryOnly))
         {
@@ -117,6 +177,26 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
         }
 
         return new(root, declared, verified, bytesVerified, issues.AsReadOnly());
+    }
+
+    private static void RejectDuplicateProperties(JsonElement element, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new InvalidDataException($"Manifest contains duplicate or case-variant JSON property '{property.Name}'.");
+                RejectDuplicateProperties(property.Value, cancellationToken);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, cancellationToken);
+        }
     }
 
     private static string? GetString(JsonElement element, string first, string second)
@@ -136,5 +216,27 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
                 return result;
         }
         throw new InvalidDataException($"Manifest record is missing a valid '{first}' value.");
+    }
+
+    private static int GetInt32(JsonElement element, string first, string second)
+    {
+        if (element.TryGetProperty(first, out JsonElement value) ||
+            element.TryGetProperty(second, out value))
+        {
+            if (value.TryGetInt32(out int result))
+                return result;
+        }
+        throw new InvalidDataException($"Manifest is missing a valid '{first}' value.");
+    }
+
+    private static long GetInt64(JsonElement element, string first, string second)
+    {
+        if (element.TryGetProperty(first, out JsonElement value) ||
+            element.TryGetProperty(second, out value))
+        {
+            if (value.TryGetInt64(out long result))
+                return result;
+        }
+        throw new InvalidDataException($"Manifest is missing a valid '{first}' value.");
     }
 }
