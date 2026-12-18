@@ -5528,6 +5528,28 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         overlappingCc4Report.Warnings.Any(warning =>
             warning.Contains("1 valid payload ranges overlap", StringComparison.OrdinalIgnoreCase) &&
             warning.Contains("1 partial overlaps", StringComparison.OrdinalIgnoreCase)));
+    string cc4AnalysisFixture = Path.Combine(ttGameFixture, "CC4-ANALYSIS");
+    Directory.CreateDirectory(cc4AnalysisFixture);
+    File.WriteAllBytes(Path.Combine(cc4AnalysisFixture, "GAME.DAT"), new byte[256]);
+    File.WriteAllBytes(Path.Combine(cc4AnalysisFixture, "GAME.HDR"), overlappingHdrBytes);
+    TtGamesGameAnalysisReport cc4AnalysisReport = await new TtGamesGameAnalyzer().AnalyzeAsync(cc4AnalysisFixture);
+    Check("TT Games game analysis carries bounded CC4 physical records into its DAT archive report",
+        cc4AnalysisReport.DatArchives is [{ PhysicalRecords.Count: 2, PhysicalRecordsOmitted: 0 }] &&
+        cc4AnalysisReport.DatArchives[0].PhysicalRecords![0].PayloadOffset == 100 &&
+        cc4AnalysisReport.DatArchives[0].PhysicalRecords[1].PayloadOffset == 110);
+    string cc4AnalysisSummary = TtGamesGameAnalyzer.BuildSummary(cc4AnalysisReport);
+    Check("TT Games analysis summary previews CC4 physical records and clearly labels stored versus unpacked sizes",
+        cc4AnalysisSummary.Contains("CC4 physical record metadata: 2 retained", StringComparison.Ordinal) &&
+        cc4AnalysisSummary.Contains("DAT offset 0x64", StringComparison.Ordinal) &&
+        cc4AnalysisSummary.Contains("stored 20 B, unpacked 20 B", StringComparison.Ordinal));
+    Check("TT Games CC4 inspector exposes bounded physical record metadata without reading payloads",
+        overlappingCc4Report.PhysicalRecords is { Count: 2 } physicalRecords &&
+        overlappingCc4Report.PhysicalRecordsOmitted == 0 &&
+        physicalRecords[0].Index == 0 && physicalRecords[0].PayloadOffset == 100 &&
+        physicalRecords[0].StoredSize == 20 && physicalRecords[0].UnpackedSize == 20 &&
+        !physicalRecords[0].IsCompressed && physicalRecords[0].IsWithinDatBounds &&
+        physicalRecords[1].Index == 1 && physicalRecords[1].PayloadOffset == 110 &&
+        physicalRecords[1].IsWithinDatBounds);
 
     byte[] aliasedCc4Header = new byte[92];
     overlappingCc4Header.AsSpan(0, 44).CopyTo(aliasedCc4Header);
@@ -5718,6 +5740,32 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("TT Games CC4 -11 records use 16-byte records, 64-bit byte offsets and packed-size flags",
         wideOffsetReport.Assessment.Contains("1 appear compressed", StringComparison.OrdinalIgnoreCase) &&
         wideOffsetReport.Warnings.Any(w => w.Contains("outside the DAT file bounds", StringComparison.OrdinalIgnoreCase)));
+    Check("TT Games CC4 -11 physical record exposes its 64-bit offset, sizes, compression flag and bounds result",
+        wideOffsetReport.PhysicalRecords is { Count: 1 } wideRecords &&
+        wideRecords[0].Index == 0 &&
+        wideRecords[0].PayloadOffset == 0x0000000100000000UL &&
+        wideRecords[0].StoredSize == 16 &&
+        wideRecords[0].UnpackedSize == 16 &&
+        wideRecords[0].IsCompressed &&
+        !wideRecords[0].IsWithinDatBounds);
+    const uint oversizedPhysicalRecordCount = 100_001;
+    byte[] oversizedPhysicalRecordHeader = new byte[checked(4 + 44 + (int)oversizedPhysicalRecordCount * 16)];
+    Array.Copy(hdrBytes, oversizedPhysicalRecordHeader, 4 + 44);
+    BinaryPrimitives.WriteUInt32BigEndian(
+        oversizedPhysicalRecordHeader.AsSpan(4, 4),
+        (uint)(44 + oversizedPhysicalRecordCount * 16));
+    BinaryPrimitives.WriteInt32BigEndian(oversizedPhysicalRecordHeader.AsSpan(4 + 36, 4), -11);
+    BinaryPrimitives.WriteUInt32BigEndian(
+        oversizedPhysicalRecordHeader.AsSpan(4 + 40, 4), oversizedPhysicalRecordCount);
+    string oversizedPhysicalRecordPath = Path.Combine(ttGameFixture, "OVERSIZED-RECORD-TABLE.HDR");
+    File.WriteAllBytes(oversizedPhysicalRecordPath, oversizedPhysicalRecordHeader);
+    TtGamesDatHeaderReport oversizedPhysicalRecordReport = new TtGamesDatHeaderInspector().Inspect(
+        Path.Combine(ttGameFixture, "GAME.DAT"), oversizedPhysicalRecordPath);
+    Check("TT Games CC4 record reporting caps retained metadata and counts omitted records",
+        oversizedPhysicalRecordReport.PhysicalRecords is { Count: 100_000 } retainedPhysicalRecords &&
+        retainedPhysicalRecords[0].Index == 0 &&
+        retainedPhysicalRecords[^1].Index == 99_999 &&
+        oversizedPhysicalRecordReport.PhysicalRecordsOmitted == 1);
 
     byte[] maximumOffsetHdr = wideOffsetHdr.ToArray();
     BinaryPrimitives.WriteUInt64BigEndian(maximumOffsetHdr.AsSpan(4 + 44, 8), ulong.MaxValue);

@@ -36,7 +36,9 @@ public sealed record TtGamesDatArchiveCandidate(
     bool HasSameNameHdrCompanion,
     string Assessment,
     string StructuralAssessment = "Not inspected.",
-    string PrefixSha256 = "");
+    string PrefixSha256 = "",
+    IReadOnlyList<TtGamesDatPhysicalRecord>? PhysicalRecords = null,
+    uint PhysicalRecordsOmitted = 0);
 
 public sealed record Ps4MetadataCorrelation(
     string PackageFile,
@@ -277,11 +279,15 @@ public sealed class TtGamesGameAnalyzer
             }
 
             string structuralAssessment;
+            IReadOnlyList<TtGamesDatPhysicalRecord>? physicalRecords = null;
+            uint physicalRecordsOmitted = 0;
             try
             {
                 TtGamesDatHeaderReport metadata = new TtGamesDatHeaderInspector().Inspect(
                     dat.FullPath, hasHdr ? hdrPath : null, cancellationToken);
                 structuralAssessment = metadata.Assessment;
+                physicalRecords = metadata.PhysicalRecords;
+                physicalRecordsOmitted = metadata.PhysicalRecordsOmitted;
                 if (metadata.Warnings.Count > 0)
                     warnings.AddRange(metadata.Warnings.Select(w => $"DAT '{dat.RelativePath}': {w}"));
             }
@@ -296,7 +302,9 @@ public sealed class TtGamesGameAnalyzer
                 hasHdr,
                 "Candidate only: archive structure is not parsed beyond bounded metadata triage; payload extraction/decompression is not performed.",
                 structuralAssessment,
-                prefixSha256));
+                prefixSha256,
+                physicalRecords,
+                physicalRecordsOmitted));
         }
 
         var pkgReports = new List<Ps4PkgHeaderReport>(pkgPaths.Count);
@@ -496,7 +504,24 @@ public sealed class TtGamesGameAnalyzer
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
             text.AppendLine($"  {dat.RelativePath} — {FormatBytes(dat.SizeBytes)}, header [{dat.HeaderHex}], prefix SHA-256 (first up to 64 KiB): {dat.PrefixSha256}, HDR companion: {(dat.HasSameNameHdrCompanion ? "yes" : "no")}");
         foreach (TtGamesDatArchiveCandidate dat in report.DatArchives)
+        {
             text.AppendLine($"    Structure: {dat.StructuralAssessment}");
+            if (dat.PhysicalRecords is { Count: > 0 } records)
+            {
+                text.AppendLine($"    CC4 physical record metadata: {records.Count:N0} retained; {dat.PhysicalRecordsOmitted:N0} omitted.");
+                foreach (TtGamesDatPhysicalRecord record in records.Take(8))
+                {
+                    text.AppendLine(
+                        $"      Record {record.Index:N0}: DAT offset 0x{record.PayloadOffset:X}, stored {FormatBytes(record.StoredSize)}, unpacked {FormatBytes(record.UnpackedSize)}, compressed: {(record.IsCompressed ? "yes" : "no")}, within DAT bounds: {(record.IsWithinDatBounds ? "yes" : "no")}");
+                }
+                if (records.Count > 8)
+                    text.AppendLine($"      ... {records.Count - 8:N0} additional retained record(s) are available in the JSON report.");
+            }
+            else if (dat.PhysicalRecordsOmitted > 0)
+            {
+                text.AppendLine($"    CC4 physical record metadata: {dat.PhysicalRecordsOmitted:N0} records omitted from the report preview.");
+            }
+        }
         if (report.SourceAssetInventory is { } sourceInventory)
         {
             int verified = sourceInventory.Files.Count(item =>
