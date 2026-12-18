@@ -366,7 +366,7 @@ try
         CopyDirectory(extractionOutput, missingSummaryField);
         string missingSummaryPath = Path.Combine(missingSummaryField, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
         string missingSummaryJson = File.ReadAllText(missingSummaryPath)
-            .Replace("\\"bytesWritten\\": " + extractionVerification.BytesVerified + ",\\n", "", StringComparison.Ordinal);
+            .Replace("\"bytesWritten\": " + extractionVerification.BytesVerified + ",\n", "", StringComparison.Ordinal);
         File.WriteAllText(missingSummaryPath, missingSummaryJson);
         bool missingSummaryRejected = false;
         try { new Ps4PkgMetadataExtractionVerifier().Verify(missingSummaryField); }
