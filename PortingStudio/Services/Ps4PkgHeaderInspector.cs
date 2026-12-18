@@ -38,7 +38,22 @@ public sealed record Ps4PkgHeaderReport(
     int EncryptedEntryCount,
     IReadOnlyList<Ps4PkgEntryReport> EntryPreview,
     string Assessment,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    public string ContentTypeName => Ps4PkgContentTypes.Describe(ContentType);
+}
+
+public static class Ps4PkgContentTypes
+{
+    // These are public content-type descriptions, not a complete classification
+    // of retail, patch, remaster, or add-on package behavior.
+    public static string Describe(uint value) => value switch
+    {
+        0x1A => "PS4 game data",
+        0x1B => "PS4 additional content",
+        _ => $"Unknown content type (0x{value:X})"
+    };
+}
 
 /// <summary>
 /// Bounded, read-only inspection of public PS4 PKG header and entry-table metadata.
