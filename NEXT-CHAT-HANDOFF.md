@@ -441,3 +441,15 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - Each extracted image is checked against its declared byte length and SHA-256 before its image-payload edge is marked resolved.
 - Texture-slot edges are emitted for each PBR slot and point to the extracted image payload; slots whose image is missing, unsafe, absent from the inventory or hash-invalid remain unresolved.
 - Synthetic GLB fixture now embeds a PNG base-color image; the package test verifies the image is extracted and the graph links the baseColor slot to `materials/image_0000.png`.
+
+
+## Verified GLB PBR image dependency graph — 2026-12-19
+
+- Code commit: `23f1b9de3cd9c5fc97cd4849148efbc4dc016e5a`.
+- Windows CI run #2765 passed: https://github.com/00abdohesham00/application/actions/runs/50404351939.
+- The dependency graph reads extracted image inventory entries from `materials/materials.json`, checks the declared byte length and SHA-256, and emits `image-payload` plus per-slot `texture-slot:...` edges.
+- The synthetic GLB fixture includes an embedded PNG base-color image. The combined package extracts it, and the graph connects the skinned primitive's material binding to the PBR manifest and the actual PNG.
+- Package integrity verification remains valid because dependency graph output is generated in a separate package copy in the test.
+- Current engineering estimate advances to 48%; native Xbox 360 runtime/resource integration and real-game validation remain major gaps.
+
+**Additional regression in progress:** tamper with the extracted PNG and assert that the dependency graph reports the size/hash mismatch as unresolved.

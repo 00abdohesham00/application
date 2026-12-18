@@ -222,6 +222,24 @@ try
         glbDependencyGraph.Contains("texture-slot:baseColor", StringComparison.Ordinal) &&
         glbDependencyGraph.Contains("materials/image_0000.png", StringComparison.Ordinal),
         "dependency graph links skinned primitive bindings through PBR slots to extracted image payloads");
+    string tamperedGraphPackagePath = Path.Combine(temp, "tampered-dependency-graph-package");
+    Directory.CreateDirectory(tamperedGraphPackagePath);
+    foreach (string packageFile in Directory.GetFiles(packagePath, "*", SearchOption.AllDirectories))
+    {
+        string relativeFile = Path.GetRelativePath(packagePath, packageFile);
+        string graphCopyFile = Path.Combine(tamperedGraphPackagePath, relativeFile);
+        Directory.CreateDirectory(Path.GetDirectoryName(graphCopyFile)!);
+        File.Copy(packageFile, graphCopyFile);
+    }
+    string tamperedImagePath = Path.Combine(tamperedGraphPackagePath, "materials", "image_0000.png");
+    byte[] tamperedImage = File.ReadAllBytes(tamperedImagePath);
+    tamperedImage[^1] ^= 0x01;
+    File.WriteAllBytes(tamperedImagePath, tamperedImage);
+    PreparedPackageDependencyGraphResult tamperedDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(tamperedGraphPackagePath);
+    Assert(tamperedDependencies.UnresolvedReferences > 0 &&
+        tamperedDependencies.Warnings.Any(warning => warning.Contains("does not match its declared size/hash", StringComparison.Ordinal)),
+        "dependency graph refuses to resolve a texture image whose payload hash no longer matches the GLB material manifest");
     Assert(package.SkeletalInterchangesValidated == 1 && package.SkeletalPalettePartitionsValidated == 1,
         "combined package semantic gate validates both skeletal sidecars");
     PreparedPackageVerificationResult packageVerification = new PreparedPackageManifestService().Verify(

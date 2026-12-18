@@ -565,3 +565,21 @@ Material binding tests additionally cover explicit default-material behavior and
 ## GLB PBR texture/image dependency graph (CI pending)
 
 The package dependency graph now traces extracted GLB PBR texture slots through the material manifest to image payloads and verifies image byte lengths/SHA-256 before resolving those dependencies. The synthetic GLB test now includes an embedded PNG base-color image and asserts its extraction and graph linkage.
+
+
+---
+
+## Verified skinned material and texture dependency chain — 2026-12-19
+
+**Code commit:** `23f1b9de3cd9c5fc97cd4849148efbc4dc016e5a`  
+**Windows CI:** [run #2765 — passed](https://github.com/00abdohesham00/application/actions/runs/50404351939)
+
+- Skinned GLB primitive material indices and vertex/index ranges are preserved in `skeletal/material-bindings.json`, linked to the extracted PBR material manifest by source GLB SHA-256 and material count.
+- Package-wide semantic validation independently verifies the sidecar against the material manifest.
+- Dependency graph emits primitive-material-binding and material-manifest edges, plus per-PBR-slot edges to extracted images.
+- Extracted image payloads are checked against their manifest byte length and SHA-256 before dependency edges are resolved.
+- The synthetic GLB fixture now contains an embedded PNG base-color image and verifies extraction plus dependency-graph linkage.
+- Progress estimate: A 73%, B 55%, C 44%, D 28%, E 78%, F 9%, G 52%, H 77%; **overall 48%**.
+- These are engineering estimates. Native Xbox 360 resource/runtime integration, shader compilation for skinned meshes, further UV sets, and real-game validation remain open.
+
+**Additional regression in progress:** verify that tampering with the extracted PNG causes the dependency graph to report unresolved image dependencies.
