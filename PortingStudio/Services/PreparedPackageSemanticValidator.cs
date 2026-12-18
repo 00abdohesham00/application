@@ -229,7 +229,28 @@ public sealed class PreparedPackageSemanticValidator
                     extractedMaterialCount != materialCount)
                     throw new InvalidDataException("Skeletal material-binding and extracted material manifests do not identify the same GLB source/material set.");
 
-                _ = new SkeletalMaterialBindingFileService().Load(bindingPath, sourceHash, materialCount, cancellationToken);
+                SkeletalMaterialBindingLoadResult bindingLoad =
+                    new SkeletalMaterialBindingFileService().Load(
+                        bindingPath, sourceHash, materialCount, cancellationToken);
+                string bindingDirectory = Path.GetDirectoryName(bindingPath)!;
+                string[] pairedSkeletalFiles = skeletalFiles
+                    .Where(path => string.Equals(
+                        Path.GetDirectoryName(path), bindingDirectory,
+                        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                    .ToArray();
+                if (pairedSkeletalFiles.Length != 1)
+                    throw new InvalidDataException(
+                        "Skeletal material-binding sidecar must have exactly one sibling skeletal interchange.");
+                SkeletalInterchangeLoadResult skeletalLoad =
+                    new SkeletalInterchangeFileService().Load(
+                        pairedSkeletalFiles[0], cancellationToken);
+                GlbSkeletalPrimitiveMaterialBinding lastBinding = bindingLoad.Bindings[^1];
+                long boundVertexEnd = checked((long)lastBinding.VertexStart + lastBinding.VertexCount);
+                long boundIndexEnd = checked((long)lastBinding.IndexStart + lastBinding.IndexCount);
+                if (boundVertexEnd != skeletalLoad.Document.Mesh.Positions.Count ||
+                    boundIndexEnd != skeletalLoad.Document.Mesh.TriangleIndices.Count)
+                    throw new InvalidDataException(
+                        "Skeletal material-binding primitive ranges do not cover the complete sibling skeletal interchange geometry.");
                 skeletalMaterialBindingsChecked++;
             }
             catch (Exception ex) when (
