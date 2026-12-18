@@ -536,3 +536,16 @@ The status and handoff documents are being refreshed after this verified code ch
 - Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy. Do not claim these skipped suites passed.
 - The status document has been refreshed. This handoff update itself will advance the branch SHA; verify latest Actions runs before telling the user to pull.
 - Overall engineering estimate remains approximately **48%**. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode compilation, encrypted PS4 package extraction and real-game asset validation remain major gaps.
+
+
+## Latest verified code checkpoint — 2026-12-19 (skeletal palette validation)
+
+- Source checkpoint: `9e3495424d7a5791a9d02961badf0779482f1427`.
+- `SkeletalPalettePartitionService` propagates cancellation into mesh validation and checks cancellation throughout joint collection, weight remapping, batch validation and aggregate counting.
+- `Xbox360SkinnedVertexStreamPackageWriter.Verify` hashes payloads incrementally with cancellation checks and validates global joint palettes without uncancellable LINQ scans.
+- `SkeletalPalettePartitionFileService.Load` checks palette uniqueness, source positions/weights/optional attributes, source topology, per-batch vertex references, and rejects unreferenced output vertices. Current v2 files are strict; legacy v1 files may omit optional attributes and remain supported.
+- New focused assertions cover altered source geometry, optional attributes, unreferenced vertices and cancellation.
+- Windows push CI [#50412886408](https://github.com/00abdohesham00/application/actions/runs/50412886408) and PR CI [#50412892596](https://github.com/00abdohesham00/application/actions/runs/50412892596) passed WPF Release build, regression project compilation and selected focused tests (skeletal GLB, palette partition, prepared-package skeletal integration, TT Games DAT, Xbox 360 vertex streams, PS4 metadata/PKG fingerprint and semantic validation).
+- Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy.
+- `PROJECT-STATUS.md` now records the checkpoint. This handoff update advances the branch SHA; verify the latest CI runs before asking the user to pull.
+- Overall engineering estimate: approximately **48%**. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode, encrypted PS4 package extraction and real-game validation remain major gaps.
