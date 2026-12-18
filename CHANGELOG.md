@@ -1,3 +1,12 @@
+## 2026-12-18 — DDS BC mip-chain Xenos package workflow
+
+- Added a reusable DDS mip-chain package builder for supported single 2D BC1, BC2, BC3 and BC5 textures.
+- Reads the bounded source with cancellation, validates the supported texture shape, tiles each declared mip independently, and writes per-mip SHA-256 records through the existing safe staging package writer.
+- Rechecks source identity after inspection to detect changes during preparation; validates that inspected dimensions, format and mip count agree with the converted data.
+- Added a desktop toolbar action for the complete mip chain, with cancellation, output isolation from the source project, and post-write package verification.
+- Added BC1 and BC3 package regression fixtures plus pre-cancellation coverage. These tests are committed but have not yet been executed by the development-branch workflow.
+- Limitation: mip allocations are independent intermediate surfaces; packed Xenos mip tails, native XPR/XG resource metadata, game-specific layout and runtime bindings remain outside this feature.
+
 ## 2026-12-18 — Desktop DDS BC2/BC3 Xenos top-mip export
 
 - Added a desktop toolbar action for exporting the selected DDS texture when it is a supported single 2D BC2/BC3 resource.
