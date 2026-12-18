@@ -248,6 +248,16 @@ try
     Check("material names must be defined by the referenced MTL libraries", !undefinedMaterialResult.IsValid &&
         undefinedMaterialResult.Issues.Any(x => x.Contains("not defined", StringComparison.OrdinalIgnoreCase)));
 
+    string duplicateMaterial = NewPackage("duplicate-material");
+    File.WriteAllText(Path.Combine(duplicateMaterial, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\\nusemtl Surface\\n");
+    File.WriteAllText(Path.Combine(duplicateMaterial, "Models", "mesh.mtl"),
+        "newmtl Surface\\nnewmtl Surface\\n");
+    var duplicateMaterialResult = validator.Validate(duplicateMaterial);
+    Check("duplicate material definitions in one MTL library are rejected",
+        !duplicateMaterialResult.IsValid && duplicateMaterialResult.Issues.Any(x =>
+            x.Contains("declared more than once", StringComparison.OrdinalIgnoreCase)));
+
     string unsafeTexture = NewPackage("unsafe-texture");
     File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.obj"), "mtllib mesh.mtl\n");
     File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.mtl"), "newmtl Surface\nmap_Kd ../../outside.png\n");
