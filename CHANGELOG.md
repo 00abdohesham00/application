@@ -4,7 +4,7 @@
 - Reads the bounded source with cancellation, validates the supported texture shape, tiles each declared mip independently, and writes per-mip SHA-256 records through the existing safe staging package writer.
 - Rechecks source identity after inspection to detect changes during preparation; validates that inspected dimensions, format and mip count agree with the converted data.
 - Added a desktop toolbar action for the complete mip chain, with cancellation, output isolation from the source project, and post-write package verification.
-- Added BC1, BC3 and BC5 ATI2 package regression fixtures plus pre-cancellation coverage. These tests are committed but have not yet been executed by the development-branch workflow.
+- Added BC1, BC3 and BC5 ATI2 package regression fixtures, source-identity checks, duplicate-manifest rejection, payload-tampering detection and pre-cancellation coverage. These tests are committed but have not yet been executed by the development-branch workflow.
 - Package manifests preserve the original DDS filename, byte count and SHA-256 identity; verification rejects incomplete source identity and duplicate JSON properties.
 - Limitation: mip allocations are independent intermediate surfaces; packed Xenos mip tails, native XPR/XG resource metadata, game-specific layout and runtime bindings remain outside this feature.
 
