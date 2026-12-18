@@ -110,6 +110,20 @@ try
             x.Contains("do not cover the complete sibling skeletal interchange geometry", StringComparison.OrdinalIgnoreCase)));
     File.WriteAllText(materialBindingPath, validMaterialBinding);
 
+    string materialManifestPath = Path.Combine(skeletalPackage, "materials", "materials.json");
+    string validMaterialManifest = File.ReadAllText(materialManifestPath);
+    using (JsonDocument materialManifestDocument = JsonDocument.Parse(validMaterialManifest))
+    {
+        var alteredManifest = System.Text.Json.Nodes.JsonNode.Parse(validMaterialManifest)!.AsObject();
+        alteredManifest["sourceFile"] = "different-source.glb";
+        File.WriteAllText(materialManifestPath, alteredManifest.ToJsonString());
+    }
+    var mismatchedMaterialSourceResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects material manifests with a different source filename",
+        !mismatchedMaterialSourceResult.IsValid && mismatchedMaterialSourceResult.Issues.Any(x =>
+            x.Contains("same GLB source/material set", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(materialManifestPath, validMaterialManifest);
+
     string streamVertexPayload = Directory.GetFiles(
         skinnedStreamDirectory, "*.vertices.bin", SearchOption.AllDirectories).Single();
     using (var payload = new FileStream(streamVertexPayload, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
