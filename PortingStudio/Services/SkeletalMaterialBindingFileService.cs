@@ -122,7 +122,7 @@ public sealed class SkeletalMaterialBindingFileService
             document is null || document.SchemaVersion != 1 || document.Schema != CurrentSchema ||
             string.IsNullOrWhiteSpace(document.SourceFile) ||
             document.SourceFile is "." or ".." ||
-            document.SourceFile.IndexOfAny(new[] { '/', '\\\\', ':' }) >= 0 ||
+            document.SourceFile.IndexOfAny(new[] { '/', '\\', ':' }) >= 0 ||
             document.SourceSha256 is null ||
             !string.Equals(document.SourceSha256, expectedSourceSha256, StringComparison.OrdinalIgnoreCase) ||
             document.MaterialCount != expectedMaterialCount || document.Bindings is null ||
