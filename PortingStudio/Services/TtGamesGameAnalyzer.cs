@@ -58,7 +58,8 @@ public sealed record TtGamesGameAnalysisReport(
     IReadOnlyList<Ps4PkgHeaderReport>? Ps4Packages = null,
     IReadOnlyList<Ps4SfoReport>? Ps4Metadata = null,
     IReadOnlyList<Ps4MetadataCorrelation>? Ps4MetadataCorrelations = null,
-    SourceAssetInventoryReport? SourceAssetInventory = null)
+    SourceAssetInventoryReport? SourceAssetInventory = null,
+    IReadOnlyList<string>? UnpairedHdrFiles = null)
 {
     public int RecognizedFileCount => RecognizedTypes.Sum(item => item.Count);
 }
@@ -125,6 +126,8 @@ public sealed class TtGamesGameAnalyzer
         var unknown = new List<string>();
         var warnings = new List<string>();
         var datPaths = new List<(string FullPath, string RelativePath, long Length)>();
+        var datNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var hdrPaths = new List<string>();
         var pkgPaths = new List<(string FullPath, string RelativePath)>();
         var sfoPaths = new List<(string FullPath, string RelativePath)>();
         var sourceAssetPaths = new List<string>(MaximumFiles);
@@ -206,11 +209,15 @@ public sealed class TtGamesGameAnalyzer
 
                 if (extension.Equals(".dat", StringComparison.OrdinalIgnoreCase))
                 {
+                    datNames.Add(Path.ChangeExtension(entry, null));
                     if (datPaths.Count < MaximumDatCandidates)
                         datPaths.Add((entry, MakeRelative(root, entry), length));
                     else if (datPaths.Count == MaximumDatCandidates)
                         warnings.Add($"DAT candidate listing was capped at {MaximumDatCandidates} files.");
                 }
+
+                if (extension.Equals(".hdr", StringComparison.OrdinalIgnoreCase))
+                    hdrPaths.Add(entry);
 
                 if (KnownExtensions.TryGetValue(extension, out string? purpose))
                 {
@@ -329,16 +336,12 @@ public sealed class TtGamesGameAnalyzer
                     string.Equals(Path.GetDirectoryName(item.SourcePath), packageDirectory,
                         StringComparison.OrdinalIgnoreCase))
                 .ToArray();
-            if (adjacentMetadata.Length == 0)
-                continue;
 
-            // A directory can contain several packages and several SFO files.
-            // Correlating every SFO with every PKG creates misleading mismatch
-            // warnings. Prefer a unique CONTENT_ID match; fall back to proximity
-            // only when the directory contains exactly one PKG and one SFO.
-            Ps4SfoReport[] identityMatches = adjacentMetadata.Where(item =>
+            // A content ID can link a PKG and SFO across folders, but only if
+            // that identity is unique on both sides of the scanned inventory.
+            Ps4SfoReport[] identityMatches = sfoReports.Where(item =>
             {
-                string? id = item.GetValue("CONTENT_ID");
+                string? id = item.Metadata.ContentId;
                 return !string.IsNullOrWhiteSpace(pkg.ContentId) &&
                     !string.IsNullOrWhiteSpace(id) &&
                     string.Equals(pkg.ContentId, id, StringComparison.OrdinalIgnoreCase);
@@ -348,7 +351,10 @@ public sealed class TtGamesGameAnalyzer
                     string.Equals(Path.GetDirectoryName(item.SourcePath), packageDirectory,
                         StringComparison.OrdinalIgnoreCase))
                 .ToArray();
-            Ps4SfoReport? selectedSfo = identityMatches.Length == 1
+            int packageIdentityCount = string.IsNullOrWhiteSpace(pkg.ContentId) ? 0 : pkgReports.Count(item =>
+                string.Equals(item.ContentId, pkg.ContentId, StringComparison.OrdinalIgnoreCase));
+            if (adjacentMetadata.Length == 0 && identityMatches.Length == 0) continue;
+            Ps4SfoReport? selectedSfo = identityMatches.Length == 1 && packageIdentityCount == 1
                 ? identityMatches[0]
                 : identityMatches.Length == 0 &&
                     adjacentMetadata.Length == 1 &&
@@ -357,26 +363,26 @@ public sealed class TtGamesGameAnalyzer
                     : null;
             if (selectedSfo is null)
             {
-                warnings.Add($"PS4 metadata correlation for PKG '{Path.GetRelativePath(root, pkg.SourcePath)}' is ambiguous: {adjacentMetadata.Length} adjacent SFO file(s), {adjacentPackages.Length} adjacent PKG file(s), {identityMatches.Length} unique CONTENT_ID match(es). No arbitrary pairing was made.");
+                warnings.Add($"PS4 metadata correlation for PKG '{Path.GetRelativePath(root, pkg.SourcePath)}' is ambiguous: {adjacentMetadata.Length} adjacent SFO file(s), {adjacentPackages.Length} adjacent PKG file(s), {identityMatches.Length} matching SFO file(s), {packageIdentityCount} matching PKG file(s). No arbitrary pairing was made.");
                 continue;
             }
 
-            string? metadataContentId = selectedSfo.GetValue("CONTENT_ID");
+            string? metadataContentId = selectedSfo.Metadata.ContentId;
             bool? matches = string.IsNullOrWhiteSpace(metadataContentId)
                 ? null
                 : string.Equals(pkg.ContentId, metadataContentId, StringComparison.OrdinalIgnoreCase);
             string assessment = matches switch
             {
                 true => "SFO CONTENT_ID matches the PKG public-header content ID.",
-                false => "The only adjacent SFO CONTENT_ID does not match the PKG public-header content ID.",
-                _ => "Adjacent SFO does not expose CONTENT_ID; direct identity comparison is unavailable."
+                false => "The selected SFO CONTENT_ID does not match the PKG public-header content ID.",
+                _ => "Selected SFO does not expose CONTENT_ID; direct identity comparison is unavailable."
             };
             metadataCorrelations.Add(new Ps4MetadataCorrelation(
                 Path.GetRelativePath(root, pkg.SourcePath).Replace('\\', '/'),
                 Path.GetRelativePath(root, selectedSfo.SourcePath).Replace('\\', '/'),
                 pkg.ContentId, metadataContentId, matches, assessment));
             if (matches == false)
-                warnings.Add($"PS4 metadata mismatch: adjacent SFO '{Path.GetRelativePath(root, selectedSfo.SourcePath)}' CONTENT_ID does not match PKG '{Path.GetRelativePath(root, pkg.SourcePath)}'.");
+                warnings.Add($"PS4 metadata mismatch: SFO '{Path.GetRelativePath(root, selectedSfo.SourcePath)}' CONTENT_ID does not match PKG '{Path.GetRelativePath(root, pkg.SourcePath)}'.");
         }
 
         SourceAssetInventoryReport sourceInventory =
@@ -386,7 +392,8 @@ public sealed class TtGamesGameAnalyzer
         return new TtGamesGameAnalysisReport(
             root, files, totalBytes, recognized, unknown.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToArray(),
             warnings, KnownProfiles, datCandidates, pkgReports, sfoReports, metadataCorrelations,
-            sourceInventory);
+            sourceInventory, hdrPaths.Where(path => !datNames.Contains(Path.ChangeExtension(path, null)))
+                .Select(path => MakeRelative(root, path)).OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray());
     }
 
     public static TtGamesPortingAssessment AssessPorting(string sourceProfileId, string targetProfileId)
@@ -454,6 +461,7 @@ public sealed class TtGamesGameAnalyzer
         foreach (Ps4PkgHeaderReport pkg in report.Ps4Packages ?? Array.Empty<Ps4PkgHeaderReport>())
         {
             text.AppendLine($"  {Path.GetFileName(pkg.SourcePath)} — {pkg.ContentId}, entries {pkg.EntryCount:N0} (mirror {pkg.EntryCountMirror:N0}), SC entries {pkg.ScEntryCount:N0}, PFS images {pkg.PfsImageCount:N0}");
+            text.AppendLine($"    Content type: {pkg.ContentTypeName} (0x{pkg.ContentType:X}); package type: 0x{pkg.PackageType:X}; DRM type: 0x{pkg.DrmType:X}; flags: 0x{pkg.ContentFlags:X}");
             text.AppendLine($"    Body: 0x{pkg.BodyOffset:X} + 0x{pkg.BodySize:X}; content: 0x{pkg.ContentOffset:X} + 0x{pkg.ContentSize:X}");
             text.AppendLine($"    {pkg.Assessment}");
             text.AppendLine($"    Entry preview: {pkg.EntryPreview.Count:N0}; encrypted entries: {pkg.EncryptedEntryCount:N0}; invalid payload ranges: {pkg.InvalidEntryRangeCount:N0}");
@@ -465,12 +473,23 @@ public sealed class TtGamesGameAnalyzer
         foreach (Ps4SfoReport sfo in report.Ps4Metadata ?? Array.Empty<Ps4SfoReport>())
         {
             text.AppendLine($"  {Path.GetFileName(sfo.SourcePath)} — {sfo.EntryCount:N0} metadata entries");
+            Ps4TitleMetadata metadata = sfo.Metadata;
+            text.AppendLine($"    Title: {metadata.Title ?? "Unavailable"}; title ID: {metadata.TitleId ?? "Unavailable"}");
+            text.AppendLine($"    Content ID: {metadata.ContentId ?? "Unavailable"}; category: {metadata.Category ?? "Unavailable"}");
+            text.AppendLine($"    App version: {metadata.ApplicationVersion ?? "Unavailable"}; version: {metadata.PackageVersion ?? "Unavailable"}; system version: {metadata.SystemVersion ?? "Unavailable"}");
+            text.AppendLine($"    Content version: {metadata.ContentVersion ?? "Unavailable"}; app type: {metadata.ApplicationType?.ToString() ?? "Unavailable"} {metadata.ApplicationTypeName ?? ""}");
+            foreach (var title in metadata.LocalizedTitles)
+                text.AppendLine($"    {title.Key}: {title.Value}");
+            foreach (string note in metadata.Notes) text.AppendLine($"    NOTE: {note}");
             foreach (Ps4SfoEntry entry in sfo.Entries.Where(entry =>
                          entry.Key is "TITLE" or "TITLE_ID" or "APP_VER" or "SYSTEM_VER" or "CATEGORY" or "CONTENT_ID"))
                 text.AppendLine($"    {entry.Key} ({entry.Type}): {entry.Value}");
             foreach (string warning in sfo.Warnings) text.AppendLine($"    WARNING: {warning}");
         }
-        text.AppendLine($"Adjacent PKG/SFO metadata comparisons: {report.Ps4MetadataCorrelations?.Count ?? 0:N0}");
+        text.AppendLine($"PKG/SFO metadata comparisons: {report.Ps4MetadataCorrelations?.Count ?? 0:N0}");
+        text.AppendLine($"HDR files without a same-name DAT: {report.UnpairedHdrFiles?.Count ?? 0:N0}");
+        foreach (string hdr in (report.UnpairedHdrFiles ?? Array.Empty<string>()).Take(50))
+            text.AppendLine($"  {hdr}");
         foreach (Ps4MetadataCorrelation correlation in report.Ps4MetadataCorrelations ?? Array.Empty<Ps4MetadataCorrelation>())
             text.AppendLine($"  {correlation.PackageFile} ↔ {correlation.MetadataFile}: {correlation.Assessment}");
         text.AppendLine($"DAT archive candidates: {report.DatArchives.Count:N0}");
