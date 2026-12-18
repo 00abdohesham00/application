@@ -51,6 +51,10 @@ This calculator provides an address upper bound for one explicit tiled subresour
 
 The main toolbar now exposes **Audit Xenos Resource**, a WPF workflow that combines the strict schema-v1 descriptor/package verifier with `Xbox360TextureResourceAddressAuditor`. It displays the package byte count and SHA-256 alongside per-mip/per-slice address-extent findings, and supports cancellation. It is an inspection workflow only; it does not modify or convert the package.
 
+## Guest storage extents and allocation-size distinctions
+
+Xenia's `TextureExtent::Calculate` implementation aligns guest tiled block pitch and block height to 32 blocks. Its `TextureInfo::SetupMemoryInfo` then uses visible blocks for the base mip and final mip, while intermediate non-packed mip levels contribute their full aligned block extent. This is a different calculation from the conservative `GetTiledAddressUpperBound2D/3D` helpers. Consequently, an address-upper-bound audit can intentionally report a larger number than a tightly sized region accepted by Xenia's texture-memory bookkeeping; that result must be treated as a screening warning, not a native-allocation failure. Reference files at the pinned Xenia revision: [`texture_extent.cc`](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/gpu/texture_extent.cc) and [`texture_info.cc`](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/gpu/texture_info.cc).
+
 ## Packed mip tails
 
 Packed mips are a separate layout problem, not just a list of independently tiled mip surfaces. Xenia's implementation walks the mip chain, identifies the transition into a shared packed tile, and calculates per-level offsets within that tile. Its comments describe small mip levels (including 16x16 and smaller cases) sharing a tile, with layout dependent on aspect ratio and format block geometry.
