@@ -2833,6 +2833,59 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             observed);
     }
 
+    string tgaXenosPackageDirectory = Path.Combine(temp, "TgaXenosPackage");
+    TgaXbox360TexturePackageResult tgaXenosPackage =
+        new TgaXbox360TexturePackageBuilder().Build(
+            tgaConversionPath, tgaXenosPackageDirectory, 32,
+            Xbox360TextureEndianMode.None);
+    TgaXbox360TextureVerificationReport tgaXenosPackageVerification =
+        new TgaXbox360TexturePackageVerifier().Verify(
+            tgaXenosPackage.ManifestPath, tgaConversionPath);
+    Check("TGA Xenos package builder writes a manifest and verifier replays the original source",
+        File.Exists(tgaXenosPackage.TextureDataPath) &&
+        File.Exists(tgaXenosPackage.ManifestPath) &&
+        tgaXenosPackageVerification.IsValid &&
+        tgaXenosPackageVerification.SourceVerified &&
+        tgaXenosPackageVerification.ConversionReplayed &&
+        tgaXenosPackageVerification.ActualOutputSha256 == tgaXenosPackage.Manifest.OutputSha256);
+
+    byte[] originalTgaXenosPackageBytes = File.ReadAllBytes(tgaXenosPackage.TextureDataPath);
+    File.WriteAllBytes(tgaXenosPackage.TextureDataPath,
+        originalTgaXenosPackageBytes.Concat(new byte[] { 0x5a }).ToArray());
+    TgaXbox360TextureVerificationReport tamperedTgaXenosPackage =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaXenosPackage.ManifestPath);
+    Check("TGA Xenos package verifier detects output payload tampering",
+        !tamperedTgaXenosPackage.IsValid &&
+        tamperedTgaXenosPackage.Issues.Any(issue =>
+            issue.Contains("length", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllBytes(tgaXenosPackage.TextureDataPath, originalTgaXenosPackageBytes);
+
+    bool duplicateTgaXenosPackageRejected = false;
+    try
+    {
+        new TgaXbox360TexturePackageBuilder().Build(
+            tgaConversionPath, tgaXenosPackageDirectory, 32,
+            Xbox360TextureEndianMode.None);
+    }
+    catch (IOException) { duplicateTgaXenosPackageRejected = true; }
+    Check("TGA Xenos package builder refuses to overwrite an existing package",
+        duplicateTgaXenosPackageRejected);
+
+    using (var cancelledTgaXenosPackage = new CancellationTokenSource())
+    {
+        cancelledTgaXenosPackage.Cancel();
+        bool observed = false;
+        try
+        {
+            new TgaXbox360TexturePackageBuilder().Build(
+                tgaConversionPath, Path.Combine(temp, "CancelledTgaXenosPackage"), 32,
+                Xbox360TextureEndianMode.None, cancelledTgaXenosPackage.Token);
+        }
+        catch (OperationCanceledException) { observed = true; }
+        Check("TGA Xenos package builder observes cancellation before creating output",
+            observed && !Directory.Exists(Path.Combine(temp, "CancelledTgaXenosPackage")));
+    }
+
     string converted = Path.Combine(temp, "Converted");
     var converter = new TextureConversionService();
     bool textureSafetyBlocked = false;
