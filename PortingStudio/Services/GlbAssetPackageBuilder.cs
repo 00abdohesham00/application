@@ -26,7 +26,10 @@ public sealed record GlbAssetPackageBuildResult(
     int SkeletalJoints = 0,
     int SkeletalAnimationClips = 0,
     int SkeletalAnimationTracks = 0,
-    int SkeletalAnimationKeyframes = 0);
+    int SkeletalAnimationKeyframes = 0,
+    string? SemanticValidationReportPath = null,
+    int SkeletalInterchangesValidated = 0,
+    int SkeletalPalettePartitionsValidated = 0);
 
 /// <summary>
 /// Builds one transactional GLB interchange package containing a validated PSMB
@@ -158,9 +161,18 @@ public sealed class GlbAssetPackageBuilder
                 new System.Text.UTF8Encoding(false));
 
             cancellationToken.ThrowIfCancellationRequested();
+            PreparedPackageSemanticValidationResult semanticValidation =
+                new PreparedPackageSemanticValidator().Validate(staging, cancellationToken);
+            if (!semanticValidation.IsValid)
+                throw new InvalidDataException(
+                    "GLB package semantic validation failed: " +
+                    string.Join("; ", semanticValidation.Issues.Take(20)));
+            string semanticReportPath = new PreparedPackageSemanticValidationReportExporter().Write(
+                staging, semanticValidation, cancellationToken);
+
             PreparedPackageManifest manifest = new PreparedPackageManifestService().Create(
                 staging, Path.Combine(staging, "package-manifest.json"), source,
-                "GLB geometry + PBR material/image interchange");
+                "GLB geometry + PBR material/image interchange with semantic dependency and skeletal validation");
             cancellationToken.ThrowIfCancellationRequested();
 
             if (Directory.Exists(destination) || File.Exists(destination))
@@ -188,7 +200,10 @@ public sealed class GlbAssetPackageBuilder
                 skeletal?.Mesh.Joints.Count ?? 0,
                 skeletal?.Animation is null ? 0 : 1,
                 skeletal?.AnimationValidation?.TrackCount ?? 0,
-                skeletal?.AnimationValidation?.KeyframeCount ?? 0);
+                skeletal?.AnimationValidation?.KeyframeCount ?? 0,
+                Path.Combine(destination, Path.GetRelativePath(staging, semanticReportPath)),
+                semanticValidation.SkeletalInterchangesChecked,
+                semanticValidation.SkeletalPalettePartitionsChecked);
         }
         catch
         {

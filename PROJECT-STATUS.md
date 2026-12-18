@@ -359,3 +359,6 @@ This improves neutral glTF interchange coverage; it does not prove the target ga
 
 
 **2026-12-18 — Skeletal sidecar validation hardening and CI coverage (CI pending):** tightened palette sidecar loading with aggregate safety bounds, sequential batch IDs, non-negative/in-range global joint references, and cancellation checks during vertex/index validation. Semantic validation tests now run on every development-branch push rather than being deferred to the full-regression opt-in. This makes the new paired skeletal-sidecar validation continuously exercised.
+
+
+**2026-12-18 — GLB package semantic gate (CI pending):** the combined GLB builder now runs prepared-package semantic validation before publishing. It validates extracted MTL texture references and skeletal sidecars (including source-mesh/palette correspondence), writes a package-local semantic report, and includes that report in the final SHA-256 manifest. Invalid semantic packages are rejected before publication. The WPF completion summary shows the report path and skeletal sidecar validation counts. Focused GLB package tests now assert the semantic report, skeletal validation counts and final manifest. CI pending.

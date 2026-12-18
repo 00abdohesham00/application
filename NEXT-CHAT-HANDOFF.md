@@ -247,3 +247,8 @@ Extended `PreparedPackageSemanticValidator` to locate `.psskel.json` and `.pspal
 ## 2026-12-18 — Skeletal validation hardening and CI
 
 Hardened palette sidecar loading with explicit aggregate vertex/triangle bounds, sequential batch IDs, non-negative global joint references (and source-skeleton upper bounds when cross-validating), plus cancellation checks inside large vertex/index loops. Changed the .NET workflow so the semantic-validation focused suite runs on every branch push, ensuring paired skeletal sidecar checks are exercised continuously rather than only during full regression.
+
+
+## 2026-12-18 — Semantic validation gate in combined GLB package generation
+
+The combined GLB asset-package builder now runs `PreparedPackageSemanticValidator` before manifest creation, rejects semantic issues rather than publishing a questionable package, writes `portingstudio-semantic-validation.json` into the staging package, then creates the final SHA-256 manifest covering the report and all other package assets. This validates extracted MTL texture references and, for skinned GLBs, the paired skeletal/palette sidecars against the source mesh. WPF completion summary reports the semantic report path and skeletal validation counts. Focused GLB tests assert report presence, skeletal checks and final manifest validity.

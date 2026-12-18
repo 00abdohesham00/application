@@ -52,9 +52,13 @@ try
     SkeletalInterchangeLoadResult packagedSkeletal = interchange.Load(package.SkeletalInterchangePath!);
     Assert(packagedSkeletal.Document.Animation?.Tracks[0].Keyframes.Count == 2,
         "animation survives combined asset-package generation");
+    Assert(package.SemanticValidationReportPath is not null && File.Exists(package.SemanticValidationReportPath),
+        "combined package includes a semantic validation report");
+    Assert(package.SkeletalInterchangesValidated == 1 && package.SkeletalPalettePartitionsValidated == 1,
+        "combined package semantic gate validates both skeletal sidecars");
     PreparedPackageVerificationResult packageVerification = new PreparedPackageManifestService().Verify(
         package.PackageDirectory, package.PackageManifestPath);
-    Assert(packageVerification.IsValid, "combined package manifest verifies skeletal and static assets");
+    Assert(packageVerification.IsValid, "combined package manifest verifies skeletal, semantic report and static assets");
 
     string invalidPath = Path.Combine(temp, "bad-joint-reference.glb");
     File.WriteAllBytes(invalidPath, CreateGlb(invalidJoint: true));

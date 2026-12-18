@@ -57,3 +57,6 @@ The combined GLB package builder detects a node that references both a mesh and 
 The ordinary `geometry.psmb`, material/image extraction and package SHA-256 manifest remain in the same package. Static GLBs continue through the existing static geometry/material path and do not receive skeletal sidecars. The focused skeletal GLB test now builds a combined package, reloads the packaged animation, and verifies the package manifest.
 
 Limitations: the importer currently accepts one skinned mesh node, embedded GLB buffer data, and the documented supported accessor/animation subset. This does not produce native Xbox 360 skinning declarations, fetch descriptors, animation resources or game runtime data.
+
+
+The combined GLB package builder now runs prepared-package semantic validation before creating the final SHA-256 manifest. This checks extracted MTL texture references and, for skinned GLBs, the matching skeletal interchange/palette sidecars against the source mesh. It writes `portingstudio-semantic-validation.json` inside the package and then inventories that report in `package-manifest.json`. Package generation fails rather than publishing if semantic validation reports issues. The GLB package focused test verifies the report and manifest together.
