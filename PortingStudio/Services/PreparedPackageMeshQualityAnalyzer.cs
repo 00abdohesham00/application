@@ -168,23 +168,43 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 "PSMB is an engine-neutral intermediate and this analysis does not establish Xbox 360 runtime compatibility."
             ]);
 
-        Directory.CreateDirectory(outputDirectory);
-        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Mesh quality output folder");
+        cancellationToken.ThrowIfCancellationRequested();
+        string preparationDirectory = Path.GetDirectoryName(outputDirectory)!;
+        FileSystemPathSafety.RejectReparsePoints(preparationDirectory, "Mesh quality preparation directory");
+        Directory.CreateDirectory(preparationDirectory);
+        FileSystemPathSafety.RejectReparsePoints(preparationDirectory, "Mesh quality preparation directory");
+        string stagingDirectory = outputDirectory + ".staging-" + Guid.NewGuid().ToString("N");
+        string stagedOutputPath = Path.Combine(stagingDirectory, "mesh-quality-report.json");
+        string temporary = stagedOutputPath + ".tmp-" + Guid.NewGuid().ToString("N");
         string outputPath = Path.Combine(outputDirectory, "mesh-quality-report.json");
-        string temporary = outputPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(stagingDirectory);
+            FileSystemPathSafety.RejectReparsePoints(stagingDirectory, "Mesh quality staging directory");
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 JsonSerializer.Serialize(stream, report, new JsonSerializerOptions { WriteIndented = true });
+                cancellationToken.ThrowIfCancellationRequested();
                 stream.Flush(true);
             }
+            File.Move(temporary, stagedOutputPath, false);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, outputPath, false);
+            Directory.Move(stagingDirectory, outputDirectory);
         }
         finally
         {
             try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            try
+            {
+                if (Directory.Exists(stagingDirectory))
+                {
+                    FileSystemPathSafety.RejectReparsePoints(stagingDirectory, "Mesh quality staging cleanup");
+                    Directory.Delete(stagingDirectory, recursive: true);
+                }
+            }
+            catch { }
         }
 
         return new PreparedPackageMeshQualityResult(outputPath, report);
