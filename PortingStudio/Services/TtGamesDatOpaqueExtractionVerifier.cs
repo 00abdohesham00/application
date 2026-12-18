@@ -24,6 +24,7 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
     private const int HashBufferBytes = 128 * 1024;
     private const int MaximumManifestBytes = 64 * 1024 * 1024;
     private const int MaximumManifestDepth = 32;
+    private const int MaximumInventoryEntries = 200_000;
 
     public TtGamesDatOpaqueVerificationReport Verify(
         string outputDirectory,
@@ -200,12 +201,39 @@ public sealed class TtGamesDatOpaqueExtractionVerifier
         if (GetInt64(manifest, "bytesWritten", "BytesWritten") != declaredBytes)
             throw new InvalidDataException("Manifest bytesWritten does not match the sum of record stored sizes.");
 
-        foreach (string extraFile in Directory.EnumerateFiles(root, "*.bin", SearchOption.TopDirectoryOnly))
+        // The extractor publishes a flat directory. Audit every entry (not
+        // merely *.bin files) without following links, so extra nested files,
+        // folders, or reparse points cannot hide outside the manifest inventory.
+        var expectedFiles = new HashSet<string>(listedFiles, StringComparer.OrdinalIgnoreCase)
+        {
+            "manifest.json"
+        };
+        var pendingDirectories = new Stack<string>();
+        pendingDirectories.Push(root);
+        int inventoryEntries = 0;
+        while (pendingDirectories.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string name = Path.GetFileName(extraFile);
-            if (!listedFiles.Contains(name))
-                issues.Add(new("unlisted-file", $"File '{name}' is not listed in the manifest."));
+            string directory = pendingDirectories.Pop();
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++inventoryEntries > MaximumInventoryEntries)
+                    throw new InvalidDataException("Opaque extraction folder exceeds the 200,000-entry verification limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("Opaque extraction folders cannot contain reparse points.");
+                string relative = Path.GetRelativePath(root, entry).Replace('\\', '/');
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    issues.Add(new("unlisted-directory", $"Directory '{relative}' is not part of the flat extraction format."));
+                    pendingDirectories.Push(entry);
+                }
+                else if (!expectedFiles.Contains(relative))
+                {
+                    issues.Add(new("unlisted-file", $"File '{relative}' is not listed in the manifest."));
+                }
+            }
         }
 
         return new(root, declared, verified, bytesVerified, issues.AsReadOnly());

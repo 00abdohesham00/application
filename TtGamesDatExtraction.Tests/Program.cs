@@ -158,6 +158,21 @@ try
         extraVerification.Issues.Any(issue => issue.Code == "unlisted-file"));
     File.Delete(Path.Combine(output, "record-99999999.bin"));
 
+    File.WriteAllText(Path.Combine(output, "unexpected.txt"), "unlisted");
+    var extraTextVerification = verifier.Verify(output);
+    Check("Verifier detects unlisted non-binary files", !extraTextVerification.IsValid &&
+        extraTextVerification.Issues.Any(issue => issue.Code == "unlisted-file"));
+    File.Delete(Path.Combine(output, "unexpected.txt"));
+
+    string nestedDirectory = Path.Combine(output, "unexpected-folder");
+    Directory.CreateDirectory(nestedDirectory);
+    File.WriteAllText(Path.Combine(nestedDirectory, "hidden.bin"), "unlisted");
+    var nestedVerification = verifier.Verify(output);
+    Check("Verifier detects unexpected nested directories and their files", !nestedVerification.IsValid &&
+        nestedVerification.Issues.Any(issue => issue.Code == "unlisted-directory") &&
+        nestedVerification.Issues.Any(issue => issue.Code == "unlisted-file"));
+    Directory.Delete(nestedDirectory, recursive: true);
+
     string unsafeManifestDirectory = Path.Combine(root, "unsafe-manifest");
     Directory.CreateDirectory(unsafeManifestDirectory);
     string unsafeManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
