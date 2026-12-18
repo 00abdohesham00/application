@@ -291,7 +291,8 @@ public sealed class SourceAssetClassifier
         }
 
         ReadOnlySpan<byte> png = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
-        if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
+        if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png) &&
+            IsValidPngHeader(data, fileLength))
             return new(SourceAssetKind.PngTexture, "png", new[] { ".png" });
 
         if (data.Length >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff)
@@ -320,6 +321,38 @@ public sealed class SourceAssetClassifier
             return new(SourceAssetKind.PsmbIntermediateMesh, "porting-studio-psmb", new[] { ".psmb" });
 
         return null;
+    }
+
+    private static bool IsValidPngHeader(ReadOnlySpan<byte> data, long fileLength)
+    {
+        // The PNG signature alone is not enough to classify a truncated file as
+        // a verified image. Validate the complete fixed IHDR envelope before
+        // treating the content as a PNG signature match.
+        if (data.Length < 33 || fileLength < 33 ||
+            BinaryPrimitives.ReadUInt32BigEndian(data.Slice(8, 4)) != 13 ||
+            !data.Slice(12, 4).SequenceEqual("IHDR"u8))
+            return false;
+
+        uint width = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(16, 4));
+        uint height = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(20, 4));
+        byte bitDepth = data[24];
+        byte colorType = data[25];
+        byte compression = data[26];
+        byte filter = data[27];
+        byte interlace = data[28];
+        bool validBitDepth = colorType switch
+        {
+            0 => bitDepth is 1 or 2 or 4 or 8 or 16,
+            2 => bitDepth is 8 or 16,
+            3 => bitDepth is 1 or 2 or 4 or 8,
+            4 => bitDepth is 8 or 16,
+            6 => bitDepth is 8 or 16,
+            _ => false
+        };
+        return width is > 0 and <= 32_768 &&
+            height is > 0 and <= 32_768 &&
+            (ulong)width * height <= 268_435_456 &&
+            validBitDepth && compression == 0 && filter == 0 && interlace <= 1;
     }
 
     private static bool IsTiffByteOrderAndMagic(ReadOnlySpan<byte> data)
@@ -466,6 +499,9 @@ public sealed class SourceAssetClassifier
         ReadOnlySpan<byte> ktx2 = new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A };
         if (data.Length >= ktx2.Length && data[..ktx2.Length].SequenceEqual(ktx2))
             return !IsValidKtx2Header(data, fileLength);
+        ReadOnlySpan<byte> png = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a };
+        if (data.Length >= png.Length && data[..png.Length].SequenceEqual(png))
+            return !IsValidPngHeader(data, fileLength);
         if (data.Length >= 2 && data[0] == 0x42 && data[1] == 0x4D)
         {
             if (data.Length < 26 || fileLength < 26)
