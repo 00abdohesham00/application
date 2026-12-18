@@ -119,3 +119,9 @@ The reader does not prove that a declared range covers every address generated b
 After a TGA-to-Xenos export passes source replay and payload SHA-256 verification, the desktop workflow now writes `texture.xenos2d.layout.json` beside the tiled payload. The sidecar records the verified manifest's dimensions, RGBA8 format, pitch, endian mode and exact payload byte range as one explicit schema-v1 2D subresource. It is validated by the same strict layout reader before publication. The descriptor is then ready to be selected in **Audit Xenos Resource** with `texture.xenos2d`.
 
 The sidecar is generated only for the supported single-level TGA RGBA8 surface path. It does not imply native XPR/XG output, native GPU allocation certification, packed mip tails, game-specific metadata, or runtime binding.
+
+## DDS BC mip-chain assembly
+
+After the DDS BC1/BC2/BC3/BC5 mip export passes its per-file manifest and SHA-256 checks, `Xbox360DdsMipResourcePackageAssembler` can combine the independently tiled `mip-XX.bin` payloads into one contiguous `texture.xenos2d` file. It preserves mip order and pitch metadata, verifies each source mip again while copying it, checks its digest against the source manifest, and emits `texture.xenos2d.layout.json` with explicit base and mip regions and per-mip byte offsets.
+
+The DDS desktop export workflow now performs this assembly after the original tiled-mip package has passed verification. The combined file is suitable for the schema-v1 descriptor/package audit workflow. This is a packaging bridge between the app's intermediate DDS export and its resource-layout audit; it does not change the payload encoding, calculate certified GPU allocation, implement packed mip tails, or create a native XPR/XG container.
