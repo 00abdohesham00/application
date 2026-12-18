@@ -28,12 +28,13 @@ try
         validRecords[0].UnpackedSize == 4 && validRecords[0].IsWithinDatBounds);
     foreach (int recordType in new[] { -13, -12, -10, -9 })
     {
-        File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(128, 4, 8, recordType));
+        uint expectedOffset = recordType == -9 ? 384u : 128u;
+        File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(expectedOffset, 4, 8, recordType));
         TtGamesDatHeaderReport typedRecordReport =
             new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
         TtGamesDatPhysicalRecord? typedRecord = typedRecordReport.PhysicalRecords?.SingleOrDefault();
         Check($"Decodes CC4 physical record layout type {recordType} including compressed-size metadata",
-            typedRecord is not null && typedRecord.PayloadOffset == 128 &&
+            typedRecord is not null && typedRecord.PayloadOffset == expectedOffset &&
             typedRecord.StoredSize == 4 && typedRecord.UnpackedSize == 8 &&
             typedRecord.IsCompressed && typedRecord.IsWithinDatBounds);
     }
