@@ -714,6 +714,9 @@ public sealed class GlbSkeletalInterchangeImporter
         JsonElement accessor = GetAccessor(index, accessors);
         if (accessor.GetProperty("type").GetString() != "SCALAR")
             throw new InvalidDataException("Skinned mesh indices must use SCALAR accessors.");
+        if (accessor.TryGetProperty("normalized", out JsonElement normalizedElement) &&
+            normalizedElement.ValueKind == JsonValueKind.True)
+            throw new InvalidDataException("Mesh index accessors must not be normalized.");
         int component = accessor.GetProperty("componentType").GetInt32();
         int width = component switch { 5121 => 1, 5123 => 2, 5125 => 4, _ => throw new InvalidDataException("Mesh indices must use unsigned byte, short or int components.") };
         int count = GetCount(accessor, MaximumIndices);

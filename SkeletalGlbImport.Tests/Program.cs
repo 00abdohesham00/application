@@ -190,6 +190,11 @@ try
     ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(invalidStridePath),
         "misaligned glTF vertex byteStride values are rejected");
 
+    string normalizedIndicesPath = Path.Combine(temp, "normalized-indices.glb");
+    File.WriteAllBytes(normalizedIndicesPath, CreateGlb(invalidJoint: false, normalizedIndices: true));
+    ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(normalizedIndicesPath),
+        "normalized glTF mesh index accessors are rejected");
+
     string truncatedPath = Path.Combine(temp, "truncated.glb");
     File.WriteAllBytes(truncatedPath, new byte[20]);
     ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(truncatedPath),
@@ -211,7 +216,7 @@ finally
     try { Directory.Delete(temp, true); } catch { }
 }
 
-static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126, bool invalidByteStride = false)
+static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool incompleteSecondSet = false, int uvComponentType = 5126, bool invalidByteStride = false, bool normalizedIndices = false)
 {
     using var binary = new MemoryStream();
     void WriteFloat(float value)
@@ -311,7 +316,7 @@ static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false, bool inco
             new { bufferView = 0, componentType = 5126, count = 3, type = "VEC3" },
             new { bufferView = 1, componentType = 5123, count = 3, type = "VEC4" },
             new { bufferView = 2, componentType = 5126, count = 3, type = "VEC4" },
-            new { bufferView = 3, componentType = 5123, count = 3, type = "SCALAR" },
+            new Dictionary<string, object> { ["bufferView"] = 3, ["componentType"] = 5123, ["count"] = 3, ["type"] = "SCALAR", ["normalized"] = normalizedIndices },
             new { bufferView = 4, componentType = 5126, count = 2, type = "MAT4" },
             new { bufferView = 5, componentType = 5126, count = 2, type = "SCALAR" },
             new { bufferView = 6, componentType = 5126, count = 2, type = "VEC3" },
