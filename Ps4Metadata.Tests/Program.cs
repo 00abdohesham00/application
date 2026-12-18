@@ -292,6 +292,20 @@ try
         if (extraVerification.IsValid ||
             !extraVerification.Issues.Any(issue => issue.Contains("Unexpected file", StringComparison.Ordinal)))
             throw new Exception("PKG metadata verifier did not detect unlisted output files.");
+
+        string nestedPkg = Path.Combine(extractionRoot, "nested.pkg");
+        byte[] nestedPayload = Encoding.ASCII.GetBytes("nested PlayGo metadata");
+        File.WriteAllBytes(nestedPkg, BuildPkgWithEntries(false, false,
+            (0x1008u, 0u, nestedPayload)));
+        string nestedOutput = Path.Combine(extractionRoot, "nested-output");
+        Ps4PkgMetadataExtractionResult nestedExtraction =
+            new Ps4PkgUnencryptedMetadataExtractor().Extract(nestedPkg, nestedOutput);
+        Ps4PkgMetadataVerificationReport nestedVerification =
+            new Ps4PkgMetadataExtractionVerifier().Verify(nestedOutput);
+        if (!nestedVerification.IsValid ||
+            !File.ReadAllBytes(Path.Combine(nestedOutput, "app", "playgo-chunk.dat"))
+                .SequenceEqual(nestedPayload))
+            throw new Exception("PKG metadata verifier failed for an allowlisted nested output path.");
         
         string encryptedPkg = Path.Combine(extractionRoot, "encrypted.pkg");
         File.WriteAllBytes(encryptedPkg, BuildPkgWithEntries(false, false,
