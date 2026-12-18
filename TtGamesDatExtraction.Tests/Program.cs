@@ -107,6 +107,20 @@ try
             verifier.Verify(output, cancelledVerification.Token), typeof(OperationCanceledException));
     }
 
+    string excessiveDepthDirectory = Path.Combine(root, "excessive-json-depth");
+    Directory.CreateDirectory(excessiveDepthDirectory);
+    string deeplyNestedValue = new string('[', 40) + "0" + new string(']', 40);
+    string excessiveDepthManifest = File.ReadAllText(Path.Combine(output, "manifest.json"))
+        .Replace("\"records\": [", "\"nested\": " + deeplyNestedValue + ",\n  \"records\": [", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(excessiveDepthDirectory, "manifest.json"), excessiveDepthManifest);
+    ExpectFailure("Rejects manifests whose JSON nesting exceeds the verifier depth limit", () =>
+        verifier.Verify(excessiveDepthDirectory), typeof(JsonException));
+
+    string wrongRootDirectory = Path.Combine(root, "wrong-root-kind");
+    Directory.CreateDirectory(wrongRootDirectory);
+    File.WriteAllText(Path.Combine(wrongRootDirectory, "manifest.json"), "[]");
+    ExpectFailure("Rejects a manifest whose JSON root is not an object", () =>
+        verifier.Verify(wrongRootDirectory), typeof(InvalidDataException));
     string invalidHashDirectory = Path.Combine(root, "invalid-hash-manifest");
     Directory.CreateDirectory(invalidHashDirectory);
     string invalidHashManifest = File.ReadAllText(Path.Combine(output, "manifest.json"));
