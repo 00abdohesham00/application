@@ -62,6 +62,21 @@ try
     ExpectInvalidData(() => new SkeletalPalettePartitionFileService().Load(corruptedPath, mesh),
         "out-of-range palette-local joint indices are rejected");
 
+    string mismatchedSourcePath = Path.Combine(outputDirectory, "mismatched-source.pspalette.json");
+    SkeletalPaletteBatch firstBatch = result.Batches[0];
+    Vector3[] alteredPositions = firstBatch.Positions.ToArray();
+    alteredPositions[0] += Vector3.UnitX;
+    SkeletalPaletteBatch alteredBatch = firstBatch with { Positions = alteredPositions };
+    SkeletalPalettePartitionResult mismatchedSource = result with
+    {
+        Batches = new[] { alteredBatch }.Concat(result.Batches.Skip(1)).ToArray()
+    };
+    new SkeletalPalettePartitionFileService().Save(
+        mismatchedSourcePath, "source.psskel.json", mismatchedSource);
+    ExpectInvalidData(
+        () => new SkeletalPalettePartitionFileService().Load(mismatchedSourcePath, mesh),
+        "palette sidecar positions must match their referenced source vertices");
+
     string skeletalPath = Path.Combine(outputDirectory, "source.psskel.json");
     new SkeletalInterchangeFileService().Save(skeletalPath, mesh);
     string streamOutput = Path.Combine(outputDirectory, "skinned-streams");
