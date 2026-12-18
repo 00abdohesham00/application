@@ -46,7 +46,7 @@ public sealed class SkeletalPalettePartitionService
                 nameof(maximumPaletteJoints),
                 $"Palette size must be between 1 and {MaximumPaletteJoints} joints.");
 
-        SkeletalMeshValidationReport validation = new SkeletalMeshDataValidator().Validate(mesh);
+        _ = new SkeletalMeshDataValidator().Validate(mesh, cancellationToken);
         var batches = new List<SkeletalPaletteBatch>();
         var palette = new List<int>();
         var paletteLookup = new Dictionary<int, int>();
@@ -64,7 +64,8 @@ public sealed class SkeletalPalettePartitionService
         {
             if (triangleIndices.Count == 0)
                 return;
-            ValidateBatch(palette, positions, vertexWeights, triangleIndices);
+            cancellationToken.ThrowIfCancellationRequested();
+            ValidateBatch(palette, positions, vertexWeights, triangleIndices, cancellationToken);
             batches.Add(new SkeletalPaletteBatch(
                 batches.Count,
                 palette.ToArray(),
@@ -96,14 +97,25 @@ public sealed class SkeletalPalettePartitionService
             int[] sourceTriangle = [a, b, c];
             var requiredJoints = new HashSet<int>();
             foreach (int vertex in sourceTriangle)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 foreach (BoneWeight influence in mesh.VertexWeights[vertex])
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
                     requiredJoints.Add(influence.JointIndex);
+                }
+            }
 
             if (requiredJoints.Count > maximumPaletteJoints)
                 throw new InvalidDataException(
                     $"Triangle {triangle} references {requiredJoints.Count} joints and cannot fit a {maximumPaletteJoints}-joint palette.");
 
-            int additionalJoints = requiredJoints.Count(joint => !paletteLookup.ContainsKey(joint));
+            int additionalJoints = 0;
+            foreach (int joint in requiredJoints)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!paletteLookup.ContainsKey(joint)) additionalJoints++;
+            }
             if (triangleIndices.Count > 0 && palette.Count + additionalJoints > maximumPaletteJoints)
             {
                 PublishBatch();
@@ -112,14 +124,17 @@ public sealed class SkeletalPalettePartitionService
             }
 
             foreach (int joint in requiredJoints.OrderBy(value => value))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!paletteLookup.ContainsKey(joint))
                 {
                     paletteLookup.Add(joint, palette.Count);
                     palette.Add(joint);
-                }
+            }
 
             foreach (int sourceVertex in sourceTriangle)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!sourceToBatchVertex.TryGetValue(sourceVertex, out int batchVertex))
                 {
                     if (outputVertexCount >= MaximumOutputVertices)
@@ -128,11 +143,15 @@ public sealed class SkeletalPalettePartitionService
                     sourceToBatchVertex.Add(sourceVertex, batchVertex);
                     sourceVertices.Add(sourceVertex);
                     positions.Add(mesh.Positions[sourceVertex]);
-                    vertexWeights.Add(mesh.VertexWeights[sourceVertex]
-                        .Select(influence => new BoneWeight(
-                            paletteLookup[influence.JointIndex], influence.Weight))
-                        .OrderBy(influence => influence.JointIndex)
-                        .ToArray());
+                    var localWeights = new List<BoneWeight>(mesh.VertexWeights[sourceVertex].Count);
+                    foreach (BoneWeight influence in mesh.VertexWeights[sourceVertex])
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        localWeights.Add(new BoneWeight(
+                            paletteLookup[influence.JointIndex], influence.Weight));
+                    }
+                    localWeights.Sort((left, right) => left.JointIndex.CompareTo(right.JointIndex));
+                    vertexWeights.Add(localWeights.ToArray());
                     if (normals is not null) normals.Add(mesh.Normals![sourceVertex]);
                     if (tangents is not null) tangents.Add(mesh.Tangents![sourceVertex]);
                     if (textureCoordinates is not null) textureCoordinates.Add(mesh.TextureCoordinates![sourceVertex]);
@@ -147,12 +166,28 @@ public sealed class SkeletalPalettePartitionService
         if (batches.Count == 0)
             throw new InvalidDataException("Skeletal palette partition produced no triangle batches.");
 
-        int outputTriangles = batches.Sum(batch => batch.TriangleIndices.Count / 3);
+        int outputTriangles = 0;
+        foreach (SkeletalPaletteBatch batch in batches)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            outputTriangles = checked(outputTriangles + batch.TriangleIndices.Count / 3);
+        }
         int sourceTriangles = mesh.TriangleIndices.Count / 3;
         if (outputTriangles != sourceTriangles)
             throw new InvalidDataException("Skeletal palette partition lost or duplicated triangle topology.");
 
-        int referencedSourceVertices = mesh.TriangleIndices.Distinct().Count();
+        var referencedVertices = new bool[mesh.Positions.Count];
+        for (int index = 0; index < mesh.TriangleIndices.Count; index++)
+        {
+            if ((index & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            referencedVertices[mesh.TriangleIndices[index]] = true;
+        }
+        int referencedSourceVertices = 0;
+        for (int vertex = 0; vertex < referencedVertices.Length; vertex++)
+        {
+            if ((vertex & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            if (referencedVertices[vertex]) referencedSourceVertices++;
+        }
         return new SkeletalPalettePartitionResult(
             maximumPaletteJoints,
             batches,
@@ -175,22 +210,30 @@ public sealed class SkeletalPalettePartitionService
         IReadOnlyList<int> palette,
         IReadOnlyList<Vector3> positions,
         IReadOnlyList<IReadOnlyList<BoneWeight>> weights,
-        IReadOnlyList<int> indices)
+        IReadOnlyList<int> indices,
+        CancellationToken cancellationToken)
     {
         if (palette.Count is < 1 or > MaximumPaletteJoints ||
             positions.Count == 0 || positions.Count != weights.Count ||
             indices.Count == 0 || indices.Count % 3 != 0)
             throw new InvalidDataException("Generated skeletal palette batch has invalid collection sizes.");
-        if (palette.Distinct().Count() != palette.Count)
-            throw new InvalidDataException("Generated skeletal palette contains duplicate global joint indices.");
+        var uniquePalette = new HashSet<int>();
+        for (int index = 0; index < palette.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!uniquePalette.Add(palette[index]))
+                throw new InvalidDataException("Generated skeletal palette contains duplicate global joint indices.");
+        }
         for (int vertex = 0; vertex < positions.Count; vertex++)
         {
+            if ((vertex & 0x3FF) == 0) cancellationToken.ThrowIfCancellationRequested();
             Vector3 position = positions[vertex];
             if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
                 throw new InvalidDataException($"Generated palette vertex {vertex} has a non-finite position.");
             float sum = 0;
             foreach (BoneWeight influence in weights[vertex])
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (influence.JointIndex < 0 || influence.JointIndex >= palette.Count ||
                     !float.IsFinite(influence.Weight) || influence.Weight <= 0)
                     throw new InvalidDataException($"Generated palette vertex {vertex} has an invalid local joint influence.");
@@ -199,8 +242,13 @@ public sealed class SkeletalPalettePartitionService
             if (Math.Abs(sum - 1f) > 0.001f)
                 throw new InvalidDataException($"Generated palette vertex {vertex} weights do not sum to one.");
         }
-        foreach (int index in indices)
+        for (int indexPosition = 0; indexPosition < indices.Count; indexPosition++)
+        {
+            if ((indexPosition & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+            int index = indices[indexPosition];
             if (index < 0 || index >= positions.Count)
                 throw new InvalidDataException("Generated palette batch index references a missing local vertex.");
+        }
+        cancellationToken.ThrowIfCancellationRequested();
     }
 }
