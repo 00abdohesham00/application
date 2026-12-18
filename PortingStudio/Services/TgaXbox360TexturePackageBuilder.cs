@@ -150,7 +150,8 @@ public sealed class TgaXbox360TexturePackageVerifier
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = false
+        PropertyNameCaseInsensitive = false,
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
     };
 
     public TgaXbox360TextureVerificationReport Verify(
@@ -316,7 +317,7 @@ public sealed class TgaXbox360TexturePackageVerifier
         cancellationToken.ThrowIfCancellationRequested();
         if (element.ValueKind == JsonValueKind.Object)
         {
-            var names = new HashSet<string>(StringComparer.Ordinal);
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (JsonProperty property in element.EnumerateObject())
             {
                 cancellationToken.ThrowIfCancellationRequested();
