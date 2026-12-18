@@ -91,9 +91,20 @@ try
         "vt 0 1\n" +
         "vn 0 0 1\n" +
         "f 1/1/1 2/2/1 3/3/1\n");
+    string sourceObj2 = Path.Combine(sourceProject, "triangle-second.obj");
+    File.WriteAllText(sourceObj2,
+        "o triangle-second\\n" +
+        "v 0 0 0\\n" +
+        "v 2 0 0\\n" +
+        "v 0 2 0\\n" +
+        "vt 0 0\\n" +
+        "vt 1 0\\n" +
+        "vt 0 1\\n" +
+        "vn 0 0 1\\n" +
+        "f 1/1/1 2/2/1 3/3/1\\n");
     string integratedPackage = Path.Combine(root, "integrated-prepared-package");
     PreparedAssetPackageResult prepared = await new PreparedAssetPackageBuilder().BuildAsync(
-        [sourceObj], sourceProject, integratedPackage);
+        [sourceObj, sourceObj2], sourceProject, integratedPackage);
     PreparedPackageMeshConversionResult converted =
         await new PreparedPackageMeshConversionService().ConvertAsync(integratedPackage);
     PreparedPackageVertexStreamBatchResult vertexBatch =
@@ -104,11 +115,14 @@ try
     PreparedPackageVerificationResult integratedVerification =
         new PreparedPackageManifestService().Verify(integratedPackage, integratedManifestPath);
     Check("Prepared package pipeline can add verified vertex-stream packages before final manifest hashing",
-        prepared.ModelsPrepared == 1 &&
-        converted.ModelsConverted == 1 &&
-        vertexBatch.ModelsDiscovered == 1 &&
-        vertexBatch.ModelsConverted == 1 &&
-        vertexBatch.Items[0].FilesVerified == 3 &&
+        prepared.ModelsPrepared == 2 &&
+        converted.ModelsConverted == 2 &&
+        vertexBatch.ModelsDiscovered == 2 &&
+        vertexBatch.ModelsConverted == 2 &&
+        vertexBatch.Items.Count == 2 &&
+        vertexBatch.Items.All(item => item.FilesVerified == 2) &&
+        vertexBatch.TotalVertices == 6 &&
+        vertexBatch.TotalTriangles == 2 &&
         File.Exists(vertexBatch.ReportPath) &&
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
