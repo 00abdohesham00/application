@@ -38,8 +38,11 @@ public sealed class SkeletalMeshDataValidator
     private const int MaximumTriangleIndices = 30_000_000;
     private const float WeightTolerance = 0.001f;
 
-    public SkeletalMeshValidationReport Validate(SkeletalMeshData data)
+    public SkeletalMeshValidationReport Validate(
+        SkeletalMeshData data,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(data);
         if (data.Positions is null || data.Joints is null ||
             data.VertexWeights is null || data.TriangleIndices is null)
@@ -55,19 +58,26 @@ public sealed class SkeletalMeshDataValidator
             throw new InvalidDataException("Triangle indices must contain a non-empty multiple of three entries within the safety limit.");
 
         for (int i = 0; i < data.Positions.Count; i++)
+        {
+            if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             if (!IsFinite(data.Positions[i]))
                 throw new InvalidDataException($"Vertex {i} contains a non-finite position.");
+        }
 
         ValidateAttributeCount(data.Normals, data.Positions.Count, "normal");
         ValidateAttributeCount(data.Tangents, data.Positions.Count, "tangent");
         ValidateAttributeCount(data.TextureCoordinates, data.Positions.Count, "texture coordinate");
         if (data.Normals is not null)
             for (int i = 0; i < data.Normals.Count; i++)
+            {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                 if (!IsFinite(data.Normals[i]) || data.Normals[i].LengthSquared() < 1e-12f)
                     throw new InvalidDataException($"Vertex {i} has an invalid normal.");
+            }
         if (data.Tangents is not null)
             for (int i = 0; i < data.Tangents.Count; i++)
             {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                 Vector4 tangent = data.Tangents[i];
                 if (!float.IsFinite(tangent.X) || !float.IsFinite(tangent.Y) ||
                     !float.IsFinite(tangent.Z) || !float.IsFinite(tangent.W) ||
@@ -77,13 +87,17 @@ public sealed class SkeletalMeshDataValidator
             }
         if (data.TextureCoordinates is not null)
             for (int i = 0; i < data.TextureCoordinates.Count; i++)
+            {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                 if (!IsFinite(data.TextureCoordinates[i]))
                     throw new InvalidDataException($"Vertex {i} has a non-finite texture coordinate.");
+            }
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int rootCount = 0;
         for (int i = 0; i < data.Joints.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             SkeletonJoint joint = data.Joints[i]
                 ?? throw new InvalidDataException($"Joint {i} is null.");
             if (string.IsNullOrWhiteSpace(joint.Name) || joint.Name.Length > 256 ||
@@ -102,10 +116,12 @@ public sealed class SkeletalMeshDataValidator
         var visitState = new byte[data.Joints.Count];
         for (int i = 0; i < data.Joints.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             int current = i;
             var chain = new List<int>();
             while (current >= 0 && visitState[current] == 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 visitState[current] = 1;
                 chain.Add(current);
                 current = data.Joints[current].ParentIndex;
@@ -119,6 +135,7 @@ public sealed class SkeletalMeshDataValidator
         int maximumInfluences = 0;
         for (int vertex = 0; vertex < data.VertexWeights.Count; vertex++)
         {
+            if ((vertex & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
             IReadOnlyList<BoneWeight> influences = data.VertexWeights[vertex]
                 ?? throw new InvalidDataException($"Vertex {vertex} has a null skin-weight collection.");
             if (influences.Count is < 1 or > MaximumInfluencesPerVertex)
@@ -127,6 +144,7 @@ public sealed class SkeletalMeshDataValidator
             var usedJoints = new HashSet<int>();
             foreach (BoneWeight influence in influences)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (influence.JointIndex < 0 || influence.JointIndex >= data.Joints.Count)
                     throw new InvalidDataException($"Vertex {vertex} references an out-of-range joint.");
                 if (!float.IsFinite(influence.Weight) || influence.Weight <= 0 || influence.Weight > 1)
@@ -142,9 +160,13 @@ public sealed class SkeletalMeshDataValidator
         }
 
         for (int i = 0; i < data.TriangleIndices.Count; i++)
+        {
+            if ((i & 3071) == 0) cancellationToken.ThrowIfCancellationRequested();
             if (data.TriangleIndices[i] < 0 || data.TriangleIndices[i] >= data.Positions.Count)
                 throw new InvalidDataException($"Triangle index {i} references a vertex outside the mesh.");
+        }
 
+        cancellationToken.ThrowIfCancellationRequested();
         var warnings = new List<string>
         {
             "Validated neutral skeleton, skin weights and optional vertex attributes only; proprietary source decoding, bind-pose convention conversion, animation, retargeting and Xbox 360-native vertex/palette packing are not implemented."
