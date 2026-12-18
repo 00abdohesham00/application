@@ -21,3 +21,10 @@ The **Cancel package** control passes one cancellation token through OBJ prepara
 The outer manifest verifies file inventory and SHA-256 identity. Nested vertex-stream manifests independently verify vertex/index layout, payload integrity, finite values and index bounds.
 
 This still does not produce native XG/XPR resources, XDK-validated vertex declarations, Xenos fetch constants, a native XEX or a playable Xbox 360 game. The package is a dependency-prepared collection of intermediate assets only.
+
+
+## Manifest strictness update — 18 December 2026
+
+The vertex-stream read-back verifier now parses the bounded manifest before deserialization and rejects non-object roots, duplicate or case-variant JSON properties, unknown fields at the package/submesh/attribute/payload levels, comments, and JSON nesting beyond 32 levels. The manifest is read through a bounded file handle and checked for growth during the read. These checks prevent ambiguous metadata from being silently accepted while preserving the schema-v1 writer format.
+
+Regression coverage includes case-variant duplicate root properties and unknown nested submesh properties. The package remains an application-defined intermediate; stricter manifest validation does not imply native Xbox 360 format compatibility.
