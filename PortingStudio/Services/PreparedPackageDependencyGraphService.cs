@@ -294,6 +294,7 @@ public sealed class PreparedPackageDependencyGraphService
 
             var imageInventory = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var verifiedImages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long totalImageBytes = 0;
             string materialDirectory = Path.GetDirectoryName(manifestPath)!;
             foreach (JsonElement image in images.EnumerateArray())
             {
@@ -302,12 +303,15 @@ public sealed class PreparedPackageDependencyGraphService
                     !image.TryGetProperty("FileName", out JsonElement fileElement) ||
                     fileElement.ValueKind != JsonValueKind.String ||
                     !image.TryGetProperty("ByteLength", out JsonElement lengthElement) ||
-                    !lengthElement.TryGetInt32(out int byteLength) || byteLength <= 0 ||
+                    !lengthElement.TryGetInt32(out int byteLength) || byteLength is <= 0 or > 64 * 1024 * 1024 ||
                     !image.TryGetProperty("Sha256", out JsonElement hashElement) ||
                     hashElement.ValueKind != JsonValueKind.String)
                     throw new InvalidDataException("GLB material image inventory entry is malformed.");
                 string fileName = fileElement.GetString() ?? string.Empty;
                 string expectedHash = hashElement.GetString() ?? string.Empty;
+                totalImageBytes = checked(totalImageBytes + byteLength);
+                if (totalImageBytes > 512L * 1024 * 1024)
+                    throw new InvalidDataException("GLB material image inventory exceeds the 512-MiB aggregate payload limit.");
                 if (string.IsNullOrWhiteSpace(fileName) || Path.IsPathRooted(fileName) ||
                     !string.Equals(fileName, Path.GetFileName(fileName), StringComparison.Ordinal) ||
                     fileName.Contains(':') || fileName.Contains('/') || fileName.Contains('\\') ||
