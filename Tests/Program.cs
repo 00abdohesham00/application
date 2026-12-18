@@ -742,6 +742,39 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout reader rejects undeclared JSON fields",
         unknownResourceLayoutRejected);
 
+    string nestedDuplicateResourceLayoutPath = Path.Combine(temp, "xenos-resource-layout-nested-duplicate.json");
+    File.WriteAllText(nestedDuplicateResourceLayoutPath,
+        File.ReadAllText(resourceLayoutPath).Replace(
+            "\"arraySlice\":0", "\"arraySlice\":0,\"ArraySlice\":0",
+            StringComparison.Ordinal));
+    bool nestedDuplicateResourceLayoutRejected = false;
+    try { _ = resourceLayoutReader.Read(nestedDuplicateResourceLayoutPath); }
+    catch (InvalidDataException) { nestedDuplicateResourceLayoutRejected = true; }
+    Check("Xenos resource layout reader rejects case-variant duplicate properties inside subresources",
+        nestedDuplicateResourceLayoutRejected);
+
+    string unknownNestedResourceLayoutPath = Path.Combine(temp, "xenos-resource-layout-unknown-nested.json");
+    File.WriteAllText(unknownNestedResourceLayoutPath,
+        File.ReadAllText(resourceLayoutPath).Replace(
+            "\"mipLevel\":0", "\"mipLevel\":0,\"untrustedSubresourceField\":true",
+            StringComparison.Ordinal));
+    bool unknownNestedResourceLayoutRejected = false;
+    try { _ = resourceLayoutReader.Read(unknownNestedResourceLayoutPath); }
+    catch (System.Text.Json.JsonException) { unknownNestedResourceLayoutRejected = true; }
+    Check("Xenos resource layout reader rejects undeclared nested subresource fields",
+        unknownNestedResourceLayoutRejected);
+
+    string numericResourceEnumPath = Path.Combine(temp, "xenos-resource-layout-numeric-enum.json");
+    File.WriteAllText(numericResourceEnumPath,
+        File.ReadAllText(resourceLayoutPath).Replace(
+            "\"format\":\"BC1\"", "\"format\":999",
+            StringComparison.Ordinal));
+    bool numericResourceEnumRejected = false;
+    try { _ = resourceLayoutReader.Read(numericResourceEnumPath); }
+    catch (System.Text.Json.JsonException) { numericResourceEnumRejected = true; }
+    Check("Xenos resource layout reader rejects numeric enum values",
+        numericResourceEnumRejected);
+
     var oneDimensionalResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture1D, 128, 1, 1, 2,
         Xbox360TextureResourceFormat.R8, Xbox360TextureEndianMode.None,
