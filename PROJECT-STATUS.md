@@ -532,3 +532,14 @@ These are engineering estimates, not end-to-end game-port success. The current s
 ### CI coverage
 
 WPF Release build, regression project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex streams, PS4 metadata, PS4 PKG fingerprinting and semantic validation passed. Full regression, shader generation, Xenos DDS tiler and source cancellation were skipped.
+
+
+## Verified interleaved GLB accessor regression — 2026-12-19
+
+**Code commit:** `bf2e2f642adfa9fc8a9673e3dc7f1653215635de`  
+**Windows CI:** [run #2747 — passed](https://github.com/00abdohesham00/application/actions/runs/50401129930)
+
+- Added a positive regression fixture for a 16-byte interleaved FLOAT POSITION accessor with a 12-byte position and 4-byte padding per vertex.
+- The test verifies the imported positions remain correct, proving that the importer honors the declared byteStride for valid interleaved data.
+- The same suite rejects invalid stride values and normalized mesh-index accessors.
+- Overall engineering estimate remains 47%; native Xbox 360 resource/runtime integration and real-game validation remain major open milestones.

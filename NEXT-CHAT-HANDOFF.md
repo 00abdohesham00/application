@@ -396,3 +396,12 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - Full regression, shader-generation, Xenos DDS tiler and source-cancellation suites remain skipped by the workflow.
 - Latest known overall engineering estimate remains 47%; these reliability fixes do not close the larger missing native Xbox resource/runtime and real-game validation milestones.
 - Next substantial implementation target: preserve skinned GLB primitive/material bindings and connect their texture/material dependencies into prepared-package validation, then broaden skeletal attributes beyond TEXCOORD_0.
+
+
+## Verified interleaved GLB accessor coverage — 2026-12-19
+
+- Latest code commit: `bf2e2f642adfa9fc8a9673e3dc7f1653215635de`.
+- Windows CI run #2747 passed: https://github.com/00abdohesham00/application/actions/runs/50401129930.
+- The synthetic skeletal GLB fixture now exercises valid 16-byte interleaved FLOAT POSITION records with a 4-byte padding field, in addition to the malformed-stride rejection case. The import result is checked against the expected three positions.
+- This confirms the importer respects the declared vertex stride instead of assuming tightly packed POSITION data.
+- Overall project estimate remains 47%. The next substantial feature work should focus on preserving per-primitive material bindings and their texture dependencies, then expanding skeletal UV-set support.

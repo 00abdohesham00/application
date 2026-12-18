@@ -96,3 +96,6 @@ The schema-v2 skinned stream manifest identifies the optional vertex semantics t
 ## glTF accessor validation hardening
 
 The skinned importer validates accessor component alignment and embedded bufferView bounds. Explicit vertex byteStride values must be 4-byte aligned, between 4 and 252 bytes, large enough for the accessor element, and aligned to the accessor component width. Mesh index accessors must use unsigned integer components and must not be normalized. Focused regression cases reject malformed strides and normalized index accessors. These checks do not imply support for sparse accessors or external GLB buffers.
+
+
+The synthetic GLB import regression also includes a valid interleaved POSITION bufferView with a 16-byte byteStride (FLOAT3 plus four bytes of padding). It verifies the decoded positions, complementing the malformed-stride rejection case.
