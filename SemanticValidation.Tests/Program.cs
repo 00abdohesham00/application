@@ -61,11 +61,37 @@ try
     string skinnedStreamDirectory = Path.Combine(skeletalDirectory, "SkinnedVertexStreams");
     new Xbox360SkinnedVertexStreamPackageWriter().Write(
         packagedSkeletal, packagedPalette, skinnedStreamDirectory);
+    Directory.CreateDirectory(Path.Combine(skeletalPackage, "materials"));
+    const string skeletalMaterialSourceHash = "A".PadLeft(64, 'A');
+    File.WriteAllText(Path.Combine(skeletalPackage, "materials", "materials.json"),
+        JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            sourceSha256 = skeletalMaterialSourceHash,
+            materialCount = 0,
+            materials = Array.Empty<object>()
+        }));
+    new SkeletalMaterialBindingFileService().Save(
+        Path.Combine(skeletalDirectory, "material-bindings.json"),
+        "fixture.glb", skeletalMaterialSourceHash,
+        Path.Combine(skeletalPackage, "materials", "materials.json"),
+        new[] { new GlbSkeletalPrimitiveMaterialBinding(0, null, 0, 3, 0, 3) });
     var skeletalResult = validator.Validate(skeletalPackage);
-    Check("prepared-package semantic validation verifies paired skeletal interchange and palette sidecars",
+    Check("prepared-package semantic validation verifies paired skeletal interchange, palette and material bindings",
         skeletalResult.IsValid && skeletalResult.SkeletalInterchangesChecked == 1 &&
         skeletalResult.SkeletalPalettePartitionsChecked == 1 &&
-        skeletalResult.SkinnedVertexStreamPackagesChecked == 1);
+        skeletalResult.SkinnedVertexStreamPackagesChecked == 1 &&
+        skeletalResult.SkeletalMaterialBindingsChecked == 1);
+
+    string materialBindingPath = Path.Combine(skeletalDirectory, "material-bindings.json");
+    string validMaterialBinding = File.ReadAllText(materialBindingPath);
+    File.WriteAllText(materialBindingPath,
+        validMaterialBinding.Replace("\"vertexCount\": 3", "\"vertexCount\": 2", StringComparison.Ordinal));
+    var incompleteMaterialBindingResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects skeletal material bindings that do not cover all geometry",
+        !incompleteMaterialBindingResult.IsValid && incompleteMaterialBindingResult.Issues.Any(x =>
+            x.Contains("do not cover the complete sibling skeletal interchange geometry", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(materialBindingPath, validMaterialBinding);
 
     string streamVertexPayload = Directory.GetFiles(
         skinnedStreamDirectory, "*.vertices.bin", SearchOption.AllDirectories).Single();
