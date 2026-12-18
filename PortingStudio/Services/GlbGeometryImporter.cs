@@ -563,6 +563,8 @@ public sealed class GlbGeometryImporter
         if (accessor.TryGetProperty("sparse", out JsonElement sparse))
         {
             int sparseCount = sparse.GetProperty("count").GetInt32();
+            if (sparseCount < 1 || sparseCount > count)
+                throw new InvalidDataException($"GLB {semantic} sparse count must be between one and the accessor count.");
             JsonElement sparseIndices = sparse.GetProperty("indices");
             int indexComponentType = sparseIndices.GetProperty("componentType").GetInt32();
             int indexWidth = indexComponentType switch
@@ -681,6 +683,8 @@ public sealed class GlbGeometryImporter
         if (accessor.TryGetProperty("sparse", out JsonElement sparse))
         {
             int sparseCount = sparse.GetProperty("count").GetInt32();
+            if (sparseCount < 1 || sparseCount > count)
+                throw new InvalidDataException("GLB sparse index count must be between one and the accessor count.");
             JsonElement sparseIndices = sparse.GetProperty("indices");
             int sparseIndexWidth = sparseIndices.GetProperty("componentType").GetInt32() switch
             {
