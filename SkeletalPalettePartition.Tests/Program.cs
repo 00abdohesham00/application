@@ -43,6 +43,10 @@ try
         SkeletalPalettePartitionFileService.CurrentSchema, "versioned partition document is written");
     Assert(saved.RootElement.GetProperty("partition").GetProperty("batches").GetArrayLength() == 2,
         "all palette batches are serialized");
+    JsonElement savedPosition = saved.RootElement.GetProperty("partition")
+        .GetProperty("batches")[0].GetProperty("positions")[1];
+    Assert(Math.Abs(savedPosition.GetProperty("x").GetSingle() - 1f) < 0.0001f,
+        "Vector3 position fields are preserved in the JSON output");
 }
 finally
 {

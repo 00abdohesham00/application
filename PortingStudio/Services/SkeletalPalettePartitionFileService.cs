@@ -16,7 +16,8 @@ public sealed class SkeletalPalettePartitionFileService
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
+        WriteIndented = true,
+        IncludeFields = true
     };
 
     public void Save(
