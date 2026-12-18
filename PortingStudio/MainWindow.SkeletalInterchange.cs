@@ -125,7 +125,7 @@ public partial class MainWindow
                 GlbSkeletalImportResult result =
                     new GlbSkeletalInterchangeImporter().Import(openDialog.FileName);
                 new SkeletalInterchangeFileService().Save(
-                    saveDialog.FileName, result.Mesh);
+                    saveDialog.FileName, result.Mesh, result.Animation);
                 return result;
             });
 
@@ -138,6 +138,9 @@ public partial class MainWindow
                 $"Triangles: {imported.Validation.TriangleCount:N0}\n" +
                 $"Joints: {imported.Validation.JointCount:N0}\n" +
                 $"Weighted vertices: {imported.Validation.WeightedVertexCount:N0}\n" +
+                $"Animation clips: {(imported.Animation is null ? 0 : 1):N0}\n" +
+                $"Animation tracks: {imported.AnimationValidation?.TrackCount ?? 0:N0}\n" +
+                $"Animation keyframes: {imported.AnimationValidation?.KeyframeCount ?? 0:N0}\n" +
                 $"Output: {saveDialog.FileName}\n\n" +
                 string.Join("\n\n", imported.Warnings);
             InspectionText.Text = summary;

@@ -330,3 +330,10 @@ Added SkeletalPalettePartitionService to split a validated neutral skinned mesh 
 A focused SkeletalPalettePartition.Tests project checks deterministic partitioning, triangle preservation, palette bounds, cross-batch vertex duplication, local-to-global joint mapping, impossible palette limits, invalid configuration and cancellation. CI builds and runs the new test project.
 
 This is a target-neutral palette planning artifact, not proof of a fixed Xbox 360 hardware palette limit and not a native Xbox 360 vertex/fetch/shader/animation resource. It does not solve source game decoding or runtime compatibility.
+
+
+## 2026-12-18 — GLB skeletal animation import
+
+Extended the skinned GLB importer to read one embedded glTF 2.0 animation clip in addition to mesh/skeleton/skin data. LINEAR translation, rotation and scale channels targeting selected skin joints are imported; channel timelines are merged per joint, vector values are linearly sampled, and quaternion values use spherical interpolation. Unanimated TRS properties use node defaults. The existing versioned skeletal interchange writer now persists the clip and the WPF import summary reports clip, track and keyframe counts.
+
+The focused GLB tests now include a synthetic animated skinned triangle, animation round-trip through .psskel.json, and rejection of unsupported STEP interpolation. Multiple clips, CUBICSPLINE, morph weights, non-joint targets, reused samplers and matrix-authored animated joints are rejected explicitly. This does not decode proprietary PS4 animation files or generate native Xbox 360 animation resources.

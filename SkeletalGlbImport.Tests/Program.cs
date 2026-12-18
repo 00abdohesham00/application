@@ -18,13 +18,30 @@ try
     Assert(imported.Mesh.VertexWeights.All(x => x.Count == 1 && Math.Abs(x[0].Weight - 1f) < 0.0001f),
         "weights are normalized");
     Assert(imported.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 1, 2 }), "indices retained");
+    Assert(imported.Animation is not null, "one skeletal animation clip is imported");
+    Assert(imported.AnimationValidation?.TrackCount == 1, "one joint animation track is validated");
+    Assert(imported.AnimationValidation?.KeyframeCount == 2, "two animation keyframes are imported");
+    Assert(Math.Abs(imported.Animation!.Tracks[0].Keyframes[1].Translation.Y - 1f) < 0.0001f,
+        "animated translation values are preserved");
     Assert(imported.Warnings.Any(x => x.Contains("not", StringComparison.OrdinalIgnoreCase)),
         "limitations are disclosed");
+
+    string interchangePath = Path.Combine(temp, "animated.psskel.json");
+    SkeletalInterchangeFileService interchange = new();
+    interchange.Save(interchangePath, imported.Mesh, imported.Animation);
+    SkeletalInterchangeLoadResult roundTrip = interchange.Load(interchangePath);
+    Assert(roundTrip.Document.Animation?.Tracks[0].Keyframes.Count == 2,
+        "animation survives skeletal interchange save/load");
 
     string invalidPath = Path.Combine(temp, "bad-joint-reference.glb");
     File.WriteAllBytes(invalidPath, CreateGlb(invalidJoint: true));
     ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(invalidPath),
         "joint references outside the skin are rejected");
+
+    string stepPath = Path.Combine(temp, "unsupported-step.glb");
+    File.WriteAllBytes(stepPath, CreateGlb(invalidJoint: false, stepAnimation: true));
+    ExpectInvalidData(() => new GlbSkeletalInterchangeImporter().Import(stepPath),
+        "STEP animation interpolation is explicitly rejected");
 
     string truncatedPath = Path.Combine(temp, "truncated.glb");
     File.WriteAllBytes(truncatedPath, new byte[20]);
@@ -40,14 +57,14 @@ try
     }
     catch (OperationCanceledException) { }
 
-    Console.WriteLine("Skeletal GLB import tests passed: 11 assertions, 0 failures.");
+    Console.WriteLine("Skeletal GLB import tests passed; 0 failures.");
 }
 finally
 {
     try { Directory.Delete(temp, true); } catch { }
 }
 
-static byte[] CreateGlb(bool invalidJoint)
+static byte[] CreateGlb(bool invalidJoint, bool stepAnimation = false)
 {
     using var binary = new MemoryStream();
     void WriteFloat(float value)
@@ -81,6 +98,9 @@ static byte[] CreateGlb(bool invalidJoint)
     WriteFloat(0); WriteFloat(1); WriteFloat(0); WriteFloat(0);
     WriteFloat(0); WriteFloat(0); WriteFloat(1); WriteFloat(0);
     WriteFloat(0); WriteFloat(0); WriteFloat(0); WriteFloat(1);
+    WriteFloat(0); WriteFloat(1);
+    WriteFloat(0); WriteFloat(0); WriteFloat(0);
+    WriteFloat(0); WriteFloat(1); WriteFloat(0);
     byte[] bin = binary.ToArray();
 
     var jsonObject = new
@@ -93,7 +113,9 @@ static byte[] CreateGlb(bool invalidJoint)
             new { buffer = 0, byteOffset = 36, byteLength = 24 },
             new { buffer = 0, byteOffset = 60, byteLength = 48 },
             new { buffer = 0, byteOffset = 108, byteLength = 6 },
-            new { buffer = 0, byteOffset = 116, byteLength = 64 }
+            new { buffer = 0, byteOffset = 116, byteLength = 64 },
+            new { buffer = 0, byteOffset = 180, byteLength = 8 },
+            new { buffer = 0, byteOffset = 188, byteLength = 24 }
         },
         accessors = new object[]
         {
@@ -101,7 +123,9 @@ static byte[] CreateGlb(bool invalidJoint)
             new { bufferView = 1, componentType = 5123, count = 3, type = "VEC4" },
             new { bufferView = 2, componentType = 5126, count = 3, type = "VEC4" },
             new { bufferView = 3, componentType = 5123, count = 3, type = "SCALAR" },
-            new { bufferView = 4, componentType = 5126, count = 1, type = "MAT4" }
+            new { bufferView = 4, componentType = 5126, count = 1, type = "MAT4" },
+            new { bufferView = 5, componentType = 5126, count = 2, type = "SCALAR" },
+            new { bufferView = 6, componentType = 5126, count = 2, type = "VEC3" }
         },
         meshes = new[]
         {
@@ -114,6 +138,18 @@ static byte[] CreateGlb(bool invalidJoint)
             new { name = "root" }
         },
         skins = new[] { new { joints = new[] { 1 }, inverseBindMatrices = 4 } },
+        animations = new[]
+        {
+            new
+            {
+                name = "root-motion",
+                samplers = new[] { new { input = 5, output = 6, interpolation = stepAnimation ? "STEP" : "LINEAR" } },
+                channels = new[]
+                {
+                    new { sampler = 0, target = new { node = 1, path = "translation" } }
+                }
+            }
+        },
         scenes = new[] { new { nodes = new[] { 0, 1 } } },
         scene = 0
     };

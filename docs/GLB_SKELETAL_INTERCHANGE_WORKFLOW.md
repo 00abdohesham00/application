@@ -35,3 +35,10 @@ The Model Preview toolbar exposes **Import Skinned GLB**. Select a supported `.g
 The Model Preview toolbar also exposes **Partition Skeletal Palettes**. Select a validated .psskel.json input and save a .pspalette.json output. The current workflow uses a conservative maximum of 75 global joints per batch. The output maps each batch's palette-local influence indices back to the original skeleton and reports duplicated boundary vertices.
 
 The palette limit is a configurable planning constraint, not a claim about a universal Xbox 360 hardware limit. The output is not a native console mesh or runtime-ready package.
+
+
+## Skeletal animation import
+
+The Import Skinned GLB action now also imports one skeletal animation clip when present. It supports LINEAR translation, rotation and scale channels targeting joints in the selected skin. Multiple channel time grids are merged into a common track timeline; vector channels are linearly sampled and quaternion channels use spherical interpolation. Node TRS defaults fill channels that are not animated. The clip is saved in the optional animation field of the existing versioned .psskel.json interchange document.
+
+The importer deliberately rejects STEP and CUBICSPLINE interpolation, multiple clips, reused samplers, morph-weight channels, channels targeting non-skin nodes, and animated joint nodes expressed with matrix transforms. This avoids silently changing animation semantics. The resulting clip is neutral local-space data, not a target-specific Xbox 360 animation package.

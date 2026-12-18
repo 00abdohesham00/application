@@ -10,6 +10,8 @@ public sealed record GlbSkeletalImportResult(
     string SourceFileName,
     int MeshNodeIndex,
     int SkinIndex,
+    SkeletalAnimationClip? Animation,
+    SkeletalAnimationValidationReport? AnimationValidation,
     IReadOnlyList<string> Warnings);
 
 /// <summary>
@@ -249,15 +251,240 @@ public sealed class GlbSkeletalInterchangeImporter
 
         var skeletalMesh = new SkeletalMeshData(positions, joints, weights, indices);
         SkeletalMeshValidationReport validation = new SkeletalMeshDataValidator().Validate(skeletalMesh);
+        (SkeletalAnimationClip? animation, SkeletalAnimationValidationReport? animationValidation) =
+            ImportAnimation(root, nodes, nodeToJoint, accessors, views, binary, cancellationToken);
+        var warnings = new List<string>
+        {
+            "Imported one embedded GLB skinned mesh node and its JOINTS_0/WEIGHTS_0 skin data into the neutral skeletal interchange model.",
+            "Only one skinned mesh node, one skin, triangle-list primitives, JOINTS_0/WEIGHTS_0, and embedded GLB buffer data are supported.",
+            "Node transforms on the mesh object, multiple skin-weight sets, morph targets, vertex normals/tangents/UVs, material bindings and retargeting are not imported.",
+            "Animation import supports one clip with LINEAR translation, rotation and scale channels targeting joints in the selected skin. STEP, CUBICSPLINE, morph-weight and non-joint channels are rejected.",
+            "This is a neutral interchange import only; it does not decode encrypted PS4 game assets or generate Xbox 360-native skinning or animation resources."
+        };
+        if (animation is null)
+            warnings.Add("The source GLB contains no skeletal animation clip.");
         return new GlbSkeletalImportResult(
             skeletalMesh, validation, Path.GetFileName(fullPath), selected.Node, selected.Skin,
-            new[]
+            animation, animationValidation, warnings);
+    }
+
+    private sealed record AnimationChannelData(float[] Times, float[] Values, int Components);
+    private sealed class AnimationTrackBuilder
+    {
+        public Vector3 Translation;
+        public Quaternion Rotation;
+        public Vector3 Scale;
+        public AnimationChannelData? TranslationChannel;
+        public AnimationChannelData? RotationChannel;
+        public AnimationChannelData? ScaleChannel;
+    }
+
+    private static (SkeletalAnimationClip? Clip, SkeletalAnimationValidationReport? Validation) ImportAnimation(
+        JsonElement root, JsonElement nodes, IReadOnlyDictionary<int, int> nodeToJoint,
+        JsonElement accessors, JsonElement views, ReadOnlyMemory<byte> binary,
+        CancellationToken cancellationToken)
+    {
+        if (!root.TryGetProperty("animations", out JsonElement animations))
+            return (null, null);
+        if (animations.ValueKind != JsonValueKind.Array || animations.GetArrayLength() != 1)
+            throw new InvalidDataException("Skinned GLB import supports exactly one animation clip when animations are present.");
+        JsonElement animation = animations[0];
+        JsonElement samplers = RequiredArray(animation, "samplers");
+        JsonElement channels = RequiredArray(animation, "channels");
+        if (samplers.GetArrayLength() is < 1 or > 4096 ||
+            channels.GetArrayLength() is < 1 or > 4096)
+            throw new InvalidDataException("GLB animation sampler/channel count is outside the supported 1–4096 range.");
+
+        var tracks = new Dictionary<int, AnimationTrackBuilder>();
+        var samplerUse = new HashSet<int>();
+        for (int channelIndex = 0; channelIndex < channels.GetArrayLength(); channelIndex++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            JsonElement channel = channels[channelIndex];
+            if (!channel.TryGetProperty("sampler", out JsonElement samplerElement) ||
+                !samplerElement.TryGetInt32(out int samplerIndex) ||
+                samplerIndex < 0 || samplerIndex >= samplers.GetArrayLength())
+                throw new InvalidDataException($"GLB animation channel {channelIndex} references an invalid sampler.");
+            if (!channel.TryGetProperty("target", out JsonElement target) ||
+                !target.TryGetProperty("node", out JsonElement nodeElement) ||
+                !nodeElement.TryGetInt32(out int nodeIndex) ||
+                !nodeToJoint.TryGetValue(nodeIndex, out int jointIndex))
+                throw new InvalidDataException($"GLB animation channel {channelIndex} must target a joint in the selected skin.");
+            if (!target.TryGetProperty("path", out JsonElement pathElement))
+                throw new InvalidDataException($"GLB animation channel {channelIndex} has no target path.");
+            string path = pathElement.GetString() ?? string.Empty;
+            if (path is not ("translation" or "rotation" or "scale"))
+                throw new InvalidDataException($"GLB animation target path '{path}' is not a supported joint TRS path.");
+            if (!samplerUse.Add(samplerIndex))
+                throw new InvalidDataException("GLB animation sampler reuse is not supported; each channel must own its sampler.");
+            JsonElement sampler = samplers[samplerIndex];
+            string interpolation = sampler.TryGetProperty("interpolation", out JsonElement interpolationElement)
+                ? interpolationElement.GetString() ?? "LINEAR" : "LINEAR";
+            if (interpolation != "LINEAR")
+                throw new InvalidDataException($"GLB animation interpolation '{interpolation}' is unsupported; only LINEAR is imported.");
+            if (!sampler.TryGetProperty("input", out JsonElement inputElement) ||
+                !inputElement.TryGetInt32(out int inputAccessor) ||
+                !sampler.TryGetProperty("output", out JsonElement outputElement) ||
+                !outputElement.TryGetInt32(out int outputAccessor))
+                throw new InvalidDataException($"GLB animation sampler {samplerIndex} is missing input/output accessors.");
+
+            float[] times = ReadFloatAccessor(inputAccessor, "SCALAR", 1, 1_000_000, accessors, views, binary);
+            int components = path == "rotation" ? 4 : 3;
+            float[] values = ReadFloatAccessor(outputAccessor, components == 4 ? "VEC4" : "VEC3",
+                components, 1_000_000, accessors, views, binary);
+            if (times.Length < 2 || values.Length != times.Length * components)
+                throw new InvalidDataException($"GLB animation sampler {samplerIndex} must have matching input/output samples and at least two timestamps.");
+            for (int i = 0; i < times.Length; i++)
+                if (times[i] < 0 || (i > 0 && times[i] <= times[i - 1]))
+                    throw new InvalidDataException($"GLB animation sampler {samplerIndex} input times must be non-negative and strictly increasing.");
+
+            if (!tracks.TryGetValue(jointIndex, out AnimationTrackBuilder? builder))
             {
-                "Imported one embedded GLB skinned mesh node and its JOINTS_0/WEIGHTS_0 skin data into the neutral skeletal interchange model.",
-                "Only one skinned mesh node, one skin, triangle-list primitives, JOINTS_0/WEIGHTS_0, and embedded GLB buffer data are supported.",
-                "GLB node transforms, multiple skin-weight sets, morph targets, vertex normals/tangents/UVs, material bindings, animation clips and retargeting are not imported.",
-                "This is a neutral interchange import only; it does not decode encrypted PS4 game assets or generate Xbox 360-native skinning resources."
-            });
+                JsonElement node = nodes[nodeIndex];
+                if (node.TryGetProperty("matrix", out _))
+                    throw new InvalidDataException($"Animated GLB joint node {nodeIndex} uses matrix instead of TRS properties.");
+                builder = new AnimationTrackBuilder
+                {
+                    Translation = ReadNodeVector3(node, "translation", Vector3.Zero),
+                    Rotation = ReadNodeQuaternion(node),
+                    Scale = ReadNodeVector3(node, "scale", Vector3.One)
+                };
+                tracks.Add(jointIndex, builder);
+            }
+
+            var data = new AnimationChannelData(times, values, components);
+            switch (path)
+            {
+                case "translation":
+                    if (builder.TranslationChannel is not null) throw new InvalidDataException("Duplicate translation animation channel for one joint.");
+                    builder.TranslationChannel = data;
+                    break;
+                case "rotation":
+                    if (builder.RotationChannel is not null) throw new InvalidDataException("Duplicate rotation animation channel for one joint.");
+                    builder.RotationChannel = data;
+                    break;
+                case "scale":
+                    if (builder.ScaleChannel is not null) throw new InvalidDataException("Duplicate scale animation channel for one joint.");
+                    builder.ScaleChannel = data;
+                    break;
+            }
+        }
+
+        if (tracks.Count == 0)
+            throw new InvalidDataException("GLB animation contains no supported joint channels.");
+        var outputTracks = new List<JointAnimationTrack>(tracks.Count);
+        float duration = 0;
+        foreach ((int jointIndex, AnimationTrackBuilder builder) in tracks.OrderBy(pair => pair.Key))
+        {
+            AnimationChannelData[] active = new[]
+                { builder.TranslationChannel, builder.RotationChannel, builder.ScaleChannel }
+                .Where(value => value is not null).Cast<AnimationChannelData>().ToArray();
+            float[] sampleTimes = active.SelectMany(value => value.Times)
+                .Distinct().OrderBy(value => value).ToArray();
+            if (sampleTimes.Length is < 2 or > 1_000_000)
+                throw new InvalidDataException("Merged animation track has an invalid sample count.");
+            duration = Math.Max(duration, sampleTimes[^1]);
+            var keyframes = new List<JointTransformKeyframe>(sampleTimes.Length);
+            foreach (float time in sampleTimes)
+            {
+                Vector3 translation = builder.TranslationChannel is null
+                    ? builder.Translation : SampleVector3(builder.TranslationChannel, time);
+                Vector3 scale = builder.ScaleChannel is null
+                    ? builder.Scale : SampleVector3(builder.ScaleChannel, time);
+                Quaternion rotation = builder.RotationChannel is null
+                    ? builder.Rotation : SampleQuaternion(builder.RotationChannel, time);
+                keyframes.Add(new JointTransformKeyframe(time, translation, rotation, scale));
+            }
+            outputTracks.Add(new JointAnimationTrack(jointIndex, keyframes));
+        }
+        if (!float.IsFinite(duration) || duration <= 0)
+            throw new InvalidDataException("GLB animation duration must be greater than zero.");
+        string name = animation.TryGetProperty("name", out JsonElement nameElement)
+            ? nameElement.GetString() ?? "animation_0" : "animation_0";
+        var clip = new SkeletalAnimationClip(name, duration, outputTracks);
+        SkeletalAnimationValidationReport report =
+            new SkeletalAnimationDataValidator().Validate(clip, nodeToJoint.Count);
+        return (clip, report);
+    }
+
+    private static Vector3 ReadNodeVector3(JsonElement node, string property, Vector3 fallback)
+    {
+        if (!node.TryGetProperty(property, out JsonElement value))
+            return fallback;
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 3)
+            throw new InvalidDataException($"GLB node {property} must contain exactly three numbers.");
+        return new Vector3(value[0].GetSingle(), value[1].GetSingle(), value[2].GetSingle());
+    }
+
+    private static Quaternion ReadNodeQuaternion(JsonElement node)
+    {
+        if (!node.TryGetProperty("rotation", out JsonElement value))
+            return Quaternion.Identity;
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 4)
+            throw new InvalidDataException("GLB node rotation must contain exactly four numbers.");
+        Quaternion rotation = new(value[0].GetSingle(), value[1].GetSingle(),
+            value[2].GetSingle(), value[3].GetSingle());
+        if (!float.IsFinite(rotation.Length()) || rotation.LengthSquared() < 1e-12f)
+            throw new InvalidDataException("GLB node rotation is invalid.");
+        return Quaternion.Normalize(rotation);
+    }
+
+    private static Vector3 SampleVector3(AnimationChannelData channel, float time)
+    {
+        float[] value = Sample(channel, time);
+        return new Vector3(value[0], value[1], value[2]);
+    }
+
+    private static Quaternion SampleQuaternion(AnimationChannelData channel, float time)
+    {
+        int upper = Array.BinarySearch(channel.Times, time);
+        if (upper < 0) upper = ~upper;
+        if (upper <= 0) return ReadAnimationQuaternion(channel, 0);
+        if (upper >= channel.Times.Length) return ReadAnimationQuaternion(channel, channel.Times.Length - 1);
+        if (channel.Times[upper] == time) return ReadAnimationQuaternion(channel, upper);
+        int lower = upper - 1;
+        float amount = (time - channel.Times[lower]) /
+            (channel.Times[upper] - channel.Times[lower]);
+        Quaternion first = ReadAnimationQuaternion(channel, lower);
+        Quaternion second = ReadAnimationQuaternion(channel, upper);
+        return NormalizeAnimationQuaternion(Quaternion.Slerp(first, second, amount));
+    }
+
+    private static Quaternion ReadAnimationQuaternion(AnimationChannelData channel, int index)
+    {
+        int at = index * 4;
+        return NormalizeAnimationQuaternion(new Quaternion(
+            channel.Values[at], channel.Values[at + 1],
+            channel.Values[at + 2], channel.Values[at + 3]));
+    }
+
+    private static Quaternion NormalizeAnimationQuaternion(Quaternion value)
+    {
+        if (!float.IsFinite(value.Length()) || value.LengthSquared() < 1e-12f)
+            throw new InvalidDataException("GLB animation contains a zero or invalid rotation quaternion.");
+        return Quaternion.Normalize(value);
+    }
+
+    private static float[] Sample(AnimationChannelData channel, float time)
+    {
+        int upper = Array.BinarySearch(channel.Times, time);
+        if (upper >= 0)
+            return channel.Values.AsSpan(upper * channel.Components, channel.Components).ToArray();
+        upper = ~upper;
+        if (upper == 0)
+            return channel.Values.AsSpan(0, channel.Components).ToArray();
+        if (upper >= channel.Times.Length)
+            return channel.Values.AsSpan((channel.Times.Length - 1) * channel.Components, channel.Components).ToArray();
+        int lower = upper - 1;
+        float amount = (time - channel.Times[lower]) / (channel.Times[upper] - channel.Times[lower]);
+        var result = new float[channel.Components];
+        for (int component = 0; component < channel.Components; component++)
+        {
+            float a = channel.Values[lower * channel.Components + component];
+            float b = channel.Values[upper * channel.Components + component];
+            result[component] = a + (b - a) * amount;
+        }
+        return result;
     }
 
     private static JsonElement RequiredArray(JsonElement parent, string name)

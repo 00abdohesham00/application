@@ -208,3 +208,10 @@ Added SkeletalPalettePartitionService and WPF **Partition Skeletal Palettes** ac
 The focused SkeletalPalettePartition.Tests project covers two-batch splitting, deterministic palette order, preserved triangles, shared-vertex duplication, local-to-global joint mapping, impossible palette size, invalid configuration and cancellation. CI is configured to build and run it.
 
 Do not describe the 75-joint planning cap as a confirmed hardware specification. This is still neutral planning data; native Xbox 360 vertex declaration/fetch descriptors, target shader integration, animation packing, XPR/XG resource creation, PS4 source decoding and real game runtime checks remain open.
+
+
+## 2026-12-18 — GLB animation import increment
+
+The skinned GLB importer now also reads one animation clip with LINEAR translation/rotation/scale channels targeting joints in the selected skin. Per-joint channel timelines are merged, vector channels are linearly sampled, quaternion channels use spherical interpolation, and non-animated TRS properties use node defaults. The WPF import flow saves the optional clip into .psskel.json and reports track/keyframe counts.
+
+Focused tests include a synthetic animated skinned triangle, save/load round-trip and rejection of STEP interpolation. The importer explicitly rejects multiple clips, CUBICSPLINE, morph weights, non-joint targets, sampler reuse and matrix-authored animated joints. This remains neutral interchange animation data, not a native Xbox 360 animation package or PS4 proprietary animation decoder.
