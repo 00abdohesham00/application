@@ -106,7 +106,9 @@ public sealed class DdsXbox360MipPackageBuilder
         cancellationToken.ThrowIfCancellationRequested();
 
         Xbox360TiledDdsMipPackageManifest manifest =
-            Xbox360TiledDdsMipPackageWriter.WriteNew(mips, outputPath, cancellationToken);
+            Xbox360TiledDdsMipPackageWriter.WriteNew(
+                mips, outputPath, cancellationToken,
+                Path.GetFileName(sourcePath), sourceBytes.LongLength, sourceHash);
         return new DdsXbox360MipPackageBuildResult(
             sourcePath, sourceBytes.LongLength, sourceHash, outputPath, manifest);
     }
