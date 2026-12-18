@@ -11,7 +11,7 @@ The current signature set identifies:
 - PARAM.SFO magic (signature recognition only; not metadata parsing).
 - DDS fixed header signature and header-size field.
 - PNG signature plus a bounded fixed-IHDR check (chunk length/type, dimensions, pixel limit, bit-depth/color-type pairing, compression, filter and interlace fields, plus the IHDR chunk CRC-32); a signature-only or invalid IHDR prefix is reported as malformed.
-- JPEG start-of-image signature.
+- JPEG start-of-image plus a bounded marker walk to a structurally consistent Start Of Frame (SOF) segment (dimensions, precision and component count); a bare SOI prefix is not treated as a verified image.
 - RIFF/WAVE container signature.
 - Ogg page signature.
 - ZIP local-file, empty-archive, and spanning signatures.
@@ -41,4 +41,4 @@ This service does not extract PS4 PFS filesystems, decrypt package contents, dec
 
 ## Regression tests
 
-The existing Windows regression harness covers verified signatures, PNG IHDR field and CRC validation, invalid-CRC rejection and truncated-signature rejection, extension mismatch, extension-only DAT candidates, malformed DDS headers, unknown binary data, cancellation and aggregate inventory results.
+The existing Windows regression harness covers verified signatures, PNG IHDR field and CRC validation, invalid-CRC rejection and truncated-signature rejection; JPEG SOF validation, APP-marker traversal and malformed-segment rejection; extension mismatch, extension-only DAT candidates, malformed DDS headers, unknown binary data, cancellation and aggregate inventory results.
