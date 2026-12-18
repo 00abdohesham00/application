@@ -164,6 +164,8 @@ public sealed class SourceAssetClassifier
         var results = new List<SourceAssetClassification>();
         var counts = new Dictionary<SourceAssetKind, int>();
         var warnings = new List<string>();
+        var seenPaths = new HashSet<string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         long totalBytes = 0;
         int processedFiles = 0;
 
@@ -178,10 +180,17 @@ public sealed class SourceAssetClassifier
             SourceAssetClassification? result = null;
             try
             {
+                string fullPath = Path.GetFullPath(path);
+                if (!seenPaths.Add(fullPath))
+                {
+                    warnings.Add($"Skipped repeated source path '{Path.GetFileName(fullPath)}' in inventory input.");
+                    continue;
+                }
+
                 string? relativePath = null;
                 if (normalizedRoot is not null)
                 {
-                    relativePath = Path.GetRelativePath(normalizedRoot, Path.GetFullPath(path));
+                    relativePath = Path.GetRelativePath(normalizedRoot, fullPath);
                     if (Path.IsPathRooted(relativePath) ||
                         relativePath.Equals("..", StringComparison.Ordinal) ||
                         relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
