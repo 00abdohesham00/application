@@ -25,6 +25,8 @@ The development branch is the active work stream. Do not pull `part-a-developmen
 
 ## Latest implementation
 
+- Added `Xbox360TextureResourceLayoutReader` and `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md`: schema-v1 descriptors cover resource dimension, logical dimensions, supported block geometry, endian mode, base/mip regions and explicit per-subresource ranges. The reader validates mip/slice coverage, legal mip-chain length, 2D/3D limits, range containment/overlap and strict JSON input. Packed mip tails are rejected. Windows WPF build and regression-project compilation passed in the development-branch workflow; full regression executables were skipped by the branch policy. This is not native XPR/XG generation or certified GPU allocation calculation.
+
 - Added a schema-v1 explicit Xenos resource-layout descriptor reader covering resource dimension, format block geometry, endian mode, base/mip regions and per-subresource metadata. It rejects incomplete mip/slice coverage, invalid ranges, overlap, duplicate/unknown JSON fields and packed mip-tail declarations. Focused regression coverage was added; this increment is awaiting Windows CI. It is metadata validation, not native XPR/XG generation or certified GPU allocation calculation.
 
 The latest fully verified code checkpoint is `2268830f61f010aa078ee0581869b2ccad345902`. A subsequent documentation-only commit added `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md`; further handoff/status documentation updates may also follow.
