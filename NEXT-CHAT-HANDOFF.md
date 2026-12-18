@@ -23,6 +23,21 @@ dotnet build .\PortingStudio\PortingStudio.csproj -c Release
 
 The development branch is the active work stream. Do not pull `part-a-development` for this checkpoint.
 
+## Current collaboration and verification policy
+
+- The user has requested implementation-first development. Do not run the full regression suites after every implementation batch.
+- The GitHub workflow now builds the WPF application and compiles the regression project on development-branch pushes and pull requests. Full regression/specialized suites run on `main` or when explicitly requested with workflow dispatch input `run_full_regression=true`.
+- The user is running a second independent Codex workstream on branch `codex/ps4-package-development` for Part D. Do not modify or merge that branch; review it for integration only when the user asks.
+- Keep working on `claude-code-development`. Do not ask the user to pull until explicitly reporting that the current batch is ready.
+
+## Latest implementation (CI pending)
+
+- Added `Xbox360TextureResourcePackageVerifier`. It reads the strict schema-v1 layout descriptor, verifies the referenced package exists and is not reached through reparse points, enforces the 512 MiB package limit, checks the package is at least as long as the declared base/mip regions, and streams SHA-256 from the same read-only file handle.
+- Added focused regression source for valid package coverage, truncated-package rejection and pre-cancelled verification. These tests have not yet been executed.
+- Updated `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md` to state exactly what package verification does and does not establish. It still does not calculate hardware allocation spans or prove native XPR/XG compatibility.
+- Changed `.github/workflows/dotnet.yml` so comprehensive regression suites are deferred until final verification (or an explicit manual workflow dispatch). The development workflow still compiles the regression project.
+- Current branch head at handoff: `ef642c587a9fa600b8a3725d511d1e4e3dc7d480`. GitHub Actions run #2274 is queued; do not claim build verification until it completes.
+
 ## Latest implementation
 
 - Added `Xbox360TextureResourceLayoutReader` and `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md`: schema-v1 descriptors cover resource dimension, logical dimensions, supported block geometry, endian mode, base/mip regions and explicit per-subresource ranges. The reader validates mip/slice coverage, legal mip-chain length, 2D/3D limits, range containment/overlap and strict JSON input. Packed mip tails are rejected. Windows WPF build and regression-project compilation passed in the development-branch workflow; full regression executables were skipped by the branch policy. This is not native XPR/XG generation or certified GPU allocation calculation.
