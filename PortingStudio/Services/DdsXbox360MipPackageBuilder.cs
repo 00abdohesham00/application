@@ -36,12 +36,13 @@ public sealed class DdsXbox360MipPackageBuilder
         if (File.Exists(outputPath) || Directory.Exists(outputPath))
             throw new IOException("DDS package output already exists; choose a new directory.");
 
-        string relativeOutput = Path.GetRelativePath(sourcePath, outputPath);
+        string sourceDirectory = Path.GetDirectoryName(sourcePath)!;
+        string relativeOutput = Path.GetRelativePath(sourceDirectory, outputPath);
         string relativeSource = Path.GetRelativePath(outputPath, sourcePath);
         if (!Path.IsPathRooted(relativeOutput) && relativeOutput != ".." &&
             !relativeOutput.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
             !relativeOutput.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
-            throw new InvalidOperationException("DDS package output cannot be inside the source file path.");
+            throw new InvalidOperationException("DDS package output must be outside the source asset directory.");
         if (!Path.IsPathRooted(relativeSource) && relativeSource != ".." &&
             !relativeSource.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
             !relativeSource.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
@@ -88,8 +89,20 @@ public sealed class DdsXbox360MipPackageBuilder
 
         IReadOnlyList<Xbox360TiledDdsBaseLevel> mips =
             Xbox360DdsBaseLevelTiler.ConvertDdsMipChain(sourceBytes, cancellationToken: cancellationToken);
-        if (mips.Count != inspection.MipCount)
-            throw new InvalidDataException("DDS inspection and tiled mip-chain counts do not agree.");
+        if (mips.Count != inspection.MipCount ||
+            mips[0].Width != inspection.Width || mips[0].Height != inspection.Height ||
+            !inspection.PixelFormat.Contains(mips[0].Format, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("DDS inspection and tiled mip-chain metadata do not agree.");
+
+        await using (var confirmStream = new FileStream(
+            sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
+        {
+            string confirmedHash = Convert.ToHexString(
+                await SHA256.HashDataAsync(confirmStream, cancellationToken).ConfigureAwait(false));
+            if (!string.Equals(sourceHash, confirmedHash, StringComparison.Ordinal))
+                throw new IOException("DDS source changed while the mip package was being prepared.");
+        }
         cancellationToken.ThrowIfCancellationRequested();
 
         Xbox360TiledDdsMipPackageManifest manifest =
