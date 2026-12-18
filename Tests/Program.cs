@@ -698,6 +698,12 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     };
     Check("Xenos resource layout rejects mip chains longer than the logical texture dimensions",
         !resourceLayoutReader.Validate(excessiveResourceMipChain).IsValid);
+    Xbox360TextureResourceLayout overflowingResourceMipCount = resourceLayout with
+    {
+        MaximumMipLevel = int.MaxValue
+    };
+    Check("Xenos resource layout rejects extreme mip indices without overflowing validation arithmetic",
+        !resourceLayoutReader.Validate(overflowingResourceMipCount).IsValid);
     Xbox360TextureResourceLayout invalidResourceFormat = resourceLayout with
     {
         Format = (Xbox360TextureResourceFormat)999
