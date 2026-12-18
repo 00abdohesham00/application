@@ -2389,6 +2389,15 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     File.WriteAllText(qualityObj,
         "v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nf 1 2 3\nf 1 1 4\n");
     MeshQualityResult quality = new MeshQualityAnalyzer().Analyze(qualityObj);
+
+using (var cancelledObjQuality = new CancellationTokenSource())
+{
+    cancelledObjQuality.Cancel();
+    bool cancellationObserved = false;
+    try { new MeshQualityAnalyzer().Analyze(qualityObj, cancelledObjQuality.Token); }
+    catch (OperationCanceledException) { cancellationObserved = true; }
+    Check("OBJ mesh quality analysis honors pre-cancelled tokens", cancellationObserved);
+}
     Check("Mesh quality detects duplicate positions", quality.DuplicatePositionCount == 1 && quality.UniquePositionCount == 3);
     Check("Mesh quality detects degenerate triangles", quality.DegenerateTriangleCount == 1 && quality.TriangleCount == 2);
 
