@@ -36,7 +36,9 @@ public sealed record TtGamesDatArchiveCandidate(
     bool HasSameNameHdrCompanion,
     string Assessment,
     string StructuralAssessment = "Not inspected.",
-    string PrefixSha256 = "");
+    string PrefixSha256 = "",
+    IReadOnlyList<TtGamesDatPhysicalRecord>? PhysicalRecords = null,
+    uint PhysicalRecordsOmitted = 0);
 
 public sealed record Ps4MetadataCorrelation(
     string PackageFile,
@@ -277,11 +279,15 @@ public sealed class TtGamesGameAnalyzer
             }
 
             string structuralAssessment;
+            IReadOnlyList<TtGamesDatPhysicalRecord>? physicalRecords = null;
+            uint physicalRecordsOmitted = 0;
             try
             {
                 TtGamesDatHeaderReport metadata = new TtGamesDatHeaderInspector().Inspect(
                     dat.FullPath, hasHdr ? hdrPath : null, cancellationToken);
                 structuralAssessment = metadata.Assessment;
+                physicalRecords = metadata.PhysicalRecords;
+                physicalRecordsOmitted = metadata.PhysicalRecordsOmitted;
                 if (metadata.Warnings.Count > 0)
                     warnings.AddRange(metadata.Warnings.Select(w => $"DAT '{dat.RelativePath}': {w}"));
             }
@@ -296,7 +302,9 @@ public sealed class TtGamesGameAnalyzer
                 hasHdr,
                 "Candidate only: archive structure is not parsed beyond bounded metadata triage; payload extraction/decompression is not performed.",
                 structuralAssessment,
-                prefixSha256));
+                prefixSha256,
+                physicalRecords,
+                physicalRecordsOmitted));
         }
 
         var pkgReports = new List<Ps4PkgHeaderReport>(pkgPaths.Count);
