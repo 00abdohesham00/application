@@ -353,7 +353,7 @@ try
         CopyDirectory(extractionOutput, commentedReport);
         string commentedReportPath = Path.Combine(commentedReport, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
         string commentedReportJson = File.ReadAllText(commentedReportPath)
-            .Replace("{", "{\\n  // comments are not part of the report schema\\n", StringComparison.Ordinal);
+            .Replace("{", "{\n  // comments are not part of the report schema\n", StringComparison.Ordinal);
         File.WriteAllText(commentedReportPath, commentedReportJson);
         bool commentsRejected = false;
         try { new Ps4PkgMetadataExtractionVerifier().Verify(commentedReport); }
