@@ -109,6 +109,7 @@ public sealed class SkeletalMaterialBindingFileService
         if (info.Length is <= 0 or > MaximumFileBytes)
             throw new InvalidDataException("Skeletal material-binding sidecar is empty or exceeds 16 MiB.");
         using JsonDocument json = JsonDocument.Parse(File.ReadAllBytes(fullPath), new JsonDocumentOptions { MaxDepth = 32 });
+        ValidateStrictJson(json.RootElement);
         SkeletalMaterialBindingDocument? document = json.RootElement.Deserialize<SkeletalMaterialBindingDocument>(Options);
         if (document is null || document.SchemaVersion != 1 || document.Schema != CurrentSchema ||
             document.SourceSha256 is null ||
@@ -118,6 +119,46 @@ public sealed class SkeletalMaterialBindingFileService
             throw new InvalidDataException("Skeletal material-binding sidecar schema, source hash or material count is invalid.");
         ValidateBindings(document.Bindings, expectedMaterialCount);
         return new SkeletalMaterialBindingLoadResult(document, document.Bindings);
+    }
+
+    private static void ValidateStrictJson(JsonElement root)
+    {
+        ValidateObject(root,
+            new[] { "schemaVersion", "schema", "sourceFile", "sourceSha256", "materialManifest", "materialCount", "bindings" },
+            new[] { "schemaVersion", "schema", "sourceFile", "sourceSha256", "materialManifest", "materialCount", "bindings" },
+            "Skeletal material-binding root");
+
+        JsonElement bindings = root.GetProperty("bindings");
+        if (bindings.ValueKind != JsonValueKind.Array || bindings.GetArrayLength() is < 1 or > 16384)
+            throw new InvalidDataException("Skeletal material-binding bindings must be an array with 1 to 16384 entries.");
+        int index = 0;
+        foreach (JsonElement binding in bindings.EnumerateArray())
+        {
+            ValidateObject(binding,
+                new[] { "primitiveIndex", "materialIndex", "vertexStart", "vertexCount", "indexStart", "indexCount" },
+                new[] { "primitiveIndex", "materialIndex", "vertexStart", "vertexCount", "indexStart", "indexCount" },
+                $"Skeletal material binding {index}");
+            index++;
+        }
+    }
+
+    private static void ValidateObject(
+        JsonElement value, IReadOnlyCollection<string> allowed,
+        IReadOnlyCollection<string> required, string description)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"{description} must be a JSON object.");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in value.EnumerateObject())
+        {
+            if (!seen.Add(property.Name))
+                throw new InvalidDataException($"{description} contains duplicate or case-variant property '{property.Name}'.");
+            if (!allowed.Contains(property.Name, StringComparer.Ordinal))
+                throw new InvalidDataException($"{description} contains unknown property '{property.Name}'.");
+        }
+        foreach (string name in required)
+            if (!seen.Contains(name))
+                throw new InvalidDataException($"{description} is missing required property '{name}'.");
     }
 
     private static void ValidateBindings(IReadOnlyList<GlbSkeletalPrimitiveMaterialBinding> bindings, int materialCount)
