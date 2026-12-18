@@ -323,7 +323,7 @@ public sealed class PreparedPackageDependencyGraphService
                 FileSystemPathSafety.RejectReparsePoints(imagePath, "GLB extracted image dependency");
                 var imageInfo = new FileInfo(imagePath);
                 if (imageInfo.Length != byteLength ||
-                    !string.Equals(HashFile(imagePath), expectedHash, StringComparison.OrdinalIgnoreCase))
+                    !string.Equals(HashFile(imagePath, cancellationToken), expectedHash, StringComparison.OrdinalIgnoreCase))
                 {
                     unresolved++;
                     AddEdge(edges, new(relativeManifest, "image-payload", fileName, null, false));
@@ -388,11 +388,21 @@ public sealed class PreparedPackageDependencyGraphService
         return false;
     }
 
-    private static string HashFile(string path)
+    private static string HashFile(string path, CancellationToken cancellationToken)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             64 * 1024, FileOptions.SequentialScan);
-        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(
+            System.Security.Cryptography.HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[64 * 1024];
+        int bytesRead;
+        while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, bytesRead);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static void AddSkeletalDependencies(
