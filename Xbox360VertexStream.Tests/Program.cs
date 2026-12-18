@@ -13,7 +13,7 @@ Directory.CreateDirectory(root);
 try
 {
     string psmbV2 = Path.Combine(root, "triangle-v2.psmb");
-    CreatePsmbFixture(psmbV2, version: 2);
+    CreatePsmbFixture(psmbV2, version: 2, tangentZ: 0.25f);
     string outputV2 = Path.Combine(root, "vertex-stream-v2");
     Xbox360VertexStreamPackageResult v2 = new Xbox360VertexStreamPackageWriter().Write(psmbV2, outputV2);
     Check("PSMB v2 converts into a read-back-verified vertex/index package",
@@ -42,6 +42,31 @@ try
         BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(16, 2)) == short.MaxValue &&
         BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(26, 2)) == short.MaxValue &&
         BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(vertexBytes.AsSpan(28, 2))) == (Half)0);
+
+    double packedNormalZ = Math.Max(-1.0,
+        BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(16, 2)) / 32767.0);
+    double packedTangentZ = Math.Max(-1.0,
+        BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(24, 2)) / 32767.0);
+    Check("Writer orthogonalizes non-perpendicular source tangents against packed normals",
+        Math.Abs(packedNormalZ * packedTangentZ) < 0.025);
+
+    string parallelTangentPsmb = Path.Combine(root, "parallel-tangent.psmb");
+    CreatePsmbFixture(parallelTangentPsmb, version: 2, tangentX: 0f, tangentZ: 1f);
+    string parallelTangentOutput = Path.Combine(root, "parallel-tangent-output");
+    bool parallelTangentRejected = false;
+    try { new Xbox360VertexStreamPackageWriter().Write(parallelTangentPsmb, parallelTangentOutput); }
+    catch (InvalidDataException) { parallelTangentRejected = true; }
+    Check("Writer rejects a tangent that becomes degenerate after orthogonalization",
+        parallelTangentRejected && !Directory.Exists(parallelTangentOutput));
+
+    string invalidHandednessPsmb = Path.Combine(root, "invalid-handedness.psmb");
+    CreatePsmbFixture(invalidHandednessPsmb, version: 2, tangentHandedness: 0f);
+    string invalidHandednessOutput = Path.Combine(root, "invalid-handedness-output");
+    bool invalidHandednessRejected = false;
+    try { new Xbox360VertexStreamPackageWriter().Write(invalidHandednessPsmb, invalidHandednessOutput); }
+    catch (InvalidDataException) { invalidHandednessRejected = true; }
+    Check("Writer rejects invalid tangent handedness instead of emitting a verifier-invalid package",
+        invalidHandednessRejected && !Directory.Exists(invalidHandednessOutput));
 
     string psmbV1 = Path.Combine(root, "triangle-v1.psmb");
     CreatePsmbFixture(psmbV1, version: 1);
@@ -262,7 +287,9 @@ void Check(string name, bool condition)
     }
 }
 
-static void CreatePsmbFixture(string path, ushort version, int vertexCount = 3)
+static void CreatePsmbFixture(
+    string path, ushort version, int vertexCount = 3,
+    float tangentX = 1f, float tangentZ = 0f, float tangentHandedness = 1f)
 {
     if (vertexCount is < 3 or > ushort.MaxValue)
         throw new ArgumentOutOfRangeException(nameof(vertexCount));
@@ -296,10 +323,10 @@ static void CreatePsmbFixture(string path, ushort version, int vertexCount = 3)
         writer.Write(v);
         if (version >= 2)
         {
-            writer.Write(1f);
+            writer.Write(tangentX);
             writer.Write(0f);
-            writer.Write(0f);
-            writer.Write(1f);
+            writer.Write(tangentZ);
+            writer.Write(tangentHandedness);
         }
     }
 

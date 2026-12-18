@@ -261,7 +261,11 @@ public sealed class Xbox360VertexStreamPackageWriter
             if (hasTangents)
             {
                 IndexedMeshTangent tangent = submesh.Tangents![i];
-                (float tx, float ty, float tz) = Normalize(tangent.X, tangent.Y, tangent.Z, "tangent");
+                (float tx, float ty, float tz) =
+                    NormalizeTangent(tangent.X, tangent.Y, tangent.Z, nx, ny, nz);
+                if (!float.IsFinite(tangent.Handedness) ||
+                    Math.Abs(Math.Abs(tangent.Handedness) - 1f) > 0.025f)
+                    throw new InvalidDataException("A PSMB tangent handedness value must be approximately -1 or +1.");
                 WriteSNorm16(data, 20, tx);
                 WriteSNorm16(data, 22, ty);
                 WriteSNorm16(data, 24, tz);
@@ -331,6 +335,21 @@ public sealed class Xbox360VertexStreamPackageWriter
         if (!double.IsFinite(length) || length < 1e-12)
             throw new InvalidDataException($"A PSMB {label} vector has zero or invalid length.");
         return ((float)(x / length), (float)(y / length), (float)(z / length));
+    }
+
+    private static (float X, float Y, float Z) NormalizeTangent(
+        float x, float y, float z,
+        float normalX, float normalY, float normalZ)
+    {
+        if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z))
+            throw new InvalidDataException("A PSMB tangent vector contains a non-finite component.");
+
+        // Apply Gram-Schmidt against the normalized normal before packing.
+        double projection = (double)x * normalX + (double)y * normalY + (double)z * normalZ;
+        float orthogonalX = (float)(x - projection * normalX);
+        float orthogonalY = (float)(y - projection * normalY);
+        float orthogonalZ = (float)(z - projection * normalZ);
+        return Normalize(orthogonalX, orthogonalY, orthogonalZ, "orthogonalized tangent");
     }
 
     private static void WriteSingle(Span<byte> destination, int offset, float value)
