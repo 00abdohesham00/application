@@ -100,6 +100,31 @@ try
             bindingEdge && manifestEdge);
     }
 
+    string invalidGraphPackage = NewPackage("invalid-material-graph");
+    string invalidGraphSkeletalDirectory = Path.Combine(invalidGraphPackage, "skeletal");
+    string invalidGraphMaterialsDirectory = Path.Combine(invalidGraphPackage, "materials");
+    Directory.CreateDirectory(invalidGraphSkeletalDirectory);
+    Directory.CreateDirectory(invalidGraphMaterialsDirectory);
+    File.Copy(packagedSkeletal, Path.Combine(invalidGraphSkeletalDirectory, "skeleton.psskel.json"));
+    File.Copy(packagedPalette, Path.Combine(invalidGraphSkeletalDirectory, "skeleton.pspalette.json"));
+    File.Copy(Path.Combine(skeletalDirectory, "material-bindings.json"),
+        Path.Combine(invalidGraphSkeletalDirectory, "material-bindings.json"));
+    var invalidGraphMaterialManifest = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(Path.Combine(skeletalPackage, "materials", "materials.json")))!.AsObject();
+    invalidGraphMaterialManifest["sourceFile"] = "different-source.glb";
+    File.WriteAllText(Path.Combine(invalidGraphMaterialsDirectory, "materials.json"),
+        invalidGraphMaterialManifest.ToJsonString());
+    PreparedPackageDependencyGraphResult invalidGraphResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(invalidGraphPackage);
+    using (JsonDocument invalidGraph = JsonDocument.Parse(File.ReadAllText(invalidGraphResult.OutputPath)))
+    {
+        bool unresolvedBindingEdge = invalidGraph.RootElement.GetProperty("edges").EnumerateArray().Any(edge =>
+            edge.GetProperty("relationship").GetString() == "primitive-material-bindings" &&
+            !edge.GetProperty("resolved").GetBoolean());
+        Check("dependency graph rejects a material manifest from a different GLB source",
+            invalidGraphResult.UnresolvedReferences > 0 && unresolvedBindingEdge);
+    }
+
     string materialBindingPath = Path.Combine(skeletalDirectory, "material-bindings.json");
     string validMaterialBinding = File.ReadAllText(materialBindingPath);
     File.WriteAllText(materialBindingPath,
