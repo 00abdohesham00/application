@@ -5528,6 +5528,44 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             decodedBc1.RgbaPixels[i * 4 + 1] == 0 && decodedBc1.RgbaPixels[i * 4 + 2] == 0 &&
             decodedBc1.RgbaPixels[i * 4 + 3] == 255));
 
+    string ddsBc1MipPackagePath = Path.Combine(project, "Textures", "xenos-bc1-mip-package");
+    DdsXbox360MipPackageBuildResult ddsBc1MipPackage =
+        await new DdsXbox360MipPackageBuilder().BuildAsync(ddsFixture, ddsBc1MipPackagePath);
+    Xbox360TiledDdsMipPackageManifest verifiedBc1MipPackage =
+        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc1MipPackagePath);
+    Check("DDS BC1 mip-chain builder creates and verifies an independently tiled Xenos mip package",
+        ddsBc1MipPackage.Manifest.Format == "BC1" &&
+        verifiedBc1MipPackage.Format == "BC1" &&
+        verifiedBc1MipPackage.MipCount == 3 &&
+        ddsBc1MipPackage.SourceSha256.Length == 64);
+
+    string ddsBc3MipPackagePath = Path.Combine(project, "Textures", "xenos-bc3-mip-package");
+    DdsXbox360MipPackageBuildResult ddsBc3MipPackage =
+        await new DdsXbox360MipPackageBuilder().BuildAsync(ddsBc3Path, ddsBc3MipPackagePath);
+    Xbox360TiledDdsMipPackageManifest verifiedBc3MipPackage =
+        Xbox360TiledDdsMipPackageVerifier.Verify(ddsBc3MipPackagePath);
+    Check("DDS BC3 mip-chain builder packages every declared mip and verifies all payload hashes",
+        ddsBc3MipPackage.Manifest.Format == "BC3" &&
+        verifiedBc3MipPackage.Format == "BC3" &&
+        verifiedBc3MipPackage.MipCount == 1 &&
+        verifiedBc3MipPackage.Mips[0].SizeBytes > 0);
+
+    using (var canceledDdsMipPackage = new CancellationTokenSource())
+    {
+        canceledDdsMipPackage.Cancel();
+        bool ddsMipPackageCancellationObserved = false;
+        try
+        {
+            await new DdsXbox360MipPackageBuilder().BuildAsync(
+                ddsFixture, Path.Combine(project, "Textures", "cancelled-dds-mip-package"),
+                canceledDdsMipPackage.Token);
+        }
+        catch (OperationCanceledException) { ddsMipPackageCancellationObserved = true; }
+        Check("DDS mip-chain package builder observes cancellation before source access",
+            ddsMipPackageCancellationObserved &&
+            !Directory.Exists(Path.Combine(project, "Textures", "cancelled-dds-mip-package")));
+    }
+
     using (var canceledDdsDecode = new CancellationTokenSource())
     {
         canceledDdsDecode.Cancel();
