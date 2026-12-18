@@ -1016,6 +1016,29 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Xenos resource layout rejects array slices on 3D volume resources",
         !resourceLayoutReader.Validate(volumeResourceLayout with { ArraySize = 2 }).IsValid);
 
+    var volumeGuestLayoutPlanner = new Xbox360Texture3DGuestLayoutPlanner(resourceLayoutReader);
+    Xbox360Texture3DGuestLayoutPlan tiledVolumeGuestPlan =
+        volumeGuestLayoutPlanner.Plan(volumeResourceLayout);
+    Check("Xenia-reference 3D guest planner calculates tiled mip strides and 4 KiB subresource alignment",
+        tiledVolumeGuestPlan.IsAssessable &&
+        tiledVolumeGuestPlan.MipLevels.Count == 3 &&
+        tiledVolumeGuestPlan.MipLevels[0].RowPitchInBlocks == 32 &&
+        tiledVolumeGuestPlan.MipLevels[0].ZSliceStrideBlockRows == 32 &&
+        tiledVolumeGuestPlan.MipLevels[0].ZSliceStrideBytes == 4096 &&
+        tiledVolumeGuestPlan.MipLevels[0].ArraySliceStrideBytes == 32768 &&
+        tiledVolumeGuestPlan.MipLevels[1].RegionOffsetBytes == 0 &&
+        tiledVolumeGuestPlan.MipLevels[2].RegionOffsetBytes == 32768 &&
+        !tiledVolumeGuestPlan.BaseRegionCoversReferenceExtent &&
+        !tiledVolumeGuestPlan.MipRegionCoversReferenceExtent);
+
+    Xbox360Texture3DGuestLayoutPlan linearVolumeGuestPlan =
+        volumeGuestLayoutPlanner.Plan(volumeResourceLayout with { IsTiled = false });
+    Check("Xenia-reference 3D guest planner applies 256-byte row alignment to non-base linear mips",
+        linearVolumeGuestPlan.IsAssessable &&
+        linearVolumeGuestPlan.MipLevels[0].RowPitchBytes == 128 &&
+        linearVolumeGuestPlan.MipLevels[1].RowPitchBytes == 256 &&
+        linearVolumeGuestPlan.MipLevels[1].ArraySliceStrideBytes == 65536);
+
     Xbox360TextureResourceStoragePlan unsupportedVolumeStoragePlan =
         resourceStoragePlanner.Plan(volumeResourceLayout);
     Check("Xenia-reference 2D/cube storage planner explicitly declines 3D volume allocation estimates",
