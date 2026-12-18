@@ -26,6 +26,7 @@ public sealed class GlbGeometryImporter
     private const int MaximumJsonBytes = 32 * 1024 * 1024;
     private const int MaximumVertices = 2_000_000;
     private const int MaximumTriangles = 10_000_000;
+    private const int MaximumNodeHierarchyDepth = 256;
 
     public GlbGeometryImportResult ExportObj(
         string glbPath,
@@ -399,9 +400,11 @@ public sealed class GlbGeometryImporter
         }
 
         var state = new byte[nodes.GetArrayLength()];
-        void Visit(int nodeIndex, Matrix4x4 parentWorld)
+        void Visit(int nodeIndex, Matrix4x4 parentWorld, int depth)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (depth > MaximumNodeHierarchyDepth)
+                throw new InvalidDataException($"GLB active scene node hierarchy exceeds the supported depth limit of {MaximumNodeHierarchyDepth}.");
             if (nodeIndex < 0 || nodeIndex >= nodes.GetArrayLength()) throw new InvalidDataException("GLB scene references an out-of-range root node.");
             if (state[nodeIndex] == 1) throw new InvalidDataException($"GLB node hierarchy contains a cycle at node {nodeIndex}.");
             if (state[nodeIndex] == 2) throw new InvalidDataException($"GLB node {nodeIndex} is reachable more than once in the active scene.");
@@ -411,7 +414,7 @@ public sealed class GlbGeometryImporter
             if (!IsFinite(world)) throw new InvalidDataException($"GLB node {nodeIndex} produces a non-finite world transform.");
             if (node.TryGetProperty("mesh", out JsonElement meshElement)) result.Add(new MeshInstance(nodeIndex, meshElement.GetInt32(), world));
             if (node.TryGetProperty("children", out JsonElement children))
-                foreach (JsonElement child in children.EnumerateArray()) Visit(child.GetInt32(), world);
+                foreach (JsonElement child in children.EnumerateArray()) Visit(child.GetInt32(), world, depth + 1);
             state[nodeIndex] = 2;
         }
         foreach (JsonElement rootNode in roots.EnumerateArray())
@@ -419,7 +422,7 @@ public sealed class GlbGeometryImporter
             if (!rootNode.TryGetInt32(out int rootIndex)) throw new InvalidDataException("GLB scene root node indices must be integers.");
             if (rootIndex < 0 || rootIndex >= nodes.GetArrayLength()) throw new InvalidDataException("GLB scene references an out-of-range root node.");
             if (parentCounts[rootIndex] != 0) throw new InvalidDataException($"GLB scene root node {rootIndex} is also a child.");
-            Visit(rootIndex, Matrix4x4.Identity);
+            Visit(rootIndex, Matrix4x4.Identity, 1);
         }
         if (result.Count == 0) throw new InvalidDataException("The active GLB scene contains no mesh instances.");
         return result;
