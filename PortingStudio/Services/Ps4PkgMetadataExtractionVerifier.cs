@@ -56,15 +56,24 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             throw new FileNotFoundException("PS4 PKG metadata extraction report was not found.", reportPath);
         FileSystemPathSafety.RejectReparsePoints(reportPath, "PS4 PKG metadata report");
 
-        Ps4PkgMetadataExtractionReport? report;
+        byte[] reportBytes;
         using (var stream = new FileStream(
             reportPath, FileMode.Open, FileAccess.Read, FileShare.Read,
             BufferSize, FileOptions.SequentialScan))
         {
             if (stream.Length is <= 0 or > MaximumReportBytes)
                 throw new InvalidDataException("PS4 PKG metadata report size is outside verifier limits.");
-            report = JsonSerializer.Deserialize<Ps4PkgMetadataExtractionReport>(stream, JsonOptions);
+            reportBytes = new byte[checked((int)stream.Length)];
+            stream.ReadExactly(reportBytes);
+            if (stream.ReadByte() != -1)
+                throw new InvalidDataException("PS4 PKG metadata report grew beyond its inspected size.");
         }
+
+        using JsonDocument reportDocument = JsonDocument.Parse(reportBytes,
+            new JsonDocumentOptions { MaxDepth = 32, CommentHandling = JsonCommentHandling.Disallow });
+        ValidateReportJson(reportDocument.RootElement);
+        Ps4PkgMetadataExtractionReport? report =
+            JsonSerializer.Deserialize<Ps4PkgMetadataExtractionReport>(reportBytes, JsonOptions);
 
         if (report is null || report.SchemaVersion != 1 ||
             report.CreatedUtc == default ||
@@ -201,6 +210,65 @@ public sealed class Ps4PkgMetadataExtractionVerifier
         return new Ps4PkgMetadataVerificationReport(
             root, report.ExtractedEntries.Count, verifiedEntries,
             verifiedBytes, issues.AsReadOnly());
+    }
+
+    private static void ValidateReportJson(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("PS4 PKG metadata report root must be a JSON object.");
+        ValidateObject(root,
+            ["schemaVersion", "createdUtc", "sourceFileName", "contentId", "entriesExamined",
+             "bytesWritten", "extractedEntries", "skippedEntries", "limitations"],
+            "report");
+
+        if (root.TryGetProperty("extractedEntries", out JsonElement extracted))
+        {
+            if (extracted.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("PS4 PKG extractedEntries must be a JSON array.");
+            foreach (JsonElement entry in extracted.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("PS4 PKG extracted entries must be JSON objects.");
+                ValidateObject(entry, ["entryId", "relativePath", "sizeBytes", "sha256"], "extracted entry");
+            }
+        }
+
+        if (root.TryGetProperty("skippedEntries", out JsonElement skipped))
+        {
+            if (skipped.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("PS4 PKG skippedEntries must be a JSON array.");
+            foreach (JsonElement entry in skipped.EnumerateArray())
+            {
+                if (entry.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("PS4 PKG skipped entries must be JSON objects.");
+                ValidateObject(entry, ["entryId", "entryName", "reason"], "skipped entry");
+            }
+        }
+
+        if (root.TryGetProperty("limitations", out JsonElement limitations) &&
+            (limitations.ValueKind != JsonValueKind.Array ||
+             limitations.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.String)))
+            throw new InvalidDataException("PS4 PKG limitations must be an array of strings.");
+    }
+
+    private static void ValidateObject(
+        JsonElement element,
+        IReadOnlyCollection<string> allowedProperties,
+        string description)
+    {
+        var allowed = new HashSet<string>(allowedProperties, StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (!seen.Add(property.Name))
+                throw new InvalidDataException(
+                    "PS4 PKG " + description + " contains a duplicate or case-variant JSON property '" +
+                    property.Name + "'.");
+            if (!allowed.Contains(property.Name))
+                throw new InvalidDataException(
+                    "PS4 PKG " + description + " contains an unsupported JSON property '" +
+                    property.Name + "'.");
+        }
     }
 
     private static string ValidateRelativePath(string? relative)

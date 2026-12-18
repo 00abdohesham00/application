@@ -316,6 +316,30 @@ try
             !extraVerification.Issues.Any(issue => issue.Contains("Unexpected file", StringComparison.Ordinal)))
             throw new Exception("PKG metadata verifier did not detect unlisted output files.");
 
+        string duplicateReport = Path.Combine(extractionRoot, "duplicate-report");
+        CopyDirectory(extractionOutput, duplicateReport);
+        string duplicateReportPath = Path.Combine(duplicateReport, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        string duplicateReportJson = File.ReadAllText(duplicateReportPath)
+            .Replace("\\"schemaVersion\\": 1,", "\\"schemaVersion\\": 1,\\n  \\"SchemaVersion\\": 1,", StringComparison.Ordinal);
+        File.WriteAllText(duplicateReportPath, duplicateReportJson);
+        bool duplicateReportRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(duplicateReport); }
+        catch (InvalidDataException ex) { duplicateReportRejected = ex.Message.Contains("duplicate or case-variant", StringComparison.OrdinalIgnoreCase); }
+        if (!duplicateReportRejected)
+            throw new Exception("PS4 PKG metadata verifier did not reject duplicate case-variant report properties.");
+
+        string unknownReport = Path.Combine(extractionRoot, "unknown-report");
+        CopyDirectory(extractionOutput, unknownReport);
+        string unknownReportPath = Path.Combine(unknownReport, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        string unknownReportJson = File.ReadAllText(unknownReportPath)
+            .Replace("\\"relativePath\\":", "\\"unexpectedField\\": true,\\n      \\"relativePath\\":", StringComparison.Ordinal);
+        File.WriteAllText(unknownReportPath, unknownReportJson);
+        bool unknownReportRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(unknownReport); }
+        catch (InvalidDataException ex) { unknownReportRejected = ex.Message.Contains("unsupported JSON property", StringComparison.OrdinalIgnoreCase); }
+        if (!unknownReportRejected)
+            throw new Exception("PS4 PKG metadata verifier did not reject an unknown nested report property.");
+
         string emptyFolderMetadata = Path.Combine(extractionRoot, "empty-folder-metadata");
         CopyDirectory(extractionOutput, emptyFolderMetadata);
         Directory.CreateDirectory(Path.Combine(emptyFolderMetadata, "unexpected-empty-folder"));
