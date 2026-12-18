@@ -553,3 +553,8 @@ The skinned GLB path now retains per-primitive material indices and source geome
 ## Package-wide skeletal material binding validation (CI pending)
 
 Prepared-package semantic validation now independently checks the skinned primitive material-binding sidecar against the extracted PBR material manifest and source GLB hash. Semantic reports record the binding-sidecar validation count; the focused GLB package test verifies this path.
+
+
+## Skeletal material dependencies in package graph (CI pending)
+
+The prepared-package dependency graph now represents and validates the relationship between skinned geometry, its primitive material-binding sidecar, and the extracted PBR material manifest. This makes the material dependency chain visible to downstream package analysis.

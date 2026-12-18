@@ -266,6 +266,64 @@ public sealed class PreparedPackageDependencyGraphService
         {
             cancellationToken.ThrowIfCancellationRequested();
             string relativeSkeleton = ToRelative(root, skeletalPath);
+            string parent = Path.GetDirectoryName(skeletalPath)!;
+            string materialBindingPath = Path.Combine(parent, "material-bindings.json");
+            if (File.Exists(materialBindingPath))
+            {
+                string relativeBinding = ToRelative(root, materialBindingPath);
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(materialBindingPath, "Skeletal material-binding dependency");
+                    var bindingInfo = new FileInfo(materialBindingPath);
+                    if (bindingInfo.Length is <= 0 or > 16L * 1024 * 1024)
+                        throw new InvalidDataException("Skeletal material-binding sidecar is outside the 16-MiB limit.");
+                    using JsonDocument bindingDocument = JsonDocument.Parse(File.ReadAllBytes(materialBindingPath),
+                        new JsonDocumentOptions { MaxDepth = 32 });
+                    JsonElement bindingRoot = bindingDocument.RootElement;
+                    if (!bindingRoot.TryGetProperty("sourceSha256", out JsonElement hashElement) ||
+                        hashElement.ValueKind != JsonValueKind.String ||
+                        !bindingRoot.TryGetProperty("materialCount", out JsonElement countElement) ||
+                        !countElement.TryGetInt32(out int materialCount) || materialCount < 0 ||
+                        !bindingRoot.TryGetProperty("materialManifest", out JsonElement manifestElement) ||
+                        manifestElement.ValueKind != JsonValueKind.String ||
+                        manifestElement.GetString() != "materials/materials.json")
+                        throw new InvalidDataException("Skeletal material-binding sidecar has invalid source/material manifest metadata.");
+
+                    string sourceHash = hashElement.GetString()!;
+                    _ = new SkeletalMaterialBindingFileService().Load(
+                        materialBindingPath, sourceHash, materialCount, cancellationToken);
+                    string materialManifestPath = Path.Combine(root, "materials", "materials.json");
+                    if (!File.Exists(materialManifestPath) || HasReparsePointInPath(materialManifestPath))
+                        throw new InvalidDataException("Skeletal material-binding material manifest is missing or unsafe.");
+                    var materialInfo = new FileInfo(materialManifestPath);
+                    if (materialInfo.Length is <= 0 or > 16L * 1024 * 1024)
+                        throw new InvalidDataException("Extracted material manifest is outside the 16-MiB dependency-analysis limit.");
+                    using JsonDocument materialDocument = JsonDocument.Parse(File.ReadAllBytes(materialManifestPath),
+                        new JsonDocumentOptions { MaxDepth = 32 });
+                    JsonElement materialRoot = materialDocument.RootElement;
+                    if (!materialRoot.TryGetProperty("sourceSha256", out JsonElement materialHash) ||
+                        materialHash.ValueKind != JsonValueKind.String ||
+                        !string.Equals(materialHash.GetString(), sourceHash, StringComparison.OrdinalIgnoreCase) ||
+                        !materialRoot.TryGetProperty("materialCount", out JsonElement extractedCount) ||
+                        !extractedCount.TryGetInt32(out int extractedMaterialCount) ||
+                        extractedMaterialCount != materialCount)
+                        throw new InvalidDataException("Material manifest does not match the skeletal material-binding source hash/count.");
+
+                    AddEdge(edges, new(relativeSkeleton, "primitive-material-bindings",
+                        Path.GetFileName(materialBindingPath), relativeBinding, true));
+                    AddEdge(edges, new(relativeBinding, "material-manifest",
+                        "materials/materials.json", ToRelative(root, materialManifestPath), true));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                    ArgumentException or InvalidOperationException or JsonException or OverflowException)
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeSkeleton, "primitive-material-bindings",
+                        Path.GetFileName(materialBindingPath), null, false));
+                    AddWarning(warnings, $"{relativeBinding}: skeletal material-binding dependency validation failed: {ex.Message}");
+                }
+            }
+
             string palettePath = skeletalPath[..^skeletalSuffix.Length] + ".pspalette.json";
             string relativePalette = ToRelative(root, palettePath);
             if (File.Exists(palettePath))
@@ -282,7 +340,6 @@ public sealed class PreparedPackageDependencyGraphService
                 AddWarning(warnings, $"{relativeSkeleton}: paired skeletal palette sidecar is missing.");
             }
 
-            string parent = Path.GetDirectoryName(skeletalPath)!;
             string[] streamManifestCandidates =
             [
                 Path.Combine(parent, "SkinnedVertexStreams", Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName),

@@ -192,6 +192,14 @@ try
         new PreparedPackageSemanticValidator().Validate(packagePath);
     Assert(materialSemanticValidation.IsValid && materialSemanticValidation.SkeletalMaterialBindingsChecked == 1,
         "prepared-package semantic validation verifies source-linked skinned primitive material bindings");
+    PreparedPackageDependencyGraphResult glbDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(packagePath);
+    string glbDependencyGraph = File.ReadAllText(glbDependencies.OutputPath);
+    Assert(glbDependencyGraph.Contains("primitive-material-bindings", StringComparison.Ordinal) &&
+        glbDependencyGraph.Contains("material-manifest", StringComparison.Ordinal) &&
+        glbDependencyGraph.Contains("skeletal/material-bindings.json", StringComparison.Ordinal) &&
+        glbDependencyGraph.Contains("materials/materials.json", StringComparison.Ordinal),
+        "dependency graph links the skinned primitive binding sidecar to extracted PBR material metadata");
     Assert(package.SkeletalInterchangesValidated == 1 && package.SkeletalPalettePartitionsValidated == 1,
         "combined package semantic gate validates both skeletal sidecars");
     PreparedPackageVerificationResult packageVerification = new PreparedPackageManifestService().Verify(

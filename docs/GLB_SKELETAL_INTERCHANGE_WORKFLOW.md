@@ -108,3 +108,5 @@ The synthetic GLB import regression also includes a valid interleaved POSITION b
 
 
 The prepared-package semantic validator independently discovers each skeletal material-binding sidecar, checks its source hash and declared material count against the extracted PBR manifest, and verifies every material reference and primitive range. The semantic report records the number of material-binding sidecars checked.
+
+The prepared-package dependency graph now includes explicit edges from the skeletal interchange to `skeletal/material-bindings.json`, and from that sidecar to `materials/materials.json`. It verifies the sidecar and confirms the extracted material manifest shares the same source hash and material count before marking the dependencies resolved.

@@ -423,3 +423,11 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - The validator verifies the sidecar schema/source hash/material count, confirms the referenced extracted PBR manifest belongs to the same source GLB, and checks all material indices and primitive ranges.
 - Semantic validation reports now include the number of skeletal material-binding sidecars checked (report schema v4).
 - The skeletal GLB focused test asserts that a complete combined package passes the package-wide semantic check and reports one validated binding sidecar.
+
+
+## Skeletal material dependencies in package graph — 2026-12-19 (CI pending)
+
+- The prepared-package dependency graph now discovers the optional `material-bindings.json` sidecar beside a skeletal interchange.
+- It adds explicit `primitive-material-bindings` and `material-manifest` dependency edges.
+- The graph verifies the sidecar, extracted PBR manifest, source GLB SHA-256 and material count before marking both edges resolved; invalid or missing references are reported as unresolved.
+- The GLB focused test verifies both dependency edges and their package-relative paths.
