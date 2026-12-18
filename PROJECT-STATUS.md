@@ -583,3 +583,11 @@ The package dependency graph now traces extracted GLB PBR texture slots through 
 - These are engineering estimates. Native Xbox 360 resource/runtime integration, shader compilation for skinned meshes, further UV sets, and real-game validation remain open.
 
 **Additional regression in progress:** verify that tampering with the extracted PNG causes the dependency graph to report unresolved image dependencies.
+
+
+### Verified image integrity regression — 2026-12-19
+
+The prepared-package dependency graph now has a negative regression for tampered extracted images. The test changes the PNG payload without removing the file and confirms that the dependency graph rejects it based on the declared SHA-256. Windows CI run [#2767](https://github.com/00abdohesham00/application/actions/runs/50404737802) and PR run [#2768](https://github.com/00abdohesham00/application/actions/runs/50404743983) both passed.
+
+**Latest branch head:** `5976716`  
+**Overall engineering estimate:** **48%**. Native Xbox 360 runtime/resource integration and real-game validation remain open.

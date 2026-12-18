@@ -453,3 +453,12 @@ The follow-up documentation-only checkpoint commit is `cfb5970e69ef000cc947c70cc
 - Current engineering estimate advances to 48%; native Xbox 360 runtime/resource integration and real-game validation remain major gaps.
 
 **Additional regression in progress:** tamper with the extracted PNG and assert that the dependency graph reports the size/hash mismatch as unresolved.
+
+
+## Verified texture payload tamper detection — 2026-12-19
+
+- Test commit: `5976716cae0a0fef206ee679078d6d13e9868a3c`.
+- Windows CI run #2767 passed: https://github.com/00abdohesham00/application/actions/runs/50404737802; PR validation run #2768 passed: https://github.com/00abdohesham00/application/actions/runs/50404743983.
+- Added a package-copy regression that alters the extracted PNG while keeping the file present; the dependency graph must mark image payload and PBR texture-slot dependencies unresolved because the SHA-256 no longer matches the manifest.
+- Latest verified project estimate remains 48%. Current branch head: `5976716`.
+- The next major geometry increment is additional UV-set preservation through skeletal interchange, palette partitioning and the skinned vertex-stream intermediate. Native Xbox 360 resource/runtime integration remains the largest gap.
