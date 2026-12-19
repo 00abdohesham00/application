@@ -1,3 +1,11 @@
+## 2026-12-19 — Vertex-stream batch reconciliation (verified)
+
+- Added `PreparedPackageVertexStreamBatchReportVerifier` and integrated it into the aggregate Xbox 360 prepared-package readiness audit.
+- Verifies report schema/limits/duplicate JSON keys, safe unique paths, source PSMB existence and SHA-256 identity, each generated vertex-stream package, manifest geometry counts, verified file counts, aggregate totals and discovered manifest inventory.
+- Added an end-to-end regression fixture that builds OBJ → PSMB → vertex-stream batch, verifies aggregate PASS, detects a source PSMB changed after conversion, and detects altered batch geometry totals.
+- Windows PR workflow passed on commit `df402a3db8f38f547584189e1a5fcdbadbc5aeaf`: WPF Release build 0 warnings/0 errors; full regression 979 passed / 0 failed; TT Games DAT extraction 170/0; Xbox 360 vertex streams 41/0; semantic validation 28/0; shader generation 33/0; Xenos DDS tiler 117/0; source asset cancellation 11/0.
+- This validates application-defined intermediate consistency only. Native Xbox 360 XG/XPR serialization, official fetch declarations, proprietary TT Games mesh decoding and target-runtime compatibility remain unresolved.
+
 ## 2026-12-19 — CI regression fixture diagnosis
 
 - The push workflow for sample-kit integration completed successfully. WPF build, regression-project compilation, focused TT Games DAT extraction, semantic validation, shader generation, Xenos DDS tiler and cancellation suites all passed. The full regression step was skipped on push.
