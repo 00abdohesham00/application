@@ -207,6 +207,14 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
                 sourcesVerified++;
             }
 
+            string[] actualSources = EnumerateDdsSources(root, cancellationToken).ToArray();
+            var actualSourcePaths = new HashSet<string>(comparer);
+            foreach (string actualSource in actualSources)
+                actualSourcePaths.Add(Path.GetRelativePath(root, actualSource).Replace('\\', '/'));
+            if (actualSourcePaths.Count != sourcePaths.Count ||
+                actualSourcePaths.Any(path => !sourcePaths.Contains(path)))
+                issues.Add("DDS source inventory changed after batch conversion.");
+
             string[] actualDirectories = Directory.EnumerateDirectories(outputRoot)
                 .Select(Path.GetFullPath).ToArray();
             if (actualDirectories.Length != expectedPackageDirectories.Count ||
@@ -233,6 +241,47 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
         PreparedPackageDdsTextureBatchVerificationReport Result() => new(
             issues.Count == 0, sourcesVerified, packagesVerified,
             sourceBytesVerified, payloadBytesVerified, issues.ToArray());
+    }
+
+    private static IEnumerable<string> EnumerateDdsSources(
+        string root, CancellationToken cancellationToken)
+    {
+        const int maximumEntries = 100_000;
+        var pending = new Stack<string>();
+        pending.Push(root);
+        int entries = 0;
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "DDS batch source inventory directory");
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++entries > maximumEntries)
+                    throw new InvalidDataException("Prepared package exceeds the DDS source inventory scan limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException($"DDS source inventory contains a reparse point: {entry}");
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    pending.Push(entry);
+                    continue;
+                }
+                if (Path.GetExtension(entry).Equals(".dds", StringComparison.OrdinalIgnoreCase) &&
+                    !IsInsidePreparation(root, entry))
+                    yield return entry;
+            }
+        }
+    }
+
+    private static bool IsInsidePreparation(string root, string path)
+    {
+        string preparation = Path.Combine(root, "Xbox360-Preparation");
+        string relative = Path.GetRelativePath(preparation, path);
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+            !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
     }
 
     private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
