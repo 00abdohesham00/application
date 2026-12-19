@@ -274,7 +274,7 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     if (source.Length != skipped.SourceBytes ||
                         !string.Equals(sourceHash, skipped.SourceSha256, StringComparison.OrdinalIgnoreCase))
                     {
-                        issues.Add($"Skipped TGA source SHA-256 or byte count changed: {skipped.SourceRelativePath}");
+                        issues.Add($"Skipped TGA source SHA-256 changed or byte count changed: {skipped.SourceRelativePath}");
                         continue;
                     }
                 }
