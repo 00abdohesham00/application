@@ -231,6 +231,22 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         if (tiledDdsManifests.Length == 0)
             Add("Tiled DDS mip package", root, "INFO", "No tiled DDS mip package was discovered.");
 
+        string[] ddsTextureManifests = Find(files, "texture.xenos2d.json");
+        foreach (string manifest in ddsTextureManifests)
+        {
+            Run("DDS to Xenos surface package", manifest, () =>
+            {
+                DdsXbox360TextureVerificationReport result =
+                    new DdsXbox360TextureConversionVerifier().Verify(
+                        manifest, cancellationToken: cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "DDS-derived BC2/BC3 tiled surface manifest, payload length and SHA-256 verified; source replay is not claimed.");
+        }
+        if (ddsTextureManifests.Length == 0)
+            Add("DDS to Xenos surface package", root, "INFO",
+                "No DDS-derived Xenos surface package manifest was discovered.");
+
         string[] tgaTextureManifests = Find(files, TgaXbox360TexturePackageBuilder.ManifestFileName);
         foreach (string manifest in tgaTextureManifests)
         {
