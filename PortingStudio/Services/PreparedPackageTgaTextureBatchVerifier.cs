@@ -153,6 +153,16 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     issues.Add($"TGA package is missing its Xenos resource layout descriptor: {item.SourceRelativePath}");
                     continue;
                 }
+                string tiledPayloadPath = Path.Combine(outputPath, TgaXbox360TexturePackageBuilder.DataFileName);
+                Xbox360TextureResourcePackageVerificationReport layoutVerification =
+                    new Xbox360TextureResourcePackageVerifier().Verify(
+                        layoutDescriptorPath, tiledPayloadPath, cancellationToken);
+                if (!layoutVerification.IsValid)
+                {
+                    issues.Add($"TGA package layout descriptor failed verification ({item.SourceRelativePath}): " +
+                        string.Join("; ", layoutVerification.Errors.Take(16)));
+                    continue;
+                }
                 TgaXbox360TextureVerificationReport verification =
                     new TgaXbox360TexturePackageVerifier().Verify(
                         manifestPath, sourcePath, cancellationToken);
