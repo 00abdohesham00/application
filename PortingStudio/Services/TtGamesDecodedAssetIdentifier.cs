@@ -126,6 +126,12 @@ public sealed class TtGamesDecodedAssetIdentifier
     private static (string Format, string Extension, string Confidence, string Assessment) Detect(
         ReadOnlySpan<byte> data, long length)
     {
+        if (data.Length >= 16 && data.Slice(8, 4).SequenceEqual(".CC4"u8) &&
+            data.Slice(12, 4).SequenceEqual("0TAD"u8))
+            return ("TT Games CC4 DAT/HDR metadata", ".cc4", "high", "CC4/0TAD metadata signature found; inspect the companion DAT/HDR structure before extraction.");
+        if (data.Length >= 20 && data.Slice(4, 4).SequenceEqual(".CC4"u8) &&
+            data.IndexOf("HSERHSER"u8) >= 0)
+            return ("TT Games NuResource candidate", ".cc4", "high", "CC4 plus paired HSER resource-header signatures found; use a title/resource-specific parser before interpreting payloads.");
         if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
             return ("DirectDraw Surface", ".dds", "high", "DDS signature found; run the DDS structural inspector before texture conversion.");
         if (data.Length >= 8 && data[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
