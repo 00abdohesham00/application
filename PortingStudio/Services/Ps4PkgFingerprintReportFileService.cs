@@ -107,7 +107,7 @@ public sealed class Ps4PkgFingerprintReportFileService
             JsonSerializer.Deserialize<Ps4PkgFingerprintReport>(bytes, JsonOptions);
         if (report is null)
             throw new InvalidDataException("PKG fingerprint report could not be deserialized.");
-        ValidateModel(report);
+        ValidateModel(report, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         return report;
     }
