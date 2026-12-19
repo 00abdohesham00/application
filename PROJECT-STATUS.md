@@ -802,3 +802,5 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - These are intermediate-data integrity and conservative screening checks only. They do not create native XPR/XG resources, official GPU microcode or a runnable Xbox 360 title. Windows CI is pending.
 
 - Extended the aggregate-audit regression test with a post-success payload mutation: the same TGA-derived Xenos package must change from PASS to FAIL when its surface bytes are tampered with. Test commit: `432e449`.
+
+- The aggregate readiness audit now also discovers DDS-derived `texture.xenos2d.json` BC2/BC3 surface packages and runs `DdsXbox360TextureConversionVerifier`. It checks descriptor consistency, payload inventory and SHA-256; source replay is not claimed when the original DDS is not supplied. Regression tests assert PASS for the intact package and FAIL after payload mutation. Commit: `bb85ddc`.
