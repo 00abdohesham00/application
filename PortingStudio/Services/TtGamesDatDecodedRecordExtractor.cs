@@ -12,7 +12,8 @@ public sealed record TtGamesDatDecodedRecord(
     string Compression,
     int ChunksDecoded,
     string StoredSha256,
-    string OutputSha256);
+    string OutputSha256,
+    IReadOnlyList<TtGamesDatLogicalFile>? LogicalFiles = null);
 
 public sealed record TtGamesDatDecodedExtractionReport(
     string SourceFile,
@@ -40,7 +41,8 @@ public sealed class TtGamesDatDecodedRecordExtractor
         string datPath,
         IReadOnlyList<TtGamesDatPhysicalRecord> records,
         string outputDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyList<TtGamesDatLogicalFile>? logicalFiles = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(datPath);
         ArgumentNullException.ThrowIfNull(records);
@@ -64,6 +66,17 @@ public sealed class TtGamesDatDecodedRecordExtractor
         FileSystemPathSafety.RejectReparsePoints(parent, "Decoded extraction output parent");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "Decoded extraction output parent");
+
+        if (logicalFiles is { Count: > MaximumRecords })
+            throw new InvalidDataException($"Logical filename map exceeds the {MaximumRecords:N0}-entry extraction limit.");
+        var logicalByPhysical = (logicalFiles ?? Array.Empty<TtGamesDatLogicalFile>())
+            .Where(item => item.HasResolvedName && !string.IsNullOrWhiteSpace(item.ArchivePath))
+            .GroupBy(item => item.PhysicalRecordIndex)
+            .ToDictionary(group => group.Key,
+                group => (IReadOnlyList<TtGamesDatLogicalFile>)group
+                    .OrderBy(item => item.LogicalIndex)
+                    .ThenBy(item => item.ArchivePath, StringComparer.Ordinal)
+                    .ToArray());
 
         var indexes = new HashSet<uint>();
         long requestedStoredBytes = 0;
@@ -149,11 +162,12 @@ public sealed class TtGamesDatDecodedRecordExtractor
                 if (unpackedBytesWritten > MaximumTotalBytes)
                     throw new InvalidDataException("Decoded output exceeded the aggregate extraction budget.");
 
+                logicalByPhysical.TryGetValue(record.Index, out IReadOnlyList<TtGamesDatLogicalFile>? mappedNames);
                 extracted.Add(new(
                     record.Index, fileName, record.PayloadOffset,
                     record.StoredSize, record.UnpackedSize,
                     decoded.Compression, decoded.ChunksDecoded,
-                    storedHash, outputHash));
+                    storedHash, outputHash, mappedNames ?? Array.Empty<TtGamesDatLogicalFile>()));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -194,7 +208,10 @@ public sealed class TtGamesDatDecodedRecordExtractor
                 destination, extracted.AsReadOnly(),
                 new[]
                 {
-                    "Output files contain decompressed record payloads but are not resolved to original game paths.",
+                    "Output files contain decompressed record payloads; any logical paths in the manifest are research-derived name-table mapping hints, not verified original filesystem paths.",
+                    logicalByPhysical.Count == 0
+                        ? "No resolved logical filename map was supplied; records retain numeric physical identifiers only."
+                        : $"Attached {logicalByPhysical.Sum(item => item.Value.Count):N0} resolved logical-name mapping hint(s) to decoded physical records.",
                     "Only LZ2K, DFLT raw-DEFLATE, ZLIB and equal-size raw chunks are supported.",
                     "Unsupported codecs, encrypted content and game-specific asset decoding are not handled."
                 });
