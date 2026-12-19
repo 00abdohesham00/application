@@ -28,7 +28,7 @@ The report writer enforces the external destination rule. This prevents the repo
 | Skinned vertex streams | Existing skeletal batch/palette verification, payload integrity and orphan-payload detection |
 | Material and shader bindings | Material-to-shader bindings, shader source marker/files and bundled texture SHA-256 values |
 | Xenos texture mip packages | Strict bounded manifest parsing, duplicate-field rejection, mip metadata and source/output payload integrity |
-| Tiled DDS mip packages | Mip inventory and payload verification |
+| Tiled DDS mip packages | Strict manifest and mip metadata validation, payload hashes, complete directory inventory, rejection of unlisted files/subdirectories/reparse points |
 | Xenos resource layout | Explicit descriptor, declared package ranges and package SHA-256 |
 
 Only artifacts actually discovered in the selected directory are deeply checked. Missing optional artifact families are reported as INFO rather than treated as failures.
@@ -72,6 +72,7 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Confirm report output inside the package is rejected.
 - Reject inconsistent readiness summary counters, package-integrity flag mismatches, false native-readiness claims and path-traversal finding paths before writing a report.
 - Confirm pre-cancelled audits stop before scanning.
+- Verify that tiled DDS mip packages contain exactly the manifest and declared mip payload files; reject extra files, unexpected directories, reparse points and excess directory entries.
 
 At checkpoint `02e39ba486c48ac0e3f3c33b017827c37cd9a148`, Windows push CI passed the WPF Release build and selected focused tests. The Xbox 360 vertex-stream suite reported **27 passed, 0 failed**. The Windows PR workflow passed on the workflow-expansion checkpoint. Shader-generation, Xenos DDS tiler and source-asset cancellation suites now run on every push/PR and passed on checkpoint `d6e23c648f5a0c5224767fb7b78f15c3f3b814e6`. The complete regression suite remains manually triggerable and was skipped in this run.
 
