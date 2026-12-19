@@ -1,3 +1,12 @@
+## 2026-12-19 — Neutral skeletal animation sampling (CI pending)
+
+- Added `SkeletalAnimationSampler` for deterministic engine-neutral pose evaluation from the neutral skeletal interchange model and a caller-supplied bind pose.
+- Translation and scale are linearly interpolated; normalized quaternion rotations use spherical interpolation. Per-track keyframe lookup uses binary search.
+- Explicit Clamp and Loop modes handle sample times outside the clip duration. Untracked joints preserve the supplied bind-pose transform.
+- Added focused integration assertions for midpoint translation, normalized rotation output, clamp endpoint behavior, loop wrap, sparse tracks and cancellation.
+- This is not proprietary PS4 animation decoding, game-specific timing/loop metadata, skeleton retargeting, blending, root motion, compression or native Xbox 360 animation serialization.
+- Windows push/PR CI must pass before asking the user to pull.
+- Documentation: `docs/SKELETAL_ANIMATION_SAMPLING.md`.
 ## 2026-12-19 — Coordinate conversion integrated into prepared skeletal packages (CI passed on 2707f3a)
 
 - Prepared-package skeletal integration now accepts an optional explicit `MeshCoordinateTransform`. The default path still preserves the original interchange byte-for-byte.

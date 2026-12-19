@@ -61,6 +61,48 @@ try
         result.AnimationStreamDirectory!, source).IsValid,
         "animation stream rejects a source with the wrong filename even when its content hash matches");
 
+    var bindPose = new SkeletalLocalTransform[]
+    {
+        new(Vector3.Zero, Quaternion.Identity, Vector3.One)
+    };
+    SkeletalAnimationPose midpoint = new SkeletalAnimationSampler().Sample(
+        animation, bindPose, 0.5f);
+    Assert(Math.Abs(midpoint.SampleTimeSeconds - 0.5f) < 0.0001f &&
+        Vector3.Distance(midpoint.JointTransforms[0].Translation, new Vector3(0, 0.05f, 0)) < 0.0001f,
+        "animation sampler linearly interpolates local translation at a midpoint");
+    Assert(Math.Abs(midpoint.JointTransforms[0].Rotation.Length() - 1f) < 0.0001f,
+        "animation sampler returns normalized quaternion rotations");
+    SkeletalAnimationPose clamped = new SkeletalAnimationSampler().Sample(
+        animation, bindPose, 3f);
+    Assert(clamped.SampleTimeSeconds == 1f &&
+        Vector3.Distance(clamped.JointTransforms[0].Translation, new Vector3(0, 0.1f, 0)) < 0.0001f,
+        "clamp sampling holds the final keyframe outside the clip duration");
+    SkeletalAnimationPose looped = new SkeletalAnimationSampler().Sample(
+        animation, bindPose, 1.25f, SkeletalAnimationSamplingMode.Loop);
+    Assert(Math.Abs(looped.SampleTimeSeconds - 0.25f) < 0.0001f &&
+        Vector3.Distance(looped.JointTransforms[0].Translation, new Vector3(0, 0.025f, 0)) < 0.0001f,
+        "loop sampling wraps time and evaluates the wrapped keyframe interval");
+    var twoJointBindPose = new[]
+    {
+        new SkeletalLocalTransform(Vector3.Zero, Quaternion.Identity, Vector3.One),
+        new SkeletalLocalTransform(new Vector3(4, 5, 6), Quaternion.Identity, Vector3.One)
+    };
+    SkeletalAnimationPose sparsePose = new SkeletalAnimationSampler().Sample(
+        animation, twoJointBindPose, 0.5f);
+    Assert(sparsePose.JointTransforms[1].Translation == new Vector3(4, 5, 6),
+        "joints without animation tracks retain their supplied bind-pose transforms");
+    using (var cancelledSample = new CancellationTokenSource())
+    {
+        cancelledSample.Cancel();
+        try
+        {
+            new SkeletalAnimationSampler().Sample(
+                animation, bindPose, 0.5f, cancellationToken: cancelledSample.Token);
+            throw new Exception("pre-cancelled animation sampling should throw");
+        }
+        catch (OperationCanceledException) { }
+    }
+
     string convertedPackage = Path.Combine(temporaryRoot, "converted-package");
     Directory.CreateDirectory(convertedPackage);
     byte[] originalSourceBytes = File.ReadAllBytes(source);
