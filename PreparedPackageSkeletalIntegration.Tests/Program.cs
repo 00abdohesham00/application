@@ -392,6 +392,45 @@ try
         "unified pipeline refuses to stale an existing supplemental skeletal package manifest");
 
 
+    string multiMipAssetScenePackage = Path.Combine(temporaryRoot, "multi-mip-assetscene-package");
+    string multiMipAssetSceneDirectory = Path.Combine(multiMipAssetScenePackage,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(multiMipAssetSceneDirectory);
+    byte[] multiMipTexturePixels = Enumerable.Range(0, 20).Select(value => (byte)(value * 7)).ToArray();
+    var multiMipAssetScene = new AssetScene
+    {
+        Name = "multi mip texture fixture",
+        Textures = new[]
+        {
+            new TextureAsset("texture:multi-mip", "multi mip diffuse",
+                Provenance.Synthetic("prepared multi-mip texture test"),
+                SurfaceKind.Texture2D, TextureFormat.Rgba8, ColorSpace.Srgb,
+                AlphaMode.Straight, MemoryLayout.Linear, 2, 2, 1, 1,
+                new[]
+                {
+                    new MipLevel(0, 2, 2, 1, 0, 16),
+                    new MipLevel(1, 1, 1, 1, 16, 4)
+                }, multiMipTexturePixels)
+        }
+    };
+    File.WriteAllBytes(Path.Combine(multiMipAssetSceneDirectory, "multi-mip.assetscene.v1.json"),
+        AssetSceneJson.Serialize(multiMipAssetScene));
+    PreparedPackageAssetSceneXenosTextureResult multiMipBatch =
+        new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+            multiMipAssetScenePackage, Xbox360TextureEndianMode.None);
+    string multiMipReportPath = Path.Combine(multiMipBatch.OutputDirectory,
+        PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName);
+    PreparedPackageAssetSceneXenosTextureReport verifiedMultiMipBatch =
+        new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, multiMipReportPath);
+    Assert(multiMipBatch.TexturesConverted == 1 &&
+        verifiedMultiMipBatch.Items.Single().SourceMipCount == 2 &&
+        verifiedMultiMipBatch.Items.Single().Mips.Count == 2 &&
+        verifiedMultiMipBatch.Items.Single().Mips[1].Level == 1 &&
+        verifiedMultiMipBatch.Items.Single().Mips[1].PayloadOffset ==
+            verifiedMultiMipBatch.Items.Single().Mips[0].PayloadBytes,
+        "prepared-package AssetScene Xenos batch converts, reports and independently verifies every mip level");
+
     string unsupportedAssetScenePackage = Path.Combine(temporaryRoot, "unsupported-assetscene-package");
     string unsupportedAssetSceneDirectory = Path.Combine(
         unsupportedAssetScenePackage, "Xbox360-Preparation", "AssetScenes");
