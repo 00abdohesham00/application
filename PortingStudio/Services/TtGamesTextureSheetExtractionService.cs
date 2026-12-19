@@ -84,6 +84,12 @@ public sealed class TtGamesTextureSheetExtractionService
             if (inspection.Width != document.AtlasWidth ||
                 inspection.Height != document.AtlasHeight)
                 throw new InvalidDataException("Extracted DDS atlas dimensions disagree with the TSH header inspection.");
+            long ddsDataOffset = inspection.HasDx10Header ? 148 : 128;
+            long availablePayloadBytes = new FileInfo(atlasPath).Length - ddsDataOffset;
+            if (inspection.EstimatedPayloadBytes >= 0 &&
+                inspection.EstimatedPayloadBytes > availablePayloadBytes)
+                throw new InvalidDataException(
+                    $"Embedded DDS atlas payload is truncated: expected at least {inspection.EstimatedPayloadBytes:N0} bytes after its header, found {availablePayloadBytes:N0}.");
 
             string atlasHash = Convert.ToHexString(SHA256.HashData(document.AtlasDdsBytes)).ToLowerInvariant();
             byte[] writtenAtlas = File.ReadAllBytes(atlasPath);
