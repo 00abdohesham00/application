@@ -125,7 +125,33 @@ public sealed class WriteSceneStage : IPipelineStage
         File.WriteAllBytes(path, bytes);
         var back = AssetSceneJson.Read(path);
         if (!AssetSceneJson.Serialize(back, true).AsSpan().SequenceEqual(bytes)) return StageOutcome.Fail("Read-back of assetscene.v1.json differs from what was written.");
-        ctx.OutputHashes["assetscene.v1.json"] = SafeIo.Sha256Hex(bytes);
-        return StageOutcome.Ok("scene written and read back");
+        string sceneHash = SafeIo.Sha256Hex(bytes);
+        var graph = AssetSceneDependencyGraphBuilder.Build(back);
+        if (!graph.IsDependencyClosed)
+            return StageOutcome.Fail($"Dependency graph contains {graph.UnresolvedReferenceCount} unresolved reference(s) after validation.");
+        var manifest = new AssetSceneDependencyManifest("assetscene.dependencies.v1", sceneHash, graph);
+        var manifestOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = true
+        };
+        byte[] manifestBytes = JsonSerializer.SerializeToUtf8Bytes(manifest, manifestOptions);
+        string manifestPath = Path.Combine(ctx.StagingDirectory, "assetscene.dependencies.v1.json");
+        File.WriteAllBytes(manifestPath, manifestBytes);
+        var manifestBack = JsonSerializer.Deserialize<AssetSceneDependencyManifest>(manifestBytes, manifestOptions);
+        if (manifestBack is null ||
+            !JsonSerializer.SerializeToUtf8Bytes(manifestBack, manifestOptions).AsSpan().SequenceEqual(manifestBytes) ||
+            manifestBack.AssetSceneSha256 != sceneHash ||
+            !manifestBack.Graph.IsDependencyClosed ||
+            manifestBack.Graph.Edges.Count != graph.Edges.Count)
+            return StageOutcome.Fail("Dependency manifest read-back or source-hash linkage failed.");
+        ctx.OutputHashes["assetscene.v1.json"] = sceneHash;
+        ctx.OutputHashes["assetscene.dependencies.v1.json"] = SafeIo.Sha256Hex(manifestBytes);
+        return StageOutcome.Ok($"AssetScene and {graph.Edges.Count} typed dependency edge(s) written and read back.");
     }
 }
+
+public sealed record AssetSceneDependencyManifest(
+    string Schema,
+    string AssetSceneSha256,
+    AssetSceneDependencyGraph Graph);
