@@ -174,6 +174,21 @@ try
             "TGA batch verifier propagates cancellation while validating unsupported-source inventory");
     }
     string skippedSource = Path.Combine(unsupportedDirectory, "unsupported.tga");
+    string unsupportedReportPath = Path.Combine(unsupportedPackage, "Xbox360-Preparation", "TgaTexturePackages",
+        PreparedPackageTgaTextureBatchService.ReportFileName);
+    byte[] originalUnsupportedReport = File.ReadAllBytes(unsupportedReportPath);
+    JsonNode incorrectSkippedLengthReport = JsonNode.Parse(originalUnsupportedReport)!;
+    incorrectSkippedLengthReport["skipped"]![0]!["sourceBytes"] =
+        incorrectSkippedLengthReport["skipped"]![0]!["sourceBytes"]!.GetValue<long>() + 1;
+    File.WriteAllText(unsupportedReportPath,
+        incorrectSkippedLengthReport.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    PreparedPackageTgaTextureBatchVerificationReport changedSkippedLength =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
+    Assert(!changedSkippedLength.IsValid && changedSkippedLength.Issues.Any(issue =>
+        issue.Contains("Skipped TGA source size changed", StringComparison.Ordinal)),
+        "TGA batch verifier rejects a skipped-source report with a tampered byte count");
+    File.WriteAllBytes(unsupportedReportPath, originalUnsupportedReport);
+
     byte[] originalUnsupported = File.ReadAllBytes(skippedSource);
     byte[] replacedUnsupported = (byte[])originalUnsupported.Clone();
     replacedUnsupported[17] ^= 0x10;
