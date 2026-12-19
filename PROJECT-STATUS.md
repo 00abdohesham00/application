@@ -1,3 +1,10 @@
+## 2026-12-20 — Strict Xenos batch-report parsing and bounded inventories
+
+- Xenos batch verification now rejects duplicate JSON property names, unknown report fields, trailing commas and comments instead of silently accepting ambiguous or schema-drifted reports.
+- Report verification enforces the same scene/texture inventory limits as conversion and requires the report to be stored at its canonical output path.
+- Added regression coverage for duplicate properties, unknown fields, and a report copied outside the canonical output directory.
+- These are integrity and input-hardening improvements to the intermediate tiled-surface workflow; they do not add native XPR/XG serialization. Windows CI remains unverified for this checkpoint.
+
 ## 2026-12-20 — Bounded-memory AssetScene Xenos package verification
 
 - Changed prepared-package verification to hash tiled payloads and individual mip byte ranges through fixed-size streaming buffers rather than allocating a second full payload array and a temporary array for every mip.
