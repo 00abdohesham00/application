@@ -234,10 +234,19 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
         Xbox360SkinnedVertexStreamManifest? manifest;
         try
         {
-            using var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (stream.Length is <= 0 or > 64L * 1024 * 1024)
-                return Failure("Skinned vertex-stream manifest is outside the supported size limit.");
-            using JsonDocument document = JsonDocument.Parse(stream,
+            byte[] manifestBytes;
+            using (var stream = new FileStream(
+                manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                64 * 1024, FileOptions.SequentialScan))
+            {
+                if (stream.Length is <= 0 or > 64L * 1024 * 1024)
+                    return Failure("Skinned vertex-stream manifest is outside the supported size limit.");
+                manifestBytes = new byte[checked((int)stream.Length)];
+                stream.ReadExactly(manifestBytes);
+                if (stream.ReadByte() != -1 || stream.Length != manifestBytes.LongLength)
+                    return Failure("Skinned vertex-stream manifest changed while it was being read.");
+            }
+            using JsonDocument document = JsonDocument.Parse(manifestBytes,
                 new JsonDocumentOptions { MaxDepth = 64 });
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
                 HasDuplicateProperties(document.RootElement))
