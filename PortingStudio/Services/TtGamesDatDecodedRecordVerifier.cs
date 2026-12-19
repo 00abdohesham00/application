@@ -62,7 +62,7 @@ public sealed class TtGamesDatDecodedRecordVerifier
             document = JsonDocument.Parse(File.ReadAllBytes(manifestPath),
                 new JsonDocumentOptions { MaxDepth = 32, CommentHandling = JsonCommentHandling.Disallow });
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             issues.Add(new("invalid-manifest", "manifest.json", ex.Message));
             return Result(root, 0, 0, 0, 0, issues, warnings);
