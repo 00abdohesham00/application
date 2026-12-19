@@ -540,6 +540,43 @@ try
 
 
     string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
+    string schemaProperty = "\"schema\": \"PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v2\",";
+    string duplicateSchemaReport = originalMultiMipReport.Replace(
+        schemaProperty,
+        schemaProperty + Environment.NewLine + "  " + schemaProperty,
+        StringComparison.Ordinal);
+    File.WriteAllText(multiMipReportPath, duplicateSchemaReport);
+    bool duplicateReportPropertyRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, multiMipReportPath);
+    }
+    catch (InvalidDataException) { duplicateReportPropertyRejected = true; }
+    finally
+    {
+        File.WriteAllText(multiMipReportPath, originalMultiMipReport);
+    }
+    Assert(duplicateReportPropertyRejected,
+        "AssetScene Xenos verifier rejects duplicate JSON properties instead of accepting ambiguous report values");
+
+    string unknownFieldReport = originalMultiMipReport.Replace(
+        "{", "{\"unexpectedField\": true,", StringComparison.Ordinal);
+    File.WriteAllText(multiMipReportPath, unknownFieldReport);
+    bool unknownReportFieldRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, multiMipReportPath);
+    }
+    catch (System.Text.Json.JsonException) { unknownReportFieldRejected = true; }
+    finally
+    {
+        File.WriteAllText(multiMipReportPath, originalMultiMipReport);
+    }
+    Assert(unknownReportFieldRejected,
+        "AssetScene Xenos verifier rejects unknown report fields rather than silently ignoring schema drift");
+
     File.WriteAllText(multiMipReportPath,
         originalMultiMipReport.Replace(((char)34).ToString() + "pitchInPixels" + ((char)34) + ": 32",
             ((char)34).ToString() + "pitchInPixels" + ((char)34) + ": 64",
