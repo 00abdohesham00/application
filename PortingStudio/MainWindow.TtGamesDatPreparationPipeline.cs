@@ -111,12 +111,14 @@ public partial class MainWindow
                 cancellation.Token);
 
             StatusText.Text = "Combined CC4 preparation pipeline completed.";
-            FooterText.Text = $"Decoded {result.DecodedRecordsWritten:N0} records; identified {result.RecognizedAssets:N0} recognized assets; extracted {result.LogicalFilesWritten:N0} resolved paths.";
+            FooterText.Text = $"Decoded and verified {result.DecodedRecordsVerified:N0} records and {result.StoredSourceRangesVerified:N0} source ranges; identified {result.RecognizedAssets:N0} assets; extracted {result.LogicalFilesWritten:N0} resolved paths.";
             MessageBox.Show(this,
                 $"CC4 preparation completed.\n\n" +
                 $"Physical records: {result.PhysicalRecordsDiscovered:N0}\n" +
                 $"Logical filename entries: {result.LogicalFilesDiscovered:N0}\n" +
                 $"Decoded records: {result.DecodedRecordsWritten:N0}\n" +
+                $"Decoded outputs verified: {result.DecodedRecordsVerified:N0}\n" +
+                $"Original DAT ranges re-hashed: {result.StoredSourceRangesVerified:N0}\n" +
                 $"Recognized assets: {result.RecognizedAssets:N0}\n" +
                 $"Unknown assets: {result.UnknownAssets:N0}\n" +
                 $"Resolved logical files written: {result.LogicalFilesWritten:N0}\n\n" +

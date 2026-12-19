@@ -321,6 +321,8 @@ try
         Check("Runs the combined CC4 preparation pipeline through decoded and logical outputs",
             pipeline.PhysicalRecordsDiscovered == 1 &&
             pipeline.DecodedRecordsWritten == 1 &&
+            pipeline.DecodedRecordsVerified == 1 &&
+            pipeline.StoredSourceRangesVerified == 1 &&
             pipeline.LogicalFilesWritten == 1 &&
             File.Exists(Path.Combine(pipelineOutput, "decoded-records", "record-00000000.decoded.bin")) &&
             File.Exists(Path.Combine(pipelineOutput, "decoded-records", "asset-identification.json")) &&

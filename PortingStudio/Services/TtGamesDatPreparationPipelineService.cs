@@ -11,6 +11,8 @@ public sealed record TtGamesDatPreparationPipelineResult(
     int PhysicalRecordsDiscovered,
     int LogicalFilesDiscovered,
     int DecodedRecordsWritten,
+    int DecodedRecordsVerified,
+    int StoredSourceRangesVerified,
     int RecognizedAssets,
     int UnknownAssets,
     int LogicalFilesWritten,
@@ -103,6 +105,18 @@ public sealed class TtGamesDatPreparationPipelineService
             TtGamesDatDecodedExtractionReport decoded =
                 new TtGamesDatDecodedRecordExtractor().Extract(
                     source, physicalRecords, decodedDirectory, cancellationToken, logicalFiles);
+            TtGamesDatDecodedVerificationReport decodedVerification =
+                new TtGamesDatDecodedRecordVerifier().Verify(
+                    decodedDirectory, source, cancellationToken);
+            if (!decodedVerification.IsValid ||
+                decodedVerification.RecordsVerified != decoded.RecordsWritten ||
+                decodedVerification.StoredSourceRangesVerified != decoded.RecordsWritten)
+            {
+                string issues = string.Join("; ", decodedVerification.Issues.Select(issue =>
+                    issue.Code + ": " + issue.Message));
+                throw new InvalidDataException(
+                    "Decoded DAT output/provenance verification failed before asset identification. " + issues);
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             TtGamesDecodedAssetInventoryReport inventory =
@@ -147,6 +161,8 @@ public sealed class TtGamesDatPreparationPipelineService
                 physicalRecordsDiscovered = physicalRecords.Count,
                 logicalFilesDiscovered = logicalFiles.Count,
                 decodedRecordsWritten = decoded.RecordsWritten,
+                decodedRecordsVerified = decodedVerification.RecordsVerified,
+                storedSourceRangesVerified = decodedVerification.StoredSourceRangesVerified,
                 decodedBytesWritten = decoded.UnpackedBytesWritten,
                 recognizedAssets = inventory.RecognizedFiles,
                 unknownAssets = inventory.UnknownFiles,
@@ -180,6 +196,7 @@ public sealed class TtGamesDatPreparationPipelineService
             return new(
                 Path.GetFileName(source), destination, header.Format, sourceLength,
                 physicalRecords.Count, logicalFiles.Count, decoded.RecordsWritten,
+                decodedVerification.RecordsVerified, decodedVerification.StoredSourceRangesVerified,
                 inventory.RecognizedFiles, inventory.UnknownFiles,
                 logical?.FilesWritten ?? 0,
                 Path.Combine(destination, ReportFileName), warnings.AsReadOnly());
