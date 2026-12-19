@@ -72,6 +72,13 @@ try
         new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
     Assert(unsupportedAudit.IsValid && unsupportedAudit.UnsupportedSourcesVerified == 1,
         "unsupported TGA skip inventory reconciles independently");
+    string skippedSource = Path.Combine(unsupportedDirectory, "unsupported.tga");
+    WriteTga(skippedSource);
+    PreparedPackageTgaTextureBatchVerificationReport falseSkip =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
+    Assert(!falseSkip.IsValid && falseSkip.Issues.Any(issue =>
+        issue.Contains("marked unsupported but decodes successfully", StringComparison.Ordinal)),
+        "TGA batch verifier rejects a supported image falsely listed as skipped");
 
     string preparationOnlyPackage = Path.Combine(temporaryRoot, "preparation-only-package");
     string generatedDirectory = Path.Combine(preparationOnlyPackage, "Xbox360-Preparation", "previous");
