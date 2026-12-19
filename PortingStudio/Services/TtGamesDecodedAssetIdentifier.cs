@@ -138,7 +138,7 @@ public sealed class TtGamesDecodedAssetIdentifier
         if (data.Length >= 12 && data[..4].SequenceEqual("KTX "u8) && data.Slice(4, 4).SequenceEqual("20\u0000"u8))
             return ("KTX2 texture", ".ktx2", "high", "KTX2 signature found; format and level index need a dedicated validator.");
         if (data.Length >= 18 && (data[2] is 2 or 3 or 10 or 11) &&
-            data[12] != 0 && data[13] == 0 && data[14] != 0 && data[15] == 0 &&
+            System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(12, 2)) is > 0 and <= 32768 && System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(14, 2)) is > 0 and <= 32768 &&
             data[16] is 8 or 16 or 24 or 32)
             return ("TGA image candidate", ".tga", "medium", "TGA header fields are plausible; TGA has no fixed magic signature, so verify dimensions and pixel layout.");
         if (data.Length >= 4 && data[..4].SequenceEqual("OggS"u8))
