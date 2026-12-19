@@ -19,7 +19,8 @@ public sealed record TtGamesDecodedAssetFinding(
     string? SourceCompression = null,
     int? SourceChunksDecoded = null,
     string? SourceStoredSha256 = null,
-    bool SourceManifestVerified = false);
+    bool SourceManifestVerified = false,
+    IReadOnlyList<TtGamesDatLogicalFile>? SourceLogicalFiles = null);
 
 public sealed record TtGamesDecodedAssetCategorySummary(
     string DetectedFormat,
@@ -116,7 +117,8 @@ public sealed class TtGamesDecodedAssetIdentifier
                     detected.Format, detected.Extension, detected.Confidence, detected.Assessment,
                     verified ? source.PayloadOffset : null, verified ? source.StoredSize : null,
                     verified ? source.UnpackedSize : null, verified ? source.Compression : null,
-                    verified ? source.ChunksDecoded : null, verified ? source.StoredSha256 : null, verified));
+                    verified ? source.ChunksDecoded : null, verified ? source.StoredSha256 : null,
+                    verified, verified ? source.LogicalFiles : null));
             }
             else
                 findings.Add(new(index, Path.GetFileName(path), length, hash,
@@ -181,7 +183,8 @@ public sealed class TtGamesDecodedAssetIdentifier
 
     private sealed record DecodedManifestEntry(
         uint Index, string FileName, ulong PayloadOffset, uint StoredSize, uint UnpackedSize,
-        string Compression, int ChunksDecoded, string StoredSha256, string OutputSha256);
+        string Compression, int ChunksDecoded, string StoredSha256, string OutputSha256,
+        IReadOnlyList<TtGamesDatLogicalFile> LogicalFiles);
 
     private static IReadOnlyDictionary<uint, DecodedManifestEntry> ReadDecodedManifest(
         string root, List<string> warnings, CancellationToken cancellationToken)
@@ -222,7 +225,8 @@ public sealed class TtGamesDecodedAssetIdentifier
                     item.GetProperty("compression").GetString() ?? string.Empty,
                     item.GetProperty("chunksDecoded").GetInt32(),
                     item.GetProperty("storedSha256").GetString() ?? string.Empty,
-                    item.GetProperty("outputSha256").GetString() ?? string.Empty);
+                    item.GetProperty("outputSha256").GetString() ?? string.Empty,
+                    ReadLogicalNameHints(item, item.GetProperty("index").GetUInt32()));
                 if (entry.FileName != $"record-{entry.Index:D8}.decoded.bin" ||
                     entry.StoredSize == 0 || entry.UnpackedSize == 0 ||
                     entry.PayloadOffset > (ulong)sourceLength ||
@@ -240,6 +244,31 @@ public sealed class TtGamesDecodedAssetIdentifier
             warnings.Add($"Decoded-record manifest could not be trusted; source provenance was withheld: {ex.Message}");
             return new Dictionary<uint, DecodedManifestEntry>();
         }
+    }
+
+    private static IReadOnlyList<TtGamesDatLogicalFile> ReadLogicalNameHints(
+        JsonElement record, uint physicalRecordIndex)
+    {
+        if (!record.TryGetProperty("logicalFiles", out JsonElement logicalFiles))
+            return Array.Empty<TtGamesDatLogicalFile>();
+        if (logicalFiles.ValueKind != JsonValueKind.Array || logicalFiles.GetArrayLength() > 4096)
+            throw new InvalidDataException($"Decoded record {physicalRecordIndex} has an invalid logical filename hint array.");
+        var result = new List<TtGamesDatLogicalFile>(logicalFiles.GetArrayLength());
+        foreach (JsonElement item in logicalFiles.EnumerateArray())
+        {
+            uint logicalIndex = item.GetProperty("logicalIndex").GetUInt32();
+            string archivePath = item.GetProperty("archivePath").GetString() ?? string.Empty;
+            uint mappedPhysicalIndex = item.GetProperty("physicalRecordIndex").GetUInt32();
+            bool resolved = item.GetProperty("hasResolvedName").GetBoolean();
+            string mappingMethod = item.GetProperty("mappingMethod").GetString() ?? string.Empty;
+            if (!resolved || mappedPhysicalIndex != physicalRecordIndex ||
+                archivePath.Length is < 1 or > 1024 ||
+                mappingMethod.Length is < 1 or > 128 ||
+                archivePath.Any(character => character < 32))
+                throw new InvalidDataException($"Decoded record {physicalRecordIndex} contains an invalid logical filename hint.");
+            result.Add(new(logicalIndex, archivePath, mappedPhysicalIndex, true, mappingMethod));
+        }
+        return result.AsReadOnly();
     }
 
     private static bool IsSha256(string value) =>
