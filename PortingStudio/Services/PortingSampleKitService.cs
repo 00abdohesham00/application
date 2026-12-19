@@ -225,7 +225,11 @@ public sealed class PortingSampleKitVerifier
             throw new DirectoryNotFoundException("Sample-kit directory was not found.");
         FileSystemPathSafety.RejectReparsePoints(root, "Sample-kit root");
         string manifestPath = Path.Combine(root, PortingSampleKitService.ManifestFileName);
+        string readmePath = Path.Combine(root, PortingSampleKitService.ReadmeFileName);
         FileSystemPathSafety.RejectReparsePoints(manifestPath, "Sample-kit manifest");
+        FileSystemPathSafety.RejectReparsePoints(readmePath, "Sample-kit README");
+        if (!File.Exists(readmePath))
+            throw new InvalidDataException("Sample-kit README is missing.");
 
         byte[] bytes;
         using (var input = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -314,7 +318,7 @@ public sealed class PortingSampleKitVerifier
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
-            var names = new HashSet<string>(StringComparer.Ordinal);
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (JsonProperty property in element.EnumerateObject())
             {
                 if (!names.Add(property.Name))
