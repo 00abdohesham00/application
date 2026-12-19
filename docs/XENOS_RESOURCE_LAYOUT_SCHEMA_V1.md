@@ -107,7 +107,7 @@ This verifies descriptor-to-file length consistency and records package identity
 
 Packed mip tails remain unsupported by schema-v1 even though their block offsets and aggregate address extents can now be calculated for research. Do not treat this as full tail allocation/placement support.
 
-The audit workflow now uses the 3D guest-layout planner for 3D volume descriptors; 2D arrays and one six-face cube use the separate `TextureExtent` storage planner. The 3D planner does not enable packed mip tails or native XPR/XG output.
+The audit workflow now uses the 3D guest-layout planner for 3D volume descriptors; 2D arrays and one six-face cube use the separate `TextureExtent` storage planner. The aggregate readiness report includes numeric base/mip declared-versus-reference byte counts and per-mip pitch/stride/offset evidence, not just a generic PASS/INFO label. The 3D planner does not enable packed mip tails or native XPR/XG output.
 
 ## Aggregate readiness storage assessment
 
