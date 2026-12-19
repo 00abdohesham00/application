@@ -6232,15 +6232,16 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         validDdsBatch.TiledPayloadBytesVerified == geometryPipeline.Textures.Items[0].TiledPayloadBytes);
     string ddsBatchReportPath = Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json");
     string originalDdsBatchReport = File.ReadAllText(ddsBatchReportPath);
+    var ddsBatchJsonOptions = new System.Text.Json.JsonSerializerOptions
+    {
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+    };
     PreparedPackageDdsTextureBatchReport parsedDdsBatchReport =
         System.Text.Json.JsonSerializer.Deserialize<PreparedPackageDdsTextureBatchReport>(
-            originalDdsBatchReport)!;
+            originalDdsBatchReport, ddsBatchJsonOptions)!;
     File.WriteAllText(ddsBatchReportPath, System.Text.Json.JsonSerializer.Serialize(
         parsedDdsBatchReport with { PackagesGenerated = parsedDdsBatchReport.PackagesGenerated + 1 },
-        new System.Text.Json.JsonSerializerOptions
-        {
-            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
-        }));
+        ddsBatchJsonOptions));
     PreparedPackageDdsTextureBatchVerificationReport tamperedDdsBatch =
         new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
     File.WriteAllText(ddsBatchReportPath, originalDdsBatchReport);
