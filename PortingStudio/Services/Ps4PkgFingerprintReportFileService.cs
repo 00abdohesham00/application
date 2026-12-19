@@ -112,6 +112,40 @@ public sealed class Ps4PkgFingerprintReportFileService
         return report;
     }
 
+    public Ps4PkgFingerprintReport VerifyAgainstPackage(
+        string reportPath,
+        string packagePath,
+        CancellationToken cancellationToken = default)
+    {
+        Ps4PkgFingerprintReport saved = Read(reportPath, cancellationToken);
+        Ps4PkgFingerprintReport current =
+            new Ps4PkgEntryFingerprintService().Fingerprint(packagePath, cancellationToken);
+        if (!string.Equals(saved.SourceFileName, current.SourceFileName, StringComparison.Ordinal) ||
+            saved.SourceLength != current.SourceLength ||
+            !string.Equals(saved.ContentId, current.ContentId, StringComparison.Ordinal) ||
+            saved.EntryCount != current.EntryCount ||
+            saved.BytesHashed != current.BytesHashed ||
+            saved.EncryptedEntryCount != current.EncryptedEntryCount)
+            throw new InvalidDataException("Saved PKG fingerprint summary does not match the selected source package.");
+
+        for (int i = 0; i < saved.Entries.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Ps4PkgEntryFingerprint expected = saved.Entries[i];
+            Ps4PkgEntryFingerprint actual = current.Entries[i];
+            if (expected.EntryId != actual.EntryId ||
+                !string.Equals(expected.EntryName, actual.EntryName, StringComparison.Ordinal) ||
+                expected.Offset != actual.Offset || expected.Size != actual.Size ||
+                expected.IsEncrypted != actual.IsEncrypted ||
+                !string.Equals(expected.RawPayloadSha256, actual.RawPayloadSha256,
+                    StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    $"Saved PKG fingerprint entry at index {i} does not match the selected source package.");
+        }
+
+        return saved;
+    }
+
     private static void ValidateModel(
         Ps4PkgFingerprintReport report, CancellationToken cancellationToken)
     {

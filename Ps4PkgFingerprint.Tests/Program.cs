@@ -33,6 +33,23 @@ try
         reopenedReport.Entries[0].RawPayloadSha256 != report.Entries[0].RawPayloadSha256)
         throw new Exception("PKG fingerprint report did not survive validated JSON round-trip.");
 
+    Ps4PkgFingerprintReport verifiedSavedReport =
+        reportFiles.VerifyAgainstPackage(fingerprintReportPath, path);
+    if (verifiedSavedReport.EntryCount != report.EntryCount)
+        throw new Exception("PKG fingerprint report did not verify against its original source package.");
+
+    string alteredHashReport = Path.Combine(root, "altered-hash-report.json");
+    string alteredJson = File.ReadAllText(fingerprintReportPath);
+    string originalHash = report.Entries[0].RawPayloadSha256;
+    char replacementHashChar = originalHash[0] == 'A' ? 'B' : 'A';
+    string alteredHash = replacementHashChar + originalHash[1..];
+    File.WriteAllText(alteredHashReport, alteredJson.Replace(originalHash, alteredHash, StringComparison.Ordinal));
+    bool alteredHashRejected = false;
+    try { _ = reportFiles.VerifyAgainstPackage(alteredHashReport, path); }
+    catch (InvalidDataException) { alteredHashRejected = true; }
+    if (!alteredHashRejected)
+        throw new Exception("PKG fingerprint report accepted a valid-format but incorrect payload hash.");
+
     string duplicatePropertyReport = Path.Combine(root, "duplicate-property-report.json");
     File.WriteAllText(duplicatePropertyReport,
         File.ReadAllText(fingerprintReportPath).Replace(

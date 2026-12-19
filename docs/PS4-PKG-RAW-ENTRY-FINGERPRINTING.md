@@ -48,3 +48,8 @@ The full entry-table reader now acquires its read-only source handle before insp
 Raw-entry fingerprint JSON is now written through a bounded report-file service. Before publication it serializes to a same-directory temporary file, reopens the temporary report, rejects duplicate/case-variant or unsupported JSON properties, checks required schema fields and entry bounds, and runs the comparison service's full inventory invariant validation. Only after that round-trip succeeds is the report atomically moved into place. The reader can validate report structure and internal totals but cannot independently recompute raw payload hashes without the original PKG.
 
 The writer/reader validation also observes cancellation while checking entry invariants, so a very large inventory does not force the UI to wait through a complete second validation pass after cancellation has been requested.
+
+
+### Rechecking a saved inventory against its source
+
+The report-file service also exposes an explicit source-verification operation. It re-fingerprints the selected PKG and compares source filename/length/content ID, summary counts and every entry's ID, label, offset, size, encryption flag and SHA-256. A report can therefore be checked after it has been moved or archived; structurally valid but altered hashes are rejected. This operation reads the source package again and does not modify it.

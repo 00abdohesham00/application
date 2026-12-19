@@ -1,3 +1,8 @@
+## Reverify archived fingerprint reports against source PKG (2026-12-19; CI pending)
+
+- Added `VerifyAgainstPackage` to reopen a saved report, fingerprint the selected source PKG again, and compare source metadata plus every entry field and SHA-256.
+- Added regression coverage for successful source revalidation and rejection of a syntactically valid but tampered SHA-256 value.
+
 ## Fingerprint report cancellation and test fixture correction (2026-12-19; CI pending)
 
 - Passed cancellation through report-model invariant validation for large inventories.
