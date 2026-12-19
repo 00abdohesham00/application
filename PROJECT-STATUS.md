@@ -766,3 +766,12 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - Added focused tests for nested path reconstruction, unresolved-name skipping, manifest provenance, overwrite refusal and traversal rejection. Added **Extract Resolved CC4 Paths** and cancellation controls to the WPF desktop workflow, with a warning that the mapping is research-derived and not yet validated against real LEGO samples.
 - The decoded-record identifier also recognizes the CC4/0TAD metadata marker and paired HSER NuResource signature, with a synthetic TSH fixture test; this is signature triage, not full NuResource parsing.
 - CI is pending. This is not complete archive reconstruction: real-game path mapping, proprietary asset decoding, encrypted PS4 PKG extraction and native Xbox 360 output remain unresolved.
+
+## 2026-12-19 — Decoded asset structural triage (CI pending)
+
+- Extended the decoded-record identifier beyond magic-byte matching with first-pass GLB v2 and DDS structural checks.
+- GLB checks verify version 2, exact declared file length, minimum/chunk-header bounds, first JSON chunk type, four-byte alignment and containment. When the JSON chunk fits inside the 64 KiB inspection prefix, it also parses JSON and requires a glTF 2.x `asset.version` declaration.
+- DDS checks validate the 124-byte header size, 32-byte pixel-format structure, bounded nonzero dimensions, FourCC flag and presence of the 20-byte DX10 extension when indicated.
+- Malformed GLB/DDS candidates are explicitly classified as malformed and suggested as `.bin`, rather than being treated as valid assets from their magic bytes alone.
+- Added positive and malformed synthetic GLB/DDS inventory tests. The scan still hashes full records, reads only a bounded prefix for classification, and never modifies source files.
+- This is triage, not a substitute for full GLB/DDS parsing, texture decode or runtime validation. Windows CI is pending.
