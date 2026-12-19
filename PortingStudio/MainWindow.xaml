@@ -527,6 +527,12 @@
                         VerticalAlignment="Center"
                         Background="#526B48"
                         ToolTip="Build and replay-verify a BC2/BC3 top-mip Xenos tiled-surface package; not a native XPR/XG resource"/>
+                <Button Grid.Column="24"
+                        Content="Convert Selected TGA to PNG"
+                        Click="ConvertSelectedTgaToPng_Click"
+                        VerticalAlignment="Center"
+                        Background="#47745F"
+                        ToolTip="Decode supported indexed, true-color and grayscale TGA images and write a structurally verified PNG with SHA-256 provenance"/>
                 <Button x:Name="ExportSelectedDdsMipChainButton"
                         Grid.Column="21"
                         Content="Export DDS Mip Chain"
