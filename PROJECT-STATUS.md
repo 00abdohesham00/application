@@ -744,3 +744,12 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - The expanded PR run passed WPF Release build, regression-project compilation, skeletal GLB, skeletal palette, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex-stream (27/27), PS4 metadata, PS4 PKG fingerprint, semantic validation, shader generation, Xenos DDS tiler and source-asset cancellation checks.
 - The readiness-audit report remains explicitly intermediate-only; native XDK/XPR/XG serialization, official GPU microcode, executable/runtime integration, encrypted PS4 PKG extraction and real-game conversion validation are not complete.
 - Overall engineering estimate remains approximately **48%**.
+
+## 2026-12-19 — Decoded TT Games asset signature inventory (CI pending)
+
+- Added `TtGamesDecodedAssetIdentifier` to scan numbered decoded-record outputs and identify common DDS, PNG, JPEG, GLB v2, ZIP, RIFF/WEBP, KTX2, Ogg and FLAC signatures, plus explicitly medium-confidence TGA/OBJ/MTL/glTF JSON candidates.
+- The inventory records physical record index, original numbered filename, exact length, SHA-256, detected format, suggested extension, confidence and a format-specific next-validation note.
+- Classification reads only a bounded 64 KiB prefix; full-file SHA-256 is streamed with cancellation checks. It rejects reparse points and empty files and enforces 100,000-file / 2 GiB aggregate limits.
+- Writes `asset-identification.json`; source records remain unchanged and retain their `.decoded.bin` names. Unknown payloads are preserved and not labeled corrupt.
+- Added focused synthetic tests for PNG/GLB recognition, unknown payload handling, unchanged source bytes, inventory provenance and cancellation. Documentation: `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
+- This is signature triage only, not full container validation, original archive-path reconstruction, proprietary mesh/animation decoding, PS4 PKG decryption, or native XPR/XG serialization. CI is pending; do not treat this as verified until Windows build and focused suites pass.
