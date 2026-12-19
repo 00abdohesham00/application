@@ -69,9 +69,8 @@ public sealed class TtGamesDecodedAssetIdentifier
 
             byte[] prefix = new byte[checked((int)Math.Min(length, MaximumSignatureBytes))];
             stream.ReadExactly(prefix);
-            string hash = Convert.ToHexString(SHA256.HashData(streamWithPrefix(prefix, stream))).ToLowerInvariant();
-            // Re-opened read-only stream hash helper below hashes the complete file without
-            // retaining the payload in memory; prefix is used only for signature inspection.
+            stream.Position = 0;
+            string hash = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
             var detected = Detect(prefix, length);
             uint index = ParseIndex(Path.GetFileName(path));
             findings.Add(new(index, Path.GetFileName(path), length, hash,
@@ -180,12 +179,4 @@ public sealed class TtGamesDecodedAssetIdentifier
         return index;
     }
 
-    private static Stream streamWithPrefix(byte[] prefix, FileStream source)
-    {
-        // Hash the original file from byte zero using a second bounded read.
-        string path = source.Name;
-        source.Dispose();
-        return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            128 * 1024, FileOptions.SequentialScan);
-    }
 }
