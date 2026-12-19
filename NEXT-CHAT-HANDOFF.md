@@ -1,13 +1,12 @@
-## Latest checkpoint — DDS-to-Xenos conversion verification (2026-12-19; CI pending)
+## Latest checkpoint — explicit BC2/BC3 format handling (2026-12-19; CI pending)
 
-- Strengthened `DdsXbox360TextureConversionVerifier`: bounded strict JSON parsing (depth 16, no comments/trailing commas), duplicate-property rejection, required fields, timestamp and limitations validation, and exact package inventory (manifest plus `texture.xenos2d` only).
-- Replaced one-shot output hashing with cancellable chunked SHA-256 that confirms the exact byte count read. Conversion replay now reopens the payload and checks for extra/trailing bytes.
-- Expanded `Xbox360DdsTiler.Tests` to compile the single-mip conversion service and verifier, and added integration checks for a valid source-backed conversion/replay, unlisted files, modified output bytes and modified original DDS source.
-- Updated `docs/XENOS_DDS_BASELEVEL_TILING.md` to document the verifier's scope and limitations.
-- Code commit: `99e109920707890cd46d54e461d5f1588b34c510`; focused test project commit: `552c5ed72346787d0d15ba61a9a6c7dbeabe8c96`; tests commit: `cbd350e06ad2ad7722859f4f73e8899d6ee739c1`. Documentation commit: `f9515661295b2e91fc063f200c7ddf3eb41953f9`.
-- Prior CI run #3074 passed for checkpoint `b3df5ba`. Newest code/test workflow runs #3078/#3079 are pending/in progress; do not claim these new tests passed until a run for the latest head completes successfully.
-- All changes are remote on `claude-code-development`; the user's local checkout has not been pulled or built locally.
-- This work improves verifiability of intermediate DDS-to-Xenos data. Native XDK/XPR/XG serialization, official shader microcode, encrypted PS4 PKG extraction, executable/runtime integration and real-game end-to-end validation remain unimplemented.
+- The DDS-to-Xenos conversion verifier and integration test project were added in the previous batch. CI run #3078 completed successfully: WPF Release build, regression project compilation, selected focused suites, semantic validation, shader generation, Xenos DDS tiler tests, and source cancellation tests all passed. The Xenos test step executed the new single-mip conversion verifier integration checks.
+- A follow-up review found the single-top-mip reader was using substring checks for "BC2"/"BC3". That unintentionally admitted premultiplied-alpha DXT2/DXT4 and typeless DXGI formats without explicit semantics.
+- Restricted the reader to DXT3/DXT5 and explicitly typed DXGI BC2/BC3 UNORM and sRGB formats. Added regression cases rejecting DXT2, DXT4, BC2_TYPELESS and BC3_TYPELESS, plus an acceptance check for explicitly typed BC3 sRGB.
+- Code commit: `9706fe12a8ba68fb12f051d3d12ca8022ee44f3c`; tests commit: `ae5dea5197ee9d9f5b5d323f539060e6c2d96320`; documentation commit: `5641cc43dfda27a79c9ffeabec4bcd335a225088`.
+- CI for the format-restriction change has not yet completed. The successful #3078 run predates this follow-up.
+- Changes remain remote on `claude-code-development`; user has not pulled or locally built them.
+- These are intermediate DDS/Xenos conversion safeguards, not native XPR/XG serialization or runtime integration. PS4 package decryption, official shader microcode, executable integration and real-game end-to-end validation remain major gaps.
 
 
 
