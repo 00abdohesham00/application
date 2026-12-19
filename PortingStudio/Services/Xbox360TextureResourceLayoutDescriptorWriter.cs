@@ -360,12 +360,13 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
         foreach (AssetSceneXenosBlockMipEncodingResult mip in encoding.Mips)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (mip is null || mip.Level != subresources.Count)
+                throw new InvalidDataException($"AssetScene BC Xenos mip {subresources.Count} is missing or out of order.");
             int expectedWidthBlocks = Math.Max(1, (Math.Max(1, encoding.Width >> mip.Level) +
                 geometry.BlockWidth - 1) / geometry.BlockWidth);
             int expectedHeightBlocks = Math.Max(1, (Math.Max(1, encoding.Height >> mip.Level) +
                 geometry.BlockHeight - 1) / geometry.BlockHeight);
-            if (mip is null || mip.Level != subresources.Count ||
-                mip.WidthInBlocks != expectedWidthBlocks ||
+            if (mip.WidthInBlocks != expectedWidthBlocks ||
                 mip.HeightInBlocks != expectedHeightBlocks ||
                 mip.PitchInBlocks < mip.WidthInBlocks || mip.PitchInBlocks > 8192 ||
                 mip.PitchInBlocks % 32 != 0 || mip.PayloadOffset != expectedOffset ||
