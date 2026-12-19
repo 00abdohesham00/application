@@ -738,7 +738,7 @@ try
         schemaVersion = 1,
         format = "tt-games-cc4-decoded-record-inventory",
         sourceLength = 16384L,
-        records = new[]
+        records = new object[]
         {
             new { index = 31, fileName = "record-00000031.decoded.bin", payloadOffset = 4096UL,
                 storedSize = 512U, unpackedSize = (uint)pngSignature.Length, compression = "ZLIB",

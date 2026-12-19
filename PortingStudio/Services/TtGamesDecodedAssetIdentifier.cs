@@ -107,7 +107,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                      prefix.AsSpan().IndexOf("HSXT"u8) >= 0)
                 detected = ValidateTsh(path, prefix, detected, cancellationToken);
             uint index = ParseIndex(Path.GetFileName(path));
-            if (manifest.TryGetValue(index, out DecodedManifestEntry source))
+            if (manifest.TryGetValue(index, out DecodedManifestEntry? source) && source is not null)
             {
                 matchedManifestIndexes.Add(index);
                 bool verified = string.Equals(source.FileName, Path.GetFileName(path), StringComparison.Ordinal) &&
