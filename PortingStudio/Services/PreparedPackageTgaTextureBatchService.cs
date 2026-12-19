@@ -18,6 +18,8 @@ public sealed record PreparedPackageTgaTextureItem(
 
 public sealed record PreparedPackageTgaTextureSkip(
     string SourceRelativePath,
+    long SourceBytes,
+    string SourceSha256,
     string Reason);
 
 public sealed record PreparedPackageTgaTextureBatchResult(
@@ -180,7 +182,13 @@ public sealed class PreparedPackageTgaTextureBatchService
                 }
                 catch (NotSupportedException ex)
                 {
-                    skipped.Add(new PreparedPackageTgaTextureSkip(relative, ex.Message));
+                    using var skippedSource = new FileStream(
+                        source, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        128 * 1024, FileOptions.SequentialScan);
+                    long skippedBytes = skippedSource.Length;
+                    string skippedHash = Convert.ToHexString(SHA256.HashData(skippedSource));
+                    skipped.Add(new PreparedPackageTgaTextureSkip(
+                        relative, skippedBytes, skippedHash, ex.Message));
                     if (Directory.Exists(stagedPackage))
                     {
                         FileSystemPathSafety.RejectReparsePoints(stagedPackage, "Skipped TGA package cleanup");
