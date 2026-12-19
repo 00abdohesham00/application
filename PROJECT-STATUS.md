@@ -2,7 +2,7 @@
 
 - Extended the AssetScene Xenos encoder from base-level-only output to 1–16 explicit linear RGBA8/BGRA8 2D mip levels. Each level is normalized to RGBA8, tiled independently with a 32-pixel-aligned pitch, and independently untile/read-back verified.
 - The combined intermediate records per-mip level, dimensions, pitch, offset, length and SHA-256. The prepared-package report is now schema v2 and the readiness auditor validates each mip range/hash before deterministic full-chain re-encoding and exact output-inventory reconciliation.
-- Source mip descriptors are checked for expected halved dimensions, exact pixel byte lengths, non-overlapping ranges and in-bounds payloads. Compressed textures, non-linear layouts, arrays, cubemaps and volumes remain explicit skips.
+- Source mip descriptors are checked for expected halved dimensions, exact pixel byte lengths, non-overlapping ranges and in-bounds payloads. Compressed textures, non-linear layouts, arrays, cubemaps and volumes remain explicit skips. The prepared-package batch is also bounded to 256 scenes, 4,096 textures and 2 GiB aggregate tiled output (512 MiB per texture).
 - Added regression checks for two-level conversion, per-mip offsets and dimensions, deterministic repeated output, and rejection of overlapping mip source ranges.
 - These remain concatenated Xenos-tiled surface intermediates, not native XPR/XG resources or packed GPU mip tails. Runtime compatibility is not claimed. Windows CI verification for this checkpoint is pending.
 
