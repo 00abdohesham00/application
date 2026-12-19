@@ -112,6 +112,16 @@ public sealed class Ps4PkgFingerprintReportFileService
         return report;
     }
 
+    public Ps4PkgFingerprintComparisonReport CompareSavedReports(
+        string beforeReportPath,
+        string afterReportPath,
+        CancellationToken cancellationToken = default)
+    {
+        Ps4PkgFingerprintReport before = Read(beforeReportPath, cancellationToken);
+        Ps4PkgFingerprintReport after = Read(afterReportPath, cancellationToken);
+        return new Ps4PkgFingerprintComparisonService().Compare(before, after, cancellationToken);
+    }
+
     public Ps4PkgFingerprintReport VerifyAgainstPackage(
         string reportPath,
         string packagePath,

@@ -924,6 +924,133 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void CompareSavedPkgReports_Click(object sender, RoutedEventArgs e)
+    {
+        const string reportFilter = "PKG fingerprint reports (*.json)|*.json|All files (*.*)|*.*";
+        OpenFileDialog beforeDialog = new()
+        {
+            Title = "Select the older/baseline saved PKG fingerprint report",
+            Filter = reportFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (beforeDialog.ShowDialog(this) != true) return;
+
+        OpenFileDialog afterDialog = new()
+        {
+            Title = "Select the newer saved PKG fingerprint report",
+            Filter = reportFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (afterDialog.ShowDialog(this) != true) return;
+
+        string beforePath = Path.GetFullPath(beforeDialog.FileName);
+        string afterPath = Path.GetFullPath(afterDialog.FileName);
+        StringComparison pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(beforePath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "Choose two different saved fingerprint reports.",
+                "Duplicate report selection", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save saved-report comparison",
+            Filter = "JSON report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileNameWithoutExtension(afterPath) + ".pkg-comparison.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true) return;
+        string outputPath = Path.GetFullPath(saveDialog.FileName);
+        if (string.Equals(outputPath, beforePath, pathComparison) ||
+            string.Equals(outputPath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "The comparison output must not overwrite either input report.",
+                "Invalid report path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_pkgFingerprintComparisonCancellation is not null) return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintComparisonCancellation = cancellation;
+        CancelPkgFingerprintComparisonButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null) actionButton.IsEnabled = false;
+        StatusText.Text = "Comparing saved PS4 PKG fingerprint reports...";
+        FooterText.Text = "Both reports are structurally validated before entry IDs and raw SHA-256 values are compared. Original PKGs are not needed.";
+
+        try
+        {
+            Ps4PkgFingerprintComparisonReport report = await Task.Run(() =>
+                new Ps4PkgFingerprintReportFileService().CompareSavedReports(
+                    beforePath, afterPath, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(report, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = true
+            });
+            if (json.Length is <= 0 or > Ps4PkgFingerprintReportFileService.MaximumReportBytes)
+                throw new InvalidDataException("Saved-report comparison exceeds the 64 MiB output limit.");
+            string temporary = Path.Combine(Path.GetDirectoryName(outputPath)!,
+                "." + Path.GetFileName(outputPath) + "." + Guid.NewGuid().ToString("N") + ".partial");
+            try
+            {
+                await using (var stream = new FileStream(
+                    temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                    128 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
+                {
+                    await stream.WriteAsync(json, cancellation.Token);
+                    await stream.FlushAsync(cancellation.Token);
+                    stream.Flush(flushToDisk: true);
+                }
+                cancellation.Token.ThrowIfCancellationRequested();
+                File.Move(temporary, outputPath, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            }
+
+            StatusText.Text = "Saved PKG fingerprint reports compared";
+            FooterText.Text =
+                $"Unchanged {report.UnchangedEntries:N0}; changed {report.ChangedEntries:N0}; added {report.AddedEntries:N0}; removed {report.RemovedEntries:N0}; ambiguous {report.AmbiguousEntries:N0}.";
+            MessageBox.Show(this,
+                $"SAVED PKG FINGERPRINT REPORTS COMPARED\n\n" +
+                $"Before: {report.BeforePackage} ({report.BeforeContentId})\n" +
+                $"After: {report.AfterPackage} ({report.AfterContentId})\n\n" +
+                $"Entry IDs compared: {report.EntryIdsCompared:N0}\n" +
+                $"Unchanged: {report.UnchangedEntries:N0}\nChanged: {report.ChangedEntries:N0}\n" +
+                $"Added: {report.AddedEntries:N0}\nRemoved: {report.RemovedEntries:N0}\n" +
+                $"Ambiguous: {report.AmbiguousEntries:N0}\n\nReport: {outputPath}\n\n" +
+                "Comparison uses saved raw stored-byte fingerprints; it does not decrypt or explain semantic changes.",
+                "Saved PKG report comparison", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Saved PKG report comparison cancelled";
+            FooterText.Text = "No input report was modified and no partial comparison report was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Saved PKG report comparison failed";
+            MessageBox.Show(this, ex.Message, "Saved PKG report comparison error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintComparisonCancellation = null;
+            CancelPkgFingerprintComparisonButton.IsEnabled = false;
+            if (actionButton is not null) actionButton.IsEnabled = true;
+        }
+    }
+
     private void CancelPkgFingerprintComparison_Click(object sender, RoutedEventArgs e)
     {
         _pkgFingerprintComparisonCancellation?.Cancel();

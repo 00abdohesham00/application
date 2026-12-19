@@ -1,3 +1,9 @@
+## Offline comparison of saved PS4 fingerprint reports (2026-12-19; CI pending)
+
+- Added `CompareSavedReports` to load and validate two saved fingerprint inventories, then reuse the existing entry-ID comparison logic.
+- Added WPF **Compare Saved Reports** workflow. It does not require the original PKGs, validates both JSON files, supports cancellation, and writes the comparison output via a temporary file.
+- Added a regression asserting saved-report comparison matches the live fingerprint comparison for the same two package fixtures.
+
 ## WPF saved fingerprint report verification (2026-12-19; CI pending)
 
 - Added a **Verify PKG Report** action to the PS4 package workflow.

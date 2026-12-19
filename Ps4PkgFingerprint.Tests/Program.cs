@@ -175,6 +175,16 @@ try
         actualComparison.Changes.Single(change => change.EntryId == 0x9999).Change != "Unchanged")
         throw new Exception("PS4 PKG comparison did not correctly compare two real fingerprint-service outputs.");
 
+    string beforeSavedReport = Path.Combine(root, "before-saved-fingerprints.json");
+    string afterSavedReport = Path.Combine(root, "after-saved-fingerprints.json");
+    reportFiles.WriteAtomicAsync(beforeSavedReport, actualBefore).GetAwaiter().GetResult();
+    reportFiles.WriteAtomicAsync(afterSavedReport, actualAfter).GetAwaiter().GetResult();
+    Ps4PkgFingerprintComparisonReport savedReportComparison =
+        reportFiles.CompareSavedReports(beforeSavedReport, afterSavedReport);
+    if (savedReportComparison.ChangedEntries != 1 ||
+        savedReportComparison.UnchangedEntries != 1)
+        throw new Exception("Saved PKG fingerprint reports did not compare to the same result as live source fingerprints.");
+
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();
     bool cancellationObserved = false;
