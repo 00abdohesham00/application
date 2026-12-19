@@ -27,6 +27,16 @@ public sealed class PreparedPackageGeometryPipelineService
             throw new DirectoryNotFoundException("Prepared package directory does not exist.");
         FileSystemPathSafety.RejectReparsePoints(root, "Geometry pipeline package root");
 
+        // Validate the complete source dependency graph before publishing any
+        // geometry output. This catches missing MTL/texture and malformed
+        // supported skeletal sidecars before the conversion stages begin.
+        PreparedPackageSemanticValidationResult semantic =
+            new PreparedPackageSemanticValidator().Validate(root, cancellationToken);
+        if (!semantic.IsValid)
+            throw new InvalidDataException(
+                "Prepared-package semantic preflight failed; geometry outputs were not created: " +
+                string.Join("; ", semantic.Issues.Take(64)));
+
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
         string vertexOutput = Path.Combine(preparationRoot, "VertexStreams");
