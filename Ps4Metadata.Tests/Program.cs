@@ -22,6 +22,16 @@ var duplicate = report with { Entries = [StringEntry("CONTENT_ID", "A"), StringE
 if (duplicate.Metadata.ContentId is not null || duplicate.Metadata.Notes.Count == 0)
     throw new Exception("Duplicate identities must remain ambiguous.");
 
+var firmwareReport = report with
+{
+    Entries = report.Entries.Select(entry => entry.Key == "SYSTEM_VER"
+        ? entry with { Value = "84279296" }
+        : entry).ToArray()
+};
+if (firmwareReport.Metadata.SystemVersionRaw != 0x05050000 ||
+    firmwareReport.Metadata.SystemVersionDisplay != "5.05")
+    throw new Exception("PS4 SYSTEM_VER 0x05050000 must be displayed as firmware 5.05.");
+
 if (Ps4PkgContentTypes.Describe(0x1A) != "PS4 game data" ||
     Ps4PkgContentTypes.Describe(0x1B) != "PS4 additional content" ||
     Ps4PkgContentTypes.Describe(0x1C) != "PS4 additional license" ||
