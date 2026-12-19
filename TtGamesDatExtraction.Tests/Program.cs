@@ -1333,6 +1333,59 @@ try
     }
 
 
+    // Small, explicit sample-kit export: copies only selected files, hashes them,
+    // and verifies the exact published file set without scanning the source tree.
+    string kitSourceA = Path.Combine(root, "sample-source-a.bin");
+    string kitSourceB = Path.Combine(root, "sample-source-b.tga");
+    byte[] kitBytesA = Enumerable.Range(0, 4096).Select(value => (byte)(value * 7)).ToArray();
+    byte[] kitBytesB = Enumerable.Range(0, 2048).Select(value => (byte)(value * 11)).ToArray();
+    File.WriteAllBytes(kitSourceA, kitBytesA);
+    File.WriteAllBytes(kitSourceB, kitBytesB);
+    string kitOutput = Path.Combine(root, "sample-kit");
+    PortingSampleKitResult kitResult = new PortingSampleKitService().Create(
+        new[]
+        {
+            new PortingSampleKitInput(kitSourceA, "sample-dat.bin", "Small DAT range fixture"),
+            new PortingSampleKitInput(kitSourceB, "texture-sample.tga", "TGA decoder fixture")
+        }, kitOutput);
+    PortingSampleKitVerificationReport kitVerification =
+        new PortingSampleKitVerifier().Verify(kitOutput);
+    Check("Sample-kit exporter copies only selected inputs and records byte provenance",
+        kitResult.Manifest.FileCount == 2 && kitResult.Manifest.TotalBytes == kitBytesA.Length + kitBytesB.Length &&
+        kitResult.Manifest.Files.All(item => item.Sha256.Length == 64) &&
+        File.ReadAllBytes(Path.Combine(kitOutput, "sample-dat.bin")).SequenceEqual(kitBytesA) &&
+        File.ReadAllBytes(Path.Combine(kitOutput, "texture-sample.tga")).SequenceEqual(kitBytesB) &&
+        kitVerification.IsValid && kitVerification.FilesVerified == 2);
+    byte[] tamperedKitFile = File.ReadAllBytes(Path.Combine(kitOutput, "sample-dat.bin"));
+    tamperedKitFile[0] ^= 0xFF;
+    File.WriteAllBytes(Path.Combine(kitOutput, "sample-dat.bin"), tamperedKitFile);
+    PortingSampleKitVerificationReport tamperedKitVerification =
+        new PortingSampleKitVerifier().Verify(kitOutput);
+    Check("Sample-kit verifier detects payload tampering",
+        !tamperedKitVerification.IsValid &&
+        tamperedKitVerification.Issues.Any(issue => issue.Contains("SHA-256 mismatch", StringComparison.Ordinal)));
+    ExpectFailure("Sample-kit exporter refuses an existing destination", () =>
+        new PortingSampleKitService().Create(
+            new[] { new PortingSampleKitInput(kitSourceA, "sample.bin", "fixture") }, kitOutput),
+        typeof(IOException));
+    ExpectFailure("Sample-kit exporter rejects path traversal output names", () =>
+        new PortingSampleKitService().Create(
+            new[] { new PortingSampleKitInput(kitSourceA, "../escape.bin", "fixture") },
+            Path.Combine(root, "unsafe-kit")),
+        typeof(InvalidDataException));
+    using (var cancelledKit = new CancellationTokenSource())
+    {
+        cancelledKit.Cancel();
+        string cancelledKitOutput = Path.Combine(root, "cancelled-kit");
+        ExpectFailure("Sample-kit exporter observes cancellation before staging", () =>
+            new PortingSampleKitService().Create(
+                new[] { new PortingSampleKitInput(kitSourceA, "sample.bin", "fixture") },
+                cancelledKitOutput, cancelledKit.Token),
+            typeof(OperationCanceledException));
+        Check("Cancelled sample-kit export publishes no output",
+            !Directory.Exists(cancelledKitOutput));
+    }
+
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
