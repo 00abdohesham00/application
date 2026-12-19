@@ -24,8 +24,8 @@ The report writer enforces the external destination rule. This prevents the repo
 | Package integrity | Exact prepared-package file inventory, declared sizes and SHA-256 digests |
 | Intermediate mesh conversion | Strict JSON report parsing (duplicate fields rejected), exact PSMB inventory, file hashes, valid triangle/index arithmetic and read-back geometry totals |
 | Skinned vertex-stream package | Strict manifest JSON parsing (duplicate fields rejected), bounded inventory, payload hashes rechecked after semantic read-back, palette indices, blend weights and index bounds |
-| Static vertex streams | Manifest schema, payload hashes rechecked after semantic read-back, lengths, attribute declarations, finite positions/UVs, packed normal/tangent validity and index bounds |
-| Skinned vertex streams | Existing skeletal batch/palette verification and payload integrity |
+| Static vertex streams | Manifest schema, payload hashes rechecked after semantic read-back, lengths, attribute declarations, finite positions/UVs, packed normal/tangent validity, index bounds and orphan-payload detection |
+| Skinned vertex streams | Existing skeletal batch/palette verification, payload integrity and orphan-payload detection |
 | Material and shader bindings | Material-to-shader bindings, shader source marker/files and bundled texture SHA-256 values |
 | Xenos texture mip packages | Strict bounded manifest parsing, duplicate-field rejection, mip metadata and source/output payload integrity |
 | Tiled DDS mip packages | Mip inventory and payload verification |
@@ -60,6 +60,7 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Audit a package containing two converted mesh assets and two vertex-stream packages.
 - Verify semantic dependencies and the package hash inventory.
 - Confirm both static vertex-stream packages pass.
+- Reject static or skinned vertex/index payloads discovered in their expected payload folders without a corresponding package manifest.
 - Verify the PSMB mesh-conversion report, re-check its SHA-256 after geometry read-back to reduce the hash/read race window, and reject a deliberately modified PSMB intermediate.
 - Treat discovered PSMB intermediates without their required conversion inventory report as a readiness failure.
 - Reject extra PSMB files that are not represented in the mesh-conversion report.
