@@ -1,9 +1,8 @@
-## TGA tiled storage allocation correction (2026-12-19; CI pending)
+## TGA padded-storage test correction (2026-12-19; CI pending)
 
-- Latest Windows Xenos test run exposed that a tiny TGA package's tiled payload covered logical pixel addresses but was shorter than the descriptor's declared padded pitch storage.
-- Updated `TgaToXbox360TiledSurfaceEncoder` to zero-pad the output to at least the larger of (a) pitch × image height × 4 bytes and (b) the conservative Xenia-reference 2D tiled-address upper bound. The padded bytes are included in output length and SHA-256.
-- Added tests asserting output length covers the conservative upper bound and that the generated TGA descriptor passes the address auditor, in addition to source replay and descriptor cross-checks.
-- This improves the declared intermediate surface's storage completeness; it remains an emulator-reference allocation check, not official XPR/XG certification. CI is pending.
+- Windows Xenos suite now passes the new TGA output padding, descriptor round-trip, optional-sidecar cross-check, and address-auditor coverage checks.
+- The run reported 101 passed and 1 failed; the remaining failure was an overly narrow test assertion. The verifier correctly rejected a removed required JSON property with a message naming `createdUtc`, while the test only searched for the word "timestamp". Updated the assertion to accept either accurate rejection message.
+- No relaxation of manifest validation was made. The latest CI rerun must confirm the corrected assertion.
 
 
 

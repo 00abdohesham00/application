@@ -777,7 +777,9 @@ try
         new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);
     Check("TGA Xenos package verifier rejects missing creation timestamps",
         !missingTgaTimestampRejected.IsValid &&
-        missingTgaTimestampRejected.Issues.Any(issue => issue.Contains("timestamp", StringComparison.OrdinalIgnoreCase)));
+        missingTgaTimestampRejected.Issues.Any(issue =>
+            issue.Contains("createdUtc", StringComparison.OrdinalIgnoreCase) ||
+            issue.Contains("timestamp", StringComparison.OrdinalIgnoreCase)));
 }
 catch (Exception ex)
 {
