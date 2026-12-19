@@ -878,7 +878,7 @@ The status and handoff documents are being refreshed after this verified code ch
 ## 2026-12-19 — Decoded asset structural triage (CI pending)
 
 - `TtGamesDecodedAssetIdentifier` now validates more than the GLB/DDS magic bytes.
-- GLB v2: checks version, exact total length, first JSON chunk type, four-byte alignment and bounds; parses the JSON chunk when it fits in the 64 KiB prefix and requires `asset.version` 2.x.
+- GLB v2: checks version, exact total length, first JSON chunk type, four-byte alignment and bounds; walks all chunk headers in the full file (100,000 cap) and rejects truncated, misaligned or out-of-bounds chunks; parses the JSON chunk when it fits in the 64 KiB prefix and requires `asset.version` 2.x.
 - DDS: checks base header size, pixel-format structure size, dimensions, FourCC flag and DX10 extension presence.
 - Malformed GLB/DDS signatures are classified separately as malformed candidates, not as valid assets.
 - Added synthetic valid and malformed GLB/DDS fixtures to TT Games extraction tests. Documentation updated at `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
