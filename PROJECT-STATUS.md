@@ -3,14 +3,14 @@
 - Fixed the Xenos resource-layout structural validator's interval sweep. It now compares each sorted subresource range with the furthest end offset seen so far, rather than only the immediately preceding range.
 - The previous adjacent-only check could miss an overlap when a short range was nested inside a longer range and a later range overlapped the longer range but began after the nested range ended.
 - Added a three-subresource regression fixture that contains two distinct overlaps and asserts that both are reported.
-- **Verification pending:** Windows WPF Release build, full regression suite and focused Xenos DDS tiler checks must pass before this change is considered validated. This is descriptor-range validation; it does not certify native XPR/XG or GPU allocation behavior.
+- **Verification:** Windows .NET 10 push workflow #4106 passed on commit `ec006f94c59bff011cc1ace621f9b7afc20a76ee`. WPF Release build completed with 0 warnings/0 errors; the full regression suite reported **1005 passed, 0 failed**; focused Xenos DDS tiler tests reported **119 passed, 0 failed**. This is descriptor-range validation; it does not certify native XPR/XG or GPU allocation behavior.
 
 ## 2026-12-19 — PKG source-policy provenance verification (CI pending)
 
 - Strengthened `Ps4PkgMetadataExtractionVerifier.VerifyAgainstPackage` to replay the plaintext metadata extractor's deterministic eligibility rules against the original PKG entry table in source order.
 - Provenance verification now rejects unjustified skipped classifications, inaccurate skip reasons, eligible allowlisted plaintext entries hidden as skipped, duplicate eligible output paths, and byte totals that disagree with the independently recomputed extraction policy.
 - Added a regression case that rewrites a source-matching extraction report to hide a real plaintext `param.sfo` entry as skipped. The output-only verifier still accepts the internally consistent report, while source-policy verification must reject it.
-- **Verification pending:** Windows WPF Release build, full regression suite and focused PS4 metadata checks must pass before this change is considered validated. This closes a report-classification gap; it does not add encrypted PKG/PFS extraction or native Xbox 360 output.
+- **Verification:** Windows .NET 10 push workflow #4106 passed on commit `ec006f94c59bff011cc1ace621f9b7afc20a76ee`. The WPF Release build and full regression suite passed; focused PS4 metadata checks passed, including the new false-skip provenance regression. This closes a report-classification gap; it does not add encrypted PKG/PFS extraction or native Xbox 360 output.
 
 ## 2026-12-19 — Cancellable skipped-TGA source verification (CI pending)
 
