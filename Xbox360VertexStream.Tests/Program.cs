@@ -162,12 +162,23 @@ try
     Check("Readiness report writer refuses to place output inside the package", packageLocalReportRejected);
     Check("Package-wide audit verifies semantic dependencies, final inventory and every discovered vertex-stream package",
         readiness.IsInternallyConsistent &&
+        readiness.PackageIntegrityVerified &&
         !readiness.NativeXbox360BuildReady &&
         readiness.ChecksFailed == 0 &&
         readiness.ChecksPassed >= 4 &&
         readiness.Findings.Count(finding => finding.Category == "Static vertex streams" && finding.Status == "PASS") == 2 &&
         readiness.NativeBuildBlockers.Count >= 4 &&
         File.Exists(readinessReportPath));
+
+    string packageWithoutIntegrityManifest = Path.Combine(root, "package-without-integrity-manifest");
+    DirectoryCopy(integratedPackage, packageWithoutIntegrityManifest);
+    File.Delete(Path.Combine(packageWithoutIntegrityManifest, "portingstudio-package-manifest.json"));
+    Xbox360PreparedPackageReadinessReport missingIntegrity =
+        readinessAuditor.Audit(packageWithoutIntegrityManifest);
+    Check("Package-wide audit distinguishes valid individual assets from a missing package integrity manifest",
+        !missingIntegrity.PackageIntegrityVerified &&
+        missingIntegrity.Findings.Any(finding =>
+            finding.Category == "Package integrity" && finding.Status == "INFO"));
 
     string tamperedPreparedPackage = Path.Combine(root, "tampered-prepared-package");
     DirectoryCopy(integratedPackage, tamperedPreparedPackage);
