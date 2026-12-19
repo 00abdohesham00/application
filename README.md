@@ -1,5 +1,9 @@
 # PS4-to-Xbox 360 Porting Studio — Advanced
 
+## Recent integrated workflow: TGA texture batches
+
+The unified **Build Geometry Pipeline** now converts supported prepared-package TGA images into replay-verified RGBA8 Xenos-tiled intermediate packages. If TGA files are present, the WPF workflow asks you to select the endian mode explicitly; row pitch is padded to the next 32-pixel boundary. The batch stages outputs outside the source package, writes a source/output hash report, and is independently reconciled by the readiness auditor. Unsupported TGA variants are reported as skipped. These are intermediate surfaces, not native XPR/XG resources. See [prepared-package TGA batch documentation](docs/PREPARED_PACKAGE_TGA_TEXTURE_BATCH.md).
+
 - `PortingStudio/Services/PngStructuralInspector.cs` — bounded, read-only PNG chunk and CRC validation for signature, IHDR, PLTE, consecutive IDAT, IEND, dimensions and color-type/bit-depth rules. It does not inflate IDAT or decode pixels.
 
 - `PortingStudio/Services/GlbStructuralInspector.cs` — bounded, read-only GLB 2.0 container validation: exact file length, chunk ordering/alignment/bounds, strict UTF-8/JSON parsing, embedded-buffer/BIN consistency, and mesh/node/material counts. It does not decode geometry, images or animation and does not establish Xbox 360 compatibility.
