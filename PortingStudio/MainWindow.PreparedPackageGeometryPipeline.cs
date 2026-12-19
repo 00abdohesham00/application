@@ -30,6 +30,43 @@ public partial class MainWindow
             tgaEndianMode = options.SelectedEndianMode;
         }
 
+        string? skeletalInterchangePath = null;
+        MeshCoordinateTransform? skeletalCoordinateTransform = null;
+        MessageBoxResult skeletalChoice = MessageBox.Show(
+            this,
+            "Include a validated skeletal interchange in this pipeline run? Choosing Yes will also generate palette partitions, skinned vertex streams and (when present) animation streams.\n\nChoose No to build geometry and textures only.",
+            "Optional skeletal integration",
+            MessageBoxButton.YesNoCancel,
+            MessageBoxImage.Question);
+        if (skeletalChoice == MessageBoxResult.Cancel)
+            return;
+        if (skeletalChoice == MessageBoxResult.Yes)
+        {
+            OpenFileDialog skeletalDialog = new()
+            {
+                Title = "Select a validated skeletal interchange file",
+                Filter = "Skeletal interchange (*.psskel.json)|*.psskel.json|JSON (*.json)|*.json|All files (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (skeletalDialog.ShowDialog(this) != true)
+                return;
+            skeletalInterchangePath = skeletalDialog.FileName;
+
+            if (MessageBox.Show(
+                    this,
+                    "Apply an explicit scale/axis conversion to the skeletal mesh AND its local animation before generating package streams?\n\nChoose No to preserve the source coordinate values.",
+                    "Skeletal coordinate conversion",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question) == MessageBoxResult.Yes)
+            {
+                var optionsDialog = new SkeletalCoordinateOptionsWindow { Owner = this };
+                if (optionsDialog.ShowDialog() != true)
+                    return;
+                skeletalCoordinateTransform = optionsDialog.Transform;
+            }
+        }
+
         if (_preparedGeometryPipelineCancellation is not null)
             return;
 
@@ -39,11 +76,16 @@ public partial class MainWindow
         CancelPreparedGeometryPipelineButton.IsEnabled = true;
         try
         {
-            StatusText.Text = "Building prepared-package geometry pipeline...";
+            StatusText.Text = "Building prepared-package asset pipeline...";
             FooterText.Text =
-                "Converting OBJ models to PSMB, generating matched material shader packages, tiling supported DDS mip chains, converting TGA images with the selected endian mode, verifying vertex/index streams, then running the aggregate readiness audit.";
+                "Converting geometry and textures, optionally integrating skeletal meshes, palettes, skinning and animation, then verifying all generated packages.";
             PreparedPackageGeometryPipelineResult result = await new PreparedPackageGeometryPipelineService()
-                .ConvertAsync(packageDialog.FolderName, cancellation.Token, tgaEndianMode);
+                .ConvertAsync(
+                    packageDialog.FolderName,
+                    cancellation.Token,
+                    tgaEndianMode,
+                    skeletalInterchangePath: skeletalInterchangePath,
+                    skeletalCoordinateTransform: skeletalCoordinateTransform);
 
             string summary =
                 "PREPARED-PACKAGE GEOMETRY PIPELINE COMPLETE\n\n" +
@@ -61,14 +103,23 @@ public partial class MainWindow
                 $"Verified tiled mip payload: {result.Textures.Items.Sum(item => item.TiledPayloadBytes):N0} bytes\n" +
                 $"Vertex-stream packages: {result.VertexStreams.ModelsConverted:N0}\n" +
                 $"Vertex-stream verified submeshes / vertices / triangles: {result.VertexStreams.TotalSubmeshes:N0} / {result.VertexStreams.TotalVertices:N0} / {result.VertexStreams.TotalTriangles:N0}\n" +
+                (result.SkeletalAssets is null ? "Skeletal integration: not selected\n" :
+                    $"Skeletal vertices / triangles / joints: {result.SkeletalAssets.Vertices:N0} / {result.SkeletalAssets.Triangles:N0} / {result.SkeletalAssets.Joints:N0}\n" +
+                    $"Skeletal palette / skinned-stream batches: {result.SkeletalAssets.PaletteBatches:N0} / {result.SkeletalAssets.SkinnedVertexStreamBatches:N0}\n" +
+                    $"Skeletal animation clips / tracks / keyframes: {result.SkeletalAssets.AnimationClips:N0} / {result.SkeletalAssets.AnimationTracks:N0} / {result.SkeletalAssets.AnimationKeyframes:N0}\n" +
+                    $"Skeletal supplemental manifest: {result.SkeletalAssets.PackageManifestPath}\n") +
                 $"Readiness checks: {result.Readiness.ChecksPassed:N0} passed, {result.Readiness.ChecksFailed:N0} failed, {result.Readiness.ChecksInformational:N0} informational\n" +
                 $"Internally consistent: {(result.Readiness.IsInternallyConsistent ? "Yes" : "No")}\n\n" +
-                "Stages: OBJ -> PSMB -> matched MTL shader-source packages -> supported DDS mip-chain Xenos tiling -> explicitly configured TGA RGBA8 Xenos tiling -> vertex/index stream packages -> independent package audit.\n" +
-                "HLSL is source only, not XDK-compiled microcode. DDS and TGA packages are Xenos-tiled intermediates, not native XPR/XG resources. TGA pitch is padded to 32 pixels and endian mode is selected explicitly. No game-specific format selection, native resource serialization or runtime compatibility is claimed. Skinning, native fetch declarations, proprietary TT Games decoding and runtime integration remain separate work.";
+                "Stages: OBJ -> PSMB -> matched MTL shader-source packages -> supported DDS mip-chain Xenos tiling -> explicitly configured TGA RGBA8 Xenos tiling -> static vertex/index streams" +
+                (result.SkeletalAssets is null ? " -> independent package audit.\n" :
+                    " -> skeletal interchange -> palette partitions -> skinned vertex/index streams -> optional animation streams -> supplemental package manifest -> independent package audit.\n") +
+                "HLSL is source only, not XDK-compiled microcode. DDS and TGA packages are Xenos-tiled intermediates, not native XPR/XG resources. TGA pitch is padded to 32 pixels and endian mode is selected explicitly. Skeletal and static stream formats are application-defined intermediates; native XPR/XG serialization, native shader microcode and runtime compatibility are not claimed. Proprietary TT Games decoding remains separate work.";
 
             InspectionText.Text = summary;
             StatusText.Text = "Prepared-package geometry pipeline complete";
-            FooterText.Text = "Geometry, material/shader, supported DDS and explicitly configured TGA packages, and vertex streams passed independent package verification.";
+            FooterText.Text = result.SkeletalAssets is null
+                ? "Geometry, material/shader, texture and static vertex-stream packages passed independent verification."
+                : "Geometry, texture, skeletal palette, skinned vertex-stream and animation packages passed independent verification.";
             MessageBox.Show(this, summary, "Geometry pipeline complete",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
