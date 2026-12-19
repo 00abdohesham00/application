@@ -141,6 +141,9 @@ public sealed class Xbox360TextureResourceLayoutReader
 
         if (layout.SchemaVersion != 1)
             errors.Add($"Unsupported resource-layout schema version {layout.SchemaVersion}.");
+        if (layout.PackageSha256 is not null &&
+            (layout.PackageSha256.Length != 64 || !layout.PackageSha256.All(Uri.IsHexDigit)))
+            errors.Add("Resource package SHA-256 identity must be exactly 64 hexadecimal characters when present.");
         if (!Enum.IsDefined(layout.Dimension) || !Enum.IsDefined(layout.Format) ||
             !Enum.IsDefined(layout.EndianMode))
             errors.Add("Resource dimension, format, or endian mode is unsupported.");
