@@ -56,7 +56,16 @@ public sealed class TtGamesTextureSheetReader
         if (stream.Length is <= 0 or > MaximumFileBytes)
             throw new InvalidDataException("TSH source must be between 1 byte and 512 MiB.");
         byte[] bytes = new byte[checked((int)stream.Length)];
-        stream.ReadExactly(bytes);
+        int bytesRead = 0;
+        while (bytesRead < bytes.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int requested = Math.Min(128 * 1024, bytes.Length - bytesRead);
+            int read = stream.Read(bytes, bytesRead, requested);
+            if (read == 0)
+                throw new EndOfStreamException("TSH source ended before its declared file length was read.");
+            bytesRead = checked(bytesRead + read);
+        }
         if (stream.Length != bytes.LongLength)
             throw new IOException("TSH source length changed while it was being read.");
         cancellationToken.ThrowIfCancellationRequested();
