@@ -658,17 +658,17 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     var resourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture2D, 64, 64, 1, 1,
         Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
-        true, false, 0, 1, 0, 2048, 2048, 512,
+        true, false, 0, 1, 0, 4096, 4096, 2048,
         new[]
         {
-            new Xbox360TextureResourceSubresource(0, 0, 0, 2048, 16, 16, 1, 32),
-            new Xbox360TextureResourceSubresource(1, 0, 2048, 512, 8, 8, 1, 32)
+            new Xbox360TextureResourceSubresource(0, 0, 0, 4096, 16, 16, 1, 32),
+            new Xbox360TextureResourceSubresource(1, 0, 4096, 2048, 8, 8, 1, 32)
         });
     var resourceLayoutReader = new Xbox360TextureResourceLayoutReader();
     Xbox360TextureResourceLayoutValidation validResourceLayout =
         resourceLayoutReader.Validate(resourceLayout);
     Check("Xenos resource layout validates explicit BC1 mip dimensions and separated base/mip ranges",
-        validResourceLayout.IsValid && validResourceLayout.DeclaredPackageEnd == 2560);
+        validResourceLayout.IsValid && validResourceLayout.DeclaredPackageEnd == 6144);
     Check("Xenos resource format geometry exposes BC1 4x4 blocks and 8-byte payloads",
         Xbox360TextureResourceLayoutReader.GetGeometry(Xbox360TextureResourceFormat.BC1) ==
             new Xbox360TextureResourceFormatGeometry(4, 4, 8));
