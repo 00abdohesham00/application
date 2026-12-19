@@ -12,10 +12,10 @@ public sealed record PreparedPackageGeometryPipelineResult(
     DateTimeOffset CompletedUtc);
 
 /// <summary>
-/// Runs the prepared-package static geometry path as one user operation:
-/// OBJ -> read-back-validated PSMB -> independently verified vertex/index
-/// stream packages -> aggregate readiness audit. Outputs remain intermediate
-/// formats and are not native Xbox 360 resources.
+/// Runs the prepared-package geometry/texture path and can optionally add
+/// validated skeletal interchange, palette, skinning and animation streams.
+/// Every published stage is reconciled by the aggregate readiness audit.
+/// Outputs remain application-defined intermediates, not native Xbox 360 resources.
 /// </summary>
 public sealed class PreparedPackageGeometryPipelineService
 {
