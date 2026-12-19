@@ -6,6 +6,7 @@ namespace PortingStudio.Services;
 
 public sealed record PreparedPackageAssetSceneBatchItem(
     string SourceRelativePath,
+    string SourceSha256,
     string SceneRelativePath,
     string SceneSha256,
     string DependencyManifestRelativePath,
@@ -155,8 +156,12 @@ public sealed class PreparedPackageAssetSceneBatchService
                 WriteDurable(manifestPath, manifestBytes);
                 meshesWritten = checked(meshesWritten + roundTrip.Meshes.Count);
                 materialsWritten = checked(materialsWritten + roundTrip.Materials.Count);
+                string sourceHash = roundTrip.Meshes.Select(mesh => mesh.Provenance.Source?.Sha256)
+                    .FirstOrDefault(hash => !string.IsNullOrWhiteSpace(hash))
+                    ?? throw new InvalidDataException($"AssetScene import did not retain source SHA-256 for {sourceRelative}.");
                 items.Add(new PreparedPackageAssetSceneBatchItem(
                     sourceRelative,
+                    sourceHash,
                     Path.Combine("Xbox360-Preparation", "AssetScenes", sceneRelative).Replace('\\', '/'),
                     sceneHash,
                     Path.Combine("Xbox360-Preparation", "AssetScenes", manifestRelative).Replace('\\', '/'),
