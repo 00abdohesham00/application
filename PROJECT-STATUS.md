@@ -758,7 +758,7 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 ## 2026-12-19 — Resolved CC4 logical-path extraction (CI pending)
 
 - Added `TtGamesDatLogicalFileExtractor` to turn the CC4 inspector's resolved logical-name-to-physical-record map into a staged directory tree.
-- Only `HasResolvedName` entries are emitted; unresolved entries are counted and skipped. Every physical range is rechecked against the opened DAT file and decoded through the existing bounded LZ2K/DFLT/ZLIB record decompressor.
+- Only `HasResolvedName` entries with `chunk2-index-hint` or `name-crc` mappings are emitted; unresolved names and `index-fallback` / `file-id-order-fallback` mappings are counted and skipped. Every physical range is rechecked against the opened DAT file and decoded through the existing bounded LZ2K/DFLT/ZLIB record decompressor.
 - Archive path validation rejects rooted paths, drive prefixes, traversal segments, invalid Windows filename characters, excessive path depth/segment length and duplicate destinations. Existing output directories are never overwritten.
 - Each extracted file is read-back SHA-256 verified. `logical-extraction-manifest.json` records logical index/path, physical record index, mapping method, codec, sizes and hash. Cancellation or any failure discards staged output.
 - Added focused tests for nested path reconstruction, unresolved-name skipping, manifest provenance, overwrite refusal and traversal rejection. Added **Extract Resolved CC4 Paths** and cancellation controls to the WPF desktop workflow, with a warning that the mapping is research-derived and not yet validated against real LEGO samples.
