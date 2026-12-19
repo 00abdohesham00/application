@@ -47,3 +47,10 @@ The prepared-package AssetScene batch report now counts embedded textures per sc
 `AssetSceneXenosTextureEncoder` now accepts one linear, non-array 2D AssetScene texture whose embedded payload is explicitly RGBA8 or BGRA8. It validates the base-mip descriptor and exact byte length, requires the caller to supply a 32-pixel-aligned pitch and Xenos endian mode, converts BGRA channel order to RGBA, and delegates address mapping/endian handling to the existing Xenos surface encoder.
 
 Before returning, the encoder independently untile-reads the generated payload and compares every logical pixel byte against the normalized RGBA source. It returns source/output SHA-256 identities and explicit limitations. Compressed formats, non-linear layouts, arrays, volumes, cubemaps and multi-level mip chains are rejected rather than guessed or silently flattened. This is an in-memory Xenos-tiled surface intermediate only; native XPR/XG resource metadata, mip-tail allocation and runtime binding are not generated.
+
+
+### Prepared-package Xenos texture batch
+
+The unified prepared-package geometry pipeline now processes embedded AssetScene textures after OBJ/MTL import. Supported single-level linear RGBA8/BGRA8 2D textures are written as separate Xenos-tiled RGBA8 payloads under `Xbox360-Preparation/AssetSceneXenosTextures`. The pipeline requires an explicit endian mode, pads pitch to the next 32-pixel boundary, and writes a source-scene/source-texture/output-hash report. Unsupported texture kinds, layouts, formats and mip counts are listed as skipped rather than coerced.
+
+The readiness auditor reloads each source AssetScene, checks source and payload hashes and dimensions, regenerates each tiled payload with the recorded settings, and reconciles the exact output file inventory and aggregate byte count. The desktop pipeline exposes the endian selection and reports converted/skipped totals. These payloads remain intermediate Xenos surfaces, not native XPR/XG resources or proof of game runtime compatibility.
