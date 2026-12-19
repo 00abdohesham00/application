@@ -177,6 +177,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
     {
         string root = Path.GetFullPath(packageRoot);
         string fullReport = Path.GetFullPath(reportPath);
+        FileSystemPathSafety.RejectReparsePoints(root, "AssetScene Xenos verification package root");
+        FileSystemPathSafety.RejectReparsePoints(fullReport, "AssetScene Xenos batch report");
         if (!IsWithin(root, fullReport) || !File.Exists(fullReport))
             throw new InvalidDataException("AssetScene Xenos texture report is missing or outside the package.");
         var info = new FileInfo(fullReport);
@@ -209,6 +211,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                 throw new InvalidDataException("AssetScene Xenos texture report contains an unsafe or incomplete item.");
             string scenePath = Path.GetFullPath(Path.Combine(root, item.SceneRelativePath.Replace('/', Path.DirectorySeparatorChar)));
             string outputPath = Path.GetFullPath(Path.Combine(root, item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)));
+            FileSystemPathSafety.RejectReparsePoints(scenePath, "AssetScene Xenos source scene");
+            FileSystemPathSafety.RejectReparsePoints(outputPath, "AssetScene Xenos tiled payload");
             if (!IsWithin(root, scenePath) || !IsWithin(root, outputPath) ||
                 !File.Exists(scenePath) || !File.Exists(outputPath))
                 throw new InvalidDataException("AssetScene Xenos texture report references a missing or escaping file.");
@@ -232,6 +236,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                 throw new InvalidDataException($"Xenos tiled payload length/hash mismatch: {item.OutputRelativePath}");
 
             string layoutPath = outputPath + ".layout.json";
+            FileSystemPathSafety.RejectReparsePoints(layoutPath, "AssetScene Xenos resource-layout sidecar");
             if (!File.Exists(layoutPath))
                 throw new InvalidDataException($"Xenos resource-layout sidecar is missing: {item.OutputRelativePath}");
             Xbox360TextureResourceLayout layout =
