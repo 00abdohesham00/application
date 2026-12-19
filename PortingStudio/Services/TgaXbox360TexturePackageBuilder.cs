@@ -274,7 +274,7 @@ public sealed class TgaXbox360TexturePackageVerifier
                 cancellationToken.ThrowIfCancellationRequested();
                 if (++packageEntryCount > 3)
                 {
-                    issues.Add("TGA Xenos package contains more than its three permitted files.");
+                    issues.Add("TGA Xenos package contains unexpected files; more than three entries are not permitted.");
                     break;
                 }
                 FileSystemPathSafety.RejectReparsePoints(entryPath, "TGA Xenos package entry");

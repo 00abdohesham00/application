@@ -1,21 +1,7 @@
-## Latest verified texture-resource integration checkpoint (2026-12-19)
+## TGA inventory-cap assertion correction (2026-12-19; CI pending)
 
-- TGA RGBA8 and DDS BC2/BC3 top-mip exports now pad payloads to cover both declared pitch storage and the conservative Xenia-reference tiled-address upper bound.
-- Both export paths can write a schema-v1 `texture.xenos2d.layout.json` sidecar and verify the descriptor against the source manifest and actual payload. DDS supports BC2/DXT3 and BC3/DXT5 typed DXGI variants; the descriptor records physical BC block family, while source color-space/view semantics remain in the DDS manifest.
-- DDS and TGA verifiers accept only their manifest + payload and one optional known layout sidecar; arbitrary extras, subdirectories and reparse points remain rejected. TGA inventory enumeration is now bounded to three entries.
-- WPF TGA and DDS export workflows verify resource descriptor/package integrity and then perform final source replay with the sidecar present. DDS dimensions above 8192 texels still export and replay but skip schema-v1 layout sidecar generation because of the current reader dimension limit.
-- Focused Xenos/DDS suite: **108 passed / 0 failed**. Additional Windows CI evidence on commit `93f512a05af7a6eddad72e0f286c4045a1ad3c68`:
-  - WPF Release build: passed.
-  - Regression project compilation: passed.
-  - Skeletal GLB import, skeletal palette partition and prepared-package skeletal integration focused checks: passed with 0 failures.
-  - TT Games opaque DAT extraction: **43 passed / 0 failed**.
-  - Xbox 360 vertex-stream: **41 passed / 0 failed**.
-  - PS4 metadata interpretation and PKG raw-entry fingerprint checks: passed.
-  - Semantic validation: **28 passed / 0 failed**.
-  - Shader generation: **33 passed / 0 failed**.
-  - Source asset cancellation: **7 passed / 0 failed**.
-  - Both push run #3138 and pull-request run #3137 completed successfully.
-- The new checks validate intermediate resource-layout and package integrity. They do not generate native XPR/XG resources, title-specific GPU fetch metadata, official shader microcode or executable/runtime integration. Real-game end-to-end conversion remains unverified.
+- The latest Windows Xenos run reached 107 passing checks and one failing assertion. The new fourth-entry cap correctly rejected an extra TGA package file, but its message did not include the word "unexpected" expected by the existing negative test.
+- Updated the rejection wording to explicitly identify unexpected package entries. The inventory cap and strict three-file limit remain unchanged.
 
 
 
