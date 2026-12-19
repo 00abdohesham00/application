@@ -34,7 +34,7 @@ try
             new(0x1002, "playgo-chunk.sha", 300, 5, false, new string('C', 64)),
             new(0x2000, "duplicate-a", 400, 4, false, new string('D', 64)),
             new(0x2000, "duplicate-b", 500, 4, false, new string('E', 64))
-        }, Array.Empty<string>());
+        }, new[] { "Raw payload hashes only." });
     var afterInventory = new Ps4PkgFingerprintReport(
         1, "after.pkg", 2048, "CONTENT-A", 5, 19, 1,
         new Ps4PkgEntryFingerprint[]
@@ -65,6 +65,32 @@ try
     catch (InvalidDataException) { invalidComparisonRejected = true; }
     if (!invalidComparisonRejected)
         throw new Exception("PS4 PKG comparison accepted an invalid SHA-256 value.");
+
+    var missingLimitations = afterInventory with { Limitations = Array.Empty<string>() };
+    bool missingLimitationsRejected = false;
+    try { comparisonService.Compare(beforeInventory, missingLimitations); }
+    catch (InvalidDataException) { missingLimitationsRejected = true; }
+    if (!missingLimitationsRejected)
+        throw new Exception("PS4 PKG comparison accepted an inventory without its required limitations.");
+
+    var unsafeSourceName = afterInventory with { SourceFileName = "../outside.pkg" };
+    bool unsafeSourceNameRejected = false;
+    try { comparisonService.Compare(beforeInventory, unsafeSourceName); }
+    catch (InvalidDataException) { unsafeSourceNameRejected = true; }
+    if (!unsafeSourceNameRejected)
+        throw new Exception("PS4 PKG comparison accepted a path-like source filename.");
+
+    var oversizedEntryName = afterInventory with
+    {
+        Entries = afterInventory.Entries.Select((entry, index) => index == 0
+            ? entry with { EntryName = new string('N', 257) }
+            : entry).ToArray()
+    };
+    bool oversizedEntryNameRejected = false;
+    try { comparisonService.Compare(beforeInventory, oversizedEntryName); }
+    catch (InvalidDataException) { oversizedEntryNameRejected = true; }
+    if (!oversizedEntryNameRejected)
+        throw new Exception("PS4 PKG comparison accepted an oversized entry name.");
 
     using var cancelledComparison = new CancellationTokenSource();
     cancelledComparison.Cancel();
