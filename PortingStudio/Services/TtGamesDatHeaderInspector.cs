@@ -579,6 +579,27 @@ public sealed class TtGamesDatHeaderInspector
     private static void RejectReparse(string path) =>
         FileSystemPathSafety.RejectReparsePoints(path, "DAT/HDR metadata source");
 
+    private static byte[] ReadBytesWithCancellation(
+        Stream stream, int byteCount, CancellationToken cancellationToken)
+    {
+        if (byteCount < 0)
+            throw new ArgumentOutOfRangeException(nameof(byteCount));
+        byte[] bytes = new byte[byteCount];
+        int offset = 0;
+        while (offset < bytes.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int requested = Math.Min(128 * 1024, bytes.Length - offset);
+            int read = stream.Read(bytes, offset, requested);
+            if (read == 0)
+                throw new EndOfStreamException(
+                    "DAT/HDR metadata source ended before its declared region was read.");
+            offset = checked(offset + read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return bytes;
+    }
+
     private static uint U32LE(ReadOnlySpan<byte> data, int offset) =>
         BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset, 4));
     private static uint U32BE(byte[] data, int offset) =>
