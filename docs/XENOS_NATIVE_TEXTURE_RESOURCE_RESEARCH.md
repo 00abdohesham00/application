@@ -1,3 +1,9 @@
+## AssetScene block-compressed BC intermediate path
+
+The application now has a separate `AssetSceneXenosBlockTextureEncoder` for explicitly described linear BC1, BC2, BC3 and BC5 2D textures. It validates each mip's texel dimensions, 4x4 block geometry, exact contiguous source byte range and caller-selected endian mode, then tiles each mip independently and verifies it by untile/read-back. `Xbox360TextureResourceLayoutDescriptorWriter.WriteAssetSceneBlockSurface` writes a schema-v1 sidecar with format-specific block dimensions, per-mip ranges, package SHA-256 and per-mip SHA-256. The prepared-package readiness auditor recognizes `.bc.xenos` payloads and `.bc.xenos.layout.json` descriptors, including orphan-payload detection.
+
+This is a low-level conversion foundation. It is not yet a prepared-package BC AssetScene batch workflow or a dedicated WPF action, and it does not serialize native XPR/XG headers, fetch constants, packed mip tails or title-specific resource registration. Endian mode remains explicit input, not a value inferred from the source game.
+
 # Xenos native texture-resource research notes
 
 Last reviewed: 2026-12-18
