@@ -68,6 +68,14 @@ try
     Assert(animationAudit.Findings.Any(finding =>
         finding.Category == "Skeletal package integrity" && finding.Status == "PASS"),
         "aggregate readiness audit verifies the supplemental skeletal package manifest");
+    byte[] originalInterchangeBytes = File.ReadAllBytes(result.InterchangePath);
+    File.WriteAllBytes(result.InterchangePath, originalInterchangeBytes.Concat(new byte[] { 10 }).ToArray());
+    Xbox360PreparedPackageReadinessReport staleAnimationAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
+    Assert(staleAnimationAudit.Findings.Any(finding =>
+        finding.Category == "Skeletal animation streams" && finding.Status == "FAIL"),
+        "aggregate readiness audit detects animation streams generated from a different skeletal interchange revision");
+    File.WriteAllBytes(result.InterchangePath, originalInterchangeBytes);
     Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
         result.AnimationStreamDirectory!, source).IsValid,
         "animation stream rejects a source with the wrong filename even when its content hash matches");
