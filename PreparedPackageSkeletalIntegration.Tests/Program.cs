@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text.Json;
 using PortingStudio.Services;
 
 string temporaryRoot = Path.Combine(
@@ -168,6 +170,25 @@ try
         dependencyJson.Contains("index-payload"),
         "dependency graph links skeletal interchange, palette, skinned stream manifest and binary payloads");
 
+    string texturePackage = Path.Combine(temporaryRoot, "texture-package");
+    Directory.CreateDirectory(texturePackage);
+    string cropManifestPath = WriteTshCropFixture(texturePackage, tamperCrop: false);
+    PreparedPackageDependencyGraphResult textureDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(texturePackage);
+    string textureDependencyJson = File.ReadAllText(textureDependencies.OutputPath);
+    Assert(textureDependencies.UnresolvedReferences == 0 &&
+        textureDependencyJson.Contains("tsh-atlas") && textureDependencyJson.Contains("tsh-crop-png"),
+        "dependency graph links a TSH crop manifest to its atlas and extracted PNG assets");
+
+    string damagedTexturePackage = Path.Combine(temporaryRoot, "damaged-texture-package");
+    Directory.CreateDirectory(damagedTexturePackage);
+    WriteTshCropFixture(damagedTexturePackage, tamperCrop: true);
+    PreparedPackageDependencyGraphResult damagedTextureDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(damagedTexturePackage);
+    Assert(damagedTextureDependencies.UnresolvedReferences == 1 &&
+        File.ReadAllText(damagedTextureDependencies.OutputPath).Contains("tsh-crop-png"),
+        "dependency graph rejects a TSH crop PNG whose size/hash differs from its manifest");
+
     ExpectIOException(() =>
         new PreparedPackageSkeletalAssetService().Integrate(packageRoot, source),
         "existing skeletal output is never overwritten");
@@ -223,3 +244,35 @@ static void ExpectIOException(Action action, string message)
     catch (IOException) { return; }
     throw new Exception("Expected IOException: " + message);
 }
+static string WriteTshCropFixture(string packageRoot, bool tamperCrop)
+{
+    string directory = Path.Combine(packageRoot, "Textures", "Character");
+    Directory.CreateDirectory(directory);
+    byte[] atlasBytes = "fixture-atlas-payload"u8.ToArray();
+    byte[] cropBytes = "fixture-png-payload"u8.ToArray();
+    string atlasPath = Path.Combine(directory, "character-atlas.dds");
+    string cropPath = Path.Combine(directory, "entry-00000-1234ABCD.png");
+    File.WriteAllBytes(atlasPath, atlasBytes);
+    File.WriteAllBytes(cropPath, tamperCrop ? cropBytes.Concat(new byte[] { 0xEE }).ToArray() : cropBytes);
+    string manifestPath = Path.Combine(directory, "crops-manifest.json");
+    var manifest = new
+    {
+        schemaVersion = 1,
+        format = "tt-games-tsh-crop-png-extraction",
+        atlasFile = Path.GetFileName(atlasPath),
+        atlasSha256 = Convert.ToHexString(SHA256.HashData(atlasBytes)).ToLowerInvariant(),
+        crops = new[]
+        {
+            new TtGamesTextureSheetExtractedCrop(
+                0, 0x1234ABCD, Path.GetFileName(cropPath), 4, 4, cropBytes.Length,
+                Convert.ToHexString(SHA256.HashData(cropBytes)).ToLowerInvariant())
+            {
+                MinU = 0f, MinV = 0f, MaxU = 1f, MaxV = 1f,
+                CompressionFourCc = "DXT1"
+            }
+        }
+    };
+    File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
+    return manifestPath;
+}
+
