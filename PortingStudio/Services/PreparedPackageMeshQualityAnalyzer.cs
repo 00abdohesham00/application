@@ -70,6 +70,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         PreparedPackageMeshConversionResult conversion,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         ArgumentNullException.ThrowIfNull(conversion);
         string root = Path.GetFullPath(packageRoot);
@@ -108,7 +109,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 throw new FileNotFoundException("Converted mesh intermediate is missing.", path);
             FileSystemPathSafety.RejectReparsePoints(path, "Mesh quality input");
 
-            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(path);
+            IndexedMeshBufferDocument document = new IndexedMeshBufferReader().Read(path, cancellationToken);
             if (document.Submeshes.Count != item.Submeshes ||
                 document.VertexCount != item.Vertices ||
                 document.TriangleCount != item.Triangles)
@@ -167,22 +168,43 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 "PSMB is an engine-neutral intermediate and this analysis does not establish Xbox 360 runtime compatibility."
             ]);
 
-        Directory.CreateDirectory(outputDirectory);
-        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Mesh quality output folder");
+        cancellationToken.ThrowIfCancellationRequested();
+        string preparationDirectory = Path.GetDirectoryName(outputDirectory)!;
+        FileSystemPathSafety.RejectReparsePoints(preparationDirectory, "Mesh quality preparation directory");
+        Directory.CreateDirectory(preparationDirectory);
+        FileSystemPathSafety.RejectReparsePoints(preparationDirectory, "Mesh quality preparation directory");
+        string stagingDirectory = outputDirectory + ".staging-" + Guid.NewGuid().ToString("N");
+        string stagedOutputPath = Path.Combine(stagingDirectory, "mesh-quality-report.json");
+        string temporary = stagedOutputPath + ".tmp-" + Guid.NewGuid().ToString("N");
         string outputPath = Path.Combine(outputDirectory, "mesh-quality-report.json");
-        string temporary = outputPath + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.CreateDirectory(stagingDirectory);
+            FileSystemPathSafety.RejectReparsePoints(stagingDirectory, "Mesh quality staging directory");
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 JsonSerializer.Serialize(stream, report, new JsonSerializerOptions { WriteIndented = true });
+                cancellationToken.ThrowIfCancellationRequested();
                 stream.Flush(true);
             }
-            File.Move(temporary, outputPath, false);
+            File.Move(temporary, stagedOutputPath, false);
+            cancellationToken.ThrowIfCancellationRequested();
+            Directory.Move(stagingDirectory, outputDirectory);
         }
         finally
         {
             try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            try
+            {
+                if (Directory.Exists(stagingDirectory))
+                {
+                    FileSystemPathSafety.RejectReparsePoints(stagingDirectory, "Mesh quality staging cleanup");
+                    Directory.Delete(stagingDirectory, recursive: true);
+                }
+            }
+            catch { }
         }
 
         return new PreparedPackageMeshQualityResult(outputPath, report);
@@ -201,8 +223,11 @@ public sealed class PreparedPackageMeshQualityAnalyzer
         double maxU = double.NegativeInfinity, maxV = double.NegativeInfinity;
         int outsideUv = 0;
 
-        foreach (IndexedMeshVertex vertex in submesh.Vertices)
+        for (int vertexIndex = 0; vertexIndex < submesh.Vertices.Count; vertexIndex++)
         {
+            if ((vertexIndex & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            IndexedMeshVertex vertex = submesh.Vertices[vertexIndex];
             minX = Math.Min(minX, vertex.PositionX); minY = Math.Min(minY, vertex.PositionY); minZ = Math.Min(minZ, vertex.PositionZ);
             maxX = Math.Max(maxX, vertex.PositionX); maxY = Math.Max(maxY, vertex.PositionY); maxZ = Math.Max(maxZ, vertex.PositionZ);
             minU = Math.Min(minU, vertex.TextureU); minV = Math.Min(minV, vertex.TextureV);
@@ -210,6 +235,7 @@ public sealed class PreparedPackageMeshQualityAnalyzer
             if (vertex.TextureU < 0 || vertex.TextureU > 1 || vertex.TextureV < 0 || vertex.TextureV > 1)
                 outsideUv++;
         }
+        cancellationToken.ThrowIfCancellationRequested();
 
         double dx = maxX - minX, dy = maxY - minY, dz = maxZ - minZ;
         double diagonalSquared = dx * dx + dy * dy + dz * dz;
@@ -298,10 +324,16 @@ public sealed class PreparedPackageMeshQualityAnalyzer
                 opposite++;
         }
 
-        int connectedComponents = referencedVertices
-            .Select(index => FindComponent(index))
-            .Distinct()
-            .Count();
+        var componentRoots = new HashSet<int>();
+        int referencedIndex = 0;
+        foreach (ushort index in referencedVertices)
+        {
+            if ((referencedIndex++ & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            componentRoots.Add(FindComponent(index));
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        int connectedComponents = componentRoots.Count;
 
         return new MeshSubmeshQuality(
             submesh.MaterialName, submesh.Vertices.Count, submesh.Indices.Count / 3,

@@ -10,8 +10,8 @@ The current signature set identifies:
 - PS4 PKG header magic (signature recognition only; not package validation or extraction).
 - PARAM.SFO magic (signature recognition only; not metadata parsing).
 - DDS fixed header signature and header-size field.
-- PNG signature.
-- JPEG start-of-image signature.
+- PNG signature plus a bounded fixed-IHDR check (chunk length/type, dimensions, pixel limit, bit-depth/color-type pairing, compression, filter and interlace fields, plus the IHDR chunk CRC-32); a signature-only or invalid IHDR prefix is reported as malformed.
+- JPEG start-of-image plus a bounded marker walk to a structurally consistent Start Of Frame (SOF) segment (dimensions, precision and component count); a bare SOI prefix is not treated as a verified image.
 - RIFF/WAVE container signature.
 - Ogg page signature.
 - ZIP local-file, empty-archive, and spanning signatures.
@@ -30,7 +30,7 @@ The TT Games game-analysis workflow now calls this batch service for every file 
 - Stops after 100,000 files.
 - Stops if aggregate declared file size exceeds 4 TiB.
 - Checks cancellation between files.
-- Reads at most 32 prefix bytes per file.
+- Reads at most 848 prefix bytes per file (the maximum needed by the current fixed-header checks); it does not decode image pixels or perform full-file CRC validation; it validates only the fixed IHDR chunk CRC.
 - Returns deterministic filename ordering, per-kind counts, and aggregate declared bytes.
 
 A missing or inaccessible file is reported as an error rather than silently omitted. Callers can preserve their original scan warnings separately.
@@ -41,4 +41,4 @@ This service does not extract PS4 PFS filesystems, decrypt package contents, dec
 
 ## Regression tests
 
-The existing Windows regression harness covers verified signatures, extension mismatch, extension-only DAT candidates, malformed DDS headers, unknown binary data, cancellation and aggregate inventory results.
+The existing Windows regression harness covers verified signatures, PNG IHDR field and CRC validation, invalid-CRC rejection and truncated-signature rejection; JPEG SOF validation, APP-marker traversal and malformed-segment rejection; extension mismatch, extension-only DAT candidates, malformed DDS headers, unknown binary data, cancellation and aggregate inventory results.

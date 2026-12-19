@@ -57,6 +57,9 @@ public sealed class GlbToPsmbConversionService
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent))
             throw new InvalidOperationException("The PSMB output directory could not be determined.");
+        // Reject linked ancestors before directory creation, then verify the
+        // created path again before placing staging files beneath it.
+        FileSystemPathSafety.RejectReparsePoints(parent, "GLB conversion output directory");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "GLB conversion output directory");
 
@@ -64,6 +67,7 @@ public sealed class GlbToPsmbConversionService
         long sourceLength = new FileInfo(source).Length;
         string staging = Path.Combine(parent, ".portingstudio-glb-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
+        FileSystemPathSafety.RejectReparsePoints(staging, "GLB conversion staging directory");
         string temporaryObj = Path.Combine(staging, "geometry.obj");
         string temporaryPsmb = Path.Combine(staging, "geometry.psmb");
         string temporaryAudit = Path.Combine(staging, "geometry.psmb.json");
@@ -92,8 +96,9 @@ public sealed class GlbToPsmbConversionService
             string[] limitations =
             [
                 "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
-                "GLB materials, skins, morph targets and animations are not converted into the PSMB mesh payload; use the separate GLB material extraction workflow for PBR metadata and embedded images.",
-                "Only embedded FLOAT POSITION, supported FLOAT/normalized-integer NORMAL and TEXCOORD_0 attributes, and supported triangle indices are decoded; sparse attribute overrides are supported."
+                "GLB material properties, skins, morph targets and animations are not embedded in the PSMB mesh payload. Primitive material indices are retained as stable submesh labels; use the GLB material extraction workflow to generate the matching MTL and embedded images.",
+                "Only embedded FLOAT POSITION, supported FLOAT/normalized-integer NORMAL and TEXCOORD_0 attributes, and unsigned-byte/short/int indices are decoded; triangle lists, strips and fans are normalized to triangle lists. Sparse accessor overrides are supported.",
+                "COLOR_0 vertex colors, TANGENT frames, TEXCOORD_1 and higher UV sets, and custom vertex attributes are omitted from the OBJ/PSMB geometry payload."
             ];
             var audit = new GlbToPsmbAuditManifest(
                 1, Path.GetFileName(source), sourceLength, sourceHashBefore,

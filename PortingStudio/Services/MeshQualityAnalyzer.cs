@@ -18,8 +18,9 @@ public sealed class MeshQualityAnalyzer
     private const double DuplicatePositionTolerance = 0.000001;
     private const double DegenerateAngularCrossSquaredThreshold = 1e-24;
 
-    public MeshQualityResult Analyze(string filePath)
+    public MeshQualityResult Analyze(string filePath, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         string fullPath = Path.GetFullPath(filePath);
 
@@ -44,6 +45,8 @@ public sealed class MeshQualityAnalyzer
 
         foreach (string rawLine in File.ReadLines(fullPath))
         {
+            if ((lineNumber & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             lineNumber++;
             if (lineNumber > MaximumLines)
                 throw new InvalidDataException($"OBJ exceeds the {MaximumLines:N0}-line mesh-quality analysis limit.");
@@ -104,6 +107,7 @@ public sealed class MeshQualityAnalyzer
                 for (int dy = -1; dy <= 1 && !duplicate; dy++)
                 for (int dz = -1; dz <= 1 && !duplicate; dz++)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     var neighbour = (bucket.X + dx, bucket.Y + dy, bucket.Z + dz);
 
                     if (!positionBuckets.TryGetValue(neighbour, out List<(double X, double Y, double Z)>? candidates))
@@ -197,8 +201,11 @@ public sealed class MeshQualityAnalyzer
 
         foreach (int[] face in faces)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int i = 1; i < face.Length - 1; i++)
             {
+                if ((triangles & 0x3FF) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
                 triangles++;
 
                 (double X, double Y, double Z) a = vertices[face[0]]!.Value;
@@ -210,11 +217,18 @@ public sealed class MeshQualityAnalyzer
             }
         }
 
-        (int inconsistentWindingEdges, int nonManifoldEdges) = CountEdgeTopology(faces);
+        (int inconsistentWindingEdges, int nonManifoldEdges) = CountEdgeTopology(faces, cancellationToken);
+        int validVertexCount = 0;
+        for (int index = 0; index < vertices.Count; index++)
+        {
+            if ((index & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            if (vertices[index].HasValue) validVertexCount++;
+        }
 
         return new MeshQualityResult(
-            vertices.Count(vertex => vertex.HasValue),
-            vertices.Count(vertex => vertex.HasValue) - duplicateVertices,
+            validVertexCount,
+            validVertexCount - duplicateVertices,
             duplicateVertices,
             faces.Count,
             triangles,
@@ -279,14 +293,19 @@ public sealed class MeshQualityAnalyzer
         return double.IsFinite(difference) ? difference : value * 0.5 - origin * 0.5;
     }
 
-    private static (int InconsistentWindingEdges, int NonManifoldEdges) CountEdgeTopology(List<int[]> faces)
+    private static (int InconsistentWindingEdges, int NonManifoldEdges) CountEdgeTopology(
+        List<int[]> faces, CancellationToken cancellationToken)
     {
         var edges = new Dictionary<(int A, int B), (int Count, int DirectionSum)>();
+        int processedCorners = 0;
 
         foreach (int[] face in faces)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             for (int i = 0; i < face.Length; i++)
             {
+                if ((processedCorners++ & 0x3FF) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
                 int start = face[i];
                 int end = face[(i + 1) % face.Length];
 
@@ -310,8 +329,11 @@ public sealed class MeshQualityAnalyzer
         int inconsistent = 0;
         int nonManifold = 0;
 
+        int processedEdges = 0;
         foreach (var edge in edges.Values)
         {
+            if ((processedEdges++ & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             if (edge.Count > 2)
             {
                 nonManifold++;

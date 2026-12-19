@@ -5,14 +5,24 @@ on:
     branches:
       - main
       - part-a-development
+      - claude-code-development
       - 'integration/**'
   pull_request:
     branches:
       - main
       - part-a-development
+      - claude-code-development
+  schedule:
+    # Full regression on the development branch every night (UTC).
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      run_full_regression:
+        description: "Run the complete regression suite now (normally deferred until final verification)"
+        required: false
+        type: boolean
+        default: false
 
-# Keep branch verification runs queued instead of cancelling an in-flight build/test job.
-# This ensures each pushed checkpoint can finish and report a durable result.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -23,13 +33,48 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          # Scheduled runs are defined on the default branch, but validate the active development branch.
+          ref: ${{ github.event_name == 'schedule' && 'claude-code-development' || github.ref }}
       - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
       - name: Build WPF application
         run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
+      - name: Compile regression test project without executing tests
+        run: dotnet build Tests/PortingStudio.RegressionTests.csproj --configuration Release
+      - name: Build skeletal GLB import focused tests
+        run: dotnet build SkeletalGlbImport.Tests/SkeletalGlbImport.Tests.csproj --configuration Release
+      - name: Run skeletal GLB import focused tests
+        run: dotnet run --project SkeletalGlbImport.Tests/SkeletalGlbImport.Tests.csproj --configuration Release
+      - name: Build skeletal palette partition focused tests
+        run: dotnet build SkeletalPalettePartition.Tests/SkeletalPalettePartition.Tests.csproj --configuration Release
+      - name: Run skeletal palette partition focused tests
+        run: dotnet run --project SkeletalPalettePartition.Tests/SkeletalPalettePartition.Tests.csproj --configuration Release
+      - name: Build prepared-package skeletal integration focused tests
+        run: dotnet build PreparedPackageSkeletalIntegration.Tests/PreparedPackageSkeletalIntegration.Tests.csproj --configuration Release
+      - name: Run prepared-package skeletal integration focused tests
+        run: dotnet run --project PreparedPackageSkeletalIntegration.Tests/PreparedPackageSkeletalIntegration.Tests.csproj --configuration Release
+      - name: Build TT Games opaque DAT extraction tests
+        run: dotnet build TtGamesDatExtraction.Tests/TtGamesDatExtraction.Tests.csproj --configuration Release
+      - name: Run TT Games opaque DAT extraction tests
+        run: dotnet run --project TtGamesDatExtraction.Tests/TtGamesDatExtraction.Tests.csproj --configuration Release
+      - name: Build Xbox 360 vertex-stream focused tests
+        run: dotnet build Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
+      - name: Run Xbox 360 vertex-stream focused tests
+        run: dotnet run --project Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
+      - name: Build PS4 metadata focused test project
+        run: dotnet build Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
+      - name: Run PS4 metadata focused checks
+        run: dotnet run --project Ps4Metadata.Tests/Ps4Metadata.Tests.csproj --configuration Release
+      - name: Build PS4 PKG fingerprint focused test project
+        run: dotnet build Ps4PkgFingerprint.Tests/Ps4PkgFingerprint.Tests.csproj --configuration Release
+      - name: Run PS4 PKG fingerprint focused checks
+        run: dotnet run --project Ps4PkgFingerprint.Tests/Ps4PkgFingerprint.Tests.csproj --configuration Release
       - name: Run regression tests
+        id: full_regression
+        if: github.event_name == 'schedule' || github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
       - name: Run semantic validation tests
         run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
@@ -39,5 +84,18 @@ jobs:
         run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release
       - name: Run source asset cancellation tests
         run: dotnet run --project SourceAssetCancellation.Tests/SourceAssetCancellation.Tests.csproj --configuration Release
-      - name: Run Xbox 360 vertex-stream tests
-        run: dotnet run --project Xbox360VertexStream.Tests/Xbox360VertexStream.Tests.csproj --configuration Release
+      - name: Publish commit-to-evidence summary
+        if: always()
+        shell: pwsh
+        run: |
+          "## Porting Studio CI evidence" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "| Field | Value |" >> $env:GITHUB_STEP_SUMMARY
+          "|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          $checkedOutCommit = git rev-parse HEAD
+          "| Checked-out commit | $checkedOutCommit |" >> $env:GITHUB_STEP_SUMMARY
+          "| Event | $($env:GITHUB_EVENT_NAME) |" >> $env:GITHUB_STEP_SUMMARY
+          "| Ref | $($env:GITHUB_REF) |" >> $env:GITHUB_STEP_SUMMARY
+          "| Full regression | ${{ steps.full_regression.outcome || 'not-run' }} |" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "Focused suites are configured as required steps above; a failed workflow means the commit is not validated." >> $env:GITHUB_STEP_SUMMARY

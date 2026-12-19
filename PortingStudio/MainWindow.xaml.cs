@@ -37,6 +37,10 @@ public partial class MainWindow : Window
     private ObjMeshData? _currentObjMesh;
     private CancellationTokenSource? _preparedPackageCancellation;
     private CancellationTokenSource? _pkgMetadataExtractionCancellation;
+    private CancellationTokenSource? _pkgFingerprintCancellation;
+    private CancellationTokenSource? _pkgFingerprintComparisonCancellation;
+    private CancellationTokenSource? _analysisCancellation;
+    private CancellationTokenSource? _cc4OpaqueExtractionCancellation;
 
     private readonly List<GeometryModel3D> _currentGeometryModels = new();
     private readonly Dictionary<GeometryModel3D, Material> _originalMaterials = new();
@@ -255,18 +259,33 @@ public partial class MainWindow : Window
             return;
         }
 
+        string analysisRoot = _selectedPath;
+
+        if (_analysisCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken cancellationToken = cancellation.Token;
+        _analysisCancellation = cancellation;
+        CancelAnalysisButton.IsEnabled = true;
+        System.Windows.Controls.Button? analyzeButton = sender as System.Windows.Controls.Button;
+        if (analyzeButton is not null)
+            analyzeButton.IsEnabled = false;
+
         try
         {
             StatusText.Text = "Analyzing assets...";
             FooterText.Text =
-                "Scanning directory tree and classifying assets. Large projects may take some time.";
+                "Scanning directory tree and classifying assets. Use Cancel Analysis to stop safely.";
 
             ScanReport report = _lastReport =
-                await _analyzer.AnalyzeAsync(_selectedPath);
+                await _analyzer.AnalyzeAsync(analysisRoot, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             TtGamesGameAnalysisReport ttGamesReport = _lastTtGamesReport =
-                await new TtGamesGameAnalyzer().AnalyzeAsync(_selectedPath);
+                await new TtGamesGameAnalyzer().AnalyzeAsync(analysisRoot, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             _filesView = CollectionViewSource.GetDefaultView(report.Files);
             _filesView.Filter = IsAssetVisible;
 
@@ -283,7 +302,7 @@ public partial class MainWindow : Window
 
             FooterText.Text = report.Warnings.Count == 0
                 ? "Analysis completed without access warnings. Source files were not modified."
-                : $"Analysis completed with {report.Warnings.Count} access warning(s). See the exported JSON report.";
+                : $"Analysis completed with {report.Warnings.Count} access warning(s). See the exported inventory and TT Games JSON reports.";
 
             InspectionText.Text =
                 BuildAssetInventorySummary(report) +
@@ -291,6 +310,12 @@ public partial class MainWindow : Window
                 TtGamesGameAnalyzer.BuildSummary(ttGamesReport);
 
             ExportReport(report);
+            ExportTtGamesReport(ttGamesReport);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Asset analysis cancelled";
+            FooterText.Text = "Directory scanning and metadata inspection were cancelled. Source files were not modified.";
         }
         catch (Exception ex)
         {
@@ -301,6 +326,424 @@ public partial class MainWindow : Window
                 "Analysis error",
                 MessageBoxButton.OK,
                 MessageBoxImage.Hand);
+        }
+        finally
+        {
+            _analysisCancellation = null;
+            CancelAnalysisButton.IsEnabled = false;
+            if (analyzeButton is not null)
+                analyzeButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelAnalysis_Click(object sender, RoutedEventArgs e)
+    {
+        _analysisCancellation?.Cancel();
+        StatusText.Text = "Analysis cancellation requested...";
+        FooterText.Text = "Finishing the current safe inspection step. No source files will be changed.";
+    }
+
+    private async void VerifyCc4OpaqueExtraction_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFolderDialog folderDialog = new()
+        {
+            Title = "Select an opaque CC4 extraction folder containing manifest.json",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true)
+            return;
+
+        System.Windows.Controls.Button? verifyButton = sender as System.Windows.Controls.Button;
+        if (verifyButton is not null)
+            verifyButton.IsEnabled = false;
+
+        try
+        {
+            StatusText.Text = "Verifying opaque CC4 extraction...";
+            FooterText.Text = "Checking manifest paths, record file sizes, and SHA-256 hashes. No record contents are decoded.";
+            TtGamesDatOpaqueVerificationReport report = await Task.Run(
+                () => new TtGamesDatOpaqueExtractionVerifier().Verify(folderDialog.FolderName));
+
+            if (report.IsValid)
+            {
+                StatusText.Text = $"CC4 extraction verified: {report.RecordsVerified:N0} record(s)";
+                FooterText.Text = $"Verified {report.BytesVerified:N0} bytes against manifest SHA-256 hashes.";
+                MessageBox.Show(this,
+                    $"INTEGRITY VERIFICATION PASSED\n\n" +
+                    $"Records verified: {report.RecordsVerified:N0}\n" +
+                    $"Bytes verified: {report.BytesVerified:N0}\n" +
+                    $"Folder: {report.OutputDirectory}\n\n" +
+                    "Every listed record exists, has the expected stored size, and matches its SHA-256 hash. " +
+                    "This verifies file integrity only; it does not decode or identify game assets.",
+                    "CC4 extraction integrity verified",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                StatusText.Text = $"CC4 extraction verification found {report.Issues.Count:N0} issue(s)";
+                FooterText.Text = $"Verified {report.RecordsVerified:N0} of {report.RecordsDeclared:N0} records; inspect the report for missing or changed files.";
+                string details = string.Join("\n", report.Issues.Take(12).Select(issue => "• " + issue.Message));
+                if (report.Issues.Count > 12)
+                    details += $"\n...and {report.Issues.Count - 12:N0} more issue(s).";
+                MessageBox.Show(this,
+                    $"INTEGRITY VERIFICATION FAILED\n\n" +
+                    $"Records declared: {report.RecordsDeclared:N0}\n" +
+                    $"Records verified: {report.RecordsVerified:N0}\n" +
+                    $"Issues: {report.Issues.Count:N0}\n\n{details}",
+                    "CC4 extraction integrity issues",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "CC4 extraction verification failed";
+            MessageBox.Show(this, ex.Message, "CC4 verification error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            if (verifyButton is not null)
+                verifyButton.IsEnabled = true;
+        }
+    }
+
+    private async void ExtractCc4OpaqueRecords_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog datDialog = new()
+        {
+            Title = "Select an authorized TT Games DAT file",
+            Filter = "DAT archives (*.dat)|*.dat|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (datDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFolderDialog parentDialog = new()
+        {
+            Title = "Choose the parent folder for a new opaque-record output directory",
+            FolderName = Path.GetDirectoryName(datDialog.FileName) ?? string.Empty,
+            Multiselect = false
+        };
+        if (parentDialog.ShowDialog(this) != true)
+            return;
+
+        if (_cc4OpaqueExtractionCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _cc4OpaqueExtractionCancellation = cancellation;
+        CancelCc4OpaqueExtractionButton.IsEnabled = true;
+        System.Windows.Controls.Button? extractionButton = sender as System.Windows.Controls.Button;
+        if (extractionButton is not null)
+            extractionButton.IsEnabled = false;
+
+        try
+        {
+            StatusText.Text = "Inspecting CC4 physical record table...";
+            FooterText.Text = "Only bounded metadata is read before extraction. Stored record bytes remain opaque.";
+            TtGamesDatHeaderReport metadata = await Task.Run(
+                () => new TtGamesDatHeaderInspector().Inspect(datDialog.FileName, cancellationToken: token),
+                token);
+            token.ThrowIfCancellationRequested();
+
+            TtGamesDatPhysicalRecord[] records = metadata.PhysicalRecords?.ToArray() ?? Array.Empty<TtGamesDatPhysicalRecord>();
+            if (metadata.Format != "CC4/0TAD" || records.Length == 0)
+            {
+                MessageBox.Show(this,
+                    "No supported CC4 physical record inventory was available for this DAT/HDR pair. No output was created.\n\n" +
+                    metadata.Assessment,
+                    "CC4 record extraction unavailable",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            string omissionNote = metadata.PhysicalRecordsOmitted == 0
+                ? string.Empty
+                : $"\n\nThe inspector retained the first {records.Length:N0} records and omitted {metadata.PhysicalRecordsOmitted:N0} additional records due to its reporting cap.";
+            MessageBoxResult approval = MessageBox.Show(this,
+                $"The metadata inspector found {records.Length:N0} physical record candidate(s).\n" +
+                $"If any selected record is outside DAT bounds, extraction stops and staged output is discarded.\n\n" +
+                "This operation copies stored byte ranges only. It does not decompress, decrypt, recover filenames, or identify game assets." +
+                omissionNote + "\n\nContinue?",
+                "Confirm opaque CC4 record copy",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (approval != MessageBoxResult.Yes)
+                return;
+
+            string baseName = Path.GetFileNameWithoutExtension(datDialog.FileName);
+            if (string.IsNullOrWhiteSpace(baseName))
+                baseName = "DAT";
+            string outputDirectory = Path.Combine(
+                parentDialog.FolderName, baseName + ".cc4-opaque-records");
+
+            StatusText.Text = "Copying opaque CC4 record bytes...";
+            FooterText.Text = "Revalidating DAT bounds, enforcing extraction limits, and calculating per-record SHA-256 hashes.";
+            TtGamesDatOpaqueExtractionReport result = await Task.Run(
+                () => new TtGamesDatOpaqueRecordExtractor().Extract(
+                    datDialog.FileName, records, outputDirectory, token),
+                token);
+
+            StatusText.Text = $"Opaque CC4 extraction complete: {result.RecordsWritten:N0} record(s)";
+            FooterText.Text = $"Copied {result.BytesWritten:N0} stored bytes. No decompression or asset identification was performed.";
+            MessageBox.Show(this,
+                $"OPAQUE CC4 RECORD COPY COMPLETE\n\n" +
+                $"Records copied: {result.RecordsWritten:N0}\n" +
+                $"Stored bytes copied: {result.BytesWritten:N0}\n" +
+                $"Output: {result.OutputDirectory}\n\n" +
+                "A manifest.json file contains record offsets, stored/unpacked size metadata, compression indicators, and SHA-256 hashes. " +
+                "The .bin files are raw stored bytes, not confirmed decoded game assets.",
+                "CC4 record copy complete",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "CC4 opaque extraction cancelled";
+            FooterText.Text = "The staged output was discarded. The source DAT/HDR files were not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "CC4 opaque extraction failed";
+            MessageBox.Show(this, ex.Message, "CC4 extraction error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _cc4OpaqueExtractionCancellation = null;
+            CancelCc4OpaqueExtractionButton.IsEnabled = false;
+            if (extractionButton is not null)
+                extractionButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelCc4OpaqueExtraction_Click(object sender, RoutedEventArgs e)
+    {
+        _cc4OpaqueExtractionCancellation?.Cancel();
+        StatusText.Text = "CC4 extraction cancellation requested...";
+        FooterText.Text = "The current copy step will stop and staged output will be discarded.";
+    }
+
+    private async void CompareSfoMetadataReports_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog beforeDialog = new()
+        {
+            Title = "Select the earlier PARAM.SFO metadata report",
+            Filter = "SFO metadata reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (beforeDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog afterDialog = new()
+        {
+            Title = "Select the later PARAM.SFO metadata report",
+            Filter = "SFO metadata reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (afterDialog.ShowDialog(this) != true)
+            return;
+
+        System.Windows.Controls.Button? compareButton = sender as System.Windows.Controls.Button;
+        if (compareButton is not null)
+            compareButton.IsEnabled = false;
+        StatusText.Text = "Comparing saved PARAM.SFO metadata reports...";
+        FooterText.Text = "Comparing interpreted fields and raw entry values. Source verification is a separate action.";
+
+        try
+        {
+            Ps4SfoMetadataComparisonReport comparison = await Task.Run(() =>
+                new Ps4SfoMetadataComparisonService().CompareSavedReports(
+                    beforeDialog.FileName, afterDialog.FileName));
+
+            SaveFileDialog exportDialog = new()
+            {
+                Title = "Save PARAM.SFO comparison report (optional)",
+                Filter = "JSON comparison report (*.json)|*.json",
+                DefaultExt = ".json",
+                AddExtension = true,
+                FileName = "param-sfo-comparison.json",
+                OverwritePrompt = true
+            };
+            if (exportDialog.ShowDialog(this) == true)
+            {
+                await Task.Run(() => new Ps4SfoMetadataComparisonReportFileService().Write(
+                    exportDialog.FileName, comparison, overwriteExisting: true));
+                FooterText.Text = $"Comparison report saved: {exportDialog.FileName}";
+            }
+
+            string fields = comparison.FieldChanges.Count == 0
+                ? "No interpreted metadata fields changed."
+                : string.Join(Environment.NewLine, comparison.FieldChanges.Take(15).Select(change =>
+                    $"{change.Field}: {change.Before} → {change.After}")) +
+                  (comparison.FieldChanges.Count > 15
+                    ? Environment.NewLine + $"Additional field changes omitted: {comparison.FieldChanges.Count - 15:N0}."
+                    : string.Empty);
+            string entrySummary =
+                $"Unchanged: {comparison.EntriesUnchanged:N0} | Changed: {comparison.EntriesChanged:N0} | " +
+                $"Added: {comparison.EntriesAdded:N0} | Removed: {comparison.EntriesRemoved:N0} | " +
+                $"Ambiguous duplicate keys: {comparison.EntriesAmbiguous:N0}";
+            StatusText.Text = $"SFO comparison complete: {comparison.FieldChanges.Count:N0} field change(s)";
+            FooterText.Text = entrySummary;
+            MessageBox.Show(
+                this,
+                $"PARAM.SFO REPORT COMPARISON\n\n" +
+                $"Earlier: {comparison.BeforeSourceFileName}\n" +
+                $"Later: {comparison.AfterSourceFileName}\n\n" +
+                $"METADATA CHANGES\n{fields}\n\n" +
+                $"RAW ENTRY SUMMARY\n{entrySummary}\n\n" +
+                "Duplicate keys are marked ambiguous rather than guessed. Compare saved reports only; use Verify SFO Report to validate each report against its original file.",
+                "PARAM.SFO metadata comparison",
+                MessageBoxButton.OK,
+                comparison.EntriesAmbiguous == 0
+                    ? MessageBoxImage.Information
+                    : MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PARAM.SFO comparison failed";
+            MessageBox.Show(this, ex.Message, "PARAM.SFO comparison error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (compareButton is not null)
+                compareButton.IsEnabled = true;
+        }
+    }
+
+    private async void VerifySfoMetadataReport_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog reportDialog = new()
+        {
+            Title = "Select a saved PARAM.SFO metadata JSON report",
+            Filter = "SFO metadata reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (reportDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog sourceDialog = new()
+        {
+            Title = "Select the original PARAM.SFO file",
+            Filter = "PARAM.SFO files (param.sfo;*.sfo)|param.sfo;*.sfo|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (sourceDialog.ShowDialog(this) != true)
+            return;
+
+        System.Windows.Controls.Button? verifyButton = sender as System.Windows.Controls.Button;
+        if (verifyButton is not null)
+            verifyButton.IsEnabled = false;
+        StatusText.Text = "Verifying PARAM.SFO report against its original source...";
+        FooterText.Text = "Checking the source SHA-256, parsed entries and interpreted metadata.";
+
+        try
+        {
+            Ps4SfoMetadataExportReport report = await Task.Run(() =>
+                new Ps4SfoMetadataReportFileService().VerifyAgainstSource(
+                    reportDialog.FileName, sourceDialog.FileName, CancellationToken.None));
+            StatusText.Text = $"PARAM.SFO report verified: {report.EntryCount:N0} entries";
+            FooterText.Text = $"Verified source SHA-256: {report.SourceSha256}";
+            MessageBox.Show(
+                this,
+                $"PARAM.SFO REPORT VERIFIED\n\n" +
+                $"Title: {report.Metadata.Title ?? "(not declared)"}\n" +
+                $"Title ID: {report.Metadata.TitleId ?? "(not declared)"}\n" +
+                $"Entries verified: {report.EntryCount:N0}\n" +
+                $"Source SHA-256: {report.SourceSha256}\n\n" +
+                "The saved report matches the selected PARAM.SFO source.",
+                "PARAM.SFO report verification",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PARAM.SFO report verification failed";
+            MessageBox.Show(this, ex.Message, "PARAM.SFO report verification error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (verifyButton is not null)
+                verifyButton.IsEnabled = true;
+        }
+    }
+
+    private async void ExportSfoMetadataReport_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog sourceDialog = new()
+        {
+            Title = "Select a standalone PS4 PARAM.SFO file",
+            Filter = "PARAM.SFO files (param.sfo;*.sfo)|param.sfo;*.sfo|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (sourceDialog.ShowDialog(this) != true)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Export interpreted PARAM.SFO metadata",
+            Filter = "JSON report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileName(sourceDialog.FileName) + ".metadata.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        if (string.Equals(
+                Path.GetFullPath(sourceDialog.FileName),
+                Path.GetFullPath(saveDialog.FileName),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            MessageBox.Show(this, "The JSON report must not overwrite the source PARAM.SFO file.",
+                "Invalid SFO report path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        System.Windows.Controls.Button? exportButton = sender as System.Windows.Controls.Button;
+        if (exportButton is not null)
+            exportButton.IsEnabled = false;
+        StatusText.Text = "Inspecting PARAM.SFO and exporting metadata report...";
+        FooterText.Text = "The source is opened read-only. The report includes raw entries, interpreted fields and a SHA-256 source fingerprint.";
+
+        try
+        {
+            Ps4SfoMetadataExportReport report = await Task.Run(() =>
+                new Ps4SfoMetadataReportFileService().Export(
+                    sourceDialog.FileName, saveDialog.FileName, CancellationToken.None));
+            StatusText.Text = $"PARAM.SFO report exported: {report.EntryCount:N0} entries";
+            FooterText.Text = $"Source SHA-256: {report.SourceSha256}";
+            MessageBox.Show(
+                this,
+                $"PARAM.SFO METADATA REPORT EXPORTED\n\n" +
+                $"Title: {report.Metadata.Title ?? "(not declared)"}\n" +
+                $"Title ID: {report.Metadata.TitleId ?? "(not declared)"}\n" +
+                $"Entries: {report.EntryCount:N0}\n" +
+                $"Source SHA-256: {report.SourceSha256}\n\n" +
+                $"Report: {saveDialog.FileName}\n\n" +
+                "This is a read-only metadata report. It does not decrypt a PKG or extract game content.",
+                "PARAM.SFO metadata export",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PARAM.SFO report export failed";
+            MessageBox.Show(this, ex.Message, "PARAM.SFO report error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (exportButton is not null)
+                exportButton.IsEnabled = true;
         }
     }
 
@@ -344,6 +787,10 @@ public partial class MainWindow : Window
                     pkgDialog.FileName, outputDialog.FolderName, cancellation.Token),
                 cancellation.Token);
 
+            // Extraction has committed its output. Do not let the cancellation
+            // button turn a later optional SFO read into a false "cancelled" result.
+            CancelPkgMetadataButton.IsEnabled = false;
+
             string extractedSummary = result.Report.ExtractedEntries.Count == 0
                 ? "No allowlisted plaintext entries were found."
                 : string.Join(Environment.NewLine, result.Report.ExtractedEntries.Take(20).Select(entry =>
@@ -354,6 +801,54 @@ public partial class MainWindow : Window
                 : string.Join(Environment.NewLine, result.Report.SkippedEntries.Take(20).Select(entry =>
                     $"{entry.EntryName}: {entry.Reason}")) +
                   (result.Report.SkippedEntries.Count > 20 ? Environment.NewLine + "Additional skipped entries omitted from this dialog." : string.Empty);
+
+            string sfoSummary = "PARAM.SFO was not present in the extracted plaintext metadata.";
+            string sfoPath = Path.Combine(result.OutputRoot, "param.sfo");
+            if (File.Exists(sfoPath))
+            {
+                try
+                {
+                    Ps4SfoReport sfoReport = await Task.Run(
+                        () => new Ps4SfoInspector().Inspect(sfoPath, CancellationToken.None));
+                    Ps4TitleMetadata title = sfoReport.Metadata;
+                    var sfoLines = new List<string>
+                    {
+                        $"SFO version: 0x{sfoReport.Version:X}",
+                        $"SFO entries: {sfoReport.EntryCount:N0}",
+                        $"Title: {title.Title ?? "(not declared)"}",
+                        $"Title ID: {title.TitleId ?? "(not declared)"}",
+                        $"SFO Content ID: {title.ContentId ?? "(not declared)"}",
+                        $"Application version: {title.ApplicationVersion ?? "(not declared)"}",
+                        $"Package version: {title.PackageVersion ?? "(not declared)"}",
+                        $"Content version: {title.ContentVersion ?? "(not declared)"}",
+                        $"Category: {title.Category ?? "(not declared)"}",
+                        $"Required system version: {(title.SystemVersionDisplay is not null ? $"{title.SystemVersionDisplay} (raw 0x{title.SystemVersionRaw:X8})" : title.SystemVersion ?? "(not declared)")}",
+                        $"Required root system version: {(title.SystemRootVersionDisplay is not null ? $"{title.SystemRootVersionDisplay} (raw 0x{title.SystemRootVersionRaw:X8})" : "(not declared)")}",
+                        $"Application type code: {title.ApplicationType?.ToString(CultureInfo.InvariantCulture) ?? "(not declared or invalid)" }",
+                        $"Application type: {title.ApplicationTypeName ?? "(unknown)"}"
+                    };
+                    foreach (KeyValuePair<string, string> localizedTitle in title.LocalizedTitles.Take(8))
+                        sfoLines.Add($"{localizedTitle.Key}: {localizedTitle.Value}");
+                    if (title.LocalizedTitles.Count > 8)
+                        sfoLines.Add($"Additional localized titles omitted: {title.LocalizedTitles.Count - 8:N0}.");
+                    if (title.ContentId is not null &&
+                        !string.Equals(title.ContentId, result.Report.ContentId, StringComparison.Ordinal))
+                        sfoLines.Add("WARNING: SFO CONTENT_ID differs from the PKG header content ID.");
+                    foreach (string note in title.Notes.Take(8))
+                        sfoLines.Add("Note: " + note);
+                    foreach (string warning in sfoReport.Warnings.Take(8))
+                        sfoLines.Add("SFO warning: " + warning);
+                    sfoSummary = string.Join(Environment.NewLine, sfoLines);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    sfoSummary = "PARAM.SFO was extracted but could not be interpreted: " + ex.Message;
+                }
+            }
 
             StatusText.Text =
                 $"PKG metadata extraction complete: {result.Report.ExtractedEntries.Count:N0} file(s)";
@@ -367,6 +862,7 @@ public partial class MainWindow : Window
                 $"Entries examined: {result.Report.EntriesExamined:N0}\n" +
                 $"Files copied: {result.Report.ExtractedEntries.Count:N0}\n" +
                 $"Bytes copied: {result.Report.BytesWritten:N0}\n\n" +
+                $"PARAM.SFO TITLE METADATA\n{sfoSummary}\n\n" +
                 $"EXTRACTED FILES\n{extractedSummary}\n\n" +
                 $"SKIPPED ENTRIES\n{skippedSummary}\n\n" +
                 $"Report: {Path.GetRelativePath(outputDialog.FolderName, result.ReportPath)}\n\n" +
@@ -399,6 +895,539 @@ public partial class MainWindow : Window
             if (extractionButton is not null)
                 extractionButton.IsEnabled = true;
         }
+    }
+
+    private async void VerifyPkgMetadataExtraction_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFolderDialog outputDialog = new()
+        {
+            Title = "Select the folder containing the extracted PKG metadata and JSON report",
+            Multiselect = false
+        };
+        if (outputDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog pkgDialog = new()
+        {
+            Title = "Select the original PS4 PKG used for this extraction",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (pkgDialog.ShowDialog(this) != true)
+            return;
+
+        if (_pkgMetadataExtractionCancellation is not null)
+            return;
+        using var cancellation = new CancellationTokenSource();
+        _pkgMetadataExtractionCancellation = cancellation;
+        CancelPkgMetadataButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null)
+            actionButton.IsEnabled = false;
+        StatusText.Text = "Verifying PKG extraction against original source payloads...";
+        FooterText.Text = "The output manifest and files are checked, then every extracted plaintext entry is re-hashed from the selected original PKG.";
+
+        try
+        {
+            Ps4PkgMetadataSourceVerificationReport result = await Task.Run(() =>
+                new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(
+                    outputDialog.FolderName, pkgDialog.FileName, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            StatusText.Text = result.IsValid
+                ? "PKG extraction and source provenance verified"
+                : "PKG extraction source verification found mismatches";
+            FooterText.Text =
+                $"Matched {result.SourceEntriesMatched:N0} source records; re-hashed {result.SourceBytesHashed:N0} plaintext bytes; output files verified {result.OutputVerification.EntriesVerified:N0}/{result.OutputVerification.EntriesDeclared:N0}.";
+            string details = result.Issues.Count == 0
+                ? "All extracted files match their report, every report entry maps to the selected source PKG, and all extracted plaintext payload hashes match the original package."
+                : string.Join(Environment.NewLine, result.Issues.Take(20));
+            MessageBox.Show(
+                this,
+                $"PS4 PKG EXTRACTION SOURCE VERIFICATION\n\n" +
+                $"Result: {(result.IsValid ? "PASS" : "MISMATCHES FOUND")}\n" +
+                $"Source records matched: {result.SourceEntriesMatched:N0}\n" +
+                $"Source bytes re-hashed: {result.SourceBytesHashed:N0}\n" +
+                $"Output files verified: {result.OutputVerification.EntriesVerified:N0}/{result.OutputVerification.EntriesDeclared:N0}\n\n" +
+                details + "\n\nNo decryption or PFS extraction was performed.",
+                "PS4 PKG extraction verification",
+                MessageBoxButton.OK,
+                result.IsValid ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PKG extraction source verification cancelled";
+            FooterText.Text = "Verification stopped. Neither the source PKG nor extracted output was modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG extraction source verification failed";
+            MessageBox.Show(this, ex.Message, "PKG extraction verification error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgMetadataExtractionCancellation = null;
+            CancelPkgMetadataButton.IsEnabled = false;
+            if (actionButton is not null)
+                actionButton.IsEnabled = true;
+        }
+    }
+
+    private async void FingerprintPkgEntries_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog pkgDialog = new()
+        {
+            Title = "Select an authorized PS4 PKG file to fingerprint",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (pkgDialog.ShowDialog(this) != true)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save raw PKG entry fingerprint inventory",
+            Filter = "JSON report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileNameWithoutExtension(pkgDialog.FileName) + ".pkg-fingerprints.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        if (string.Equals(
+                Path.GetFullPath(pkgDialog.FileName),
+                Path.GetFullPath(saveDialog.FileName),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            MessageBox.Show(
+                this,
+                "The fingerprint report must not overwrite the source PKG file.",
+                "Invalid fingerprint output path",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        if (_pkgFingerprintCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintCancellation = cancellation;
+        CancelPkgFingerprintButton.IsEnabled = true;
+        System.Windows.Controls.Button? fingerprintButton = sender as System.Windows.Controls.Button;
+        if (fingerprintButton is not null)
+            fingerprintButton.IsEnabled = false;
+        StatusText.Text = "Fingerprinting validated raw PS4 PKG entry payloads...";
+        FooterText.Text = "Encrypted payloads are hashed as stored bytes. No decryption or extraction is performed.";
+
+        try
+        {
+            Ps4PkgFingerprintReport report = await Task.Run(() =>
+                new Ps4PkgEntryFingerprintService().Fingerprint(
+                    pkgDialog.FileName, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+
+            var reportFiles = new Ps4PkgFingerprintReportFileService();
+            await reportFiles.WriteAtomicAsync(saveDialog.FileName, report, cancellation.Token);
+            Ps4PkgFingerprintReport savedReport = reportFiles.Read(saveDialog.FileName, cancellation.Token);
+            if (savedReport.EntryCount != report.EntryCount ||
+                savedReport.BytesHashed != report.BytesHashed ||
+                savedReport.Entries.Count != report.Entries.Count)
+                throw new InvalidDataException("Saved PKG fingerprint report did not round-trip to the original inventory.");
+
+            StatusText.Text = $"PKG fingerprinting complete: {report.EntryCount:N0} entry payload(s)";
+            FooterText.Text =
+                $"Hashed {report.BytesHashed:N0} raw bytes; {report.EncryptedEntryCount:N0} encrypted entry/entries included as stored bytes.";
+            MessageBox.Show(
+                this,
+                $"RAW PKG ENTRY FINGERPRINTING COMPLETE\n\n" +
+                $"Content ID: {report.ContentId}\n" +
+                $"Entries fingerprinted: {report.EntryCount:N0}\n" +
+                $"Encrypted entries fingerprinted as stored bytes: {report.EncryptedEntryCount:N0}\n" +
+                $"Bytes hashed: {report.BytesHashed:N0}\n\n" +
+                $"Report: {saveDialog.FileName}\n\n" +
+                "SHA-256 identifies the stored payload bytes only. It does not validate signatures, decrypt content, or prove runtime compatibility.",
+                "PS4 PKG entry fingerprints",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PKG fingerprinting cancelled";
+            FooterText.Text = "Hashing stopped. The source package was not modified and no report was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG fingerprinting failed";
+            MessageBox.Show(
+                this,
+                "The PKG source was not modified. Fingerprinting could not complete:\n\n" + ex.Message,
+                "PS4 PKG fingerprint error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintCancellation = null;
+            CancelPkgFingerprintButton.IsEnabled = false;
+            if (fingerprintButton is not null)
+                fingerprintButton.IsEnabled = true;
+        }
+    }
+
+
+    private async void VerifyPkgFingerprintReport_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog reportDialog = new()
+        {
+            Title = "Select a saved PS4 PKG fingerprint report",
+            Filter = "PKG fingerprint reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (reportDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog packageDialog = new()
+        {
+            Title = "Select the original PS4 PKG to verify against the saved report",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (packageDialog.ShowDialog(this) != true)
+            return;
+
+        if (_pkgFingerprintCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintCancellation = cancellation;
+        CancelPkgFingerprintButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null)
+            actionButton.IsEnabled = false;
+        StatusText.Text = "Verifying saved PKG fingerprints against source payloads...";
+        FooterText.Text = "The selected PKG is re-read and every entry SHA-256 is recomputed; source files remain unchanged.";
+
+        try
+        {
+            Ps4PkgFingerprintReport report = await Task.Run(() =>
+                new Ps4PkgFingerprintReportFileService().VerifyAgainstPackage(
+                    reportDialog.FileName, packageDialog.FileName, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            StatusText.Text = "Saved PKG fingerprint report verified";
+            FooterText.Text =
+                $"Verified {report.EntryCount:N0} entries and {report.BytesHashed:N0} raw bytes against {Path.GetFileName(packageDialog.FileName)}.";
+            MessageBox.Show(
+                this,
+                $"SAVED PKG FINGERPRINT REPORT VERIFIED\n\n" +
+                $"Source: {Path.GetFileName(packageDialog.FileName)}\n" +
+                $"Content ID: {report.ContentId}\n" +
+                $"Entries re-fingerprinted: {report.EntryCount:N0}\n" +
+                $"Raw bytes hashed: {report.BytesHashed:N0}\n\n" +
+                "Every saved entry ID, label, offset, size, encryption flag and SHA-256 matched the selected package.",
+                "PKG fingerprint verification",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PKG fingerprint report verification cancelled";
+            FooterText.Text = "Verification stopped. Neither the saved report nor the source package was modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG fingerprint report verification failed";
+            MessageBox.Show(
+                this,
+                "The selected source package was not modified. The saved fingerprint report could not be verified:\n\n" + ex.Message,
+                "PKG fingerprint verification error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintCancellation = null;
+            CancelPkgFingerprintButton.IsEnabled = false;
+            if (actionButton is not null)
+                actionButton.IsEnabled = true;
+        }
+    }
+
+    private async void ComparePkgFingerprints_Click(object sender, RoutedEventArgs e)
+    {
+        const string packageFilter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*";
+        OpenFileDialog beforeDialog = new()
+        {
+            Title = "Select the older/baseline PS4 PKG",
+            Filter = packageFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (beforeDialog.ShowDialog(this) != true) return;
+
+        OpenFileDialog afterDialog = new()
+        {
+            Title = "Select the newer PS4 PKG to compare against the baseline",
+            Filter = packageFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (afterDialog.ShowDialog(this) != true) return;
+
+        string beforePath = Path.GetFullPath(beforeDialog.FileName);
+        string afterPath = Path.GetFullPath(afterDialog.FileName);
+        StringComparison pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(beforePath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "Choose two different PKG files.", "Duplicate package selection",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save PS4 PKG fingerprint comparison report",
+            Filter = "JSON report (*.json)|*.json", DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileNameWithoutExtension(afterPath) + ".pkg-comparison.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true) return;
+        string reportPath = Path.GetFullPath(saveDialog.FileName);
+        if (string.Equals(reportPath, beforePath, pathComparison) ||
+            string.Equals(reportPath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "The comparison report must not overwrite either source PKG.",
+                "Invalid report path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_pkgFingerprintComparisonCancellation is not null) return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintComparisonCancellation = cancellation;
+        CancelPkgFingerprintComparisonButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null) actionButton.IsEnabled = false;
+        StatusText.Text = "Fingerprinting and comparing both PS4 packages...";
+        FooterText.Text = "Matching is by entry ID and raw SHA-256. Encrypted bytes are hashed as stored; no decryption is attempted.";
+
+        try
+        {
+            Ps4PkgFingerprintComparisonReport report = await Task.Run(() =>
+            {
+                var fingerprinter = new Ps4PkgEntryFingerprintService();
+                Ps4PkgFingerprintReport before = fingerprinter.Fingerprint(beforePath, cancellation.Token);
+                Ps4PkgFingerprintReport after = fingerprinter.Fingerprint(afterPath, cancellation.Token);
+                return new Ps4PkgFingerprintComparisonService().Compare(before, after, cancellation.Token);
+            }, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            string json = JsonSerializer.Serialize(report, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true
+            });
+            string temporary = reportPath + "." + Guid.NewGuid().ToString("N") + ".partial";
+            try
+            {
+                await File.WriteAllTextAsync(temporary, json, cancellation.Token);
+                cancellation.Token.ThrowIfCancellationRequested();
+                File.Move(temporary, reportPath, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            }
+
+            StatusText.Text = "PS4 PKG comparison complete";
+            FooterText.Text = $"Unchanged {report.UnchangedEntries:N0}; changed {report.ChangedEntries:N0}; added {report.AddedEntries:N0}; removed {report.RemovedEntries:N0}; ambiguous {report.AmbiguousEntries:N0}.";
+            MessageBox.Show(this,
+                $"PS4 PKG RAW ENTRY COMPARISON COMPLETE\n\n" +
+                $"Before: {report.BeforePackage} ({report.BeforeContentId})\n" +
+                $"After: {report.AfterPackage} ({report.AfterContentId})\n\n" +
+                $"Entry IDs compared: {report.EntryIdsCompared:N0}\nUnchanged: {report.UnchangedEntries:N0}\n" +
+                $"Changed: {report.ChangedEntries:N0}\nAdded: {report.AddedEntries:N0}\nRemoved: {report.RemovedEntries:N0}\n" +
+                $"Ambiguous duplicate IDs: {report.AmbiguousEntries:N0}\n\nReport: {reportPath}\n\n" +
+                "Raw stored-byte comparison only. It does not decrypt, decode, or explain semantic changes.",
+                "PS4 PKG comparison", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PS4 PKG comparison cancelled";
+            FooterText.Text = "No source PKG was modified and no partial comparison report was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PS4 PKG comparison failed";
+            MessageBox.Show(this, ex.Message, "PS4 PKG comparison error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintComparisonCancellation = null;
+            CancelPkgFingerprintComparisonButton.IsEnabled = false;
+            if (actionButton is not null) actionButton.IsEnabled = true;
+        }
+    }
+
+    private async void CompareSavedPkgReports_Click(object sender, RoutedEventArgs e)
+    {
+        const string reportFilter = "PKG fingerprint reports (*.json)|*.json|All files (*.*)|*.*";
+        OpenFileDialog beforeDialog = new()
+        {
+            Title = "Select the older/baseline saved PKG fingerprint report",
+            Filter = reportFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (beforeDialog.ShowDialog(this) != true) return;
+
+        OpenFileDialog afterDialog = new()
+        {
+            Title = "Select the newer saved PKG fingerprint report",
+            Filter = reportFilter,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (afterDialog.ShowDialog(this) != true) return;
+
+        string beforePath = Path.GetFullPath(beforeDialog.FileName);
+        string afterPath = Path.GetFullPath(afterDialog.FileName);
+        StringComparison pathComparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (string.Equals(beforePath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "Choose two different saved fingerprint reports.",
+                "Duplicate report selection", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save saved-report comparison",
+            Filter = "JSON report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileNameWithoutExtension(afterPath) + ".pkg-comparison.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true) return;
+        string outputPath = Path.GetFullPath(saveDialog.FileName);
+        string? outputParent = Path.GetDirectoryName(outputPath);
+        if (string.IsNullOrWhiteSpace(outputParent) || !Directory.Exists(outputParent))
+            throw new DirectoryNotFoundException("Comparison report destination folder does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(outputParent, "Saved PKG comparison report destination");
+        if (File.Exists(outputPath) &&
+            (File.GetAttributes(outputPath) & FileAttributes.ReparsePoint) != 0)
+        {
+            MessageBox.Show(this, "The comparison output cannot replace a symbolic link or reparse point.",
+                "Unsafe report destination", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (string.Equals(outputPath, beforePath, pathComparison) ||
+            string.Equals(outputPath, afterPath, pathComparison))
+        {
+            MessageBox.Show(this, "The comparison output must not overwrite either input report.",
+                "Invalid report path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (_pkgFingerprintComparisonCancellation is not null) return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintComparisonCancellation = cancellation;
+        CancelPkgFingerprintComparisonButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null) actionButton.IsEnabled = false;
+        StatusText.Text = "Comparing saved PS4 PKG fingerprint reports...";
+        FooterText.Text = "Both reports are structurally validated before entry IDs and raw SHA-256 values are compared. Original PKGs are not needed.";
+
+        try
+        {
+            Ps4PkgFingerprintComparisonReport report = await Task.Run(() =>
+                new Ps4PkgFingerprintReportFileService().CompareSavedReports(
+                    beforePath, afterPath, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(report, new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                WriteIndented = true
+            });
+            if (json.Length is <= 0 or > Ps4PkgFingerprintReportFileService.MaximumReportBytes)
+                throw new InvalidDataException("Saved-report comparison exceeds the 64 MiB output limit.");
+            string temporary = Path.Combine(Path.GetDirectoryName(outputPath)!,
+                "." + Path.GetFileName(outputPath) + "." + Guid.NewGuid().ToString("N") + ".partial");
+            try
+            {
+                await using (var stream = new FileStream(
+                    temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                    128 * 1024, FileOptions.Asynchronous | FileOptions.WriteThrough))
+                {
+                    await stream.WriteAsync(json, cancellation.Token);
+                    await stream.FlushAsync(cancellation.Token);
+                    stream.Flush(flushToDisk: true);
+                }
+                cancellation.Token.ThrowIfCancellationRequested();
+                File.Move(temporary, outputPath, overwrite: true);
+            }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch { }
+            }
+
+            StatusText.Text = "Saved PKG fingerprint reports compared";
+            FooterText.Text =
+                $"Unchanged {report.UnchangedEntries:N0}; changed {report.ChangedEntries:N0}; added {report.AddedEntries:N0}; removed {report.RemovedEntries:N0}; ambiguous {report.AmbiguousEntries:N0}.";
+            MessageBox.Show(this,
+                $"SAVED PKG FINGERPRINT REPORTS COMPARED\n\n" +
+                $"Before: {report.BeforePackage} ({report.BeforeContentId})\n" +
+                $"After: {report.AfterPackage} ({report.AfterContentId})\n\n" +
+                $"Entry IDs compared: {report.EntryIdsCompared:N0}\n" +
+                $"Unchanged: {report.UnchangedEntries:N0}\nChanged: {report.ChangedEntries:N0}\n" +
+                $"Added: {report.AddedEntries:N0}\nRemoved: {report.RemovedEntries:N0}\n" +
+                $"Ambiguous: {report.AmbiguousEntries:N0}\n\nReport: {outputPath}\n\n" +
+                "Comparison uses saved raw stored-byte fingerprints; it does not decrypt or explain semantic changes.",
+                "Saved PKG report comparison", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Saved PKG report comparison cancelled";
+            FooterText.Text = "No input report was modified and no partial comparison report was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Saved PKG report comparison failed";
+            MessageBox.Show(this, ex.Message, "Saved PKG report comparison error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintComparisonCancellation = null;
+            CancelPkgFingerprintComparisonButton.IsEnabled = false;
+            if (actionButton is not null) actionButton.IsEnabled = true;
+        }
+    }
+
+    private void CancelPkgFingerprintComparison_Click(object sender, RoutedEventArgs e)
+    {
+        _pkgFingerprintComparisonCancellation?.Cancel();
+        StatusText.Text = "PS4 PKG comparison cancellation requested...";
+        FooterText.Text = "The current bounded fingerprint operation will stop before the report is published.";
+    }
+
+    private void CancelPkgFingerprint_Click(object sender, RoutedEventArgs e)
+    {
+        _pkgFingerprintCancellation?.Cancel();
+        StatusText.Text = "PKG fingerprint cancellation requested...";
+        FooterText.Text = "The current payload hash will stop at its next cancellation check.";
     }
 
     private static string BuildAssetInventorySummary(ScanReport report)
@@ -732,7 +1761,7 @@ public partial class MainWindow : Window
     private static bool IsSupportedTextureExtension(string? extension)
     {
         return extension?.ToLowerInvariant() is
-            ".ppm" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff";
+            ".ppm" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff" or ".tga";
     }
 
     private BitmapSource LoadTextureBitmap(string texturePath)
@@ -755,6 +1784,16 @@ public partial class MainWindow : Window
 
             ppmBitmap.Freeze();
             return ppmBitmap;
+        }
+
+        if (extension == ".tga")
+        {
+            TgaDecodedTexture tga = new TgaTextureDecoder().Decode(texturePath);
+            BitmapSource tgaBitmap = BitmapSource.Create(
+                tga.Width, tga.Height, 96.0, 96.0, PixelFormats.Bgra32, null,
+                tga.BgraPixels, checked(tga.Width * 4));
+            tgaBitmap.Freeze();
+            return tgaBitmap;
         }
 
         var sourceInfo = new FileInfo(texturePath);
@@ -1965,7 +3004,7 @@ public partial class MainWindow : Window
             Title = "Select texture files to convert",
             InitialDirectory = _selectedPath,
             Multiselect = true,
-            Filter = "Supported textures|*.ppm;*.dds;*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff|All files|*.*"
+            Filter = "Supported textures|*.ppm;*.dds;*.png;*.bmp;*.jpg;*.jpeg;*.tif;*.tiff;*.tga|All files|*.*"
         };
 
         if (picker.ShowDialog(this) != true || picker.FileNames.Length == 0)
@@ -2127,6 +3166,15 @@ public partial class MainWindow : Window
                 throw new InvalidDataException(
                     "The prepared mesh conversion report failed verification: " +
                     string.Join("; ", meshVerification.Issues));
+
+            StatusText.Text = "Converting every prepared PSMB mesh to verified Xbox 360-oriented vertex/index streams...";
+            PreparedPackageVertexStreamBatchResult vertexStreamBatch =
+                await new PreparedPackageVertexStreamBatchService().ConvertAsync(
+                    folderPicker.FolderName, cancellationToken);
+
+            StatusText.Text =
+                $"Verified vertex-stream intermediates: {vertexStreamBatch.ModelsConverted:N0} models, " +
+                $"{vertexStreamBatch.TotalVertices:N0} vertices, {vertexStreamBatch.TotalTriangles:N0} triangles.";
 
             StatusText.Text = "Analyzing mesh bounds, triangle quality, winding, and UV ranges...";
             PreparedPackageMeshQualityResult meshQuality = await Task.Run(() =>
@@ -2429,9 +3477,10 @@ public partial class MainWindow : Window
         string extension = selectedFile.Extension ?? string.Empty;
         if (!extension.Equals(".ppm", StringComparison.OrdinalIgnoreCase) &&
             !extension.Equals(".dds", StringComparison.OrdinalIgnoreCase) &&
-            !extension.Equals(".png", StringComparison.OrdinalIgnoreCase))
+            !extension.Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".tga", StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show("Select a .ppm, .dds, or .png texture file.");
+            MessageBox.Show("Select a .ppm, .dds, .png, or .tga texture file.");
             return;
         }
 
@@ -2449,7 +3498,9 @@ public partial class MainWindow : Window
                 ? "Inspecting DDS texture..."
                 : extension.Equals(".png", StringComparison.OrdinalIgnoreCase)
                     ? "Validating PNG chunks and CRCs..."
-                    : "Inspecting PPM texture...";
+                    : extension.Equals(".tga", StringComparison.OrdinalIgnoreCase)
+                        ? "Decoding TGA texture..."
+                        : "Inspecting PPM texture...";
             TextureDetailsText.Text = "Reading texture data...";
 
             if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
@@ -2539,6 +3590,28 @@ public partial class MainWindow : Window
                     previewStatus + Environment.NewLine + dds.CompatibilityAssessment;
                 InspectionText.Text = previewStatus;
                 StatusText.Text = "DDS inspection complete";
+                return;
+            }
+
+            if (extension.Equals(".tga", StringComparison.OrdinalIgnoreCase))
+            {
+                TgaDecodedTexture tga = await Task.Run(() => new TgaTextureDecoder().Decode(fullPath));
+                BitmapSource tgaBitmap = BitmapSource.Create(
+                    tga.Width, tga.Height, 96, 96, PixelFormats.Bgra32, null,
+                    tga.BgraPixels, checked(tga.Width * 4));
+                tgaBitmap.Freeze();
+
+                TexturePreviewImage.Source = tgaBitmap;
+                TexturePreviewPanel.Visibility = Visibility.Visible;
+                ModelPreviewPanel.Visibility = Visibility.Collapsed;
+                MaterialInspectorPanel.Visibility = Visibility.Collapsed;
+                TextureDetailsText.Text =
+                    $"TGA TEXTURE: {Path.GetFileName(fullPath)}{Environment.NewLine}" +
+                    $"Dimensions: {tga.Width} × {tga.Height}{Environment.NewLine}" +
+                    "Decoded to BGRA32 for preview. The source file was not modified; target-platform texture layout is not implied.";
+                InspectionText.Text =
+                    $"TGA decoding complete: {tga.Width} × {tga.Height}. Original file was not modified.";
+                StatusText.Text = "TGA texture decoded";
                 return;
             }
 
@@ -2646,22 +3719,23 @@ public partial class MainWindow : Window
         try
         {
             StatusText.Text = "Estimating texture storage...";
-            TextureStorageEstimateInput input;
+            TextureStorageFormat format;
+            bool isVolume = false;
+            int depth = 1;
+            int width;
+            int height;
+            int mipCount;
+            string textureName = Path.GetFileName(fullPath);
 
             if (extension.Equals(".dds", StringComparison.OrdinalIgnoreCase))
             {
                 DdsTextureInspectionReport dds =
                     await Task.Run(() => new DdsTextureInspector().Inspect(fullPath));
-
-                if (dds.ArraySize != 1 || dds.IsCubeMap ||
-                    string.Equals(dds.ResourceDimension, "Texture3D", StringComparison.OrdinalIgnoreCase))
-                {
+                if (dds.ArraySize != 1 || dds.IsCubeMap)
                     throw new InvalidDataException(
-                        "This first estimator integration accepts only single-surface 2D DDS textures. Arrays, cube maps and 3D textures need separate slice/depth accounting.");
-                }
+                        "The estimator currently accepts single-surface 2D DDS textures and single-volume 3D DDS textures. Arrays and cube maps need separate accounting.");
 
                 string pixelFormat = dds.PixelFormat ?? string.Empty;
-                TextureStorageFormat format;
                 if (pixelFormat.Contains("BC1", StringComparison.OrdinalIgnoreCase))
                     format = TextureStorageFormat.Bc1;
                 else if (pixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase))
@@ -2676,41 +3750,73 @@ public partial class MainWindow : Window
                     throw new NotSupportedException(
                         $"The current estimator does not map DDS format '{pixelFormat}' to a supported storage format.");
 
-                input = new TextureStorageEstimateInput(
-                    Path.GetFileName(fullPath), dds.Width, dds.Height, dds.MipCount, format);
+                isVolume = string.Equals(dds.ResourceDimension, "Texture3D", StringComparison.OrdinalIgnoreCase);
+                width = dds.Width;
+                height = dds.Height;
+                depth = dds.Depth;
+                mipCount = dds.MipCount;
             }
             else
             {
                 PpmInspectionReport ppm =
                     await Task.Run(() => _ppmInspector.Inspect(fullPath));
-                input = new TextureStorageEstimateInput(
-                    Path.GetFileName(fullPath), ppm.Width, ppm.Height, 1,
-                    TextureStorageFormat.Rgb8);
+                width = ppm.Width;
+                height = ppm.Height;
+                mipCount = 1;
+                format = TextureStorageFormat.Rgb8;
             }
 
-            TextureStorageEstimate estimate =
-                await Task.Run(() => new TextureStorageEstimator().Estimate(input));
-
-            List<string> lines = new()
+            List<string> lines;
+            long totalPayloadBytes;
+            if (isVolume)
             {
-                "LINEAR TEXTURE STORAGE ESTIMATE",
-                $"Texture: {estimate.Name}",
-                $"Format: {estimate.Format}",
-                $"Mip levels: {estimate.Mips.Count}",
-                "",
-                "PER-MIP PAYLOAD:"
-            };
-
-            foreach (TextureMipStorageEstimate mip in estimate.Mips)
+                TextureVolumeStorageEstimate estimate = await Task.Run(
+                    () => new TextureVolumeStorageEstimator().Estimate(
+                        new TextureVolumeStorageEstimateInput(
+                            textureName, width, height, depth, mipCount, format)));
+                lines = new List<string>
+                {
+                    "LINEAR 3D VOLUME STORAGE ESTIMATE",
+                    $"Texture: {estimate.Name}",
+                    $"Format: {estimate.Format}",
+                    $"Base dimensions: {width} × {height} × {depth}",
+                    $"Mip levels: {estimate.Mips.Count}",
+                    "",
+                    "PER-MIP VOLUME PAYLOAD:"
+                };
+                foreach (TextureVolumeMipStorageEstimate mip in estimate.Mips)
+                    lines.Add($"Mip {mip.Level}: {mip.Width} × {mip.Height} × {mip.Depth} — {FormatBytes(mip.LinearPayloadBytes)}");
+                totalPayloadBytes = estimate.TotalLinearPayloadBytes;
+                lines.Add("");
+                lines.Add($"Total linear volume payload: {FormatBytes(totalPayloadBytes)}");
+                lines.Add("");
+                lines.Add("IMPORTANT LIMITATION:");
+                lines.Add(estimate.Limitation);
+            }
+            else
             {
-                lines.Add($"Mip {mip.Level}: {mip.Width} × {mip.Height} — {FormatBytes(mip.LinearPayloadBytes)}");
+                TextureStorageEstimate estimate = await Task.Run(
+                    () => new TextureStorageEstimator().Estimate(
+                        new TextureStorageEstimateInput(textureName, width, height, mipCount, format)));
+                lines = new List<string>
+                {
+                    "LINEAR TEXTURE STORAGE ESTIMATE",
+                    $"Texture: {estimate.Name}",
+                    $"Format: {estimate.Format}",
+                    $"Mip levels: {estimate.Mips.Count}",
+                    "",
+                    "PER-MIP PAYLOAD:"
+                };
+                foreach (TextureMipStorageEstimate mip in estimate.Mips)
+                    lines.Add($"Mip {mip.Level}: {mip.Width} × {mip.Height} — {FormatBytes(mip.LinearPayloadBytes)}");
+                totalPayloadBytes = estimate.TotalLinearPayloadBytes;
+                lines.Add("");
+                lines.Add($"Total linear payload: {FormatBytes(totalPayloadBytes)}");
+                lines.Add("");
+                lines.Add("IMPORTANT LIMITATION:");
+                lines.Add(estimate.Limitation);
             }
 
-            lines.Add("");
-            lines.Add($"Total linear payload: {FormatBytes(estimate.TotalLinearPayloadBytes)}");
-            lines.Add("");
-            lines.Add("IMPORTANT LIMITATION:");
-            lines.Add(estimate.Limitation);
             lines.Add("");
             lines.Add("This is a format payload estimate, not an Xbox 360 allocation size or proof of target compatibility.");
 
@@ -2720,7 +3826,7 @@ public partial class MainWindow : Window
             ModelPreviewPanel.Visibility = Visibility.Collapsed;
             MaterialInspectorPanel.Visibility = Visibility.Collapsed;
             InspectionText.Text =
-                $"Linear storage estimate complete: {FormatBytes(estimate.TotalLinearPayloadBytes)}. No source files were modified.";
+                $"Linear {(isVolume ? "volume " : string.Empty)}storage estimate complete: {FormatBytes(totalPayloadBytes)}. No source files were modified.";
             StatusText.Text = "Texture storage estimate complete";
         }
         catch (Exception ex)
@@ -3257,6 +4363,22 @@ public partial class MainWindow : Window
     // ============================================================
     // JSON REPORT EXPORT
     // ============================================================
+
+    private static void ExportTtGamesReport(TtGamesGameAnalysisReport report)
+    {
+        string directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PortingStudio",
+            "Reports");
+
+        Directory.CreateDirectory(directory);
+        string fileName = $"ttgames-{DateTime.Now:yyyyMMdd-HHmmss-fff}.json";
+        string path = Path.Combine(directory, fileName);
+        string contents = JsonSerializer.Serialize(
+            report,
+            new JsonSerializerOptions { WriteIndented = true });
+        File.WriteAllText(path, contents);
+    }
 
     private static void ExportReport(ScanReport report)
     {

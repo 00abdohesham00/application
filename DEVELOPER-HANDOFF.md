@@ -31,7 +31,8 @@ The CI result confirms compilation and regression behavior on a Windows runner. 
 - PSMB is an engine-neutral intermediate container, not an Xbox 360-native GPU resource.
 
 ### Materials and textures
-- MTL-to-JSON material descriptions preserve common legacy properties, optical density, transmission filters, sharpness, PBR roughness/metallic values and texture-map references.
+- MTL-to-JSON material descriptions preserve common legacy properties, optical density, transmission filters, sharpness, PBR roughness/metallic values and texture-map references. Porting Studio MTL extensions carry alpha mode/cutoff and double-sided state.
+- The GLB material bridge also maps KHR_materials_unlit to illum 0 and applies KHR_materials_emissive_strength to Ke. Shader preparation consumes the supported alpha, normal-scale and AO-strength metadata; double-sided state is passed to the material binding with renderer-side culling/back-face requirements clearly flagged.
 - MTL texture references are constrained to the selected project root and reparse-point/input limits are enforced. Compatibility analysis recognizes extended optical/PBR fields and map_Ns/map_Pr/map_Pm dependencies.
 - Texture conversion accepts PPM, PNG, BMP, JPEG and TIFF inputs; outputs PNG, BMP, JPEG or TIFF. Raster dimensions are checked before full decode, and written outputs are decoded again for read-back validation.
 - The main window can preview supported raster textures directly on the loaded 3D model.

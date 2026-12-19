@@ -34,9 +34,9 @@ public sealed class CoordinateSystemConversionService
                 nameof(transform));
 
         transform.Validate();
-        _meshValidator.Validate(mesh);
+        _meshValidator.Validate(mesh, cancellationToken);
         if (animation is not null)
-            _animationValidator.Validate(animation, mesh.Joints.Count);
+            _animationValidator.Validate(animation, mesh.Joints.Count, cancellationToken);
 
         float scale = checked((float)transform.Scale);
         Matrix4x4 basis = Matrix4x4.CreateScale(
@@ -53,6 +53,43 @@ public sealed class CoordinateSystemConversionService
             if ((i & 1023) == 0)
                 cancellationToken.ThrowIfCancellationRequested();
             positions[i] = Vector3.Transform(mesh.Positions[i], basis);
+        }
+
+        Vector3[]? normals = null;
+        if (mesh.Normals is not null)
+        {
+            normals = new Vector3[mesh.Normals.Count];
+            for (int i = 0; i < normals.Length; i++)
+            {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+                normals[i] = Vector3.Normalize(Vector3.TransformNormal(mesh.Normals[i], basis));
+            }
+        }
+
+        Vector4[]? tangents = null;
+        if (mesh.Tangents is not null)
+        {
+            tangents = new Vector4[mesh.Tangents.Count];
+            for (int i = 0; i < tangents.Length; i++)
+            {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+                Vector4 tangent = mesh.Tangents[i];
+                Vector3 direction = Vector3.Normalize(Vector3.TransformNormal(
+                    new Vector3(tangent.X, tangent.Y, tangent.Z), basis));
+                float handedness = transform.ReversesHandedness ? -tangent.W : tangent.W;
+                tangents[i] = new Vector4(direction, handedness);
+            }
+        }
+
+        Vector2[]? textureCoordinates = null;
+        if (mesh.TextureCoordinates is not null)
+        {
+            textureCoordinates = new Vector2[mesh.TextureCoordinates.Count];
+            for (int i = 0; i < textureCoordinates.Length; i++)
+            {
+                if ((i & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
+                textureCoordinates[i] = mesh.TextureCoordinates[i];
+            }
         }
 
         var joints = new SkeletonJoint[mesh.Joints.Count];
@@ -87,9 +124,10 @@ public sealed class CoordinateSystemConversionService
                 : mesh.TriangleIndices[i + 2];
         }
 
-        var convertedMesh = new SkeletalMeshData(positions, joints, weights, indices);
+        var convertedMesh = new SkeletalMeshData(positions, joints, weights, indices,
+            normals, tangents, textureCoordinates);
         cancellationToken.ThrowIfCancellationRequested();
-        _meshValidator.Validate(convertedMesh);
+        _meshValidator.Validate(convertedMesh, cancellationToken);
 
         SkeletalAnimationClip? convertedAnimation = null;
         if (animation is not null)
@@ -122,7 +160,7 @@ public sealed class CoordinateSystemConversionService
 
             convertedAnimation = animation with { Tracks = tracks };
             cancellationToken.ThrowIfCancellationRequested();
-            _animationValidator.Validate(convertedAnimation, convertedMesh.Joints.Count);
+            _animationValidator.Validate(convertedAnimation, convertedMesh.Joints.Count, cancellationToken);
         }
 
         var warnings = new List<string>

@@ -1,14 +1,159 @@
+- **CI correction (2026-12-19):** the sample-kit push workflow completed successfully, including the WPF build, regression-project compilation, focused TT Games DAT extraction tests, semantic checks, shader tests, Xenos tiler tests, and cancellation checks. The parallel PR workflow exposed an older invalid BC1 Xenos layout test fixture: its 32-block padded pitch requires 4096 bytes for mip 0 and 2048 bytes for mip 1, not 2048/512. The fixture was corrected to match the reader's declared padded-pitch contract. The PR regression failure was not caused by the sample-kit code. A fresh PR run is required to validate the correction.
+- **Authorized porting sample-kit WPF workflow (new; Windows CI pending):** the desktop toolbar now offers Create Sample Kit / Cancel Sample Kit. Users explicitly multi-select up to 32 files, choose an external output parent, and receive a staged evidence kit that is independently reverified before success is reported. Output names are prefixed to avoid same-name collisions. This workflow copies only selected files and does not scan or decrypt game installations.
+- **Authorized porting sample-kit exporter and verifier (new; Windows CI pending):** added a bounded, explicit-input evidence-kit service for 1–32 user-selected files. It holds source files read-only, rejects reparse points, duplicate sources/names and path traversal, caps files at 128 MiB and the kit at 512 MiB, stages publication, and records per-file sizes/SHA-256/purpose in a manifest. An independent verifier checks manifest structure, duplicate JSON properties, exact directory contents, lengths and hashes. Focused tests cover successful export, tampering, overwrite refusal, traversal rejection and cancellation. This is a sample/evidence workflow, not a proprietary decoder or whole-game scanner. See `docs/AUTHORIZED_PORTING_SAMPLE_KIT.md`.
+- **TGA asset structural validation (Windows CI pending):** decoded-record identification now validates plausible TGA candidates with a bounded full pixel-stream inspector instead of trusting header heuristics alone. Supports indexed, true-color and grayscale TGA types in uncompressed and RLE forms; checks dimensions, pixel depth, color-map and image-ID bounds, descriptor bits, packet expansion, indexed-pixel palette references and truncation. This is structural validation, not pixel decoding or visual correctness. Focused tests cover uncompressed/RLE success, packet overrun, truncation and inventory confidence. See `docs/TGA_STRUCTURAL_INSPECTION.md`.
+- **Logical CC4 extraction verifier reparse-point hardening (Windows CI pending):** verification now walks directories one level at a time and rejects reparse points before descending, avoiding recursive enumeration through a junction/symlink outside the selected extraction root. Added a Windows regression fixture that creates an external directory symlink and asserts the verifier reports the reparse point without enumerating the external sentinel file. This is a filesystem-containment fix; it does not validate the research-derived CC4 name-to-record mapping or establish real-title format support.
+- **Combined TT Games CC4 preparation pipeline (Windows CI pending):** the desktop toolbar now provides one staged operation for CC4 DAT/HDR inspection, supported record decompression, decoded-output and original-DAT-range SHA-256 verification, signature-based asset identification, conservative resolved-path extraction, and logical-output manifest/hash verification. The pipeline refuses incomplete inspector inventories and publishes only after all selected stages pass. It records explicit stage status and limitations. This remains format-limited and does not decrypt PS4 PKG/PFS content or decode proprietary mesh/animation resources.
+- **TT Games extraction integrity verifiers (Windows CI pending):** decoded-record and logical-output verifiers check manifest schema, duplicate JSON properties, file identity/path safety, expected files, sizes, aggregate totals, SHA-256 and unexpected directory contents. The decoded verifier can additionally re-hash each stored source range against the original DAT; the logical verifier rejects Windows reserved device names and tampered output files. These checks establish file integrity and byte provenance, not the correctness of reverse-engineered mappings/codecs.
+- **Combined TT Games CC4 preparation pipeline (new; Windows CI pending):** the desktop toolbar now offers one operation that inspects a CC4 DAT/HDR pair, decompresses supported physical records, verifies every decoded output against its manifest and re-hashes each stored byte range against the original DAT, identifies decoded asset signatures, and extracts only supported resolved logical paths. All stages run under one staged output directory; a failure or cancellation discards the entire combined output. This remains format-limited and does not decrypt PS4 PKG/PFS content or decode proprietary mesh/animation resources.
+- **Decoded CC4 extraction provenance verifier (new; Windows CI pending):** added a standalone verifier for decoded-record manifests, record filenames, sizes, SHA-256 values, aggregate totals, duplicate JSON properties and unexpected files. When the original DAT is supplied it also verifies each stored source-range SHA-256. It verifies bytes/provenance, not the correctness of unsupported or reverse-engineered codec assumptions.
+- **CC4 logical filename inventory and path-safe extraction:** the DAT/HDR inspector parses the CC4 names block, reconstructs folder/file paths, and maps logical entries to physical records using v2 Chunk2 index hints with CRC and file-ID fallbacks. The path-safe extractor writes only resolved entries using supported mapping methods, rejects traversal, duplicate paths and Windows reserved device names, and records mapping provenance. These mappings remain research-derived and must be checked against authorized samples from the exact game build.
+- **TT Games CC4 decoded-record extraction:** the staged decoded-record extractor reads only bounds-validated physical DAT ranges, applies supported LZ2K/DFLT/ZLIB decompression, writes numbered payloads, verifies read-back SHA-256, and emits a codec/size/hash manifest. The standalone toolbar action remains available; the combined preparation action additionally reconstructs only supported resolved logical paths. PS4 PKG decryption and game-specific asset parsing remain separate blockers.
+- **TT Games DAT LZ2K/DFLT/ZLIB record decompression (new; CI pending):** added a bounded managed LZ2K decoder and chunked record decompressor for LZ2K, raw DEFLATE (DFLT), zlib, mixed chunks and equal-size raw chunks. It validates 12-byte chunk headers, exact unpacked totals, per-record limits, Huffman tables, 8 KiB back-references, repeat overruns and cancellation. Focused synthetic tests cover single-symbol literals, distance-one repeats, DFLT, mixed codecs, raw chunks, unsupported codecs and malformed inputs. This is record-level decompression only; it does not yet map every DAT name-table entry to a decoded output path or decode game-specific assets. See docs/TT_GAMES_DAT_RECORD_DECOMPRESSION.md.
+- **TT Games TSH individual crop extraction (new; CI pending):** added a bounded crop service that decodes supported conventional DDS top-mip formats (BC1/BC2/BC3/BC4/BC5 and supported DX10 linear) and writes each TSH pixel rectangle as an RGBA PNG. Added a small PNG writer with zlib compression and CRC32 chunk validation; every crop is structurally inspected and SHA-256 hashed. Aggregate limits are 4,096 entries, 64 million pixels and 512 MiB output. The WPF TSH window now offers a second Extract Crops action after atlas extraction. This is not Xenos untile/endian conversion or native texture output.
+- **TT Games TSH desktop workflow (new; CI pending):** added an extraction window and main-toolbar action. Users can select a TSH file and a new output directory, run the bounded atlas/metadata extraction off the UI thread, view version/entry/atlas/hash results, and cancel with staged-output cleanup. The underlying TSH reader/extractor and its focused tests passed push CI on d1bb3df; this UI integration is awaiting CI.
+- **TT Games NuTextureSheet v4/v5 extraction (new; CI pending):** added a bounded TSH reader for the repeated TXSH/HSXT table, 56-byte crop/trim/hash records, and trailing embedded DDS atlas. Added an extraction service that validates the atlas with the existing DDS inspector, preserves atlas bytes, writes source/atlas SHA-256 provenance and crop metadata, stages output, refuses overwrite, and supports cancellation. Focused tests cover v4/v5, field decoding, malformed UV/crop/table data, truncated DDS payload, provenance and cancellation. This is not full NuResourceHeader decoding, individual crop extraction, TSH repacking, or game-runtime validation. Real Batman 3 samples are still needed. See docs/TT_GAMES_TSH_V4_V5_EXTRACTION.md.
+- **Packed Xenos mip-tail storage audit (new; CI pending):** combines the existing Xenia-reference packed-mip X/Y/Z planner and conservative address-extent calculator into a bounded storage audit. It compares a declared mip-region byte budget with the computed tiled-address upper bound, distinguishes a mip range with no packed levels, enforces a 512 MiB limit and supports cancellation. Focused tests cover a 2D BC1 tail, a 3D tail with Z-slice offsets, sufficient/insufficient regions, no-packed-level ranges, budget rejection and cancellation. It remains a screening audit, not packed-payload assembly or native XPR/XG serialization. See `docs/PACKED_XENOS_MIP_TAIL_STORAGE_AUDIT.md`.
+- **Neutral skeletal animation sampling (new; CI pending):** added an engine-neutral pose evaluator that validates a supplied bind pose and clip, uses binary search per track, linearly interpolates translation/scale, spherical-interpolates normalized quaternions, preserves untracked joints from bind pose, and supports explicit clamp/loop time behavior with cancellation. Focused prepared-package integration tests cover midpoint interpolation, clamping, loop wrapping, sparse tracks and pre-cancellation. This is a preview/evaluation primitive, not proprietary animation decoding, retargeting, blending, root motion or a native Xbox 360 runtime resource. See `docs/SKELETAL_ANIMATION_SAMPLING.md`.
+- **Prepared-package skeletal coordinate conversion:** optional explicit scale/axis conversion now transforms mesh, inverse-bind matrices and local animation consistently before palette/skinned-vertex/animation stream generation. Default integration still preserves source bytes. Focused tests cover reflected winding, animation translation, source preservation and manifest verification. Windows push and PR CI passed on commit `2707f3a`; neutral conversion only, no proprietary convention inference.
+- **Skeletal animation stream export:** prepared-package skeletal integration now emits a separately hashed and verified binary animation intermediate with per-joint track offsets and fixed 44-byte local-transform keyframes. Focused integration checks cover source provenance and payload tampering. CI pending; not a native Xbox 360 animation resource.
+- **PARAM.SFO comparison report export:** added bounded schema-v1 JSON persistence, strict read validation, atomic publication with explicit overwrite authorization, optional desktop save workflow and focused round-trip/tamper/cancellation checks. CI pending; this remains metadata tooling, not encrypted package extraction.
+## 2026-12-19 — PARAM.SFO report export, verification and comparison
+
+**Verified code checkpoint:** `d2d8f81d7e3cba729e6af411652a4521061d5870`  
+**Windows push CI:** [run #50427696483 — passed](https://github.com/00abdohesham00/application/actions/runs/50427696483)  
+**Windows PR CI:** [run #50427700462 — passed](https://github.com/00abdohesham00/application/actions/runs/50427700462)
+
+- The SFO interpreter now decodes both `SYSTEM_VER` and `SYSTEM_ROOT_VER` into readable firmware versions while retaining raw values.
+- Added a standalone **Export SFO Report** action. Its JSON report contains raw entries, interpreted metadata, parser warnings, source filename/length and source SHA-256; publication is atomic and the source cannot be overwritten.
+- Added **Verify SFO Report**. It validates bounded JSON structure, rejects duplicate properties, verifies the selected source filename/length/SHA-256, reparses the source and compares all raw entries, warnings and interpreted metadata.
+- Added **Compare SFO Reports**. It compares title/identity/version/firmware/application-type/localized-title fields and classifies raw entries as unchanged, changed, added, removed or ambiguous. Duplicate keys are explicitly ambiguous.
+- Focused tests cover firmware decoding, export round-trip and source fingerprint, overwrite rejection, cancellation, tampered JSON rejection, changed-source rejection, field/entry comparison and duplicate-key ambiguity.
+- The passing workflow also built the WPF app and regression project and passed the selected skeletal GLB/palette/prepared-package, TT Games DAT, Xbox 360 vertex-stream, PS4 metadata/PKG fingerprint, semantic, shader, Xenos DDS and source-cancellation suites. The full regression suite remains skipped by branch policy.
+- These additions strengthen PS4 metadata inspection and provenance; they do not decrypt encrypted PKG content, extract game assets, serialize native XPR/XG resources, compile official Xbox 360 GPU microcode or validate a complete LEGO game port.
+- Overall engineering estimate remains approximately **48%**.
+
+**Latest skeletal-validation hardening (PR CI passed; full regression suites deferred by branch policy):** Added cancellation-token support to neutral skeletal mesh and animation validators. Cancellation is checked while traversing positions, normals, tangents, UVs, joints/hierarchy, weights, triangle indices and keyframes. The coordinate-conversion service now propagates cancellation through input/output validation and checks it while transforming optional vertex attributes. Added regression assertions for pre-cancelled mesh and animation validation. Latest code checkpoint: `00c145d6eaadb594878aee45faf452c2a0fb4589`. GitHub Actions pull-request run [#50408370220](https://github.com/00abdohesham00/application/actions/runs/50408370220) passed: WPF Release build, regression-project compilation, skeletal GLB, skeletal palette, prepared-package skeletal integration, TT Games DAT, Xbox 360 vertex-stream, PS4 metadata, PS4 PKG fingerprint and semantic-validation focused checks. Main regression, shader-generation, Xenos DDS-tiler and source-cancellation suites were skipped by the development-branch workflow; do not treat them as newly verified. This does not add proprietary PS4 animation decoding, retargeting or native Xbox 360 skinning output.
+
+**Latest Xenos workflow extension (CI pending):** Verified TGA RGBA8 exports now generate a schema-v1 layout sidecar. Verified DDS BC mip-chain packages can be assembled into one contiguous `texture.xenos2d` payload with explicit per-mip offsets and a matching schema-v1 descriptor; the DDS desktop export workflow performs this automatically and reports the combined package and descriptor paths. Per-mip hashes are rechecked during assembly. Focused regression checks cover both flows. This remains intermediate tiled data, not native XPR/XG or certified GPU resources. Latest code checkpoint `8a48da4b86e0be3f49f4b1970059aed4d0d7ea1b`; run #2425 pending.
+
+**PS4 Part D integration (Windows CI passed):** Codex's published metadata work was based on `adf446f`, 55 commits behind the current development branch. Its changes have been selectively ported onto `integration/ps4-metadata-codex` without replacing the newer Xenos work. Added PS4 SFO title/localized-title/version/application-type interpretation, unique cross-folder PKG/SFO CONTENT_ID matching, PS4 PKG content-type names (0x1A/0x1B/0x1C/0x1E with unknown values preserved), unpaired HDR inventory, and focused binary SFO/PKG tests wired into development CI. The full regression suites remain deferred. Encrypted extraction and proprietary game-content decoding remain unsupported. Codex branch `codex/ps4-package-development` remains untouched. Integration checkpoint `02e32d893029364102f8e8695d1693e515c1200f` passed GitHub Actions run #2406 (WPF Release build, regression-project compilation, focused PS4 metadata build and checks); full regression execution was skipped by policy. The checkpoint was fast-forwarded onto `claude-code-development`.
+
+**Latest implementation increment (Windows build and regression-project compilation passed; full regression execution deferred):** added the Xenos package verifier, packed-mip coordinate planner and aggregate tail-extent calculator, 2D/3D tiled address extent calculator, conservative per-subresource address auditor, Xenia-reference 2D/cube guest storage planner, and non-packed 3D guest-layout planner. The main toolbar now opens **Audit Xenos Resource**, which validates a schema-v1 layout and package file, computes SHA-256, displays conservative per-mip/per-slice address-upper-bound findings, and shows Xenia guest base/mip storage estimates for supported non-packed 2D arrays and one six-face cube. The packed-tail extent calculator aggregates X/Y/Z occupied block extents for 2D/cube/3D and computes a conservative tiled-address upper bound; it does not enable packed tails in schema-v1. Ranges below conservative upper bounds are screening warnings, not proof of undersized native allocations. Latest code checkpoint: `e446003f133a6f7484e61aab20fda0bbb2600247`; GitHub Actions run #2386 passed the Windows WPF Release build and regression-project compilation. Full suites remain deferred until final verification.
+
+**Latest Xenos resource-layout increment (Windows CI build and regression-project compilation passed; full test execution intentionally skipped on the development branch):** added a strict schema-v1 reader for explicit 1D/2D/3D/cube resource metadata, format block geometry, endian mode, base/mip regions and subresource ranges. Validation checks legal mip-chain length, full mip/slice coverage, 2D/3D bounds, pitch alignment, package bounds, overlaps, duplicate/unknown JSON fields and unsupported packed-mip-tail declarations. Regression coverage was added and schema documentation is in `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md`. This remains metadata/range validation only, not certified GPU allocation sizing or native XPR/XG output.
+
+**Latest implementation increment (verification pending):** added `Xbox360TextureResourceLayoutReader`, a strict schema-v1 descriptor reader for explicitly described Xenos 1D/2D/3D/cube resources. It validates format block geometry, endian/dimension metadata, base-versus-mip data regions, complete mip/array-slice coverage, subresource ranges, overlap, bounds, duplicate JSON properties and unknown fields. Added focused regression cases. This is a metadata/range validator only; it deliberately rejects packed mip-tail declarations and does not claim certified GPU allocation sizes or native XPR/XG output. Windows build and regression execution are pending.
+
+**Latest verified Xenos texture checkpoint (2026-12-18):** corrected camel-case JSON manifest deserialization in the TGA and DDS package verifiers, and corrected 2D/3D/DDS encode-decode regression expectations to compare read-back bytes with the original source. The code checkpoint `2268830` passed the full Windows pull-request workflow (run `50193182158`): WPF Release build, regression project compile, **899 main regressions**, semantic validation **17**, shader generation **33**, Xenos DDS tiler **71**, source asset cancellation **7**, and Xbox 360 vertex-stream **13** — all zero failures. Added `docs/XENOS_NATIVE_TEXTURE_RESOURCE_RESEARCH.md` with Xenia-based reference notes for Xenos resource descriptors, storage alignment, format geometry and packed mip tails. This checkpoint still produces intermediate tiled surfaces/packages, not native XPR/XG resources or a complete game port. The active development branch remains `claude-code-development`; see `NEXT-CHAT-HANDOFF.md` for continuation instructions.
+
+**Latest TGA-to-Xenos package increment (core build verified; UI verification pending):** added a transactional RGBA8 tiled-surface package builder, SHA-256 manifest, output verifier and optional source replay. Regression fixtures cover package creation, replay, payload tampering, overwrite refusal and cancellation. The desktop toolbar now exposes an export action for the selected TGA, chooses a 32-pixel-aligned pitch, writes outside the source game folder, and requires replay verification before success. The core service and regression project compiled successfully on commit 028c810 (CI run 50190098858); full regression executables were skipped on the development branch. The later UI wiring is awaiting its own Windows CI build. This remains an intermediate tiled surface, not a native XPR/XG resource or a complete game-texture conversion.
+
+**Latest texture conversion increment (pending Windows verification):** added an explicit TGA-to-Xenos RGBA8 tiled-surface encoder. It decodes supported TGA images, converts BGRA to RGBA, and delegates tiling/endian handling to the existing Xenos surface encoder. Pitch and endian mode are caller-supplied; source/output SHA-256 values are returned and regression fixtures cover color round-trip, digest consistency, invalid pitch and cancellation. This produces an intermediate tiled surface only—not native XPR/XG metadata, game-specific texture layouts, mip tails or runtime bindings. The initial Windows WPF Release build and regression-project compilation passed on commit 674fba9 (CI run 50188305784); the additional Swap8In32 round-trip regression added afterward is awaiting its own compile run. Full regression execution remains deferred on the development branch.
+
+**Latest source-readiness integrity increment (Windows build/compile verified):** the report builder now recomputes inventory bytes and per-format counts from the file list and rejects mismatched summaries or malformed classification entries. Combined with the preceding duplicate-audit validation, it checks SHA-256 syntax, unique groups/paths, file sizes and aggregate hash totals before producing a readiness report. Regression fixtures cover byte-total and format-count mismatches. Windows WPF Release build and regression-project compilation passed on commit c02db69 in CI run 50181623916; the full regression suites were skipped by the development-branch workflow. Full test execution remains deferred on the development branch.
+
+**Latest source-readiness guidance increment (pending Windows verification):** the readiness builder now provides format-specific next steps for integrated PS4 PKG/SFO, DDS, PNG, raster-image, GLB and OBJ inspectors. It explicitly warns that KTX2 still lacks a complete integrated inspector/decoder, and it gives conservative pairing/format-identification guidance for TT Games DAT/HDR and unknown game resources. Added focused regression assertions for PNG and OBJ guidance.
+
+**Latest source-audit UI increment (pending Windows verification):** the desktop Audit Source Assets view now displays up to 50 individual readiness findings with root-relative paths, sizes, and next-step guidance, in addition to aggregate counts and duplicate groups. This makes the previously generated per-file guidance visible without flooding the WPF inspection pane for large inventories. Documentation was updated; the next CI run will verify the UI and service changes together.
+
+**Latest source-readiness increment (pending Windows verification):** readiness items now carry their root-relative source path, preserving the distinction between same-named files in separate directories. The report builder also rejects malformed or repeated SHA-256 duplicate groups, duplicate file paths, inconsistent per-group sizes, and aggregate duplicate counts/bytes that exceed the audit totals. Added regressions for same-named nested files and malformed digests. The Windows build and regression-project compilation are pending CI; the full regression suite remains deferred on the development branch.
+
 # Project status — single current checkpoint
 
-**Last consolidated:** 14 December 2026, combined GLB asset package workflow and expanded material/image extraction (latest follow-up pending local verification; latest commit `90d7e83`)  
+**Last consolidated:** 18 December 2026, source-asset readiness report integrity  
 **Repository:** https://github.com/00abdohesham00/application  
-**Working branch:** `part-a-development`  
+**Working branch:** `claude-code-development`  
 **Protected baseline:** `main` remains untouched  
+**Latest full-suite verified code checkpoint:** `4d13bcd` — Windows .NET 10 WPF Release build passed; main regression **778 passed / 0 failed**; semantic validation **17 / 0**; shader generation **33 / 0**; Xenos DDS tiler **71 / 0**; source-asset cancellation **7 / 0**; Xbox 360 vertex-stream **13 / 0**. [GitHub Actions run 50141442699](https://github.com/00abdohesham00/application/actions/runs/50141442699). **Latest focused build/compile checkpoint:** `3a5221b` — Windows .NET 10 WPF Release build and regression-project compilation passed; regression execution and specialized suites were skipped by the development-branch workflow. This checkpoint includes the stable cancellable GLB source-read path, stable DDS inspection handle, Xenos mip manifest cancellation, and earlier prepared/material package integrity changes. The subsequent DDS decoder and PS4 metadata-correlation follow-ups are pending a fresh build.  
+
+
+**Latest TGA follow-up (not yet Windows-verified):** TGA decoder/header inspection now reject image-ID lengths that extend beyond the available file before seeking into pixel/palette data. Focused decoding and inspection regressions cover truncated ID fields. Added decoder regressions for one-bit alpha in 16-bit true-color pixels, 16-bit grayscale-plus-alpha, and 32-bit indexed-palette alpha. The previous Windows checkpoint passed the WPF Release build and regression-project compilation; this latest increment is awaiting its own run.
+
+
+**TGA parser hardening follow-up (not yet Windows-verified):** the decoder and header inspector now validate that the optional image-ID field is fully present before advancing to palette/pixel bytes. Invalid attribute-bit declarations on true-color headers are reported as malformed input (rather than unsupported features). New regression cases cover truncated ID fields, 16-bit one-bit alpha (opaque/transparent), 16-bit grayscale-plus-alpha, and 32-bit indexed-palette alpha. The earlier focused build/compile checkpoint succeeded, but these later changes need a fresh build.
+
+
+**Latest verifier correctness increment (not yet Windows-verified):** the source-aware Xenos mip-package verification overload now compares the source hash against the exact manifest object already parsed and validated by package verification, rather than reopening and reparsing the manifest path. This closes a time-of-check/time-of-use gap between package verification and source identity checking. A regression confirms the source-aware overload also rejects case-variant duplicate JSON property names. The latest focused Windows build/compile passed before this increment; a new run is pending.
+
+
+**Latest material-package verifier hardening (not yet Windows-verified):** the shared JSON reader for the Xbox 360 material pipeline and shader-binding manifests now rejects duplicate property names recursively before any fields are trusted. Regression fixtures cover duplicate `Schema` fields in both manifests. This complements the strict Xenos mip-package parser and the source-verification manifest-snapshot fix.
+
+
+**Prepared-package integrity increment (Windows build/compile verified at bd39ef1; regression execution still pending):** prepared-package manifest verification now parses from a single bounded read-only manifest handle, rejects duplicate JSON properties recursively (including case-variant and nested duplicates), and checks cancellation during that recursive validation. Both manifest creation and verification hash package files from stable read-only handles and use the opened stream's length. Verification also rejects Windows alternate-data-stream paths and trailing-dot/space aliases. Focused regressions cover duplicate top-level and nested properties plus ADS paths. The bd39ef1 Windows build/compile checkpoint includes these follow-ups; the new regression cases were compiled but not executed on this development-branch run.
+
+
+**Material-package validation follow-up (Windows build/compile verified at bd39ef1; regression execution pending):** recursive duplicate-property scanning for the Xbox 360 material pipeline and shader-binding manifests now honors cancellation. Added a pre-cancelled verification regression. The material verifier still validates both manifests, shader references and texture integrity; this increment improves responsiveness during large manifest validation.
+
+
+**Xenos 3D volume mip-package increment (Windows WPF Release build and regression-project compilation verified at `575a94c`; latest chunked-write cancellation refinement pending CI):** added a depth-aware 3D volume mip-package builder using the existing Xenos 3D tiler and endian conversion, a strict bounded JSON 3D plan reader, depth-aware manifest validation, and 2D/3D selection in the explicit mip-package WPF window. Regressions cover plan parsing, duplicate/invalid-depth plans, volume package output/source hash verification, depth-tampered manifests and cancellation. This remains intermediate linear block data: it does not infer PS4/game-specific metadata or produce a native XPR/XG resource. Full regression execution is still deferred.
+
+
+
+**Latest source-read and metadata-correlation increment (pending Windows verification):** GLB geometry import now holds one read-only source handle across structural inspection and extraction, reads the bounded file in cancellation-aware chunks, and rejects early EOF. DDS inspection now derives file-size and payload bounds from one opened handle; BC2/BC3 decoding holds a read-only handle across inspection and pixel extraction to prevent the source changing between passes. Xenos mip-manifest duplicate-property traversal now checks cancellation recursively. PS4 game-folder metadata matching now refuses the proximity fallback when a directory contains multiple PKGs and one adjacent SFO; a regression fixture ensures one SFO is not assigned to multiple packages. The last passing Windows checkpoint predates the DDS decoder and PS4 correlation changes; these latest follow-ups require a fresh Windows build/compile.
+
+**Latest implementation increment (not yet Windows-verified):** branch commit chain `31b557e` plus `7e08127`, `7840148`, `854ea16` and `c6ad19d` extends the material/shader pipeline with a dedicated package verifier, explicit SHA-256 algorithm declaration checks, texture hashing and byte-count verification on the same opened read-only stream, a 512 MiB streaming bound, a one-million-submesh verification cap, and focused regressions for unsupported integrity algorithms and pre-cancelled verification. The full regression suite (including the user's approximately 700-file run) is intentionally deferred while implementation continues; do not count this increment as verified until a later focused or full Windows build/test checkpoint.
+**Latest Part E verification layer (not yet Windows-verified):** `Xbox360TextureMipPackageVerifier` validates schema and SHA-256 declarations, sequential/contiguous mip records, dimensions/block sizes/endian modes, source-range bounds/non-overlap, output length and streamed output digest. It now also accepts the original source path and verifies its byte count and SHA-256 against the manifest, so both ends of the conversion can be checked. It also validates the recorded source basename, creation timestamp, conversion declaration and bounded limitation list. Focused tests cover intact output, tampered output, matching source and modified source rejection. These tests are added but intentionally unexecuted pending a focused Windows build; the full regression suite remains deferred. The application now exposes a dedicated **Build Explicit Xenos Mips** window, backed by a 64 KiB-bounded JSON plan reader that validates caller-supplied 2D mip descriptors and rejects overlapping source ranges, unknown JSON properties and numeric endian enum values. The UI runs the builder and then verifies both source and output hashes. Focused reader tests cover valid plans, overlapping ranges, numeric endian values, unknown fields and malformed JSON; workflow documentation was added; the window also guards against closing during active work. No Windows build/test has yet been run for this increment.
+
+**Latest Part E increment (not yet Windows-verified):** added `Xbox360TextureMipPackageBuilder`, which turns the existing explicit Xenos 2D tiled-surface/mip converter into a publishable, auditable package. Callers supply every mip's source range, block dimensions, pitch, bytes-per-block and endian mode; the builder emits concatenated linear block data and a JSON manifest with per-level offsets/lengths plus source/output SHA-256 hashes. It uses bounded input/output sizes, read-only source access, cancellation checks, staging and no-overwrite publication. Focused regression fixtures cover two-level conversion, manifest integrity, overwrite rejection and pre-cancellation. This is an intermediate linear-block package, not native XPR/XG output, and it does not infer LEGO title-specific texture layouts. The new code and tests are pending Windows build/regression verification; the full suite remains deferred.
+
+**Latest Part D follow-up (not yet Windows-verified):** game-folder analysis no longer pairs every adjacent PARAM.SFO with every PKG in a shared directory. It prefers a unique CONTENT_ID match, falls back only when there is exactly one adjacent PKG and one adjacent SFO, and reports ambiguous cases without inventing pairings. This prevents false cross-package identity mismatch warnings in folders containing multiple packages/metadata files. A regression fixture now covers the one-SFO/two-PKG ambiguity; Windows build/compile verification is pending.
+
+**Latest Part D increment:** PS4 PKG inspection now holds one read-only source handle across header and entry-table reads, flags overlapping payload ranges, and blocks enumeration/extraction for invalid overlaps. Plaintext metadata extraction revalidates the complete header/table after acquiring its read-only handle, rejects duplicate allowlisted output paths, and keeps publication transactional. DAT/HDR inspection now uses bounded read-locked handles, supports cancellation during large CC4 record scans, and propagates cancellation from game-folder analysis.  
+**Latest SFO integrity increment:** PARAM.SFO parsing now opens one bounded read-only handle, checks its actual length before allocating, and parses exactly the bytes read from that handle instead of relying on a separate FileInfo check followed by File.ReadAllBytes.  
+**Latest Part G/H increment:** The main game-folder analysis action now has a Cancel Analysis control wired through directory inventory and TT Games metadata inspection. It captures the selected root at operation start so changing the folder cannot redirect an in-flight scan. The application also exports the detailed TT Games analysis as a separate JSON report alongside the general inventory report.  
+**Latest material/shader work:** resolved MTL texture paths are normalized against an explicit safe root for portable shader plans; map-level alpha mode/cutoff options are applied before shader permutation selection; unsupported `map_RMA`, separate `map_Pr`/`map_Pm`, and `map_Ns` bindings receive explicit review guidance rather than being misrepresented as generated samplers.  
 **Latest integrated batch:** In addition to PRs #27–#34, the branch now includes GLB bufferView/accessor and sparse-accessor structural validation, plus an initial GLB triangle-geometry extraction path to OBJ. The importer reads embedded FLOAT VEC3 positions, FLOAT or normalized signed BYTE/SHORT normals, FLOAT or normalized unsigned BYTE/SHORT UVs, and unsigned scalar triangle indices. It validates finite attributes and index ranges, enforces limits aligned with the downstream OBJ reader, honors cancellation, and stages output before publication. It now resolves active-scene node hierarchies, applies composed matrix/TRS world transforms to positions and inverse-transpose transforms to normals, expands multiple instances of shared meshes, and reverses winding for mirrored transforms. Regression fixtures have been added for normalized integer normals/UVs, translations, quaternion rotation, nested transforms, instancing, matrix transforms, mirrored winding, cyclic/multiple-parent graphs, conflicting matrix/TRS declarations, missing node tables and singular normal transforms; the scene-graph batch is pending Windows verification. A separate GLB material/texture extractor and WPF action now write a PBR material manifest and byte-identical embedded and URI-backed PNG/JPEG payloads (safe local relative files and base64 data URIs) with signature checks, path-traversal/reparse-point rejection, per-image/aggregate size limits, SHA-256 records, cancellation and staged folder publication; its new regression fixtures are also pending Windows verification. The earlier test-variable name collision reported by the user was fixed in `9922fdb`; this was a test compile error, not an importer runtime failure. The vertex-stream verifier nullable-flow warning fix is also included. Commits `9922fdb`, `e84d1b1`, `72d6e43`, `ff636be` and `5c719bc` extend the branch; fresh local verification is pending. Completion estimates remain unchanged until the latest scene-graph, material-extraction and combined-package batch passes the user's Windows build and regression run.  
 The latest branch work adds `GlbToPsmbConversionService`: supported embedded GLB triangle geometry is staged to OBJ, passed through tangent-frame generation and the PSMB v2 exporter, read back with the production PSMB reader, and published as a separate `.psmb` file. A WPF **Convert GLB to PSMB** action and cancellation control expose the workflow. The conversion now also emits a sibling `.psmb.json` audit manifest with source/output SHA-256 hashes, byte lengths, geometry totals, production-reader validation status and explicit limitations. The source is hashed before and after conversion to detect mutation; existing mesh/sidecar files are protected from overwrite, and mesh publication is rolled back if sidecar publication fails. The UI displays the audit path and both hashes. Regressions cover successful read-back, audit metadata, existing mesh/sidecar protection and pre-cancellation. **Last verified feature checkpoint:** PR #34 merge commit `e514edc57e532b37ba359eba75fad8aff099dce9`. New GLB validation checkpoints: `67a8a76` (base metadata checks), `57f75a3` (sparse accessor validation), `929dce2` (sparse regression tests) and `d23f3f6` (nullable-flow warning fix).  
 **Latest user-verified local checkpoint:** after pulling through commit `0ebeb3c`, the user ran the Windows .NET 10 WPF Release build successfully with **0 warnings / 0 errors** and the main regression suite with **693 passed / 0 failed**. This verifies the sparse-geometry importer changes, including sparse-only and sparse-overlay decoding, plus the GLB→PSMB audit-manifest tests. The user has now verified the zero-copy chunk-memory optimization and source-length consistency guard locally: Release build succeeded with 0 warnings/errors and **694 regression checks passed, 0 failed**. After that verified checkpoint, the importer gained active-scene traversal and node transforms; this newest implementation and its new synthetic regression fixtures have not yet been run locally. PR #34 head run [#1664](https://github.com/00abdohesham00/application/actions/runs/49366494479) also passed: main regression suite **678 passed**, semantic validation **17 passed**, shader generation **33 passed**, Xenos DDS tiler **71 passed**, source-asset cancellation **7 passed**, and vertex-stream package tests **13 passed**, all with 0 failures. The audit-manifest batch requires a fresh local build/regression run before it is counted as verified. The subsequent GLB scene-graph and PBR material/image extraction changes are also pending local Windows verification; no test run was performed for those changes. The latest follow-up adds safe URI-backed image extraction, sampler/UV-transform metadata and a combined transactional GLB asset package builder; new regression fixtures cover local/data URI image extraction, traversal/remote URL rejection, sampler/UV-transform metadata, malformed sampler enums, transactional package publication using a combined geometry+embedded-image GLB fixture, package-manifest verification, overwrite protection and cancellation. All follow-up regression additions await the next Windows verification run. PR #33's head run #1648 passed the 12-check vertex-stream suite including mid-write cancellation. PR #32's head run #1634 passed the initial 10 vertex-stream checks. PR #31 head and post-merge runs #1611/#1613 passed the five earlier suites. Optional vkd3d shader compilation was skipped because no compiler path was configured.
 
 > This file is the single current progress snapshot. Older dated entries and previous percentage tables are historical evidence, not additional work to add to the current percentages.
+
+Rooted source-inventory results are ordered by relative path for deterministic reporting even when filenames repeat in different subdirectories.
+
+**BigTIFF extension coverage:** `.btf` and `.tf8` are now included in source texture inventory and extension-candidate triage; content signatures still take precedence over filenames.
+
+The rooted inventory API also rejects reparse points in the root/ancestor path before reading any source file.
+
+**Source inventory traceability increment (not yet Windows-verified):** rooted TT Games scans now preserve normalized relative paths for each signature classification. The report summary lists representative extension-mismatch, malformed-signature, and extension-only candidate paths instead of only aggregate counts. Inputs outside the selected root are skipped before being opened, with a warning; tests cover same-named files in different subfolders and an outside-root input.
+
+TIFF fixtures now also exercise big-endian classic TIFF and malformed classic/BigTIFF header fields, including invalid BigTIFF offset-size and reserved values.
+
+Truncated TIFF byte-order/magic prefixes are also explicitly rejected as malformed, with a short-prefix fixture.
+
+Classic TIFF signatures accept `.tif`/`.tiff`; BigTIFF signatures additionally accept `.btf`/`.tf8`. A classic TIFF carrying a BigTIFF-only extension is explicitly reported as a mismatch.
+
+**TIFF/BigTIFF triage increment (not yet Windows-verified):** classic TIFF now checks the first-IFD offset against file bounds; BigTIFF is identified separately and validates byte order, 8-byte offset-size declaration, reserved field, and first-IFD offset. Both little- and big-endian BigTIFF fixtures and a malformed offset fixture were added. No TIFF image decoding is implemented.
+
+KTX2 checks now also reject non-square cubemaps and 3D textures with array layers, with focused malformed fixtures added. These checks remain header-level structural triage, not payload decoding.
+
+**Latest source-container validation increment (not yet Windows-verified):** KTX2 identification now reads a bounded prefix large enough for its maximum 32-entry level index and checks index size, per-level offsets/lengths, file bounds, metadata overlap, metadata alignment, zero-levelCount base-level semantics, dimension-derived mip limits, and basic dimensional/cubemap consistency. For uncompressed levels it checks equal stored/uncompressed lengths and the guaranteed four-byte offset alignment; stronger texel-block-specific alignment and full DFD semantics remain intentionally unverified. It deliberately does not guess mip payload alignment because KTX2 alignment depends on texel-block size and supercompression. Focused fixtures now use a two-level synthetic container and exercise invalid metadata and level overlap. This only establishes structural plausibility; it does not decode KTX2 payloads, transcode Basis/UASTC, or produce Xbox 360 texture data.
+
+**Latest source-inventory increment (not yet Windows-verified):** source signature triage now recognizes KTX2 (including its 80-byte header fields, valid type/dimension/face/level values, bounded DFD/KVD/SGD ranges, and truncated-header rejection), BMP (declared file size, DIB-header bounds and pixel offset after the complete DIB header; malformed layouts are explicitly flagged), and TIFF identifiers. KTX2 extension mismatches remain visible as signature/extension conflicts rather than being silently renamed. Focused regression fixtures cover KTX2 valid/mislabeled/truncated cases plus BMP and TIFF identification. These checks identify candidate container types only; they do not decode these formats or certify conversion. The new tests have not yet been executed on Windows.
+
+
+**TGA palette-header increment (not yet Windows-verified):** raster header inspection now accepts structurally bounded indexed TGA variants (raw type 1 and RLE type 9), validates palette origin/length, 15/16/24/32-bit palette entries and 8/16-bit pixel indices, and rejects truncated palette payloads or palette declarations on non-indexed variants. Focused regression fixtures cover raw/RLE acceptance and malformed palette cases. This remains header metadata triage only; no TGA palette decoding or pixel conversion was added.
+
+
+**TGA decode/conversion increment (not yet Windows-verified):** added a bounded `TgaTextureDecoder` for raw and RLE true-color, grayscale and indexed TGA, including palette expansion, 5:5:5:1 channels, alpha handling, origin normalization, index-range checks, packet bounds, cancellation and source reparse-point rejection. `TextureConversionService` now accepts `.tga` inputs and routes them through the decoder before PNG/BMP/JPEG/TIFF encoding. Focused regressions cover indexed raw/RLE decoding, palette-index rejection, truncated pixel data, and indexed-TGA-to-PNG conversion. This does not add Xenos tiling or certify native Xbox 360 output.
+
+
+**TGA inventory integration (not yet Windows-verified):** `.tga` files are now represented as `TgaTexture` extension candidates in source-asset inventory. Because TGA has no reliable fixed file signature, inventory does not label it signature-verified; the format-specific bounded TGA inspector/decoder performs the structural validation instead. A focused regression protects this distinction.
+
+
+**TGA workflow integration (not yet Windows-verified):** the main window now includes `.tga` in supported texture selection, the batch-conversion picker, material texture previews and the selected-texture inspection action. TGA previews use the new decoder and display normalized BGRA32 pixels; the UI explicitly avoids implying that this is native Xenos conversion. Additional decoder regressions cover raw 24-bit true-color, 8-bit grayscale and bottom-origin row normalization.
+
+
+**TGA 15-bit true-color support (not yet Windows-verified):** the TGA decoder and header inspector now accept 15-bit true-color pixels in addition to 16/24/32-bit variants. The decoder expands the 5:5:5 channels to opaque BGRA32; the reserved high bit is not treated as alpha for 15-bit data. Focused regressions cover both header recognition and decoded pixel values.
+
+
+**Latest follow-up (not yet Windows-verified):** TGA decoding now also supports 15-bit true-color pixels, and regression coverage exercises malformed RLE packet lengths/payloads, right-origin normalization and 32-bit alpha preservation. The Xenos mip-package verifier now enforces the same 1–8192 block dimension bounds as the plan reader, including the height axis; a tampered-manifest regression covers the previously looser verifier check. The latest branch test run must complete before these additions are treated as verified.
+
+
+**Xenos mip JSON hardening (not yet Windows-verified):** the explicit 2D mip-plan reader and package verifier now reject duplicate JSON property names before deserialization (case-sensitive for plans, case-insensitive for manifests). The verifier's mip dimension bounds now match the plan reader on both width and height. Focused regressions cover duplicate plan/manifest fields and oversized manifest dimensions.
+
+
+**TGA header/decoder consistency follow-up (not yet Windows-verified):** the header inspector now validates per-format attribute-bit declarations against the same limits used by the pixel decoder, including indexed palette entry depth, 15/16-bit true color, 32-bit alpha, and grayscale-alpha variants. A malformed 24-bit palette attribute declaration is covered by a regression.
 
 ## Consolidated progress
 
@@ -17,16 +162,16 @@ The percentages below are engineering-completion estimates against the intended 
 | Part | Scope | Completion |
 |---|---|---:|
 | A | 3D models, mesh repair, skeletal interchange and hierarchy preparation | **70%** |
-| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **55%** |
+| B | Texture inspection, raster/DDS decoding and Xenos layout primitives | **58%** |
 | C | Materials, shader analysis and target shader pipeline | **35%** |
-| D | PS4 package/archive metadata and structural analysis | **35%** |
-| E | Xbox 360 asset adaptation and target-format preparation | **30%** |
+| D | PS4 package/archive metadata and structural analysis | **38%** |
+| E | Xbox 360 asset adaptation and target-format preparation | **33%** |
 | F | Runtime, executable generation and playable-port integration | **0%** |
 | G | Windows desktop application, workflows and integration | **82%** |
-| H | Regression coverage, verification, documentation and release readiness | **84%** |
-| **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **37%** |
+| H | Regression coverage, verification, documentation and release readiness | **85%** |
+| **Overall** | **Conservative engineering estimate weighted toward end-to-end porting capability** | **38%** |
 
-The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 37% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
+The overall estimate is intentionally lower than a simple average of the tooling sections: the end-to-end goal depends on game-specific source decoding, native Xbox 360 resource generation and a playable executable. Those critical-path capabilities are still absent, so desktop tooling and synthetic tests do not count as a mostly completed game port. This 38% figure is an engineering estimate, not a measured percentage of game assets converted or proof of a playable build.
 
 
 ## What is actually implemented
@@ -58,6 +203,9 @@ The overall estimate is intentionally lower than a simple average of the tooling
 - **Not complete:** Xbox 360 XDK shader-bytecode compilation, verified binding against the actual target renderer, runtime material mapping and visual/hardware validation. HLSL source generation is not proof of XDK acceptance.
 
 ### D — PS4/archive analysis
+- Latest verified hardening: PKG header and entry-table inspection use one read-only handle; overlapping entry payload ranges are reported and rejected by full entry enumeration. The plaintext metadata extractor rechecks the complete header/table after it acquires its source handle, rejects duplicate allowlisted destinations, and rolls back staged files on failure.
+- DAT/HDR metadata inspection now holds bounded read-only handles while checking offsets, validates CC4 payload metadata with periodic cancellation checks, and receives the game-analysis cancellation token. These checks improve inspection integrity; they do not decode or extract proprietary game archives.
+- CC4 payload-overlap analysis now identifies exact aliases from adjacent sorted ranges instead of maintaining a second hash set. This lowers peak memory use for large, bounded metadata tables while preserving separate exact-alias and partial-overlap counts.
 - Bounded, read-only PS4 PKG/SFO metadata inspection and structural inspection of supported DAT/HDR/CC4 data, including range/overlap checks and cautious wrapper-signature triage.
 - **Not complete:** encrypted PFS extraction, proprietary member decompression and game-specific archive interpretation. Candidate signatures are not proof of a decoder.
 
@@ -106,13 +254,553 @@ The overall estimate is intentionally lower than a simple average of the tooling
 
 ## Local pull and verification
 
-Run from the repository root in PowerShell:
+The active development branch for the current continuation is `claude-code-development`. Run from the repository root in PowerShell:
 
 ```powershell
-git checkout part-a-development
-git pull --ff-only origin part-a-development
+git checkout claude-code-development
+git pull --ff-only origin claude-code-development
 dotnet build .\PortingStudio\PortingStudio.csproj -c Release
 dotnet run --project .\Tests\PortingStudio.RegressionTests.csproj -c Release -- .\DemoAssets\PortingStudioDemoGame
 ```
 
 The local pull brings down the branch commits that are actually pushed to GitHub. It cannot pull an unpushed local bundle from another machine/session.
+
+
+**Development verification policy:** GitHub Actions continues to build the WPF application on development-branch pushes. The full regression suites are now gated to main, pull requests, or a manual workflow dispatch with `run_full_regression=true`, matching the decision to defer the large suite during active feature implementation. The workflow run already triggered before this policy change may still be running the previous full-suite configuration.
+
+
+**CI follow-up:** The prior Windows run successfully built the WPF application but the regression executable stopped when the explicit mip-plan reader failed to map documented camel-case JSON names to PascalCase record properties. The reader now uses an explicit camel-case naming policy while retaining case-sensitive matching and rejection of unknown properties; the focused test serializer now emits camel-case JSON. This fix is committed but awaits the next Windows build / manual focused verification.
+
+
+## 2026-12-18 — Desktop DDS Xenos export integration
+
+- Added a toolbar action for the selected DDS asset, limited to single non-cubemap 2D BC2/BC3 textures.
+- The workflow chooses a 32-block-aligned top-mip pitch, creates the existing tiled-surface package, and requires SHA-256 plus original-source replay verification before reporting success.
+- Added a dedicated cancellation control and pass the token through inspection, conversion and verification.
+- The output is an intermediate Xenos tiled block surface only. It does not create native XPR/XG resources, convert lower mips, infer game-specific formats, or provide runtime bindings.
+- Windows WPF build and regression-project compilation for this UI increment are pending CI. Existing service regression fixtures cover the BC3 conversion and verifier path; the development-branch workflow skips full regression execution.
+
+## 2026-12-18 — DDS BC mip-chain package workflow
+
+- Added a BC1/BC2/BC3/BC5 DDS mip-chain package builder and a desktop toolbar action.
+- The workflow validates a single 2D non-cubemap source, reads a bounded source snapshot, tiles each declared mip independently, checks source identity/metadata consistency, and writes hash-inventoried payloads.
+- The UI supports cancellation, keeps generated output outside the source project, and verifies the resulting mip package before reporting success.
+- Regression coverage includes BC1, BC3 and BC5 ATI2 package generation/verification, source identity, duplicate-property rejection, payload-tampering detection and pre-cancellation. CI execution is pending; do not interpret compilation as execution.
+- Package manifests preserve the source filename, byte count and SHA-256; the verifier can verify the original source file and rejects source mismatches, incomplete identity and duplicate JSON properties.
+- This remains an intermediate asset-data workflow, not a native XPR/XG resource or a complete game port. Packed mip tails, title-specific metadata and runtime bindings are not generated.
+
+
+## 2026-12-18 — Verified extraction and vertex-stream hardening checkpoint
+
+This section supersedes older "awaiting verification" notes above for the workflows listed here.
+
+- **TT Games opaque DAT extraction:** staged output is independently reopened and verified before publication. The verifier checks every file and directory, rejects unexpected nested/empty folders and reparse points, and bounds its inventory walk. The extractor now rejects linked output-parent ancestors before creating anything and checks its private staging directory.
+- **PS4 plaintext PKG metadata:** read-back verification audits the exact allowlisted file and directory tree without recursively following reparse points. Unexpected empty folders are rejected; the allowlist is reused rather than allocated for each report entry.
+- **Xbox 360 vertex-stream intermediate:** manifest parsing is bounded and strict (duplicate/case-variant keys, unknown nested properties, comments, excessive depth, path traversal and unexpected files/directories are rejected). The source filename is validated as a leaf name. Tangent residuals are orthogonalized against the normalized normal before packing; invalid/degenerate frames and handedness remain rejected by PSMB input validation.
+- Development CI now runs the focused vertex-stream tests on each push, alongside the existing TT Games and PS4 metadata/fingerprint checks.
+
+**Windows CI evidence:** pull-request workflow run `50376460015` completed successfully for code commit `edd2cd0ca5fc8b0d1e80f90bda5397da5e8d67d3`:
+- WPF Release build and regression-project compilation: passed, 0 warnings / 0 errors.
+- TT Games opaque extraction: **35 passed / 0 failed**.
+- Xbox 360 vertex streams: **20 passed / 0 failed**.
+- PS4 metadata focused checks: passed.
+- PS4 PKG fingerprint focused checks: passed.
+- Full broad regression, semantic, shader and Xenos suites remain intentionally deferred on this development-branch workflow; this run is not evidence of a real-game or console-runtime port.
+
+The branch has since received documentation-only updates and additional focused validation metadata. Do not treat the CI checkpoint above as native Xbox 360 format/runtime validation.
+
+
+## 2026-12-18 — Strict PS4 report verification checkpoint
+
+The PS4 plaintext metadata read-back verifier now validates the extraction report's JSON structure before deserialization: bounded depth/size, object root, no comments, duplicate/case-variant property rejection, unknown root/nested property rejection, and correct array shapes. Added regression coverage for duplicate root properties, unknown extracted-entry fields, non-object roots and comments. The report is read through a bounded handle and checked for unexpected growth.
+
+**Windows CI:** workflow run `50377446903` for code commit `11a35b67c6bef56918e56205c480583894a1bc3d` passed:
+- WPF Release build: passed.
+- Regression project compilation: passed.
+- TT Games opaque extraction: passed (35 tests).
+- Xbox 360 vertex-stream tests: passed (20 tests).
+- PS4 metadata focused checks: passed, including the new strict report JSON tests.
+- PS4 PKG fingerprint focused checks: passed.
+- Full regression, semantic validation, shader generation and Xenos tiler executions were skipped by the active development workflow policy.
+
+
+## 2026-12-18 — Required PS4 report fields and final focused verification
+
+The PS4 metadata report validator now requires every root, extracted-entry and skipped-entry schema property to be present. The regression test removes a required root field using a JSON DOM (not fragile string matching) and confirms rejection. The previous strict checks for duplicate/case-variant fields, unknown fields, comments, non-object roots and malformed arrays remain covered.
+
+**Latest Windows CI:** pull-request run `50378473749` passed for commit `d9063e91301769eac71ab81a48ba4d6b604211a3`:
+- WPF Release build: passed.
+- Regression project compilation: passed.
+- TT Games opaque extraction: passed.
+- Xbox 360 vertex-stream focused tests: passed.
+- PS4 metadata focused checks: passed, including required-field rejection.
+- PS4 PKG fingerprint focused checks: passed.
+- Full regression, semantic, shader and Xenos tiler execution was skipped by the active development workflow policy.
+
+
+**New PS4 package comparison feature (CI pending):** added a bounded Ps4PkgFingerprintComparisonService and WPF **Compare Two PKGs** workflow. Users select a baseline and newer authorized PKG; the app fingerprints each raw entry and produces a JSON diff classifying entry IDs as unchanged, changed, added, removed or ambiguous. Duplicate IDs are explicitly ambiguous rather than guessed; offsets are ignored; ciphertext remains raw bytes. Added focused tests for all five classifications, invalid hash rejection and cancellation. This is a package-level byte comparison, not semantic game-asset diffing.
+
+
+**Latest TT Games parser coverage (Windows CI passed):** added synthetic CC4/0TAD HDR fixtures to the focused extraction test project. The fixtures exercise physical record types -13, -12, -10 and -9, including compressed metadata and the split high/low payload offset, plus out-of-bounds, truncated-table and cancellation cases. This is parser regression coverage against controlled fixtures, not proof of the layout for a specific retail LEGO build. Commit `a803dd3d9f2a336f44ad1013506e8aca0ebb7c19` passed GitHub Actions run `50381081973`: WPF Release build, regression project compilation, TT Games extraction tests, Xbox 360 vertex-stream tests, PS4 metadata tests and PS4 PKG fingerprint/comparison tests. Full regression, semantic, shader and Xenos tiler suites were skipped by development workflow policy.
+
+
+## Prepared-package vertex-stream batch conversion
+
+The prepared asset-package build now automatically converts every generated PSMB intermediate into an application-defined vertex/index stream package under `Xbox360-Preparation/VertexStreams`. The batch is staged and published as one directory, each model package is independently read-back verified, and a batch JSON report records model/submesh/vertex/triangle totals and limitations. The final prepared-package manifest is generated after this stage so it includes the vertex and index payloads.
+
+The batch supports up to 256 PSMB models, nested relative paths, cancellation, no-overwrite behavior and reparse-point rejection. It is still not a native XDK vertex declaration, XG/XPR resource, or game-ready mesh. Skinning, morphs, animation, LODs and collision are not represented. Multi-model synthetic integration coverage is included in the Xbox 360 vertex-stream focused test executable.
+
+
+## 2026-12-18 — Skinned GLB to neutral skeletal interchange
+
+Added `GlbSkeletalInterchangeImporter` and a WPF `Import Skinned GLB` action. The importer supports one embedded GLB 2.0 skinned mesh node, one skin (up to 256 joints), triangle-list primitives, POSITION, JOINTS_0, WEIGHTS_0, optional indices and optional inverse-bind matrices. It resolves joint ancestry through intermediary non-joint nodes, normalizes positive per-vertex influences, applies bounded input checks, and validates the resulting neutral skeletal mesh before saving a `.psskel.json` interchange file.
+
+A new `SkeletalGlbImport.Tests` focused project builds a synthetic binary GLB and checks the successful import, weight normalization, index retention, invalid joint rejection, malformed container rejection and cancellation. The CI workflow now builds and runs this focused test project.
+
+This closes the skinned-GLB input gap only. It does not decode PS4 proprietary/encrypted source assets, import GLB animation clips or morph targets, carry materials/normals/UVs into this skeletal interchange, or generate native Xbox 360 skinning/palette/animation resources. No LEGO game asset or console runtime validation has been performed.
+
+
+## 2026-12-18 — Skeletal joint-palette partitioning
+
+Added SkeletalPalettePartitionService to split a validated neutral skinned mesh into deterministic triangle batches constrained by a local joint palette (conservative planner ceiling: 75). It preserves triangle order, creates a per-batch global-joint map, remaps vertex influences to palette-local joint indices, duplicates shared vertices across batch boundaries, and validates generated local indices and normalized weights. The WPF Model Preview toolbar now exposes **Partition Skeletal Palettes**, which saves a versioned .pspalette.json payload through an atomic, bounded file writer.
+
+A focused SkeletalPalettePartition.Tests project checks deterministic partitioning, triangle preservation, palette bounds, cross-batch vertex duplication, local-to-global joint mapping, impossible palette limits, invalid configuration and cancellation. CI builds and runs the new test project.
+
+This is a target-neutral palette planning artifact, not proof of a fixed Xbox 360 hardware palette limit and not a native Xbox 360 vertex/fetch/shader/animation resource. It does not solve source game decoding or runtime compatibility.
+
+
+## 2026-12-18 — GLB skeletal animation import
+
+Extended the skinned GLB importer to read one embedded glTF 2.0 animation clip in addition to mesh/skeleton/skin data. LINEAR translation, rotation and scale channels targeting selected skin joints are imported; channel timelines are merged per joint, vector values are linearly sampled, and quaternion values use spherical interpolation. Unanimated TRS properties use node defaults. The existing versioned skeletal interchange writer now persists the clip and the WPF import summary reports clip, track and keyframe counts.
+
+The focused GLB tests now include a synthetic animated skinned triangle, animation round-trip through .psskel.json, and rejection of unsupported STEP interpolation. Multiple clips, CUBICSPLINE, morph weights, non-joint targets, reused samplers and matrix-authored animated joints are rejected explicitly. This does not decode proprietary PS4 animation files or generate native Xbox 360 animation resources.
+
+
+## 2026-12-18 — Eight-influence skinned GLB support
+
+Expanded the skinned GLB importer to accept optional JOINTS_1/WEIGHTS_1 alongside the required JOINTS_0/WEIGHTS_0 pair. The two sets are combined into up to eight influences per vertex, duplicate references to the same joint are merged, and positive weights are normalized as one set before the skeletal validator runs. Incomplete second-set attribute pairs are rejected. Focused GLB fixture now uses two joints, both influence sets, and an animated child joint.
+
+This improves neutral glTF interchange coverage; it does not prove the target game uses eight influences or that the target runtime accepts the same skinning layout.
+
+
+**2026-12-18 — Prepared-package skeletal integration (CI pending):** added a package integration service that copies a validated neutral `.psskel.json` (including optional animation) into `Xbox360-Preparation/SkeletalAssets`, generates a palette-partition sidecar, creates a supplemental full-package SHA-256 manifest, and independently verifies that manifest before success. The original package manifest is not overwritten; `package-manifest.skeletal.json` is the authoritative supplemental inventory after this operation. The service refuses existing skeletal outputs, bounds source size, copies with cancellation checks, and rolls back newly published sidecars if manifest verification fails. Added a focused Windows test project for successful integration, mesh/weight round-trip, manifest verification, overwrite refusal and cancellation; the development workflow now runs it. This remains neutral skeletal interchange and palette planning, not native Xbox 360 skinning or animation resources. CI is pending.
+
+
+**2026-12-18 — Combined GLB skeletal package integration (CI pending):** the GLB asset-package builder now detects skinned mesh nodes and, for the importer's supported single-skinned-node subset, writes a validated `skeletal/skeleton.psskel.json` containing skeleton, mesh, skin weights and optional supported animation plus a `skeletal/skeleton.pspalette.json` palette-planning sidecar. Existing static geometry PSMB and material/image extraction remain in the package. The WPF package summary now reports skeletal joints and animation counts/paths. The skeletal GLB focused test builds a complete combined package, reloads packaged animation and verifies the SHA-256 package manifest. Static GLBs continue without skeletal sidecars. This does not generate native Xbox 360 skinning/animation resources. CI is pending.
+
+
+**2026-12-18 — Skeletal palette sidecar verification (CI pending):** added a bounded read-back loader/validator for versioned `.pspalette.json` sidecars. It validates schema, size/count bounds, palette uniqueness/limits, local joint indices, finite normalized weights, local index buffers, aggregate counts, and—when given the source mesh—global joint mapping, source positions, influence preservation and source triangle order. Both GLB combined-package generation and standalone prepared-package skeletal integration now reload and source-validate the palette sidecar before reporting success. Focused palette tests cover valid round-trip and corrupted local joint indices. GLB package metadata schema bumped to v2 for its new optional skeletal section. CI pending.
+
+
+**2026-12-18 — Skeletal sidecars in package semantic validation (CI pending):** extended `PreparedPackageSemanticValidator` to discover paired `.psskel.json` / `.pspalette.json` sidecars, reject missing partners, validate the interchange and cross-check palette data against the source mesh. Validation now checks palette-local indices, normalized weights, global-joint mappings, source positions/influences and triangle order. Semantic result/report schema is v2 and exposes skeletal/palette verification counts. Added synthetic valid-pair and missing-palette tests. CI pending.
+
+
+**2026-12-18 — Skeletal sidecar validation hardening and CI coverage (CI pending):** tightened palette sidecar loading with aggregate safety bounds, sequential batch IDs, non-negative/in-range global joint references, and cancellation checks during vertex/index validation. Semantic validation tests now run on every development-branch push rather than being deferred to the full-regression opt-in. This makes the new paired skeletal-sidecar validation continuously exercised.
+
+
+**2026-12-18 — GLB package semantic gate (CI pending):** the combined GLB builder now runs prepared-package semantic validation before publishing. It validates extracted MTL texture references and skeletal sidecars (including source-mesh/palette correspondence), writes a package-local semantic report, and includes that report in the final SHA-256 manifest. Invalid semantic packages are rejected before publication. The WPF completion summary shows the report path and skeletal sidecar validation counts. Focused GLB package tests now assert the semantic report, skeletal validation counts and final manifest. CI pending.
+
+
+**2026-12-18 — Skinned vertex/index stream output (CI pending):** added `Xbox360SkinnedVertexStreamPackageWriter`, a separate versioned 60-byte vertex layout (FLOAT3 position, eight UInt16 palette-local joint indices, eight FLOAT32 weights) plus UInt32 index buffers for each palette batch. The writer validates source skeleton and palette, writes bounded staged payloads, hashes each binary, and reads the package back to verify sizes, hashes, finite positions/weights, local joint ranges and index ranges. Standalone prepared-package skeletal integration and combined GLB package generation now include these skinned streams. WPF summaries report batch and payload sizes. Focused tests cover layout, payload round-trip and tamper rejection. This remains an application-defined intermediate, not native XDK/XG/XPR output. CI pending.
+
+
+**2026-12-18 — Skinned stream CI correction (rerun pending):** first workflow for the new skinned stream writer found one C# compile error: a relational pattern used a non-constant manifest field as its upper bound. Replaced that expression with ordinary numeric comparisons. Also strengthened the stream manifest with output vertex/triangle totals and exact attribute-layout validation. The initial run failed at WPF compilation before tests; the corrected commit is awaiting a fresh Windows build.
+
+
+**2026-12-18 — GLB skinned-stream wiring correction (CI pending):** the new writer and prepared-package path compiled, but the focused GLB package test found that the builder's skinned-stream writer call had not actually been inserted (the manifest result fields existed but the writer result remained null). Wired the palette sidecar read-back and skinned-stream writer into the GLB builder's skinned-node branch. The prior workflow passed WPF build and test-project compilation, then failed at this focused integration assertion. New CI pending.
+
+
+**2026-12-18 — Skinned stream binary-layout regression coverage (CI pending):** extended focused tests to inspect raw vertex/index bytes at the documented offsets: FLOAT32 position, palette-local UInt16 blend index, FLOAT32 blend weight, and UInt32 triangle indices. Added prepared-package integration assertions for the skinned stream manifest/batch/payload and GLB package assertions that animation track/keyframe metadata survives into the skinned-stream manifest. Previous implementation commit `6bd0dc2` passed all configured focused CI checks; these additional assertions are pending.
+
+
+**2026-12-18 — Shared coordinate conversion for GLB skeletal packages (CI pending):** corrected combined-package consistency when callers request scale/axis reflections. The GLB builder now applies the same scale and X/Y/Z reflection basis to skeletal positions, inverse-bind matrices, animation translations/rotations and triangle winding as the PSMB export. Texture-V flipping is intentionally excluded from skeletal coordinates. The effective transform is recorded in package metadata. Added a transformed skinned-GLB package regression test.
+
+
+**2026-12-18 — Focused test compile correction (CI pending):** CI found that the new binary-layout test referenced `firstVertexPayload` before its declaration. Moved the declaration above the first payload read; no production code change was needed. The GLB transform implementation is included in this branch head and awaits the next CI run.
+
+
+**2026-12-18 — Coordinate-transform scope correction (CI pending):** the first compile of the shared-transform change found that `effectiveTransform` was declared inside the skinned-GLB conditional but also recorded in package metadata outside that scope. Moved the defaulted transform declaration to the package-build scope; this is a compile-scope fix, not a behavior change.
+
+
+---
+
+## Latest verified checkpoint — 2026-12-18
+
+**Branch:** `claude-code-development`  
+**Verified implementation commit:** `8a63fb1b8cbce6c2bd4e09b168adb5d72447a1c6`  
+**Windows CI:** [run #2716 — passed](https://github.com/00abdohesham00/application/actions/runs/50394051654)
+
+The WPF Release build passed with 0 warnings and 0 errors. Regression project compilation passed. Focused tests passed for skeletal GLB import (including transformed package generation), skeletal palette partition and binary layout/tamper verification, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 static vertex streams, PS4 metadata, PS4 PKG fingerprinting, and prepared-package semantic validation. The full regression, shader generation, Xenos DDS tiler and source-cancellation suites remain deferred by the current workflow unless full regression is explicitly requested.
+
+### Updated engineering estimates
+
+| Section | Completion |
+|---|---:|
+| A — Mesh and geometry | 71% |
+| B — Texture pipeline | 55% |
+| C — Materials and shaders | 42% |
+| D — PS4 package/input | 28% |
+| E — Prepared package and validation | 72% |
+| F — Native Xbox 360/runtime integration | 9% |
+| G — Application UI/workflows | 52% |
+| H — Testing/documentation/reliability | 72% |
+| **Overall end-to-end project** | **45%** |
+
+The skinned vertex-stream payloads are explicitly application-defined intermediates. They do not constitute native Xbox 360 XDK/XG/XPR resources or runtime compatibility.
+
+
+**2026-12-18 — Skeletal-aware prepared-package dependency graph (CI pending):** extended dependency analysis beyond OBJ/MTL-only packages. It now supports skeletal-only prepared packages, links each `.psskel.json` interchange to its `.pspalette.json` partner, verifies optional sibling skinned-stream packages, and records per-batch vertex/index payload edges. Missing palette partners and corrupt stream payload references increase unresolved dependency counts. Added integration regression coverage using a skeletal-only prepared package. No native Xbox 360 format support is implied.
+
+
+**2026-12-18 — Dependency graph corruption regression coverage (CI pending):** extended the skeletal integration suite to remove a required palette sidecar and tamper with a skinned vertex payload. The dependency graph must report both the missing paired sidecar and the failed payload-integrity verification as unresolved dependencies.
+
+
+**2026-12-18 — Skinned stream semantic package gate (CI pending):** the prepared-package semantic validator now verifies each embedded skinned-stream package, every batch payload hash, and the stream manifest's source skeletal/palette filenames and SHA-256 values against the paired sidecars. GLB package summaries expose the verified stream-package count. Semantic report schema advanced to v3 with that count. Added tests for valid stream packages and payload tampering.
+
+
+**2026-12-18 — Dependency graph regression string-literal correction:** CI caught malformed escaping in four test assertions that searched the serialized graph for quoted relationship names. Simplified those assertions to search the relationship values directly. Production code was not implicated; rerun pending.
+
+
+---
+
+## Latest verified development checkpoint — 2026-12-18
+
+**Branch:** `claude-code-development`  
+**Verified commit:** `db17e33f61b196fc25f083dd031598814c025ce4`  
+**Windows CI:** [run #2725 — passed](https://github.com/00abdohesham00/application/actions/runs/50395774104)
+
+### New implementation in this batch
+
+- Prepared-package dependency analysis now accepts skeletal/GLB-oriented packages without requiring an OBJ model.
+- Dependency graph links skeletal interchange to palette sidecars, skinned-stream manifests, and per-batch vertex/index payload files.
+- The graph checks stream package payload hashes and reports missing palette partners or corrupted stream payloads as unresolved dependencies.
+- Prepared-package semantic validation now verifies skinned-stream manifests, batch payload hashes, and source skeletal/palette hashes against the adjacent sidecars.
+- Semantic validation report schema advanced to v3 with a skinned-stream package verification count; GLB build results and UI summary expose that count.
+- Regression tests cover a valid skeletal-only package, missing palette sidecars, and tampered vertex payloads.
+
+### CI evidence
+
+- WPF Release build passed.
+- Regression project compilation passed.
+- Skeletal GLB import tests passed.
+- Skeletal palette partition tests passed.
+- Prepared-package skeletal integration and dependency graph tests passed.
+- TT Games DAT extraction tests passed.
+- Xbox 360 static vertex-stream tests passed.
+- PS4 metadata and PKG fingerprint tests passed.
+- Semantic validation tests passed, including skinned-stream tamper detection.
+- Full regression, shader-generation, Xenos DDS tiler and source-cancellation suites were skipped by the workflow's opt-in condition.
+
+### Updated engineering estimates
+
+| Section | Completion |
+|---|---:|
+| A — Mesh and geometry | 71% |
+| B — Texture pipeline | 55% |
+| C — Materials and shaders | 42% |
+| D — PS4 package/input | 28% |
+| E — Prepared package and validation | 74% |
+| F — Native Xbox 360/runtime integration | 9% |
+| G — Application UI/workflows | 52% |
+| H — Testing/documentation/reliability | 73% |
+| **Overall end-to-end project** | **46%** |
+
+These remain engineering estimates. No proprietary PS4 game assets or keys have been used for validation, and no native Xbox 360 resource/runtime compatibility is claimed.
+
+
+**Documentation/CI confirmation:** the checkpoint documentation itself was committed at `cfb5970e69ef000cc947c70cc95d253e077de33c`; Windows CI run [#2727](https://github.com/00abdohesham00/application/actions/runs/50396185224) passed on that exact branch head. The latest code-bearing implementation remains `db17e33f61b196fc25f083dd031598814c025ce4`.
+
+
+**2026-12-18 — Skeletal vertex attribute preservation (CI pending):** upgraded skeletal interchange to schema v2 while retaining schema-v1 read compatibility. Skinned GLB import now reads FLOAT NORMAL, TANGENT (including handedness), and TEXCOORD_0 accessors; validates optional semantic consistency/counts; and carries the data through mesh validation, coordinate conversion, palette partitioning and palette sidecar validation. Skinned stream payloads now use a 96-byte application-defined layout with optional attribute descriptors and updated blend offsets. Added synthetic GLB, v1 compatibility, coordinate reflection, partition preservation and binary read-back regression checks. This does not add additional UV sets, normalized integer attribute decoding, morph targets, or native Xbox resource output.
+
+
+**Additional GLB attribute support (CI pending):** the skinned importer now accepts TEXCOORD_0 as FLOAT, normalized unsigned byte, or normalized unsigned short VEC2 data. The focused synthetic GLB fixture now uses normalized unsigned-short UVs and checks that the decoded coordinates survive import, interchange, partitioning and stream serialization.
+
+**Normalized UV coverage expanded (CI pending):** added dedicated synthetic GLB cases for FLOAT, normalized unsigned-byte and normalized unsigned-short TEXCOORD_0 accessors. All three encodings are expected to decode to equivalent 0–1 coordinates.
+
+
+---
+
+## Verified skeletal vertex attribute checkpoint — 2026-12-18
+
+**Code commit:** `f9376fbde24a82020627cb43d96c280575587437`  
+**Windows CI:** [run #2738 — passed](https://github.com/00abdohesham00/application/actions/runs/50398729885)
+
+- Skeletal interchange schema v2 adds optional normals, tangents and TEXCOORD_0; v1 remains readable.
+- GLB importer reads FLOAT normals/tangents and FLOAT, normalized UBYTE or normalized USHORT TEXCOORD_0.
+- Coordinate conversion, palette partitioning, palette sidecars and skinned vertex-stream output preserve the supported attributes.
+- Skinned stream manifest schema v2 documents a 96-byte record layout with optional attribute descriptors.
+- Focused tests cover all three UV accessor encodings, legacy compatibility, attribute validation, coordinate reflections, partition preservation and binary offsets.
+
+### Verified CI coverage
+
+WPF Release build, regression project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT extraction, static Xbox vertex streams, PS4 metadata, PS4 PKG fingerprinting and semantic validation all passed. Full regression, shader-generation, Xenos DDS tiler and source-cancellation suites were skipped by the development workflow.
+
+### Updated engineering estimates
+
+| Section | Completion |
+|---|---:|
+| A — Mesh and geometry | 73% |
+| B — Texture pipeline | 55% |
+| C — Materials and shaders | 42% |
+| D — PS4 package/input | 28% |
+| E — Prepared package and validation | 75% |
+| F — Native Xbox 360/runtime integration | 9% |
+| G — Application UI/workflows | 52% |
+| H — Testing/documentation/reliability | 75% |
+| **Overall end-to-end project** | **47%** |
+
+These are engineering estimates, not end-to-end game-port success. The current stream files remain application-defined intermediates. Native Xbox 360 resource serialization/runtime execution, additional UV sets, material bindings, and real-game validation remain open work.
+
+
+---
+
+## Verified GLB accessor hardening checkpoint — 2026-12-19
+
+**Code commits:** `be5ad72e04d24c47cdfb679652f6aa3fe35a978d`, `b3aae232d7212b8787e24dcfde5a13b3e6f43333`  
+**Windows CI:** [run #2741 — passed](https://github.com/00abdohesham00/application/actions/runs/50400380144), [run #2743 — passed](https://github.com/00abdohesham00/application/actions/runs/50400607340), [PR run #2744 — passed](https://github.com/00abdohesham00/application/actions/runs/50400615059)
+
+- GLB accessor reads now enforce component-width alignment and bufferView bounds.
+- Explicit byteStride values are restricted to valid 4-byte-aligned values from 4 through 252 bytes and must be large enough for the accessor element.
+- Normalized mesh index accessors are rejected; glTF mesh indices must be unsigned integer values, not normalized vertex attributes.
+- Added focused regression cases for malformed byteStride and normalized indices.
+- The 47% overall project estimate remains unchanged; these are reliability improvements, not native Xbox 360 runtime integration.
+
+### CI coverage
+
+WPF Release build, regression project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex streams, PS4 metadata, PS4 PKG fingerprinting and semantic validation passed. Full regression, shader generation, Xenos DDS tiler and source cancellation were skipped.
+
+
+## Verified interleaved GLB accessor regression — 2026-12-19
+
+**Code commit:** `bf2e2f642adfa9fc8a9673e3dc7f1653215635de`  
+**Windows CI:** [run #2747 — passed](https://github.com/00abdohesham00/application/actions/runs/50401129930)
+
+- Added a positive regression fixture for a 16-byte interleaved FLOAT POSITION accessor with a 12-byte position and 4-byte padding per vertex.
+- The test verifies the imported positions remain correct, proving that the importer honors the declared byteStride for valid interleaved data.
+- The same suite rejects invalid stride values and normalized mesh-index accessors.
+- Overall engineering estimate remains 47%; native Xbox 360 resource/runtime integration and real-game validation remain major open milestones.
+
+
+## Skinned primitive material binding implementation (CI pending)
+
+The skinned GLB path now retains per-primitive material indices and source geometry ranges, emits a source-hash-linked `skeletal/material-bindings.json` sidecar alongside extracted PBR materials, and validates/read-backs the sidecar during package assembly. Focused tests cover valid linkage and out-of-range material references. Native shader compilation and runtime texture/sampler bindings remain open.
+
+
+## Package-wide skeletal material binding validation (CI pending)
+
+Prepared-package semantic validation now independently checks the skinned primitive material-binding sidecar against the extracted PBR material manifest and source GLB hash. Semantic reports record the binding-sidecar validation count; the focused GLB package test verifies this path.
+
+
+## Skeletal material dependencies in package graph (CI pending)
+
+The prepared-package dependency graph now represents and validates the relationship between skinned geometry, its primitive material-binding sidecar, and the extracted PBR material manifest. This makes the material dependency chain visible to downstream package analysis.
+
+Material binding tests additionally cover explicit default-material behavior and invalid source material references.
+
+
+## GLB PBR texture/image dependency graph (CI pending)
+
+The package dependency graph now traces extracted GLB PBR texture slots through the material manifest to image payloads and verifies image byte lengths/SHA-256 before resolving those dependencies. The synthetic GLB test now includes an embedded PNG base-color image and asserts its extraction and graph linkage.
+
+
+---
+
+## Verified skinned material and texture dependency chain — 2026-12-19
+
+**Code commit:** `23f1b9de3cd9c5fc97cd4849148efbc4dc016e5a`  
+**Windows CI:** [run #2765 — passed](https://github.com/00abdohesham00/application/actions/runs/50404351939)
+
+- Skinned GLB primitive material indices and vertex/index ranges are preserved in `skeletal/material-bindings.json`, linked to the extracted PBR material manifest by source GLB SHA-256 and material count.
+- Package-wide semantic validation independently verifies the sidecar against the material manifest.
+- Dependency graph emits primitive-material-binding and material-manifest edges, plus per-PBR-slot edges to extracted images.
+- Extracted image payloads are checked against their manifest byte length and SHA-256 before dependency edges are resolved.
+- The synthetic GLB fixture now contains an embedded PNG base-color image and verifies extraction plus dependency-graph linkage.
+- Progress estimate: A 73%, B 55%, C 44%, D 28%, E 78%, F 9%, G 52%, H 77%; **overall 48%**.
+- These are engineering estimates. Native Xbox 360 resource/runtime integration, shader compilation for skinned meshes, further UV sets, and real-game validation remain open.
+
+**Additional regression in progress:** verify that tampering with the extracted PNG causes the dependency graph to report unresolved image dependencies.
+
+
+### Verified image integrity regression — 2026-12-19
+
+The prepared-package dependency graph now has a negative regression for tampered extracted images. The test changes the PNG payload without removing the file and confirms that the dependency graph rejects it based on the declared SHA-256. Windows CI run [#2767](https://github.com/00abdohesham00/application/actions/runs/50404737802) and PR run [#2768](https://github.com/00abdohesham00/application/actions/runs/50404743983) both passed.
+
+**Latest branch head:** `5976716`  
+**Overall engineering estimate:** **48%**. Native Xbox 360 runtime/resource integration and real-game validation remain open.
+
+
+## 2026-12-19 — Skeletal material-binding geometry coverage (CI pending)
+
+Prepared-package semantic validation now loads the unique sibling skeletal interchange for each material-binding sidecar and verifies that the final contiguous primitive vertex/index ranges cover the complete skeletal geometry. This prevents a syntactically valid but truncated binding sidecar from being counted as semantically valid. Added a focused regression that shortens a primitive vertex range and expects package validation to reject it. The implementation and test are committed as `e6e069f823dfe135b98d7e2df0f61e8127fb18bb` and `a6653f7cc9e0e77652ae74bb0d0f87f3ee90c0ba`. CI has not yet been observed for this code; do not report it as verified until the Windows workflow passes.
+
+
+**Follow-up — dependency graph consistency:** the prepared-package dependency graph now performs the same sibling skeletal geometry coverage check before resolving primitive-material-binding edges. This keeps semantic validation and dependency analysis aligned when a package is inspected independently. Commit: `ba1347656eab02c649b8409fdbef31cc81766b90`. Windows CI run #2773 is executing the preceding validator/test checkpoint; the graph follow-up run is queued. No new verification claim is made yet.
+
+
+## 2026-12-19 — Skeletal material-binding identity and dependency integrity (CI pending)
+
+- The skeletal material-binding writer now validates the extracted material manifest schema version, source filename, source SHA-256, material count and bounded entry count before emitting the sidecar.
+- Material-binding JSON rejects duplicate/case-variant properties and unknown fields at the root and primitive-binding levels; source filenames containing path separators or drive delimiters are rejected.
+- Primitive vertex/index range adjacency uses 64-bit arithmetic to avoid integer-overflow acceptance.
+- Prepared-package semantic validation and dependency-graph analysis now require the material manifest to identify the same source filename/hash/material count as the binding sidecar, and reject duplicate material-manifest properties.
+- Added regressions for mismatched source filenames, path traversal, unknown nested fields, duplicate fields, and dependency graph edges from skeletal primitive bindings to the material manifest.
+- Relevant implementation/test commits include `d625aab`, `f44df76`, `70a5fe1`, `a097687`, `d7461e8`, `d9172f7`, and `ee6564a`.
+- Windows CI for the latest combined checkpoint has not yet been observed. Do not treat this batch as verified until the build and focused suites pass.
+
+The current engineering estimate remains approximately **48% overall**. This batch improves reliability and traceability of the skeletal material pipeline; it does not add native Xbox 360 resource serialization, shader bytecode, runtime integration, or real-game conversion validation.
+
+
+
+## 2026-12-19 — Semantic validation and mesh-analysis cancellation follow-up (verified)
+
+**Code/test checkpoint:** `b1eb2a61111b299f007333de37c7302c6aada804`  
+**Regression-fixture correction:** `895e28718a584eab2b8153c6c69780cca06285b5`  
+**Windows push CI:** [run #50409763618 — passed](https://github.com/00abdohesham00/application/actions/runs/50409763618)  
+**Windows PR CI:** [run #50409768237 — passed](https://github.com/00abdohesham00/application/actions/runs/50409768237)
+
+- Prepared-package semantic validation now reports duplicate `newmtl` declarations within one MTL library instead of silently collapsing them into a set.
+- Hashing the skeletal and palette source sidecars for skinned vertex-stream package validation now uses bounded incremental SHA-256 reads and checks the cancellation token between chunks.
+- Prepared mesh-quality analysis now checks cancellation at entry, passes the token into `IndexedMeshBufferReader.Read`, and checks cancellation before publishing its report.
+- Added regression coverage for duplicate MTL declarations and pre-cancelled mesh-quality analysis. The first CI attempt exposed an incorrectly escaped newline in the new test fixture; the fixture was corrected in commit `895e287`, and the latest push and PR workflows passed.
+- Latest push workflow verified the WPF Release build, regression-project compilation, focused skeletal/PS4/TT Games/Xbox vertex-stream suites, and semantic-validation tests. The workflow policy skipped the full regression, shader, Xenos DDS tiler, and source-asset cancellation suites; these are not newly verified by this run.
+
+The overall engineering estimate remains approximately **48%**. These changes improve validation reliability and cancellation responsiveness; they do not add native Xbox 360 resource serialization, final shader bytecode/runtime integration, encrypted PS4 package extraction, or real-game conversion validation.
+
+
+## 2026-12-19 — Mesh-quality cancellation and atomic report publication (verified)
+
+**Latest code/test checkpoint:** `8af40eb58de33e25985c2ac5b0ee7ca2ba0a5be6`  
+**Windows push CI:** [run #50410913902 — passed](https://github.com/00abdohesham00/application/actions/runs/50410913902)  
+**Windows PR CI:** [run #50410920303 — passed](https://github.com/00abdohesham00/application/actions/runs/50410920303)
+
+- `PreparedPackageMeshQualityAnalyzer` now checks cancellation during bounded vertex scans and connected-component aggregation, in addition to its existing triangle traversal and PSMB read cancellation.
+- Mesh-quality reports are now written in a unique sibling staging directory and published with a directory rename only after the complete report is flushed. Cancellation or write failure cleans up the staging directory instead of leaving a partially published report folder.
+- `MeshQualityAnalyzer.Analyze` now accepts an optional cancellation token and checks it while parsing OBJ lines, searching duplicate-position buckets, triangulating faces, building/checking edge topology, and counting valid vertices.
+- Added a regression assertion that the OBJ mesh-quality analyzer observes a pre-cancelled token.
+- Both Windows workflows passed WPF Release build, regression-project compilation, and the branch's selected focused checks (skeletal GLB/palette/prepared-package integration, TT Games DAT, Xbox 360 vertex streams, PS4 metadata/PKG fingerprint, and semantic validation). The full regression suite, shader generation, Xenos DDS tiler, and source-asset cancellation suites were skipped by branch policy; they are not newly verified here.
+
+These changes improve responsiveness and safe report publication. They do not implement native Xbox 360 resource serialization, XDK shader compilation/runtime integration, encrypted PS4 package extraction, or validation with real LEGO Batman 3 assets. Overall engineering estimate remains approximately **48%**.
+
+
+## 2026-12-19 — OBJ mesh analysis and repair cancellation (verified)
+
+**Latest code checkpoint:** `a51a9a68f7028b2b799e5449d57c34f23ac38ff0`  
+**Windows push CI:** [run #50411272392 — passed](https://github.com/00abdohesham00/application/actions/runs/50411272392)  
+**Windows PR CI:** [run #50411280018 — passed](https://github.com/00abdohesham00/application/actions/runs/50411280018)
+
+- `MeshQualityAnalyzer.Analyze` now accepts an optional cancellation token and checks it during bounded OBJ parsing, duplicate-position lookup, triangulation, edge-topology analysis and final counting.
+- `PreparedPackageMeshQualityAnalyzer` checks cancellation during vertex scans and connected-component aggregation. It writes its report in a unique sibling staging directory and publishes the complete directory only after the report is flushed; failed/cancelled publication cleans up the staging directory.
+- `MeshRepairOptimizationService` now checks cancellation through large triangle-degeneration filtering, edge construction, adjacency setup, winding propagation, used-vertex collection, compaction, duplicate accounting, and triangle grouping. Polygon triangulation checks cancellation through projection, self-intersection checks and ear clipping.
+- Added a pre-cancelled OBJ mesh-quality assertion. Existing mesh-repair cancellation coverage remains in the regression program.
+- Both Windows workflows passed WPF Release build, regression-project compilation, and the branch's selected focused suites (skeletal GLB/palette/prepared-package integration, TT Games DAT, Xbox 360 vertex streams, PS4 metadata/PKG fingerprint, and semantic validation). Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy and are not newly verified.
+
+These are reliability and responsiveness improvements, not new native-console output capabilities. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode compilation, encrypted PS4 package extraction and real-game validation remain major gaps. Overall engineering estimate remains approximately **48%**.
+
+
+## 2026-12-19 — Skeletal palette validation and cancellation hardening (verified)
+
+**Code checkpoint:** `9e3495424d7a5791a9d02961badf0779482f1427`  
+**Windows push CI:** [run #50412886408 — passed](https://github.com/00abdohesham00/application/actions/runs/50412886408)  
+**Windows PR CI:** [run #50412892596 — passed](https://github.com/00abdohesham00/application/actions/runs/50412892596)
+
+- `SkeletalPalettePartitionService` now propagates cancellation into skeletal mesh validation and checks cancellation during joint collection, local-weight remapping, batch validation, aggregate counting and referenced-source-vertex counting. Large LINQ aggregate passes were replaced with bounded loops.
+- `Xbox360SkinnedVertexStreamPackageWriter.Verify` now hashes large payloads incrementally with cancellation checks. Batch global-joint validation no longer relies on uncancellable `Any`/`Distinct` scans.
+- `SkeletalPalettePartitionFileService.Load` now validates palette mappings, unique source vertices, source positions, weights and optional normal/tangent/UV preservation; it checks cancellation during large validation passes and rejects unreferenced output vertices.
+- Legacy v1 palette sidecars remain readable when optional attributes were omitted by that schema. Current v2 sidecars receive strict optional-attribute presence and value validation.
+- Added focused tests for cancellation, tampered source positions, altered optional attributes, unreferenced palette vertices and skinned-stream verification cancellation.
+- Both Windows workflows passed WPF Release build, regression-project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex-stream, PS4 metadata, PS4 PKG fingerprint and semantic-validation focused checks.
+- The full regression suite, shader-generation suite, Xenos DDS tiler suite and source-asset cancellation suite were skipped by branch policy; they are not newly verified by this checkpoint.
+
+These are skeletal-data integrity and responsiveness improvements. They do not make the intermediate vertex streams native XDK/XPR resources. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode compilation, encrypted PS4 package extraction and real-game validation remain major gaps. Overall engineering estimate remains approximately **48%**.
+
+
+## 2026-12-19 — Package-wide Xbox 360 readiness audit (implementation checkpoint)
+
+- Added `Xbox360PreparedPackageReadinessAuditor`, a read-only orchestrator for the existing prepared-package semantic validator, package hash manifest verifier, static/skinned vertex-stream verifiers, material/shader package verifier, Xenos mip package verifiers and explicit Xenos resource-layout verifier.
+- The report inventories discovered files and emits per-category PASS/FAIL/INFO findings, counts, and explicit native-build blockers. It deliberately keeps `NativeXbox360BuildReady=false`: the audit does not create native XDK/XPR/XG resources, compiled Xbox 360 GPU microcode, a game executable, runtime bindings or a deployable title package.
+- Added a desktop **Audit Prepared Package** workflow with cancellation and an external JSON report destination, so audit output cannot invalidate the prepared package's integrity manifest.
+- Added integration coverage against a synthetic prepared package containing two mesh conversions and two verified vertex-stream packages. The test also mutates a vertex payload and expects both package-integrity and stream-level failures.
+- The previous vertex-stream verifier checkpoint `0159925c828c85e7606b06726a97383d7fb4f40a` passed both Windows workflows (#50413975457 and #50413980777). This larger audit change is not yet CI-verified; wait for both Windows runs before pulling.
+- The new audit's passing checks measure package-internal consistency, not actual game conversion. The overall engineering estimate remains approximately **48%** until native Xbox 360 output/runtime and real-game validation advance.
+
+
+## 2026-12-19 — Package-wide readiness audit and report safety (push CI passed)
+
+**Code checkpoint:** `02e39ba486c48ac0e3f3c33b017827c37cd9a148`  
+**Windows push CI:** [run #50415181815 — passed](https://github.com/00abdohesham00/application/actions/runs/50415181815)  
+**Windows PR CI:** [run #50415175987 — pending at documentation update](https://github.com/00abdohesham00/application/actions/runs/50415175987)
+
+- Added `Xbox360PreparedPackageReadinessAuditor` to orchestrate semantic dependency validation, prepared-package hash inventory verification, static/skinned vertex-stream verification, material/shader package verification, Xenos texture mip verification, tiled DDS mip verification and explicit Xenos resource-layout verification.
+- Added PASS/FAIL/INFO findings with relative paths, concise diagnostics, aggregate counts and explicit native-build blockers.
+- Added desktop **Audit Prepared Package** and **Cancel Package Audit** actions. The audit is read-only and writes a standalone JSON report.
+- The report writer now requires the selected package root and refuses package-local output so it cannot invalidate the package's integrity manifest. It also refuses overwrites and writes atomically.
+- Added integration checks for a synthetic prepared package with two mesh conversions/two vertex-stream packages, deliberate payload tampering, package-local report rejection and pre-cancelled audit.
+- The Xbox 360 vertex-stream focused suite reports **27 passed, 0 failed**. WPF Release build, regression-project compilation, skeletal GLB, skeletal palette, prepared-package skeletal integration, TT Games DAT, vertex-stream, PS4 metadata/PKG fingerprint and semantic-validation selected checks passed in the push workflow.
+- Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy and are not newly verified.
+- The audit verifies intermediate consistency only. Native XDK/XPR/XG serialization, official Xbox 360 GPU microcode compilation, executable/runtime integration, encrypted PS4 PKG extraction and real LEGO game validation remain major gaps.
+- Overall engineering estimate remains approximately **48%**; the new audit increases visibility and integration validation but does not itself complete a console port.
+
+
+## 2026-12-19 — Expanded automatic focused CI coverage
+
+**Workflow checkpoint:** `d6e23c648f5a0c5224767fb7b78f15c3f3b814e6`  
+**Windows PR CI:** [run #50415579862 — passed](https://github.com/00abdohesham00/application/actions/runs/50415579862)  
+**Windows push CI:** [run #50415572764 — queued when recorded](https://github.com/00abdohesham00/application/actions/runs/50415572764)
+
+- Shader-generation tests, Xenos DDS tiler tests and source-asset cancellation tests now run on every push and pull-request build rather than only on main/manual full-regression dispatch.
+- The full regression suite remains available through `workflow_dispatch` with `run_full_regression=true`; it remains deferred on ordinary feature-branch CI.
+- The expanded PR run passed WPF Release build, regression-project compilation, skeletal GLB, skeletal palette, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex-stream (27/27), PS4 metadata, PS4 PKG fingerprint, semantic validation, shader generation, Xenos DDS tiler and source-asset cancellation checks.
+- The readiness-audit report remains explicitly intermediate-only; native XDK/XPR/XG serialization, official GPU microcode, executable/runtime integration, encrypted PS4 PKG extraction and real-game conversion validation are not complete.
+- Overall engineering estimate remains approximately **48%**.
+
+## 2026-12-19 — Decoded TT Games asset signature inventory (CI pending)
+
+- Added `TtGamesDecodedAssetIdentifier` to scan numbered decoded-record outputs and identify common DDS, PNG, JPEG, GLB v2, ZIP, RIFF/WEBP, KTX2, Ogg and FLAC signatures, plus explicitly medium-confidence TGA/OBJ/MTL/glTF JSON candidates.
+- The inventory records physical record index, original numbered filename, exact length, SHA-256, detected format, suggested extension, confidence and a format-specific next-validation note.
+- Classification reads only a bounded 64 KiB prefix; full-file SHA-256 is streamed with cancellation checks. It rejects reparse points and empty files and enforces 100,000-file / 2 GiB aggregate limits.
+- Writes `asset-identification.json`; source records remain unchanged and retain their `.decoded.bin` names. Unknown payloads are preserved and not labeled corrupt.
+- Added focused synthetic tests for PNG/GLB recognition, unknown payload handling, unchanged source bytes, inventory provenance and cancellation. Documentation: `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
+- **Desktop integration added:** MainWindow now exposes **Identify Decoded Assets** and **Cancel Asset Scan** actions. The scan runs off the UI thread, reports recognized formats/counts and writes the inventory into the selected decoded-record folder.
+- This is signature triage only, not full container validation, original archive-path reconstruction, proprietary mesh/animation decoding, PS4 PKG decryption, or native XPR/XG serialization. CI is pending; do not treat this as verified until Windows build and focused suites pass.
+
+- **Regression follow-up:** the first Windows run built the WPF app and test project successfully but found an existing CC4 nested-folder fixture failure: folder names already carried a trailing separator and the path join added a second one. The path join has been corrected to trim the parent separator before combining; a fresh Windows run is pending.
+
+## 2026-12-19 — Resolved CC4 logical-path extraction (CI pending)
+
+- Added `TtGamesDatLogicalFileExtractor` to turn the CC4 inspector's resolved logical-name-to-physical-record map into a staged directory tree.
+- Only `HasResolvedName` entries with `chunk2-index-hint` or `name-crc` mappings are emitted; unresolved names and `index-fallback` / `file-id-order-fallback` mappings are counted and skipped. Every physical range is rechecked against the opened DAT file and decoded through the existing bounded LZ2K/DFLT/ZLIB record decompressor.
+- Archive path validation rejects rooted paths, drive prefixes, traversal segments, invalid Windows filename characters, excessive path depth/segment length and duplicate destinations. Existing output directories are never overwritten.
+- Each extracted file is read-back SHA-256 verified. `logical-extraction-manifest.json` records logical index/path, physical record index, mapping method, codec, sizes and hash. Cancellation or any failure discards staged output.
+- Added focused tests for nested path reconstruction, unresolved-name skipping, manifest provenance, overwrite refusal and traversal rejection. Added **Extract Resolved CC4 Paths** and cancellation controls to the WPF desktop workflow, with a warning that the mapping is research-derived and not yet validated against real LEGO samples.
+- The decoded-record identifier also recognizes the CC4/0TAD metadata marker and paired HSER NuResource signature, with a synthetic TSH fixture test; this is signature triage, not full NuResource parsing.
+- CI is pending. This is not complete archive reconstruction: real-game path mapping, proprietary asset decoding, encrypted PS4 PKG extraction and native Xbox 360 output remain unresolved.
+
+## 2026-12-19 — Decoded asset structural triage (CI pending)
+
+- Extended the decoded-record identifier beyond magic-byte matching with first-pass GLB v2 and DDS structural checks.
+- GLB checks verify version 2, exact declared file length, minimum/chunk-header bounds, first JSON chunk type, four-byte alignment and containment, then walk every chunk header in the full file (100,000-chunk cap) to reject truncated, misaligned or out-of-bounds chunks. When the JSON chunk fits inside the 64 KiB inspection prefix, it also parses JSON and requires a glTF 2.x `asset.version` declaration.
+- DDS checks validate the 124-byte header size, 32-byte pixel-format structure, bounded nonzero dimensions, FourCC flag and presence of the 20-byte DX10 extension when indicated.
+- Malformed GLB/DDS candidates are explicitly classified as malformed and suggested as `.bin`, rather than being treated as valid assets from their magic bytes alone.
+- Added positive and malformed synthetic GLB/DDS inventory tests. The scan still hashes full records, reads only a bounded prefix for classification, and never modifies source files.
+- Added grouped format summaries to the inventory JSON and service result, including file counts, suggested extension, confidence and aggregate bytes; tests verify category totals reconcile exactly with inventory totals. The WPF results dialog now displays the grouped breakdown rather than only format counts.
+- This is triage, not a substitute for full GLB/DDS parsing, texture decode or runtime validation. Windows CI is pending.
+- **TGA decode and PNG conversion (Windows CI pending):** added a WPF action to convert the selected TGA into a separate verified PNG output. The workflow uses the existing bounded TGA BGRA decoder, validates supported image streams, normalizes image origin, stages output, verifies PNG structure, records SHA-256 and refuses overwrite; cancellation discards staged output. Tests cover true-color, RLE, indexed/palette-origin, grayscale, alpha, orientation, PNG read-back, hash, overwrite and cancellation. This is a conventional image conversion utility, not native Xenos/XPR output. See `docs/TGA_DECODE_AND_PNG_CONVERSION.md`.
+
+
+## 2026-12-19 — Sample-kit evidence included in package readiness audit (CI pending)
+
+- Extended `Xbox360PreparedPackageReadinessAuditor` to discover every `porting-sample-kit.json` within the prepared package and run the independent `PortingSampleKitVerifier` against that kit directory.
+- The audit now reports a dedicated **Authorized sample-kit evidence** finding with verified payload counts and any size/hash/inventory failures. If no sample kit is present, the audit records an informational finding rather than implying that real source samples were validated.
+- This connects the user-selected sample evidence workflow to the broader prepared-package audit. It does not decode proprietary TT Games assets or validate a real game conversion. Windows CI is pending.
+
+## 2026-12-19 — TGA Xenos surfaces and conservative resource-address audit integration (CI pending)
+
+- Extended the prepared-package readiness auditor to discover `texture.xenos2d.manifest.json` files and run the dedicated TGA-to-Xenos package verifier against each manifest. This checks the declared RGBA8 intermediate surface, output byte length and SHA-256; without the original TGA it does not claim source verification or conversion replay.
+- Extended schema-v1 Xenos resource-layout auditing with a second-stage conservative address assessment. Structurally valid descriptors are parsed and passed to `Xbox360TextureResourceAddressAuditor`; complete conservative coverage is reported as PASS, while unsupported/unassessable or below-upper-bound cases are explicitly INFO warnings rather than falsely presented as proof of invalid native allocation.
+- Added regression coverage that builds a tiny synthetic TGA-to-Xenos package, verifies it independently, and confirms the aggregate readiness auditor discovers it.
+- These are intermediate-data integrity and conservative screening checks only. They do not create native XPR/XG resources, official GPU microcode or a runnable Xbox 360 title. Windows CI is pending.
+
+- Extended the aggregate-audit regression test with a post-success payload mutation: the same TGA-derived Xenos package must change from PASS to FAIL when its surface bytes are tampered with. Test commit: `432e449`.
+
+- The aggregate readiness audit now also discovers DDS-derived `texture.xenos2d.json` BC2/BC3 surface packages and runs `DdsXbox360TextureConversionVerifier`. It checks descriptor consistency, payload inventory and SHA-256; source replay is not claimed when the original DDS is not supplied. Regression tests assert PASS for the intact package and FAIL after payload mutation. Commit: `bb85ddc`.

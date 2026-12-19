@@ -1,0 +1,290 @@
+using System.Numerics;
+using System.Security.Cryptography;
+using System.Text.Json;
+using PortingStudio.Services;
+
+string temporaryRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio.PreparedSkeletal.Tests." + Guid.NewGuid().ToString("N"));
+string packageRoot = Path.Combine(temporaryRoot, "prepared-package");
+string sourceRoot = Path.Combine(temporaryRoot, "source");
+Directory.CreateDirectory(packageRoot);
+Directory.CreateDirectory(sourceRoot);
+try
+{
+    File.WriteAllText(Path.Combine(packageRoot, "existing-asset.txt"), "prepared asset fixture");
+    string source = Path.Combine(sourceRoot, "animated-character.psskel.json");
+    var mesh = new SkeletalMeshData(
+        new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0) },
+        new[] { new SkeletonJoint("root", -1, Matrix4x4.Identity) },
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) }
+        },
+        new[] { 0, 1, 2 });
+    var animation = new SkeletalAnimationClip(
+        "idle",
+        1f,
+        new[]
+        {
+            new JointAnimationTrack(0, new[]
+            {
+                new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One),
+                new JointTransformKeyframe(1f, new Vector3(0, 0.1f, 0), Quaternion.Identity, Vector3.One)
+            })
+        });
+    new SkeletalInterchangeFileService().Save(source, mesh, animation);
+
+    PreparedPackageSkeletalIntegrationResult result =
+        new PreparedPackageSkeletalAssetService().Integrate(packageRoot, source);
+    Assert(result.Vertices == 3 && result.Triangles == 1, "mesh geometry summary is retained");
+    Assert(result.Joints == 1 && result.WeightedVertices == 3, "skeleton and skin weights are retained");
+    Assert(result.PaletteBatches == 1, "a palette sidecar is generated");
+    Assert(File.Exists(result.InterchangePath), "original skeletal interchange is copied into the package");
+    Assert(File.Exists(result.PalettePartitionPath), "palette partition is included in the package");
+    Assert(File.Exists(result.PackageManifestPath), "supplemental package manifest is generated");
+    Assert(result.FilesVerified >= 3, "package manifest verifies existing and skeletal package assets");
+    Assert(Directory.Exists(result.SkinnedVertexStreamDirectory) &&
+        File.Exists(Path.Combine(result.SkinnedVertexStreamDirectory,
+            Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)),
+        "prepared-package integration includes the verified skinned vertex-stream package");
+    Assert(result.SkinnedVertexStreamBatches == 1 && result.SkinnedVertexStreamPayloadBytes > 0,
+        "prepared-package integration reports skinned batch and payload totals");
+    Assert(result.AnimationStreamDirectory is not null && result.AnimationStreamPayloadBytes > 0,
+        "prepared-package integration emits a binary animation stream");
+    Xbox360SkeletalAnimationStreamVerification animationVerification =
+        new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+            result.AnimationStreamDirectory!, result.InterchangePath);
+    Assert(animationVerification.IsValid && animationVerification.TracksVerified == 1 &&
+        animationVerification.KeyframesVerified == 2,
+        "animation stream verifies track offsets, keyframes and source provenance");
+    Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+        result.AnimationStreamDirectory!, source).IsValid,
+        "animation stream rejects a source with the wrong filename even when its content hash matches");
+
+    var bindPose = new SkeletalLocalTransform[]
+    {
+        new(Vector3.Zero, Quaternion.Identity, Vector3.One)
+    };
+    SkeletalAnimationPose midpoint = new SkeletalAnimationSampler().Sample(
+        animation, bindPose, 0.5f);
+    Assert(Math.Abs(midpoint.SampleTimeSeconds - 0.5f) < 0.0001f &&
+        Vector3.Distance(midpoint.JointTransforms[0].Translation, new Vector3(0, 0.05f, 0)) < 0.0001f,
+        "animation sampler linearly interpolates local translation at a midpoint");
+    Assert(Math.Abs(midpoint.JointTransforms[0].Rotation.Length() - 1f) < 0.0001f,
+        "animation sampler returns normalized quaternion rotations");
+    SkeletalAnimationPose clamped = new SkeletalAnimationSampler().Sample(
+        animation, bindPose, 3f);
+    Assert(clamped.SampleTimeSeconds == 1f &&
+        Vector3.Distance(clamped.JointTransforms[0].Translation, new Vector3(0, 0.1f, 0)) < 0.0001f,
+        "clamp sampling holds the final keyframe outside the clip duration");
+    SkeletalAnimationPose looped = new SkeletalAnimationSampler().Sample(
+        animation, bindPose, 1.25f, SkeletalAnimationSamplingMode.Loop);
+    Assert(Math.Abs(looped.SampleTimeSeconds - 0.25f) < 0.0001f &&
+        Vector3.Distance(looped.JointTransforms[0].Translation, new Vector3(0, 0.025f, 0)) < 0.0001f,
+        "loop sampling wraps time and evaluates the wrapped keyframe interval");
+    var twoJointBindPose = new[]
+    {
+        new SkeletalLocalTransform(Vector3.Zero, Quaternion.Identity, Vector3.One),
+        new SkeletalLocalTransform(new Vector3(4, 5, 6), Quaternion.Identity, Vector3.One)
+    };
+    SkeletalAnimationPose sparsePose = new SkeletalAnimationSampler().Sample(
+        animation, twoJointBindPose, 0.5f);
+    Assert(sparsePose.JointTransforms[1].Translation == new Vector3(4, 5, 6),
+        "joints without animation tracks retain their supplied bind-pose transforms");
+    using (var cancelledSample = new CancellationTokenSource())
+    {
+        cancelledSample.Cancel();
+        try
+        {
+            new SkeletalAnimationSampler().Sample(
+                animation, bindPose, 0.5f, cancellationToken: cancelledSample.Token);
+            throw new Exception("pre-cancelled animation sampling should throw");
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    string convertedPackage = Path.Combine(temporaryRoot, "converted-package");
+    Directory.CreateDirectory(convertedPackage);
+    byte[] originalSourceBytes = File.ReadAllBytes(source);
+    PreparedPackageSkeletalIntegrationResult convertedResult =
+        new PreparedPackageSkeletalAssetService().Integrate(
+            convertedPackage,
+            source,
+            coordinateTransform: new MeshCoordinateTransform(2.0, true, false, false));
+    Assert(convertedResult.CoordinateConversionApplied &&
+        convertedResult.CoordinateConversionWarnings.Count >= 3,
+        "prepared-package integration reports explicit coordinate conversion and limitations");
+    SkeletalInterchangeLoadResult convertedInterchange =
+        new SkeletalInterchangeFileService().Load(convertedResult.InterchangePath);
+    Assert(convertedInterchange.Document.Mesh.Positions[1] == new Vector3(-2, 0, 0) &&
+        convertedInterchange.Document.Mesh.Positions[2] == new Vector3(0, 2, 0),
+        "prepared-package coordinate conversion applies scale and X reflection to vertex positions");
+    Assert(convertedInterchange.Document.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 2, 1 }),
+        "prepared-package coordinate conversion reverses triangle winding for handedness changes");
+    Assert(convertedInterchange.Document.Animation!.Tracks.Single().Keyframes[1].Translation ==
+        new Vector3(0, 0.2f, 0),
+        "prepared-package coordinate conversion applies the same basis to animation translations");
+    Assert(File.ReadAllBytes(source).SequenceEqual(originalSourceBytes),
+        "coordinate-converted package generation never modifies the original source interchange");
+    Assert(new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+        convertedResult.AnimationStreamDirectory!, convertedResult.InterchangePath).IsValid,
+        "animation streams are generated from and verified against the converted interchange");
+    Assert(new PreparedPackageManifestService().Verify(
+        convertedPackage, convertedResult.PackageManifestPath).IsValid,
+        "coordinate-converted prepared package manifest verifies all published outputs");
+
+    string animationPayload = Path.Combine(result.AnimationStreamDirectory!,
+        Xbox360SkeletalAnimationStreamPackageWriter.PayloadFileName);
+    byte[] originalAnimationPayload = File.ReadAllBytes(animationPayload);
+    byte[] tamperedAnimationPayload = (byte[])originalAnimationPayload.Clone();
+    tamperedAnimationPayload[^1] ^= 0x5A;
+    File.WriteAllBytes(animationPayload, tamperedAnimationPayload);
+    Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+        result.AnimationStreamDirectory!, result.InterchangePath).IsValid,
+        "animation stream verifier rejects tampered binary payload bytes");
+    File.WriteAllBytes(animationPayload, originalAnimationPayload);
+
+    SkeletalInterchangeLoadResult roundTrip =
+        new SkeletalInterchangeFileService().Load(result.InterchangePath);
+    Assert(roundTrip.Document.Mesh.Joints.Count == 1, "copied skeleton can be loaded");
+    Assert(roundTrip.Document.Animation?.Name == "idle" &&
+        roundTrip.Document.Animation.Tracks.Single().Keyframes.Count == 2,
+        "copied animation clip and local-space keyframes are preserved");
+    Assert(roundTrip.Document.Mesh.VertexWeights.All(weights =>
+        weights.Count == 1 && weights[0].JointIndex == 0 && Math.Abs(weights[0].Weight - 1f) < 0.0001f),
+        "copied skin weights are preserved");
+    PreparedPackageVerificationResult verified =
+        new PreparedPackageManifestService().Verify(packageRoot, result.PackageManifestPath);
+    Assert(verified.IsValid, "supplemental prepared-package manifest passes read-back verification");
+
+    PreparedPackageDependencyGraphResult dependencyResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(packageRoot);
+    Assert(dependencyResult.ModelsAnalyzed == 0 && dependencyResult.UnresolvedReferences == 0,
+        "skeletal-only prepared packages can be dependency-analyzed without an OBJ model");
+    string dependencyJson = File.ReadAllText(dependencyResult.OutputPath);
+    Assert(dependencyJson.Contains("palette-partition") &&
+        dependencyJson.Contains("skinned-vertex-streams") &&
+        dependencyJson.Contains("vertex-payload") &&
+        dependencyJson.Contains("index-payload"),
+        "dependency graph links skeletal interchange, palette, skinned stream manifest and binary payloads");
+
+    string texturePackage = Path.Combine(temporaryRoot, "texture-package");
+    Directory.CreateDirectory(texturePackage);
+    WriteTshCropFixture(texturePackage, tamperCrop: false, tamperTotals: false);
+    PreparedPackageDependencyGraphResult textureDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(texturePackage);
+    string textureDependencyJson = File.ReadAllText(textureDependencies.OutputPath);
+    Assert(textureDependencies.UnresolvedReferences == 0 &&
+        textureDependencyJson.Contains("tsh-atlas") && textureDependencyJson.Contains("tsh-crop-png"),
+        "dependency graph links a TSH crop manifest to its atlas and extracted PNG assets");
+
+    string damagedTexturePackage = Path.Combine(temporaryRoot, "damaged-texture-package");
+    Directory.CreateDirectory(damagedTexturePackage);
+    WriteTshCropFixture(damagedTexturePackage, tamperCrop: true, tamperTotals: false);
+    PreparedPackageDependencyGraphResult damagedTextureDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(damagedTexturePackage);
+    Assert(damagedTextureDependencies.UnresolvedReferences == 1 &&
+        File.ReadAllText(damagedTextureDependencies.OutputPath).Contains("tsh-crop-png"),
+        "dependency graph rejects a TSH crop PNG whose size/hash differs from its manifest");
+
+    string inconsistentTexturePackage = Path.Combine(temporaryRoot, "inconsistent-texture-package");
+    Directory.CreateDirectory(inconsistentTexturePackage);
+    WriteTshCropFixture(inconsistentTexturePackage, tamperCrop: false, tamperTotals: true);
+    PreparedPackageDependencyGraphResult inconsistentTextureDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(inconsistentTexturePackage);
+    Assert(inconsistentTextureDependencies.UnresolvedReferences == 1 &&
+        inconsistentTextureDependencies.Warnings.Any(warning => warning.Contains("aggregate byte/pixel totals")),
+        "dependency graph rejects TSH crop manifests whose aggregate totals disagree with their entries");
+
+    ExpectIOException(() =>
+        new PreparedPackageSkeletalAssetService().Integrate(packageRoot, source),
+        "existing skeletal output is never overwritten");
+
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    string secondPackage = Path.Combine(temporaryRoot, "cancelled-package");
+    Directory.CreateDirectory(secondPackage);
+    try
+    {
+        new PreparedPackageSkeletalAssetService().Integrate(secondPackage, source, cancellationToken: cancelled.Token);
+        throw new Exception("pre-cancelled integration should throw");
+    }
+    catch (OperationCanceledException) { }
+    Assert(!Directory.Exists(Path.Combine(secondPackage, "Xbox360-Preparation", "SkeletalAssets")),
+        "pre-cancelled integration publishes no skeletal output");
+
+    string damagedPackage = Path.Combine(temporaryRoot, "damaged-package");
+    Directory.CreateDirectory(damagedPackage);
+    PreparedPackageSkeletalIntegrationResult damagedIntegration =
+        new PreparedPackageSkeletalAssetService().Integrate(damagedPackage, source);
+    File.Delete(damagedIntegration.PalettePartitionPath);
+    string damagedVertexPayload = Directory.GetFiles(
+        damagedIntegration.SkinnedVertexStreamDirectory, "*.vertices.bin", SearchOption.AllDirectories).Single();
+    using (var payload = new FileStream(damagedVertexPayload, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    {
+        int firstByte = payload.ReadByte();
+        if (firstByte < 0) throw new Exception("Expected a non-empty skinned vertex payload.");
+        payload.Position = 0;
+        payload.WriteByte((byte)(firstByte ^ 0xFF));
+        payload.Flush(true);
+    }
+    PreparedPackageDependencyGraphResult damagedDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(damagedPackage);
+    Assert(damagedDependencies.UnresolvedReferences >= 2,
+        "dependency graph reports both a missing palette partner and tampered skinned payload package");
+}
+finally
+{
+    try { Directory.Delete(temporaryRoot, true); } catch { }
+}
+
+Console.WriteLine("Prepared package skeletal integration tests passed; 0 failures.");
+
+static void Assert(bool condition, string message)
+{
+    if (!condition) throw new Exception("Assertion failed: " + message);
+}
+
+static void ExpectIOException(Action action, string message)
+{
+    try { action(); }
+    catch (IOException) { return; }
+    throw new Exception("Expected IOException: " + message);
+}
+static string WriteTshCropFixture(string packageRoot, bool tamperCrop, bool tamperTotals)
+{
+    string directory = Path.Combine(packageRoot, "Textures", "Character");
+    Directory.CreateDirectory(directory);
+    byte[] atlasBytes = "fixture-atlas-payload"u8.ToArray();
+    byte[] cropBytes = "fixture-png-payload"u8.ToArray();
+    string atlasPath = Path.Combine(directory, "character-atlas.dds");
+    string cropPath = Path.Combine(directory, "entry-00000-1234ABCD.png");
+    File.WriteAllBytes(atlasPath, atlasBytes);
+    File.WriteAllBytes(cropPath, tamperCrop ? cropBytes.Concat(new byte[] { 0xEE }).ToArray() : cropBytes);
+    string manifestPath = Path.Combine(directory, "crops-manifest.json");
+    var manifest = new
+    {
+        schemaVersion = 1,
+        format = "tt-games-tsh-crop-png-extraction",
+        atlasFile = Path.GetFileName(atlasPath),
+        atlasSha256 = Convert.ToHexString(SHA256.HashData(atlasBytes)).ToLowerInvariant(),
+        cropsWritten = 1,
+        totalBytesWritten = cropBytes.Length + (tamperTotals ? 1 : 0),
+        totalPixelsWritten = 16,
+        crops = new[]
+        {
+            new TtGamesTextureSheetExtractedCrop(
+                0, 0x1234ABCD, Path.GetFileName(cropPath), 4, 4, cropBytes.Length,
+                Convert.ToHexString(SHA256.HashData(cropBytes)).ToLowerInvariant())
+            {
+                MinU = 0f, MinV = 0f, MaxU = 1f, MaxV = 1f,
+                CompressionFourCc = "DXT1"
+            }
+        }
+    };
+    File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest));
+    return manifestPath;
+}
+

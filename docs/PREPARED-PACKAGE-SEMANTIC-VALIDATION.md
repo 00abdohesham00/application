@@ -52,3 +52,16 @@ The harness covers valid quoted references, missing material libraries and defin
 - This does not parse arbitrary proprietary material formats or proprietary game containers.
 - A successful result means the inspected references are internally consistent; it does not establish that the assets can be loaded by an Xbox 360 title.
 - Native XPR/XG resource generation, XDK shader compilation, game-specific resource linking, and runtime testing remain separate work.
+
+
+## Skeletal sidecar validation
+
+Semantic package validation also discovers versioned `.psskel.json` and `.pspalette.json` sidecars. It requires matching pairs in the same directory, validates the skeletal interchange, then validates the palette partition against the loaded source mesh. This checks palette-local joint indices, weights, global-joint mappings, source vertex correspondence and triangle order. The exported semantic report uses schema version 2 and includes the number of skeletal interchanges and palette partitions verified. This remains data-integrity validation, not native Xbox 360 runtime certification.
+
+
+The palette sidecar reader also enforces bounded aggregate counts, sequential batch identifiers, non-negative/in-range global joint references and cancellation checks while traversing large batches. The semantic-validation focused test suite is run on every development-branch push.
+
+
+## Skinned stream semantic validation
+
+The package semantic validator verifies every embedded skinned vertex-stream manifest and its batch payload hashes, checks the manifest's source skeletal/palette filenames and SHA-256 values against the paired sidecars beside the stream directory, and reports the number of verified stream packages. A damaged payload, missing source sidecar, unsafe source filename, or stale source hash prevents the package semantic gate from reporting success. The semantic report schema is version 3 and includes the skinned-stream package count. This is integrity verification for Porting Studio intermediates, not validation of native console fetch declarations or GPU execution.

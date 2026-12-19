@@ -1,0 +1,470 @@
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record Xbox360PreparedPackageAuditFinding(
+    string Category, string RelativePath, string Status, string Summary,
+    IReadOnlyList<string> Details);
+
+public sealed record Xbox360PreparedPackageReadinessReport(
+    string Schema, DateTimeOffset GeneratedUtc, string PackageDirectory,
+    bool IsInternallyConsistent, bool PackageIntegrityVerified, bool NativeXbox360BuildReady,
+    int FilesDiscovered, int ChecksPassed, int ChecksFailed, int ChecksInformational,
+    IReadOnlyList<Xbox360PreparedPackageAuditFinding> Findings,
+    IReadOnlyList<string> NativeBuildBlockers);
+
+/// <summary>
+/// Runs the existing package, semantic, mesh, skeletal, material and texture
+/// verifiers as one read-only audit. Passing means discovered intermediates
+/// agree with their schemas; it never claims native XDK/XPR serialization,
+/// compiled Xbox 360 GPU shaders or executable/runtime readiness.
+/// </summary>
+public sealed class Xbox360PreparedPackageReadinessAuditor
+{
+    private const int MaximumEntries = 250_000;
+    private const int MaximumFindings = 20_000;
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public Xbox360PreparedPackageReadinessReport Audit(
+        string packageDirectory, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
+        cancellationToken.ThrowIfCancellationRequested();
+        string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageDirectory));
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("Prepared package directory does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package audit root");
+
+        string[] files = EnumerateFiles(root, cancellationToken);
+        var findings = new List<Xbox360PreparedPackageAuditFinding>();
+        int passed = 0, failed = 0, informational = 0;
+
+        void Add(string category, string path, string status, string summary,
+            IEnumerable<string>? details = null)
+        {
+            if (findings.Count >= MaximumFindings)
+                throw new InvalidDataException("Package audit exceeds its finding limit.");
+            findings.Add(new(category, ToRelative(root, path), status, summary,
+                (details ?? []).Take(64).ToArray()));
+            if (status == "PASS") passed++;
+            else if (status == "FAIL") failed++;
+            else informational++;
+        }
+
+        void Run(string category, string path, Action verify, string success)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                verify();
+                Add(category, path, "PASS", success);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                InvalidDataException or ArgumentException or InvalidOperationException or
+                JsonException or OverflowException or NotSupportedException)
+            {
+                Add(category, path, "FAIL", ex.Message);
+            }
+        }
+
+        Run("Semantic dependencies", root, () =>
+        {
+            PreparedPackageSemanticValidationResult result =
+                new PreparedPackageSemanticValidator().Validate(root, cancellationToken);
+            if (!result.IsValid)
+                throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+        }, "OBJ, MTL, texture references and supported skeletal sidecars passed semantic validation.");
+
+        bool packageIntegrityVerified = false;
+        string packageManifest = Path.Combine(root, "portingstudio-package-manifest.json");
+        if (File.Exists(packageManifest))
+        {
+            Run("Package integrity", packageManifest, () =>
+            {
+                PreparedPackageVerificationResult result =
+                    new PreparedPackageManifestService().Verify(root, packageManifest, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+                packageIntegrityVerified = true;
+            }, "Package inventory, file sizes, hashes and exact file set verified.");
+        }
+        else Add("Package integrity", packageManifest, "INFO",
+            "No prepared-package integrity manifest was found; package-wide hashes were not checked.");
+
+        string[] sampleKitManifests = Find(files, PortingSampleKitService.ManifestFileName);
+        foreach (string sampleManifest in sampleKitManifests)
+        {
+            string sampleDirectory = Path.GetDirectoryName(sampleManifest)!;
+            Run("Authorized sample-kit evidence", sampleManifest, () =>
+            {
+                PortingSampleKitVerificationReport result =
+                    new PortingSampleKitVerifier().Verify(sampleDirectory, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(
+                        $"Sample kit verified {result.FilesVerified}/{result.FilesDeclared} payloads: " +
+                        string.Join("; ", result.Issues.Take(64)));
+            }, "Explicitly selected sample-kit payload inventory, sizes and SHA-256 hashes verified.");
+        }
+        if (sampleKitManifests.Length == 0)
+            Add("Authorized sample-kit evidence", root, "INFO",
+                "No authorized sample-kit manifest was discovered; no real source samples were validated by this audit.");
+
+        string meshConversionReport = Path.Combine(root, "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
+        if (File.Exists(meshConversionReport))
+        {
+            Run("Intermediate mesh conversion", meshConversionReport, () =>
+            {
+                PreparedPackageMeshConversionVerificationResult result =
+                    new PreparedPackageMeshConversionReportVerifier().Verify(root, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "Converted PSMB files, report inventory, geometry totals and SHA-256 hashes verified.");
+        }
+        else if (files.Any(path => Path.GetExtension(path).Equals(".psmb", StringComparison.OrdinalIgnoreCase)))
+        {
+            Add("Intermediate mesh conversion", root, "FAIL",
+                "PSMB intermediates were discovered, but their batch conversion report is missing.");
+        }
+        else
+        {
+            Add("Intermediate mesh conversion", root, "INFO",
+                "No prepared-package PSMB mesh conversion batch was discovered.");
+        }
+
+        string[] vertexManifests = Find(files, Xbox360VertexStreamPackageWriter.ManifestFileName);
+        var vertexPackageDirectories = new HashSet<string>(
+            vertexManifests.Select(path => Path.GetDirectoryName(path)!),
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (string manifest in vertexManifests)
+        {
+            string directory = Path.GetDirectoryName(manifest)!;
+            Run("Static vertex streams", manifest, () =>
+            {
+                Xbox360VertexStreamPackageVerificationReport result =
+                    new Xbox360VertexStreamPackageVerifier().Verify(directory, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "Vertex/index payload hashes, declarations, finite attributes and index bounds verified.");
+        }
+        foreach (string orphan in files.Where(path =>
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)) &&
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "submeshes",
+                StringComparison.OrdinalIgnoreCase) &&
+            !vertexPackageDirectories.Contains(Directory.GetParent(Path.GetDirectoryName(path)!)!.FullName)))
+            Add("Static vertex streams", orphan, "FAIL",
+                "A static vertex/index payload was found without its package manifest.");
+        if (vertexManifests.Length == 0 && !files.Any(path =>
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "submeshes",
+                StringComparison.OrdinalIgnoreCase) &&
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase))))
+            Add("Static vertex streams", root, "INFO", "No static vertex-stream intermediate package was discovered.");
+
+        string[] skinnedManifests = Find(files, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
+        var skinnedPackageDirectories = new HashSet<string>(
+            skinnedManifests.Select(path => Path.GetDirectoryName(path)!),
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (string manifest in skinnedManifests)
+        {
+            string directory = Path.GetDirectoryName(manifest)!;
+            Run("Skinned vertex streams", manifest, () =>
+            {
+                Xbox360SkinnedVertexStreamVerification result =
+                    new Xbox360SkinnedVertexStreamPackageWriter().Verify(directory, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "Skinned vertex/index batches, palette references and payload integrity verified.");
+        }
+        foreach (string orphan in files.Where(path =>
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)) &&
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "batches",
+                StringComparison.OrdinalIgnoreCase) &&
+            !skinnedPackageDirectories.Contains(Directory.GetParent(Path.GetDirectoryName(path)!)!.FullName)))
+            Add("Skinned vertex streams", orphan, "FAIL",
+                "A skinned vertex/index payload was found without its package manifest.");
+        if (skinnedManifests.Length == 0 && !files.Any(path =>
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "batches",
+                StringComparison.OrdinalIgnoreCase) &&
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase))))
+            Add("Skinned vertex streams", root, "INFO", "No skinned vertex-stream package manifest was discovered.");
+
+        string[] materialManifests = Find(files, "asset-pipeline-manifest.json");
+        foreach (string manifest in materialManifests)
+        {
+            string directory = Path.GetDirectoryName(manifest)!;
+            Run("Material and shader bindings", manifest,
+                () => _ = Xbox360MaterialAssetPackageVerifier.Verify(directory, cancellationToken),
+                "Material bindings, generated shader source files and bundled texture hashes verified.");
+        }
+        if (materialManifests.Length == 0)
+            Add("Material and shader bindings", root, "INFO", "No material asset pipeline package was discovered.");
+
+        string[] textureMipManifests = Find(files, Xbox360TextureMipPackageBuilder.ManifestFileName);
+        foreach (string manifest in textureMipManifests)
+        {
+            Run("Xenos texture mip package", manifest, () =>
+            {
+                Xbox360TextureMipPackageVerificationReport result =
+                    new Xbox360TextureMipPackageVerifier().Verify(manifest, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Errors.Take(64)));
+            }, "Texture mip payload lengths, layout records and source/output hashes verified.");
+        }
+        if (textureMipManifests.Length == 0)
+            Add("Xenos texture mip package", root, "INFO", "No explicit texture mip package was discovered.");
+
+        string[] tiledDdsManifests = Find(files, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
+        foreach (string manifest in tiledDdsManifests)
+        {
+            string directory = Path.GetDirectoryName(manifest)!;
+            Run("Tiled DDS mip package", manifest,
+                () => _ = Xbox360TiledDdsMipPackageVerifier.Verify(directory, cancellationToken),
+                "Tiled DDS mip inventory and payload hashes verified.");
+        }
+        if (tiledDdsManifests.Length == 0)
+            Add("Tiled DDS mip package", root, "INFO", "No tiled DDS mip package was discovered.");
+
+        string[] ddsTextureManifests = Find(files, "texture.xenos2d.json");
+        foreach (string manifest in ddsTextureManifests)
+        {
+            Run("DDS to Xenos surface package", manifest, () =>
+            {
+                DdsXbox360TextureVerificationReport result =
+                    new DdsXbox360TextureConversionVerifier().Verify(
+                        manifest, cancellationToken: cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "DDS-derived BC2/BC3 tiled surface manifest, payload length and SHA-256 verified; source replay is not claimed.");
+        }
+        if (ddsTextureManifests.Length == 0)
+            Add("DDS to Xenos surface package", root, "INFO",
+                "No DDS-derived Xenos surface package manifest was discovered.");
+
+        string[] tgaTextureManifests = Find(files, TgaXbox360TexturePackageBuilder.ManifestFileName);
+        foreach (string manifest in tgaTextureManifests)
+        {
+            string directory = Path.GetDirectoryName(manifest)!;
+            Run("TGA to Xenos surface package", manifest, () =>
+            {
+                TgaXbox360TextureVerificationReport result =
+                    new TgaXbox360TexturePackageVerifier().Verify(manifest, cancellationToken: cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "TGA-derived tiled RGBA8 surface manifest, payload length and SHA-256 verified; source replay is not claimed.");
+        }
+        if (tgaTextureManifests.Length == 0)
+            Add("TGA to Xenos surface package", root, "INFO",
+                "No TGA-derived Xenos surface package manifest was discovered.");
+
+        string[] layouts = files.Where(path =>
+            path.EndsWith(".xenos2d.layout.json", StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (string layout in layouts)
+        {
+            string dataPath = layout[..^".layout.json".Length];
+            Run("Xenos resource layout", layout, () =>
+            {
+                Xbox360TextureResourcePackageVerificationReport result =
+                    new Xbox360TextureResourcePackageVerifier().Verify(layout, dataPath, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Errors.Take(64)));
+            }, "Explicit resource descriptor, package byte ranges and package SHA-256 verified.");
+            Xbox360TextureResourceLayout? parsedLayout = null;
+            Run("Xenos resource address assessment", layout, () =>
+            {
+                Xbox360TextureResourcePackageVerificationReport package =
+                    new Xbox360TextureResourcePackageVerifier().Verify(layout, dataPath, cancellationToken);
+                if (!package.IsValid)
+                    throw new InvalidDataException("Address assessment skipped because the resource package failed structural verification.");
+                parsedLayout = new Xbox360TextureResourceLayoutReader().Read(layout, cancellationToken);
+            }, "Resource layout parsed for conservative tiled-address assessment.");
+            if (parsedLayout is not null)
+            {
+                Xbox360TextureResourceAddressAuditReport address =
+                    new Xbox360TextureResourceAddressAuditor().Audit(parsedLayout, cancellationToken);
+                if (!address.AllSubresourcesAssessable || !address.AllDeclaredRangesCoverConservativeUpperBounds)
+                {
+                    string[] warnings = address.Warnings.Take(64).ToArray();
+                    Add("Xenos resource address assessment", layout, "INFO",
+                        "One or more subresources could not be fully assessed or did not cover the conservative address upper bound; this is a screening warning, not proof of an invalid native allocation.",
+                        warnings.Length == 0 ? ["Address assessment did not establish complete coverage."] : warnings);
+                }
+                else
+                {
+                    Add("Xenos resource address assessment", layout, "PASS",
+                        "Every subresource covers the current conservative tiled-address upper bound; this is not hardware certification.");
+                }
+            }
+        }
+        if (layouts.Length == 0)
+            Add("Xenos resource layout", root, "INFO", "No schema-v1 Xenos 2D resource layout sidecar was discovered.");
+
+        cancellationToken.ThrowIfCancellationRequested();
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package audit root");
+        return new(
+            "PortingStudio.Xbox360PreparedPackageReadiness.v2", DateTimeOffset.UtcNow,
+            new DirectoryInfo(root).Name, failed == 0, packageIntegrityVerified, false, files.Length,
+            passed, failed, informational, findings.AsReadOnly(),
+            [
+                "Native XDK/XPR/XG resource serialization and title-specific resource headers are not generated.",
+                "Generated shader files are source, not verified Xbox 360 GPU microcode compiled with the official toolchain.",
+                "A complete target executable, runtime bindings, game-specific integration and deployment package are not produced.",
+                "No real LEGO Batman 3 or LEGO DC Super-Villains asset set has been validated end-to-end by this audit.",
+                "Passing intermediate checks does not establish Xbox 360 hardware or emulator compatibility."
+            ]);
+    }
+
+    public string WriteReport(string reportPath, string packageDirectory,
+        Xbox360PreparedPackageReadinessReport report,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reportPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
+        ArgumentNullException.ThrowIfNull(report);
+        cancellationToken.ThrowIfCancellationRequested();
+        string root = Path.GetFullPath(packageDirectory);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("Prepared package directory does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(root, "Readiness report package root");
+        ValidateReportForWrite(report, new DirectoryInfo(root).Name);
+        string output = Path.GetFullPath(reportPath);
+        if (IsWithin(root, output))
+            throw new InvalidOperationException(
+                "Readiness reports must be written outside the prepared package so its integrity manifest remains valid.");
+        string? parent = Path.GetDirectoryName(output);
+        if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent))
+            throw new DirectoryNotFoundException("Readiness report destination folder does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(parent, "Readiness report destination");
+        if (File.Exists(output) || Directory.Exists(output))
+            throw new IOException("Refusing to overwrite an existing readiness report.");
+        string temporary = Path.Combine(parent, "." + Path.GetFileName(output) +
+            "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 32 * 1024, FileOptions.WriteThrough))
+            {
+                JsonSerializer.Serialize(stream, report, JsonOptions);
+                stream.Flush(true);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, output, false);
+            return output;
+        }
+        finally
+        {
+            try { if (File.Exists(temporary)) File.Delete(temporary); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private static void ValidateReportForWrite(
+        Xbox360PreparedPackageReadinessReport report, string expectedPackageName)
+    {
+        if (!string.Equals(report.Schema, "PortingStudio.Xbox360PreparedPackageReadiness.v2",
+                StringComparison.Ordinal) ||
+            report.GeneratedUtc == default ||
+            !string.Equals(report.PackageDirectory, expectedPackageName, StringComparison.Ordinal) ||
+            report.FilesDiscovered < 0 ||
+            report.Findings is null || report.Findings.Count > MaximumFindings ||
+            report.NativeBuildBlockers is null || report.NativeBuildBlockers.Count is < 1 or > 32 ||
+            report.NativeBuildBlockers.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 4096))
+            throw new InvalidDataException("Readiness report header or required collections are invalid.");
+
+        int passed = 0, failed = 0, informational = 0;
+        foreach (Xbox360PreparedPackageAuditFinding? finding in report.Findings)
+        {
+            if (finding is null ||
+                string.IsNullOrWhiteSpace(finding.Category) || finding.Category.Length > 256 ||
+                string.IsNullOrWhiteSpace(finding.RelativePath) || finding.RelativePath.Length > 4096 ||
+                Path.IsPathRooted(finding.RelativePath) ||
+                finding.RelativePath.Contains('\\') ||
+                finding.RelativePath.Contains(':') ||
+                (finding.RelativePath != "." &&
+                 finding.RelativePath.Split('/').Any(segment => segment is "" or "." or "..")) ||
+                string.IsNullOrWhiteSpace(finding.Summary) || finding.Summary.Length > 4096 ||
+                finding.Details is null || finding.Details.Count > 64 ||
+                finding.Details.Any(detail => string.IsNullOrWhiteSpace(detail) || detail.Length > 4096))
+                throw new InvalidDataException("Readiness report contains an incomplete or unsafe finding.");
+
+            switch (finding.Status)
+            {
+                case "PASS": passed++; break;
+                case "FAIL": failed++; break;
+                case "INFO": informational++; break;
+                default:
+                    throw new InvalidDataException("Readiness report contains an unsupported finding status.");
+            }
+        }
+
+        bool packageIntegrityPass = report.Findings.Any(finding =>
+            finding.Category == "Package integrity" && finding.Status == "PASS");
+        if (report.ChecksPassed != passed ||
+            report.ChecksFailed != failed ||
+            report.ChecksInformational != informational ||
+            report.IsInternallyConsistent != (failed == 0) ||
+            report.PackageIntegrityVerified != packageIntegrityPass ||
+            report.NativeXbox360BuildReady ||
+            report.NativeBuildBlockers.Count == 0 ||
+            report.NativeBuildBlockers.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException(
+                "Readiness report summary counters, package-integrity declaration or native-build safety declarations are inconsistent.");
+    }
+
+    private static string[] EnumerateFiles(string root, CancellationToken cancellationToken)
+    {
+        var files = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(root);
+        int entries = 0;
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "Prepared package audit directory");
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++entries > MaximumEntries)
+                    throw new InvalidDataException("Prepared package exceeds the 250,000-entry audit limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("Prepared package audit does not follow symbolic links or reparse points.");
+                if ((attributes & FileAttributes.Directory) != 0) pending.Push(entry);
+                else files.Add(entry);
+            }
+        }
+        return files.ToArray();
+    }
+
+    private static string[] Find(IEnumerable<string> files, string fileName) =>
+        files.Where(path => Path.GetFileName(path).Equals(fileName,
+            StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    private static bool IsWithin(string root, string path)
+    {
+        string relative = Path.GetRelativePath(root, path);
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    private static string ToRelative(string root, string path)
+    {
+        string full = Path.GetFullPath(path);
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) &&
+            !string.Equals(full, root,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return Path.GetFileName(full);
+        return Path.GetRelativePath(root, full).Replace('\\', '/');
+    }
+}

@@ -38,9 +38,9 @@ public sealed record PreparedPackageDependencyGraphResult(
     IReadOnlyList<string> Warnings);
 
 /// <summary>
-/// Builds a read-only semantic dependency graph for a prepared OBJ/MTL package.
+/// Builds a read-only semantic dependency graph for prepared asset packages.
 /// It validates OBJ-to-MTL and MTL-to-texture references against the final package
-/// tree; it does not certify target-console compatibility.
+/// tree and paired skeletal intermediates; it does not certify target-console compatibility.
 /// </summary>
 public sealed class PreparedPackageDependencyGraphService
 {
@@ -93,8 +93,6 @@ public sealed class PreparedPackageDependencyGraphService
         objFileList.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(
             ToRelative(root, left), ToRelative(root, right)));
         string[] objFiles = objFileList.ToArray();
-        if (objFiles.Length == 0)
-            throw new InvalidDataException("Prepared package contains no OBJ models to analyze.");
         if (objFiles.Length > MaximumModels)
             throw new InvalidDataException($"Prepared package contains more than {MaximumModels} OBJ models.");
 
@@ -196,6 +194,10 @@ public sealed class PreparedPackageDependencyGraphService
             }
         }
 
+        AddGlbMaterialDependencies(root, edges, warnings, ref unresolved, cancellationToken);
+        AddSkeletalDependencies(root, files, edges, warnings, ref unresolved, cancellationToken);
+        AddTtGamesTextureSheetCropDependencies(root, files, edges, warnings, ref unresolved, cancellationToken);
+
         string outputDirectory = Path.Combine(root, "Xbox360-Preparation", "Dependencies");
         string outputPath = Path.Combine(outputDirectory, "dependency-graph.json");
         string shaderPlanPath = Path.Combine(outputDirectory, "material-shader-translation-plan.json");
@@ -208,7 +210,7 @@ public sealed class PreparedPackageDependencyGraphService
 
         MaterialShaderTranslationPlanResult shaderPlan =
             new MaterialShaderTranslationPlanner().CreateAndWrite(
-                shaderPlanningMaterials, shaderPlanPath, cancellationToken);
+                shaderPlanningMaterials, shaderPlanPath, cancellationToken, root);
         AddWarning(warnings,
             $"Material shader translation plan written to {Path.GetRelativePath(root, shaderPlan.OutputPath).Replace('\\', '/')} for {shaderPlan.Plan.MaterialsPlanned:N0} materials; this is planning metadata, not native shader bytecode.");
 
@@ -247,6 +249,497 @@ public sealed class PreparedPackageDependencyGraphService
 
         return new(outputPath, nodes.Count, objFiles.Length, materialLibraries.Count,
             edges.Count, unresolved, warnings);
+    }
+
+    private static void AddGlbMaterialDependencies(
+        string root,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved,
+        CancellationToken cancellationToken)
+    {
+        string manifestPath = Path.Combine(root, "materials", "materials.json");
+        if (!File.Exists(manifestPath)) return;
+        const string relativeManifest = "materials/materials.json";
+        try
+        {
+            FileSystemPathSafety.RejectReparsePoints(manifestPath, "GLB material dependency manifest");
+            var manifestInfo = new FileInfo(manifestPath);
+            if (manifestInfo.Length is <= 0 or > 64L * 1024 * 1024)
+                throw new InvalidDataException("GLB material manifest is outside the 64-MiB dependency-analysis limit.");
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(manifestPath),
+                new JsonDocumentOptions { MaxDepth = 48 });
+            JsonElement manifest = document.RootElement;
+            if (manifest.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("GLB material manifest root must be an object.");
+            if (HasDuplicateProperties(manifest))
+                throw new InvalidDataException("GLB material manifest contains duplicate or case-variant properties.");
+            if (!manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
+                !schema.TryGetInt32(out int schemaVersion) || schemaVersion != 1 ||
+                !manifest.TryGetProperty("sourceFile", out JsonElement sourceFile) ||
+                sourceFile.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(sourceFile.GetString()) ||
+                !string.Equals(sourceFile.GetString(), Path.GetFileName(sourceFile.GetString()), StringComparison.Ordinal) ||
+                !manifest.TryGetProperty("sourceSha256", out JsonElement sourceHash) ||
+                sourceHash.ValueKind != JsonValueKind.String ||
+                sourceHash.GetString() is not string sourceHashText ||
+                sourceHashText.Length != 64 ||
+                sourceHashText.Any(character => !Uri.IsHexDigit(character)) ||
+                !manifest.TryGetProperty("materialCount", out JsonElement countElement) ||
+                !countElement.TryGetInt32(out int materialCount) || materialCount is < 0 or > 16384 ||
+                !manifest.TryGetProperty("materials", out JsonElement materials) ||
+                materials.ValueKind != JsonValueKind.Array || materials.GetArrayLength() != materialCount ||
+                !manifest.TryGetProperty("images", out JsonElement images) ||
+                images.ValueKind != JsonValueKind.Array || images.GetArrayLength() > 4096)
+                throw new InvalidDataException("GLB material manifest schema, source identity, material count or image inventory is invalid.");
+
+            var imageInventory = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var verifiedImages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            long totalImageBytes = 0;
+            string materialDirectory = Path.GetDirectoryName(manifestPath)!;
+            foreach (JsonElement image in images.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (image.ValueKind != JsonValueKind.Object || HasDuplicateProperties(image) ||
+                    !image.TryGetProperty("FileName", out JsonElement fileElement) ||
+                    fileElement.ValueKind != JsonValueKind.String ||
+                    !image.TryGetProperty("ByteLength", out JsonElement lengthElement) ||
+                    !lengthElement.TryGetInt32(out int byteLength) || byteLength is <= 0 or > 64 * 1024 * 1024 ||
+                    !image.TryGetProperty("Sha256", out JsonElement hashElement) ||
+                    hashElement.ValueKind != JsonValueKind.String)
+                    throw new InvalidDataException("GLB material image inventory entry is malformed.");
+                string fileName = fileElement.GetString() ?? string.Empty;
+                string expectedHash = hashElement.GetString() ?? string.Empty;
+                totalImageBytes = checked(totalImageBytes + byteLength);
+                if (totalImageBytes > 512L * 1024 * 1024)
+                    throw new InvalidDataException("GLB material image inventory exceeds the 512-MiB aggregate payload limit.");
+                if (string.IsNullOrWhiteSpace(fileName) || Path.IsPathRooted(fileName) ||
+                    !string.Equals(fileName, Path.GetFileName(fileName), StringComparison.Ordinal) ||
+                    fileName.Contains(':') || fileName.Contains('/') || fileName.Contains('\\') ||
+                    expectedHash.Length != 64 || expectedHash.Any(c => !Uri.IsHexDigit(c)) ||
+                    !imageInventory.TryAdd(fileName, expectedHash))
+                    throw new InvalidDataException("GLB material image inventory contains an unsafe, duplicate or invalid file reference.");
+
+                string imagePath = Path.Combine(materialDirectory, fileName);
+                if (!File.Exists(imagePath))
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeManifest, "image-payload", fileName, null, false));
+                    AddWarning(warnings, $"{relativeManifest}: extracted image '{fileName}' is missing.");
+                    continue;
+                }
+                FileSystemPathSafety.RejectReparsePoints(imagePath, "GLB extracted image dependency");
+                var imageInfo = new FileInfo(imagePath);
+                if (imageInfo.Length != byteLength ||
+                    !string.Equals(HashFile(imagePath, cancellationToken), expectedHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeManifest, "image-payload", fileName, null, false));
+                    AddWarning(warnings, $"{relativeManifest}: extracted image '{fileName}' does not match its declared size/hash.");
+                    continue;
+                }
+                verifiedImages.Add(fileName);
+                AddEdge(edges, new(relativeManifest, "image-payload", fileName,
+                    ToRelative(root, imagePath), true));
+            }
+
+            for (int materialIndex = 0; materialIndex < materials.GetArrayLength(); materialIndex++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                JsonElement material = materials[materialIndex];
+                if (material.ValueKind != JsonValueKind.Object || HasDuplicateProperties(material))
+                    throw new InvalidDataException($"GLB material {materialIndex} must be an unambiguous JSON object.");
+                if (!material.TryGetProperty("textures", out JsonElement textures)) continue;
+                if (textures.ValueKind != JsonValueKind.Object || HasDuplicateProperties(textures))
+                    throw new InvalidDataException($"GLB material {materialIndex} texture slots must be an unambiguous object.");
+                foreach (JsonProperty slot in textures.EnumerateObject())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (slot.Value.ValueKind != JsonValueKind.Object || HasDuplicateProperties(slot.Value) ||
+                        !slot.Value.TryGetProperty("file", out JsonElement fileElement) ||
+                        fileElement.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException($"GLB material {materialIndex} texture slot '{slot.Name}' has no extracted image file.");
+                    string fileName = fileElement.GetString() ?? string.Empty;
+                    if (!imageInventory.ContainsKey(fileName) || !verifiedImages.Contains(fileName))
+                    {
+                        unresolved++;
+                        AddEdge(edges, new(relativeManifest, "texture-slot:" + slot.Name,
+                            fileName, null, false));
+                        AddWarning(warnings, $"{relativeManifest}: material {materialIndex} texture slot '{slot.Name}' references an image that is absent from the inventory or failed payload verification.");
+                        continue;
+                    }
+                    string imagePath = Path.Combine(materialDirectory, fileName);
+                    bool exists = File.Exists(imagePath);
+                    AddEdge(edges, new(relativeManifest, "texture-slot:" + slot.Name,
+                        fileName, exists ? ToRelative(root, imagePath) : null, exists));
+                    if (!exists)
+                    {
+                        unresolved++;
+                        AddWarning(warnings, $"{relativeManifest}: material {materialIndex} texture slot '{slot.Name}' references missing image '{fileName}'.");
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+            ArgumentException or InvalidOperationException or JsonException or OverflowException)
+        {
+            unresolved++;
+            AddWarning(warnings, $"{relativeManifest}: GLB material/image dependency validation failed: {ex.Message}");
+        }
+    }
+
+    private static void AddTtGamesTextureSheetCropDependencies(
+        string root,
+        IReadOnlyList<string> packageFiles,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved,
+        CancellationToken cancellationToken)
+    {
+        const string manifestName = "crops-manifest.json";
+        const long maximumManifestBytes = 64L * 1024 * 1024;
+        string[] manifests = packageFiles
+            .Where(path => Path.GetFileName(path).Equals(manifestName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        foreach (string manifestPath in manifests)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string relativeManifest = ToRelative(root, manifestPath);
+            try
+            {
+                FileSystemPathSafety.RejectReparsePoints(manifestPath, "TSH crop manifest");
+                var manifestInfo = new FileInfo(manifestPath);
+                if (manifestInfo.Length is <= 0 or > maximumManifestBytes)
+                    throw new InvalidDataException("TSH crop manifest is outside the 64-MiB validation limit.");
+
+                using JsonDocument document = JsonDocument.Parse(
+                    File.ReadAllBytes(manifestPath), new JsonDocumentOptions { MaxDepth = 32 });
+                JsonElement manifest = document.RootElement;
+                if (manifest.ValueKind != JsonValueKind.Object || HasDuplicateProperties(manifest) ||
+                    !manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
+                    !schema.TryGetInt32(out int schemaVersion) || schemaVersion != 1 ||
+                    !manifest.TryGetProperty("format", out JsonElement format) ||
+                    format.ValueKind != JsonValueKind.String ||
+                    format.GetString() != "tt-games-tsh-crop-png-extraction" ||
+                    !manifest.TryGetProperty("atlasFile", out JsonElement atlasNameElement) ||
+                    atlasNameElement.ValueKind != JsonValueKind.String ||
+                    !manifest.TryGetProperty("atlasSha256", out JsonElement atlasHashElement) ||
+                    atlasHashElement.ValueKind != JsonValueKind.String ||
+                    !manifest.TryGetProperty("cropsWritten", out JsonElement cropCountElement) ||
+                    !cropCountElement.TryGetInt32(out int declaredCropCount) ||
+                    !manifest.TryGetProperty("totalBytesWritten", out JsonElement totalBytesElement) ||
+                    !totalBytesElement.TryGetInt64(out long declaredTotalBytes) || declaredTotalBytes <= 0 ||
+                    !manifest.TryGetProperty("totalPixelsWritten", out JsonElement totalPixelsElement) ||
+                    !totalPixelsElement.TryGetInt64(out long declaredTotalPixels) || declaredTotalPixels <= 0 ||
+                    !manifest.TryGetProperty("crops", out JsonElement crops) ||
+                    crops.ValueKind != JsonValueKind.Array || crops.GetArrayLength() is < 1 or > TtGamesTextureSheetCropExtractionService.MaximumCropEntries ||
+                    declaredCropCount != crops.GetArrayLength())
+                    throw new InvalidDataException("TSH crop manifest schema or required fields are invalid.");
+
+                string atlasName = atlasNameElement.GetString() ?? string.Empty;
+                string atlasHash = atlasHashElement.GetString() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(atlasName) || Path.IsPathRooted(atlasName) ||
+                    !string.Equals(atlasName, Path.GetFileName(atlasName), StringComparison.Ordinal) ||
+                    atlasName.Contains(':') || atlasName.Contains('/') || atlasName.Contains('\\') ||
+                    atlasHash.Length != 64 || atlasHash.Any(character => !Uri.IsHexDigit(character)))
+                    throw new InvalidDataException("TSH crop manifest atlas identity is unsafe or malformed.");
+
+                string manifestDirectory = Path.GetDirectoryName(manifestPath)!;
+                if (TryResolve(root, manifestDirectory, atlasName, out string atlasPath, out string atlasReason) &&
+                    string.Equals(HashFile(atlasPath, cancellationToken), atlasHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    AddEdge(edges, new(relativeManifest, "tsh-atlas", atlasName, ToRelative(root, atlasPath), true));
+                }
+                else
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeManifest, "tsh-atlas", atlasName, null, false));
+                    AddWarning(warnings, $"{relativeManifest}: TSH atlas '{atlasName}' is missing or its SHA-256 does not match: {atlasReason}");
+                }
+
+                var entryIndices = new HashSet<int>();
+                long verifiedTotalBytes = 0;
+                long verifiedTotalPixels = 0;
+                foreach (JsonElement crop in crops.EnumerateArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (crop.ValueKind != JsonValueKind.Object || HasDuplicateProperties(crop) ||
+                        !crop.TryGetProperty("EntryIndex", out JsonElement indexElement) ||
+                        !indexElement.TryGetInt32(out int entryIndex) || entryIndex < 0 || !entryIndices.Add(entryIndex) ||
+                        !crop.TryGetProperty("FileName", out JsonElement fileElement) || fileElement.ValueKind != JsonValueKind.String ||
+                        !crop.TryGetProperty("FileBytes", out JsonElement bytesElement) || !bytesElement.TryGetInt64(out long fileBytes) || fileBytes <= 0 ||
+                        !crop.TryGetProperty("Width", out JsonElement widthElement) || !widthElement.TryGetInt32(out int cropWidth) || cropWidth is < 1 or > 8192 ||
+                        !crop.TryGetProperty("Height", out JsonElement heightElement) || !heightElement.TryGetInt32(out int cropHeight) || cropHeight is < 1 or > 8192 ||
+                        !crop.TryGetProperty("Sha256", out JsonElement hashElement) || hashElement.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("TSH crop manifest contains a malformed or duplicate crop entry.");
+
+                    verifiedTotalBytes = checked(verifiedTotalBytes + fileBytes);
+                    verifiedTotalPixels = checked(verifiedTotalPixels + (long)cropWidth * cropHeight);
+                    string fileName = fileElement.GetString() ?? string.Empty;
+                    string expectedHash = hashElement.GetString() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(fileName) || Path.IsPathRooted(fileName) ||
+                        !string.Equals(fileName, Path.GetFileName(fileName), StringComparison.Ordinal) ||
+                        fileName.Contains(':') || fileName.Contains('/') || fileName.Contains('\\') ||
+                        expectedHash.Length != 64 || expectedHash.Any(character => !Uri.IsHexDigit(character)))
+                        throw new InvalidDataException($"TSH crop entry {entryIndex} contains an unsafe filename or invalid SHA-256.");
+
+                    if (TryResolve(root, manifestDirectory, fileName, out string cropPath, out string cropReason) &&
+                        new FileInfo(cropPath).Length == fileBytes &&
+                        string.Equals(HashFile(cropPath, cancellationToken), expectedHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddEdge(edges, new(relativeManifest, "tsh-crop-png", fileName, ToRelative(root, cropPath), true));
+                    }
+                    else
+                    {
+                        unresolved++;
+                        AddEdge(edges, new(relativeManifest, "tsh-crop-png", fileName, null, false));
+                        AddWarning(warnings, $"{relativeManifest}: TSH crop PNG '{fileName}' is missing or failed size/hash verification: {cropReason}");
+                    }
+                }
+                if (verifiedTotalBytes != declaredTotalBytes || verifiedTotalPixels != declaredTotalPixels)
+                    throw new InvalidDataException("TSH crop manifest aggregate byte/pixel totals do not match its crop entries.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                ArgumentException or InvalidOperationException or JsonException or OverflowException)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeManifest}: TSH crop dependency validation failed: {ex.Message}");
+            }
+        }
+    }
+
+    private static bool HasDuplicateProperties(JsonElement value)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in value.EnumerateObject())
+            if (!names.Add(property.Name)) return true;
+        return false;
+    }
+
+    private static string HashFile(string path, CancellationToken cancellationToken)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.SequentialScan);
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(
+            System.Security.Cryptography.HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[64 * 1024];
+        int bytesRead;
+        while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, bytesRead);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static void AddSkeletalDependencies(
+        string root,
+        IReadOnlyList<string> packageFiles,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved,
+        CancellationToken cancellationToken)
+    {
+        const string skeletalSuffix = ".psskel.json";
+        string[] skeletalFiles = packageFiles
+            .Where(path => path.EndsWith(skeletalSuffix, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        foreach (string skeletalPath in skeletalFiles)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string relativeSkeleton = ToRelative(root, skeletalPath);
+            string parent = Path.GetDirectoryName(skeletalPath)!;
+            string materialBindingPath = Path.Combine(parent, "material-bindings.json");
+            if (File.Exists(materialBindingPath))
+            {
+                string relativeBinding = ToRelative(root, materialBindingPath);
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(materialBindingPath, "Skeletal material-binding dependency");
+                    var bindingInfo = new FileInfo(materialBindingPath);
+                    if (bindingInfo.Length is <= 0 or > 16L * 1024 * 1024)
+                        throw new InvalidDataException("Skeletal material-binding sidecar is outside the 16-MiB limit.");
+                    using JsonDocument bindingDocument = JsonDocument.Parse(File.ReadAllBytes(materialBindingPath),
+                        new JsonDocumentOptions { MaxDepth = 32 });
+                    JsonElement bindingRoot = bindingDocument.RootElement;
+                    if (!bindingRoot.TryGetProperty("sourceSha256", out JsonElement hashElement) ||
+                        hashElement.ValueKind != JsonValueKind.String ||
+                        !bindingRoot.TryGetProperty("materialCount", out JsonElement countElement) ||
+                        !countElement.TryGetInt32(out int materialCount) || materialCount < 0 ||
+                        !bindingRoot.TryGetProperty("materialManifest", out JsonElement manifestElement) ||
+                        manifestElement.ValueKind != JsonValueKind.String ||
+                        manifestElement.GetString() != "materials/materials.json")
+                        throw new InvalidDataException("Skeletal material-binding sidecar has invalid source/material manifest metadata.");
+
+                    string sourceHash = hashElement.GetString()!;
+                    SkeletalMaterialBindingLoadResult bindingLoad =
+                        new SkeletalMaterialBindingFileService().Load(
+                            materialBindingPath, sourceHash, materialCount, cancellationToken);
+                    SkeletalInterchangeLoadResult skeletalLoad =
+                        new SkeletalInterchangeFileService().Load(skeletalPath, cancellationToken);
+                    GlbSkeletalPrimitiveMaterialBinding lastBinding = bindingLoad.Bindings[^1];
+                    long boundVertexEnd = checked((long)lastBinding.VertexStart + lastBinding.VertexCount);
+                    long boundIndexEnd = checked((long)lastBinding.IndexStart + lastBinding.IndexCount);
+                    if (boundVertexEnd != skeletalLoad.Document.Mesh.Positions.Count ||
+                        boundIndexEnd != skeletalLoad.Document.Mesh.TriangleIndices.Count)
+                        throw new InvalidDataException(
+                            "Skeletal material-binding primitive ranges do not cover the complete sibling skeletal interchange geometry.");
+                    string materialManifestPath = Path.Combine(root, "materials", "materials.json");
+                    if (!File.Exists(materialManifestPath))
+                        throw new InvalidDataException("Skeletal material-binding material manifest is missing.");
+                    FileSystemPathSafety.RejectReparsePoints(materialManifestPath, "Skeletal material-binding material manifest");
+                    var materialInfo = new FileInfo(materialManifestPath);
+                    if (materialInfo.Length is <= 0 or > 16L * 1024 * 1024)
+                        throw new InvalidDataException("Extracted material manifest is outside the 16-MiB dependency-analysis limit.");
+                    using JsonDocument materialDocument = JsonDocument.Parse(File.ReadAllBytes(materialManifestPath),
+                        new JsonDocumentOptions { MaxDepth = 32 });
+                    JsonElement materialRoot = materialDocument.RootElement;
+                    if (materialRoot.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException("Skeletal material manifest root must be an object.");
+                    if (HasDuplicateProperties(materialRoot))
+                        throw new InvalidDataException("Skeletal material manifest contains duplicate or case-variant properties.");
+                    if (!materialRoot.TryGetProperty("schemaVersion", out JsonElement schemaElement) ||
+                        !schemaElement.TryGetInt32(out int manifestSchema) || manifestSchema != 1 ||
+                        !materialRoot.TryGetProperty("sourceFile", out JsonElement manifestSourceFile) ||
+                        manifestSourceFile.ValueKind != JsonValueKind.String ||
+                        !string.Equals(manifestSourceFile.GetString(),
+                            bindingLoad.Document.SourceFile, StringComparison.Ordinal) ||
+                        !materialRoot.TryGetProperty("sourceSha256", out JsonElement materialHash) ||
+                        materialHash.ValueKind != JsonValueKind.String ||
+                        !string.Equals(materialHash.GetString(), sourceHash, StringComparison.OrdinalIgnoreCase) ||
+                        !materialRoot.TryGetProperty("materialCount", out JsonElement extractedCount) ||
+                        !extractedCount.TryGetInt32(out int extractedMaterialCount) ||
+                        extractedMaterialCount != materialCount ||
+                        !materialRoot.TryGetProperty("materials", out JsonElement materialArray) ||
+                        materialArray.ValueKind != JsonValueKind.Array ||
+                        materialArray.GetArrayLength() != materialCount)
+                        throw new InvalidDataException("Material manifest schema/source/hash/count does not match the skeletal material-binding sidecar.");
+
+                    AddEdge(edges, new(relativeSkeleton, "primitive-material-bindings",
+                        Path.GetFileName(materialBindingPath), relativeBinding, true));
+                    AddEdge(edges, new(relativeBinding, "material-manifest",
+                        "materials/materials.json", ToRelative(root, materialManifestPath), true));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                    ArgumentException or InvalidOperationException or JsonException or OverflowException)
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeSkeleton, "primitive-material-bindings",
+                        Path.GetFileName(materialBindingPath), null, false));
+                    AddWarning(warnings, $"{relativeBinding}: skeletal material-binding dependency validation failed: {ex.Message}");
+                }
+            }
+
+            string palettePath = skeletalPath[..^skeletalSuffix.Length] + ".pspalette.json";
+            string relativePalette = ToRelative(root, palettePath);
+            if (File.Exists(palettePath))
+            {
+                FileSystemPathSafety.RejectReparsePoints(palettePath, "Skeletal palette dependency");
+                AddEdge(edges, new(relativeSkeleton, "palette-partition",
+                    Path.GetFileName(palettePath), relativePalette, true));
+            }
+            else
+            {
+                unresolved++;
+                AddEdge(edges, new(relativeSkeleton, "palette-partition",
+                    Path.GetFileName(palettePath), null, false));
+                AddWarning(warnings, $"{relativeSkeleton}: paired skeletal palette sidecar is missing.");
+            }
+
+            string[] streamManifestCandidates =
+            [
+                Path.Combine(parent, "SkinnedVertexStreams", Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName),
+                Path.Combine(parent, "skinned-vertex-streams", Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName)
+            ];
+            string? streamManifestPath = streamManifestCandidates.FirstOrDefault(File.Exists);
+            if (streamManifestPath is null)
+                continue;
+
+            FileSystemPathSafety.RejectReparsePoints(streamManifestPath, "Skinned stream dependency manifest");
+            string relativeStreamManifest = ToRelative(root, streamManifestPath);
+            AddEdge(edges, new(relativeSkeleton, "skinned-vertex-streams",
+                Path.GetFileName(Path.GetDirectoryName(streamManifestPath)!), relativeStreamManifest, true));
+
+            string streamDirectory = Path.GetDirectoryName(streamManifestPath)!;
+            Xbox360SkinnedVertexStreamVerification verification;
+            try
+            {
+                verification = new Xbox360SkinnedVertexStreamPackageWriter()
+                    .Verify(streamDirectory, cancellationToken);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeStreamManifest}: skinned stream package could not be verified: {ex.Message}");
+                continue;
+            }
+
+            if (!verification.IsValid)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeStreamManifest}: skinned stream package verification failed: " +
+                    string.Join("; ", verification.Issues.Take(8)));
+                continue;
+            }
+
+            try
+            {
+                using var stream = new FileStream(streamManifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (stream.Length is <= 0 or > 64L * 1024 * 1024)
+                    throw new InvalidDataException("Skinned stream manifest is outside the supported size limit.");
+                using JsonDocument document = JsonDocument.Parse(stream);
+                JsonElement batches = document.RootElement.GetProperty("batches");
+                foreach (JsonElement batch in batches.EnumerateArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    AddStreamPayloadDependency(root, streamDirectory, relativeStreamManifest,
+                        batch, "vertexRelativePath", "vertex-payload", edges, warnings, ref unresolved);
+                    AddStreamPayloadDependency(root, streamDirectory, relativeStreamManifest,
+                        batch, "indexRelativePath", "index-payload", edges, warnings, ref unresolved);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeStreamManifest}: skinned stream payload references could not be read: {ex.Message}");
+            }
+        }
+    }
+
+    private static void AddStreamPayloadDependency(
+        string root,
+        string streamDirectory,
+        string relativeManifest,
+        JsonElement batch,
+        string propertyName,
+        string relationship,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved)
+    {
+        if (!batch.TryGetProperty(propertyName, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(value.GetString()))
+        {
+            unresolved++;
+            AddEdge(edges, new(relativeManifest, relationship, propertyName, null, false));
+            AddWarning(warnings, $"{relativeManifest}: batch is missing its {propertyName} reference.");
+            return;
+        }
+
+        string reference = value.GetString()!;
+        if (TryResolve(root, streamDirectory, reference, out string target, out string reason))
+        {
+            AddEdge(edges, new(relativeManifest, relationship, reference, ToRelative(root, target), true));
+            return;
+        }
+
+        unresolved++;
+        AddEdge(edges, new(relativeManifest, relationship, reference, null, false));
+        AddWarning(warnings, $"{relativeManifest}: {relationship} '{reference}' is unresolved: {reason}");
     }
 
     private static List<string> EnumerateFilesSafely(string root, CancellationToken cancellationToken)

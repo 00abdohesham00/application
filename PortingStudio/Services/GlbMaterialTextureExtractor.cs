@@ -12,7 +12,9 @@ public sealed record GlbMaterialTextureExtractionResult(
     int MaterialsWritten,
     IReadOnlyList<GlbExtractedImage> Images,
     IReadOnlyList<string> Warnings,
-    string ManifestPath);
+    string ManifestPath,
+    string MtlPath,
+    string MtlReportPath);
 
 /// <summary>
 /// Extracts embedded PNG/JPEG image bufferViews and a bounded glTF PBR material
@@ -82,6 +84,7 @@ public sealed class GlbMaterialTextureExtractor
         long totalImageBytes = 0;
         string? parent = Path.GetDirectoryName(destination);
         if (string.IsNullOrWhiteSpace(parent)) throw new InvalidOperationException("Output parent directory could not be determined.");
+        FileSystemPathSafety.RejectReparsePoints(parent, "GLB material output directory");
         Directory.CreateDirectory(parent);
         FileSystemPathSafety.RejectReparsePoints(parent, "GLB material output directory");
         string staging = Path.Combine(parent, ".glb-materials-" + Guid.NewGuid().ToString("N"));
@@ -98,9 +101,13 @@ public sealed class GlbMaterialTextureExtractor
                     JsonElement image = imageArray[i];
                     if (image.ValueKind != JsonValueKind.Object)
                         throw new InvalidDataException($"GLB image {i} must be an object.");
+                    bool hasBufferView = image.TryGetProperty("bufferView", out JsonElement viewElement);
+                    bool hasUri = image.TryGetProperty("uri", out JsonElement uriElement);
+                    if (hasBufferView == hasUri)
+                        throw new InvalidDataException($"GLB image {i} must define exactly one of bufferView or uri.");
                     byte[] payload;
                     string mime;
-                    if (image.TryGetProperty("bufferView", out JsonElement viewElement))
+                    if (hasBufferView)
                     {
                         if (!viewElement.TryGetInt32(out int viewIndex) || views.ValueKind != JsonValueKind.Array ||
                             viewIndex < 0 || viewIndex >= views.GetArrayLength())
@@ -116,7 +123,7 @@ public sealed class GlbMaterialTextureExtractor
                             throw new InvalidDataException($"GLB image {i} payload is outside the bounded embedded buffer or exceeds 64 MiB.");
                         payload = binary.Slice(checked((int)offset), checked((int)length)).ToArray();
                     }
-                    else if (image.TryGetProperty("uri", out JsonElement uriElement) && uriElement.ValueKind == JsonValueKind.String)
+                    else if (uriElement.ValueKind == JsonValueKind.String)
                     {
                         string uri = uriElement.GetString() ?? "";
                         (payload, mime) = ReadUriImage(uri, source, i, cancellationToken);
@@ -162,6 +169,10 @@ public sealed class GlbMaterialTextureExtractor
                     JsonElement pbr = material.TryGetProperty("pbrMetallicRoughness", out JsonElement pbrElement) ? pbrElement : default;
                     if (pbr.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
                         throw new InvalidDataException("GLB pbrMetallicRoughness must be an object.");
+                    JsonElement materialExtensions = material.TryGetProperty("extensions", out JsonElement extensionElement)
+                        ? extensionElement : default;
+                    if (materialExtensions.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
+                        throw new InvalidDataException($"GLB material {i} extensions must be an object.");
                     var slots = new Dictionary<string, object?>();
                     AddTextureSlot(slots, "baseColor", pbr, "baseColorTexture", root, textureFiles, warnings, i);
                     AddTextureSlot(slots, "metallicRoughness", pbr, "metallicRoughnessTexture", root, textureFiles, warnings, i);
@@ -176,9 +187,14 @@ public sealed class GlbMaterialTextureExtractor
                         metallicFactor = ReadNumber(pbr, "metallicFactor", 1),
                         roughnessFactor = ReadNumber(pbr, "roughnessFactor", 1),
                         emissiveFactor = ReadNumberArray(material, "emissiveFactor", 3, [0, 0, 0]),
+                        normalScale = material.TryGetProperty("normalTexture", out JsonElement normalTexture)
+                            ? ReadNumber(normalTexture, "scale", 1) : 1,
+                        occlusionStrength = material.TryGetProperty("occlusionTexture", out JsonElement occlusionTexture)
+                            ? ReadNumber(occlusionTexture, "strength", 1) : 1,
                         alphaMode = ReadString(material, "alphaMode", "OPAQUE"),
                         alphaCutoff = ReadNumber(material, "alphaCutoff", 0.5),
                         doubleSided = ReadBoolean(material, "doubleSided", false),
+                        extensions = materialExtensions.ValueKind == JsonValueKind.Object ? materialExtensions.Clone() : (JsonElement?)null,
                         textures = slots
                     });
                 }
@@ -196,19 +212,39 @@ public sealed class GlbMaterialTextureExtractor
                 {
                     "Extracted images are copied byte-for-byte; pixel decoding and transcoding are not performed.",
                     "Only local relative file URIs and base64 PNG/JPEG data URIs are supported; remote URLs and other formats are rejected.",
-                    "Texture sampler state, UV transforms, extensions, shader generation and Xbox 360 resource packing are not implemented."
+                    "Sampler and UV-transform metadata are preserved in materials.json; the companion MTL maps only representable scale/offset and clamp settings, while filtering, rotation, alternate UV sets and per-axis wrapping still need target translation.",
+                    "A companion MTL approximation is generated for the existing shader-preparation workflow; this does not compile shaders or create Xbox 360 resources."
                 },
                 warnings = warnings.Distinct(StringComparer.Ordinal).ToArray()
             };
             string manifestPath = Path.Combine(staging, "materials.json");
             File.WriteAllText(manifestPath, JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
             cancellationToken.ThrowIfCancellationRequested();
+            GlbMaterialMtlExportResult mtlExport = new GlbMaterialMtlExporter().Export(
+                manifestPath, Path.Combine(staging, "materials.mtl"), cancellationToken);
+            warnings.AddRange(mtlExport.Warnings);
+            string mtlReportPath = Path.Combine(staging, "materials-mtl-report.json");
+            var mtlReport = new
+            {
+                schemaVersion = 1,
+                materialCount = mtlExport.MaterialsWritten,
+                textureReferencesWritten = mtlExport.TextureReferencesWritten,
+                outputFile = Path.GetFileName(mtlExport.OutputPath),
+                warnings = mtlExport.Warnings
+            };
+            File.WriteAllText(
+                mtlReportPath,
+                JsonSerializer.Serialize(mtlReport, new JsonSerializerOptions { WriteIndented = true }),
+                new UTF8Encoding(false));
+            cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(destination) || File.Exists(destination))
                 throw new IOException("GLB material output directory was created by another process during extraction.");
             Directory.Move(staging, destination);
             string finalManifest = Path.Combine(destination, "materials.json");
             return new GlbMaterialTextureExtractionResult(source, destination, materials.Count,
-                images.AsReadOnly(), warnings.AsReadOnly(), finalManifest);
+                images.AsReadOnly(), warnings.AsReadOnly(), finalManifest,
+                Path.Combine(destination, "materials.mtl"),
+                Path.Combine(destination, "materials-mtl-report.json"));
         }
         catch
         {

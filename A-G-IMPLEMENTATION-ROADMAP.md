@@ -8,11 +8,11 @@ This roadmap restores the original eight workstreams (A–H) so development can 
 |---|---|---|---|
 | A — 3D model conversion | Geometry parsing, indexed buffers, validation, repair, mesh intermediate | Strong engine-neutral OBJ → PSMB pipeline; batch conversion, strict read-back validation, repair/topology diagnostics, plus validated skeleton joints, inverse-bind matrices, per-vertex skin weights and local-space animation in a bounded JSON interchange with desktop validation | Add authorized source skeleton/animation decoding, coordinate/bind-pose conversion, retargeting, LOD/collision handling and target-engine skinning resources |
 | B — Texture conversion | Image decoding, format inspection, texture conversion, mip and memory planning, target texture representation | PPM preview; bounded PNG/BMP/JPEG header inspection; DDS metadata plus conventional BC1–BC5 UNORM/SNORM top-mip decoders, selected-texture preview and DDS-to-PNG export for single 2D surfaces; prepared-package inventory, per-mip RGBA8 estimates and suggested downscale savings | Add BC6H/BC7 decoding and signed/unsigned format fixtures; validate DDS array/cubemap semantics, then implement a documented Xenos-specific layout only with a lawful format specification and test vectors |
-| C — Materials and shaders | Material property mapping, shader feature inventory, target shader strategy | MTL → engine-neutral JSON preserves common legacy and PBR properties/maps plus recognized texture-map transforms/sampler options; package preparation carries those options into the translation plan, flags target UV/sampler work for manual review, and writes bounded shader-feature/fallback reports | Add target-specific material translation tests and reference-render comparisons; native shader compilation remains dependent on legitimate SDK/toolchain and source shader semantics |
+| C — Materials and shaders | Material property mapping, shader feature inventory, target shader strategy | MTL → engine-neutral JSON preserves legacy/PBR properties and texture options; GLB material/image extraction bridges base color, emissive, normal, occlusion, roughness and metallic data; dependency analysis emits portable per-material plans; the Xbox 360 material pipeline writes Shader Model 3 HLSL source, sampler/constant bindings and unchanged texture bundles, with explicit alpha, AO and unsupported-map review guidance | Validate shader output against reference renders and compile with an authorized Xbox 360 XDK toolchain; add game-specific material/shader decoding only from authorized samples; native runtime integration remains separate |
 | D — PS4 game analysis | Local game-folder inventory, title/profile identification, archive and asset inspection | TT Games profile references, bounded extension inventory, DAT/HDR metadata inspection, CC4 record-layout handling for 12/16-byte variants, payload-bound checks, and adjacent PS4 PKG/SFO CONTENT_ID comparison warnings | Validate the community-derived record fields against authorized samples from the exact game/build; only then consider safe index reconstruction/extraction |
 | E — Xbox 360 adaptation | Hardware-oriented limits, memory/format planning, platform profile, runtime adaptation | Conservative configurable planning profile, structural compatibility report, largest-model triangle checks, per-texture mip breakdown and projected RGBA8 downscale savings; limitations explicitly stated | Use the new transparent mesh/texture memory estimator as an early planning gate; replace heuristics with verified title/runtime constraints and define resource conversion contracts for Xenos/runtime |
 | F — Xbox 360 output | Package assembly, build orchestration, executable/runtime integration | Dependency-closed prepared asset packages, semantic OBJ→MTL→texture dependency graph, bounded reparse-safe SHA-256 manifest creation/verification, independently verified PSMB conversion report, mesh-quality/asset-budget/material translation reports, repair audit report and engine-neutral PSMB outputs | Build a separate homebrew/runtime packaging target; XEX generation requires legitimate SDK/toolchain and a defined runtime, not just assets |
-| G — automated testing | Unit/regression tests, malformed-input tests, pipeline checks, target validation | Windows .NET 10 CI builds WPF app and runs custom regression harness; latest verified suite: 550 passed, 0 failed; includes skeletal hierarchy/weight/index checks, animation validation, interchange round-trip, unsupported-schema and malformed-JSON rejection | Expand golden-file tests for real authorized assets, fuzz malformed binary readers, then test emulator/hardware where lawful tooling is available |
+| G — automated testing | Unit/regression tests, malformed-input tests, pipeline checks, target validation | Windows .NET 10 CI builds WPF app and runs custom regression harness; latest user-confirmed local suite: 710 passed, 0 failed (at the GLB matrix fix and GLB omitted-attribute disclosure checkpoint; later path-hardening change is pending deferred regression testing); includes skeletal hierarchy/weight/index checks, animation validation, interchange round-trip, unsupported-schema and malformed-JSON rejection | Expand golden-file tests for real authorized assets, fuzz malformed binary readers, then test emulator/hardware where lawful tooling is available |
 | H — interface and workflow | WPF navigation, previews, conversion actions, progress, reports and usability | Existing asset browser, mesh/material/texture workspaces and package-preparation workflow; added a desktop skeletal interchange validation action with joint, weight and animation summaries | Run a local visual walkthrough with real authorized sample assets; improve per-stage progress/cancellation and surface detailed findings without modal-only workflows |
 
 ## Latest increment
@@ -37,6 +37,20 @@ This roadmap restores the original eight workstreams (A–H) so development can 
 - H: the package preparation summary now displays estimated current and projected texture payload sizes and potential savings.
 - G: added regression coverage for mesh vertex/cache metric invariants, aggregate texture savings, and malformed PNG/JPEG headers. The newest CI run is the source of truth for these latest additions.
 - Limitations remain: no native Xenos resource allocation, Xbox 360 shader bytecode, PS4 payload decryption, XEX generation, or playable game runtime is produced by these services.
+
+## GLB material workflow integration — 17 December 2026
+
+- C: GLB material extraction now publishes a companion Wavefront MTL bridge and extracted image set, so the existing MTL parser, material analysis and shader-preparation pipeline can consume base-color, emissive, normal, occlusion, roughness and metallic approximations. A: GLB geometry import preserves matching stable primitive material labels, allowing generated PSMB submeshes to bind against that MTL library.
+- Original glTF PBR, sampler, UV-transform and alpha semantics remain in the JSON manifest. MTL-compatible UV scale/offset options are forwarded into MTL map references; rotated transforms, alternate UV sets, sampler behavior and alpha policies remain explicit manual-review items.
+- Regression tests are deferred to the final validation pass.
+
+## Cross-cutting filesystem safety increment — 17 December 2026
+
+- Extended reparse-point checks to GLB asset-package staging, OBJ mesh export, prepared-package manifest output, tiled DDS mip-package staging, and compatibility report export.
+- Output directories are checked before creation and again afterward where the service creates them; newly created staging directories are checked before use.
+- Texture conversion already had equivalent pre/post output-path checks.
+- This is defense-in-depth against symbolic-link/reparse-point traversal, not a guarantee against every filesystem race.
+- Regression tests remain deferred to the final validation pass.
 
 ## Verification policy
 
@@ -633,3 +647,43 @@ These are implementation estimates, not measured percentages of a playable port.
 - **A:** added neutral skeletal mesh and animation data contracts with bounded validators. Skeletal mesh validation covers finite positions and inverse bind matrices, unique acyclic single-root joint hierarchies, normalized per-vertex influences and triangle index bounds. Animation validation covers clip duration, joint-track references, keyframe ordering, finite transforms, normalized quaternions and nonzero scale.
 - Added regression coverage for valid and invalid skeleton, skin-weight and animation inputs. CI: Windows .NET 10 WPF Release build passed with 0 warnings/errors; **543 regression checks passed, 0 failed** (run 49163582406).
 - Remaining work includes proprietary source decoding, rig convention conversion, animation interpolation/compression/retargeting and native Xbox 360 skinning/animation packing.
+
+
+## GLB primitive topology increment — 17 December 2026
+
+- Part A now accepts glTF triangle-list, triangle-strip and triangle-fan primitives and normalizes all supported topology to triangle lists before the OBJ/PSMB path. Unsupported point/line modes remain rejected; winding and triangle-count bounds are handled explicitly.
+- Regression coverage for strip/fan winding, minimum index counts and cancellation remains part of the deferred final validation pass.
+
+
+- C: the GLB MTL bridge now maps the representable two-axis CLAMP_TO_EDGE sampler state to MTL `-clamp on`; mirrored/per-axis wrapping and explicit filtering are retained in the JSON source manifest with targeted warnings.
+
+
+- C: per-material glTF extension objects are retained in the JSON interchange manifest and unsupported extension-driven shading features are surfaced as explicit MTL translation warnings.
+
+
+- C/F: the GLB material extraction stage now emits a dedicated MTL translation report containing material/texture-reference counts and all lossy-conversion warnings. The combined package manifest includes this report alongside the MTL and original material metadata.
+
+
+- F/H: the combined GLB package workflow now surfaces the MTL bridge and its translation report as first-class result paths in the service result and desktop completion summary. Both artifacts are part of the package hash inventory.
+
+
+- F: Xbox 360 material shader-package output now validates existing parent directories before creating the output path, then revalidates afterward to guard against linked/reparse-point parents.
+
+
+- F: the generated Shader Model 3.0 material path now consumes scalar metallic/roughness factors through an explicitly qualified Blinn-Phong approximation instead of ignoring them. Metallic affects diffuse/specular constants and roughness affects shininess. At this checkpoint packed ORM/RMA textures were not yet sampled; the subsequent increment below adds glTF `map_ORM` green/blue sampling, while `map_RMA` and red-channel occlusion remain unsupported.
+
+
+- C: tightened GLB material metadata validation to reject out-of-spec numeric ranges and negative UV-set indices before emitting MTL. This protects the downstream shader approximation from malformed source values.
+
+
+- F: added packed glTF metallic/roughness texture support to the generated Shader Model 3.0 approximation. `map_ORM` binds sampler 5, samples green roughness and blue metallic, and updates diffuse/specular response per pixel. Red-channel occlusion and physically based BRDF evaluation remain unsupported.
+
+
+- F/C: increased the generated shader permutation cap to 512 to accommodate the new PBR-map feature combinations. GLB material extraction output-parent safety is now checked both before and after directory creation.
+
+
+## Ambient occlusion material shader increment — 17 December 2026
+
+- **F:** the generated Shader Model 3.0 material path now recognizes MTL `map_Ka` as an ambient-occlusion input. It binds a data sampler at s6, applies the red channel only to the ambient-light contribution, and leaves direct lighting and emissive color unchanged. Unlit materials explicitly ignore the map.
+- Added a regression fixture for the sampler, UV constant, HLSL ambient-only multiplication, and package output.
+- This remains an approximate renderer contract: the runtime must bind the texture and provide matching UVs. It does not compile XDK shader bytecode or verify target hardware behavior. Regression execution is intentionally deferred; this increment is not yet verified.

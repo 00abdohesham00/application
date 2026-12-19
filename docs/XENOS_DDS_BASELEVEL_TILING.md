@@ -19,6 +19,7 @@
 ## Explicit limits
 
 - No BC4, BC6H, BC7, uncompressed formats, arrays, cubemaps or volumes.
+- The single-top-mip BC2/BC3 path accepts explicit DXT3/DXT5 and typed DXGI BC2/BC3 UNORM/sRGB formats only; premultiplied DXT2/DXT4 and typeless DXGI formats are rejected until their alpha/view semantics are handled explicitly.
 - No packed Xenos mip-tail reconstruction: every returned level is an independent allocation. The source layout is standard linear DDS, not a proprietary Xbox 360 container.
 - No XPR/XG container, GPU fetch constants, XEX generation, SDK build or hardware validation.
 - The caller must still provide and validate the remaining resource metadata required by a real Xbox 360 runtime.
@@ -78,6 +79,15 @@ The verifier is intended to detect accidental corruption and malformed package
 metadata. It is not a cryptographic signature or proof of trusted provenance, and
 it does not independently certify Xbox 360 hardware layout.
 
+The single-top-mip `DdsXbox360TextureConversionVerifier` separately verifies the
+`texture.xenos2d` output manifest and payload. It rejects duplicate JSON properties,
+invalid or missing scope metadata, ambiguous premultiplied/typeless source-format
+labels, unexpected package entries and payload hash/length mismatches. When the
+original DDS is supplied, it confirms source identity and replays the explicit
+endian-and-tiling conversion byte-for-byte. This is an integrity and reproducibility
+check for the intermediate output, not a native resource or hardware compatibility
+certification.
+
 The writer and verifier also cap the number of entries to the maximum legal mip
 count derived from the base width and height, and require every level to retain
 the same endian-mode metadata. A 1x1 base texture therefore cannot claim multiple
@@ -89,3 +99,41 @@ The verifier also requires a non-default creation timestamp and a bounded, non-e
 ## Desktop workflow
 
 The **Export Xenos DDS Mips** window reads the selected DDS, converts the declared mip chain, then reverses the endian transform and untile operation for each mip and compares the reconstructed bytes with the original linear DDS payload before publishing the package. After publication, it runs the manifest verifier and checks that the verified mip count, format and aggregate payload size match the generated package. Cancellation is disabled after the atomic package publication step because verification cannot safely roll back an already-published output.
+
+
+### Padded-pitch resource-layout validation
+
+The schema-v1 resource-layout reader now requires every explicit subresource range to cover its declared tiled pitch multiplied by block-row count, depth slices, and bytes per block. It no longer accepts a descriptor whose range covers only the unpadded logical blocks while omitting the padded storage rows. Focused tests cover undersized and complete BC1 2D layouts and an undersized 3D volume layout. This is a conservative byte-capacity check; it does not claim that the descriptor matches undocumented XPR/XG allocation rules.
+
+
+### Xenos storage planning regression coverage
+
+The focused DDS/Xenos test project now compiles the non-packed resource storage planner and conservative address auditor. Tests exercise a fully covered single-level BC1 surface, a three-level BC1 chain with visible base/final mip storage and 32-block-aligned intermediate mip storage, and the explicit not-assessable status for 1D address auditing. These checks remain emulator-reference screening and do not certify native XPR/XG allocations.
+
+
+### Descriptor and package integration tests
+
+The focused suite now exercises descriptor serialization and strict read-back, package-size coverage and SHA-256 reporting, refusal to overwrite an existing descriptor, rejection of a truncated payload, and duplicate JSON property rejection. This verifies the intermediate descriptor/package contract end to end without asserting native Xbox resource compatibility.
+
+
+### TGA package verifier hardening
+
+TGA Xenos package verification now requires a valid creation timestamp, bounded source filename, and 3–32 nonempty bounded limitation statements. It also requires the exact manifest filename and exact two-file package inventory (manifest plus surface payload), rejecting extra files, subdirectories and reparse points. The focused test suite now builds a small TGA package, verifies source replay, and checks rejection of an extra file, missing limitations and missing timestamp.
+
+
+### TGA descriptor-aware verification
+
+The TGA package verifier accepts either the original two-file package or the same package with its optional schema-v1 layout sidecar. When the sidecar exists, it is parsed with the strict layout reader and cross-checked against the manifest's dimensions, RGBA8 format, pitch, endian mode, mip range, and exact payload range. Any other extra file or directory remains rejected. The WPF TGA export now writes the descriptor, verifies its payload range and SHA-256, then performs the final source-replay/package verification with the descriptor present.
+
+
+### TGA tiled storage extent correction
+
+The TGA RGBA8 encoder now pads its output to at least both the declared pitch-row byte count and the conservative Xenia-reference 2D tiled-address upper bound. The tile function's minimum logical-pixel address span is not by itself sufficient to back a reusable descriptor with the declared pitch. Padding bytes are zero-filled and included in the package SHA-256. Focused tests assert the output covers the upper bound and that the generated descriptor passes the address auditor.
+
+
+### DDS BC2/BC3 top-mip resource descriptors
+
+The single-top-mip DDS BC2/BC3 converter now pads output to cover both declared pitch rows and the conservative Xenia-reference tiled-address upper bound. Its verifier replays the same padded output and accepts one optional `texture.xenos2d.layout.json` sidecar, cross-checking BC2/BC3 format, texel/block dimensions, pitch, endian mode, mip range and exact payload range. The descriptor writer first verifies the two-file DDS package, then emits the schema-v1 layout. The WPF export writes and verifies this sidecar for dimensions within the schema-v1 8192-texel limit, then performs final source replay with the sidecar present. Larger DDS textures still export and source-replay, but skip the schema-v1 sidecar until its dimension bounds are expanded.
+
+
+The TGA package verifier also stops inventory enumeration after the fourth entry; the package contract permits only the manifest, texture payload and optional layout sidecar. This bounds work on directories containing large numbers of unrelated entries.

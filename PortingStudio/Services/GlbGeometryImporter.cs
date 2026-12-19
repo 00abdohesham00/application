@@ -26,6 +26,7 @@ public sealed class GlbGeometryImporter
     private const int MaximumJsonBytes = 32 * 1024 * 1024;
     private const int MaximumVertices = 2_000_000;
     private const int MaximumTriangles = 10_000_000;
+    private const int MaximumNodeHierarchyDepth = 256;
 
     public GlbGeometryImportResult ExportObj(
         string glbPath,
@@ -45,22 +46,40 @@ public sealed class GlbGeometryImporter
         FileSystemPathSafety.RejectReparsePoints(source, "GLB geometry source");
         FileSystemPathSafety.RejectReparsePoints(output, "GLB geometry output path");
 
-        var info = new FileInfo(source);
-        if (!info.Exists)
-            throw new FileNotFoundException("GLB source was not found.", source);
-        if (info.Length is < 20 or > MaximumFileBytes)
+        // Hold one read-only handle across structural inspection and geometry
+        // extraction. This prevents a source replacement between the two passes
+        // and allows cancellation while the bounded GLB buffer is read.
+        using var sourceStream = new FileStream(
+            source, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        long sourceLength = sourceStream.Length;
+        if (sourceLength is < 20 or > MaximumFileBytes)
             throw new InvalidDataException("GLB source is outside the supported 20-byte to 512-MiB range.");
 
         _ = new GlbStructuralInspector().Inspect(source, cancellationToken);
-        byte[] file = File.ReadAllBytes(source);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (file.LongLength != info.Length)
+        byte[] file = new byte[checked((int)sourceLength)];
+        int totalRead = 0;
+        while (totalRead < file.Length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int read = sourceStream.Read(file, totalRead,
+                Math.Min(128 * 1024, file.Length - totalRead));
+            if (read == 0)
+                throw new EndOfStreamException("GLB source ended before its original length.");
+            totalRead += read;
+        }
+        if (sourceStream.Length != sourceLength)
             throw new IOException("GLB source length changed while it was being read.");
         ReadContainer(file, out ReadOnlyMemory<byte> jsonBytes, out ReadOnlyMemory<byte> binary);
         using JsonDocument document = JsonDocument.Parse(jsonBytes, new JsonDocumentOptions { MaxDepth = 64 });
         JsonElement root = document.RootElement;
         if (!root.TryGetProperty("meshes", out JsonElement meshes) || meshes.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("GLB contains no mesh array to import.");
+        JsonElement materials = root.TryGetProperty("materials", out JsonElement materialArray)
+            ? materialArray : default;
+        if (materials.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Array) ||
+            (materials.ValueKind == JsonValueKind.Array && materials.GetArrayLength() > 16_384))
+            throw new InvalidDataException("GLB materials must be an array containing no more than 16384 entries.");
         if (!root.TryGetProperty("bufferViews", out JsonElement views) || views.ValueKind != JsonValueKind.Array ||
             !root.TryGetProperty("accessors", out JsonElement accessors) || accessors.ValueKind != JsonValueKind.Array)
             throw new InvalidDataException("GLB geometry requires bufferViews and accessors.");
@@ -70,11 +89,16 @@ public sealed class GlbGeometryImporter
         string? directory = Path.GetDirectoryName(output);
         if (string.IsNullOrWhiteSpace(directory))
             throw new InvalidOperationException("The output directory could not be determined.");
+        // Validate existing ancestors before creating anything, then recheck the
+        // resulting directory to avoid traversing a linked parent path.
+        FileSystemPathSafety.RejectReparsePoints(directory, "GLB geometry output directory");
         Directory.CreateDirectory(directory);
+        FileSystemPathSafety.RejectReparsePoints(directory, "GLB geometry output directory");
         string temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var warnings = new List<string>
         {
-            "Materials, skins, morph targets and animations are not exported.",
+            "GLB primitive material indices are preserved as stable usemtl labels; run GLB material extraction to generate the matching materials.mtl and image assets. Material properties are not embedded in the PSMB mesh payload.",
+            "COLOR_0 vertex colors, TANGENT frames, TEXCOORD_1 and higher UV sets, and custom vertex attributes are not exported by the OBJ intermediate.",
             "POSITION supports FLOAT VEC3; NORMAL supports FLOAT or normalized signed BYTE/SHORT VEC3; TEXCOORD_0 supports FLOAT or normalized unsigned BYTE/SHORT VEC2. Only embedded buffer data is read."
         };
         int verticesWritten = 0;
@@ -82,6 +106,9 @@ public sealed class GlbGeometryImporter
         int normalsWritten = 0;
         int trianglesWritten = 0;
         int primitivesWritten = 0;
+        int primitivesWithoutMaterial = 0;
+        int triangleStripsConverted = 0;
+        int triangleFansConverted = 0;
 
         try
         {
@@ -107,8 +134,17 @@ public sealed class GlbGeometryImporter
                         if (primitive.TryGetProperty("mode", out JsonElement modeElement) &&
                             !modeElement.TryGetInt32(out mode))
                             throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid mode.");
-                        if (mode != 4)
-                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} is not a triangle list (mode 4).");
+                        if (mode is not (4 or 5 or 6))
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} uses unsupported topology mode {mode}; triangle lists (4), strips (5) and fans (6) are supported.");
+                        int? materialIndex = null;
+                        if (primitive.TryGetProperty("material", out JsonElement materialElement))
+                        {
+                            if (!materialElement.TryGetInt32(out int parsedMaterial) ||
+                                materials.ValueKind != JsonValueKind.Array ||
+                                parsedMaterial < 0 || parsedMaterial >= materials.GetArrayLength())
+                                throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} references an invalid material index.");
+                            materialIndex = parsedMaterial;
+                        }
                         if (!primitive.TryGetProperty("attributes", out JsonElement attributes) ||
                             attributes.ValueKind != JsonValueKind.Object ||
                             !attributes.TryGetProperty("POSITION", out JsonElement positionElement) ||
@@ -155,8 +191,22 @@ public sealed class GlbGeometryImporter
                             indices = Enumerable.Range(0, vertexCount).ToArray();
                         }
 
+                        if (indices.Length < 3)
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has fewer than three indices.");
+                        if (mode == 4 && indices.Length % 3 != 0)
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid triangle-list index count.");
+                        if (mode is 5 or 6)
+                        {
+                            long generatedTriangles = (long)indices.Length - 2;
+                            if (generatedTriangles <= 0 || generatedTriangles > MaximumTriangles ||
+                                trianglesWritten > MaximumTriangles - generatedTriangles)
+                                throw new InvalidDataException("GLB geometry exceeds the 10-million-triangle import limit.");
+                            indices = TriangulateStripOrFan(indices, mode, cancellationToken);
+                            if (mode == 5) triangleStripsConverted++;
+                            else triangleFansConverted++;
+                        }
                         if (indices.Length == 0 || indices.Length % 3 != 0)
-                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} has an invalid triangle index count.");
+                            throw new InvalidDataException($"GLB mesh {meshIndex} primitive {primitiveIndex} could not be converted into a valid triangle list.");
                         if (trianglesWritten > MaximumTriangles - indices.Length / 3)
                             throw new InvalidDataException("GLB geometry exceeds the 10-million-triangle import limit.");
                         for (int i = 0; i < indices.Length; i++)
@@ -168,6 +218,10 @@ public sealed class GlbGeometryImporter
 
                         writer.WriteLine();
                         writer.WriteLine($"o glb_node_{instance.NodeIndex}_mesh_{meshIndex}_primitive_{primitiveIndex}");
+                        if (materialIndex.HasValue)
+                            writer.WriteLine($"usemtl glb_material_{materialIndex.Value:D4}");
+                        else
+                            primitivesWithoutMaterial++;
                         int firstObjIndex = checked(verticesWritten + 1);
                         int firstObjUvIndex = checked(textureCoordinatesWritten + 1);
                         int firstObjNormalIndex = checked(normalsWritten + 1);
@@ -227,6 +281,12 @@ public sealed class GlbGeometryImporter
                         primitivesWritten++;
                     }
                 }
+                if (primitivesWithoutMaterial > 0)
+                    warnings.Add($"{primitivesWithoutMaterial:N0} GLB primitive(s) have no explicit material and will use the downstream default material.");
+                if (triangleStripsConverted > 0)
+                    warnings.Add($"{triangleStripsConverted:N0} triangle-strip primitive(s) were expanded into triangle-list faces for the OBJ intermediate.");
+                if (triangleFansConverted > 0)
+                    warnings.Add($"{triangleFansConverted:N0} triangle-fan primitive(s) were expanded into triangle-list faces for the OBJ intermediate.");
                 writer.Flush();
             }
 
@@ -245,6 +305,48 @@ public sealed class GlbGeometryImporter
             verticesWritten, trianglesWritten, warnings.AsReadOnly());
     }
 
+
+    private static int[] TriangulateStripOrFan(
+        int[] sourceIndices, int mode, CancellationToken cancellationToken)
+    {
+        if (mode is not (5 or 6))
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        if (sourceIndices.Length < 3)
+            throw new InvalidDataException("A GLB triangle strip or fan requires at least three indices.");
+
+        int triangleCount = checked(sourceIndices.Length - 2);
+        var result = new int[checked(triangleCount * 3)];
+        int destination = 0;
+        for (int i = 2; i < sourceIndices.Length; i++)
+        {
+            if ((i & 4095) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
+            if (mode == 5)
+            {
+                // Triangle-strip winding alternates for each successive face.
+                if ((i & 1) == 0)
+                {
+                    result[destination++] = sourceIndices[i - 2];
+                    result[destination++] = sourceIndices[i - 1];
+                }
+                else
+                {
+                    result[destination++] = sourceIndices[i - 1];
+                    result[destination++] = sourceIndices[i - 2];
+                }
+                result[destination++] = sourceIndices[i];
+            }
+            else
+            {
+                // A triangle fan keeps the first index as its shared center.
+                result[destination++] = sourceIndices[0];
+                result[destination++] = sourceIndices[i - 1];
+                result[destination++] = sourceIndices[i];
+            }
+        }
+        return result;
+    }
 
     private sealed record MeshInstance(int NodeIndex, int MeshIndex, Matrix4x4 WorldTransform);
 
@@ -298,9 +400,11 @@ public sealed class GlbGeometryImporter
         }
 
         var state = new byte[nodes.GetArrayLength()];
-        void Visit(int nodeIndex, Matrix4x4 parentWorld)
+        void Visit(int nodeIndex, Matrix4x4 parentWorld, int depth)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (depth > MaximumNodeHierarchyDepth)
+                throw new InvalidDataException($"GLB active scene node hierarchy exceeds the supported depth limit of {MaximumNodeHierarchyDepth}.");
             if (nodeIndex < 0 || nodeIndex >= nodes.GetArrayLength()) throw new InvalidDataException("GLB scene references an out-of-range root node.");
             if (state[nodeIndex] == 1) throw new InvalidDataException($"GLB node hierarchy contains a cycle at node {nodeIndex}.");
             if (state[nodeIndex] == 2) throw new InvalidDataException($"GLB node {nodeIndex} is reachable more than once in the active scene.");
@@ -310,7 +414,7 @@ public sealed class GlbGeometryImporter
             if (!IsFinite(world)) throw new InvalidDataException($"GLB node {nodeIndex} produces a non-finite world transform.");
             if (node.TryGetProperty("mesh", out JsonElement meshElement)) result.Add(new MeshInstance(nodeIndex, meshElement.GetInt32(), world));
             if (node.TryGetProperty("children", out JsonElement children))
-                foreach (JsonElement child in children.EnumerateArray()) Visit(child.GetInt32(), world);
+                foreach (JsonElement child in children.EnumerateArray()) Visit(child.GetInt32(), world, depth + 1);
             state[nodeIndex] = 2;
         }
         foreach (JsonElement rootNode in roots.EnumerateArray())
@@ -318,7 +422,7 @@ public sealed class GlbGeometryImporter
             if (!rootNode.TryGetInt32(out int rootIndex)) throw new InvalidDataException("GLB scene root node indices must be integers.");
             if (rootIndex < 0 || rootIndex >= nodes.GetArrayLength()) throw new InvalidDataException("GLB scene references an out-of-range root node.");
             if (parentCounts[rootIndex] != 0) throw new InvalidDataException($"GLB scene root node {rootIndex} is also a child.");
-            Visit(rootIndex, Matrix4x4.Identity);
+            Visit(rootIndex, Matrix4x4.Identity, 1);
         }
         if (result.Count == 0) throw new InvalidDataException("The active GLB scene contains no mesh instances.");
         return result;
@@ -337,7 +441,7 @@ public sealed class GlbGeometryImporter
             if (MathF.Abs(m[3]) > 1e-6f || MathF.Abs(m[7]) > 1e-6f ||
                 MathF.Abs(m[11]) > 1e-6f || MathF.Abs(m[15] - 1f) > 1e-6f)
                 throw new InvalidDataException($"GLB node {nodeIndex} matrix must be affine.");
-            return new Matrix4x4(m[0],m[4],m[8],m[12], m[1],m[5],m[9],m[13], m[2],m[6],m[10],m[14], m[3],m[7],m[11],m[15]);
+            return new Matrix4x4(m[0],m[1],m[2],m[3], m[4],m[5],m[6],m[7], m[8],m[9],m[10],m[11], m[12],m[13],m[14],m[15]);
         }
         Vector3 translation = node.TryGetProperty("translation", out JsonElement t) ? ReadVector3(t, $"GLB node {nodeIndex} translation") : Vector3.Zero;
         Vector3 scale = node.TryGetProperty("scale", out JsonElement sc) ? ReadVector3(sc, $"GLB node {nodeIndex} scale") : Vector3.One;
@@ -459,6 +563,8 @@ public sealed class GlbGeometryImporter
         if (accessor.TryGetProperty("sparse", out JsonElement sparse))
         {
             int sparseCount = sparse.GetProperty("count").GetInt32();
+            if (sparseCount < 1 || sparseCount > count)
+                throw new InvalidDataException($"GLB {semantic} sparse count must be between one and the accessor count.");
             JsonElement sparseIndices = sparse.GetProperty("indices");
             int indexComponentType = sparseIndices.GetProperty("componentType").GetInt32();
             int indexWidth = indexComponentType switch
@@ -577,6 +683,8 @@ public sealed class GlbGeometryImporter
         if (accessor.TryGetProperty("sparse", out JsonElement sparse))
         {
             int sparseCount = sparse.GetProperty("count").GetInt32();
+            if (sparseCount < 1 || sparseCount > count)
+                throw new InvalidDataException("GLB sparse index count must be between one and the accessor count.");
             JsonElement sparseIndices = sparse.GetProperty("indices");
             int sparseIndexWidth = sparseIndices.GetProperty("componentType").GetInt32() switch
             {

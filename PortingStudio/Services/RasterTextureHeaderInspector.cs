@@ -93,21 +93,61 @@ public sealed class RasterTextureHeaderInspector
         Span<byte> header = stackalloc byte[18];
         stream.ReadExactly(header);
 
+        byte idLength = header[0];
         byte colorMapType = header[1];
         byte imageType = header[2];
+        ushort colorMapOrigin = BinaryPrimitives.ReadUInt16LittleEndian(header[3..5]);
+        ushort colorMapLength = BinaryPrimitives.ReadUInt16LittleEndian(header[5..7]);
+        byte colorMapDepth = header[7];
         int width = BinaryPrimitives.ReadUInt16LittleEndian(header[12..14]);
         int height = BinaryPrimitives.ReadUInt16LittleEndian(header[14..16]);
         byte pixelDepth = header[16];
         byte descriptor = header[17];
+        int attributeBits = descriptor & 0x0f;
+        long imageIdEnd = checked(18L + idLength);
+        if (imageIdEnd > stream.Length)
+            throw new InvalidDataException("TGA image ID field is truncated.");
 
-        bool supportedImageType = imageType is 2 or 3 or 10 or 11;
-        bool validDepth = imageType is 2 or 10
-            ? pixelDepth is 16 or 24 or 32
-            : pixelDepth is 8 or 16;
-        if (colorMapType != 0 || !supportedImageType || !validDepth ||
+        bool colorMapped = imageType is 1 or 9;
+        bool trueColor = imageType is 2 or 10;
+        bool grayscale = imageType is 3 or 11;
+        if ((!colorMapped && !trueColor && !grayscale) || colorMapType > 1 ||
             (descriptor & 0xc0) != 0)
             throw new NotSupportedException(
-                "TGA header uses color mapping, an unsupported image type/depth, or reserved descriptor bits.");
+                "TGA header uses an unsupported image type, color-map declaration, or reserved descriptor bits.");
+
+        if (colorMapped)
+        {
+            if (colorMapType != 1 || colorMapLength == 0 ||
+                colorMapDepth is not (15 or 16 or 24 or 32) ||
+                pixelDepth is not (8 or 16) ||
+                (uint)colorMapOrigin + colorMapLength > 65536 ||
+                attributeBits > (colorMapDepth == 16 ? 1 : colorMapDepth == 32 ? 8 : 0))
+                throw new InvalidDataException("TGA color-mapped image has an invalid palette range, palette depth, or pixel-index depth.");
+
+            long paletteEntryBytes = (colorMapDepth + 7) / 8;
+            long paletteBytes = checked((long)colorMapLength * paletteEntryBytes);
+            long paletteEnd = checked(18L + idLength + paletteBytes);
+            if (paletteEnd > stream.Length)
+                throw new InvalidDataException("TGA color map is truncated or extends beyond the file.");
+        }
+        else if (colorMapType != 0)
+        {
+            throw new NotSupportedException("TGA true-color and grayscale variants with a declared color map are not supported.");
+        }
+
+        bool validDepth = trueColor
+            ? pixelDepth is 15 or 16 or 24 or 32
+            : grayscale
+                ? pixelDepth is 8 or 16
+                : pixelDepth is 8 or 16;
+        int maximumAttributes = trueColor
+            ? pixelDepth == 16 ? 1 : pixelDepth == 32 ? 8 : 0
+            : grayscale && pixelDepth == 16 ? 8 : 0;
+        if (!validDepth)
+            throw new NotSupportedException("TGA image uses an unsupported pixel depth.");
+        if (attributeBits > maximumAttributes)
+            throw new InvalidDataException("TGA image declares attribute bits that are not present in its pixel depth.");
 
         ValidatePixels(width, height);
         return new RasterTextureHeader("TGA", width, height);

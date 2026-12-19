@@ -16,7 +16,10 @@ public sealed record DdsTextureInspectionReport(
     bool IsCubeMap,
     string ResourceDimension,
     string CompatibilityAssessment,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    public int Depth { get; init; } = 1;
+}
 
 /// <summary>
 /// Reads DDS metadata without decoding or modifying the texture. Estimates payload
@@ -39,15 +42,19 @@ public sealed class DdsTextureInspector
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         string path = Path.GetFullPath(filePath);
         FileSystemPathSafety.RejectReparsePoints(path, "DDS texture");
-        var info = new FileInfo(path);
-        if (!info.Exists) throw new FileNotFoundException("DDS texture not found.", path);
-        if (info.Length > MaximumFileBytes)
+        cancellationToken.ThrowIfCancellationRequested();
+        // Open once, then use this read-locked handle for all size and header
+        // checks so the inspected metadata cannot be paired with a different
+        // file version after a separate FileInfo lookup.
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.SequentialScan);
+        long sourceLength = stream.Length;
+        if (sourceLength > MaximumFileBytes)
             throw new InvalidDataException("DDS file exceeds the 512 MiB inspection limit.");
-        if (info.Length < LegacyHeaderLength)
+        if (sourceLength < LegacyHeaderLength)
             throw new InvalidDataException("DDS file is shorter than its 128-byte base header.");
 
-        cancellationToken.ThrowIfCancellationRequested();
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         Span<byte> header = stackalloc byte[LegacyHeaderLength];
         stream.ReadExactly(header);
         cancellationToken.ThrowIfCancellationRequested();
@@ -89,7 +96,7 @@ public sealed class DdsTextureInspector
 
         if (dx10)
         {
-            if (stream.Length < LegacyHeaderLength + Dx10HeaderLength)
+            if (sourceLength < LegacyHeaderLength + Dx10HeaderLength)
                 throw new InvalidDataException("DDS declares a DX10 header but the extended header is truncated.");
             Span<byte> dx10Header = stackalloc byte[Dx10HeaderLength];
             stream.ReadExactly(dx10Header);
@@ -138,6 +145,10 @@ public sealed class DdsTextureInspector
                 depth = CheckedDimension(ReadUInt32(header, 24), "depth");
                 resourceDimension = "Texture3D";
             }
+            else
+            {
+                resourceDimension = "Texture2D";
+            }
             if (isCubeMap)
             {
                 cubeFaceCount = BitOperations.PopCount(caps2 & 0x0000fc00u);
@@ -180,8 +191,8 @@ public sealed class DdsTextureInspector
             warnings.Add("BC6H/BC7 metadata and payload sizing are recognized, but pixel decoding is not currently supported by the built-in DDS preview converter.");
         if (payload < 0)
             warnings.Add("Pixel format is not recognized by this inspector; payload size is unknown.");
-        else if (payload > stream.Length - dataOffset)
-            warnings.Add($"Declared texture payload estimate ({payload:N0} bytes) exceeds the remaining file data ({stream.Length - dataOffset:N0} bytes).");
+        else if (payload > sourceLength - dataOffset)
+            warnings.Add($"Declared texture payload estimate ({payload:N0} bytes) exceeds the remaining file data ({sourceLength - dataOffset:N0} bytes).");
 
         string assessment = compressed
             ? "Recognized DDS compression metadata only. Xbox 360 Xenos tiling/swizzling and endian layout are not validated."
@@ -191,7 +202,10 @@ public sealed class DdsTextureInspector
 
         cancellationToken.ThrowIfCancellationRequested();
         return new DdsTextureInspectionReport(path, width, height, mipCount, format,
-            compressed, payload, hasDx10, arraySize, isCubeMap, resourceDimension, assessment, warnings);
+            compressed, payload, hasDx10, arraySize, isCubeMap, resourceDimension, assessment, warnings)
+        {
+            Depth = depth
+        };
     }
 
     private static (string Name, bool Compressed, int BlockBytes, int BytesPerPixel) MapLegacyFormat(uint flags, uint fourCc, uint rgbBits)
@@ -215,6 +229,8 @@ public sealed class DdsTextureInspector
         }
         if ((flags & 0x40) != 0 && rgbBits == 32)
             return ("RGBA/BGRA 32-bit (channel masks recorded in source header)", false, 0, 4);
+        if ((flags & 0x40) != 0 && rgbBits == 24)
+            return ("RGB 24-bit (channel masks recorded in source header)", false, 0, 3);
         if ((flags & 0x40) != 0 && rgbBits == 16)
             return ("RGB 16-bit (channel masks recorded in source header)", false, 0, 2);
         return ("Unknown legacy DDS format", false, 0, 0);

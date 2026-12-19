@@ -1,0 +1,100 @@
+<Window x:Class="PortingStudio.TtGamesTextureSheetExtractionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TT Games TSH Texture Extraction"
+        Width="820" Height="650" MinWidth="700" MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        Background="#10141D" Foreground="#F1F4FA"
+        Closing="Window_Closing">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="TT GAMES TEXTURE SHEETS" Foreground="#8BE0B0"
+                       FontSize="11" FontWeight="Bold"/>
+            <TextBlock Text="Extract a TSH atlas and crop metadata" FontSize="23"
+                       FontWeight="Bold" Margin="0,5,0,0"/>
+            <TextBlock Text="Supports the documented NuTextureSheet versions 4 and 5. The embedded DDS atlas is preserved intact and each entry's UV/crop/trim/hash metadata is exported to JSON."
+                       Foreground="#B8C7DF" TextWrapping="Wrap" Margin="0,7,0,0"/>
+        </StackPanel>
+        <Border Grid.Row="1" Background="#191F2B" CornerRadius="9"
+                Padding="13" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="SOURCE TSH FILE" Foreground="#A6B0C2"
+                               FontSize="10" FontWeight="Bold"/>
+                    <TextBox x:Name="SourceBox" Height="33" Margin="0,6,8,0"
+                             VerticalContentAlignment="Center"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Browse..."
+                        Click="BrowseSource_Click" VerticalAlignment="Bottom"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="2" Background="#191F2B" CornerRadius="9"
+                Padding="13" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="NEW OUTPUT DIRECTORY (MUST NOT EXIST)"
+                               Foreground="#A6B0C2" FontSize="10" FontWeight="Bold"/>
+                    <TextBox x:Name="OutputBox" Height="33" Margin="0,6,8,0"
+                             VerticalContentAlignment="Center"/>
+                </StackPanel>
+                <Button Grid.Column="1" Content="Choose Parent..."
+                        Click="BrowseOutput_Click" VerticalAlignment="Bottom"/>
+            </Grid>
+        </Border>
+        <Border Grid.Row="3" Background="#191F2B" CornerRadius="9" Padding="13">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="EXTRACTION REPORT" Foreground="#8BE0B0"
+                               FontWeight="Bold" FontSize="10"/>
+                    <TextBlock x:Name="StatusText"
+                               Text="Choose a TSH file and a new output directory."
+                               TextWrapping="Wrap" Foreground="#B8C7DF"
+                               Margin="0,7,0,9"/>
+                </StackPanel>
+                <TextBox Grid.Row="1" x:Name="ReportBox" IsReadOnly="True"
+                         AcceptsReturn="True" TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         Background="#111722" Foreground="#E1E8F3"
+                         BorderThickness="0" FontFamily="Consolas"
+                         FontSize="12" Padding="10"/>
+            </Grid>
+        </Border>
+        <DockPanel Grid.Row="4" Margin="0,14,0,0">
+            <TextBlock DockPanel.Dock="Left"
+                       Text="TSH repacking and native Xbox 360 resource generation are not performed."
+                       Foreground="#E5C58A" VerticalAlignment="Center"
+                       TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                <Button x:Name="ExtractButton" Content="Extract TSH"
+                        Click="Extract_Click" Background="#28634F"/>
+                <Button x:Name="ExtractCropsButton" Content="Extract Crops"
+                        Click="ExtractCrops_Click" IsEnabled="False"
+                        Background="#526B48"/>
+                <Button x:Name="CancelButton" Content="Cancel"
+                        Click="Cancel_Click" IsEnabled="False"
+                        Background="#713C43"/>
+                <Button Content="Close" Click="Close_Click"
+                        Background="#33415F" Margin="0"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

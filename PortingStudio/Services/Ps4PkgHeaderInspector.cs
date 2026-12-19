@@ -38,7 +38,24 @@ public sealed record Ps4PkgHeaderReport(
     int EncryptedEntryCount,
     IReadOnlyList<Ps4PkgEntryReport> EntryPreview,
     string Assessment,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    public string ContentTypeName => Ps4PkgContentTypes.Describe(ContentType);
+}
+
+public static class Ps4PkgContentTypes
+{
+    // These are public content-type descriptions, not a complete classification
+    // of retail, patch, remaster, or add-on package behavior.
+    public static string Describe(uint value) => value switch
+    {
+        0x1A => "PS4 game data",
+        0x1B => "PS4 additional content",
+        0x1C => "PS4 additional license",
+        0x1E => "PS4 delta patch",
+        _ => $"Unknown content type (0x{value:X})"
+    };
+}
 
 /// <summary>
 /// Bounded, read-only inspection of public PS4 PKG header and entry-table metadata.
@@ -94,14 +111,20 @@ public sealed class Ps4PkgHeaderInspector
         string path = Path.GetFullPath(pkgPath);
         if (!File.Exists(path)) throw new FileNotFoundException("PS4 PKG file not found.", path);
 
-        var info = new FileInfo(path);
         FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
-        if (info.Length < HeaderSize)
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 128 * 1024, FileOptions.RandomAccess);
+        long actualLength = stream.Length;
+        if (actualLength < HeaderSize)
             throw new InvalidDataException("PS4 PKG is shorter than the documented 0x5A0-byte public header.");
 
+        // Keep one read-only handle for the complete inspection. On Windows the
+        // FileShare.Read contract prevents a writer from swapping header/table
+        // contents between the two reads.
         byte[] header = new byte[HeaderSize];
-        using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-            stream.ReadExactly(header);
+        stream.Position = 0;
+        stream.ReadExactly(header);
 
         uint magic = U32(header, 0x00);
         if (magic != PkgMagic)
@@ -136,37 +159,38 @@ public sealed class Ps4PkgHeaderInspector
         bool entryTableStartsAfterHeader = entryCount == 0 || entryTableOffset >= HeaderSize;
         bool entryTableValid =
             entryTableStartsAfterHeader &&
-            entryTableOffset <= (ulong)info.Length &&
-            entryBytes <= (ulong)info.Length - Math.Min(entryTableOffset, (ulong)info.Length);
+            entryTableOffset <= (ulong)actualLength &&
+            entryBytes <= (ulong)actualLength - Math.Min(entryTableOffset, (ulong)actualLength);
         if (!entryTableStartsAfterHeader)
             warnings.Add("The declared entry table overlaps the fixed 0x5A0-byte PKG header.");
         else if (!entryTableValid)
             warnings.Add("The declared entry table extends beyond the package file.");
 
-        if (bodyOffset > (ulong)info.Length || bodySize > (ulong)info.Length - Math.Min(bodyOffset, (ulong)info.Length))
+        if (bodyOffset > (ulong)actualLength || bodySize > (ulong)actualLength - Math.Min(bodyOffset, (ulong)actualLength))
             warnings.Add("The declared package body range extends beyond the package file.");
 
         if (contentSize > 0 &&
-            (contentOffset > (ulong)info.Length || contentSize > (ulong)info.Length - Math.Min(contentOffset, (ulong)info.Length)))
+            (contentOffset > (ulong)actualLength || contentSize > (ulong)actualLength - Math.Min(contentOffset, (ulong)actualLength)))
             warnings.Add("The declared package content range extends beyond the package file.");
 
         if (pfsImageCount > 0 &&
-            (pfsImageOffset > (ulong)info.Length || pfsImageSize > (ulong)info.Length - Math.Min(pfsImageOffset, (ulong)info.Length)))
+            (pfsImageOffset > (ulong)actualLength || pfsImageSize > (ulong)actualLength - Math.Min(pfsImageOffset, (ulong)actualLength)))
             warnings.Add("The declared external PFS image range extends beyond the package file.");
 
-        if (declaredPackageSize != 0 && declaredPackageSize != (ulong)info.Length)
-            warnings.Add($"Header package size ({declaredPackageSize}) differs from actual file size ({info.Length}).");
+        if (declaredPackageSize != 0 && declaredPackageSize != (ulong)actualLength)
+            warnings.Add($"Header package size ({declaredPackageSize}) differs from actual file size ({actualLength}).");
 
         if (string.IsNullOrWhiteSpace(contentId))
             warnings.Add("The package content ID is empty or unavailable in the public header.");
 
         var preview = new List<Ps4PkgEntryReport>(Math.Min((int)entryCount, MaximumPreviewEntries));
+        var validEntryRanges = new List<(ulong Start, ulong End)>(
+            Math.Min((int)entryCount, 100_000));
         int invalidEntryRangeCount = 0;
         int encryptedEntryCount = 0;
 
         if (entryTableValid && entryCount > 0)
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             stream.Position = checked((long)entryTableOffset);
             byte[] entry = new byte[EntrySize];
             for (uint index = 0; index < entryCount; index++)
@@ -183,8 +207,8 @@ public sealed class Ps4PkgHeaderInspector
                 bool encrypted = (flags1 & 0x80000000) != 0;
 
                 if (encrypted) encryptedEntryCount++;
-                bool outsidePackage = dataOffset > (ulong)info.Length ||
-                    dataSize > (ulong)info.Length - Math.Min((ulong)dataOffset, (ulong)info.Length);
+                bool outsidePackage = dataOffset > (ulong)actualLength ||
+                    dataSize > (ulong)actualLength - Math.Min((ulong)dataOffset, (ulong)actualLength);
                 ulong dataEnd = (ulong)dataOffset + dataSize;
                 bool overlapsFixedHeader = dataSize > 0 && dataOffset < HeaderSize;
                 bool overlapsEntryTable = dataSize > 0 && entryTableValid &&
@@ -193,6 +217,8 @@ public sealed class Ps4PkgHeaderInspector
 
                 if (outsidePackage || overlapsFixedHeader || overlapsEntryTable)
                     invalidEntryRangeCount++;
+                else if (dataSize > 0)
+                    validEntryRanges.Add(((ulong)dataOffset, dataEnd));
 
                 if (preview.Count < MaximumPreviewEntries)
                 {
@@ -205,8 +231,25 @@ public sealed class Ps4PkgHeaderInspector
             }
         }
 
+        validEntryRanges.Sort(static (left, right) =>
+            left.Start != right.Start ? left.Start.CompareTo(right.Start) : left.End.CompareTo(right.End));
+        ulong furthestEntryEnd = 0;
+        int overlappingEntryRangeCount = 0;
+        foreach ((ulong start, ulong end) in validEntryRanges)
+        {
+            if (start < furthestEntryEnd)
+                overlappingEntryRangeCount++;
+            if (end > furthestEntryEnd)
+                furthestEntryEnd = end;
+        }
+        if (overlappingEntryRangeCount > 0)
+        {
+            invalidEntryRangeCount += overlappingEntryRangeCount;
+            warnings.Add($"{overlappingEntryRangeCount:N0} PKG entry payload range(s) overlap another entry payload.");
+        }
+
         if (invalidEntryRangeCount > 0)
-            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap fixed header/entry-table metadata.");
+            warnings.Add($"{invalidEntryRangeCount:N0} PKG entry data range(s) are outside the package or overlap fixed header/entry-table metadata or another payload.");
 
         cancellationToken.ThrowIfCancellationRequested();
         string assessment = pfsImageCount > 0
@@ -217,7 +260,7 @@ public sealed class Ps4PkgHeaderInspector
             path, packageType, fileCount, entryCount, scEntryCount, entryCountMirror,
             entryTableOffset, bodyOffset, bodySize, contentOffset, contentSize,
             contentId, drmType, contentType, contentFlags, pfsImageCount, pfsImageOffset,
-            pfsImageSize, declaredPackageSize, info.Length, invalidEntryRangeCount,
+            pfsImageSize, declaredPackageSize, actualLength, invalidEntryRangeCount,
             encryptedEntryCount, preview.AsReadOnly(), assessment, warnings.AsReadOnly());
     }
 
@@ -229,28 +272,39 @@ public sealed class Ps4PkgHeaderInspector
         string pkgPath,
         CancellationToken cancellationToken = default)
     {
-        Ps4PkgHeaderReport report = Inspect(pkgPath, cancellationToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pkgPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        string path = Path.GetFullPath(pkgPath);
+        if (!File.Exists(path))
+            throw new FileNotFoundException("PS4 PKG file not found.", path);
+        FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
+
+        // Acquire the read-only handle before inspecting the header. Keeping this
+        // handle open across both reads prevents a same-length table/payload rewrite
+        // between validation and enumeration on platforms honoring FileShare.
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 128 * 1024, FileOptions.RandomAccess);
+        long lockedLength = stream.Length;
+        Ps4PkgHeaderReport report = Inspect(path, cancellationToken);
+        if (stream.Length != lockedLength || report.ActualPackageSize != lockedLength)
+            throw new InvalidDataException("PKG file length changed during stable entry-table inspection.");
         if (report.EntryCount > 100_000)
             throw new InvalidDataException("PKG entry count exceeds the 100,000-entry extraction-planning limit.");
         if (report.InvalidEntryRangeCount > 0)
-            throw new InvalidDataException("PKG contains invalid entry payload ranges; no entries were extracted.");
+            throw new InvalidDataException("PKG contains invalid or overlapping entry payload ranges; no entries were enumerated.");
         if (report.Warnings.Any(warning =>
                 warning.Contains("entry table overlaps", StringComparison.OrdinalIgnoreCase) ||
                 warning.Contains("entry table extends", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("PKG entry table range is invalid; no entries were extracted.");
+            throw new InvalidDataException("PKG entry table range is invalid; no entries were enumerated.");
         if (report.EntryCount > 0 &&
             report.EntryPreview.Count != Math.Min((int)report.EntryCount, MaximumPreviewEntries))
-            throw new InvalidDataException("PKG entry table could not be fully validated; no entries were extracted.");
+            throw new InvalidDataException("PKG entry table could not be fully validated; no entries were enumerated.");
 
         var entries = new List<Ps4PkgEntryReport>(checked((int)report.EntryCount));
         if (report.EntryCount == 0)
             return entries.AsReadOnly();
 
-        string path = Path.GetFullPath(pkgPath);
-        FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length != report.ActualPackageSize)
-            throw new InvalidDataException("PKG file length changed between header inspection and entry enumeration.");
         ulong tableBytes = checked((ulong)report.EntryCount * EntrySize);
         if (report.EntryTableOffset > (ulong)stream.Length ||
             tableBytes > (ulong)stream.Length - report.EntryTableOffset)

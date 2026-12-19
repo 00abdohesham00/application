@@ -304,7 +304,10 @@ public static class CompatibilityReportExporter
             throw new ArgumentException("The export directory is invalid.", nameof(path));
         }
 
+        FileSystemPathSafety.RejectReparsePoints(fullPath, "Compatibility report output path");
+        FileSystemPathSafety.RejectReparsePoints(directory, "Compatibility report output directory");
         Directory.CreateDirectory(directory);
+        FileSystemPathSafety.RejectReparsePoints(directory, "Compatibility report output directory");
 
         string temporaryPath =
             fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";

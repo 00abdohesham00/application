@@ -34,6 +34,8 @@ public sealed class SourceAssetDuplicateAnalyzer
         var byHash = new Dictionary<string, List<SourceAssetDuplicateFile>>(
             StringComparer.OrdinalIgnoreCase);
         var warnings = new List<string>();
+        var seenPaths = new HashSet<string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         int processedFiles = 0;
         int filesHashed = 0;
         long bytesHashed = 0;
@@ -49,6 +51,11 @@ public sealed class SourceAssetDuplicateAnalyzer
             {
                 ArgumentException.ThrowIfNullOrWhiteSpace(path);
                 string fullPath = Path.GetFullPath(path);
+                if (!seenPaths.Add(fullPath))
+                {
+                    warnings.Add($"Skipped repeated source path '{Path.GetFileName(fullPath)}' in duplicate audit input.");
+                    continue;
+                }
                 if (!File.Exists(fullPath))
                     throw new FileNotFoundException("Source asset was not found.", fullPath);
                 FileSystemPathSafety.RejectReparsePoints(fullPath, "Duplicate-audit source asset");
