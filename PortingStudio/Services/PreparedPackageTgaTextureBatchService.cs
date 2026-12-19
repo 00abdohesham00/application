@@ -198,7 +198,7 @@ public sealed class PreparedPackageTgaTextureBatchService
             }
 
             var report = new PreparedPackageTgaTextureBatchReport(
-                "PortingStudio.PreparedPackageTgaTextureBatch.v1",
+                "PortingStudio.PreparedPackageTgaTextureBatch.v2",
                 DateTimeOffset.UtcNow,
                 endianMode,
                 sources.Length,
