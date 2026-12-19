@@ -76,6 +76,16 @@ try
         issue.Contains("layout descriptor", StringComparison.OrdinalIgnoreCase)),
         "TGA batch verifier rejects a layout sidecar that disagrees with the package manifest");
     File.WriteAllBytes(layoutDescriptorPath, originalLayoutDescriptor);
+    byte[] originalBatchPayload = File.ReadAllBytes(tgaPayloadPath);
+    byte[] changedBatchPayload = (byte[])originalBatchPayload.Clone();
+    changedBatchPayload[^1] ^= 0x33;
+    File.WriteAllBytes(tgaPayloadPath, changedBatchPayload);
+    PreparedPackageTgaTextureBatchVerificationReport changedBatchPayloadReport =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
+    Assert(!changedBatchPayloadReport.IsValid && changedBatchPayloadReport.Issues.Any(issue =>
+        issue.Contains("layout descriptor failed package verification", StringComparison.OrdinalIgnoreCase)),
+        "TGA batch verifier detects payload replacement using the descriptor's package SHA-256");
+    File.WriteAllBytes(tgaPayloadPath, originalBatchPayload);
     File.Delete(layoutDescriptorPath);
     PreparedPackageTgaTextureBatchVerificationReport missingLayout =
         new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
