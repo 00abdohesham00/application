@@ -231,6 +231,22 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         if (tiledDdsManifests.Length == 0)
             Add("Tiled DDS mip package", root, "INFO", "No tiled DDS mip package was discovered.");
 
+        string[] tgaTextureManifests = Find(files, TgaXbox360TexturePackageBuilder.ManifestFileName);
+        foreach (string manifest in tgaTextureManifests)
+        {
+            string directory = Path.GetDirectoryName(manifest)!;
+            Run("TGA to Xenos surface package", manifest, () =>
+            {
+                TgaXbox360TextureVerificationReport result =
+                    new TgaXbox360TexturePackageVerifier().Verify(manifest, cancellationToken: cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "TGA-derived tiled RGBA8 surface manifest, payload length and SHA-256 verified; source replay is not claimed.");
+        }
+        if (tgaTextureManifests.Length == 0)
+            Add("TGA to Xenos surface package", root, "INFO",
+                "No TGA-derived Xenos surface package manifest was discovered.");
+
         string[] layouts = files.Where(path =>
             path.EndsWith(".xenos2d.layout.json", StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (string layout in layouts)
@@ -243,6 +259,32 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 if (!result.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Errors.Take(64)));
             }, "Explicit resource descriptor, package byte ranges and package SHA-256 verified.");
+            Xbox360TextureResourceLayout? parsedLayout = null;
+            Run("Xenos resource address assessment", layout, () =>
+            {
+                Xbox360TextureResourcePackageVerificationReport package =
+                    new Xbox360TextureResourcePackageVerifier().Verify(layout, dataPath, cancellationToken);
+                if (!package.IsValid)
+                    throw new InvalidDataException("Address assessment skipped because the resource package failed structural verification.");
+                parsedLayout = new Xbox360TextureResourceLayoutReader().Read(layout, cancellationToken);
+            }, "Resource layout parsed for conservative tiled-address assessment.");
+            if (parsedLayout is not null)
+            {
+                Xbox360TextureResourceAddressAuditReport address =
+                    new Xbox360TextureResourceAddressAuditor().Audit(parsedLayout, cancellationToken);
+                if (!address.AllSubresourcesAssessable || !address.AllDeclaredRangesCoverConservativeUpperBounds)
+                {
+                    string[] warnings = address.Warnings.Take(64).ToArray();
+                    Add("Xenos resource address assessment", layout, "INFO",
+                        "One or more subresources could not be fully assessed or did not cover the conservative address upper bound; this is a screening warning, not proof of an invalid native allocation.",
+                        warnings.Length == 0 ? ["Address assessment did not establish complete coverage."] : warnings);
+                }
+                else
+                {
+                    Add("Xenos resource address assessment", layout, "PASS",
+                        "Every subresource covers the current conservative tiled-address upper bound; this is not hardware certification.");
+                }
+            }
         }
         if (layouts.Length == 0)
             Add("Xenos resource layout", root, "INFO", "No schema-v1 Xenos 2D resource layout sidecar was discovered.");
