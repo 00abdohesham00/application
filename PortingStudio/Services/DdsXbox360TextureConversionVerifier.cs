@@ -55,7 +55,12 @@ public sealed class DdsXbox360TextureConversionVerifier
             if (manifestStream.Length != manifestBytes.LongLength)
                 throw new IOException("Xenos texture manifest length changed during verification.");
 
-            using JsonDocument document = JsonDocument.Parse(manifestBytes);
+            using JsonDocument document = JsonDocument.Parse(manifestBytes, new JsonDocumentOptions
+            {
+                MaxDepth = 16,
+                CommentHandling = JsonCommentHandling.Disallow,
+                AllowTrailingCommas = false
+            });
             RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
             if (document.RootElement.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("Xenos texture manifest root must be a JSON object.");
@@ -80,6 +85,8 @@ public sealed class DdsXbox360TextureConversionVerifier
 
             if (manifest.SchemaVersion != 1)
                 issues.Add("Unsupported Xenos texture manifest schema version.");
+            if (manifest.CreatedUtc == default)
+                issues.Add("Manifest creation timestamp is missing or invalid.");
             if (!string.Equals(manifest.OutputFileName, ExpectedOutputFileName, StringComparison.Ordinal))
                 issues.Add("Manifest output file name is missing or unsupported.");
             if (!string.Equals(manifest.Conversion, ExpectedConversion, StringComparison.Ordinal))
@@ -110,29 +117,45 @@ public sealed class DdsXbox360TextureConversionVerifier
                 issues.Add("Manifest endian mode is unsupported.");
             if (manifest.OutputBytes <= 0 || manifest.OutputBytes > MaximumPayloadBytes)
                 issues.Add("Manifest output byte count is outside the supported range.");
-            if (manifest.Limitations is null || manifest.Limitations.Count == 0)
-                issues.Add("Manifest limitations are missing.");
+            if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 32 ||
+                manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 2048))
+                issues.Add("Manifest limitations are missing or outside supported bounds.");
 
             if (issues.Count > 0)
                 return new DdsXbox360TextureVerificationReport(
                     false, false, false, 0, null, issues.AsReadOnly());
 
             string directory = Path.GetDirectoryName(manifestFullPath)!;
+            FileSystemPathSafety.RejectReparsePoints(directory, "Xenos texture package directory");
             string outputPath = Path.Combine(directory, ExpectedOutputFileName);
             FileSystemPathSafety.RejectReparsePoints(outputPath, "Xenos texture output");
-            using var outputStream = new FileStream(
-                outputPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                128 * 1024, FileOptions.SequentialScan);
-            actualOutputBytes = outputStream.Length;
+
+            var expectedFiles = new HashSet<string>(StringComparer.Ordinal)
+            {
+                Path.GetFileName(manifestFullPath),
+                ExpectedOutputFileName
+            };
+            int entryCount = 0;
+            foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++entryCount > 2)
+                    throw new InvalidDataException("Xenos texture package contains unexpected files or directories.");
+                FileAttributes attributes = File.GetAttributes(entryPath);
+                if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                    throw new InvalidDataException("Xenos texture package cannot contain subdirectories or reparse points.");
+                if (!expectedFiles.Remove(Path.GetFileName(entryPath)))
+                    throw new InvalidDataException("Xenos texture package contains an unlisted or duplicate file.");
+            }
+            if (expectedFiles.Count != 0)
+                throw new InvalidDataException("Xenos texture package is missing its manifest or texture payload.");
+
+            (actualOutputHash, actualOutputBytes) = HashFile(outputPath, cancellationToken);
             if (actualOutputBytes != manifest.OutputBytes)
                 issues.Add("Xenos texture output length does not match the manifest.");
-            else
-            {
-                actualOutputHash = Convert.ToHexString(SHA256.HashData(outputStream));
-                if (!string.Equals(actualOutputHash, manifest.OutputSha256,
-                    StringComparison.OrdinalIgnoreCase))
-                    issues.Add("Xenos texture output SHA-256 does not match the manifest.");
-            }
+            else if (!string.Equals(actualOutputHash, manifest.OutputSha256,
+                StringComparison.OrdinalIgnoreCase))
+                issues.Add("Xenos texture output SHA-256 does not match the manifest.");
 
             if (!string.IsNullOrWhiteSpace(sourceDdsPath) && issues.Count == 0)
             {
@@ -166,14 +189,16 @@ public sealed class DdsXbox360TextureConversionVerifier
                     }
                     else
                     {
-                        outputStream.Position = 0;
+                        using var replayStream = new FileStream(
+                            outputPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                            128 * 1024, FileOptions.SequentialScan);
                         byte[] buffer = new byte[128 * 1024];
                         int offset = 0;
                         while (offset < replayed.Length)
                         {
                             cancellationToken.ThrowIfCancellationRequested();
                             int wanted = Math.Min(buffer.Length, replayed.Length - offset);
-                            int read = outputStream.Read(buffer, 0, wanted);
+                            int read = replayStream.Read(buffer, 0, wanted);
                             if (read == 0)
                                 throw new EndOfStreamException("Xenos output ended during conversion replay.");
                             if (!replayed.AsSpan(offset, read).SequenceEqual(buffer.AsSpan(0, read)))
@@ -183,6 +208,8 @@ public sealed class DdsXbox360TextureConversionVerifier
                             }
                             offset += read;
                         }
+                        if (replayStream.ReadByte() != -1 || replayStream.Length != replayed.LongLength)
+                            issues.Add("Xenos output length changed during conversion replay.");
                         conversionReplayed = issues.Count == 0;
                     }
                 }
@@ -199,6 +226,30 @@ public sealed class DdsXbox360TextureConversionVerifier
         return new DdsXbox360TextureVerificationReport(
             issues.Count == 0, sourceVerified, conversionReplayed,
             actualOutputBytes, actualOutputHash, issues.AsReadOnly());
+    }
+
+    private static (string Sha256, long BytesRead) HashFile(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        long initialLength = stream.Length;
+        long bytesRead = 0;
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+            bytesRead = checked(bytesRead + read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (stream.Length != initialLength || bytesRead != initialLength)
+            throw new IOException("Xenos texture payload changed length while it was being verified.");
+        return (Convert.ToHexString(hash.GetHashAndReset()), bytesRead);
     }
 
     private static bool IsSha256(string? value) =>
