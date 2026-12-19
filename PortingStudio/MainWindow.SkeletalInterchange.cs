@@ -58,6 +58,7 @@ public partial class MainWindow
                 AddCancelObjAssetSceneExportButton(toolbar);
                 AddAssetScenePsmBExportButton(toolbar);
                 AddAssetScenePsmBImportButton(toolbar);
+                AddAssetSceneDependencyAuditButton(toolbar);
                 AddSkeletalPalettePartitionButton(toolbar);
                 AddPreparedPackageSkeletalIntegrationButton(toolbar);
                 return;
@@ -81,7 +82,8 @@ public partial class MainWindow
         AddObjAssetSceneExportButton(toolbar);
         AddCancelObjAssetSceneExportButton(toolbar);
                 AddAssetScenePsmBExportButton(toolbar);
-                AddAssetScenePsmBImportButton(toolbar);
+        AddAssetScenePsmBImportButton(toolbar);
+        AddAssetSceneDependencyAuditButton(toolbar);
         AddSkeletalPalettePartitionButton(toolbar);
                 AddPreparedPackageSkeletalIntegrationButton(toolbar);
     }
