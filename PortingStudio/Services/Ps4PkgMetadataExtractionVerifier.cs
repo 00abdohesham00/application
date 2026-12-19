@@ -318,22 +318,42 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             issues.Add($"Extraction report examined {report.EntriesExamined} entries, but the source PKG contains {sourceEntries.Count}.");
 
         var matched = new bool[sourceEntries.Count];
+        var sourceIndexesById = new Dictionary<uint, List<int>>();
+        var sourceIndexesByIdAndName = new Dictionary<(uint EntryId, string EntryName), Queue<int>>();
+        for (int index = 0; index < sourceEntries.Count; index++)
+        {
+            Ps4PkgEntryReport sourceEntry = sourceEntries[index];
+            if (!sourceIndexesById.TryGetValue(sourceEntry.Id, out List<int>? idIndexes))
+            {
+                idIndexes = new List<int>();
+                sourceIndexesById.Add(sourceEntry.Id, idIndexes);
+            }
+            idIndexes.Add(index);
+
+            var key = (sourceEntry.Id, sourceEntry.KnownName);
+            if (!sourceIndexesByIdAndName.TryGetValue(key, out Queue<int>? namedIndexes))
+            {
+                namedIndexes = new Queue<int>();
+                sourceIndexesByIdAndName.Add(key, namedIndexes);
+            }
+            namedIndexes.Enqueue(index);
+        }
+
         int matchedCount = 0;
         long sourceBytesHashed = 0;
         foreach (Ps4PkgExtractedMetadataEntry extracted in report.ExtractedEntries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int sourceIndex = -1;
-            int candidateCount = 0;
-            for (int index = 0; index < sourceEntries.Count; index++)
+            int candidateCount = sourceIndexesById.TryGetValue(extracted.EntryId, out List<int>? candidates)
+                ? candidates.Count
+                : 0;
+            int sourceIndex = candidateCount == 1 ? candidates![0] : -1;
+            if (sourceIndex >= 0 && matched[sourceIndex])
             {
-                if (!matched[index] && sourceEntries[index].Id == extracted.EntryId)
-                {
-                    sourceIndex = index;
-                    candidateCount++;
-                }
+                candidateCount = 0;
+                sourceIndex = -1;
             }
-            if (candidateCount != 1)
+            if (candidateCount != 1 || sourceIndex < 0)
             {
                 issues.Add($"Extracted entry 0x{extracted.EntryId:X4} maps to {candidateCount} unmatched source records; provenance is ambiguous.");
                 continue;
@@ -376,25 +396,22 @@ public sealed class Ps4PkgMetadataExtractionVerifier
         foreach (Ps4PkgSkippedMetadataEntry skipped in report.SkippedEntries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            int sourceIndex = -1;
-            for (int index = 0; index < sourceEntries.Count; index++)
-            {
-                if (matched[index])
-                    continue;
-                Ps4PkgEntryReport candidate = sourceEntries[index];
-                if (candidate.Id == skipped.EntryId &&
-                    string.Equals(candidate.KnownName, skipped.EntryName, StringComparison.Ordinal))
-                {
-                    sourceIndex = index;
-                    break;
-                }
-            }
-            if (sourceIndex < 0)
+            var key = (skipped.EntryId, skipped.EntryName);
+            if (!sourceIndexesByIdAndName.TryGetValue(key, out Queue<int>? candidates))
             {
                 issues.Add($"Skipped entry 0x{skipped.EntryId:X4} does not map to an unmatched source PKG record.");
                 continue;
             }
-            matched[sourceIndex] = true;
+
+            while (candidates.Count > 0 && matched[candidates.Peek()])
+                candidates.Dequeue();
+            if (candidates.Count == 0)
+            {
+                issues.Add($"Skipped entry 0x{skipped.EntryId:X4} does not map to an unmatched source PKG record.");
+                continue;
+            }
+
+            matched[candidates.Dequeue()] = true;
             matchedCount++;
         }
 
