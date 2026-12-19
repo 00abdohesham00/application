@@ -1,3 +1,8 @@
+## Fingerprint report cancellation and test fixture correction (2026-12-19; CI pending)
+
+- Passed cancellation through report-model invariant validation for large inventories.
+- Corrected the JSON tampering fixtures to inject actual duplicate/unsupported JSON property names, rather than escaped backslash sequences.
+
 ## Validated PS4 fingerprint report persistence (2026-12-19; CI pending)
 
 - Added `Ps4PkgFingerprintReportFileService` with bounded 64 MiB read/write, strict schema/entry-property checks, duplicate/case-variant JSON property rejection, and inventory invariant validation through the comparison service.

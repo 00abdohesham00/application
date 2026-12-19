@@ -36,7 +36,7 @@ try
     string duplicatePropertyReport = Path.Combine(root, "duplicate-property-report.json");
     File.WriteAllText(duplicatePropertyReport,
         File.ReadAllText(fingerprintReportPath).Replace(
-            "\\"schemaVersion\\": 1", "\\"schemaVersion\\": 1, \\"schemaVersion\\": 1",
+            "\"schemaVersion\": 1", "\"schemaVersion\": 1, \"schemaVersion\": 1",
             StringComparison.Ordinal));
     bool duplicatePropertyRejected = false;
     try { _ = reportFiles.Read(duplicatePropertyReport); }
@@ -47,14 +47,13 @@ try
     string unknownPropertyReport = Path.Combine(root, "unknown-property-report.json");
     File.WriteAllText(unknownPropertyReport,
         File.ReadAllText(fingerprintReportPath).Replace(
-            "\\"schemaVersion\\": 1", "\\"schemaVersion\\": 1, \\"untrustedExtra\\": true",
+            "\"schemaVersion\": 1", "\"schemaVersion\": 1, \"untrustedExtra\": true",
             StringComparison.Ordinal));
     bool unknownPropertyRejected = false;
     try { _ = reportFiles.Read(unknownPropertyReport); }
     catch (InvalidDataException) { unknownPropertyRejected = true; }
     if (!unknownPropertyRejected)
         throw new Exception("PKG fingerprint report reader accepted an unsupported JSON property.");
-
 
     var beforeInventory = new Ps4PkgFingerprintReport(
         1, "before.pkg", 1024, "CONTENT-A", 5, 20, 1,

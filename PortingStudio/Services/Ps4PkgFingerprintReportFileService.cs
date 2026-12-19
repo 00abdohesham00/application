@@ -36,7 +36,7 @@ public sealed class Ps4PkgFingerprintReportFileService
         ArgumentException.ThrowIfNullOrWhiteSpace(reportPath);
         ArgumentNullException.ThrowIfNull(report);
         cancellationToken.ThrowIfCancellationRequested();
-        ValidateModel(report);
+        ValidateModel(report, cancellationToken);
 
         string output = Path.GetFullPath(reportPath);
         string? parent = Path.GetDirectoryName(output);
@@ -112,9 +112,10 @@ public sealed class Ps4PkgFingerprintReportFileService
         return report;
     }
 
-    private static void ValidateModel(Ps4PkgFingerprintReport report)
+    private static void ValidateModel(
+        Ps4PkgFingerprintReport report, CancellationToken cancellationToken)
     {
-        _ = new Ps4PkgFingerprintComparisonService().Compare(report, report);
+        _ = new Ps4PkgFingerprintComparisonService().Compare(report, report, cancellationToken);
     }
 
     private static void ValidateJson(JsonElement root)

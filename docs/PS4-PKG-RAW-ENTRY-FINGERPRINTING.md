@@ -46,3 +46,5 @@ The full entry-table reader now acquires its read-only source handle before insp
 ### Validated fingerprint report files
 
 Raw-entry fingerprint JSON is now written through a bounded report-file service. Before publication it serializes to a same-directory temporary file, reopens the temporary report, rejects duplicate/case-variant or unsupported JSON properties, checks required schema fields and entry bounds, and runs the comparison service's full inventory invariant validation. Only after that round-trip succeeds is the report atomically moved into place. The reader can validate report structure and internal totals but cannot independently recompute raw payload hashes without the original PKG.
+
+The writer/reader validation also observes cancellation while checking entry invariants, so a very large inventory does not force the UI to wait through a complete second validation pass after cancellation has been requested.
