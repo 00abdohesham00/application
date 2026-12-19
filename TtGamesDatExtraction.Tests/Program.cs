@@ -657,7 +657,8 @@ try
     var logicalEntries = new[]
     {
         new TtGamesDatLogicalFile(0, "textures/hero.bin", 40, true, "chunk2-index-hint"),
-        new TtGamesDatLogicalFile(1, "unresolved-name", 41, false, "unresolved")
+        new TtGamesDatLogicalFile(1, "unresolved-name", 41, false, "unresolved"),
+        new TtGamesDatLogicalFile(2, "fallback-name.bin", 41, true, "file-id-order-fallback")
     };
     string logicalOutput = Path.Combine(root, "logical-extracted");
     TtGamesDatLogicalExtractionReport logicalExtraction =
@@ -665,10 +666,12 @@ try
             logicalDatPath, logicalEntries, logicalPhysicalRecords, logicalOutput);
     Check("Reconstructs safe logical CC4 paths using resolved physical-record mappings",
         logicalExtraction.FilesWritten == 1 && logicalExtraction.UnresolvedNamesSkipped == 1 &&
+        logicalExtraction.UnresolvedMappingsSkipped == 1 &&
         File.ReadAllBytes(Path.Combine(logicalOutput, "textures", "hero.bin"))
             .SequenceEqual(new byte[] { 10, 11, 12, 13 }));
     Check("Writes logical extraction provenance including mapping method and output SHA-256",
         logicalExtraction.Files.Single().MappingMethod == "chunk2-index-hint" &&
+        logicalExtraction.UnresolvedMappingsSkipped == 1 &&
         logicalExtraction.Files.Single().Sha256.Length == 64 &&
         File.Exists(Path.Combine(logicalOutput, "logical-extraction-manifest.json")));
     ExpectFailure("Refuses to overwrite an existing logical CC4 extraction directory", () =>
