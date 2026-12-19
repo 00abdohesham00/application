@@ -244,6 +244,20 @@ try
             finding.Category == "AssetScene dependency manifest integrity" && finding.Status == "PASS" &&
             finding.RelativePath.EndsWith("triangle.assetscene.dependencies.v1.json", StringComparison.OrdinalIgnoreCase)),
         "aggregate readiness audit verifies the generated AssetScene and its exact dependency manifest");
+    Assert(unifiedPipeline.Readiness.Findings.Any(finding =>
+        finding.Category == "AssetScene batch reconciliation" && finding.Status == "PASS" &&
+        finding.RelativePath.EndsWith("assetscene-batch-report.json", StringComparison.OrdinalIgnoreCase)),
+        "aggregate readiness audit independently reconciles AssetScene batch inventory and source/output hashes");
+    string generatedObjPath = Path.Combine(unifiedModels, "triangle.obj");
+    byte[] generatedObjBytes = File.ReadAllBytes(generatedObjPath);
+    File.AppendAllText(generatedObjPath, "# changed after AssetScene import\n");
+    Xbox360PreparedPackageReadinessReport staleAssetSceneBatchAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(unifiedPipelinePackage);
+    Assert(staleAssetSceneBatchAudit.Findings.Any(finding =>
+        finding.Category == "AssetScene batch reconciliation" && finding.Status == "FAIL"),
+        "aggregate readiness audit detects source OBJ changes after AssetScene batch generation");
+    File.WriteAllBytes(generatedObjPath, generatedObjBytes);
+
 
     PreparedPackageSkeletalIntegrationResult? unifiedSkeletal = unifiedPipeline.SkeletalAssets;
     Assert(unifiedSkeletal is not null &&

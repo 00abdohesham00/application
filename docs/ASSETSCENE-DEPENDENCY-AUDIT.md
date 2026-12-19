@@ -29,3 +29,8 @@ The prepared-package readiness auditor recognizes both the pipeline-standard ass
 ## Prepared-package AssetScene batch stage
 
 The unified prepared-package geometry pipeline now imports discovered OBJ files into typed AssetScene documents before PSMB conversion. Each output is validated, serialized and read back, paired with a deterministic typed dependency manifest linked to the exact scene SHA-256, and included in the aggregate readiness audit. OBJ coordinate conventions remain explicitly unknown unless a caller supplies a conversion policy; the batch stage does not decode or embed MTL image payloads.
+
+
+## AssetScene batch reconciliation
+
+Prepared-package AssetScene batch items bind the source OBJ, generated scene and dependency manifest by SHA-256. The aggregate readiness audit validates each file, reconciles mesh/material totals, rejects unsafe or duplicate paths, and checks that the batch report describes the exact generated scene/manifest inventory. Modifying a source OBJ after import therefore invalidates the batch reconciliation result even when the generated AssetScene and its paired dependency manifest remain internally valid.

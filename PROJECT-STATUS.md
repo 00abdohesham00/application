@@ -1062,3 +1062,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - The WPF geometry-pipeline completion summary now reports AssetScene import, mesh and material counts.
 - Added end-to-end prepared-package regression coverage asserting that a real synthetic OBJ/MTL fixture creates validated AssetScene and dependency files before the existing PSMB, texture, vertex-stream and skeletal stages, and that the aggregate readiness audit verifies both.
 - This creates a shared-model sidecar path in the actual package workflow. The existing PSMB and other conversion outputs remain their own formats; textures referenced by MTL are still not decoded/embedded by the OBJ adapter.
+
+
+## 2026-12-19 — Independent AssetScene batch reconciliation
+
+- Each AssetScene batch item now records the SHA-256 of its original OBJ source, alongside the scene and dependency-manifest hashes.
+- The aggregate readiness auditor validates batch-report schema/counters, safe and unique paths, source/scene/manifest existence and hashes, aggregate mesh/material totals, and the exact scene/manifest file set.
+- A prepared-package AssetScene batch without its reconciliation report is a readiness failure. Standalone legacy AssetScene files remain supported.
+- Added regression coverage for successful batch reconciliation and detection of source OBJ drift after import.
