@@ -1,12 +1,13 @@
-## Latest checkpoint — explicit BC2/BC3 format handling (2026-12-19; CI pending)
+## Latest checkpoint — explicit source format validation in manifests (2026-12-19; CI pending)
 
-- The DDS-to-Xenos conversion verifier and integration test project were added in the previous batch. CI run #3078 completed successfully: WPF Release build, regression project compilation, selected focused suites, semantic validation, shader generation, Xenos DDS tiler tests, and source cancellation tests all passed. The Xenos test step executed the new single-mip conversion verifier integration checks.
-- A follow-up review found the single-top-mip reader was using substring checks for "BC2"/"BC3". That unintentionally admitted premultiplied-alpha DXT2/DXT4 and typeless DXGI formats without explicit semantics.
-- Restricted the reader to DXT3/DXT5 and explicitly typed DXGI BC2/BC3 UNORM and sRGB formats. Added regression cases rejecting DXT2, DXT4, BC2_TYPELESS and BC3_TYPELESS, plus an acceptance check for explicitly typed BC3 sRGB.
-- Code commit: `9706fe12a8ba68fb12f051d3d12ca8022ee44f3c`; tests commit: `ae5dea5197ee9d9f5b5d323f539060e6c2d96320`; documentation commit: `5641cc43dfda27a79c9ffeabec4bcd335a225088`.
-- CI for the format-restriction change has not yet completed. The successful #3078 run predates this follow-up.
-- Changes remain remote on `claude-code-development`; user has not pulled or locally built them.
-- These are intermediate DDS/Xenos conversion safeguards, not native XPR/XG serialization or runtime integration. PS4 package decryption, official shader microcode, executable integration and real-game end-to-end validation remain major gaps.
+- CI run #3078 passed on commit `cbd350e`, including WPF Release build, regression project compile, focused skeletal/PS4/vertex-stream checks, semantic validation, shader generation, Xenos DDS tiler tests and source cancellation tests. The Xenos test stage exercised the newly added DDS conversion replay and tamper-detection cases.
+- Restricted single-mip DDS conversion to DXT3/DXT5 and explicitly typed DXGI BC2/BC3 UNORM/sRGB. Premultiplied DXT2/DXT4 and typeless BC2/BC3 now reject rather than being treated as interchangeable block formats.
+- Hardened the conversion manifest verifier to enforce that same explicit source-format allowlist even when the original DDS is not supplied, and to require the canonical `texture.xenos2d.json` manifest filename.
+- Added tests for rejecting DXT2, DXT4, typeless BC2/BC3, and a tampered manifest that claims premultiplied DXT2. Explicitly typed BC3 sRGB is accepted.
+- Code commits: `9706fe12a8ba68fb12f051d3d12ca8022ee44f3c` and `a83cf5f927c6c63be5c2983e969426618703f8b9`; tests commits: `ae5dea5197ee9d9f5b5d323f539060e6c2d96320` and `a708b2f5b461c34090e2b507c9de7f612b05935a`. Docs commit: `06b06beba0397e1de5e930a4d780da5daac4b76d`.
+- CI for these latest source-format and manifest-validation changes has not yet completed.
+- All changes are remote on `claude-code-development`; the user's local checkout remains unpulled and unbuilt.
+- The above improves the correctness of intermediate DDS/Xenos packages. Native XPR/XG serialization, PS4 PKG decryption, official shader microcode, executable/runtime integration and real-game end-to-end validation remain outstanding.
 
 
 
