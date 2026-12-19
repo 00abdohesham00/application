@@ -1,3 +1,12 @@
+## 2026-12-19 — Optional skeletal integration in the unified geometry pipeline (verified)
+
+- Latest verified pipeline commit: e82c39bca2a099cb94439a49f4a0081ad376e67c.
+- Unified pipeline accepts an optional external .psskel.json source, palette limit and optional coordinate transform. It can generate skeletal interchange copy, palette partitions, skinned vertex/index streams, animation streams and a supplemental skeletal package manifest alongside static geometry/texture outputs.
+- WPF UI prompts Yes/No/Cancel for skeletal integration, selects the interchange file, and offers an explicit optional scale/axis transform for mesh and animation together.
+- Pipeline preflights source location and existing outputs before publishing. Aggregate readiness must pass skeletal package integrity, skinned stream and (when present) animation stream findings. Rollback removes only outputs created by the current run.
+- CI passed: push #3917 and PR #3918. The PR workflow ran the full regression suite and all focused suites.
+- Engineering estimate updated conservatively to ~58%; real-game validation and playable output remain 0%.
+
 ## 2026-12-19 — Prepared-package TGA texture batch integration (verified)
 
 - Latest verified code commit: `c9c031e7d34ddc431e3d81a1645ec443c131e4e7`.
