@@ -75,7 +75,7 @@ public partial class MainWindow
                 $"Stored bytes: {storedBytes:N0}\nDeclared unpacked bytes: {unpackedBytes:N0}\n\n" +
                 "This operation decompresses supported LZ2K, DFLT and ZLIB chunks and copies equal-size raw chunks. " +
                 "An unsupported codec or invalid record stops the entire staged extraction.\n\n" +
-                "Original filenames are not recovered, PS4 package encryption is not decrypted, and output assets are not yet identified." +
+                "Research-derived logical filename hints may be attached from the CC4 name table, but original filesystem paths are not verified. PS4 package encryption is not decrypted and output assets are not yet identified." +
                 omittedNote + "\n\nContinue?",
                 "Confirm CC4 record decompression",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning);
