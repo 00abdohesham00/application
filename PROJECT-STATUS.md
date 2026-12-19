@@ -1,3 +1,9 @@
+## 2026-12-20 — Strict AssetScene mip payload coverage
+
+- Tightened the AssetScene Xenos texture encoder's source mip validation: each mip must begin exactly at the previous mip's end, and the final mip must end exactly at the embedded texture payload boundary.
+- Gaps between mip descriptors and unreferenced trailing bytes are rejected instead of being silently ignored during conversion. This makes the encoder's tightly-packed source-payload contract match its validation message and avoids accepting ambiguous source bytes.
+- This is a validation hardening change to the neutral RGBA8/BGRA8 Xenos-tiled intermediate path. It does not add native XPR/XG serialization or claim runtime compatibility. Regression and Windows CI verification are pending.
+
 ## 2026-12-20 — Packed Xenos mip-tail plan integrity
 
 - Hardened Xbox360PackedMipTailExtentCalculator to independently regenerate the expected packed mip coordinates from the plan's dimension, size, format and maximum mip.
