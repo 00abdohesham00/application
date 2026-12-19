@@ -85,6 +85,8 @@ public sealed class TtGamesDecodedAssetIdentifier
             stream.ReadExactly(prefix);
             string hash = ComputeSha256(stream, cancellationToken);
             var detected = Detect(prefix, length);
+            if (detected.Format == "glTF binary")
+                detected = ValidateGlbChunkLayout(stream, length, detected, cancellationToken);
             uint index = ParseIndex(Path.GetFileName(path));
             findings.Add(new(index, Path.GetFileName(path), length, hash,
                 detected.Format, detected.Extension, detected.Confidence, detected.Assessment));
@@ -189,6 +191,47 @@ public sealed class TtGamesDecodedAssetIdentifier
                 return ("glTF JSON candidate", ".gltf", "medium", "JSON resembles glTF; schema, buffers and external dependencies need validation.");
         }
         return ("Unknown", ".bin", "none", $"No supported signature was recognized in the first {data.Length:N0} bytes of a {length:N0}-byte record.");
+    }
+
+    private static (string Format, string Extension, string Confidence, string Assessment) ValidateGlbChunkLayout(
+        FileStream stream,
+        long actualLength,
+        (string Format, string Extension, string Confidence, string Assessment) detected,
+        CancellationToken cancellationToken)
+    {
+        stream.Position = 0;
+        Span<byte> header = stackalloc byte[12];
+        stream.ReadExactly(header);
+        uint declaredLength = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(8, 4));
+        if (declaredLength != actualLength)
+            return ("Malformed GLB candidate", ".bin", "low", "GLB declared length changed or does not match the opened file length.");
+
+        Span<byte> chunkHeader = stackalloc byte[8];
+        int chunkCount = 0;
+        bool firstChunk = true;
+        while (stream.Position < actualLength)
+        {
+            if ((chunkCount & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            if (++chunkCount > 100_000)
+                return ("Malformed GLB candidate", ".bin", "low", "GLB contains more than 100,000 chunks.");
+            long remaining = actualLength - stream.Position;
+            if (remaining < chunkHeader.Length)
+                return ("Malformed GLB candidate", ".bin", "low", "GLB ends inside a chunk header.");
+            stream.ReadExactly(chunkHeader);
+            uint chunkLength = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(chunkHeader);
+            if ((chunkLength & 3) != 0 || chunkLength > actualLength - stream.Position)
+                return ("Malformed GLB candidate", ".bin", "low", "A GLB chunk is misaligned or extends beyond the declared file length.");
+            if (firstChunk && (!chunkHeader.Slice(4, 4).SequenceEqual("JSON"u8) || chunkLength < 4))
+                return ("Malformed GLB candidate", ".bin", "GLB first chunk is not a valid JSON chunk.");
+            firstChunk = false;
+            stream.Position = checked(stream.Position + chunkLength);
+        }
+
+        if (firstChunk)
+            return ("Malformed GLB candidate", ".bin", "GLB contains no JSON chunk.");
+        return (detected.Format, detected.Extension, detected.Confidence,
+            detected.Assessment + " All chunk headers and payload bounds were walked against the full file length.");
     }
 
     private static (string Format, string Extension, string Confidence, string Assessment) AssessGlb(
