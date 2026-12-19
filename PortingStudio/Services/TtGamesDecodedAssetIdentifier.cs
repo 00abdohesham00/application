@@ -223,13 +223,13 @@ public sealed class TtGamesDecodedAssetIdentifier
             if ((chunkLength & 3) != 0 || chunkLength > actualLength - stream.Position)
                 return ("Malformed GLB candidate", ".bin", "low", "A GLB chunk is misaligned or extends beyond the declared file length.");
             if (firstChunk && (!chunkHeader.Slice(4, 4).SequenceEqual("JSON"u8) || chunkLength < 4))
-                return ("Malformed GLB candidate", ".bin", "GLB first chunk is not a valid JSON chunk.");
+                return ("Malformed GLB candidate", ".bin", "low", "GLB first chunk is not a valid JSON chunk.");
             firstChunk = false;
             stream.Position = checked(stream.Position + chunkLength);
         }
 
         if (firstChunk)
-            return ("Malformed GLB candidate", ".bin", "GLB contains no JSON chunk.");
+            return ("Malformed GLB candidate", ".bin", "low", "GLB contains no JSON chunk.");
         return (detected.Format, detected.Extension, detected.Confidence,
             detected.Assessment + " All chunk headers and payload bounds were walked against the full file length.");
     }
