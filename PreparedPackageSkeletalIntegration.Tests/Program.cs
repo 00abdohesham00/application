@@ -180,11 +180,12 @@ try
     PreparedPackageGeometryPipelineResult unifiedPipeline =
         await new PreparedPackageGeometryPipelineService().ConvertAsync(
             unifiedPipelinePackage, skeletalInterchangePath: source);
-    Assert(unifiedPipeline.SkeletalAssets is not null &&
-        unifiedPipeline.SkeletalAssets.Vertices == 3 &&
-        unifiedPipeline.SkeletalAssets.AnimationClips == 1 &&
-        unifiedPipeline.SkeletalAssets.PaletteBatches == 1 &&
-        unifiedPipeline.SkeletalAssets.SkinnedVertexStreamBatches == 1,
+    PreparedPackageSkeletalIntegrationResult? unifiedSkeletal = unifiedPipeline.SkeletalAssets;
+    Assert(unifiedSkeletal is not null &&
+        unifiedSkeletal.Vertices == 3 &&
+        unifiedSkeletal.AnimationClips == 1 &&
+        unifiedSkeletal.PaletteBatches == 1 &&
+        unifiedSkeletal.SkinnedVertexStreamBatches == 1,
         "unified geometry pipeline integrates the supplied skeletal mesh, palette, skinning and animation streams");
     Assert(unifiedPipeline.Readiness.Findings.Any(finding =>
         finding.Category == "Skeletal package integrity" && finding.Status == "PASS") &&
