@@ -285,7 +285,7 @@ try
 
         string wrongSourcePkg = Path.Combine(extractionRoot, "wrong-source.pkg");
         File.WriteAllBytes(wrongSourcePkg, BuildPkgWithEntries(false, false,
-            (0x1000u, 0u, Encoding.ASCII.GetBytes("different plaintext metadata")),
+            (0x1000u, 0u, Encoding.ASCII.GetBytes("other plain text metadata")),
             (0x9999u, 0u, Encoding.ASCII.GetBytes("untrusted name table path"))));
         Ps4PkgMetadataSourceVerificationReport wrongSourceVerification =
             new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(extractionOutput, wrongSourcePkg);
