@@ -1,3 +1,9 @@
+## PKG fingerprint comparison precision update (2026-12-19; CI pending)
+
+- Tightened the comparison service: an entry is classified unchanged only when its entry label, stored size, raw SHA-256 and encryption flag match. File offsets remain ignored because package layout can legitimately move records.
+- Entry-label mismatches now classify as Changed with a specific explanation instead of being silently treated as unchanged.
+- Added a focused regression check for entry-label mismatch. Content IDs remain context fields, not an automatic comparison veto; the report states that users must deliberately select comparable packages.
+
 ## Latest verified checkpoint — 2026-12-19
 
 **Code commit:** `91ccce132ce857b60e94dd7714a5b4276d6f530f`  

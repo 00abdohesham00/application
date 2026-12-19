@@ -54,6 +54,19 @@ try
         comparison.Changes.Single(change => change.EntryId == 0x1000).Change != "Unchanged")
         throw new Exception("PS4 PKG comparison did not classify unchanged, changed, added, removed and ambiguous IDs correctly.");
 
+    var renamedInventory = afterInventory with
+    {
+        Entries = afterInventory.Entries.Select((entry, index) => index == 0
+            ? entry with { EntryName = "renamed-param.sfo" }
+            : entry).ToArray()
+    };
+    Ps4PkgFingerprintComparisonReport renamedComparison =
+        comparisonService.Compare(beforeInventory, renamedInventory);
+    if (renamedComparison.ChangedEntries != 2 ||
+        renamedComparison.Changes.Single(change => change.EntryId == 0x1000).Change != "Changed" ||
+        !renamedComparison.Changes.Single(change => change.EntryId == 0x1000).Explanation.Contains("name/label", StringComparison.Ordinal))
+        throw new Exception("PS4 PKG comparison did not report entry-label changes.");
+
     var invalidInventory = afterInventory with
     {
         Entries = afterInventory.Entries.Select((entry, index) => index == 0

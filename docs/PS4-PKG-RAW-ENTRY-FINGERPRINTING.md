@@ -31,3 +31,8 @@ Entries are matched by numeric PKG entry ID. The report classifies IDs as unchan
 This comparison is byte-level only. A changed hash does not explain what changed inside a model, texture, script, or other resource. Encrypted payloads remain ciphertext and are never decrypted. The operation is cancellable and writes the report through a temporary file before publication.
 
 Imported or constructed fingerprint inventories are also checked before comparison: schema and summary counts must agree, source names must be plain file names, content IDs and entry labels are bounded, SHA-256 values must be hexadecimal, byte totals must match the entries, and the limitations list must be present. Invalid inventories are rejected rather than compared.
+
+
+### Comparison semantics clarification
+
+The PKG fingerprint comparison treats an entry as unchanged only when its entry ID, known entry-name label, payload size, raw SHA-256 and encryption flag match. File offsets remain intentionally ignored because package layout can change between builds. A label mismatch is reported as a changed record rather than silently treated as identical. Content IDs are displayed for context but do not prevent comparison; callers should choose the two package reports deliberately. This remains raw stored-byte analysis, not decrypted-content or semantic comparison.

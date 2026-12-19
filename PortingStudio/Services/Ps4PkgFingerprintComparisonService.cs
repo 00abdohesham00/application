@@ -72,17 +72,21 @@ public sealed class Ps4PkgFingerprintComparisonService
             }
             else if (oldEntries[0].Size == newEntries[0].Size &&
                      string.Equals(oldEntries[0].RawPayloadSha256, newEntries[0].RawPayloadSha256, StringComparison.OrdinalIgnoreCase) &&
-                     oldEntries[0].IsEncrypted == newEntries[0].IsEncrypted)
+                     oldEntries[0].IsEncrypted == newEntries[0].IsEncrypted &&
+                     string.Equals(oldEntries[0].EntryName, newEntries[0].EntryName, StringComparison.Ordinal))
             {
                 unchanged++;
                 changes.Add(new(id, name, "Unchanged", oldEntries, newEntries,
-                    "Stored payload size, SHA-256 and encryption flag match. File offsets may differ."));
+                    "Stored entry name, payload size, SHA-256 and encryption flag match. File offsets may differ."));
             }
             else
             {
                 changed++;
+                string reason = !string.Equals(oldEntries[0].EntryName, newEntries[0].EntryName, StringComparison.Ordinal)
+                    ? "The entry name/label differs between reports."
+                    : "Stored payload size, SHA-256 or encryption flag differs.";
                 changes.Add(new(id, name, "Changed", oldEntries, newEntries,
-                    "Stored payload size, SHA-256 or encryption flag differs. This does not identify the semantic change."));
+                    reason + " This does not identify the semantic meaning of the change."));
             }
         }
 
@@ -95,7 +99,8 @@ public sealed class Ps4PkgFingerprintComparisonService
                 "SHA-256 values describe raw stored payload bytes, including ciphertext where present.",
                 "A changed hash does not explain the semantic meaning of the change.",
                 "Matching raw hashes do not prove package authenticity, compatibility, or runtime behavior.",
-                "Offsets are intentionally ignored because package layout can change between builds."
+                "Offsets are intentionally ignored because package layout can change between builds.",
+                "Content IDs are reported for context but are not used to block comparison; compare only packages you intend to analyze together."
             ]);
     }
 
