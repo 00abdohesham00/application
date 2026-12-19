@@ -196,6 +196,8 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     issues.Add($"TGA batch report contains a duplicate source/skip path: {skipped.SourceRelativePath}");
                 if (!Path.GetExtension(sourcePath).Equals(".tga", StringComparison.OrdinalIgnoreCase) ||
                     IsInsidePreparation(root, sourcePath) ||
+                    skipped.SourceBytes is < 18 or > MaximumSourceBytes ||
+                    !IsSha256(skipped.SourceSha256) ||
                     string.IsNullOrWhiteSpace(skipped.Reason) || skipped.Reason.Length > 4096)
                 {
                     issues.Add($"TGA skipped-source record is invalid: {skipped.SourceRelativePath}");
@@ -208,6 +210,22 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 }
 
                 FileSystemPathSafety.RejectReparsePoints(sourcePath, "Skipped TGA source");
+                using (var source = new FileStream(
+                    sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    128 * 1024, FileOptions.SequentialScan))
+                {
+                    if (source.Length != skipped.SourceBytes)
+                    {
+                        issues.Add($"Skipped TGA source size changed: {skipped.SourceRelativePath}");
+                        continue;
+                    }
+                    string sourceHash = Convert.ToHexString(SHA256.HashData(source));
+                    if (!string.Equals(sourceHash, skipped.SourceSha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add($"Skipped TGA source SHA-256 changed: {skipped.SourceRelativePath}");
+                        continue;
+                    }
+                }
                 try
                 {
                     _ = new TgaTextureDecoder().Decode(sourcePath, cancellationToken);
