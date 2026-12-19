@@ -41,6 +41,15 @@ try
         finding.Category == "TGA texture batch reconciliation" && finding.Status == "PASS"),
         "aggregate readiness audit independently verifies the prepared-package TGA batch");
 
+    string unreportedSource = Path.Combine(textureDirectory, "late-added.tga");
+    WriteTga(unreportedSource);
+    PreparedPackageTgaTextureBatchVerificationReport incompleteInventory =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
+    Assert(!incompleteInventory.IsValid && incompleteInventory.Issues.Any(issue =>
+        issue.Contains("missing from the batch report", StringComparison.Ordinal)),
+        "TGA batch verifier rejects source images omitted from the batch report");
+    File.Delete(unreportedSource);
+
     byte[] originalSource = File.ReadAllBytes(source);
     byte[] modifiedSource = (byte[])originalSource.Clone();
     modifiedSource[^1] ^= 0x7f;
