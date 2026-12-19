@@ -33,3 +33,5 @@ The root-aware cross-check also reopens each duplicate-group file as metadata (w
 ### Duplicate hashing coverage in the report
 
 The readiness summary now records the actual number of files and bytes successfully hashed by the duplicate analyzer separately from the total classified inventory. If some files could not be hashed, the WPF summary explicitly warns that duplicate-detection coverage is partial. An absence of duplicate groups must not be mistaken for proof that all files were compared.
+
+The focused source-audit regression suite asserts the coverage counters against a two-file, eight-byte fixture so report totals cannot silently drift from the duplicate analyzer's actual work.

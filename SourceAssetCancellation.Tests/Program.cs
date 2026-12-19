@@ -52,6 +52,9 @@ try
         rootInventory, rootDuplicates, inventoryRoot: root);
     Check("Root-aware readiness audit links duplicate hashes to the classified inventory",
         rootReadiness.DuplicateGroupCount == 1 && rootReadiness.FilesInDuplicateGroups == 2);
+    Check("Readiness report exposes successful duplicate-hash file and byte coverage",
+        rootReadiness.FilesHashedForDuplicates == 2 &&
+        rootReadiness.DuplicateAuditBytesHashed == 8);
 
     SourceAssetDuplicateAuditReport outsideDuplicate = rootDuplicates with
     {

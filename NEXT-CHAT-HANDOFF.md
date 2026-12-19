@@ -1,3 +1,7 @@
+## Readiness hash-coverage regression assertion (2026-12-19; CI pending)
+
+- Added a focused assertion that a two-file/eight-byte duplicate fixture reports exactly two successfully hashed files and eight hashed bytes in the readiness result.
+
 ## Source duplicate-hash coverage reporting (2026-12-19; CI pending)
 
 - Added explicit `FilesHashedForDuplicates` and `DuplicateAuditBytesHashed` report fields, distinct from total classified inventory count/bytes.
