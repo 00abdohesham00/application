@@ -954,3 +954,4 @@ The status and handoff documents are being refreshed after this verified code ch
 - Successful kits produce a PASS finding with verified payload counts; missing or tampered payloads produce a FAIL finding with bounded issue details. No discovered kit produces an INFO finding explicitly stating that real source samples were not validated.
 - This connects sample evidence to the aggregate audit without claiming proprietary decoding, native Xbox 360 output, or real-game validation.
 - Implementation commit: `0ef6b42`. Windows CI must pass before pull.
+- Added regression coverage in `TtGamesDatExtraction.Tests`: a valid sample kit must create a PASS evidence finding in the aggregate readiness audit, and a tampered payload must create a FAIL finding. This checks the cross-service integration rather than only testing the standalone sample-kit verifier.
