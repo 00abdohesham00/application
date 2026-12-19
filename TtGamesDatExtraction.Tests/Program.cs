@@ -702,6 +702,23 @@ try
         endToEndTshInventory.Findings.Single().SourcePayloadOffset == 0 &&
         endToEndTshInventory.Findings.Single().SourceLogicalFiles?.Single().ArchivePath == "Textures/character.tsh");
 
+    const int delayedTshTablePadding = 70 * 1024;
+    byte[] delayedTsh = new byte[decodedTshBytes.Length + delayedTshTablePadding];
+    decodedTshBytes.AsSpan(0, 32).CopyTo(delayedTsh);
+    decodedTshBytes.AsSpan(32).CopyTo(delayedTsh.AsSpan(32 + delayedTshTablePadding));
+    int delayedInnerHeaderOffset = 32 + delayedTshTablePadding;
+    BinaryPrimitives.WriteUInt32BigEndian(delayedTsh.AsSpan(0, 4), (uint)(delayedTsh.Length - 4));
+    BinaryPrimitives.WriteUInt32BigEndian(delayedTsh.AsSpan(delayedInnerHeaderOffset, 4),
+        (uint)(delayedTsh.Length - delayedInnerHeaderOffset));
+    string delayedTshDirectory = Path.Combine(root, "delayed-tsh-signature");
+    Directory.CreateDirectory(delayedTshDirectory);
+    File.WriteAllBytes(Path.Combine(delayedTshDirectory, "record-00000043.decoded.bin"), delayedTsh);
+    TtGamesDecodedAssetInventoryReport delayedTshInventory =
+        new TtGamesDecodedAssetIdentifier().Identify(delayedTshDirectory);
+    Check("Structurally validates a TSH table beyond the 64 KiB signature prefix using the bounded reader search",
+        delayedTshInventory.Findings.Single().DetectedFormat == "TT Games NuTextureSheet v4" &&
+        delayedTshInventory.Findings.Single().SuggestedExtension == ".tsh");
+
     string identifiedDirectory = Path.Combine(root, "identified-decoded-assets");
     Directory.CreateDirectory(identifiedDirectory);
     byte[] pngSignature = File.ReadAllBytes(Path.Combine(cropOutputPath, firstCrop.FileName));
