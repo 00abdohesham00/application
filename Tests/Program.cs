@@ -785,23 +785,23 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         numericResourceEnumRejected);
 
     string resourcePackagePath = Path.Combine(temp, "xenos-resource-package.bin");
-    File.WriteAllBytes(resourcePackagePath, new byte[2560]);
+    File.WriteAllBytes(resourcePackagePath, new byte[6144]);
     var resourcePackageVerifier = new Xbox360TextureResourcePackageVerifier();
     Xbox360TextureResourcePackageVerificationReport validResourcePackage =
         resourcePackageVerifier.Verify(resourceLayoutPath, resourcePackagePath);
     Check("Xenos resource package verifier accepts a package covering every declared data region",
         validResourcePackage.IsValid &&
-        validResourcePackage.ActualPackageBytes == 2560 &&
-        validResourcePackage.RequiredPackageBytes == 2560 &&
+        validResourcePackage.ActualPackageBytes == 6144 &&
+        validResourcePackage.RequiredPackageBytes == 6144 &&
         validResourcePackage.PackageSha256.Length == 64);
 
     string truncatedResourcePackagePath = Path.Combine(temp, "xenos-resource-package-truncated.bin");
-    File.WriteAllBytes(truncatedResourcePackagePath, new byte[2559]);
+    File.WriteAllBytes(truncatedResourcePackagePath, new byte[6143]);
     Xbox360TextureResourcePackageVerificationReport truncatedResourcePackage =
         resourcePackageVerifier.Verify(resourceLayoutPath, truncatedResourcePackagePath);
     Check("Xenos resource package verifier rejects files shorter than the declared layout",
         !truncatedResourcePackage.IsValid &&
-        truncatedResourcePackage.Errors.Any(issue => issue.Contains("requires at least 2560 bytes",
+        truncatedResourcePackage.Errors.Any(issue => issue.Contains("requires at least 6144 bytes",
             StringComparison.Ordinal)));
 
     using (var cancelledResourcePackageVerification = new CancellationTokenSource())
@@ -936,9 +936,9 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     var cubeResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Cube, 16, 16, 1, 6,
         Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
-        true, false, 0, 0, 0, 3072, 3072, 0,
+        true, false, 0, 0, 0, 6144, 0, 0,
         Enumerable.Range(0, 6).Select(face =>
-            new Xbox360TextureResourceSubresource(0, face, face * 512, 512, 4, 4, 1, 32)).ToArray());
+            new Xbox360TextureResourceSubresource(0, face, face * 1024, 1024, 4, 4, 1, 32)).ToArray());
     Check("Xenos resource layout validates all six independently stored cube faces",
         resourceLayoutReader.Validate(cubeResourceLayout).IsValid);
     Check("Xenos resource layout rejects cube arrays without complete six-face groups",
@@ -953,7 +953,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         belowUpperBoundCubeAddressAudit.Subresources.Count == 6 &&
         belowUpperBoundCubeAddressAudit.Subresources.All(item =>
             item.ConservativeAddressUpperBoundBytes == 8192 &&
-            item.DeclaredDataBytes == 512 &&
+            item.DeclaredDataBytes == 1024 &&
             !item.DeclaredRangeCoversConservativeUpperBound) &&
         belowUpperBoundCubeAddressAudit.Warnings.Count == 6);
 
