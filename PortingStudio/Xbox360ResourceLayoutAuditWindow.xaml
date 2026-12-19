@@ -19,7 +19,7 @@
                        FontSize="11" FontWeight="Bold"/>
             <TextBlock Text="Audit an explicit resource layout" FontSize="23"
                        FontWeight="Bold" Margin="0,5,0,0"/>
-            <TextBlock Text="Select a schema-v1 JSON layout and its package file. The audit checks descriptor ranges, package length and SHA-256, then compares each 2D/3D subresource against the reference tiled-address upper bound."
+            <TextBlock Text="Select a schema-v1 JSON layout and its package file. After package length and SHA-256 verification, the audit compares subresource address bounds and reports separate Xenia-reference guest storage estimates for supported 2D/cube and 3D layouts."
                        Foreground="#B8C7DF" TextWrapping="Wrap" Margin="0,7,0,0"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#191F2B" CornerRadius="9" Padding="13" Margin="0,0,0,10">
