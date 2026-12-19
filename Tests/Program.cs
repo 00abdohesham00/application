@@ -6315,6 +6315,22 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             issue.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
     File.WriteAllBytes(ddsResourcePackagePath, originalDdsResourceBytes);
 
+    Xbox360TextureResourceLayout originalDdsLayout =
+        new Xbox360TextureResourceLayoutReader().Read(ddsLayoutPath);
+    File.WriteAllBytes(ddsResourcePackagePath, tamperedDdsResourceBytes);
+    File.Delete(ddsLayoutPath);
+    _ = new Xbox360TextureResourceLayoutDescriptorWriter().WriteDescriptor(
+        originalDdsLayout, ddsResourcePackagePath, ddsLayoutPath);
+    PreparedPackageDdsTextureBatchVerificationReport rehashedDdsResource =
+        new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
+    Check("DDS mip verifier detects a tampered combined resource even when its sidecar hash is refreshed",
+        !rehashedDdsResource.IsValid && rehashedDdsResource.Issues.Any(issue =>
+            issue.Contains("assembled DDS resource mip", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllBytes(ddsResourcePackagePath, originalDdsResourceBytes);
+    File.Delete(ddsLayoutPath);
+    _ = new Xbox360TextureResourceLayoutDescriptorWriter().WriteDescriptor(
+        originalDdsLayout, ddsResourcePackagePath, ddsLayoutPath);
+
     string skippedDdsSourcePath = Path.Combine(
         geometryPipelineRoot,
         geometryPipeline.Textures.Skipped[0].SourceRelativePath.Replace('/', Path.DirectorySeparatorChar));
