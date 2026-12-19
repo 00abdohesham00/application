@@ -60,7 +60,8 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Audit a package containing two converted mesh assets and two vertex-stream packages.
 - Verify semantic dependencies and the package hash inventory.
 - Confirm both static vertex-stream packages pass.
-- Verify the PSMB mesh-conversion report and reject a deliberately modified PSMB intermediate.
+- Verify the PSMB mesh-conversion report, re-check its SHA-256 after geometry read-back to reduce the hash/read race window, and reject a deliberately modified PSMB intermediate.
+- Treat discovered PSMB intermediates without their required conversion inventory report as a readiness failure.
 - Treat discovered PSMB files without their conversion report as a failure.
 - Reject extra PSMB files that are not represented in the mesh-conversion report.
 - Reject ambiguous mesh-conversion JSON containing duplicate property names.
