@@ -133,7 +133,7 @@ public sealed class TtGamesDecodedAssetIdentifier
             return ("ZIP archive", ".zip", "high", "ZIP local-file header found; archive inventory and extraction safeguards are required.");
         if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) && data.Slice(8, 4).SequenceEqual("WEBP"u8))
             return ("WebP image", ".webp", "high", "RIFF/WEBP signature found; decoding is not provided by this identifier.");
-        if (data.Length >= 12 && data[..4].SequenceEqual("KTX "u8) && data.Slice(4, 4).SequenceEqual("20\u0000"u8))
+        if (data.Length >= 12 && data[..12].SequenceEqual(new byte[] { 0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A }))
             return ("KTX2 texture", ".ktx2", "high", "KTX2 signature found; format and level index need a dedicated validator.");
         if (data.Length >= 18 && (data[2] is 2 or 3 or 10 or 11) &&
             System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(12, 2)) is > 0 and <= 32768 && System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(14, 2)) is > 0 and <= 32768 &&
