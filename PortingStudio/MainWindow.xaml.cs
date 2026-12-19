@@ -585,10 +585,13 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    Ps4SfoReport sfoReport = new Ps4SfoInspector().Inspect(sfoPath, CancellationToken.None);
+                    Ps4SfoReport sfoReport = await Task.Run(
+                        () => new Ps4SfoInspector().Inspect(sfoPath, CancellationToken.None));
                     Ps4TitleMetadata title = sfoReport.Metadata;
                     var sfoLines = new List<string>
                     {
+                        $"SFO version: 0x{sfoReport.Version:X}",
+                        $"SFO entries: {sfoReport.EntryCount:N0}",
                         $"Title: {title.Title ?? "(not declared)"}",
                         $"Title ID: {title.TitleId ?? "(not declared)"}",
                         $"SFO Content ID: {title.ContentId ?? "(not declared)"}",
@@ -599,6 +602,10 @@ public partial class MainWindow : Window
                         $"Required system version: {title.SystemVersion ?? "(not declared)"}",
                         $"Application type: {title.ApplicationTypeName ?? "(unknown)"}"
                     };
+                    foreach (KeyValuePair<string, string> localizedTitle in title.LocalizedTitles.Take(8))
+                        sfoLines.Add($"{localizedTitle.Key}: {localizedTitle.Value}");
+                    if (title.LocalizedTitles.Count > 8)
+                        sfoLines.Add($"Additional localized titles omitted: {title.LocalizedTitles.Count - 8:N0}.");
                     if (title.ContentId is not null &&
                         !string.Equals(title.ContentId, result.Report.ContentId, StringComparison.Ordinal))
                         sfoLines.Add("WARNING: SFO CONTENT_ID differs from the PKG header content ID.");
