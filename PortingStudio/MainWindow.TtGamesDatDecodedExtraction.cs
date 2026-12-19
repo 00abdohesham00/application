@@ -92,10 +92,11 @@ public partial class MainWindow
             FooterText.Text = "Checking chunk signatures, Huffman tables, output sizes, source bounds and per-record SHA-256.";
             TtGamesDatDecodedExtractionReport result = await Task.Run(
                 () => new TtGamesDatDecodedRecordExtractor().Extract(
-                    datDialog.FileName, records, outputDirectory, token), token);
+                    datDialog.FileName, records, outputDirectory, token, metadata.LogicalFiles), token);
 
+            int logicalNameHints = result.Records.Sum(record => record.LogicalFiles?.Count ?? 0);
             StatusText.Text = "TT Games DAT decoded-record extraction completed.";
-            FooterText.Text = $"Decoded {result.RecordsWritten:N0} records; wrote {result.UnpackedBytesWritten:N0} bytes to {result.OutputDirectory}.";
+            FooterText.Text = $"Decoded {result.RecordsWritten:N0} records; attached {logicalNameHints:N0} logical-name hint(s); wrote {result.UnpackedBytesWritten:N0} bytes.";
             string codecs = string.Join(", ", result.Records
                 .Select(record => record.Compression)
                 .Distinct(StringComparer.Ordinal)
@@ -104,6 +105,7 @@ public partial class MainWindow
                 $"Decoded records: {result.RecordsWritten:N0}\n" +
                 $"Stored bytes read: {result.StoredBytesRead:N0}\n" +
                 $"Unpacked bytes written: {result.UnpackedBytesWritten:N0}\n" +
+                $"Logical filename mapping hints: {logicalNameHints:N0}\n" +
                 $"Codecs: {codecs}\n\n" +
                 $"Output: {result.OutputDirectory}\n\n" +
                 string.Join("\n", result.Warnings),
