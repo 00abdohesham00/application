@@ -1,4 +1,5 @@
-using PortingStudio.Core;\nusing System.Text.Json;
+using PortingStudio.Core;
+using System.Text.Json;
 
 int passed = 0;
 int failed = 0;
