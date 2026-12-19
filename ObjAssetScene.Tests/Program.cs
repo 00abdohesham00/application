@@ -372,6 +372,25 @@ f 1 2 3
         changedAssetSceneXenosVerification.Errors.Any(issue =>
             issue.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
 
+    string badMipHashPayloadPath = Path.Combine(temp, "asset-scene-bad-mip-hash.rgba8.xenos");
+    File.WriteAllBytes(badMipHashPayloadPath, twoMipEncoded.TiledPayload);
+    Xbox360TextureResourceMipPayload[] badMipHashes = twoMipEncoded.Mips.Select(mip =>
+        new Xbox360TextureResourceMipPayload(
+            mip.Level, mip.Width, mip.Height, mip.PitchInPixels,
+            mip.PayloadOffset, mip.PayloadBytes,
+            mip.Level == 1 ? new string('0', 64) : mip.PayloadSha256)).ToArray();
+    bool incorrectMipHashRejected = false;
+    try
+    {
+        _ = new Xbox360TextureResourceLayoutDescriptorWriter().WriteAssetSceneRgba8Surface(
+            badMipHashPayloadPath, twoMipEncoded.Width, twoMipEncoded.Height,
+            twoMipEncoded.EndianMode, twoMipEncoded.TiledPayloadBytes,
+            twoMipEncoded.TiledPayloadSha256, badMipHashes);
+    }
+    catch (InvalidDataException) { incorrectMipHashRejected = true; }
+    Check("AssetScene Xenos descriptor writer independently verifies each supplied mip SHA-256",
+        incorrectMipHashRejected);
+
     bool invalidMipChainRejected = false;
     try
     {
