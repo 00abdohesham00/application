@@ -72,6 +72,18 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
                 return;
             }
 
+            if (!packageReport.IsValid)
+            {
+                var rejected = new StringBuilder();
+                rejected.AppendLine("Descriptor/package verification failed. Guest-layout estimates were not run against an unverified package.");
+                rejected.AppendLine();
+                foreach (string error in packageReport.Errors)
+                    rejected.AppendLine("- " + error);
+                ReportBox.Text = rejected.ToString();
+                StatusText.Text = "Package verification failed. Resolve the errors before running storage assessments.";
+                return;
+            }
+
             Xbox360TextureResourceAddressAuditReport addressReport =
                 await Task.Run(
                     () => new Xbox360TextureResourceAddressAuditor().Audit(
@@ -207,7 +219,7 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
             }
 
             output.AppendLine();
-            output.AppendLine("Scope: this validates descriptor/file consistency and compares explicit subresource ranges with Xenia-reference address upper bounds. The upper bound may exceed tighter allocation lengths used by Xenia for some layouts, so a range below it is a screening warning rather than proof of an undersized native allocation. This does not calculate every GPU allocation/stride rule, certify hardware allocation, generate XPR/XG, or validate title-specific runtime bindings.");
+            output.AppendLine("Scope: this validates descriptor/file consistency, compares subresource ranges with Xenia-reference tiled-address upper bounds, and reports separate pinned-Xenia guest storage estimates for supported non-packed layouts. These estimates are not a complete hardware allocation specification; a range below an upper bound is a screening warning, not proof of an undersized native allocation. This does not certify hardware allocation, generate XPR/XG, or validate title-specific runtime bindings.");
             ReportBox.Text = output.ToString();
             StatusText.Text = packageReport.IsValid
                 ? "Audit complete. Review each subresource result and any warnings."
@@ -218,7 +230,7 @@ public partial class Xbox360ResourceLayoutAuditWindow : Window
             StatusText.Text = "Audit cancelled.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
-                                   ArgumentException or InvalidOperationException or NotSupportedException)
+                                   ArgumentException or InvalidOperationException or NotSupportedException or OverflowException)
         {
             StatusText.Text = "Audit failed: " + ex.Message;
             ReportBox.Text = ex.ToString();
