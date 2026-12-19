@@ -87,7 +87,7 @@ public sealed class TgaPngConversionService
 
             string hash;
             using (var input = new FileStream(staging, FileMode.Open, FileAccess.Read, FileShare.Read))
-                hash = Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant();
+                hash = System.Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant();
 
             cancellationToken.ThrowIfCancellationRequested();
             if (File.Exists(destination) || Directory.Exists(destination))
