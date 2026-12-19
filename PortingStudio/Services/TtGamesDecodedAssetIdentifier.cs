@@ -12,7 +12,14 @@ public sealed record TtGamesDecodedAssetFinding(
     string DetectedFormat,
     string SuggestedExtension,
     string Confidence,
-    string Assessment);
+    string Assessment,
+    ulong? SourcePayloadOffset = null,
+    uint? SourceStoredSize = null,
+    uint? SourceUnpackedSize = null,
+    string? SourceCompression = null,
+    int? SourceChunksDecoded = null,
+    string? SourceStoredSha256 = null,
+    bool SourceManifestVerified = false);
 
 public sealed record TtGamesDecodedAssetCategorySummary(
     string DetectedFormat,
@@ -66,6 +73,9 @@ public sealed class TtGamesDecodedAssetIdentifier
         discoveredFiles.Sort(StringComparer.OrdinalIgnoreCase);
         string[] files = discoveredFiles.ToArray();
 
+        var manifestWarnings = new List<string>();
+        IReadOnlyDictionary<uint, DecodedManifestEntry> manifest =
+            ReadDecodedManifest(root, manifestWarnings, cancellationToken);
         long total = 0;
         var findings = new List<TtGamesDecodedAssetFinding>(files.Length);
         foreach (string path in files)
@@ -95,8 +105,22 @@ public sealed class TtGamesDecodedAssetIdentifier
                      prefix.AsSpan().IndexOf("HSXT"u8) >= 0)
                 detected = ValidateTsh(path, prefix, detected, cancellationToken);
             uint index = ParseIndex(Path.GetFileName(path));
-            findings.Add(new(index, Path.GetFileName(path), length, hash,
-                detected.Format, detected.Extension, detected.Confidence, detected.Assessment));
+            if (manifest.TryGetValue(index, out DecodedManifestEntry? source))
+            {
+                bool verified = string.Equals(source.FileName, Path.GetFileName(path), StringComparison.Ordinal) &&
+                    source.UnpackedSize == length &&
+                    string.Equals(source.OutputSha256, hash, StringComparison.OrdinalIgnoreCase);
+                if (!verified)
+                    manifestWarnings.Add($"Record {index} does not match its decoded extraction manifest size/hash; source provenance was withheld.");
+                findings.Add(new(index, Path.GetFileName(path), length, hash,
+                    detected.Format, detected.Extension, detected.Confidence, detected.Assessment,
+                    verified ? source.PayloadOffset : null, verified ? source.StoredSize : null,
+                    verified ? source.UnpackedSize : null, verified ? source.Compression : null,
+                    verified ? source.ChunksDecoded : null, verified ? source.StoredSha256 : null, verified));
+            }
+            else
+                findings.Add(new(index, Path.GetFileName(path), length, hash,
+                    detected.Format, detected.Extension, detected.Confidence, detected.Assessment));
         }
 
         IReadOnlyList<TtGamesDecodedAssetCategorySummary> categories = findings
@@ -131,7 +155,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                     recognizedFiles = findings.Count(item => item.DetectedFormat != "Unknown"),
                     unknownFiles = findings.Count(item => item.DetectedFormat == "Unknown"),
                     categories,
-                    interpretation = "Signature triage plus full structural checks for DDS, PNG, GLB and supported TT Games TSH records. Original game paths and runtime compatibility are not established.",
+                    interpretation = "Signature triage plus full structural checks for DDS, PNG, GLB and supported TT Games TSH records. Verified decoded-manifest entries preserve DAT source offsets and codec/hash provenance; original game paths and runtime compatibility are not established.",
                     findings
                 }, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
                 output.Flush(true);
@@ -152,8 +176,69 @@ public sealed class TtGamesDecodedAssetIdentifier
                 "Recognized signatures are followed by format-specific structural validation where implemented; pixel decoding and runtime compatibility are not certified.",
                 "Unknown records remain unchanged; no original filenames or directory structure are inferred.",
                 "DDS, GLB, PNG, JPEG, ZIP and other containers require their dedicated validators before conversion."
-            }, categories);
+            }.Concat(manifestWarnings).ToArray(), categories);
     }
+
+    private sealed record DecodedManifestEntry(
+        uint Index, string FileName, ulong PayloadOffset, uint StoredSize, uint UnpackedSize,
+        string Compression, int ChunksDecoded, string StoredSha256, string OutputSha256);
+
+    private static IReadOnlyDictionary<uint, DecodedManifestEntry> ReadDecodedManifest(
+        string root, List<string> warnings, CancellationToken cancellationToken)
+    {
+        string path = Path.Combine(root, "manifest.json");
+        if (!File.Exists(path))
+        {
+            warnings.Add("No decoded-record manifest.json was found; source DAT offsets, stored hashes and codec provenance are unavailable.");
+            return new Dictionary<uint, DecodedManifestEntry>();
+        }
+        try
+        {
+            FileSystemPathSafety.RejectReparsePoints(path, "Decoded-record manifest");
+            var info = new FileInfo(path);
+            if (info.Length is <= 0 or > 64L * 1024 * 1024)
+                throw new InvalidDataException("Decoded-record manifest is empty or exceeds the 64 MiB safety limit.");
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(path));
+            JsonElement rootElement = document.RootElement;
+            if (rootElement.GetProperty("format").GetString() != "tt-games-cc4-decoded-record-inventory" ||
+                rootElement.GetProperty("schemaVersion").GetInt32() != 1)
+                throw new InvalidDataException("Decoded-record manifest format or schema version is unsupported.");
+            JsonElement records = rootElement.GetProperty("records");
+            if (records.ValueKind != JsonValueKind.Array || records.GetArrayLength() > MaximumFiles)
+                throw new InvalidDataException("Decoded-record manifest has an invalid records array.");
+            var result = new Dictionary<uint, DecodedManifestEntry>();
+            foreach (JsonElement item in records.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var entry = new DecodedManifestEntry(
+                    item.GetProperty("index").GetUInt32(),
+                    item.GetProperty("fileName").GetString() ?? string.Empty,
+                    item.GetProperty("payloadOffset").GetUInt64(),
+                    item.GetProperty("storedSize").GetUInt32(),
+                    item.GetProperty("unpackedSize").GetUInt32(),
+                    item.GetProperty("compression").GetString() ?? string.Empty,
+                    item.GetProperty("chunksDecoded").GetInt32(),
+                    item.GetProperty("storedSha256").GetString() ?? string.Empty,
+                    item.GetProperty("outputSha256").GetString() ?? string.Empty);
+                if (entry.FileName != $"record-{entry.Index:D8}.decoded.bin" ||
+                    entry.Compression.Length is < 1 or > 64 || entry.ChunksDecoded < 0 ||
+                    !IsSha256(entry.StoredSha256) || !IsSha256(entry.OutputSha256) ||
+                    !result.TryAdd(entry.Index, entry))
+                    throw new InvalidDataException($"Decoded-record manifest entry {entry.Index} is malformed or duplicated.");
+            }
+            return result;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or
+                                   InvalidOperationException or KeyNotFoundException or FormatException or OverflowException)
+        {
+            warnings.Add($"Decoded-record manifest could not be trusted; source provenance was withheld: {ex.Message}");
+            return new Dictionary<uint, DecodedManifestEntry>();
+        }
+    }
+
+    private static bool IsSha256(string value) =>
+        value.Length == 64 && value.All(character =>
+            character is >= '0' and <= '9' or >= 'a' and <= 'f' or >= 'A' and <= 'F');
 
     private static (string Format, string Extension, string Confidence, string Assessment) ValidateDds(
         string path,
