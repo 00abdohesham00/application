@@ -94,9 +94,10 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
                     !Path.GetExtension(mtl).Equals(".mtl", StringComparison.OrdinalIgnoreCase) ||
                     !Path.GetExtension(psmb).Equals(".psmb", StringComparison.OrdinalIgnoreCase))
                     issues.Add("Material-shader batch contains a source path with an unexpected extension.");
-                if (!objPaths.Add(item.SourceObjRelativePath.Replace('\\', '/')) ||
-                    !mtlPaths.Add(item.MaterialLibraryRelativePath.Replace('\\', '/')))
-                    issues.Add("Material-shader batch contains a duplicate OBJ or MTL source path.");
+                string sourcePair = item.SourceObjRelativePath.Replace('\\', '/') + "\n" +
+                    item.MaterialLibraryRelativePath.Replace('\\', '/');
+                if (!sourcePairs.Add(sourcePair))
+                    issues.Add("Material-shader batch contains a duplicate OBJ/MTL source pair.");
                 if (!packagePaths.Add(item.OutputRelativePath.Replace('\\', '/')))
                     issues.Add("Material-shader batch contains a duplicate output package path.");
                 string normalizedOutput = item.OutputRelativePath.Replace('\\', '/');
