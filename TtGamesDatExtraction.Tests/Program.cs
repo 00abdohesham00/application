@@ -444,6 +444,26 @@ try
     Check("Decodes grayscale TGA pixels to opaque RGBA color channels",
         decodedGray.BgraPixels.AsSpan().SequenceEqual(new byte[] { 0x7F, 0x7F, 0x7F, 255 }));
 
+    string convertedTgaPngPath = Path.Combine(root, "converted-from-tga.png");
+    TgaPngConversionReport tgaPngReport =
+        new TgaPngConversionService().Convert(tgaRgbPath, convertedTgaPngPath);
+    PngStructuralInspectionReport convertedTgaPng =
+        new PngStructuralInspector().Inspect(convertedTgaPngPath);
+    Check("Converts decoded TGA pixels to a structurally verified PNG with SHA-256 provenance",
+        convertedTgaPng.Width == 2 && convertedTgaPng.Height == 2 &&
+        tgaPngReport.OutputSha256.Length == 64 &&
+        tgaPngReport.OutputBytes == new FileInfo(convertedTgaPngPath).Length);
+    ExpectFailure("Refuses to overwrite an existing TGA-to-PNG conversion destination", () =>
+        new TgaPngConversionService().Convert(tgaRgbPath, convertedTgaPngPath), typeof(IOException));
+    using (var cancelledTgaConversion = new CancellationTokenSource())
+    {
+        cancelledTgaConversion.Cancel();
+        ExpectFailure("Honors cancellation before starting TGA-to-PNG conversion", () =>
+            new TgaPngConversionService().Convert(tgaRgbPath,
+                Path.Combine(root, "cancelled-tga.png"), cancelledTgaConversion.Token),
+            typeof(OperationCanceledException));
+    }
+
     byte[] tgaBottomOrigin = new byte[18 + 6];
     tgaBottomOrigin[2] = 2;
     BinaryPrimitives.WriteUInt16LittleEndian(tgaBottomOrigin.AsSpan(12, 2), 1);
