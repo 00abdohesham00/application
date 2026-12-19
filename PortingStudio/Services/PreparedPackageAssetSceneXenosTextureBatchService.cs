@@ -14,6 +14,7 @@ public sealed record PreparedPackageAssetSceneXenosTextureItem(
     ColorSpace SourceColorSpace,
     AlphaMode SourceAlphaMode,
     int SourceMipCount,
+    IReadOnlyList<AssetSceneXenosMipEncodingResult> Mips,
     int Width,
     int Height,
     int PitchInPixels,
@@ -115,7 +116,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                         throw new InvalidDataException($"AssetScene Xenos texture batch exceeds the {MaximumTextures} texture limit.");
                     if (texture.Format is not (TextureFormat.Rgba8 or TextureFormat.Bgra8) ||
                         texture.Kind != SurfaceKind.Texture2D || texture.Depth != 1 || texture.ArraySize != 1 ||
-                        texture.Layout != MemoryLayout.Linear || texture.Mips.Count != 1)
+                        texture.Layout != MemoryLayout.Linear || texture.Mips.Count is < 1 or > 16)
                     {
                         skipped.Add($"{sceneRelative} :: {texture.Id} — unsupported kind, format, layout or mip count.");
                         continue;
@@ -134,13 +135,13 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     outputBytes = checked(outputBytes + encoded.TiledPayloadBytes);
                     items.Add(new(sceneRelative, sceneHash, texture.Id, texture.Name, texture.Format,
                         TextureFormat.Rgba8, texture.ColorSpace, texture.Alpha, texture.Mips.Count,
-                        texture.Width, texture.Height, pitch, endianMode, sourcePayloadHash,
+                        encoded.Mips, texture.Width, texture.Height, pitch, endianMode, sourcePayloadHash,
                         Path.Combine("Xbox360-Preparation", "AssetSceneXenosTextures", outputRelative).Replace('\\', '/'),
                         encoded.TiledPayloadBytes, encoded.TiledPayloadSha256));
                 }
             }
             var report = new PreparedPackageAssetSceneXenosTextureReport(
-                "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v1",
+                "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v2",
                 scenes.Length, texturesDiscovered, items.Count, skipped.Count, outputBytes,
                 items.AsReadOnly(), skipped.AsReadOnly());
             WriteDurable(Path.Combine(staging, ReportFileName),
@@ -174,7 +175,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         using JsonDocument json = JsonDocument.Parse(reportBytes, new JsonDocumentOptions { MaxDepth = 64 });
         PreparedPackageAssetSceneXenosTextureReport? report =
             json.RootElement.Deserialize<PreparedPackageAssetSceneXenosTextureReport>(JsonOptions);
-        if (report is null || report.Schema != "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v1" ||
+        if (report is null || report.Schema != "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v2" ||
             report.Items is null || report.Skipped is null || report.ScenesDiscovered < 1 ||
             report.TexturesDiscovered < report.TexturesConverted || report.TexturesConverted != report.Items.Count ||
             report.UnsupportedTexturesSkipped != report.Skipped.Count || report.OutputBytes < 0 ||
@@ -190,7 +191,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                 !IsSha256(item.SceneSha256) || !IsSha256(item.SourcePayloadSha256) ||
                 !IsSha256(item.OutputSha256) || item.Width < 1 || item.Height < 1 ||
                 item.PitchInPixels < item.Width || item.PitchInPixels % 32 != 0 ||
-                item.OutputBytes < 1 || !expectedOutputs.Add(item.OutputRelativePath))
+                item.OutputBytes < 1 || item.Mips is null || item.Mips.Count != item.SourceMipCount ||
+                item.SourceMipCount is < 1 or > 16 || !expectedOutputs.Add(item.OutputRelativePath))
                 throw new InvalidDataException("AssetScene Xenos texture report contains an unsafe or incomplete item.");
             string scenePath = Path.GetFullPath(Path.Combine(root, item.SceneRelativePath.Replace('/', Path.DirectorySeparatorChar)));
             string outputPath = Path.GetFullPath(Path.Combine(root, item.OutputRelativePath.Replace('/', Path.DirectorySeparatorChar)));
@@ -205,7 +207,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             if (texture.Width != item.Width || texture.Height != item.Height ||
                 texture.Format != item.SourceFormat || item.OutputFormat != TextureFormat.Rgba8 ||
                 texture.ColorSpace != item.SourceColorSpace || texture.Alpha != item.SourceAlphaMode ||
-                texture.Mips.Count != item.SourceMipCount ||
+                texture.Mips.Count != item.SourceMipCount || item.Mips.Count != texture.Mips.Count ||
                 !string.Equals(HashBytes(texture.Data), item.SourcePayloadSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Source texture metadata or payload hash mismatch: {item.TextureId}");
             var payloadInfo = new FileInfo(outputPath);
@@ -215,6 +217,24 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             if (payload.LongLength != item.OutputBytes ||
                 !string.Equals(HashBytes(payload), item.OutputSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Xenos tiled payload length/hash mismatch: {item.OutputRelativePath}");
+            long expectedMipOffset = 0;
+            for (int mipIndex = 0; mipIndex < item.Mips.Count; mipIndex++)
+            {
+                AssetSceneXenosMipEncodingResult mip = item.Mips[mipIndex];
+                if (mip.Level != mipIndex || mip.Width != Math.Max(1, item.Width >> mipIndex) ||
+                    mip.Height != Math.Max(1, item.Height >> mipIndex) ||
+                    mip.PitchInPixels < mip.Width || mip.PitchInPixels % 32 != 0 ||
+                    mip.PayloadOffset != expectedMipOffset || mip.PayloadBytes <= 0 ||
+                    mip.PayloadOffset > payload.LongLength - mip.PayloadBytes ||
+                    !IsSha256(mip.PayloadSha256))
+                    throw new InvalidDataException($"Xenos mip layout is invalid: {item.TextureId} mip {mipIndex}");
+                byte[] mipPayload = payload.AsSpan(checked((int)mip.PayloadOffset), checked((int)mip.PayloadBytes)).ToArray();
+                if (!string.Equals(HashBytes(mipPayload), mip.PayloadSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Xenos mip payload hash mismatch: {item.TextureId} mip {mipIndex}");
+                expectedMipOffset = checked(expectedMipOffset + mip.PayloadBytes);
+            }
+            if (expectedMipOffset != payload.LongLength)
+                throw new InvalidDataException($"Xenos mip descriptors do not cover the complete payload: {item.TextureId}");
             var reencoded = new AssetSceneXenosTextureEncoder().Encode(
                 texture, item.PitchInPixels, item.EndianMode, cancellationToken);
             if (!reencoded.TiledPayload.AsSpan().SequenceEqual(payload) ||
