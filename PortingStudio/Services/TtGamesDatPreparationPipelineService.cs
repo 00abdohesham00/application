@@ -171,6 +171,7 @@ public sealed class TtGamesDatPreparationPipelineService
                 {
                     new { name = "cc4-metadata-inspection", directory = (string?)null, status = "completed" },
                     new { name = "decoded-records", directory = "decoded-records", status = "completed" },
+                    new { name = "decoded-output-and-source-range-verification", directory = "decoded-records", status = "completed" },
                     new { name = "asset-identification", directory = "decoded-records", report = "decoded-records/asset-identification.json", status = "completed" },
                     new { name = "resolved-logical-files", directory = logical is null ? null : "resolved-files", status = logical is null ? "skipped-no-supported-mappings" : "completed" }
                 },

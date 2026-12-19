@@ -330,7 +330,7 @@ try
         Check("Writes a pipeline manifest with explicit stage status and limitations",
             pipelineReport.RootElement.GetProperty("format").GetString() ==
                 "tt-games-cc4-preparation-pipeline" &&
-            pipelineReport.RootElement.GetProperty("stages").GetArrayLength() == 4 &&
+            pipelineReport.RootElement.GetProperty("stages").GetArrayLength() == 5 &&
             pipelineReport.RootElement.GetProperty("warnings").GetArrayLength() >= 3);
     }
     ExpectFailure("Refuses to overwrite an existing CC4 preparation pipeline output", () =>
@@ -737,6 +737,24 @@ try
         tamperedDecodedVerification.Issues.Any(issue => issue.Code == "output-hash-mismatch"));
     originalDecodedPayload[0] ^= 0x01;
     File.WriteAllBytes(decodedTamperPath, originalDecodedPayload);
+    byte[] originalDecodedSource = File.ReadAllBytes(decodedDatPath);
+    originalDecodedSource[0] ^= 0x01;
+    File.WriteAllBytes(decodedDatPath, originalDecodedSource);
+    TtGamesDatDecodedVerificationReport tamperedSourceVerification =
+        new TtGamesDatDecodedRecordVerifier().Verify(decodedOutputPath, decodedDatPath);
+    Check("Rejects changes to original DAT stored ranges using recorded provenance hashes",
+        !tamperedSourceVerification.IsValid &&
+        tamperedSourceVerification.Issues.Any(issue => issue.Code == "stored-hash-mismatch"));
+    originalDecodedSource[0] ^= 0x01;
+    File.WriteAllBytes(decodedDatPath, originalDecodedSource);
+    string unexpectedDecodedFile = Path.Combine(decodedOutputPath, "unexpected.bin");
+    File.WriteAllText(unexpectedDecodedFile, "unlisted");
+    TtGamesDatDecodedVerificationReport extraDecodedFileVerification =
+        new TtGamesDatDecodedRecordVerifier().Verify(decodedOutputPath, decodedDatPath);
+    Check("Rejects unlisted files in decoded DAT output directories",
+        !extraDecodedFileVerification.IsValid &&
+        extraDecodedFileVerification.Issues.Any(issue => issue.Code == "unlisted-entry"));
+    File.Delete(unexpectedDecodedFile);
         ExpectFailure("Refuses to overwrite an existing decoded DAT extraction directory", () =>
         new TtGamesDatDecodedRecordExtractor().Extract(
             decodedDatPath, decodedRecords, decodedOutputPath),
