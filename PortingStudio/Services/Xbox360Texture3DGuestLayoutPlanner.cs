@@ -57,7 +57,7 @@ public sealed class Xbox360Texture3DGuestLayoutPlanner
         cancellationToken.ThrowIfCancellationRequested();
 
         Xbox360TextureResourceLayoutValidation validation =
-            _reader.Validate(layout, cancellationToken);
+            _reader.ValidateForGuestLayout(layout, cancellationToken);
         if (!validation.IsValid)
             throw new InvalidDataException(
                 "Cannot plan guest storage for an invalid Xenos resource layout: " +
