@@ -946,3 +946,11 @@ The status and handoff documents are being refreshed after this verified code ch
 - Follow-up verification found a Windows compiler error caused by the `Convert` method name shadowing `System.Convert` in SHA-256 formatting. Fixed with an explicit `System.Convert.ToHexString` call in commit `f7a720a` before proceeding. Expanded decoder tests again in `73454a5` to cover literal RLE packets and 16-bit palette indices with origins above 255.
 
 - Added explicit negative tests for optional color maps on true-color TGA and interleaved scan ordering; both remain unsupported and are not promoted as validated assets (`301b0ca`).
+
+
+## 2026-12-19 — Sample-kit evidence integrated into package readiness audit (CI pending)
+
+- `Xbox360PreparedPackageReadinessAuditor` now discovers nested `porting-sample-kit.json` manifests and independently runs `PortingSampleKitVerifier` on each kit directory.
+- Successful kits produce a PASS finding with verified payload counts; missing or tampered payloads produce a FAIL finding with bounded issue details. No discovered kit produces an INFO finding explicitly stating that real source samples were not validated.
+- This connects sample evidence to the aggregate audit without claiming proprietary decoding, native Xbox 360 output, or real-game validation.
+- Implementation commit: `0ef6b42`. Windows CI must pass before pull.
