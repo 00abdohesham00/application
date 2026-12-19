@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PortingStudio.Core;
 
 namespace PortingStudio.Services;
 
@@ -65,7 +66,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                 InvalidDataException or ArgumentException or InvalidOperationException or
-                JsonException or OverflowException or NotSupportedException)
+                JsonException or AssetSceneFormatException or OverflowException or NotSupportedException)
             {
                 Add(category, path, "FAIL", ex.Message);
             }
@@ -78,6 +79,42 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             if (!result.IsValid)
                 throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
         }, "OBJ, MTL, texture references and supported skeletal sidecars passed semantic validation.");
+
+        string[] assetSceneDocuments = files.Where(path =>
+            Path.GetFileName(path).EndsWith(".assetscene.v1.json", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
+        foreach (string assetScenePath in assetSceneDocuments)
+        {
+            Run("AssetScene structural and dependency integrity", assetScenePath, () =>
+            {
+                AssetScene scene = AssetSceneJson.Read(assetScenePath);
+                ValidationReport validation = AssetSceneValidator.Validate(scene, cancellationToken);
+                if (!validation.IsValid)
+                {
+                    string[] errors = validation.Findings
+                        .Where(finding => finding.Severity == Severity.Error)
+                        .Take(64)
+                        .Select(finding => $"{finding.RuleId}: {finding.Location}: {finding.Message}")
+                        .ToArray();
+                    throw new InvalidDataException("AssetScene structural validation failed: " +
+                        string.Join(Environment.NewLine, errors));
+                }
+
+                AssetSceneDependencyGraph graph = AssetSceneDependencyGraphBuilder.Build(scene);
+                if (!graph.IsDependencyClosed)
+                {
+                    string[] unresolved = graph.Edges.Where(edge => !edge.Resolved).Take(64)
+                        .Select(edge => $"{edge.SourceKind}:{edge.SourceId} --{edge.Relationship}--> {edge.TargetKind}:{edge.TargetId}")
+                        .ToArray();
+                    throw new InvalidDataException(
+                        $"{graph.UnresolvedReferenceCount:N0} AssetScene dependency reference(s) are unresolved: " +
+                        string.Join(Environment.NewLine, unresolved));
+                }
+            }, "AssetScene v1 schema, structural validation and typed mesh/material/texture/skeleton/animation dependencies verified.");
+        }
+        if (assetSceneDocuments.Length == 0)
+            Add("AssetScene structural and dependency integrity", root, "INFO",
+                "No AssetScene v1 documents were discovered in the prepared package.");
 
         bool packageIntegrityVerified = false;
         string packageManifest = Path.Combine(root, "portingstudio-package-manifest.json");
