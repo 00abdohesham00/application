@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PortingStudio.Services;
@@ -82,12 +83,33 @@ try
     Assert(unsupportedAudit.IsValid && unsupportedAudit.UnsupportedSourcesVerified == 1,
         "unsupported TGA skip inventory reconciles independently");
     string skippedSource = Path.Combine(unsupportedDirectory, "unsupported.tga");
+    byte[] originalUnsupported = File.ReadAllBytes(skippedSource);
+    byte[] replacedUnsupported = (byte[])originalUnsupported.Clone();
+    replacedUnsupported[17] ^= 0x10;
+    File.WriteAllBytes(skippedSource, replacedUnsupported);
+    PreparedPackageTgaTextureBatchVerificationReport changedSkippedSource =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
+    Assert(!changedSkippedSource.IsValid && changedSkippedSource.Issues.Any(issue =>
+        issue.Contains("Skipped TGA source SHA-256 changed", StringComparison.Ordinal)),
+        "TGA batch verifier detects replacement of an unsupported source image");
+    File.WriteAllBytes(skippedSource, originalUnsupported);
     WriteTga(skippedSource);
+    JsonNode unsupportedReport = JsonNode.Parse(File.ReadAllText(
+        Path.Combine(unsupportedPackage, "Xbox360-Preparation", "TgaTexturePackages",
+            PreparedPackageTgaTextureBatchService.ReportFileName)))!;
+    byte[] supportedReplacement = File.ReadAllBytes(skippedSource);
+    unsupportedReport["skipped"]![0]!["sourceBytes"] = supportedReplacement.LongLength;
+    unsupportedReport["skipped"]![0]!["sourceSha256"] =
+        Convert.ToHexString(SHA256.HashData(supportedReplacement));
+    File.WriteAllText(
+        Path.Combine(unsupportedPackage, "Xbox360-Preparation", "TgaTexturePackages",
+            PreparedPackageTgaTextureBatchService.ReportFileName),
+        unsupportedReport.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     PreparedPackageTgaTextureBatchVerificationReport falseSkip =
         new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
     Assert(!falseSkip.IsValid && falseSkip.Issues.Any(issue =>
         issue.Contains("marked unsupported but decodes successfully", StringComparison.Ordinal)),
-        "TGA batch verifier rejects a supported image falsely listed as skipped");
+        "TGA batch verifier rejects a supported image falsely listed as skipped even when report hashes are reconciled");
 
     string preparationOnlyPackage = Path.Combine(temporaryRoot, "preparation-only-package");
     string generatedDirectory = Path.Combine(preparationOnlyPackage, "Xbox360-Preparation", "previous");
