@@ -75,6 +75,18 @@ public sealed class TgaToXbox360TiledSurfaceEncoder
             new Xbox360Texture2DDescriptor(
                 decoded.Width, decoded.Height, pitchInBlocks, 4, endianMode),
             cancellationToken);
+
+        // The address encoder returns the minimum span touched by logical pixels.
+        // A reusable resource package must also reserve the full declared pitch
+        // rows and the conservative Xenia-reference tiled address upper bound.
+        long paddedPitchBytes = checked((long)pitchInBlocks * decoded.Height * 4);
+        long addressUpperBound = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
+            decoded.Width, decoded.Height, pitchInBlocks, bytesPerBlock: 4);
+        long requiredStorageBytes = Math.Max(paddedPitchBytes, addressUpperBound);
+        if (requiredStorageBytes <= 0 || requiredStorageBytes > MaximumOutputBytes)
+            throw new InvalidDataException("Padded TGA Xenos surface exceeds the 512 MiB output limit.");
+        if (tiled.LongLength < requiredStorageBytes)
+            Array.Resize(ref tiled, checked((int)requiredStorageBytes));
         if (tiled.Length <= 0 || tiled.LongLength > MaximumOutputBytes)
             throw new InvalidDataException("Encoded Xenos surface is empty or exceeds the 512 MiB output limit.");
 

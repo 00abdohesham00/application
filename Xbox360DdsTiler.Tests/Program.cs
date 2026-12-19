@@ -701,6 +701,11 @@ try
     TgaXbox360TexturePackageResult tgaPackage =
         new TgaXbox360TexturePackageBuilder().Build(
             tgaSourcePath, tgaPackagePath, 32, Xbox360TextureEndianMode.None);
+    long tgaAddressUpperBound = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
+        2, 2, 32, bytesPerBlock: 4);
+    Check("TGA Xenos encoder pads output to its declared pitch and conservative tiled-address extent",
+        tgaPackage.Manifest.OutputBytes >= tgaAddressUpperBound &&
+        new FileInfo(tgaPackage.TextureDataPath).Length == tgaPackage.Manifest.OutputBytes);
     TgaXbox360TextureVerificationReport tgaVerified =
         new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath, tgaSourcePath);
     Check("TGA Xenos package builds and verifies its original two-file inventory",
@@ -713,6 +718,15 @@ try
     Check("TGA Xenos verifier accepts and cross-checks the optional layout descriptor",
         tgaWithLayoutVerified.IsValid && tgaWithLayoutVerified.SourceVerified &&
         tgaWithLayoutVerified.ConversionReplayed);
+
+    Xbox360TextureResourceLayout tgaLayout =
+        new Xbox360TextureResourceLayoutReader().Read(tgaLayoutPath);
+    Xbox360TextureResourceAddressAuditReport tgaAddressAudit =
+        new Xbox360TextureResourceAddressAuditor().Audit(tgaLayout);
+    Check("TGA descriptor package covers the conservative tiled-address upper bound",
+        tgaAddressAudit.LayoutIsStructurallyValid &&
+        tgaAddressAudit.AllSubresourcesAssessable &&
+        tgaAddressAudit.AllDeclaredRangesCoverConservativeUpperBounds);
 
     string originalTgaLayout = File.ReadAllText(tgaLayoutPath);
     JsonNode tamperedTgaLayout = JsonNode.Parse(originalTgaLayout)!;

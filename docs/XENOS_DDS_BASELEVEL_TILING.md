@@ -124,3 +124,8 @@ TGA Xenos package verification now requires a valid creation timestamp, bounded 
 ### TGA descriptor-aware verification
 
 The TGA package verifier accepts either the original two-file package or the same package with its optional schema-v1 layout sidecar. When the sidecar exists, it is parsed with the strict layout reader and cross-checked against the manifest's dimensions, RGBA8 format, pitch, endian mode, mip range, and exact payload range. Any other extra file or directory remains rejected. The WPF TGA export now writes the descriptor, verifies its payload range and SHA-256, then performs the final source-replay/package verification with the descriptor present.
+
+
+### TGA tiled storage extent correction
+
+The TGA RGBA8 encoder now pads its output to at least both the declared pitch-row byte count and the conservative Xenia-reference 2D tiled-address upper bound. The tile function's minimum logical-pixel address span is not by itself sufficient to back a reusable descriptor with the declared pitch. Padding bytes are zero-filled and included in the package SHA-256. Focused tests assert the output covers the upper bound and that the generated descriptor passes the address auditor.

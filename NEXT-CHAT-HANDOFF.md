@@ -1,10 +1,9 @@
-## TGA descriptor-aware package verification (2026-12-19; CI pending)
+## TGA tiled storage allocation correction (2026-12-19; CI pending)
 
-- Corrected the TGA package inventory contract to allow exactly the original manifest + payload, with one optional known layout sidecar. The verifier cross-checks any sidecar against the manifest (dimensions, RGBA8 format, pitch, endian mode, mip range, and exact payload byte range) while still rejecting arbitrary extras/directories/reparse points.
-- TGA source filenames now explicitly reject both slash styles on every OS.
-- Expanded tests: TGA package verifies before descriptor creation; verifies again with the sidecar; rejects a mismatched sidecar; rejects extra files, missing limitations, missing timestamps and path-like source filenames. Corrected a JsonObject removal call in the test fixture.
-- WPF TGA export now creates the descriptor, verifies the descriptor/package SHA-256, then runs final source-replay verification with the descriptor present. The UI reports the package SHA-256.
-- CI must complete on this exact head before these additions are treated as passed.
+- Latest Windows Xenos test run exposed that a tiny TGA package's tiled payload covered logical pixel addresses but was shorter than the descriptor's declared padded pitch storage.
+- Updated `TgaToXbox360TiledSurfaceEncoder` to zero-pad the output to at least the larger of (a) pitch × image height × 4 bytes and (b) the conservative Xenia-reference 2D tiled-address upper bound. The padded bytes are included in output length and SHA-256.
+- Added tests asserting output length covers the conservative upper bound and that the generated TGA descriptor passes the address auditor, in addition to source replay and descriptor cross-checks.
+- This improves the declared intermediate surface's storage completeness; it remains an emulator-reference allocation check, not official XPR/XG certification. CI is pending.
 
 
 
