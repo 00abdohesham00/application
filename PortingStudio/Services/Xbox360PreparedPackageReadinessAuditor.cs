@@ -190,14 +190,22 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             ]);
     }
 
-    public string WriteReport(string reportPath,
+    public string WriteReport(string reportPath, string packageDirectory,
         Xbox360PreparedPackageReadinessReport report,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reportPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
         ArgumentNullException.ThrowIfNull(report);
         cancellationToken.ThrowIfCancellationRequested();
+        string root = Path.GetFullPath(packageDirectory);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("Prepared package directory does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(root, "Readiness report package root");
         string output = Path.GetFullPath(reportPath);
+        if (IsWithin(root, output))
+            throw new InvalidOperationException(
+                "Readiness reports must be written outside the prepared package so its integrity manifest remains valid.");
         string? parent = Path.GetDirectoryName(output);
         if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent))
             throw new DirectoryNotFoundException("Readiness report destination folder does not exist.");
@@ -256,6 +264,14 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
     private static string[] Find(IEnumerable<string> files, string fileName) =>
         files.Where(path => Path.GetFileName(path).Equals(fileName,
             StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    private static bool IsWithin(string root, string path)
+    {
+        string relative = Path.GetRelativePath(root, path);
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
 
     private static string ToRelative(string root, string path)
     {
