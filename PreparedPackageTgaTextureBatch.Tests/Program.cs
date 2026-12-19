@@ -160,6 +160,19 @@ try
         new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
     Assert(unsupportedAudit.IsValid && unsupportedAudit.UnsupportedSourcesVerified == 1,
         "unsupported TGA skip inventory reconciles independently");
+    using (var cancelledSkippedSourceAudit = new CancellationTokenSource())
+    {
+        cancelledSkippedSourceAudit.Cancel();
+        bool skippedSourceAuditCancellationObserved = false;
+        try
+        {
+            new PreparedPackageTgaTextureBatchVerifier().Verify(
+                unsupportedPackage, cancelledSkippedSourceAudit.Token);
+        }
+        catch (OperationCanceledException) { skippedSourceAuditCancellationObserved = true; }
+        Assert(skippedSourceAuditCancellationObserved,
+            "TGA batch verifier propagates cancellation while validating unsupported-source inventory");
+    }
     string skippedSource = Path.Combine(unsupportedDirectory, "unsupported.tga");
     byte[] originalUnsupported = File.ReadAllBytes(skippedSource);
     byte[] replacedUnsupported = (byte[])originalUnsupported.Clone();
