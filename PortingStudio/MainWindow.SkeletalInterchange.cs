@@ -1,10 +1,13 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using PortingStudio.Services;
+using PortingStudio.Core;
 
 namespace PortingStudio;
 
@@ -13,6 +16,9 @@ public partial class MainWindow
     private Button? _skeletalInterchangeButton;
     private Button? _normalizeSkeletalInterchangeButton;
     private Button? _importSkinnedGlbButton;
+    private Button? _assetSceneExportButton;
+    private Button? _cancelAssetSceneExportButton;
+    private CancellationTokenSource? _assetSceneExportCancellation;
     private int _skeletalInterchangeInitializationAttempts;
 
     private void InitializeSkeletalInterchangeFeature()
@@ -43,6 +49,8 @@ public partial class MainWindow
                 AddNormalizeSkeletalInterchangeButton(toolbar);
                 AddSkeletalCoordinateConversionButton(toolbar);
                 AddSkinnedGlbImportButton(toolbar);
+                AddAssetSceneExportButton(toolbar);
+                AddCancelAssetSceneExportButton(toolbar);
                 AddSkeletalPalettePartitionButton(toolbar);
                 AddPreparedPackageSkeletalIntegrationButton(toolbar);
                 return;
@@ -61,6 +69,8 @@ public partial class MainWindow
         AddNormalizeSkeletalInterchangeButton(toolbar);
         AddSkeletalCoordinateConversionButton(toolbar);
         AddSkinnedGlbImportButton(toolbar);
+        AddAssetSceneExportButton(toolbar);
+        AddCancelAssetSceneExportButton(toolbar);
         AddSkeletalPalettePartitionButton(toolbar);
                 AddPreparedPackageSkeletalIntegrationButton(toolbar);
     }
@@ -165,6 +175,167 @@ public partial class MainWindow
             if (_importSkinnedGlbButton is not null)
                 _importSkinnedGlbButton.IsEnabled = true;
         }
+    }
+
+    private void AddAssetSceneExportButton(WrapPanel toolbar)
+    {
+        if (_assetSceneExportButton is not null)
+            return;
+        foreach (UIElement child in toolbar.Children)
+        {
+            if (child is Button existing &&
+                string.Equals(existing.Content?.ToString(), "Export GLB AssetScene", StringComparison.OrdinalIgnoreCase))
+            {
+                _assetSceneExportButton = existing;
+                _assetSceneExportButton.Click -= ExportGlbAssetSceneButton_Click;
+                _assetSceneExportButton.Click += ExportGlbAssetSceneButton_Click;
+                return;
+            }
+        }
+        _assetSceneExportButton = new Button
+        {
+            Content = "Export GLB AssetScene",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            ToolTip = "Import a skinned GLB into the shared AssetScene model, preserving typed vertex streams, weights, inverse-bind matrices, animation and explicit conversion limitations."
+        };
+        _assetSceneExportButton.Click += ExportGlbAssetSceneButton_Click;
+        toolbar.Children.Add(_assetSceneExportButton);
+    }
+
+    private void AddCancelAssetSceneExportButton(WrapPanel toolbar)
+    {
+        if (_cancelAssetSceneExportButton is not null)
+            return;
+        foreach (UIElement child in toolbar.Children)
+        {
+            if (child is Button existing &&
+                string.Equals(existing.Content?.ToString(), "Cancel AssetScene Export", StringComparison.OrdinalIgnoreCase))
+            {
+                _cancelAssetSceneExportButton = existing;
+                _cancelAssetSceneExportButton.Click -= CancelAssetSceneExportButton_Click;
+                _cancelAssetSceneExportButton.Click += CancelAssetSceneExportButton_Click;
+                _cancelAssetSceneExportButton.IsEnabled = false;
+                return;
+            }
+        }
+        _cancelAssetSceneExportButton = new Button
+        {
+            Content = "Cancel AssetScene Export",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            IsEnabled = false,
+            ToolTip = "Cancel GLB skeletal import and discard the temporary AssetScene JSON."
+        };
+        _cancelAssetSceneExportButton.Click += CancelAssetSceneExportButton_Click;
+        toolbar.Children.Add(_cancelAssetSceneExportButton);
+    }
+
+    private async void ExportGlbAssetSceneButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog openDialog = new()
+        {
+            Title = "Select a skinned GLB to import into AssetScene",
+            Filter = "glTF binary (*.glb)|*.glb|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (openDialog.ShowDialog(this) != true)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save validated AssetScene",
+            Filter = "AssetScene v1 (*.assetscene.v1.json)|*.assetscene.v1.json|JSON (*.json)|*.json",
+            DefaultExt = ".assetscene.v1.json",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(openDialog.FileName) + ".assetscene.v1.json"
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        string source = Path.GetFullPath(openDialog.FileName);
+        string destination = Path.GetFullPath(saveDialog.FileName);
+        if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, "The AssetScene output cannot overwrite the GLB source.",
+                "Invalid output path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        _assetSceneExportCancellation = cancellation;
+        if (_assetSceneExportButton is not null) _assetSceneExportButton.IsEnabled = false;
+        if (_cancelAssetSceneExportButton is not null) _cancelAssetSceneExportButton.IsEnabled = true;
+        StatusText.Text = "Importing GLB into shared AssetScene…";
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            GlbSkeletalAssetSceneResult result = await Task.Run(() =>
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                FileSystemPathSafety.RejectReparsePoints(destination, "AssetScene output path");
+                string parent = Path.GetDirectoryName(destination)
+                    ?? throw new IOException("AssetScene output directory could not be determined.");
+                FileSystemPathSafety.RejectReparsePoints(parent, "AssetScene output directory");
+                GlbSkeletalAssetSceneResult converted =
+                    new GlbSkeletalAssetSceneAdapter().ImportToAssetScene(source, cancellationToken: cancellation.Token);
+                byte[] bytes = AssetSceneJson.Serialize(converted.Scene, indented: true);
+                File.WriteAllBytes(temporary, bytes);
+                AssetScene readBack = AssetSceneJson.Read(temporary);
+                if (!AssetSceneJson.Serialize(readBack, indented: true).AsSpan().SequenceEqual(bytes) ||
+                    !AssetSceneValidator.Validate(readBack, cancellation.Token).IsValid)
+                    throw new InvalidDataException("AssetScene JSON read-back or validation failed.");
+                cancellation.Token.ThrowIfCancellationRequested();
+                FileSystemPathSafety.RejectReparsePoints(destination, "AssetScene output path");
+                File.Move(temporary, destination, true);
+                return converted;
+            }, cancellation.Token);
+
+            string summary =
+                "GLB ASSETSCENE EXPORT COMPLETE\n\n" +
+                $"Source: {result.Import.SourceFileName}\n" +
+                $"AssetScene: {destination}\n" +
+                $"Meshes / vertices / triangles: {result.Scene.Meshes.Count:N0} / {result.Import.Validation.VertexCount:N0} / {result.Import.Validation.TriangleCount:N0}\n" +
+                $"Vertex streams: {result.Scene.Meshes.Sum(m => m.Streams.Count):N0}\n" +
+                $"Materials (binding-only): {result.Scene.Materials.Count:N0}\n" +
+                $"Skeleton joints: {result.Scene.Skeletons.Sum(s => s.Joints.Count):N0}\n" +
+                $"Animation clips: {result.Scene.Clips.Count:N0}\n" +
+                $"Validation errors: {AssetSceneValidator.Validate(result.Scene).ErrorCount:N0}\n\n" +
+                string.Join("\n", result.Warnings);
+            InspectionText.Text = summary;
+            StatusText.Text = "GLB AssetScene export complete";
+            MessageBox.Show(this, summary, "GLB AssetScene export", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            StatusText.Text = "GLB AssetScene export cancelled";
+            FooterText.Text = "Temporary output was discarded; the source GLB was not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "GLB AssetScene export failed";
+            MessageBox.Show(this, "The GLB could not be converted to AssetScene:\n\n" + ex.Message,
+                "AssetScene export error", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                try { File.Delete(temporary); } catch (IOException) { }
+            }
+            _assetSceneExportCancellation = null;
+            if (_assetSceneExportButton is not null) _assetSceneExportButton.IsEnabled = true;
+            if (_cancelAssetSceneExportButton is not null) _cancelAssetSceneExportButton.IsEnabled = false;
+        }
+    }
+
+    private void CancelAssetSceneExportButton_Click(object sender, RoutedEventArgs e)
+    {
+        _assetSceneExportCancellation?.Cancel();
+        if (_cancelAssetSceneExportButton is not null) _cancelAssetSceneExportButton.IsEnabled = false;
+        StatusText.Text = "Cancelling GLB AssetScene export…";
     }
 
     private void AddNormalizeSkeletalInterchangeButton(WrapPanel toolbar)
