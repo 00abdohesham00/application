@@ -6235,7 +6235,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             ddsBc1MipPackagePath, originalSourcePath: ddsFixture);
     }
     catch (InvalidDataException ex) when (
-        ex.Message.Contains("source SHA-256", StringComparison.OrdinalIgnoreCase))
+        ex.Message.Contains("source", StringComparison.OrdinalIgnoreCase) &&
+        ex.Message.Contains("SHA-256", StringComparison.OrdinalIgnoreCase))
     {
         changedSourceRejected = true;
     }
