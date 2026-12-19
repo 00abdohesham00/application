@@ -414,6 +414,50 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     Add("Xenos resource address assessment", layout, "PASS",
                         "Every subresource covers the current conservative tiled-address upper bound; this is not hardware certification.");
                 }
+
+                if (parsedLayout is not null)
+                {
+                    if (parsedLayout.Dimension == Xbox360TextureResourceDimension.Texture3D)
+                    {
+                        Xbox360Texture3DGuestLayoutPlan guestPlan =
+                            new Xbox360Texture3DGuestLayoutPlanner().Plan(parsedLayout, cancellationToken);
+                        if (!guestPlan.IsAssessable ||
+                            !guestPlan.BaseRegionCoversReferenceExtent ||
+                            !guestPlan.MipRegionCoversReferenceExtent ||
+                            guestPlan.Warnings.Count > 0)
+                        {
+                            Add("Xenos guest storage assessment", layout, "INFO",
+                                guestPlan.Limitation ??
+                                "The declared 3D base/mip regions or subresource metadata differ from the pinned Xenia guest-layout estimate; this is not hardware certification.",
+                                guestPlan.Warnings);
+                        }
+                        else
+                        {
+                            Add("Xenos guest storage assessment", layout, "PASS",
+                                "Declared 3D base/mip regions cover the pinned Xenia guest-layout estimate; this is not hardware certification.");
+                        }
+                    }
+                    else
+                    {
+                        Xbox360TextureResourceStoragePlan storagePlan =
+                            new Xbox360TextureResourceStoragePlanner().Plan(parsedLayout, cancellationToken);
+                        if (!storagePlan.IsAssessable ||
+                            !storagePlan.BaseRegionCoversReferenceSize ||
+                            !storagePlan.MipRegionCoversReferenceSize ||
+                            !storagePlan.AllDescriptorPitchesMatchReference)
+                        {
+                            Add("Xenos guest storage assessment", layout, "INFO",
+                                storagePlan.Limitation ??
+                                "The declared 2D/cube base/mip regions or pitches differ from the pinned Xenia guest-storage estimate; this is not hardware certification.",
+                                storagePlan.Warnings);
+                        }
+                        else
+                        {
+                            Add("Xenos guest storage assessment", layout, "PASS",
+                                "Declared 2D/cube base/mip regions and pitches match the pinned Xenia guest-storage estimate; this is not hardware certification.");
+                        }
+                    }
+                }
             }
         }
         if (layouts.Length == 0)
