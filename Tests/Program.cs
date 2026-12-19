@@ -6256,6 +6256,23 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         geometryPipeline.MaterialShaders.Items[0].MatchedSubmeshes == 1 &&
         File.Exists(Path.Combine(geometryPipeline.MaterialShaders.OutputRoot, "material-shader-batch-report.json")) &&
         readinessHasMaterialPass(geometryPipeline.Readiness));
+    PreparedPackageMaterialShaderBatchVerificationReport validMaterialShaderBatch =
+        new PreparedPackageMaterialShaderBatchVerifier().Verify(geometryPipelineRoot);
+    Check("Material-shader batch verifier reconciles source paths, package manifests and payload totals",
+        validMaterialShaderBatch.IsValid &&
+        validMaterialShaderBatch.PackagesVerified == 1 &&
+        validMaterialShaderBatch.MaterialsVerified == geometryPipeline.MaterialShaders.Items[0].Materials &&
+        validMaterialShaderBatch.ShaderFilesVerified == geometryPipeline.MaterialShaders.Items[0].ShaderFiles);
+    string unexpectedMaterialPackage = Path.Combine(
+        geometryPipeline.MaterialShaders.OutputRoot, "unexpected-package");
+    Directory.CreateDirectory(unexpectedMaterialPackage);
+    PreparedPackageMaterialShaderBatchVerificationReport changedMaterialInventory =
+        new PreparedPackageMaterialShaderBatchVerifier().Verify(geometryPipelineRoot);
+    Directory.Delete(unexpectedMaterialPackage);
+    Check("Material-shader batch verifier rejects unexpected output directories",
+        !changedMaterialInventory.IsValid &&
+        changedMaterialInventory.Issues.Any(issue =>
+            issue.Contains("unexpected package directories", StringComparison.OrdinalIgnoreCase)));
     Check("Unified geometry pipeline converts and audits explicit-endian TGA texture packages",
         geometryPipeline.TgaTextures.SourcesDiscovered == 1 &&
         geometryPipeline.TgaTextures.PackagesGenerated == 1 &&
