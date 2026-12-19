@@ -524,6 +524,66 @@ public partial class MainWindow : Window
         FooterText.Text = "The current copy step will stop and staged output will be discarded.";
     }
 
+    private async void VerifySfoMetadataReport_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog reportDialog = new()
+        {
+            Title = "Select a saved PARAM.SFO metadata JSON report",
+            Filter = "SFO metadata reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (reportDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog sourceDialog = new()
+        {
+            Title = "Select the original PARAM.SFO file",
+            Filter = "PARAM.SFO files (param.sfo;*.sfo)|param.sfo;*.sfo|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (sourceDialog.ShowDialog(this) != true)
+            return;
+
+        System.Windows.Controls.Button? verifyButton = sender as System.Windows.Controls.Button;
+        if (verifyButton is not null)
+            verifyButton.IsEnabled = false;
+        StatusText.Text = "Verifying PARAM.SFO report against its original source...";
+        FooterText.Text = "Checking the source SHA-256, parsed entries and interpreted metadata.";
+
+        try
+        {
+            Ps4SfoMetadataExportReport report = await Task.Run(() =>
+                new Ps4SfoMetadataReportFileService().VerifyAgainstSource(
+                    reportDialog.FileName, sourceDialog.FileName, CancellationToken.None));
+            StatusText.Text = $"PARAM.SFO report verified: {report.EntryCount:N0} entries";
+            FooterText.Text = $"Verified source SHA-256: {report.SourceSha256}";
+            MessageBox.Show(
+                this,
+                $"PARAM.SFO REPORT VERIFIED\n\n" +
+                $"Title: {report.Metadata.Title ?? "(not declared)"}\n" +
+                $"Title ID: {report.Metadata.TitleId ?? "(not declared)"}\n" +
+                $"Entries verified: {report.EntryCount:N0}\n" +
+                $"Source SHA-256: {report.SourceSha256}\n\n" +
+                "The saved report matches the selected PARAM.SFO source.",
+                "PARAM.SFO report verification",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PARAM.SFO report verification failed";
+            MessageBox.Show(this, ex.Message, "PARAM.SFO report verification error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (verifyButton is not null)
+                verifyButton.IsEnabled = true;
+        }
+    }
+
     private async void ExportSfoMetadataReport_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog sourceDialog = new()

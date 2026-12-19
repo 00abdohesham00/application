@@ -119,6 +119,39 @@ try
     string sfoExportPath = Path.Combine(tempRoot, "param.sfo.metadata.json");
     Ps4SfoMetadataExportReport exportedSfo =
         new Ps4SfoMetadataReportFileService().Export(sfoPath, sfoExportPath);
+    var sfoReportService = new Ps4SfoMetadataReportFileService();
+    Ps4SfoMetadataExportReport verifiedSfo =
+        sfoReportService.VerifyAgainstSource(sfoExportPath, sfoPath);
+    if (verifiedSfo.SourceSha256 != exportedSfo.SourceSha256 ||
+        verifiedSfo.Metadata.Title != "Example")
+        throw new Exception("PARAM.SFO report did not verify against its original source.");
+
+    string tamperedSfoReportPath = Path.Combine(tempRoot, "tampered-sfo-report.json");
+    string tamperedSfoJson = File.ReadAllText(sfoExportPath).Replace(
+        "\"title\": \"Example\"", "\"title\": \"Tampered\"", StringComparison.Ordinal);
+    if (tamperedSfoJson == File.ReadAllText(sfoExportPath))
+        throw new Exception("PARAM.SFO tamper fixture did not find the exported title field.");
+    File.WriteAllText(tamperedSfoReportPath, tamperedSfoJson);
+    bool tamperedSfoReportRejected = false;
+    try { _ = sfoReportService.VerifyAgainstSource(tamperedSfoReportPath, sfoPath); }
+    catch (InvalidDataException) { tamperedSfoReportRejected = true; }
+    if (!tamperedSfoReportRejected)
+        throw new Exception("PARAM.SFO verification accepted altered metadata in the saved JSON report.");
+
+    string tamperedSourceDirectory = Path.Combine(tempRoot, "tampered-source");
+    Directory.CreateDirectory(tamperedSourceDirectory);
+    string tamperedSourcePath = Path.Combine(tamperedSourceDirectory, "param.sfo");
+    byte[] tamperedSourceBytes = File.ReadAllBytes(sfoPath);
+    int changedByte = Array.IndexOf(tamperedSourceBytes, (byte)'E');
+    if (changedByte < 0) throw new Exception("PARAM.SFO source tamper fixture could not find a byte to change.");
+    tamperedSourceBytes[changedByte] ^= 1;
+    File.WriteAllBytes(tamperedSourcePath, tamperedSourceBytes);
+    bool tamperedSourceRejected = false;
+    try { _ = sfoReportService.VerifyAgainstSource(sfoExportPath, tamperedSourcePath); }
+    catch (InvalidDataException) { tamperedSourceRejected = true; }
+    if (!tamperedSourceRejected)
+        throw new Exception("PARAM.SFO verification accepted a source file with a different SHA-256.");
+
     using (JsonDocument exportedDocument = JsonDocument.Parse(File.ReadAllBytes(sfoExportPath)))
     {
         JsonElement exportedRoot = exportedDocument.RootElement;

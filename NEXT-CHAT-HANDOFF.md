@@ -1,3 +1,11 @@
+## PARAM.SFO report verification (CI pending)
+
+- Added **Verify SFO Report** beside the standalone report exporter.
+- Verification validates bounded JSON structure and rejects duplicate properties, then checks the selected source filename, length and SHA-256.
+- It re-parses the original SFO and compares every raw entry, parser warning and interpreted metadata field with the saved report.
+- Regression coverage verifies an intact report and rejects modified JSON metadata and a different source file with the same filename/length.
+- The report remains a read-only metadata artifact; no encrypted PKG payload is decrypted or extracted.
+
 ## PARAM.SFO standalone metadata JSON export (CI pending)
 
 - Added an **Export SFO Report** desktop action for a standalone PARAM.SFO file.
