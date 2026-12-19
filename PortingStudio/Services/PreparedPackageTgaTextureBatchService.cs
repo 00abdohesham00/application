@@ -187,6 +187,8 @@ public sealed class PreparedPackageTgaTextureBatchService
                         128 * 1024, FileOptions.SequentialScan);
                     long skippedBytes = skippedSource.Length;
                     string skippedHash = ComputeSha256(skippedSource, cancellationToken);
+                    if (skippedSource.Length != skippedBytes)
+                        throw new IOException($"Skipped TGA source changed while its identity was recorded: {relative}");
                     skipped.Add(new PreparedPackageTgaTextureSkip(
                         relative, skippedBytes, skippedHash, ex.Message));
                     if (Directory.Exists(stagedPackage))
