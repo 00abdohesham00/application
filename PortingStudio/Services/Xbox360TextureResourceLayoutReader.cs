@@ -48,7 +48,8 @@ public sealed record Xbox360TextureResourceLayout(
     long BaseDataLength,
     long MipDataOffset,
     long MipDataLength,
-    IReadOnlyList<Xbox360TextureResourceSubresource> Subresources);
+    IReadOnlyList<Xbox360TextureResourceSubresource> Subresources,
+    string? PackageSha256 = null);
 
 public sealed record Xbox360TextureResourceFormatGeometry(
     int BlockWidth,
