@@ -370,13 +370,13 @@ try
         cropExtraction.TotalPixelsWritten == 2048 &&
         cropExtraction.Crops.All(crop => crop.Sha256.Length == 64));
     JsonElement firstCropMetadata = cropManifest.RootElement.GetProperty("crops").EnumerateArray()
-        .Single(crop => crop.GetProperty("entryIndex").GetInt32() == 0);
+        .Single(crop => crop.GetProperty("EntryIndex").GetInt32() == 0);
     Check("Preserves TSH UV, trim and compression metadata beside each extracted crop",
-        firstCropMetadata.GetProperty("minU").GetSingle() == firstCrop.MinU &&
-        firstCropMetadata.GetProperty("maxV").GetSingle() == firstCrop.MaxV &&
-        firstCropMetadata.TryGetProperty("trimTop", out _) &&
-        firstCropMetadata.TryGetProperty("trimLeft", out _) &&
-        firstCropMetadata.GetProperty("compressionFourCc").GetString() is not null);
+        firstCropMetadata.GetProperty("MinU").GetSingle() == firstCrop.MinU &&
+        firstCropMetadata.GetProperty("MaxV").GetSingle() == firstCrop.MaxV &&
+        firstCropMetadata.TryGetProperty("TrimTop", out _) &&
+        firstCropMetadata.TryGetProperty("TrimLeft", out _) &&
+        firstCropMetadata.GetProperty("CompressionFourCc").GetString() is not null);
     ExpectFailure("Refuses to overwrite an existing TSH crop output directory", () =>
         new TtGamesTextureSheetCropExtractionService().Extract(
             tshExtraction.AtlasPath, tshExtraction.Entries, cropOutputPath),
