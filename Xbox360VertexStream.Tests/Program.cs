@@ -142,6 +142,30 @@ try
 
     var readinessAuditor = new Xbox360PreparedPackageReadinessAuditor();
     Xbox360PreparedPackageReadinessReport readiness = readinessAuditor.Audit(integratedPackage);
+    string orphanStaticPackage = Path.Combine(root, "orphan-static-stream-package");
+    DirectoryCopy(integratedPackage, orphanStaticPackage);
+    string orphanStaticDirectory = Path.Combine(orphanStaticPackage,
+        "Xbox360-Preparation", "VertexStreams", "orphan", "submeshes");
+    Directory.CreateDirectory(orphanStaticDirectory);
+    File.WriteAllBytes(Path.Combine(orphanStaticDirectory, "0000.vertices.bin"), [1, 2, 3, 4]);
+    Xbox360PreparedPackageReadinessReport orphanStaticAudit = readinessAuditor.Audit(orphanStaticPackage);
+    Check("Package-wide audit fails when static vertex payloads exist without a stream manifest",
+        orphanStaticAudit.Findings.Any(finding =>
+            finding.Category == "Static vertex streams" && finding.Status == "FAIL" &&
+            finding.Summary.Contains("without its package manifest", StringComparison.OrdinalIgnoreCase)));
+
+    string orphanSkinnedPackage = Path.Combine(root, "orphan-skinned-stream-package");
+    DirectoryCopy(integratedPackage, orphanSkinnedPackage);
+    string orphanSkinnedDirectory = Path.Combine(orphanSkinnedPackage,
+        "Xbox360-Preparation", "SkinnedVertexStreams", "orphan", "batches");
+    Directory.CreateDirectory(orphanSkinnedDirectory);
+    File.WriteAllBytes(Path.Combine(orphanSkinnedDirectory, "00000.indices.bin"), [1, 2, 3, 4]);
+    Xbox360PreparedPackageReadinessReport orphanSkinnedAudit = readinessAuditor.Audit(orphanSkinnedPackage);
+    Check("Package-wide audit fails when skinned index payloads exist without a stream manifest",
+        orphanSkinnedAudit.Findings.Any(finding =>
+            finding.Category == "Skinned vertex streams" && finding.Status == "FAIL" &&
+            finding.Summary.Contains("without its package manifest", StringComparison.OrdinalIgnoreCase)));
+
     string readinessReportPath = Path.Combine(root, "integrated-readiness-report.json");
     bool packageLocalReportRejected = false;
     try
