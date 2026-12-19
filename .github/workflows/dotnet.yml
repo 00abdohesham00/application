@@ -92,7 +92,8 @@ jobs:
           "" >> $env:GITHUB_STEP_SUMMARY
           "| Field | Value |" >> $env:GITHUB_STEP_SUMMARY
           "|---|---|" >> $env:GITHUB_STEP_SUMMARY
-          "| Checked-out commit | $($env:GITHUB_SHA) |" >> $env:GITHUB_STEP_SUMMARY
+          $checkedOutCommit = git rev-parse HEAD
+          "| Checked-out commit | $checkedOutCommit |" >> $env:GITHUB_STEP_SUMMARY
           "| Event | $($env:GITHUB_EVENT_NAME) |" >> $env:GITHUB_STEP_SUMMARY
           "| Ref | $($env:GITHUB_REF) |" >> $env:GITHUB_STEP_SUMMARY
           "| Full regression | ${{ steps.full_regression.outcome || 'not-run' }} |" >> $env:GITHUB_STEP_SUMMARY
