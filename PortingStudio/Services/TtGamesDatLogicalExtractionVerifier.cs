@@ -183,6 +183,21 @@ public sealed class TtGamesDatLogicalExtractionVerifier
         List<TtGamesDatLogicalVerificationIssue> issues) =>
         new(root, issues.Count == 0, expected, verified, bytes, issues.AsReadOnly());
 
+    private static bool IsReservedWindowsDeviceName(string segment)
+    {
+        string stem = segment.Split('.', 2)[0].TrimEnd(' ').ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$")
+            return true;
+        if (stem.Length == 4 && (stem.StartsWith("COM", StringComparison.Ordinal) ||
+                                 stem.StartsWith("LPT", StringComparison.Ordinal)))
+        {
+            char suffix = stem[3];
+            if (suffix is >= '1' and <= '9' or '¹' or '²' or '³')
+                return true;
+        }
+        return false;
+    }
+
     private static string ValidateRelativePath(string value)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 1024 ||
@@ -197,6 +212,7 @@ public sealed class TtGamesDatLogicalExtractionVerifier
         {
             if (segment.Length is < 1 or > 255 || segment is "." or ".." ||
                 segment.EndsWith(' ') || segment.EndsWith('.') ||
+                IsReservedWindowsDeviceName(segment) ||
                 segment.Any(character => character < 32 || "<>:\"|?*".Contains(character)))
                 throw new InvalidDataException($"Logical manifest path contains an unsafe segment: '{segment}'.");
         }

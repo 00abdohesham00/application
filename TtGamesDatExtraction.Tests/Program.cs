@@ -1043,6 +1043,15 @@ try
             logicalPhysicalRecords, traversalOutput),
         typeof(InvalidDataException));
     Check("Unsafe logical CC4 paths publish no output directory", !Directory.Exists(traversalOutput));
+    string reservedLogicalOutput = Path.Combine(root, "logical-reserved-name-output");
+    ExpectFailure("Rejects Windows reserved device names in resolved logical archive paths", () =>
+        new TtGamesDatLogicalFileExtractor().Extract(
+            logicalDatPath,
+            new[] { new TtGamesDatLogicalFile(0, "textures/CON.dds", 40, true, "chunk2-index-hint") },
+            logicalPhysicalRecords, reservedLogicalOutput),
+        typeof(InvalidDataException));
+    Check("Windows reserved logical names publish no output directory",
+        !Directory.Exists(reservedLogicalOutput));
     string duplicateLogicalOutput = Path.Combine(root, "logical-duplicate-output");
     ExpectFailure("Rejects duplicate resolved logical paths before writing output", () =>
         new TtGamesDatLogicalFileExtractor().Extract(
