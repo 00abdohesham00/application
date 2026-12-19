@@ -645,6 +645,43 @@ try
         new TtGamesDecodedAssetIdentifier().Identify(Path.Combine(root, "missing-decoded-records")),
         typeof(DirectoryNotFoundException));
 
+    string logicalDatPath = Path.Combine(root, "logical-record-source.dat");
+    File.WriteAllBytes(logicalDatPath, new byte[] { 10, 11, 12, 13, 20, 21, 22, 23 });
+    var logicalPhysicalRecords = new[]
+    {
+        new TtGamesDatPhysicalRecord(40, 0, 4, 4, false, true),
+        new TtGamesDatPhysicalRecord(41, 4, 4, 4, false, true)
+    };
+    var logicalEntries = new[]
+    {
+        new TtGamesDatLogicalFile(0, "textures/hero.bin", 40, true, "chunk2-index-hint"),
+        new TtGamesDatLogicalFile(1, "unresolved-name", 41, false, "unresolved")
+    };
+    string logicalOutput = Path.Combine(root, "logical-extracted");
+    TtGamesDatLogicalExtractionReport logicalExtraction =
+        new TtGamesDatLogicalFileExtractor().Extract(
+            logicalDatPath, logicalEntries, logicalPhysicalRecords, logicalOutput);
+    Check("Reconstructs safe logical CC4 paths using resolved physical-record mappings",
+        logicalExtraction.FilesWritten == 1 && logicalExtraction.UnresolvedNamesSkipped == 1 &&
+        File.ReadAllBytes(Path.Combine(logicalOutput, "textures", "hero.bin"))
+            .SequenceEqual(new byte[] { 10, 11, 12, 13 }));
+    Check("Writes logical extraction provenance including mapping method and output SHA-256",
+        logicalExtraction.Files.Single().MappingMethod == "chunk2-index-hint" &&
+        logicalExtraction.Files.Single().Sha256.Length == 64 &&
+        File.Exists(Path.Combine(logicalOutput, "logical-extraction-manifest.json")));
+    ExpectFailure("Refuses to overwrite an existing logical CC4 extraction directory", () =>
+        new TtGamesDatLogicalFileExtractor().Extract(
+            logicalDatPath, logicalEntries, logicalPhysicalRecords, logicalOutput),
+        typeof(IOException));
+    string traversalOutput = Path.Combine(root, "logical-traversal-output");
+    ExpectFailure("Rejects traversal in resolved logical CC4 archive paths", () =>
+        new TtGamesDatLogicalFileExtractor().Extract(
+            logicalDatPath,
+            new[] { new TtGamesDatLogicalFile(0, "../escape.bin", 40, true, "test") },
+            logicalPhysicalRecords, traversalOutput),
+        typeof(InvalidDataException));
+    Check("Unsafe logical CC4 paths publish no output directory", !Directory.Exists(traversalOutput));
+
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
