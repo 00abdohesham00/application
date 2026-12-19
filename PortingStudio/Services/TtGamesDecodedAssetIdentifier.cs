@@ -87,6 +87,11 @@ public sealed class TtGamesDecodedAssetIdentifier
             var detected = Detect(prefix, length);
             if (detected.Format == "glTF binary")
                 detected = ValidateGlbChunkLayout(stream, length, detected, cancellationToken);
+            else if (detected.Format == "PNG image")
+                detected = ValidatePng(path, detected, cancellationToken);
+            else if (detected.Format == "TT Games NuResource candidate" &&
+                     prefix.AsSpan().IndexOf("HSXT"u8) >= 0)
+                detected = ValidateTsh(path, prefix, detected, cancellationToken);
             uint index = ParseIndex(Path.GetFileName(path));
             findings.Add(new(index, Path.GetFileName(path), length, hash,
                 detected.Format, detected.Extension, detected.Confidence, detected.Assessment));
@@ -124,7 +129,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                     recognizedFiles = findings.Count(item => item.DetectedFormat != "Unknown"),
                     unknownFiles = findings.Count(item => item.DetectedFormat == "Unknown"),
                     categories,
-                    interpretation = "Signature-based format triage only. Original game paths, semantic validity and runtime compatibility are not established.",
+                    interpretation = "Signature triage plus full structural checks for PNG, GLB and supported TT Games TSH records. Original game paths and runtime compatibility are not established.",
                     findings
                 }, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
                 output.Flush(true);
@@ -142,10 +147,56 @@ public sealed class TtGamesDecodedAssetIdentifier
         return new(root, findings.Count, total, recognized, findings.Count - recognized,
             reportPath, findings.AsReadOnly(), new[]
             {
-                "Recognized signatures do not prove that payload contents are complete or valid.",
+                "Recognized signatures are followed by format-specific structural validation where implemented; pixel decoding and runtime compatibility are not certified.",
                 "Unknown records remain unchanged; no original filenames or directory structure are inferred.",
                 "DDS, GLB, PNG, JPEG, ZIP and other containers require their dedicated validators before conversion."
             }, categories);
+    }
+
+    private static (string Format, string Extension, string Confidence, string Assessment) ValidatePng(
+        string path,
+        (string Format, string Extension, string Confidence, string Assessment) detected,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            PngStructuralInspectionReport report =
+                new PngStructuralInspector().Inspect(path, cancellationToken);
+            return ("PNG image (structurally validated)", ".png", "high",
+                $"PNG chunk order, dimensions ({report.Width}×{report.Height}), {report.ChunkCount} chunk(s), and every chunk CRC are valid. Pixel decompression and visual correctness are not certified.");
+        }
+        catch (InvalidDataException ex)
+        {
+            return ("Malformed PNG candidate", ".bin", "low",
+                $"PNG signature is present but full chunk/CRC inspection failed: {ex.Message}");
+        }
+    }
+
+    private static (string Format, string Extension, string Confidence, string Assessment) ValidateTsh(
+        string path,
+        ReadOnlySpan<byte> prefix,
+        (string Format, string Extension, string Confidence, string Assessment) detected,
+        CancellationToken cancellationToken)
+    {
+        if (prefix.IndexOf("HSXT"u8) < 0)
+            return detected;
+        try
+        {
+            TtGamesTextureSheetDocument document =
+                new TtGamesTextureSheetReader().Read(path, cancellationToken);
+            return ($"TT Games NuTextureSheet v{document.Version}", ".tsh", "high",
+                $"NuTextureSheet v{document.Version} table, {document.Entries.Count:N0} crop entries, atlas dimensions ({document.AtlasWidth}×{document.AtlasHeight}), UV bounds, crop rectangles and embedded DDS header passed structural validation. Atlas pixel decoding is a separate step.");
+        }
+        catch (InvalidDataException ex)
+        {
+            return ("Malformed TT Games NuTextureSheet candidate", ".bin", "low",
+                $"CC4/HSER resource contains an HSXT marker but TSH structural validation failed: {ex.Message}");
+        }
+        catch (NotSupportedException ex)
+        {
+            return ("Unsupported TT Games NuTextureSheet candidate", ".bin", "low",
+                $"CC4/HSER resource contains an HSXT marker but its TSH variant is unsupported: {ex.Message}");
+        }
     }
 
     private static (string Format, string Extension, string Confidence, string Assessment) Detect(
