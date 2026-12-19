@@ -263,8 +263,12 @@ try
         new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
             unifiedPipelinePackage, assetSceneXenosReportPath);
     Assert(verifiedAssetSceneXenosBatch.TexturesConverted == 1 &&
-        verifiedAssetSceneXenosBatch.Items.Single().EndianMode == Xbox360TextureEndianMode.None,
-        "AssetScene Xenos texture report verifies explicit endian settings and deterministically regenerated output");
+        verifiedAssetSceneXenosBatch.Items.Single().EndianMode == Xbox360TextureEndianMode.None &&
+        verifiedAssetSceneXenosBatch.Items.Single().OutputFormat == TextureFormat.Rgba8 &&
+        verifiedAssetSceneXenosBatch.Items.Single().SourceColorSpace == generatedAssetScene.Textures.Single().ColorSpace &&
+        verifiedAssetSceneXenosBatch.Items.Single().SourceAlphaMode == generatedAssetScene.Textures.Single().Alpha &&
+        verifiedAssetSceneXenosBatch.Items.Single().SourceMipCount == generatedAssetScene.Textures.Single().Mips.Count,
+        "AssetScene Xenos texture report preserves source color/alpha/mip semantics and explicit output format");
     Xbox360PreparedPackageReadinessReport assetSceneXenosAudit =
         new Xbox360PreparedPackageReadinessAuditor().Audit(unifiedPipelinePackage);
     Assert(assetSceneXenosAudit.Findings.Any(finding =>
