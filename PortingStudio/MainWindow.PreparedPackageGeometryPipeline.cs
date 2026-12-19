@@ -87,7 +87,7 @@ public partial class MainWindow
                     skeletalInterchangePath: skeletalInterchangePath,
                     skeletalCoordinateTransform: skeletalCoordinateTransform);
 
-            PreparedPackageSkeletalIntegrationResult? skeletal = skeletal;
+            PreparedPackageSkeletalIntegrationResult? skeletal = result.SkeletalAssets;
             string summary =
                 "PREPARED-PACKAGE GEOMETRY PIPELINE COMPLETE\n\n" +
                 $"Package: {result.PackageRoot}\n" +
