@@ -11,6 +11,7 @@ The prepared-package TGA batch converts supported source TGA images into explici
 - Builds each texture in a sibling staging directory, replays conversion against the original source, writes a schema-v1 Xenos RGBA8 layout sidecar bound to the verified payload, and publishes the complete output directory only after all package files and the report have been written.
 - Re-enumerates source TGAs immediately before publication and compares the sorted relative-path inventory with the initial snapshot. If a source is added or removed during conversion, publication is refused and the staging directory is discarded rather than emitting a stale batch report.
 - Records unsupported TGA layouts as skipped entries. It does not count them as converted packages.
+- The skip path is limited strictly to `NotSupportedException` from the TGA decoder. Package construction, payload verification, I/O, and other failures remain hard conversion failures; they cannot be downgraded into an apparently successful unsupported-source skip.
 - Does not overwrite an existing `Xbox360-Preparation/TgaTexturePackages` directory.
 
 ## Unified geometry workflow
