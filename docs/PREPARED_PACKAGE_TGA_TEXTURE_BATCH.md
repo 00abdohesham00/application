@@ -1,0 +1,34 @@
+# Prepared-package TGA texture batch
+
+The prepared-package TGA batch converts supported source TGA images into explicit RGBA8 Xenos-tiled surface intermediates. It is a preparation-stage format conversion, not native Xbox 360 XPR/XG resource serialization.
+
+## Conversion contract
+
+- Recursively discovers `.tga` sources in the selected package while excluding `Xbox360-Preparation` so generated assets are never recursively reprocessed.
+- Applies bounded source discovery and input-size limits before staging output.
+- Requires the caller to select an `Xbox360TextureEndianMode`; the batch never guesses endian settings.
+- Pads row pitch to the next 32-pixel boundary and rejects pitches outside the supported encoder range.
+- Builds each texture in a sibling staging directory, replays conversion against the original source, and publishes the complete output directory only after all supported outputs and the report have been written.
+- Records unsupported TGA layouts as skipped entries. It does not count them as converted packages.
+- Does not overwrite an existing `Xbox360-Preparation/TgaTexturePackages` directory.
+
+## Independent verification
+
+`PreparedPackageTgaTextureBatchVerifier` validates the report schema and bounded JSON input, rejects duplicate JSON properties and duplicate source/output paths, validates relative paths and metadata, checks source SHA-256 values, replays every generated package, reconciles package manifests, and verifies the exact top-level output-directory inventory.
+
+The verifier also walks the prepared package again and compares the complete discovered source-TGA inventory against the report. A TGA added after conversion, omitted from the report, or removed after conversion therefore makes the batch invalid.
+
+Skipped entries are not trusted merely because the report says they were skipped. The verifier attempts to decode each skipped source and accepts the skip only when the decoder confirms that the image layout is unsupported. A valid supported image falsely listed as skipped is a verification failure; malformed/truncated files are also reported as failures rather than being silently accepted as unsupported.
+
+The aggregate `Xbox360PreparedPackageReadinessAuditor` invokes this verifier and emits a dedicated `TGA texture batch reconciliation` finding. A passing finding verifies intermediate package consistency only.
+
+## Safety limits and remaining limitations
+
+- Maximum 256 discovered source images.
+- Maximum 512 MiB per source and 4 GiB aggregate source bytes.
+- Maximum 100,000 directory entries during discovery.
+- Reparse points and symbolic links are rejected during source and output inventory walks.
+- Only TGA variants supported by the bounded decoder can be converted.
+- RGBA8 is an explicit intermediate surface format; the batch does not infer a game's native texture format.
+- Pitch alignment and endian selection are explicit preparation settings, not game-specific metadata.
+- Xenos-tiled intermediate payloads are not native XPR/XG resource files and do not establish game-specific runtime compatibility.
