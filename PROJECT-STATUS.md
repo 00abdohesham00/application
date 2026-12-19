@@ -1008,3 +1008,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added focused tests for a fully closed four-edge synthetic scene, edge relationship typing, missing texture references and both missing skeleton consumers.
 - Hardened AssetSceneValidator so duplicate skeleton IDs are reported as findings rather than escaping through ToDictionary; unsupported vertex-element, texture and index-buffer enum values now produce explicit validation errors instead of reaching unsafe format dispatch.
 - These checks improve typed intermediate-data integrity. They do not decode encrypted PS4 packages or create native Xbox 360 resources.
+
+
+## 2026-12-19 — Desktop AssetScene dependency audit workflow
+
+- Added an actual WPF action to load an AssetScene v1 document, run structural validation and typed dependency resolution, and export a standalone JSON report.
+- The report includes source SHA-256, validation findings, typed nodes/edges, resolved and unresolved counts, and dependency-closure status.
+- Added cancellation, a 512 MiB source-file limit, reparse-point checks, temporary-file publication and overwrite refusal. The source AssetScene remains unchanged.
+- The report explicitly distinguishes intermediate-data integrity from native Xbox 360 output or game-playability certification.
