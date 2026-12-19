@@ -410,6 +410,13 @@ try
         legacy24.RgbaPixels[1] == 255 && legacy24.RgbaPixels[2] == 0 &&
         legacy24.RgbaPixels[3] == 255);
 
+    string legacy24CropOutput = Path.Combine(root, "legacy-rgb24-tsh-crops");
+    TtGamesTextureSheetCropExtractionReport legacy24Crop =
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            legacy24Path, tshExtraction.Entries, legacy24CropOutput);
+    Check("Routes legacy 24-bit RGB DDS atlases through TSH crop extraction",
+        legacy24Crop.CropsWritten == 2 && legacy24Crop.SourceFormat.Contains("RGB24", StringComparison.Ordinal));
+
     byte[] overlappingLegacyMasks = BuildLegacyRgbaDds(64, 64);
     BinaryPrimitives.WriteUInt32LittleEndian(overlappingLegacyMasks.AsSpan(96), 0x00FF0000);
     string overlappingLegacyPath = Path.Combine(root, "overlapping-legacy-rgb.dds");
