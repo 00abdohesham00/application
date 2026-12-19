@@ -148,6 +148,39 @@ f 1/1/1 2/2/1 3/3/1
         reexport.VerifiedExport.ReadBack.TriangleCount == 1 &&
         reexport.VerifiedExport.ReadBack.Submeshes.Single().MaterialName == "body");
 
+    byte[] multiIndices = new byte[24];
+    uint[] multiIndexValues = { 0, 1, 2, 0, 2, 1 };
+    for (int i = 0; i < multiIndexValues.Length; i++)
+        Buffer.BlockCopy(BitConverter.GetBytes(multiIndexValues[i]), 0, multiIndices, i * 4, 4);
+    MaterialAsset trimMaterial = scene.Materials.Single() with { Id = "material:trim", Name = "trim" };
+    MeshAsset multiMesh = mesh with
+    {
+        Indices = new IndexBuffer(IndexFormat.UInt32, PrimitiveType.TriangleList, 6, multiIndices),
+        SubMeshes = new[]
+        {
+            new SubMesh("body-range", scene.Materials.Single().Id, 0, 3, 0),
+            new SubMesh("trim-range", trimMaterial.Id, 3, 3, 0)
+        }
+    };
+    AssetScene multiScene = scene with
+    {
+        Meshes = new[] { multiMesh },
+        Materials = new[] { scene.Materials.Single(), trimMaterial }
+    };
+    string multiPsmb = Path.Combine(temp, "multi-submesh.psmb");
+    new AssetScenePsmBExporter().ExportWithReadBackValidation(multiScene, multiPsmb);
+    AssetScenePsmBImportResult multiImport = new AssetScenePsmBImporter().ImportToAssetScene(multiPsmb);
+    Check("PSMB import preserves multiple material partitions and submesh index ranges",
+        multiImport.Scene.Materials.Count == 2 &&
+        multiImport.Scene.Meshes.Single().SubMeshes.Count == 2 &&
+        multiImport.Scene.Meshes.Single().Indices.Count == 6 &&
+        multiImport.SourceDocument.Submeshes.Select(x => x.MaterialName).SequenceEqual(new[] { "body", "trim" }));
+
+    bool psmbImportCancelled = false;
+    try { new AssetScenePsmBImporter().ImportToAssetScene(psmb, new CancellationToken(true)); }
+    catch (OperationCanceledException) { psmbImportCancelled = true; }
+    Check("PSMB importer honors pre-cancellation", psmbImportCancelled);
+
     string legacyPsmb = Path.Combine(temp, "legacy-v1.psmb");
     using (var legacyStream = new FileStream(legacyPsmb, FileMode.CreateNew, FileAccess.Write))
     using (var legacyWriter = new BinaryWriter(legacyStream))
