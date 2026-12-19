@@ -88,8 +88,10 @@ public sealed class Xbox360TextureResourcePackageVerifier
         {
             throw;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
-                                   ArgumentException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or
+                                   UnauthorizedAccessException or ArgumentException or
+                                   JsonException or NotSupportedException or OverflowException or
+                                   InvalidOperationException)
         {
             errors.Add(ex.Message);
         }
