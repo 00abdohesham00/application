@@ -180,7 +180,7 @@ public sealed class TtGamesDatDecodedRecordExtractor
                 recordsWritten = extracted.Count,
                 storedBytesRead,
                 unpackedBytesWritten,
-                interpretation = "Supported record compression was decoded into byte streams. These files are not yet resolved to original game filenames or identified as specific asset formats.",
+                interpretation = "Supported record compression was decoded into byte streams. Resolved CC4 logical-name mappings, when available, are preserved as research-derived hints; they are not verified original filesystem paths and payloads are not yet identified as specific asset formats.",
                 records = extracted
             };
             string manifestPath = Path.Combine(staging, "manifest.json");
