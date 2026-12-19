@@ -29,3 +29,5 @@ The desktop toolbar also provides **Compare Two PKGs**. Select the baseline pack
 Entries are matched by numeric PKG entry ID. The report classifies IDs as unchanged, changed, added, removed, or ambiguous. An ID duplicated in either package is marked ambiguous; the comparer does not guess which duplicate corresponds to which. File offsets are ignored because entry placement can change between builds. The report includes before/after entry details and explicit limitations.
 
 This comparison is byte-level only. A changed hash does not explain what changed inside a model, texture, script, or other resource. Encrypted payloads remain ciphertext and are never decrypted. The operation is cancellable and writes the report through a temporary file before publication.
+
+Imported or constructed fingerprint inventories are also checked before comparison: schema and summary counts must agree, source names must be plain file names, content IDs and entry labels are bounded, SHA-256 values must be hexadecimal, byte totals must match the entries, and the limitations list must be present. Invalid inventories are rejected rather than compared.
