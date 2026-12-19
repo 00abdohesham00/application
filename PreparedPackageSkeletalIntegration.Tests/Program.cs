@@ -152,6 +152,35 @@ try
         convertedPackage, convertedResult.PackageManifestPath).IsValid,
         "coordinate-converted prepared package manifest verifies all published outputs");
 
+    string unifiedPipelinePackage = Path.Combine(temporaryRoot, "unified-pipeline-package");
+    string unifiedModels = Path.Combine(unifiedPipelinePackage, "Models");
+    Directory.CreateDirectory(unifiedModels);
+    File.WriteAllText(Path.Combine(unifiedModels, "triangle.obj"),
+        "mtllib triangle.mtl\no triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\nusemtl body\nf 1/1/1 2/2/1 3/3/1\n");
+    File.WriteAllText(Path.Combine(unifiedModels, "triangle.mtl"),
+        "newmtl body\nKd 1 1 1\n");
+    PreparedPackageGeometryPipelineResult unifiedPipeline =
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(
+            unifiedPipelinePackage, skeletalInterchangePath: source);
+    Assert(unifiedPipeline.SkeletalAssets is not null &&
+        unifiedPipeline.SkeletalAssets.Vertices == 3 &&
+        unifiedPipeline.SkeletalAssets.AnimationClips == 1 &&
+        unifiedPipeline.SkeletalAssets.PaletteBatches == 1 &&
+        unifiedPipeline.SkeletalAssets.SkinnedVertexStreamBatches == 1,
+        "unified geometry pipeline integrates the supplied skeletal mesh, palette, skinning and animation streams");
+    Assert(unifiedPipeline.Readiness.Findings.Any(finding =>
+        finding.Category == "Skeletal package integrity" && finding.Status == "PASS") &&
+        unifiedPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "Skinned vertex streams" && finding.Status == "PASS") &&
+        unifiedPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "Skeletal animation streams" && finding.Status == "PASS"),
+        "unified pipeline aggregate readiness audit independently verifies supplemental skeletal outputs");
+    Assert(unifiedPipeline.Readiness.Findings.Any(finding =>
+        finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS") &&
+        unifiedPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "PASS"),
+        "unified pipeline retains the static geometry and vertex-stream verification stages");
+
     string animationPayload = Path.Combine(result.AnimationStreamDirectory!,
         Xbox360SkeletalAnimationStreamPackageWriter.PayloadFileName);
     byte[] originalAnimationPayload = File.ReadAllBytes(animationPayload);
