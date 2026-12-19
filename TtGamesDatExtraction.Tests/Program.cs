@@ -1356,6 +1356,13 @@ try
         File.ReadAllBytes(Path.Combine(kitOutput, "sample-dat.bin")).SequenceEqual(kitBytesA) &&
         File.ReadAllBytes(Path.Combine(kitOutput, "texture-sample.tga")).SequenceEqual(kitBytesB) &&
         kitVerification.IsValid && kitVerification.FilesVerified == 2);
+    Xbox360PreparedPackageReadinessReport kitReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(kitOutput);
+    Check("Prepared-package readiness audit includes verified authorized sample-kit evidence",
+        kitReadiness.Findings.Any(finding =>
+            finding.Category == "Authorized sample-kit evidence" &&
+            finding.Status == "PASS" &&
+            finding.Summary.Contains("sample-kit payload inventory", StringComparison.OrdinalIgnoreCase)));
     byte[] tamperedKitFile = File.ReadAllBytes(Path.Combine(kitOutput, "sample-dat.bin"));
     tamperedKitFile[0] ^= 0xFF;
     File.WriteAllBytes(Path.Combine(kitOutput, "sample-dat.bin"), tamperedKitFile);
@@ -1364,6 +1371,12 @@ try
     Check("Sample-kit verifier detects payload tampering",
         !tamperedKitVerification.IsValid &&
         tamperedKitVerification.Issues.Any(issue => issue.Contains("SHA-256 mismatch", StringComparison.Ordinal)));
+    Xbox360PreparedPackageReadinessReport tamperedKitReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(kitOutput);
+    Check("Prepared-package readiness audit fails tampered authorized sample-kit evidence",
+        tamperedKitReadiness.Findings.Any(finding =>
+            finding.Category == "Authorized sample-kit evidence" &&
+            finding.Status == "FAIL"));
     ExpectFailure("Sample-kit exporter refuses an existing destination", () =>
         new PortingSampleKitService().Create(
             new[] { new PortingSampleKitInput(kitSourceA, "sample.bin", "fixture") }, kitOutput),
