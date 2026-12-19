@@ -1190,6 +1190,25 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
             item.Status == "FAIL" &&
             item.Summary.Contains("without its required schema-v1", StringComparison.Ordinal)));
 
+    string missingXenosAuditRoot = Path.Combine(temp, "MissingXenosPayloadReadinessAudit");
+    Directory.CreateDirectory(missingXenosAuditRoot);
+    string missingXenosDescriptorPath = Path.Combine(
+        missingXenosAuditRoot, "missing.xenos2d.layout.json");
+    File.WriteAllText(missingXenosDescriptorPath,
+        System.Text.Json.JsonSerializer.Serialize(
+            volumeStorageAuditLayout, new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+            }));
+    Xbox360PreparedPackageReadinessReport missingXenosAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(missingXenosAuditRoot);
+    Check("Prepared-package readiness audit fails a Xenos layout descriptor whose payload is missing",
+        !missingXenosAudit.IsInternallyConsistent &&
+        missingXenosAudit.Findings.Any(item =>
+            item.Category == "Xenos resource layout" &&
+            item.Status == "FAIL"));
+
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
     for (int y = 0; y < 32; y++)
