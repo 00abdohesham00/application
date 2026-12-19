@@ -856,6 +856,7 @@ The status and handoff documents are being refreshed after this verified code ch
 - Produces `asset-identification.json` with record index, filename, size, SHA-256, format, suggested extension, confidence and a next-validator note.
 - Reads only a 64 KiB prefix for classification and streams the full SHA-256 with cancellation. Enforces 100,000 files / 2 GiB aggregate, rejects empty files and reparse points, and never renames or mutates decoded records.
 - Wired the scan into MainWindow with **Identify Decoded Assets** and **Cancel Asset Scan** controls; scanning runs asynchronously and displays format counts and the report path.
+- Signature coverage also includes CC4/0TAD metadata and paired HSER NuResource candidates; a synthetic TSH fixture checks the latter. This is only a signature hint, not a NuResource parser.
 - Added tests for PNG/GLB recognition, unknown records, source preservation, hash/size provenance and cancellation; added `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
 - CI is pending. Run the Windows WPF Release build and `TtGamesDatExtraction.Tests`; do not call the work validated until those checks pass.
 - Next: connect signature findings to dedicated structural validators without guessing asset types; then work toward logical archive-path reconstruction and title-specific NuResource parsing. Native XPR/XG, official shader microcode, PS4 PKG decryption and runtime integration remain major blockers.
