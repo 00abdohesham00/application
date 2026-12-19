@@ -104,3 +104,8 @@ The **Export Xenos DDS Mips** window reads the selected DDS, converts the declar
 ### Padded-pitch resource-layout validation
 
 The schema-v1 resource-layout reader now requires every explicit subresource range to cover its declared tiled pitch multiplied by block-row count, depth slices, and bytes per block. It no longer accepts a descriptor whose range covers only the unpadded logical blocks while omitting the padded storage rows. Focused tests cover undersized and complete BC1 2D layouts and an undersized 3D volume layout. This is a conservative byte-capacity check; it does not claim that the descriptor matches undocumented XPR/XG allocation rules.
+
+
+### Xenos storage planning regression coverage
+
+The focused DDS/Xenos test project now compiles the non-packed resource storage planner and conservative address auditor. Tests exercise a fully covered single-level BC1 surface, a three-level BC1 chain with visible base/final mip storage and 32-block-aligned intermediate mip storage, and the explicit not-assessable status for 1D address auditing. These checks remain emulator-reference screening and do not certify native XPR/XG allocations.

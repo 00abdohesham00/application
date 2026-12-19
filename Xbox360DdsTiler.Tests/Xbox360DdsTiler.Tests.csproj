@@ -20,5 +20,8 @@
     <Compile Include="../PortingStudio/Services/Xbox360TextureTiling.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureEndian.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureResourceLayoutReader.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourceStoragePlanner.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourceAddressAuditor.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureAddressExtentCalculator.cs" />
   </ItemGroup>
 </Project>

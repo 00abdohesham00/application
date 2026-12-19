@@ -1,9 +1,8 @@
-## Latest Xenos layout correctness batch (2026-12-19; CI pending)
+## Expanded Xenos planner regression coverage (2026-12-19; CI pending)
 
-- Fixed a resource-layout validation gap: subresource storage must now cover declared padded pitch × block rows × depth × bytes-per-block, not just logical unpadded blocks. This prevents undersized tiled ranges from passing the descriptor validator.
-- Added focused tests for a BC1 2D layout that previously passed with only logical bytes, a complete padded-pitch 2D layout, and an undersized 3D volume range.
-- Added the strict layout reader to the DDS/Xenos focused test project and updated the Xenos tiling documentation.
-- This validates the descriptor's declared storage capacity, not native XPR/XG allocation correctness or GPU execution. CI for the batch must pass before calling it verified.
+- Extended the focused DDS/Xenos test project to compile the resource storage planner, address auditor, and address extent calculator.
+- Added tests for single-level BC1 base-region capacity, a three-level BC1 layout with 32-block-aligned intermediate mip storage and visible base/final mip sizes, and the auditor's explicit 1D not-assessable behavior.
+- Combined with the previous padded-pitch fix, these tests cover both descriptor capacity and emulator-reference storage estimates. They do not claim official hardware allocation or native XPR/XG compatibility.
 
 
 

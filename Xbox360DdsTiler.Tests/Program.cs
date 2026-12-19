@@ -567,5 +567,52 @@ Check("Xenos resource layout rejects 3D subresources with undersized padded pitc
     undersizedVolumeValidation.Errors.Any(error =>
         error.Contains("padded-pitch tiled payload", StringComparison.Ordinal)));
 
+
+// Exercise the emulator-reference non-packed 2D/cube storage planner with
+// complete explicit subresource ranges.
+var oneMipStoragePlan = new Xbox360TextureResourceStoragePlanner().Plan(completePitchedLayout);
+Check("Xenos storage planner confirms a fully covered single-level 2D base region",
+    oneMipStoragePlan.IsAssessable &&
+    oneMipStoragePlan.BaseRegionCoversReferenceSize &&
+    oneMipStoragePlan.RequiredBaseRegionBytes == 2048 &&
+    oneMipStoragePlan.RequiredMipRegionBytes == 0);
+
+var multiMipLayout = new Xbox360TextureResourceLayout(
+    1, Xbox360TextureResourceDimension.Texture2D, 64, 64, 1, 1,
+    Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
+    true, false, 0, 2, 0, 4096, 4096, 9216,
+    new[]
+    {
+        new Xbox360TextureResourceSubresource(0, 0, 0, 4096, 16, 16, 1, 32),
+        new Xbox360TextureResourceSubresource(1, 0, 4096, 8192, 8, 8, 1, 32),
+        new Xbox360TextureResourceSubresource(2, 0, 12288, 1024, 4, 4, 1, 32)
+    });
+Xbox360TextureResourceStoragePlan multiMipStoragePlan =
+    new Xbox360TextureResourceStoragePlanner().Plan(multiMipLayout);
+Check("Xenos storage planner accounts for visible base/final mips and aligned intermediate mips",
+    multiMipStoragePlan.IsAssessable &&
+    multiMipStoragePlan.BaseRegionCoversReferenceSize &&
+    multiMipStoragePlan.MipRegionCoversReferenceSize &&
+    multiMipStoragePlan.RequiredBaseRegionBytes == 4096 &&
+    multiMipStoragePlan.RequiredMipRegionBytes == 9216 &&
+    multiMipStoragePlan.AllDescriptorPitchesMatchReference);
+
+var oneDimensionalLayout = new Xbox360TextureResourceLayout(
+    1, Xbox360TextureResourceDimension.Texture1D, 32, 1, 1, 1,
+    Xbox360TextureResourceFormat.R8, Xbox360TextureEndianMode.None,
+    true, false, 0, 0, 0, 256, 0, 0,
+    new[]
+    {
+        new Xbox360TextureResourceSubresource(0, 0, 0, 256, 32, 1, 1, 32)
+    });
+Xbox360TextureResourceAddressAuditReport oneDimensionalAudit =
+    new Xbox360TextureResourceAddressAuditor().Audit(oneDimensionalLayout);
+Check("Xenos address auditor explicitly marks 1D resources as not assessable",
+    oneDimensionalAudit.LayoutIsStructurallyValid &&
+    !oneDimensionalAudit.AllSubresourcesAssessable &&
+    oneDimensionalAudit.Subresources.Count == 1 &&
+    !oneDimensionalAudit.Subresources[0].IsAssessable &&
+    !oneDimensionalAudit.AllDeclaredRangesCoverConservativeUpperBounds);
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
