@@ -1142,6 +1142,36 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
             item.Contains("Base region: declared 4096 bytes; reference requirement 4096 bytes",
                 StringComparison.Ordinal)));
 
+    string tamperedXenosAuditRoot = Path.Combine(temp, "TamperedXenosReadinessAudit");
+    Directory.CreateDirectory(tamperedXenosAuditRoot);
+    byte[] tamperedXenosBytes = new byte[6144];
+    Xbox360TextureResourceLayout tamperedXenosLayout = resourceLayout with
+    {
+        PackageSha256 = System.Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(new byte[6144])).ToLowerInvariant()
+    };
+    tamperedXenosBytes[0] = 0x7F;
+    string tamperedXenosPayloadPath = Path.Combine(tamperedXenosAuditRoot, "tampered.xenos2d");
+    File.WriteAllBytes(tamperedXenosPayloadPath, tamperedXenosBytes);
+    File.WriteAllText(tamperedXenosPayloadPath + ".layout.json",
+        System.Text.Json.JsonSerializer.Serialize(
+            tamperedXenosLayout, new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+            }));
+    Xbox360PreparedPackageReadinessReport tamperedXenosAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(tamperedXenosAuditRoot);
+    Check("Prepared-package readiness audit blocks Xenos address and storage estimates after payload hash failure",
+        tamperedXenosAudit.Findings.Any(item =>
+            item.Category == "Xenos resource layout" && item.Status == "FAIL") &&
+        tamperedXenosAudit.Findings.Any(item =>
+            item.Category == "Xenos resource address assessment" &&
+            item.Status == "FAIL" &&
+            item.Summary.Contains("skipped because", StringComparison.OrdinalIgnoreCase)) &&
+        !tamperedXenosAudit.Findings.Any(item =>
+            item.Category == "Xenos guest storage assessment"));
+
     string volumeStorageAuditRoot = Path.Combine(temp, "VolumeGuestStorageReadinessAudit");
     Directory.CreateDirectory(volumeStorageAuditRoot);
     byte[] volumeStoragePayload = new byte[25_600];
