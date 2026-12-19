@@ -6177,6 +6177,38 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         invalidGeometryPreflightRejected &&
         !Directory.Exists(Path.Combine(invalidGeometryPipelineRoot, "Xbox360-Preparation")));
 
+    string missingTgaEndianRoot = Path.Combine(temp, "missing-tga-endian-pipeline");
+    string missingTgaEndianModels = Path.Combine(missingTgaEndianRoot, "Models");
+    string missingTgaEndianTextures = Path.Combine(missingTgaEndianRoot, "Textures");
+    Directory.CreateDirectory(missingTgaEndianModels);
+    Directory.CreateDirectory(missingTgaEndianTextures);
+    File.Copy(obj, Path.Combine(missingTgaEndianModels, "triangle.obj"));
+    File.Copy(Path.Combine(project, "Models", "tiny.mtl"),
+        Path.Combine(missingTgaEndianModels, "tiny.mtl"));
+    File.Copy(Path.Combine(project, "Textures", "tiny.ppm"),
+        Path.Combine(missingTgaEndianTextures, "tiny.ppm"));
+    byte[] missingEndianTga = new byte[30];
+    missingEndianTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(missingEndianTga.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(missingEndianTga.AsSpan(14, 2), 2);
+    missingEndianTga[16] = 24;
+    missingEndianTga[17] = 0x20;
+    File.WriteAllBytes(Path.Combine(missingTgaEndianTextures, "explicit-mode-required.tga"),
+        missingEndianTga);
+    bool missingTgaEndianRejected = false;
+    try
+    {
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(missingTgaEndianRoot);
+    }
+    catch (InvalidOperationException ex)
+    {
+        missingTgaEndianRejected =
+            ex.Message.Contains("explicit Xenos endian mode", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("Unified geometry pipeline requires TGA endian selection before publishing any stage",
+        missingTgaEndianRejected &&
+        !Directory.Exists(Path.Combine(missingTgaEndianRoot, "Xbox360-Preparation")));
+
     string geometryPipelineRoot = Path.Combine(temp, "prepared-geometry-pipeline");
     string geometryPipelineModels = Path.Combine(geometryPipelineRoot, "Models");
     Directory.CreateDirectory(geometryPipelineModels);
