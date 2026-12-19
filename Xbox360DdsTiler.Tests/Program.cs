@@ -882,7 +882,7 @@ try
 
     var packed3D = new Xbox360PackedMipTailPlanner().Plan(
         Xbox360TextureResourceDimension.Texture3D,
-        128, 64, 32, Xbox360TextureResourceFormat.BC1, 7);
+        32, 32, 128, Xbox360TextureResourceFormat.BC1, 7);
     Xbox360PackedMipLevelOffset final3DLevel = packed3D.Levels.Single(level => level.MipLevel == 7);
     Xbox360PackedMipTailExtentReport packed3DExtent =
         new Xbox360PackedMipTailExtentCalculator().Calculate(packed3D);
