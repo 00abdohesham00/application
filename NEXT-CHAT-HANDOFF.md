@@ -1,13 +1,14 @@
-## Latest checkpoint — tiled mip package provenance and stable hashing (2026-12-19; latest CI pending)
+## Latest checkpoint — DDS-to-Xenos conversion verification (2026-12-19; CI pending)
 
-- Fixed the readiness report writer regression: a finding path exactly equal to `.` is the valid package-root sentinel; traversal and embedded dot segments remain rejected.
-- CI run #3061 completed successfully. Its WPF Release build and selected focused checks passed, including Xbox 360 vertex-stream tests, PS4 metadata and PKG fingerprint tests, skeletal import/palette/integration, TT Games DAT extraction, semantic validation, shader generation, Xenos DDS tiling and source cancellation.
-- Extended the tiled DDS mip package verifier to require an exact package directory inventory: only the manifest and declared mip payloads are allowed. It rejects unlisted files, unexpected directories, reparse points and excessive entries.
-- The verifier now checks actual bytes read against declared source/payload lengths while hashing, rather than relying only on an earlier FileInfo length. Original DDS provenance verification confirms filename, byte count and SHA-256 when the caller supplies the source path.
-- Added focused tests for unlisted files, unexpected directories, valid original-source provenance, and rejection of same-length source tampering.
-- Latest code commit: `a4ec7a44993dda77d0926704fae3e3d90dd4433a`. Latest CI for this commit has not yet been confirmed; the previous code checkpoint's successful CI does not validate these newest changes.
-- Changes were committed directly to `claude-code-development` through GitHub; the user's local Windows checkout has not been updated or built locally.
-- Native XDK/XPR/XG serialization, official Xbox 360 shader microcode, PS4 PKG decryption, executable/runtime integration and real-game end-to-end validation remain outstanding.
+- Strengthened `DdsXbox360TextureConversionVerifier`: bounded strict JSON parsing (depth 16, no comments/trailing commas), duplicate-property rejection, required fields, timestamp and limitations validation, and exact package inventory (manifest plus `texture.xenos2d` only).
+- Replaced one-shot output hashing with cancellable chunked SHA-256 that confirms the exact byte count read. Conversion replay now reopens the payload and checks for extra/trailing bytes.
+- Expanded `Xbox360DdsTiler.Tests` to compile the single-mip conversion service and verifier, and added integration checks for a valid source-backed conversion/replay, unlisted files, modified output bytes and modified original DDS source.
+- Updated `docs/XENOS_DDS_BASELEVEL_TILING.md` to document the verifier's scope and limitations.
+- Code commit: `99e109920707890cd46d54e461d5f1588b34c510`; focused test project commit: `552c5ed72346787d0d15ba61a9a6c7dbeabe8c96`; tests commit: `cbd350e06ad2ad7722859f4f73e8899d6ee739c1`. Documentation commit: `f9515661295b2e91fc063f200c7ddf3eb41953f9`.
+- Prior CI run #3074 passed for checkpoint `b3df5ba`. Newest code/test workflow runs #3078/#3079 are pending/in progress; do not claim these new tests passed until a run for the latest head completes successfully.
+- All changes are remote on `claude-code-development`; the user's local checkout has not been pulled or built locally.
+- This work improves verifiability of intermediate DDS-to-Xenos data. Native XDK/XPR/XG serialization, official shader microcode, encrypted PS4 PKG extraction, executable/runtime integration and real-game end-to-end validation remain unimplemented.
+
 
 
 # New-chat handoff — PS4-to-Xbox 360 Porting Studio
