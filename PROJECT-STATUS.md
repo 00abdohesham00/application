@@ -1,7 +1,7 @@
 ## 2026-12-19 — Cancellable skipped-TGA source verification (CI pending)
 
 - Hardened the prepared-package TGA batch verifier's unsupported-source path. It now hashes skipped TGA files through the same bounded, cancellation-aware streaming helper used by the normal source path instead of a single non-cancellable whole-stream hash call.
-- Both the batch service and verifier now count streamed bytes and compare the final stream length before accepting a skipped-source digest. The verifier also compares that digest with the recorded identity, so a source that changes size during recording or verification cannot silently pass the skipped-source identity check.
+- Both the batch service and verifier now count streamed bytes and compare the final stream length before accepting a skipped-source digest. The batch service also compares the post-hash length with the originally captured byte count before publishing its report; the verifier compares the digest and byte count with the recorded identity.
 - Added regression coverage for cancellation while validating a batch containing unsupported TGA sources.
 - **Verification pending:** the Windows WPF build, focused TGA batch suite and full regression suite must pass before this change is considered validated. This is verification hardening; it does not expand supported TGA formats or claim native XPR/XG output.
 
