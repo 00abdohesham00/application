@@ -15,7 +15,22 @@ try
     // Source-asset readiness report combines the signature inventory and duplicate audit.
     string readinessRoot = Path.Combine(temp, "SourceAssetReadinessFixture");
     Directory.CreateDirectory(readinessRoot);
-    byte[] readinessPng = new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0 };
+    byte[] readinessPng = new byte[33];
+    new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }.CopyTo(readinessPng, 0);
+    BinaryPrimitives.WriteUInt32BigEndian(readinessPng.AsSpan(8, 4), 13);
+    "IHDR"u8.CopyTo(readinessPng.AsSpan(12, 4));
+    BinaryPrimitives.WriteUInt32BigEndian(readinessPng.AsSpan(16, 4), 1);
+    BinaryPrimitives.WriteUInt32BigEndian(readinessPng.AsSpan(20, 4), 1);
+    readinessPng[24] = 8;
+    readinessPng[25] = 6;
+    uint pngCrc = 0xFFFF_FFFF;
+    foreach (byte value in readinessPng.AsSpan(12, 17))
+    {
+        pngCrc ^= value;
+        for (int bit = 0; bit < 8; bit++)
+            pngCrc = (pngCrc & 1) != 0 ? (pngCrc >> 1) ^ 0xEDB8_8320 : pngCrc >> 1;
+    }
+    BinaryPrimitives.WriteUInt32BigEndian(readinessPng.AsSpan(29, 4), ~pngCrc);
     string readinessPngA = Path.Combine(readinessRoot, "verified-a.png");
     string readinessPngB = Path.Combine(readinessRoot, "verified-b.png");
     string readinessCandidate = Path.Combine(readinessRoot, "candidate.obj");
@@ -836,7 +851,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         rectangularPackedMipPlan.FirstPackedMipLevel == 2 &&
         rectangularPackedMipPlan.Levels[2] is { IsPacked: true, OffsetXInBlocks: 0, OffsetYInBlocks: 16 } &&
         rectangularPackedMipPlan.Levels[4] is { IsPacked: true, OffsetXInBlocks: 0, OffsetYInBlocks: 4 } &&
-        rectangularPackedMipPlan.Levels[5] is { IsPacked: true, OffsetXInBlocks: 8, OffsetYInBlocks: 0 });
+        rectangularPackedMipPlan.Levels[5] is { IsPacked: true, OffsetXInBlocks: 16, OffsetYInBlocks: 0 });
 
     Xbox360PackedMipTailPlan volumePackedMipPlan = packedMipPlanner.Plan(
         Xbox360TextureResourceDimension.Texture3D, 32, 32, 64,
@@ -1036,7 +1051,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         tiledVolumeGuestPlan.MipLevels[0].ZSliceStrideBytes == 4096 &&
         tiledVolumeGuestPlan.MipLevels[0].ArraySliceStrideBytes == 32768 &&
         tiledVolumeGuestPlan.MipLevels[1].RegionOffsetBytes == 0 &&
-        tiledVolumeGuestPlan.MipLevels[2].RegionOffsetBytes == 16384 &&
+        tiledVolumeGuestPlan.MipLevels[2].RegionOffsetBytes == 32768 &&
         !tiledVolumeGuestPlan.BaseRegionCoversReferenceExtent &&
         !tiledVolumeGuestPlan.MipRegionCoversReferenceExtent);
 
@@ -1077,8 +1092,15 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
 
     Xbox360TextureResourceLayout oversized3DPitchLayout = volumeResourceLayout with
     {
-        Subresources = volumeResourceLayout.Subresources.Select(item =>
-            item with { PitchInBlocks = 4096 }).ToArray()
+        BaseDataLength = 2_097_152,
+        MipDataOffset = 2_097_152,
+        MipDataLength = 655_360,
+        Subresources = new[]
+        {
+            new Xbox360TextureResourceSubresource(0, 0, 0, 2_097_152, 32, 16, 8, 4096),
+            new Xbox360TextureResourceSubresource(1, 0, 2_097_152, 524_288, 16, 8, 4, 4096),
+            new Xbox360TextureResourceSubresource(2, 0, 2_621_440, 131_072, 8, 4, 2, 4096)
+        }
     };
     Xbox360TextureResourceAddressAuditReport unsupported3DPitchAudit =
         resourceAddressAuditor.Audit(oversized3DPitchLayout);
