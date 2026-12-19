@@ -51,8 +51,7 @@ public static class AssetSceneProjection
                 losses.Add(new(mesh.Id, "SubMeshMaterials", $"Retained '{materialIds[0]}'; omitted {materialIds.Length - 1} other material assignment(s)."));
             if (mesh.SubMeshes.Any(x => x.FirstIndex != 0 || x.IndexCount != mesh.Indices.Count || x.BaseVertex != 0 || x.JointPalette is not null))
                 losses.Add(new(mesh.Id, "SubMeshRangesAndPalettes", "Submesh ranges, base-vertex adjustments and joint palettes are not represented."));
-            if (mesh.Coordinates != CoordinateSystem.GltfLike)
-                losses.Add(new(mesh.Id, "CoordinateSystem", "Coordinate convention and unit scale are not represented."));
+            losses.Add(new(mesh.Id, "CoordinateSystem", "SceneModel has no coordinate-system or unit-scale field; the source convention is not preserved."));
             AddProvenance(mesh.Id, mesh.Provenance, provenance, warnings);
         }
 
@@ -87,8 +86,8 @@ public static class AssetSceneProjection
             skeletons.Add(new SceneSkeleton { Id = skeleton.Id, Bones = skeleton.Joints.Select((j, i) =>
                 new SceneBone { Id = ids[i], Name = j.Name, ParentIndex = j.ParentIndex }).ToList() });
             losses.Add(new(skeleton.Id, "JointTransforms", "Local transforms and inverse-bind matrices are not represented."));
-            if (skeleton.Coordinates != CoordinateSystem.GltfLike)
-                losses.Add(new(skeleton.Id, "CoordinateSystem", "Skeleton coordinate convention and unit scale are not represented."));
+            losses.Add(new(skeleton.Id, "SkeletonName", "SceneModel skeleton records do not contain a skeleton name."));
+            losses.Add(new(skeleton.Id, "CoordinateSystem", "SceneModel has no coordinate-system or unit-scale field; the source convention is not preserved."));
             AddProvenance(skeleton.Id, skeleton.Provenance, provenance, warnings);
         }
 
@@ -98,10 +97,13 @@ public static class AssetSceneProjection
             animations.Add(new SceneAnimation { Id = clip.Id, SkeletonId = clip.SkeletonId,
                 DurationSeconds = clip.DurationSeconds, Tracks = clip.Channels.Select(ch =>
                     new SceneAnimationTrack { BoneId = ids[ch.JointIndex], KeyTimesSeconds = ch.Times.Select(t => (double)t).ToList() }).ToList() });
+            losses.Add(new(clip.Id, "AnimationName", "SceneModel animation records do not contain an animation name."));
             losses.Add(new(clip.Id, "AnimationChannelData", "Channel path, interpolation and key values/tangents are not represented; only joint key times are retained."));
             AddProvenance(clip.Id, clip.Provenance, provenance, warnings);
         }
 
+        if (source.GameProfileId is not null)
+            losses.Add(new(source.Name, "GameProfileId", "SceneModel stores a display-name source game, not the stable game-profile identifier."));
         var profile = source.GameProfileId is null ? null : Profiles.Find(source.GameProfileId);
         var projected = new SceneModel
         {
@@ -130,6 +132,9 @@ public static class AssetSceneProjection
         destination.Add(new AssetProvenance { AssetId = id, SourcePath = source.Source.LogicalPath,
             Decoder = source.Decoder?.Name ?? "unknown", Confidence = confidence,
             Evidence = source.IsSynthetic ? "Synthetic source; not evidence of real-game decoding." : $"Source SHA-256: {source.Source.Sha256}" });
+        if (source.Source.Offset != 0 || source.Source.Length != 0 || !string.IsNullOrEmpty(source.Source.ContainerId) ||
+            source.GameProfileId is not null || source.Steps.Count > 0 || source.Warnings.Count > 0 || source.Losses.Count > 0)
+            warnings.Add($"Asset '{id}' provenance was reduced: container identity/range, profile id, conversion steps, warnings and prior loss records are not fully represented by SceneModel provenance.");
     }
 }
 
