@@ -6,6 +6,6 @@ The inspector validates the full supported pixel stream before a candidate is pr
 
 The WPF asset workspace now exposes **Convert Selected TGA to PNG**. It converts a selected TGA file from the analyzed project into a separate output folder outside the source project, writes via a staged temporary file, checks the PNG dimensions and structure after writing, records output SHA-256, never overwrites an existing file, and supports cancellation. The original game asset remains untouched.
 
-Automated tests cover raw true-color decoding, RLE decoding, indexed palette origin, alpha metadata, grayscale conversion, top-/bottom-origin normalization, PNG read-back, SHA-256 reporting, overwrite rejection, and cancellation.
+Automated tests cover raw true-color decoding, RLE decoding, indexed palette origin, alpha metadata, grayscale conversion, top-/bottom-origin normalization, PNG read-back, SHA-256 reporting, unsupported optional color-map/interleaved-layout rejection, overwrite rejection, and cancellation.
 
 This creates a conventional PNG for inspection and downstream authoring. It does not prove that the source TGA originated from LEGO Batman 3, decode proprietary TT Games wrappers, preserve original compressed texture blocks, or produce native Xbox 360 XPR/XG resources.
