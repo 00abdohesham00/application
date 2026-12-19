@@ -196,6 +196,7 @@ public sealed class PreparedPackageDependencyGraphService
 
         AddGlbMaterialDependencies(root, edges, warnings, ref unresolved, cancellationToken);
         AddSkeletalDependencies(root, files, edges, warnings, ref unresolved, cancellationToken);
+        AddTtGamesTextureSheetCropDependencies(root, files, edges, warnings, ref unresolved, cancellationToken);
 
         string outputDirectory = Path.Combine(root, "Xbox360-Preparation", "Dependencies");
         string outputPath = Path.Combine(outputDirectory, "dependency-graph.json");
@@ -384,6 +385,112 @@ public sealed class PreparedPackageDependencyGraphService
         {
             unresolved++;
             AddWarning(warnings, $"{relativeManifest}: GLB material/image dependency validation failed: {ex.Message}");
+        }
+    }
+
+    private static void AddTtGamesTextureSheetCropDependencies(
+        string root,
+        IReadOnlyList<string> packageFiles,
+        List<PreparedPackageDependencyEdge> edges,
+        List<string> warnings,
+        ref int unresolved,
+        CancellationToken cancellationToken)
+    {
+        const string manifestName = "crops-manifest.json";
+        const long maximumManifestBytes = 64L * 1024 * 1024;
+        string[] manifests = packageFiles
+            .Where(path => Path.GetFileName(path).Equals(manifestName, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        foreach (string manifestPath in manifests)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string relativeManifest = ToRelative(root, manifestPath);
+            try
+            {
+                FileSystemPathSafety.RejectReparsePoints(manifestPath, "TSH crop manifest");
+                var manifestInfo = new FileInfo(manifestPath);
+                if (manifestInfo.Length is <= 0 or > maximumManifestBytes)
+                    throw new InvalidDataException("TSH crop manifest is outside the 64-MiB validation limit.");
+
+                using JsonDocument document = JsonDocument.Parse(
+                    File.ReadAllBytes(manifestPath), new JsonDocumentOptions { MaxDepth = 32 });
+                JsonElement manifest = document.RootElement;
+                if (manifest.ValueKind != JsonValueKind.Object || HasDuplicateProperties(manifest) ||
+                    !manifest.TryGetProperty("schemaVersion", out JsonElement schema) ||
+                    !schema.TryGetInt32(out int schemaVersion) || schemaVersion != 1 ||
+                    !manifest.TryGetProperty("format", out JsonElement format) ||
+                    format.ValueKind != JsonValueKind.String ||
+                    format.GetString() != "tt-games-tsh-crop-png-extraction" ||
+                    !manifest.TryGetProperty("atlasFile", out JsonElement atlasNameElement) ||
+                    atlasNameElement.ValueKind != JsonValueKind.String ||
+                    !manifest.TryGetProperty("atlasSha256", out JsonElement atlasHashElement) ||
+                    atlasHashElement.ValueKind != JsonValueKind.String ||
+                    !manifest.TryGetProperty("crops", out JsonElement crops) ||
+                    crops.ValueKind != JsonValueKind.Array || crops.GetArrayLength() is < 1 or > TtGamesTextureSheetCropExtractionService.MaximumCropEntries)
+                    throw new InvalidDataException("TSH crop manifest schema or required fields are invalid.");
+
+                string atlasName = atlasNameElement.GetString() ?? string.Empty;
+                string atlasHash = atlasHashElement.GetString() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(atlasName) || Path.IsPathRooted(atlasName) ||
+                    !string.Equals(atlasName, Path.GetFileName(atlasName), StringComparison.Ordinal) ||
+                    atlasName.Contains(':') || atlasName.Contains('/') || atlasName.Contains('\\') ||
+                    atlasHash.Length != 64 || atlasHash.Any(character => !Uri.IsHexDigit(character)))
+                    throw new InvalidDataException("TSH crop manifest atlas identity is unsafe or malformed.");
+
+                string manifestDirectory = Path.GetDirectoryName(manifestPath)!;
+                if (TryResolve(root, manifestDirectory, atlasName, out string atlasPath, out string atlasReason) &&
+                    string.Equals(HashFile(atlasPath, cancellationToken), atlasHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    AddEdge(edges, new(relativeManifest, "tsh-atlas", atlasName, ToRelative(root, atlasPath), true));
+                }
+                else
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeManifest, "tsh-atlas", atlasName, null, false));
+                    AddWarning(warnings, $"{relativeManifest}: TSH atlas '{atlasName}' is missing or its SHA-256 does not match: {atlasReason}");
+                }
+
+                var entryIndices = new HashSet<int>();
+                foreach (JsonElement crop in crops.EnumerateArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (crop.ValueKind != JsonValueKind.Object || HasDuplicateProperties(crop) ||
+                        !crop.TryGetProperty("EntryIndex", out JsonElement indexElement) ||
+                        !indexElement.TryGetInt32(out int entryIndex) || entryIndex < 0 || !entryIndices.Add(entryIndex) ||
+                        !crop.TryGetProperty("FileName", out JsonElement fileElement) || fileElement.ValueKind != JsonValueKind.String ||
+                        !crop.TryGetProperty("FileBytes", out JsonElement bytesElement) || !bytesElement.TryGetInt64(out long fileBytes) || fileBytes <= 0 ||
+                        !crop.TryGetProperty("Sha256", out JsonElement hashElement) || hashElement.ValueKind != JsonValueKind.String)
+                        throw new InvalidDataException("TSH crop manifest contains a malformed or duplicate crop entry.");
+
+                    string fileName = fileElement.GetString() ?? string.Empty;
+                    string expectedHash = hashElement.GetString() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(fileName) || Path.IsPathRooted(fileName) ||
+                        !string.Equals(fileName, Path.GetFileName(fileName), StringComparison.Ordinal) ||
+                        fileName.Contains(':') || fileName.Contains('/') || fileName.Contains('\\') ||
+                        expectedHash.Length != 64 || expectedHash.Any(character => !Uri.IsHexDigit(character)))
+                        throw new InvalidDataException($"TSH crop entry {entryIndex} contains an unsafe filename or invalid SHA-256.");
+
+                    if (TryResolve(root, manifestDirectory, fileName, out string cropPath, out string cropReason) &&
+                        new FileInfo(cropPath).Length == fileBytes &&
+                        string.Equals(HashFile(cropPath, cancellationToken), expectedHash, StringComparison.OrdinalIgnoreCase))
+                    {
+                        AddEdge(edges, new(relativeManifest, "tsh-crop-png", fileName, ToRelative(root, cropPath), true));
+                    }
+                    else
+                    {
+                        unresolved++;
+                        AddEdge(edges, new(relativeManifest, "tsh-crop-png", fileName, null, false));
+                        AddWarning(warnings, $"{relativeManifest}: TSH crop PNG '{fileName}' is missing or failed size/hash verification: {cropReason}");
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                ArgumentException or InvalidOperationException or JsonException or OverflowException)
+            {
+                unresolved++;
+                AddWarning(warnings, $"{relativeManifest}: TSH crop dependency validation failed: {ex.Message}");
+            }
         }
     }
 
