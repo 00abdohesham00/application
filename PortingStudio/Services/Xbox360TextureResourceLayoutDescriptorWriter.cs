@@ -195,6 +195,95 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
             Path.Combine(directory, TgaLayoutFileName), cancellationToken);
     }
 
+    /// <summary>
+    /// Writes a schema-v1 resource-layout sidecar for a concatenated AssetScene
+    /// RGBA8 tiled texture and its explicit mip chain. The descriptor preserves
+    /// the verified per-mip byte ranges; it does not claim native XPR/XG layout.
+    /// </summary>
+    public string WriteAssetSceneRgba8Surface(
+        string packagePath,
+        AssetSceneXenosTextureEncodingResult encoding,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packagePath);
+        ArgumentNullException.ThrowIfNull(encoding);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string package = Path.GetFullPath(packagePath);
+        if (!File.Exists(package))
+            throw new FileNotFoundException("AssetScene Xenos texture payload was not found.", package);
+        FileSystemPathSafety.RejectReparsePoints(package, "AssetScene Xenos texture payload");
+        if (encoding.Width is < 1 or > 8192 || encoding.Height is < 1 or > 8192 ||
+            encoding.PitchInBlocks < encoding.Width || encoding.PitchInBlocks > 8192 ||
+            encoding.PitchInBlocks % 32 != 0 || !Enum.IsDefined(encoding.EndianMode) ||
+            encoding.TiledPayloadBytes is <= 0 or > Xbox360TextureResourceLayoutReader.MaximumPackageBytes ||
+            !IsSha256(encoding.TiledPayloadSha256) || encoding.Mips is null ||
+            encoding.Mips.Count is < 1 or > 16)
+            throw new InvalidDataException("AssetScene Xenos encoding metadata cannot be represented by the schema-v1 resource layout.");
+
+        long expectedOffset = 0;
+        var subresources = new List<Xbox360TextureResourceSubresource>(encoding.Mips.Count);
+        foreach (AssetSceneXenosMipEncodingResult mip in encoding.Mips)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (mip is null || mip.Level != subresources.Count ||
+                mip.Width != Math.Max(1, encoding.Width >> mip.Level) ||
+                mip.Height != Math.Max(1, encoding.Height >> mip.Level) ||
+                mip.PitchInPixels < mip.Width || mip.PitchInPixels > 8192 ||
+                mip.PitchInPixels % 32 != 0 || mip.PayloadOffset != expectedOffset ||
+                mip.PayloadBytes <= 0 || mip.PayloadBytes < checked((long)mip.PitchInPixels * mip.Height * 4) ||
+                mip.PayloadOffset > encoding.TiledPayloadBytes - mip.PayloadBytes ||
+                !IsSha256(mip.PayloadSha256))
+                throw new InvalidDataException($"AssetScene Xenos mip {subresources.Count} has invalid dimensions, pitch, range or identity.");
+            subresources.Add(new(
+                mip.Level, 0, mip.PayloadOffset, mip.PayloadBytes,
+                mip.Width, mip.Height, 1, mip.PitchInPixels));
+            expectedOffset = checked(expectedOffset + mip.PayloadBytes);
+        }
+        if (expectedOffset != encoding.TiledPayloadBytes)
+            throw new InvalidDataException("AssetScene Xenos mip ranges do not cover the complete tiled payload.");
+
+        var info = new FileInfo(package);
+        if (info.Length != encoding.TiledPayloadBytes)
+            throw new InvalidDataException("AssetScene Xenos payload length does not match the encoding result.");
+        string actualHash;
+        using (var stream = new FileStream(
+            package, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan))
+        {
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[128 * 1024];
+            long bytesRead = 0;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = stream.Read(buffer, 0, buffer.Length);
+                if (count == 0) break;
+                hash.AppendData(buffer, 0, count);
+                bytesRead = checked(bytesRead + count);
+            }
+            if (bytesRead != encoding.TiledPayloadBytes || stream.Length != encoding.TiledPayloadBytes)
+                throw new IOException("AssetScene Xenos payload length changed while its descriptor was being prepared.");
+            actualHash = Convert.ToHexString(hash.GetHashAndReset());
+        }
+        if (!string.Equals(actualHash, encoding.TiledPayloadSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("AssetScene Xenos payload SHA-256 does not match the encoding result.");
+
+        long baseLength = encoding.Mips[0].PayloadBytes;
+        long mipOffset = encoding.Mips.Count > 1
+            ? encoding.Mips[1].PayloadOffset
+            : encoding.TiledPayloadBytes;
+        var layout = new Xbox360TextureResourceLayout(
+            1, Xbox360TextureResourceDimension.Texture2D,
+            encoding.Width, encoding.Height, 1, 1,
+            Xbox360TextureResourceFormat.RGBA8, encoding.EndianMode,
+            true, false, 0, encoding.Mips.Count - 1,
+            0, baseLength, mipOffset, encoding.TiledPayloadBytes - mipOffset,
+            subresources.AsReadOnly());
+
+        return WriteDescriptor(layout, package, package + ".layout.json", cancellationToken);
+    }
+
     public string WriteDescriptor(
         Xbox360TextureResourceLayout layout,
         string packagePath,
