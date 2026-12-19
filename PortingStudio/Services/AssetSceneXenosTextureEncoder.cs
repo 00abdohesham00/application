@@ -56,6 +56,12 @@ public sealed class AssetSceneXenosTextureEncoder
             throw new InvalidDataException("AssetScene texture payload exceeds 128 MiB.");
         if (texture.Mips is null || texture.Mips.Count is < 1 or > MaximumMipLevels)
             throw new NotSupportedException($"AssetScene texture must contain between 1 and {MaximumMipLevels} explicit mip levels.");
+        int maximumMipLevels = 1;
+        for (int dimension = Math.Max(texture.Width, texture.Height); dimension > 1; dimension >>= 1)
+            maximumMipLevels++;
+        if (texture.Mips.Count > maximumMipLevels)
+            throw new InvalidDataException(
+                $"AssetScene texture declares {texture.Mips.Count} mip levels, exceeding the {maximumMipLevels}-level chain allowed by its dimensions.");
 
         long expectedOffset = 0;
         for (int level = 0; level < texture.Mips.Count; level++)
