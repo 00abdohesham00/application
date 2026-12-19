@@ -560,7 +560,8 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 "No TGA-derived Xenos surface package manifest was discovered.");
 
         string[] layouts = files.Where(path =>
-            path.EndsWith(".xenos2d.layout.json", StringComparison.OrdinalIgnoreCase)).ToArray();
+            path.EndsWith(".xenos2d.layout.json", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".rgba8.xenos.layout.json", StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (string layout in layouts)
         {
             string dataPath = layout[..^".layout.json".Length];
@@ -677,14 +678,16 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             layouts.Select(layout => Path.GetFullPath(layout[..^".layout.json".Length])),
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (string payload in files.Where(path =>
-            Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase) &&
+            (Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".rgba8.xenos", StringComparison.OrdinalIgnoreCase)) &&
             !describedXenosPayloads.Contains(Path.GetFullPath(path))))
         {
             Add("Xenos resource layout", payload, "FAIL",
                 "A Xenos 2D resource payload was discovered without its required schema-v1 .layout.json sidecar; the payload cannot be structurally or hash-verified by this audit.");
         }
         if (layouts.Length == 0 && !files.Any(path =>
-            Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase)))
+            Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(path).EndsWith(".rgba8.xenos", StringComparison.OrdinalIgnoreCase)))
             Add("Xenos resource layout", root, "INFO", "No schema-v1 Xenos 2D resource layout sidecar or resource payload was discovered.");
 
         cancellationToken.ThrowIfCancellationRequested();
