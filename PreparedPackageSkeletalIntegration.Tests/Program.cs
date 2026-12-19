@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PortingStudio.Services;
 
 string temporaryRoot = Path.Combine(
@@ -230,6 +231,21 @@ try
     catch (OperationCanceledException) { }
     Assert(!Directory.Exists(Path.Combine(secondPackage, "Xbox360-Preparation", "SkeletalAssets")),
         "pre-cancelled integration publishes no skeletal output");
+
+    string tamperedPalettePackage = Path.Combine(temporaryRoot, "tampered-palette-package");
+    Directory.CreateDirectory(tamperedPalettePackage);
+    PreparedPackageSkeletalIntegrationResult tamperedPaletteIntegration =
+        new PreparedPackageSkeletalAssetService().Integrate(tamperedPalettePackage, source);
+    JsonNode paletteDocument = JsonNode.Parse(File.ReadAllText(tamperedPaletteIntegration.PalettePartitionPath))!;
+    paletteDocument["partition"]!["batches"]![0]!["globalJointIndices"]![0] = 9;
+    File.WriteAllText(tamperedPaletteIntegration.PalettePartitionPath,
+        paletteDocument.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    PreparedPackageDependencyGraphResult tamperedPaletteDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(tamperedPalettePackage);
+    Assert(tamperedPaletteDependencies.UnresolvedReferences >= 1 &&
+        tamperedPaletteDependencies.Warnings.Any(warning =>
+            warning.Contains("palette sidecar failed source-consistency validation")),
+        "dependency graph rejects a palette sidecar whose global joint mapping exceeds its source skeleton");
 
     string damagedPackage = Path.Combine(temporaryRoot, "damaged-package");
     Directory.CreateDirectory(damagedPackage);
