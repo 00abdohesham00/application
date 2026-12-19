@@ -63,6 +63,13 @@ try
         issue.Contains("layout descriptor", StringComparison.OrdinalIgnoreCase)),
         "TGA batch verifier rejects a layout sidecar that disagrees with the package manifest");
     File.WriteAllBytes(layoutDescriptorPath, originalLayoutDescriptor);
+    File.Delete(layoutDescriptorPath);
+    PreparedPackageTgaTextureBatchVerificationReport missingLayout =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
+    Assert(!missingLayout.IsValid && missingLayout.Issues.Any(issue =>
+        issue.Contains("missing its Xenos resource layout descriptor", StringComparison.Ordinal)),
+        "TGA batch verifier rejects packages with a missing Xenos layout sidecar");
+    File.WriteAllBytes(layoutDescriptorPath, originalLayoutDescriptor);
 
     string unreportedSource = Path.Combine(textureDirectory, "late-added.tga");
     WriteTga(unreportedSource);
