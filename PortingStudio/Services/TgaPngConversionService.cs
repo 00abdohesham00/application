@@ -48,6 +48,8 @@ public sealed class TgaPngConversionService
         if (File.Exists(destination) || Directory.Exists(destination))
             throw new IOException("PNG destination appeared while conversion was preparing.");
 
+        TgaTextureInspectionReport inspection =
+            new TgaTextureInspector().Inspect(source, cancellationToken);
         TgaDecodedTexture decoded = new TgaTextureDecoder().Decode(source, cancellationToken);
         long expectedBytes = checked((long)decoded.Width * decoded.Height * 4);
         if (decoded.BgraPixels.LongLength != expectedBytes)
@@ -93,7 +95,7 @@ public sealed class TgaPngConversionService
             File.Move(staging, destination);
 
             return new(source, destination, decoded.Width, decoded.Height,
-                outputBytes, hash, decoded.SourceFormat, decoded.Warnings);
+                outputBytes, hash, inspection.PixelLayout, inspection.Warnings);
         }
         catch
         {
