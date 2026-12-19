@@ -77,20 +77,26 @@ public sealed class TtGamesTextureSheetCropExtractionService
             throw new FileNotFoundException("TSH DDS atlas was not found.", atlasPath);
         FileSystemPathSafety.RejectReparsePoints(atlasPath, "TSH DDS atlas");
 
+        // Hold a read-only handle with read sharing only for the full operation.
+        // This prevents a concurrent writer or path replacement from changing the
+        // atlas between inspection, hashing and pixel decoding.
+        using var atlasReadLock = new FileStream(
+            atlasPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
         DdsTextureInspectionReport inspection =
             new DdsTextureInspector().Inspect(atlasPath, cancellationToken);
         if (inspection.ResourceDimension != "Texture2D" || inspection.ArraySize != 1 ||
             inspection.IsCubeMap)
             throw new NotSupportedException("TSH crop extraction supports only a single 2D DDS atlas.");
         long dataOffset = inspection.HasDx10Header ? 148 : 128;
-        long availablePayloadBytes = new FileInfo(atlasPath).Length - dataOffset;
+        long availablePayloadBytes = atlasReadLock.Length - dataOffset;
         if (inspection.EstimatedPayloadBytes >= 0 &&
             inspection.EstimatedPayloadBytes > availablePayloadBytes)
             throw new InvalidDataException("DDS atlas payload is truncated and cannot be cropped safely.");
 
-        string atlasSha256;
-        using (var atlasHashStream = new FileStream(atlasPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            atlasSha256 = Convert.ToHexString(SHA256.HashData(atlasHashStream)).ToLowerInvariant();
+        atlasReadLock.Position = 0;
+        string atlasSha256 = Convert.ToHexString(SHA256.HashData(atlasReadLock)).ToLowerInvariant();
+        atlasReadLock.Position = 0;
 
         long totalPixels = 0;
         foreach (TtGamesTextureSheetEntry entry in entries)
