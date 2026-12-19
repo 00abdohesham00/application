@@ -133,3 +133,8 @@ The sidecar is generated only for the supported single-level TGA RGBA8 surface p
 After the DDS BC1/BC2/BC3/BC5 mip export passes its per-file manifest and SHA-256 checks, `Xbox360DdsMipResourcePackageAssembler` can combine the independently tiled `mip-XX.bin` payloads into one contiguous `texture.xenos2d` file. It preserves mip order and pitch metadata, verifies each source mip again while copying it, checks its digest against the source manifest, and emits `texture.xenos2d.layout.json` with explicit base and mip regions and per-mip byte offsets.
 
 The DDS desktop export workflow now performs this assembly after the original tiled-mip package has passed verification. The combined file is suitable for the schema-v1 descriptor/package audit workflow. This is a packaging bridge between the app's intermediate DDS export and its resource-layout audit; it does not change the payload encoding, calculate certified GPU allocation, implement packed mip tails, or create a native XPR/XG container.
+
+
+## Orphan payload detection in aggregate readiness audits
+
+The aggregate prepared-package readiness auditor inventories every file ending in `.xenos2d` and requires a sibling schema-v1 descriptor named by appending `.layout.json` (for example, `texture.xenos2d.layout.json`). A payload without that sidecar is reported as **FAIL**, because its dimensions, format, endian mode, subresource ranges and SHA-256 cannot be independently checked. A descriptor whose corresponding payload is missing or fails its declared hash continues to fail the normal descriptor/package verification path. This check closes the gap where a raw intermediate payload could otherwise remain invisible to the descriptor-driven audit. It does not infer metadata or repair missing descriptors.
