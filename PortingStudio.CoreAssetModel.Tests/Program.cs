@@ -47,12 +47,25 @@ try
     var vr = AssetSceneValidator.Validate(good);
     Check("valid synthetic scene passes", vr.IsValid && vr.ErrorCount == 0);
     Check("dependency list resolves mesh->material/skeleton, material->texture, clip->skeleton", good.Dependencies().Count == 4);
+    var dependencyGraph = AssetSceneDependencyGraphBuilder.Build(good);
+    Check("typed dependency graph resolves all four material/texture/mesh/skeleton/animation edges", dependencyGraph.IsDependencyClosed && dependencyGraph.Edges.Count == 4 && dependencyGraph.Edges.Count(edge => edge.Resolved) == 4);
+    Check("typed dependency graph distinguishes animation-to-skeleton edges", dependencyGraph.Edges.Any(edge => edge.SourceKind == "clip" && edge.Relationship == "animation-skeleton" && edge.TargetKind == "skeleton"));
+    var missingTextureScene = good with { Materials = new[] { good.Materials[0] with { TextureSlots = new Dictionary<string, string> { ["baseColor"] = "texture:missing" } } } };
+    var missingTextureGraph = AssetSceneDependencyGraphBuilder.Build(missingTextureScene);
+    Check("typed dependency graph reports a missing texture", !missingTextureGraph.IsDependencyClosed && missingTextureGraph.UnresolvedReferenceCount == 1 && !missingTextureGraph.Edges.Single(edge => edge.Relationship == "texture:baseColor").Resolved);
+    Check("typed dependency graph reports both missing skeleton consumers", AssetSceneDependencyGraphBuilder.Build(good with { Skeletons = Array.Empty<SkeletonAsset>() }).UnresolvedReferenceCount == 2);
 
     var s1 = good with { Schema = "assetscene.v9" };
     Check("unknown schema rejected", Has(AssetSceneValidator.Validate(s1), "SCN-SCHEMA"));
 
     var dup = good with { Textures = good.Textures.Concat(good.Textures).ToList() };
     Check("duplicate ids rejected", Has(AssetSceneValidator.Validate(dup), "SCN-ID-DUP"));
+    var duplicateSkeleton = good with { Skeletons = good.Skeletons.Concat(good.Skeletons).ToList() };
+    Check("duplicate skeleton ids are reported without throwing", Has(AssetSceneValidator.Validate(duplicateSkeleton), "SCN-ID-DUP"));
+    var invalidElementFormat = good with { Meshes = new[] { good.Meshes[0] with { Streams = new[] { good.Meshes[0].Streams[0] with { Elements = new[] { new VertexElement(VertexSemantic.Position, 0, (ElementFormat)999, 0) } }, good.Meshes[0].Streams[1] } } } };
+    Check("unsupported vertex element enum is reported without throwing", Has(AssetSceneValidator.Validate(invalidElementFormat), "MSH-ELEMENT-ENUM"));
+    Check("unsupported texture enum is reported without throwing", Has(AssetSceneValidator.Validate(good with { Textures = new[] { good.Textures[0] with { Format = (TextureFormat)999 } } }), "TEX-ENUM"));
+    Check("unsupported index enum is reported without reading malformed index data", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Indices = good.Meshes[0].Indices with { Format = (IndexFormat)999 } } } }), "MSH-INDEX-ENUM"));
 
     var noTex = good with { Textures = Array.Empty<TextureAsset>() };
     Check("dangling material->texture reference rejected", Has(AssetSceneValidator.Validate(noTex), "MAT-TEX-REF"));
