@@ -793,3 +793,10 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - Extended `Xbox360PreparedPackageReadinessAuditor` to discover every `porting-sample-kit.json` within the prepared package and run the independent `PortingSampleKitVerifier` against that kit directory.
 - The audit now reports a dedicated **Authorized sample-kit evidence** finding with verified payload counts and any size/hash/inventory failures. If no sample kit is present, the audit records an informational finding rather than implying that real source samples were validated.
 - This connects the user-selected sample evidence workflow to the broader prepared-package audit. It does not decode proprietary TT Games assets or validate a real game conversion. Windows CI is pending.
+
+## 2026-12-19 — TGA Xenos surfaces and conservative resource-address audit integration (CI pending)
+
+- Extended the prepared-package readiness auditor to discover `texture.xenos2d.manifest.json` files and run the dedicated TGA-to-Xenos package verifier against each manifest. This checks the declared RGBA8 intermediate surface, output byte length and SHA-256; without the original TGA it does not claim source verification or conversion replay.
+- Extended schema-v1 Xenos resource-layout auditing with a second-stage conservative address assessment. Structurally valid descriptors are parsed and passed to `Xbox360TextureResourceAddressAuditor`; complete conservative coverage is reported as PASS, while unsupported/unassessable or below-upper-bound cases are explicitly INFO warnings rather than falsely presented as proof of invalid native allocation.
+- Added regression coverage that builds a tiny synthetic TGA-to-Xenos package, verifies it independently, and confirms the aggregate readiness auditor discovers it.
+- These are intermediate-data integrity and conservative screening checks only. They do not create native XPR/XG resources, official GPU microcode or a runnable Xbox 360 title. Windows CI is pending.
