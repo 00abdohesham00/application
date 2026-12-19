@@ -33,10 +33,11 @@ Only artifacts actually discovered in the selected directory are deeply checked.
 
 ## Report meaning
 
-The JSON report schema is `PortingStudio.Xbox360PreparedPackageReadiness.v1`. It includes:
+The JSON report schema is `PortingStudio.Xbox360PreparedPackageReadiness.v2`. It includes:
 - Package name and generation timestamp.
 - Number of files discovered.
 - PASS, FAIL and INFO finding counts.
+- `PackageIntegrityVerified`, which is true only when the package-wide inventory manifest exists and its complete file set, lengths and SHA-256 values verify. A missing manifest remains an INFO finding but is no longer visually confused with verified package-wide integrity.
 - Relative path, category, summary and bounded detail list for each finding.
 - Explicit blockers for native Xbox 360 output.
 
@@ -62,3 +63,8 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Confirm pre-cancelled audits stop before scanning.
 
 At checkpoint `02e39ba486c48ac0e3f3c33b017827c37cd9a148`, Windows push CI passed the WPF Release build and selected focused tests. The Xbox 360 vertex-stream suite reported **27 passed, 0 failed**. The Windows PR workflow passed on the workflow-expansion checkpoint. Shader-generation, Xenos DDS tiler and source-asset cancellation suites now run on every push/PR and passed on checkpoint `d6e23c648f5a0c5224767fb7b78f15c3f3b814e6`. The complete regression suite remains manually triggerable and was skipped in this run.
+
+
+## Package integrity coverage (schema v2)
+
+The readiness report separates `IsInternallyConsistent` from `PackageIntegrityVerified`. The former means no discovered verifier reported a failure. The latter means the package-wide `portingstudio-package-manifest.json` was present and its exact inventory, file sizes and SHA-256 digests verified. If that manifest is absent, the audit can still report successful checks for individual intermediate artifacts, but package-wide integrity is explicitly marked unverified and the desktop summary uses a warning state. A regression fixture removes the package manifest while retaining the individually valid assets to protect this distinction.
