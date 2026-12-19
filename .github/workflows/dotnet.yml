@@ -114,3 +114,7 @@ jobs:
         run: dotnet build PortingStudio.CoreAssetModel.Tests/PortingStudio.CoreAssetModel.Tests.csproj --configuration Release
       - name: Run core asset-model tests (typed scene, pipeline runner, auto sample kit)
         run: dotnet run --project PortingStudio.CoreAssetModel.Tests/PortingStudio.CoreAssetModel.Tests.csproj --configuration Release
+      - name: Build core scene bridge tests
+        run: dotnet build PortingStudio.CoreBridge.Tests/PortingStudio.CoreBridge.Tests.csproj --configuration Release
+      - name: Run core scene bridge tests
+        run: dotnet run --project PortingStudio.CoreBridge.Tests/PortingStudio.CoreBridge.Tests.csproj --configuration Release
