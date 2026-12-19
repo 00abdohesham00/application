@@ -1,3 +1,10 @@
+## 2026-12-20 — OBJ diffuse texture aggregate memory limits
+
+- Added a 64-unique-texture cap and a 256 MiB aggregate decoded-payload budget to OBJ/MTL-to-AssetScene import, on top of existing per-image source-size, pixel-count and decoded-size limits.
+- Repeated references to a texture path remain deduplicated. When the count or aggregate budget is reached, additional texture bindings are omitted with explicit per-material warnings rather than risking unbounded scene memory.
+- Added a regression fixture with 65 distinct MTL diffuse image references and checks that the 64-texture limit is enforced and disclosed.
+- This safety extension does not change the supported image formats or claim native game texture compatibility. CI verification is pending.
+
 ## 2026-12-20 — Prepared-package AssetScene Xenos texture batch integration
 
 - Added a prepared-package batch stage that converts embedded single-level linear AssetScene RGBA8/BGRA8 2D textures into Xenos-tiled RGBA8 surface payloads.
