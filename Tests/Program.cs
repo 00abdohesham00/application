@@ -6185,6 +6185,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Directory.CreateDirectory(Path.Combine(geometryPipelineRoot, "Textures"));
     File.Copy(Path.Combine(project, "Textures", "tiny.ppm"), Path.Combine(geometryPipelineRoot, "Textures", "tiny.ppm"));
     File.Copy(ddsFixture, Path.Combine(geometryPipelineRoot, "Textures", "fixture-dxt1.dds"));
+    byte[] unsupportedDdsBytes = (byte[])ddsBytes.Clone();
+    "DXT2"u8.CopyTo(unsupportedDdsBytes.AsSpan(84, 4));
+    File.WriteAllBytes(Path.Combine(geometryPipelineRoot, "Textures", "unsupported-dxt2.dds"),
+        unsupportedDdsBytes);
     PreparedPackageGeometryPipelineResult geometryPipeline =
         await new PreparedPackageGeometryPipelineService().ConvertAsync(geometryPipelineRoot);
     Check("Unified prepared-package geometry pipeline converts OBJ through PSMB and verified vertex streams",
@@ -6207,8 +6211,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         File.Exists(Path.Combine(geometryPipeline.MaterialShaders.OutputRoot, "material-shader-batch-report.json")) &&
         readinessHasMaterialPass(geometryPipeline.Readiness));
     Check("Unified geometry pipeline converts and audits supported DDS mip-chain texture packages",
-        geometryPipeline.Textures.SourcesDiscovered == 1 &&
+        geometryPipeline.Textures.SourcesDiscovered == 2 &&
         geometryPipeline.Textures.PackagesGenerated == 1 &&
+        geometryPipeline.Textures.UnsupportedSourcesSkipped == 1 &&
+        geometryPipeline.Textures.Skipped.Count == 1 &&
+        geometryPipeline.Textures.Skipped[0].SourceRelativePath.EndsWith(
+            "unsupported-dxt2.dds", StringComparison.OrdinalIgnoreCase) &&
         geometryPipeline.Textures.Items[0].MipLevels == 3 &&
         geometryPipeline.Textures.Items[0].Width == 4 &&
         File.Exists(Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json")) &&
@@ -6219,7 +6227,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     PreparedPackageDdsTextureBatchVerificationReport validDdsBatch =
         new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
     Check("DDS batch verifier reconciles source hashes, mip packages and exact output inventory",
-        validDdsBatch.IsValid && validDdsBatch.SourcesVerified == 1 &&
+        validDdsBatch.IsValid && validDdsBatch.SourcesVerified == 2 &&
         validDdsBatch.PackagesVerified == 1 &&
         validDdsBatch.TiledPayloadBytesVerified == geometryPipeline.Textures.Items[0].TiledPayloadBytes);
     string ddsBatchReportPath = Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json");
