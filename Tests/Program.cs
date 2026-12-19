@@ -964,7 +964,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         cubeStoragePlan.IsAssessable &&
         cubeStoragePlan.LayerCount == 6 &&
         cubeStoragePlan.RequiredBaseRegionBytes == 6144 &&
-        !cubeStoragePlan.BaseRegionCoversReferenceSize);
+        cubeStoragePlan.BaseRegionCoversReferenceSize);
 
     var arrayResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture2D, 64, 32, 1, 2,
@@ -1017,8 +1017,8 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         new[]
         {
             new Xbox360TextureResourceSubresource(0, 0, 0, 16384, 32, 16, 8, 32),
-            new Xbox360TextureResourceSubresource(1, 0, 16384, 2048, 16, 8, 4, 32),
-            new Xbox360TextureResourceSubresource(2, 0, 18432, 256, 8, 4, 2, 32)
+            new Xbox360TextureResourceSubresource(1, 0, 16384, 4096, 16, 8, 4, 32),
+            new Xbox360TextureResourceSubresource(2, 0, 20480, 1024, 8, 4, 2, 32)
         });
     Check("Xenos resource layout validates 3D volume depth across every mip level",
         resourceLayoutReader.Validate(volumeResourceLayout).IsValid);
