@@ -172,7 +172,7 @@ try
 
     string texturePackage = Path.Combine(temporaryRoot, "texture-package");
     Directory.CreateDirectory(texturePackage);
-    WriteTshCropFixture(texturePackage, tamperCrop: false);
+    WriteTshCropFixture(texturePackage, tamperCrop: false, tamperTotals: false);
     PreparedPackageDependencyGraphResult textureDependencies =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(texturePackage);
     string textureDependencyJson = File.ReadAllText(textureDependencies.OutputPath);
@@ -182,12 +182,21 @@ try
 
     string damagedTexturePackage = Path.Combine(temporaryRoot, "damaged-texture-package");
     Directory.CreateDirectory(damagedTexturePackage);
-    WriteTshCropFixture(damagedTexturePackage, tamperCrop: true);
+    WriteTshCropFixture(damagedTexturePackage, tamperCrop: true, tamperTotals: false);
     PreparedPackageDependencyGraphResult damagedTextureDependencies =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(damagedTexturePackage);
     Assert(damagedTextureDependencies.UnresolvedReferences == 1 &&
         File.ReadAllText(damagedTextureDependencies.OutputPath).Contains("tsh-crop-png"),
         "dependency graph rejects a TSH crop PNG whose size/hash differs from its manifest");
+
+    string inconsistentTexturePackage = Path.Combine(temporaryRoot, "inconsistent-texture-package");
+    Directory.CreateDirectory(inconsistentTexturePackage);
+    WriteTshCropFixture(inconsistentTexturePackage, tamperCrop: false, tamperTotals: true);
+    PreparedPackageDependencyGraphResult inconsistentTextureDependencies =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(inconsistentTexturePackage);
+    Assert(inconsistentTextureDependencies.UnresolvedReferences == 1 &&
+        inconsistentTextureDependencies.Warnings.Any(warning => warning.Contains("aggregate byte/pixel totals")),
+        "dependency graph rejects TSH crop manifests whose aggregate totals disagree with their entries");
 
     ExpectIOException(() =>
         new PreparedPackageSkeletalAssetService().Integrate(packageRoot, source),
@@ -244,7 +253,7 @@ static void ExpectIOException(Action action, string message)
     catch (IOException) { return; }
     throw new Exception("Expected IOException: " + message);
 }
-static string WriteTshCropFixture(string packageRoot, bool tamperCrop)
+static string WriteTshCropFixture(string packageRoot, bool tamperCrop, bool tamperTotals)
 {
     string directory = Path.Combine(packageRoot, "Textures", "Character");
     Directory.CreateDirectory(directory);
@@ -261,6 +270,9 @@ static string WriteTshCropFixture(string packageRoot, bool tamperCrop)
         format = "tt-games-tsh-crop-png-extraction",
         atlasFile = Path.GetFileName(atlasPath),
         atlasSha256 = Convert.ToHexString(SHA256.HashData(atlasBytes)).ToLowerInvariant(),
+        cropsWritten = 1,
+        totalBytesWritten = cropBytes.Length + (tamperTotals ? 1 : 0),
+        totalPixelsWritten = 16,
         crops = new[]
         {
             new TtGamesTextureSheetExtractedCrop(
