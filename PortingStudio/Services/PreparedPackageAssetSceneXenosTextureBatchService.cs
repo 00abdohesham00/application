@@ -182,8 +182,12 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         string fullReport = Path.GetFullPath(reportPath);
         FileSystemPathSafety.RejectReparsePoints(root, "AssetScene Xenos verification package root");
         FileSystemPathSafety.RejectReparsePoints(fullReport, "AssetScene Xenos batch report");
-        if (!IsWithin(root, fullReport) || !File.Exists(fullReport))
-            throw new InvalidDataException("AssetScene Xenos texture report is missing or outside the package.");
+        string expectedReportPath = Path.GetFullPath(Path.Combine(
+            root, "Xbox360-Preparation", "AssetSceneXenosTextures", ReportFileName));
+        if (!IsWithin(root, fullReport) || !File.Exists(fullReport) ||
+            !string.Equals(fullReport, expectedReportPath,
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidDataException("AssetScene Xenos texture report is missing, outside the package, or not in its canonical output directory.");
         var info = new FileInfo(fullReport);
         if (info.Length is <= 0 or > 64L * 1024 * 1024)
             throw new InvalidDataException("AssetScene Xenos texture report is empty or exceeds 64 MiB.");
@@ -198,7 +202,10 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         PreparedPackageAssetSceneXenosTextureReport? report =
             json.RootElement.Deserialize<PreparedPackageAssetSceneXenosTextureReport>(JsonOptions);
         if (report is null || report.Schema != "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v2" ||
-            report.Items is null || report.Skipped is null || report.ScenesDiscovered < 1 ||
+            report.Items is null || report.Skipped is null ||
+            report.ScenesDiscovered is < 1 or > MaximumScenes ||
+            report.TexturesDiscovered is < 0 or > MaximumTextures ||
+            report.Items.Count > MaximumTextures || report.Skipped.Count > MaximumTextures ||
             report.TexturesDiscovered < report.TexturesConverted || report.TexturesConverted != report.Items.Count ||
             report.UnsupportedTexturesSkipped != report.Skipped.Count ||
             report.OutputBytes < 0 || report.OutputBytes > MaximumAggregateOutputBytes ||
