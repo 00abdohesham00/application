@@ -33,7 +33,11 @@ public sealed record TtGamesDatHeaderReport(
     IReadOnlyList<TtGamesDatPhysicalRecord>? PhysicalRecords = null,
     uint PhysicalRecordsOmitted = 0,
     IReadOnlyList<TtGamesDatLogicalFile>? LogicalFiles = null,
-    uint LogicalFilesOmitted = 0);
+    uint LogicalFilesOmitted = 0,
+    int? PhysicalRecordType = null,
+    int? PhysicalRecordSizeBytes = null,
+    uint? PhysicalRecordCount = null,
+    string? PhysicalRecordLayout = null);
 
 /// <summary>
 /// Bounded, read-only structural inspection of documented TT Games DAT/HDR
@@ -318,13 +322,18 @@ public sealed class TtGamesDatHeaderInspector
             data, offset, namesSize, names, version, recordOffset, tableBytes,
             tableFiles, physicalRecords, metadataEnd, warnings,
             out uint logicalFilesOmitted, cancellationToken);
-        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds; {overlappingRecords:N0} valid ranges overlap ({exactAliasRecords:N0} exact aliases, {partialOverlapRecords:N0} partial overlaps). {logicalFiles.Count:N0} logical names mapped to physical records; no payloads were read or decompressed.";
+        string layoutFamily = recordType <= -13 ? "packed-flag 16-byte records" :
+            recordType <= -11 ? "64-bit-offset 16-byte records" :
+            recordType <= -10 ? "32-bit-offset 12-byte records" :
+            "newer high/low-offset 16-byte records";
+        string assessment = $"CC4/0TAD metadata recognized (version {version}); physical table type {recordType} uses {physicalRecordSize}-byte {layoutFamily}. {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds; {overlappingRecords:N0} valid ranges overlap ({exactAliasRecords:N0} exact aliases, {partialOverlapRecords:N0} partial overlaps). {logicalFiles.Count:N0} logical names mapped to physical records; no payloads were read or decompressed.";
         if (headerSize != 0 && headerSize > remaining)
             warnings.Add("CC4 header-size field exceeds the available metadata source; field semantics may vary by title.");
         return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, reportOffset, remaining,
             files, names, namesSize, assessment, warnings,
             physicalRecords.AsReadOnly(), physicalRecordsOmitted,
-            logicalFiles, logicalFilesOmitted);
+            logicalFiles, logicalFilesOmitted,
+            recordType, physicalRecordSize, tableFiles, layoutFamily);
     }
 
     private const int MaximumExposedLogicalFiles = 100_000;
