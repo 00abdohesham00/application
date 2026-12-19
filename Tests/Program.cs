@@ -1177,7 +1177,15 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Xbox360PreparedPackageReadinessReport orphanXenosAudit =
         new Xbox360PreparedPackageReadinessAuditor().Audit(orphanXenosAuditRoot);
     Check("Prepared-package readiness audit fails a Xenos payload with no schema-v1 layout sidecar",
+        !orphanXenosAudit.IsInternallyConsistent &&
+        orphanXenosAudit.ChecksFailed > 0 &&
         orphanXenosAudit.Findings.Any(item =>
+            item.Category == "Xenos resource layout" &&
+            item.Status == "FAIL" &&
+            item.Summary.Contains("without its required schema-v1", StringComparison.Ordinal)));
+
+    Check("Prepared-package readiness audit does not misclassify a descriptor-backed Xenos payload as orphaned",
+        !guestStorageAudit.Findings.Any(item =>
             item.Category == "Xenos resource layout" &&
             item.Status == "FAIL" &&
             item.Summary.Contains("without its required schema-v1", StringComparison.Ordinal)));
