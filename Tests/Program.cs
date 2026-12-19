@@ -6377,6 +6377,36 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         Directory.Exists(geometryPipeline.MeshConversion.OutputRoot) &&
         Directory.Exists(geometryPipeline.VertexStreams.OutputRoot) &&
         Directory.Exists(geometryPipeline.Textures.OutputRoot));
+    string invalidAggregateAuditRoot = Path.Combine(temp, "invalid-aggregate-audit");
+    string invalidAggregateModels = Path.Combine(invalidAggregateAuditRoot, "Models");
+    string invalidAggregateTextures = Path.Combine(invalidAggregateAuditRoot, "Textures");
+    Directory.CreateDirectory(invalidAggregateModels);
+    Directory.CreateDirectory(invalidAggregateTextures);
+    File.Copy(obj, Path.Combine(invalidAggregateModels, "triangle.obj"));
+    File.Copy(Path.Combine(project, "Models", "tiny.mtl"),
+        Path.Combine(invalidAggregateModels, "tiny.mtl"));
+    File.Copy(Path.Combine(project, "Textures", "tiny.ppm"),
+        Path.Combine(invalidAggregateTextures, "tiny.ppm"));
+    string unrelatedLayoutDirectory = Path.Combine(invalidAggregateAuditRoot, "External");
+    Directory.CreateDirectory(unrelatedLayoutDirectory);
+    File.WriteAllText(Path.Combine(unrelatedLayoutDirectory, "texture.xenos2d.layout.json"),
+        "{\"schemaVersion\":1}");
+    bool aggregateAuditFailureRejected = false;
+    try
+    {
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(invalidAggregateAuditRoot);
+    }
+    catch (InvalidDataException ex)
+    {
+        aggregateAuditFailureRejected =
+            ex.Message.Contains("aggregate package readiness audit", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("Unified pipeline rejects aggregate readiness failures and rolls back only its generated stages",
+        aggregateAuditFailureRejected &&
+        File.Exists(Path.Combine(unrelatedLayoutDirectory, "texture.xenos2d.layout.json")) &&
+        !Directory.Exists(Path.Combine(invalidAggregateAuditRoot, "Xbox360-Preparation", "IntermediateMeshes")) &&
+        !Directory.Exists(Path.Combine(invalidAggregateAuditRoot, "Xbox360-Preparation", "VertexStreams")));
+
     string cancelledGeometryPipelineRoot = Path.Combine(temp, "cancelled-geometry-pipeline");
     Directory.CreateDirectory(cancelledGeometryPipelineRoot);
     using (var cancelledGeometryPipeline = new CancellationTokenSource())
