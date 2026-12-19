@@ -728,6 +728,86 @@ public partial class MainWindow : Window
     }
 
 
+    private async void VerifyPkgFingerprintReport_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog reportDialog = new()
+        {
+            Title = "Select a saved PS4 PKG fingerprint report",
+            Filter = "PKG fingerprint reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (reportDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog packageDialog = new()
+        {
+            Title = "Select the original PS4 PKG to verify against the saved report",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (packageDialog.ShowDialog(this) != true)
+            return;
+
+        if (_pkgFingerprintCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _pkgFingerprintCancellation = cancellation;
+        CancelPkgFingerprintButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null)
+            actionButton.IsEnabled = false;
+        StatusText.Text = "Verifying saved PKG fingerprints against source payloads...";
+        FooterText.Text = "The selected PKG is re-read and every entry SHA-256 is recomputed; source files remain unchanged.";
+
+        try
+        {
+            Ps4PkgFingerprintReport report = await Task.Run(() =>
+                new Ps4PkgFingerprintReportFileService().VerifyAgainstPackage(
+                    reportDialog.FileName, packageDialog.FileName, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            StatusText.Text = "Saved PKG fingerprint report verified";
+            FooterText.Text =
+                $"Verified {report.EntryCount:N0} entries and {report.BytesHashed:N0} raw bytes against {Path.GetFileName(packageDialog.FileName)}.";
+            MessageBox.Show(
+                this,
+                $"SAVED PKG FINGERPRINT REPORT VERIFIED\n\n" +
+                $"Source: {Path.GetFileName(packageDialog.FileName)}\n" +
+                $"Content ID: {report.ContentId}\n" +
+                $"Entries re-fingerprinted: {report.EntryCount:N0}\n" +
+                $"Raw bytes hashed: {report.BytesHashed:N0}\n\n" +
+                "Every saved entry ID, label, offset, size, encryption flag and SHA-256 matched the selected package.",
+                "PKG fingerprint verification",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PKG fingerprint report verification cancelled";
+            FooterText.Text = "Verification stopped. Neither the saved report nor the source package was modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG fingerprint report verification failed";
+            MessageBox.Show(
+                this,
+                "The selected source package was not modified. The saved fingerprint report could not be verified:\n\n" + ex.Message,
+                "PKG fingerprint verification error",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgFingerprintCancellation = null;
+            CancelPkgFingerprintButton.IsEnabled = false;
+            if (actionButton is not null)
+                actionButton.IsEnabled = true;
+        }
+    }
+
     private async void ComparePkgFingerprints_Click(object sender, RoutedEventArgs e)
     {
         const string packageFilter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*";

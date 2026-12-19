@@ -53,3 +53,5 @@ The writer/reader validation also observes cancellation while checking entry inv
 ### Rechecking a saved inventory against its source
 
 The report-file service also exposes an explicit source-verification operation. It re-fingerprints the selected PKG and compares source filename/length/content ID, summary counts and every entry's ID, label, offset, size, encryption flag and SHA-256. A report can therefore be checked after it has been moved or archived; structurally valid but altered hashes are rejected. This operation reads the source package again and does not modify it.
+
+The WPF interface now includes **Verify PKG Report**. Select an archived fingerprint JSON report and its original PKG; the application recomputes the raw entry hashes and confirms the saved inventory matches exactly. The existing fingerprint cancellation control also cancels this re-verification operation.

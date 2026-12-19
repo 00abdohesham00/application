@@ -1,3 +1,8 @@
+## WPF saved fingerprint report verification (2026-12-19; CI pending)
+
+- Added a **Verify PKG Report** action to the PS4 package workflow.
+- It accepts a saved fingerprint JSON report and the source PKG, re-fingerprints the package, and confirms every stored entry field and SHA-256. It reuses the existing cancellation control and does not modify either input.
+
 ## Reverify archived fingerprint reports against source PKG (2026-12-19; CI pending)
 
 - Added `VerifyAgainstPackage` to reopen a saved report, fingerprint the selected source PKG again, and compare source metadata plus every entry field and SHA-256.
