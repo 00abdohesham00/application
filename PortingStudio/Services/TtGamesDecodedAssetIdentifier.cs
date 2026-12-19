@@ -296,11 +296,12 @@ public sealed class TtGamesDecodedAssetIdentifier
         uint width = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(16, 4));
         uint pixelFormatSize = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(76, 4));
         uint pixelFlags = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(80, 4));
+        const uint knownPixelLayoutFlags = 0x4 | 0x40 | 0x20000 | 0x2;
         if (headerSize != 124 || pixelFormatSize != 32 ||
             width is 0 or > 32768 || height is 0 or > 32768 ||
-            (pixelFlags & 0x4) == 0)
+            (pixelFlags & knownPixelLayoutFlags) == 0)
             return ("Malformed DDS candidate", ".bin", "low",
-                "DDS magic is present but the base header size, pixel-format size, dimensions or FourCC flag are invalid.");
+                "DDS magic is present but the base header size, pixel-format size, dimensions or pixel-layout flags are invalid.");
         bool dx10 = data.Slice(84, 4).SequenceEqual("DX10"u8);
         if (dx10 && actualLength < 148)
             return ("Malformed DDS candidate", ".bin", "low", "DDS DX10 FourCC is present but the 20-byte DX10 extension header is truncated.");
