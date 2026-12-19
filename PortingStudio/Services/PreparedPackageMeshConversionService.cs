@@ -84,7 +84,20 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         PreparedPackageMeshConversionReport? report;
         try
         {
-            byte[] reportBytes = File.ReadAllBytes(reportPath);
+            byte[] reportBytes;
+            using (var reportStream = new FileStream(
+                reportPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                64 * 1024, FileOptions.SequentialScan))
+            {
+                if (reportStream.Length is <= 0 or > MaximumReportBytes)
+                    return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                        ["Mesh-conversion report changed outside its supported size limit."]);
+                reportBytes = new byte[checked((int)reportStream.Length)];
+                reportStream.ReadExactly(reportBytes);
+                if (reportStream.ReadByte() != -1 || reportStream.Length != reportBytes.LongLength)
+                    return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                        ["Mesh-conversion report changed while it was being read."]);
+            }
             using JsonDocument document = JsonDocument.Parse(reportBytes,
                 new JsonDocumentOptions { MaxDepth = 64 });
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
