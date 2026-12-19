@@ -345,7 +345,7 @@
                     Padding="12,7"
                     Margin="0,0,10,0"
                     Background="#28634F"
-                    ToolTip="Run semantic preflight, OBJ to PSMB conversion, matched MTL shader packages, supported DDS mip-chain tiling, explicitly configured TGA RGBA8 tiling, verified vertex/index streams, and the aggregate readiness audit as one operation."/>
+                    ToolTip="Run semantic preflight, OBJ to PSMB conversion, matched MTL shader packages, DDS/TGA Xenos-tiled intermediates and static vertex streams; optionally add a validated skeletal interchange, palette partitions, skinned streams and animation before the aggregate readiness audit."/>
             <Button x:Name="CancelPreparedGeometryPipelineButton"
                     DockPanel.Dock="Right"
                     Content="Cancel Geometry Pipeline"
