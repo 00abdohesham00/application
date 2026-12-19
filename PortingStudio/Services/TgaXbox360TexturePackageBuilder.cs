@@ -280,8 +280,8 @@ public sealed class TgaXbox360TexturePackageVerifier
                 }
 
                 requiredPackageFiles.Remove(entryName);
-                if (string.Equals(entryName, Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName,
-                    packagePathComparer))
+                if (packagePathComparer.Equals(entryName,
+                    Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName))
                     layoutDescriptorPresent = true;
             }
             if (requiredPackageFiles.Count > 0)

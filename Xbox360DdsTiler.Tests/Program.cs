@@ -717,6 +717,7 @@ try
     string originalTgaLayout = File.ReadAllText(tgaLayoutPath);
     JsonNode tamperedTgaLayout = JsonNode.Parse(originalTgaLayout)!;
     tamperedTgaLayout["width"] = 4;
+    tamperedTgaLayout["subresources"]![0]!["widthInBlocks"] = 4;
     File.WriteAllText(tgaLayoutPath, tamperedTgaLayout.ToJsonString());
     TgaXbox360TextureVerificationReport mismatchedTgaLayoutRejected =
         new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);
