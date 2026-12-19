@@ -722,8 +722,8 @@ try
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Counts all decoded records and recognized signatures",
-        assetInventory.FilesInspected == 11 && assetInventory.RecognizedFiles == 9 &&
-        assetInventory.UnknownFiles == 2);
+        assetInventory.FilesInspected == 11 && assetInventory.RecognizedFiles == 10 &&
+        assetInventory.UnknownFiles == 1);
     Check("Recognizes valid PNG and structurally valid GLB v2",
         assetInventory.Findings.Single(item => item.RecordIndex == 31).DetectedFormat == "PNG image (structurally validated)" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 31).Assessment.Contains("chunk CRC are valid", StringComparison.Ordinal) &&
