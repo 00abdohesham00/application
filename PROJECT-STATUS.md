@@ -1,3 +1,14 @@
+## 2026-12-19 — Desktop GLB AssetScene export action (Windows CI passed)
+
+**Code checkpoint:** `7ab125c81ed48a34ca80e333e2b03178b0031204`  
+**Windows push CI:** [run #4136 — passed](https://github.com/00abdohesham00/application/actions/runs/50535111117)
+
+- Added **Export GLB AssetScene** to the existing skeletal-tools toolbar, with a matching cancellation action.
+- The desktop workflow runs the GLB skeletal adapter off the UI thread, serializes strict `assetscene.v1.json` into a temporary sibling file, reads it back, validates it, and only then publishes the selected destination. Cancellation/failure cleans temporary output and leaves the GLB source unchanged.
+- The summary reports mesh/vertex/triangle/stream/material/joint/animation counts and discloses the binding-only material and local-bind-TRS limitations.
+- **Verification:** Windows WPF Release build passed with **0 warnings and 0 errors**. Core foundation (12), rich asset model (110), scene bridge (17), and all configured focused suites passed; the skeletal GLB suite reported **0 failures**. Full regression was skipped by feature-branch CI policy.
+- This is a desktop entry point to a neutral interchange model, not native Xbox 360 serialization or proof of a playable game conversion.
+
 ## 2026-12-19 — GLB skeletal import adapter into AssetScene (adapter CI passed; desktop action pending)
 
 **Adapter checkpoint:** `85cea77754ccde474788cb5792cef4dde21787d9`  
