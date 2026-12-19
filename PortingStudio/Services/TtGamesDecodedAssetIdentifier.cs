@@ -198,7 +198,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                 json = json[..^1];
             try
             {
-                using JsonDocument document = JsonDocument.Parse(json);
+                using JsonDocument document = JsonDocument.Parse(json.ToArray());
                 if (document.RootElement.ValueKind != JsonValueKind.Object ||
                     !document.RootElement.TryGetProperty("asset", out JsonElement asset) ||
                     asset.ValueKind != JsonValueKind.Object ||
