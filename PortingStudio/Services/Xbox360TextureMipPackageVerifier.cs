@@ -55,7 +55,11 @@ public sealed class Xbox360TextureMipPackageVerifier
                 throw new InvalidDataException("Xenos mip package manifest is empty or exceeds 4 MiB.");
             byte[] manifestBytes = new byte[checked((int)input.Length)];
             input.ReadExactly(manifestBytes);
-            using (JsonDocument document = JsonDocument.Parse(manifestBytes))
+            if (input.ReadByte() != -1 || input.Length != manifestBytes.LongLength)
+                throw new InvalidDataException("Xenos mip package manifest changed while it was being read.");
+            using (JsonDocument document = JsonDocument.Parse(manifestBytes,
+                new JsonDocumentOptions { MaxDepth = 32, CommentHandling = JsonCommentHandling.Disallow,
+                    AllowTrailingCommas = false }))
                 RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
             manifest = JsonSerializer.Deserialize<Xbox360TextureMipPackageManifest>(manifestBytes, JsonOptions)
                 ?? throw new InvalidDataException("Xenos mip package manifest is empty or invalid.");
