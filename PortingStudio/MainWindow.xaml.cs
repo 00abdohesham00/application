@@ -564,6 +564,10 @@ public partial class MainWindow : Window
                     pkgDialog.FileName, outputDialog.FolderName, cancellation.Token),
                 cancellation.Token);
 
+            // Extraction has committed its output. Do not let the cancellation
+            // button turn a later optional SFO read into a false "cancelled" result.
+            CancelPkgMetadataButton.IsEnabled = false;
+
             string extractedSummary = result.Report.ExtractedEntries.Count == 0
                 ? "No allowlisted plaintext entries were found."
                 : string.Join(Environment.NewLine, result.Report.ExtractedEntries.Take(20).Select(entry =>
@@ -581,7 +585,7 @@ public partial class MainWindow : Window
             {
                 try
                 {
-                    Ps4SfoReport sfoReport = new Ps4SfoInspector().Inspect(sfoPath, cancellation.Token);
+                    Ps4SfoReport sfoReport = new Ps4SfoInspector().Inspect(sfoPath, CancellationToken.None);
                     Ps4TitleMetadata title = sfoReport.Metadata;
                     var sfoLines = new List<string>
                     {
