@@ -1,3 +1,9 @@
+## PARAM.SFO firmware requirement decoding (CI pending)
+
+- The SFO interpreter now preserves the raw integer `SYSTEM_VER` and decodes the upper 16-bit firmware representation for display (for example, `0x05050000` → `5.05`).
+- It also interprets `SYSTEM_ROOT_VER` using the same documented encoding and shows the raw hexadecimal values alongside the readable versions.
+- Regression assertions cover `SYSTEM_VER=5.05` and `SYSTEM_ROOT_VER=6.72`. This is metadata interpretation only; it does not establish whether a particular firmware can run the game.
+
 ## PARAM.SFO interpretation in extraction results (2026-12-19; CI pending)
 
 - The **Extract PKG Metadata** completion dialog now parses an extracted `param.sfo` with the existing bounded SFO inspector and displays title identity, versions, category, required system version and application type.
