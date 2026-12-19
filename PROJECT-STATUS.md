@@ -1,3 +1,9 @@
+## 2026-12-20 — AssetScene mip-chain dimension bounds
+
+- The AssetScene Xenos encoder now rejects explicit mip levels beyond the mathematically possible chain for the texture dimensions (for example, repeated 1x1 levels).
+- Added a regression fixture with a third mip level on a 2x2 texture and confirmed the expected rejection path in the test suite.
+- Prepared-package replay verification now also runs the full AssetScene structural validator before selecting and re-encoding a reported texture, rejecting invalid source scenes rather than relying on a successful texture lookup alone.
+
 ## 2026-12-20 — AssetScene Xenos verification path safety
 
 - The prepared-package AssetScene Xenos verifier now rejects filesystem reparse points along the package root, report, source scene, tiled payload, and descriptor paths before reading them.
