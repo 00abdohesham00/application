@@ -891,3 +891,11 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - Extended the aggregate-audit regression test with a post-success payload mutation: the same TGA-derived Xenos package must change from PASS to FAIL when its surface bytes are tampered with. Test commit: `432e449`.
 
 - The aggregate readiness audit now also discovers DDS-derived `texture.xenos2d.json` BC2/BC3 surface packages and runs `DdsXbox360TextureConversionVerifier`. It checks descriptor consistency, payload inventory and SHA-256; source replay is not claimed when the original DDS is not supplied. Regression tests assert PASS for the intact package and FAIL after payload mutation. Commit: `bb85ddc`.
+
+## 2026-12-19 — TGA skipped-source integrity and publication inventory hardening (CI pending)
+
+- Skipped/unsupported TGA source hashing is streamed with cancellation checks. Both recording and verification count the bytes actually read and compare the final stream length; the batch service also compares the post-hash length with the length captured before hashing.
+- Added a focused regression case that tampers only with the skipped-source report's `sourceBytes` field while leaving the source file unchanged. The verifier must reject the report with a skipped-source size diagnostic. The earlier source-replacement and false-skip tests remain in place.
+- The batch service now re-enumerates TGA source paths immediately before publishing the staged output. If files were added or removed during conversion, it refuses publication and cleans up staging rather than writing a stale inventory report.
+- Windows push CI for the preceding test-only checkpoint passed the full regression suite and all selected focused suites. The current implementation checkpoint's push workflow has passed WPF Release build, regression suite, and the focused TGA batch suite; the matching PR workflow is being checked.
+- These changes strengthen provenance and safe publication; they do not expand decoder format support or create native XPR/XG resources. Native Xbox 360 serialization/runtime integration, encrypted PS4 PKG extraction and real-game validation remain unimplemented.
