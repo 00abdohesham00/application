@@ -3,7 +3,7 @@
 - Closed a manifest consistency gap in `Ps4PkgMetadataExtractionVerifier`: extracted PKG entry IDs must now map to their exact fixed allowlist paths (for example, ID `0x1000` must be `param.sfo`). A modified report cannot relabel another entry as trusted metadata merely by changing the path.
 - Added a regression test that changes the extracted `param.sfo` entry ID to an unapproved ID and expects verification to reject it.
 - Updated `docs/PS4-PKG-PLAINTEXT-METADATA-EXTRACTION.md`.
-- Pending batch commit will include this change and prior report validation work. CI must be checked after the batch lands.
+- Batch commit: `fcaab993454da7fb50f9a8f8509b599a329f24f2` (includes the verifier, regression test, documentation and handoff updates). CI status for this exact commit must be checked before treating it as validated.
 
 
 
