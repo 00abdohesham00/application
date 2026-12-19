@@ -268,19 +268,24 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             report.GeneratedUtc == default ||
             !string.Equals(report.PackageDirectory, expectedPackageName, StringComparison.Ordinal) ||
             report.FilesDiscovered < 0 ||
-            report.Findings is null || report.NativeBuildBlockers is null)
+            report.Findings is null || report.Findings.Count > MaximumFindings ||
+            report.NativeBuildBlockers is null || report.NativeBuildBlockers.Count is < 1 or > 32 ||
+            report.NativeBuildBlockers.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 4096))
             throw new InvalidDataException("Readiness report header or required collections are invalid.");
 
         int passed = 0, failed = 0, informational = 0;
         foreach (Xbox360PreparedPackageAuditFinding? finding in report.Findings)
         {
             if (finding is null ||
-                string.IsNullOrWhiteSpace(finding.Category) ||
-                string.IsNullOrWhiteSpace(finding.RelativePath) ||
-                string.IsNullOrWhiteSpace(finding.Summary) ||
-                finding.Details is null ||
-                finding.Details.Any(string.IsNullOrWhiteSpace))
-                throw new InvalidDataException("Readiness report contains an incomplete finding.");
+                string.IsNullOrWhiteSpace(finding.Category) || finding.Category.Length > 256 ||
+                string.IsNullOrWhiteSpace(finding.RelativePath) || finding.RelativePath.Length > 4096 ||
+                Path.IsPathRooted(finding.RelativePath) ||
+                finding.RelativePath.Contains('\\\\') ||
+                finding.RelativePath.Split('/').Any(segment => segment is "" or "." or "..") ||
+                string.IsNullOrWhiteSpace(finding.Summary) || finding.Summary.Length > 4096 ||
+                finding.Details is null || finding.Details.Count > 64 ||
+                finding.Details.Any(detail => string.IsNullOrWhiteSpace(detail) || detail.Length > 4096))
+                throw new InvalidDataException("Readiness report contains an incomplete or unsafe finding.");
 
             switch (finding.Status)
             {
