@@ -538,6 +538,21 @@ try
     Assert(unexpectedOutputRejected,
         "AssetScene Xenos verifier rejects unexpected files in its published output directory");
 
+    string misplacedReportPath = Path.Combine(multiMipAssetScenePackage, "alternate-xenos-report.json");
+    File.Copy(multiMipReportPath, misplacedReportPath);
+    bool misplacedReportRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, misplacedReportPath);
+    }
+    catch (InvalidDataException) { misplacedReportRejected = true; }
+    finally
+    {
+        File.Delete(misplacedReportPath);
+    }
+    Assert(misplacedReportRejected,
+        "AssetScene Xenos verifier requires its report to reside in the canonical output directory");
 
     string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
     string schemaProperty = "\"schema\": \"PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v2\",";
