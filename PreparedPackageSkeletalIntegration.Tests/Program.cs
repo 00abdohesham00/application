@@ -431,6 +431,39 @@ try
             verifiedMultiMipBatch.Items.Single().Mips[0].PayloadBytes,
         "prepared-package AssetScene Xenos batch converts, reports and independently verifies every mip level");
 
+    TextureAsset validMultiMipTexture = multiMipAssetScene.Textures.Single();
+    TextureAsset gappedMipTexture = validMultiMipTexture with
+    {
+        Mips = new[]
+        {
+            validMultiMipTexture.Mips[0],
+            validMultiMipTexture.Mips[1] with { Offset = 17 }
+        }
+    };
+    bool gappedMipPayloadRejected = false;
+    try
+    {
+        _ = new AssetSceneXenosTextureEncoder().Encode(
+            gappedMipTexture, 32, Xbox360TextureEndianMode.None);
+    }
+    catch (InvalidDataException) { gappedMipPayloadRejected = true; }
+    Assert(gappedMipPayloadRejected,
+        "AssetScene Xenos encoder rejects gaps between source mip payload ranges");
+
+    TextureAsset trailingMipPayloadTexture = validMultiMipTexture with
+    {
+        Data = validMultiMipTexture.Data.Concat(new byte[] { 0xA5 }).ToArray()
+    };
+    bool trailingMipPayloadRejected = false;
+    try
+    {
+        _ = new AssetSceneXenosTextureEncoder().Encode(
+            trailingMipPayloadTexture, 32, Xbox360TextureEndianMode.None);
+    }
+    catch (InvalidDataException) { trailingMipPayloadRejected = true; }
+    Assert(trailingMipPayloadRejected,
+        "AssetScene Xenos encoder rejects unreferenced trailing source mip bytes");
+
     string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
     File.WriteAllText(multiMipReportPath,
         originalMultiMipReport.Replace(((char)34).ToString() + "pitchInPixels" + ((char)34) + ": 32",
