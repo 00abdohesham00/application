@@ -1,3 +1,9 @@
+## 2026-12-20 — AssetScene BC resource-layout descriptors
+
+- Added schema-v1 resource-layout sidecar generation for AssetScene BC1/BC2/BC3/BC5 tiled mip chains, including format-specific block geometry, exact per-mip ranges, package identity and per-mip SHA-256 verification.
+- Regression tests now generate and parse descriptors for all four BC formats after compressed mip tiling and read-back verification.
+- The compressed encoder and descriptor writer are conversion foundations; they are not yet wired into the existing AssetScene batch UI, and they do not generate XPR/XG containers. CI verification is pending.
+
 ## 2026-12-20 — AssetScene compressed BC texture encoding foundation
 
 - Added a dedicated AssetScene encoder for linear BC1, BC2, BC3 and BC5 2D textures, including explicit mip chains.
