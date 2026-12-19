@@ -6,7 +6,7 @@
 - Added independent report verification that reloads source scenes, checks exact source/output hashes and metadata, regenerates tiled bytes and reconciles the exact output file inventory and aggregate byte total. The package readiness auditor now includes this report.
 - Unsupported texture kinds, compressed formats, non-linear layouts and multi-mip textures are recorded as skipped; no format guessing or silent flattening is performed.
 - Expanded prepared-package integration tests to check pipeline output, deterministic re-encoding, readiness reconciliation and tampered-payload detection.
-- Output remains a Xenos-tiled intermediate surface, not native XPR/XG metadata or proof of game runtime compatibility. Windows CI verification is pending for this checkpoint.
+- Output remains a Xenos-tiled intermediate surface, not native XPR/XG metadata or proof of game runtime compatibility. **Windows CI:** run [#50550804973](https://github.com/00abdohesham00/application/actions/runs/50550804973) passed all 37 workflow steps with zero failures; WPF build reported 0 warnings and 0 errors, and ObjAssetScene.Tests reported 33 passed / 0 failed.
 
 ## 2026-12-20 — Verified AssetScene texture → Xenos RGBA8 surface conversion
 
