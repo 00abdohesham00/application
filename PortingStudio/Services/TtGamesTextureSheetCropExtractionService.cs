@@ -258,6 +258,12 @@ public sealed class TtGamesTextureSheetCropExtractionService
             DdsLinearDecodedTexture decoded = new DdsLinearDecoder().DecodeTopMip(atlasPath, cancellationToken);
             return (decoded.RgbaPixels, decoded.SourceFormat);
         }
+        if (!inspection.IsBlockCompressed && format.Contains("RGB", StringComparison.OrdinalIgnoreCase))
+        {
+            DdsLegacyRgbDecodedTexture decoded =
+                new DdsLegacyRgbDecoder().DecodeTopMip(atlasPath, cancellationToken);
+            return (decoded.RgbaPixels, decoded.SourceFormat);
+        }
         throw new NotSupportedException(
             $"TSH atlas format '{format}' has no supported conventional top-mip decoder for PNG crop extraction.");
     }
