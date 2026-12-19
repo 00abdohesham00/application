@@ -609,6 +609,42 @@ try
             !Directory.Exists(cancelledDecodedOutput));
     }
 
+    string identifiedDirectory = Path.Combine(root, "identified-decoded-assets");
+    Directory.CreateDirectory(identifiedDirectory);
+    byte[] pngSignature = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13 };
+    byte[] glbSignature = new byte[16];
+    "glTF"u8.CopyTo(glbSignature);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbSignature.AsSpan(4), 2);
+    BinaryPrimitives.WriteUInt32LittleEndian(glbSignature.AsSpan(8), 16);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin"), pngSignature);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000032.decoded.bin"), glbSignature);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
+    TtGamesDecodedAssetInventoryReport assetInventory =
+        new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
+    Check("Identifies decoded PNG and GLB payload signatures without changing source files",
+        assetInventory.FilesInspected == 3 && assetInventory.RecognizedFiles == 2 &&
+        assetInventory.UnknownFiles == 1 &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SuggestedExtension == ".png" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 32).SuggestedExtension == ".glb" &&
+        File.ReadAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin")).SequenceEqual(pngSignature));
+    Check("Writes a decoded asset inventory with exact file sizes and SHA-256 provenance",
+        File.Exists(assetInventory.ReportPath) &&
+        assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
+        assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + 5 &&
+        JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
+            .GetProperty("interpretation").GetString()!.Contains("Signature-based format triage only", StringComparison.Ordinal));
+    using (var cancelledAssetIdentification = new CancellationTokenSource())
+    {
+        cancelledAssetIdentification.Cancel();
+        ExpectFailure("Observes cancellation before decoded asset identification", () =>
+            new TtGamesDecodedAssetIdentifier().Identify(
+                identifiedDirectory, cancelledAssetIdentification.Token),
+            typeof(OperationCanceledException));
+    }
+    ExpectFailure("Rejects a missing decoded-record directory", () =>
+        new TtGamesDecodedAssetIdentifier().Identify(Path.Combine(root, "missing-decoded-records")),
+        typeof(DirectoryNotFoundException));
+
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
