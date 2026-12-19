@@ -49,7 +49,7 @@ The mapping is metadata-only: it does not write archive paths to disk, decompres
 
 The desktop workflow also exposes **Extract Resolved CC4 Paths**. It re-inspects the DAT/HDR pair, then uses the CC4 logical-name inventory and physical-record table to write entries marked `HasResolvedName` beneath their reconstructed archive paths.
 
-- Only resolved names are written; unresolved/fallback names are counted and skipped.
+- Only entries marked `HasResolvedName` with a direct `chunk2-index-hint` or `name-crc` physical mapping are written. Unresolved names and `index-fallback` / `file-id-order-fallback` mappings are counted and skipped.
 - Archive paths are normalized and checked against rooted paths, drive prefixes, traversal segments, invalid Windows filename characters, excessive depth and duplicate destinations.
 - Every physical range is rechecked against the opened DAT handle. Supported record codecs are decoded with the same bounded decompressor.
 - Output is staged, never overwrites an existing directory, and includes `logical-extraction-manifest.json` with logical index, path, physical record index, mapping method, codec, sizes and SHA-256.
