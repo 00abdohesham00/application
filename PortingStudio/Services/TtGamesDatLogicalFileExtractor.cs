@@ -19,6 +19,7 @@ public sealed record TtGamesDatLogicalExtractionReport(
     string OutputDirectory,
     int FilesWritten,
     int UnresolvedNamesSkipped,
+    int UnresolvedMappingsSkipped,
     long StoredBytesRead,
     long UnpackedBytesWritten,
     IReadOnlyList<TtGamesDatLogicalExtractionItem> Files,
@@ -69,12 +70,18 @@ public sealed class TtGamesDatLogicalFileExtractor
         var selected = new List<(TtGamesDatLogicalFile Logical, TtGamesDatPhysicalRecord Physical, string RelativePath)>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int unresolved = 0;
+        int unresolvedMappings = 0;
         foreach (TtGamesDatLogicalFile logical in logicalFiles)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!logical.HasResolvedName)
             {
                 unresolved++;
+                continue;
+            }
+            if (logical.MappingMethod is not ("chunk2-index-hint" or "name-crc"))
+            {
+                unresolvedMappings++;
                 continue;
             }
             if (!records.TryGetValue(logical.PhysicalRecordIndex, out TtGamesDatPhysicalRecord? physical))
@@ -186,6 +193,7 @@ public sealed class TtGamesDatLogicalFileExtractor
                     sourceLength,
                     filesWritten = written.Count,
                     unresolvedNamesSkipped = unresolved,
+                    unresolvedMappingsSkipped = unresolvedMappings,
                     storedBytesRead = storedTotal,
                     unpackedBytesWritten = unpackedTotal,
                     interpretation = "Paths are reconstructed from the inspected CC4 logical-name map. Mapping assumptions are not validated against a real title sample; output files are decoded payloads, not certified game assets.",
@@ -199,10 +207,10 @@ public sealed class TtGamesDatLogicalFileExtractor
                 throw new IOException("Logical extraction destination appeared while extraction was running.");
             Directory.Move(staging, destination);
             return new(Path.GetFileName(source), destination, written.Count, unresolved,
-                storedTotal, unpackedTotal, written.AsReadOnly(),
+                unresolvedMappings, storedTotal, unpackedTotal, written.AsReadOnly(),
                 new[]
                 {
-                    "Only entries marked HasResolvedName were extracted; unresolved/fallback entries were skipped.",
+                    "Only named entries with a chunk2-index-hint or name-crc physical mapping were extracted; unresolved names and fallback mappings were skipped.",
                     "CC4 logical-to-physical mapping is research-derived and requires validation against authorized title-specific samples.",
                     "Encrypted PS4 PKG content and unsupported TT Games codecs are not decrypted or decoded.",
                     "Decoded payload signatures are not interpreted by this extraction step."
