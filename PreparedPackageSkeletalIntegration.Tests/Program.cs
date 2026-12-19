@@ -59,6 +59,11 @@ try
     Assert(animationVerification.IsValid && animationVerification.TracksVerified == 1 &&
         animationVerification.KeyframesVerified == 2,
         "animation stream verifies track offsets, keyframes and source provenance");
+    Xbox360PreparedPackageReadinessReport animationAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
+    Assert(animationAudit.Findings.Any(finding =>
+        finding.Category == "Skeletal animation streams" && finding.Status == "PASS"),
+        "aggregate readiness audit independently verifies skeletal animation stream packages");
     Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
         result.AnimationStreamDirectory!, source).IsValid,
         "animation stream rejects a source with the wrong filename even when its content hash matches");
