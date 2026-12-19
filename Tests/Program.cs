@@ -6263,6 +6263,20 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         validMaterialShaderBatch.PackagesVerified == 1 &&
         validMaterialShaderBatch.MaterialsVerified == geometryPipeline.MaterialShaders.Items[0].Materials &&
         validMaterialShaderBatch.ShaderFilesVerified == geometryPipeline.MaterialShaders.Items[0].ShaderFiles);
+    string materialBatchMtlPath = Path.Combine(
+        geometryPipelineRoot,
+        geometryPipeline.MaterialShaders.Items[0].MaterialLibraryRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    byte[] originalMaterialBatchMtl = File.ReadAllBytes(materialBatchMtlPath);
+    byte[] changedMaterialBatchMtl = (byte[])originalMaterialBatchMtl.Clone();
+    changedMaterialBatchMtl[0] ^= 0x01;
+    File.WriteAllBytes(materialBatchMtlPath, changedMaterialBatchMtl);
+    PreparedPackageMaterialShaderBatchVerificationReport changedMaterialSource =
+        new PreparedPackageMaterialShaderBatchVerifier().Verify(geometryPipelineRoot);
+    File.WriteAllBytes(materialBatchMtlPath, originalMaterialBatchMtl);
+    Check("Material-shader batch verifier detects source replacement after package generation",
+        !changedMaterialSource.IsValid &&
+        changedMaterialSource.Issues.Any(issue =>
+            issue.Contains("source SHA-256 changed", StringComparison.OrdinalIgnoreCase)));
     string unexpectedMaterialPackage = Path.Combine(
         geometryPipeline.MaterialShaders.OutputRoot, "unexpected-package");
     Directory.CreateDirectory(unexpectedMaterialPackage);
