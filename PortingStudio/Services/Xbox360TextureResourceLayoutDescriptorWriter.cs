@@ -219,12 +219,32 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
         FileSystemPathSafety.RejectReparsePoints(package, "Xenos resource package");
         using (var input = new FileStream(
             package, FileMode.Open, FileAccess.Read, FileShare.Read,
-            64 * 1024, FileOptions.SequentialScan))
+            128 * 1024, FileOptions.SequentialScan))
         {
-            if (input.Length < validation.DeclaredPackageEnd ||
-                input.Length > Xbox360TextureResourceLayoutReader.MaximumPackageBytes)
+            long packageLength = input.Length;
+            if (packageLength < validation.DeclaredPackageEnd ||
+                packageLength > Xbox360TextureResourceLayoutReader.MaximumPackageBytes)
                 throw new InvalidDataException(
                     "Xenos package length does not cover the descriptor's declared ranges or exceeds the package limit.");
+
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[128 * 1024];
+            long bytesRead = 0;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = input.Read(buffer, 0, buffer.Length);
+                if (count == 0)
+                    break;
+                hash.AppendData(buffer, 0, count);
+                bytesRead = checked(bytesRead + count);
+            }
+            if (bytesRead != packageLength || input.Length != packageLength)
+                throw new IOException("Xenos package length changed while its descriptor was being written.");
+            layout = layout with
+            {
+                PackageSha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant()
+            };
         }
 
         string destination = Path.GetFullPath(descriptorPath);
