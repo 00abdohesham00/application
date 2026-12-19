@@ -34,7 +34,7 @@ public sealed class AssetScenePsmBImporter
         };
         var materialIds = new Dictionary<string, string>(StringComparer.Ordinal);
         var materials = new List<MaterialAsset>();
-        var materialProvenance = CreateProvenance(fullPath, sha256, "PSMB material labels do not contain shader or texture definitions.");
+        var materialProvenance = CreateProvenance(fullPath, sha256, "PSMB material labels do not contain shader or texture definitions.", document.Version);
 
         foreach (var part in document.Submeshes)
         {
@@ -115,7 +115,7 @@ public sealed class AssetScenePsmBImporter
         var mesh = new MeshAsset(
             AssetIds.Create("mesh", Path.GetFileName(fullPath), sha256),
             Path.GetFileNameWithoutExtension(fullPath),
-            CreateProvenance(fullPath, sha256, "Geometry and material labels were decoded from a validated PSMB intermediate."),
+            CreateProvenance(fullPath, sha256, "Geometry and material labels were decoded from a validated PSMB intermediate.", document.Version),
             CoordinateSystem.Unknown, streams,
             new IndexBuffer(IndexFormat.UInt32, PrimitiveType.TriangleList, totalIndices, indices),
             subMeshes);
@@ -134,10 +134,10 @@ public sealed class AssetScenePsmBImporter
         return new AssetScenePsmBImportResult(scene, document, sha256, warnings);
     }
 
-    private static Provenance CreateProvenance(string path, string hash, string note) => new()
+    private static Provenance CreateProvenance(string path, string hash, string note, ushort version) => new()
     {
         Source = new SourceRef("psmb-file", Path.GetFileName(path), 0, new FileInfo(path).Length, hash),
-        Decoder = new DecoderInfo("PortingStudio.PSMB", "2", ConfidenceLevel.SampleVerified),
+        Decoder = new DecoderInfo("PortingStudio.PSMB", version.ToString(System.Globalization.CultureInfo.InvariantCulture), ConfidenceLevel.SampleVerified),
         Warnings = new[] { new AssetWarning("PSMB-IMPORT-LIMITATION", note) }
     };
 

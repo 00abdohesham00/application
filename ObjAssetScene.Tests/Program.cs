@@ -114,6 +114,40 @@ f 1/1/1 2/2/1 3/3/1
         reexport.VerifiedExport.ReadBack.TriangleCount == 1 &&
         reexport.VerifiedExport.ReadBack.Submeshes.Single().MaterialName == "body");
 
+    string legacyPsmb = Path.Combine(temp, "legacy-v1.psmb");
+    using (var legacyStream = new FileStream(legacyPsmb, FileMode.CreateNew, FileAccess.Write))
+    using (var legacyWriter = new BinaryWriter(legacyStream))
+    {
+        legacyWriter.Write("PSMB"u8);
+        legacyWriter.Write((ushort)1);
+        legacyWriter.Write((ushort)0);
+        legacyWriter.Write(1);
+        legacyWriter.Write("legacy-material");
+        legacyWriter.Write(3);
+        legacyWriter.Write(3);
+        legacyWriter.Write((byte)2);
+        legacyWriter.Write((byte)0);
+        legacyWriter.Write((ushort)0);
+        float[][] legacyVertices =
+        {
+            new[] { 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f },
+            new[] { 1f, 0f, 0f, 0f, 0f, 1f, 1f, 0f },
+            new[] { 0f, 1f, 0f, 0f, 0f, 1f, 0f, 1f }
+        };
+        foreach (float[] vertex in legacyVertices)
+            foreach (float component in vertex) legacyWriter.Write(component);
+        legacyWriter.Write((ushort)0);
+        legacyWriter.Write((ushort)1);
+        legacyWriter.Write((ushort)2);
+    }
+    AssetScenePsmBImportResult legacyImport = new AssetScenePsmBImporter().ImportToAssetScene(legacyPsmb);
+    Check("PSMB v1 imports without fabricating a tangent stream",
+        legacyImport.SourceDocument.Version == 1 &&
+        legacyImport.Scene.Meshes.Single().Streams.All(stream =>
+            stream.Elements.All(element => element.Semantic != VertexSemantic.Tangent)) &&
+        legacyImport.Warnings.Any(x => x.Contains("no tangent frame", StringComparison.OrdinalIgnoreCase)) &&
+        legacyImport.Scene.Meshes.Single().Provenance.Decoder?.Version == "1");
+
     bool outputCollisionRejected = false;
     try { new AssetScenePsmBExporter().ExportWithReadBackValidation(scene, psmb); }
     catch (IOException) { outputCollisionRejected = true; }
