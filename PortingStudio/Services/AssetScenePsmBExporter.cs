@@ -38,7 +38,7 @@ public sealed class AssetScenePsmBExporter
         FileSystemPathSafety.RejectReparsePoints(directory, "AssetScene PSMB output directory");
 
         var losses = new List<string>();
-        var warnings = new List<string>();
+        var warnings = new List<string> { "AssetScene coordinate metadata is not stored in PSMB; supply MeshCoordinateTransform explicitly when conversion is required." };
         foreach (var mesh in scene.Meshes)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -90,15 +90,20 @@ public sealed class AssetScenePsmBExporter
         writer.WriteLine("# Generated from AssetScene; intermediate only.");
         writer.WriteLine("s off");
         var materials = scene.Materials.ToDictionary(x => x.Id, x => x.Name, StringComparer.Ordinal);
+        bool anyNormals = scene.Meshes.Any(m => FindStream(m, VertexSemantic.Normal, false) is not null);
+        bool allNormals = scene.Meshes.All(m => FindStream(m, VertexSemantic.Normal, false) is not null);
+        bool anyUvs = scene.Meshes.Any(m => FindStream(m, VertexSemantic.TexCoord, false) is not null);
+        bool allUvs = scene.Meshes.All(m => FindStream(m, VertexSemantic.TexCoord, false) is not null);
+        if (anyNormals != allNormals || anyUvs != allUvs)
+            throw new NotSupportedException("All meshes in one AssetScene export must either provide normals/UVs or omit that attribute consistently; mixed attribute presence cannot be represented safely by the OBJ bridge.");
         int globalVertex = 1;
-        long written = 0;
 
         foreach (var mesh in scene.Meshes)
         {
             ct.ThrowIfCancellationRequested();
             var position = FindStream(mesh, VertexSemantic.Position, required: true)!;
-            var normal = FindStream(mesh, VertexSemantic.Normal, required: false);
-            var uv = FindStream(mesh, VertexSemantic.TexCoord, required: false);
+            var normal = allNormals ? FindStream(mesh, VertexSemantic.Normal, required: false) : null;
+            var uv = allUvs ? FindStream(mesh, VertexSemantic.TexCoord, required: false) : null;
             if (normal is null) losses.Add($"Mesh '{mesh.Name}': normals were absent; the OBJ importer regenerates them from triangle geometry.");
             if (uv is null) losses.Add($"Mesh '{mesh.Name}': texture coordinates were absent; the OBJ importer supplies defaults.");
             if (mesh.Streams.Any(s => s.Elements.Any(e => e.Semantic is VertexSemantic.Tangent or VertexSemantic.Binormal or VertexSemantic.Color)))
@@ -115,6 +120,8 @@ public sealed class AssetScenePsmBExporter
                 string materialName = sub.MaterialId is not null && materials.TryGetValue(sub.MaterialId, out string? found)
                     ? found : sub.Name;
                 if (string.IsNullOrWhiteSpace(materialName)) materialName = "Default";
+                if (materialName.Length > 1024 || materialName.Any(char.IsControl))
+                    throw new InvalidDataException("A material name contains control characters or exceeds the supported 1,024-character limit.");
                 writer.WriteLine("o " + SafeObjName(mesh.Name));
                 writer.WriteLine("g " + SafeObjName(sub.Name));
                 writer.WriteLine("usemtl " + materialName);
@@ -131,8 +138,11 @@ public sealed class AssetScenePsmBExporter
                     WriteVector(writer, "v", ReadVector(position, index, 3));
                     if (uv is not null) WriteUv(writer, ReadVector(uv, index, 2));
                     if (normal is not null) WriteVector(writer, "vn", ReadVector(normal, index, 3));
-                    written = checked(written + 64);
-                    if (written > MaxObjBytes) throw new InvalidDataException("Generated OBJ exceeds the 512 MiB safety limit.");
+                    if ((i & 4095) == 4095)
+                    {
+                        writer.Flush();
+                        if (stream.Length > MaxObjBytes) throw new InvalidDataException("Generated OBJ exceeds the 512 MiB safety limit.");
+                    }
                 }
 
                 int faceBase = globalVertex;
@@ -146,6 +156,8 @@ public sealed class AssetScenePsmBExporter
                     WriteFaceIndex(writer, faceBase + i + 2, uv is not null, normal is not null);
                     writer.WriteLine();
                 }
+                writer.Flush();
+                if (stream.Length > MaxObjBytes) throw new InvalidDataException("Generated OBJ exceeds the 512 MiB safety limit.");
                 globalVertex = checked(globalVertex + count);
             }
         }
@@ -221,7 +233,7 @@ public sealed class AssetScenePsmBExporter
 
     private static string SafeObjName(string value)
     {
-        string result = string.Concat(value.Select(c => char.IsWhiteSpace(c) ? '_' : c));
+        string result = string.Concat(value.Select(c => char.IsWhiteSpace(c) || char.IsControl(c) ? '_' : c));
         return string.IsNullOrWhiteSpace(result) ? "unnamed" : result;
     }
 }

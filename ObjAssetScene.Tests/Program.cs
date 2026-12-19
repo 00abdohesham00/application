@@ -95,6 +95,24 @@ f 1/1/1 2/2/1 3/3/1
     catch (IOException) { outputCollisionRejected = true; }
     Check("PSMB exporter refuses to overwrite an existing destination", outputCollisionRejected);
 
+    var mixedAttributeMesh = mesh with
+    {
+        Id = "mesh-without-normal-stream",
+        Name = "mesh without normals",
+        Streams = mesh.Streams.Where(stream =>
+            !stream.Elements.Any(element => element.Semantic == VertexSemantic.Normal)).ToArray()
+    };
+    bool mixedAttributesRejected = false;
+    try
+    {
+        AssetScene mixedAttributes = scene with { Meshes = new[] { mesh, mixedAttributeMesh } };
+        new AssetScenePsmBExporter().ExportWithReadBackValidation(
+            mixedAttributes, Path.Combine(temp, "mixed-attributes.psmb"));
+    }
+    catch (NotSupportedException) { mixedAttributesRejected = true; }
+    Check("PSMB bridge rejects mixed per-mesh normal/UV layouts instead of misaligning OBJ indices",
+        mixedAttributesRejected);
+
     bool cancelled = false;
     try
     {
