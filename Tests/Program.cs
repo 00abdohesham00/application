@@ -1139,6 +1139,33 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         guestStorageAudit.Findings.Any(item =>
             item.Category == "Xenos resource address assessment"));
 
+    string volumeStorageAuditRoot = Path.Combine(temp, "VolumeGuestStorageReadinessAudit");
+    Directory.CreateDirectory(volumeStorageAuditRoot);
+    byte[] volumeStoragePayload = new byte[25_600];
+    Xbox360TextureResourceLayout volumeStorageAuditLayout = volumeResourceLayout with
+    {
+        PackageSha256 = System.Convert.ToHexString(
+            System.Security.Cryptography.SHA256.HashData(volumeStoragePayload)).ToLowerInvariant()
+    };
+    string volumeStoragePayloadPath = Path.Combine(volumeStorageAuditRoot, "volume.xenos2d");
+    File.WriteAllBytes(volumeStoragePayloadPath, volumeStoragePayload);
+    File.WriteAllText(volumeStoragePayloadPath + ".layout.json",
+        System.Text.Json.JsonSerializer.Serialize(
+            volumeStorageAuditLayout, new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+                Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+            }));
+    Xbox360PreparedPackageReadinessReport volumeStorageAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(volumeStorageAuditRoot);
+    Xbox360PreparedPackageAuditFinding? volumeGuestStorageFinding =
+        volumeStorageAudit.Findings.SingleOrDefault(item =>
+            item.Category == "Xenos guest storage assessment");
+    Check("Prepared-package readiness audit runs the dedicated 3D guest-layout assessment without claiming native allocation compatibility",
+        volumeGuestStorageFinding is not null &&
+        volumeGuestStorageFinding.Status == "INFO" &&
+        volumeGuestStorageFinding.Summary.Contains("3D", StringComparison.OrdinalIgnoreCase));
+
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
     for (int y = 0; y < 32; y++)
