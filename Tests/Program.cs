@@ -678,7 +678,11 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         {
             new Xbox360TextureResourceSubresource(0, 0, 0, 4096, 16, 16, 1, 32),
             new Xbox360TextureResourceSubresource(1, 0, 4096, 2048, 8, 8, 1, 32)
-        });
+        }) with
+        {
+            PackageSha256 = System.Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(new byte[6144])).ToLowerInvariant()
+        };
     var resourceLayoutReader = new Xbox360TextureResourceLayoutReader();
     Xbox360TextureResourceLayoutValidation validResourceLayout =
         resourceLayoutReader.Validate(resourceLayout);
