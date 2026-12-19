@@ -465,6 +465,12 @@ f 1 2 3
         AssetSceneXenosBlockTextureEncodingResult compressedResult =
             new AssetSceneXenosBlockTextureEncoder().Encode(
                 compressedMipTexture, 32, Xbox360TextureEndianMode.None);
+        string compressedPayloadPath = Path.Combine(temp, compressedFormat + ".assetscene.xenos");
+        File.WriteAllBytes(compressedPayloadPath, compressedResult.TiledPayload);
+        string compressedLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
+            .WriteAssetSceneBlockSurface(compressedPayloadPath, compressedResult);
+        Xbox360TextureResourceLayout compressedLayout =
+            new Xbox360TextureResourceLayoutReader().Read(compressedLayoutPath);
         compressedAssetSceneRoundTrips &= compressedResult.Format == compressedFormat &&
             compressedResult.BytesPerBlock == bytesPerBlock &&
             compressedResult.Mips.Count == 4 &&
@@ -472,7 +478,13 @@ f 1 2 3
             compressedResult.Mips[0].HeightInBlocks == 2 &&
             compressedResult.Mips.Select(mip => mip.Level).SequenceEqual(new[] { 0, 1, 2, 3 }) &&
             compressedResult.TiledPayloadBytes == compressedResult.TiledPayload.LongLength &&
-            compressedResult.Mips.All(mip => mip.PayloadBytes > 0 && mip.PayloadSha256.Length == 64);
+            compressedResult.Mips.All(mip => mip.PayloadBytes > 0 && mip.PayloadSha256.Length == 64) &&
+            compressedLayout.Format == (Xbox360TextureResourceFormat)Enum.Parse(
+                typeof(Xbox360TextureResourceFormat), compressedFormat.ToString(), ignoreCase: true) &&
+            compressedLayout.Subresources.Count == 4 &&
+            string.Equals(compressedLayout.PackageSha256,
+                Convert.ToHexString(SHA256.HashData(compressedResult.TiledPayload)).ToLowerInvariant(),
+                StringComparison.OrdinalIgnoreCase);
     }
     Check("AssetScene BC1/BC2/BC3/BC5 mip chains tile and independently round-trip as compressed blocks",
         compressedAssetSceneRoundTrips);
