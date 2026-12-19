@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using PortingStudio.Services;
 
 string temporaryRoot = Path.Combine(
@@ -34,14 +35,14 @@ try
         verified.TiledPayloadBytesVerified > 0,
         "TGA batch verifier replays the source conversion and reconciles package inventory");
 
-    string originalSource = File.ReadAllText(source);
-    File.WriteAllBytes(source, File.ReadAllBytes(source).Concat(new byte[] { 0x7f }).ToArray());
+    byte[] originalSource = File.ReadAllBytes(source);
+    File.WriteAllBytes(source, originalSource.Concat(new byte[] { 0x7f }).ToArray());
     PreparedPackageTgaTextureBatchVerificationReport changedSource =
         new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
     Assert(!changedSource.IsValid &&
         changedSource.Issues.Any(issue => issue.Contains("SHA-256")),
         "TGA batch verifier detects a changed source image");
-    File.WriteAllText(source, originalSource);
+    File.WriteAllBytes(source, originalSource);
     
     string unsupportedPackage = Path.Combine(temporaryRoot, "unsupported-package");
     Directory.CreateDirectory(unsupportedPackage);
