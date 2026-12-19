@@ -1,3 +1,13 @@
+## 2026-12-19 — Prepared-package TGA texture batch integration (verified)
+
+- Added `PreparedPackageTgaTextureBatchService` and `PreparedPackageTgaTextureBatchVerifier`. The unified Build Geometry Pipeline now discovers supported TGA files, asks for an explicit endian mode, pads pitch to the next 32-pixel boundary, converts to RGBA8 Xenos-tiled intermediate surfaces, and replay-verifies each package against its source before publication.
+- TGA batch outputs are staged outside the source package and published to `Xbox360-Preparation/TgaTexturePackages`. The report records source identities, dimensions, pitch, endian mode, output bytes and hashes, and unsupported skips.
+- The aggregate readiness auditor independently reconciles TGA source hashes, replayed conversion bytes, report counts, output manifests and exact package directories. Pipeline rollback removes the TGA output tree if a later stage fails.
+- Added a WPF settings dialog that requires an explicit endian selection only when TGA sources are present. No default or game-specific endian mode is guessed.
+- Added `PreparedPackageTgaTextureBatch.Tests` and CI build/run steps. Tests cover conversion, replay, readiness audit PASS/FAIL, source tampering, unsupported TGA skip, preparation-folder exclusion, cancellation and report tampering.
+- Windows .NET 10 push workflow #3803 and PR workflow #3804 passed on commit `c9c031e7d34ddc431e3d81a1645ec443c131e4e7`. The WPF Release build, all focused suites, new TGA batch tests, and the full regression suite on the PR workflow passed.
+- Updated `docs/PREPARED_PACKAGE_TGA_TEXTURE_BATCH.md` and README. TGA outputs remain application-defined RGBA8 tiled intermediates, not native XPR/XG resources or proof of game-specific compatibility. Overall estimate remains approximately **57%**; real LEGO Batman 3 validation and playable Xbox 360 output remain **0%**.
+
 ## 2026-12-19 — Animation-to-skeleton provenance verification (verified)
 
 - The readiness auditor now verifies every animation-stream package against the sibling `SkeletalAssets/skeleton.psskel.json`, not just the animation manifest and binary payload in isolation. It checks the source filename and SHA-256 recorded when the animation stream was generated.
