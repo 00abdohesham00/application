@@ -76,7 +76,8 @@ public partial class MainWindow
                 $"The CC4 inspector found {resolvedCount:N0} logical file(s) with resolved names and " +
                 $"{physicalRecords.Length:N0} bounded physical record(s).\n\n" +
                 string.Join("\n", mappingSummary) + "\n\n" +
-                "Only entries marked as having resolved names will be extracted. Unsafe paths, duplicate output paths, " +
+                "Only entries with a resolved name AND a direct Chunk2 index hint or name-CRC mapping will be extracted. " +
+                "Index/file-ID fallback mappings are skipped as uncertain. Unsafe paths, duplicate output paths, " +
                 "out-of-bounds records and unsupported codecs abort the staged operation.\n\n" +
                 "Important: CC4 logical-to-physical mapping is based on reverse-engineered metadata and has not been " +
                 "validated against a real LEGO Batman 3 sample. Output files are decoded payloads, not certified assets.\n\nContinue?",
@@ -99,7 +100,7 @@ public partial class MainWindow
 
             StatusText.Text = "CC4 logical-path extraction completed.";
             FooterText.Text = $"Wrote {result.FilesWritten:N0} logical files ({result.UnpackedBytesWritten:N0} bytes); " +
-                $"skipped {result.UnresolvedNamesSkipped:N0} unresolved names.";
+                $"skipped {result.UnresolvedNamesSkipped:N0} unresolved names and {result.UnresolvedMappingsSkipped:N0} uncertain mappings.";
             MessageBox.Show(this,
                 $"Files written: {result.FilesWritten:N0}\n" +
                 $"Unresolved names skipped: {result.UnresolvedNamesSkipped:N0}\n" +
