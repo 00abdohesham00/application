@@ -208,6 +208,28 @@ try
         issue.Contains("Skipped TGA source SHA-256 changed", StringComparison.Ordinal)),
         "TGA batch verifier detects replacement of an unsupported source image");
     File.WriteAllBytes(skippedSource, originalUnsupportedAgain);
+
+    JsonNode oversizedSkippedInventory = JsonNode.Parse(originalUnsupportedReport)!;
+    JsonArray oversizedSkippedEntries = new();
+    for (int i = 0; i < 9; i++)
+    {
+        JsonNode entry = oversizedSkippedInventory["skipped"]![0]!.DeepClone();
+        entry["sourceRelativePath"] = $"textures/oversized-{i}.tga";
+        entry["sourceBytes"] = 512L * 1024 * 1024;
+        oversizedSkippedEntries.Add(entry);
+    }
+    oversizedSkippedInventory["skipped"] = oversizedSkippedEntries;
+    oversizedSkippedInventory["sourcesDiscovered"] = 9;
+    oversizedSkippedInventory["unsupportedSourcesSkipped"] = 9;
+    File.WriteAllText(unsupportedReportPath,
+        oversizedSkippedInventory.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    PreparedPackageTgaTextureBatchVerificationReport oversizedSkippedReport =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
+    Assert(!oversizedSkippedReport.IsValid && oversizedSkippedReport.Issues.Any(issue =>
+        issue.Contains("4 GiB aggregate source-byte safety limit", StringComparison.Ordinal)),
+        "TGA batch verifier rejects report inventories exceeding the aggregate source-byte limit");
+    File.WriteAllBytes(unsupportedReportPath, originalUnsupportedReport);
+
     WriteTga(skippedSource);
     JsonNode unsupportedReport = JsonNode.Parse(File.ReadAllText(
         Path.Combine(unsupportedPackage, "Xbox360-Preparation", "TgaTexturePackages",
