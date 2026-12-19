@@ -244,6 +244,8 @@ public static class Xbox360TiledDdsMipPackageVerifier
                 throw new InvalidDataException(
                     "DDS assembled Xenos resource package or layout descriptor does not reconcile with its mip manifest: " +
                     string.Join("; ", assembledVerification.Errors.Take(16)));
+            VerifyAssembledMipPayloads(
+                assembledPackagePath, manifest, cancellationToken);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -251,6 +253,47 @@ public static class Xbox360TiledDdsMipPackageVerifier
             throw new InvalidDataException("Package directory path changed during verification.");
 
         return manifest;
+    }
+
+    private static void VerifyAssembledMipPayloads(
+        string packagePath,
+        Xbox360TiledDdsMipPackageManifest manifest,
+        CancellationToken cancellationToken)
+    {
+        using var package = new FileStream(
+            packagePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        if (package.Length != manifest.TotalBytes)
+            throw new InvalidDataException("Assembled DDS resource length differs from its mip manifest.");
+
+        byte[] buffer = new byte[128 * 1024];
+        long expectedOffset = 0;
+        for (int i = 0; i < manifest.Mips.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TiledDdsMipPackageEntry mip = manifest.Mips[i];
+            package.Position = expectedOffset;
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long remaining = mip.SizeBytes;
+            while (remaining > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int requested = (int)Math.Min(buffer.Length, remaining);
+                int read = package.Read(buffer, 0, requested);
+                if (read == 0)
+                    throw new EndOfStreamException(
+                        $"Assembled DDS resource ended inside mip {mip.MipLevel}.");
+                hash.AppendData(buffer, 0, read);
+                remaining -= read;
+            }
+            string assembledMipHash = Convert.ToHexString(hash.GetHashAndReset());
+            if (!string.Equals(assembledMipHash, mip.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    $"Assembled DDS resource mip {mip.MipLevel} does not match the independently verified mip payload SHA-256.");
+            expectedOffset = checked(expectedOffset + mip.SizeBytes);
+        }
+        if (expectedOffset != package.Length)
+            throw new InvalidDataException("Assembled DDS resource contains bytes outside the declared mip payload ranges.");
     }
 
     private static bool MatchesAssembledResource(
