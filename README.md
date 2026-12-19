@@ -176,6 +176,8 @@ Select a scanned single-surface 2D DDS or PPM file and choose **Estimate Texture
 
 The main-window **Generate Xbox 360 Shaders** workflow includes **Cancel Shader** during package generation. Cancellation propagates through parsing, mesh validation, shader generation, source hashing, texture copying and staged publication. The operation removes staged output and does not publish a partial package. Timestamped output names prevent accidental collisions, and existing output is never overwritten. The package remains HLSL source plus binding metadata and unchanged source textures, not XDK-compiled shader bytecode or a native Xbox 360 resource.
 
+The unified prepared-package asset pipeline also emits a material-shader batch report under `Xbox360-Preparation/MaterialShaders`. The readiness auditor reconciles OBJ/MTL/PSMB references, checks each generated package and its exact output inventory, and re-hashes the current MTL and PSMB files against the package's recorded source identities. Source replacement or unexpected package directories cause the batch audit to fail. These outputs remain HLSL source and intermediate metadata, not XDK-compiled shader bytecode.
+
 The source-asset audit and plaintext PKG metadata extraction workflows also expose cancellation controls. Cancellation is propagated to the underlying bounded services; source files remain read-only and staged PKG output is cleaned before the UI reports cancellation.
 
 
