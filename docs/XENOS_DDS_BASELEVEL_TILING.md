@@ -78,6 +78,14 @@ The verifier is intended to detect accidental corruption and malformed package
 metadata. It is not a cryptographic signature or proof of trusted provenance, and
 it does not independently certify Xbox 360 hardware layout.
 
+The single-top-mip `DdsXbox360TextureConversionVerifier` separately verifies the
+`texture.xenos2d` output manifest and payload. It rejects duplicate JSON properties,
+invalid or missing scope metadata, unexpected package entries and payload hash/length
+mismatches. When the original DDS is supplied, it confirms source identity and replays
+the explicit endian-and-tiling conversion byte-for-byte. This is an integrity and
+reproducibility check for the intermediate output, not a native resource or hardware
+compatibility certification.
+
 The writer and verifier also cap the number of entries to the maximum legal mip
 count derived from the base width and height, and require every level to retain
 the same endian-mode metadata. A 1x1 base texture therefore cannot claim multiple
