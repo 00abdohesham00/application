@@ -491,6 +491,38 @@ try
     Assert(descriptorTamperRejected,
         "AssetScene Xenos verifier rejects a tampered resource-layout sidecar");
 
+    File.Delete(multiMipLayoutPath);
+    bool missingDescriptorRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, multiMipReportPath);
+    }
+    catch (InvalidDataException) { missingDescriptorRejected = true; }
+    finally
+    {
+        File.WriteAllText(multiMipLayoutPath, originalMultiMipLayout);
+    }
+    Assert(missingDescriptorRejected,
+        "AssetScene Xenos verifier rejects a missing resource-layout sidecar");
+
+    string extraDescriptorPath = Path.Combine(
+        Path.GetDirectoryName(multiMipPayloadPath)!, "unexpected.rgba8.xenos.layout.json");
+    File.WriteAllText(extraDescriptorPath, originalMultiMipLayout);
+    bool extraDescriptorRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, multiMipReportPath);
+    }
+    catch (InvalidDataException) { extraDescriptorRejected = true; }
+    finally
+    {
+        File.Delete(extraDescriptorPath);
+    }
+    Assert(extraDescriptorRejected,
+        "AssetScene Xenos verifier rejects unreported extra resource-layout sidecars");
+
     string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
     File.WriteAllText(multiMipReportPath,
         originalMultiMipReport.Replace(((char)34).ToString() + "pitchInPixels" + ((char)34) + ": 32",
