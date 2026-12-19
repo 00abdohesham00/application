@@ -177,7 +177,9 @@ public sealed class Xbox360DdsMipResourcePackageAssembler
                     "Combined DDS resource package failed its final descriptor, length or SHA-256 verification.");
 
             return new(
-                packagePath, writtenLayoutPath, writtenBytes, packageHash, layout);
+                packagePath, writtenLayoutPath, writtenBytes, packageHash,
+                finalVerification.Layout ?? throw new InvalidDataException(
+                    "Verified DDS resource descriptor was not returned by the package verifier."));
         }
         catch
         {
