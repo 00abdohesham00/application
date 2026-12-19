@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 using PortingStudio.Core;
 
 namespace PortingStudio.Services;
@@ -128,6 +129,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     byte[] manifestBytes = File.ReadAllBytes(dependencyManifestPath);
                     using JsonDocument document = JsonDocument.Parse(manifestBytes, new JsonDocumentOptions { MaxDepth = 64 });
                     RejectDuplicateJsonProperties(document.RootElement, "$");
+                    AssetScene pairedScene = AssetSceneJson.Read(assetScenePath);
                     AssetSceneDependencyManifest? manifest = document.RootElement.Deserialize<AssetSceneDependencyManifest>(JsonOptions);
                     if (manifest is null || manifest.Schema != AssetSceneDependencyGraphBuilder.CurrentSchema ||
                         manifest.Graph is null || manifest.Graph.Nodes is null || manifest.Graph.Edges is null)
@@ -139,7 +141,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     if (!string.Equals(manifest.AssetSceneSha256, actualSceneHash, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Dependency manifest SHA-256 does not match the exact paired AssetScene document.");
 
-                    AssetSceneDependencyGraph expectedGraph = AssetSceneDependencyGraphBuilder.Build(scene);
+                    AssetSceneDependencyGraph expectedGraph = AssetSceneDependencyGraphBuilder.Build(pairedScene);
                     if (!expectedGraph.IsDependencyClosed || !manifest.Graph.IsDependencyClosed ||
                         manifest.Graph.UnresolvedReferenceCount != 0 ||
                         manifest.Graph.Schema != AssetSceneDependencyGraphBuilder.CurrentSchema)
