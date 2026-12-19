@@ -431,6 +431,21 @@ try
             verifiedMultiMipBatch.Items.Single().Mips[0].PayloadBytes,
         "prepared-package AssetScene Xenos batch converts, reports and independently verifies every mip level");
 
+    string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
+    File.WriteAllText(multiMipReportPath,
+        originalMultiMipReport.Replace("\\"pitchInPixels\\": 32", "\\"pitchInPixels\\": 64",
+            StringComparison.Ordinal));
+    bool multiMipMetadataTamperRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, multiMipReportPath);
+    }
+    catch (InvalidDataException) { multiMipMetadataTamperRejected = true; }
+    Assert(multiMipMetadataTamperRejected,
+        "AssetScene Xenos verifier rejects altered per-mip pitch metadata even when payload bytes are unchanged");
+    File.WriteAllText(multiMipReportPath, originalMultiMipReport);
+
     string unsupportedAssetScenePackage = Path.Combine(temporaryRoot, "unsupported-assetscene-package");
     string unsupportedAssetSceneDirectory = Path.Combine(
         unsupportedAssetScenePackage, "Xbox360-Preparation", "AssetScenes");
