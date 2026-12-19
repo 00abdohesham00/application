@@ -250,8 +250,7 @@ try
         generatedAssetScene.Meshes[0].SubMeshes.Single().MaterialId == generatedAssetScene.Materials[0].Id,
         "generated AssetScene preserves validated geometry and MTL material bindings");
     PreparedPackageAssetSceneXenosTextureResult assetSceneXenosBatch =
-        new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
-            unifiedPipelinePackage, Xbox360TextureEndianMode.None);
+        unifiedPipeline.AssetSceneXenosTextures;
     Assert(assetSceneXenosBatch.ScenesDiscovered == 1 &&
         assetSceneXenosBatch.TexturesDiscovered == 1 &&
         assetSceneXenosBatch.TexturesConverted == 1 &&
