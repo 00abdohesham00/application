@@ -679,30 +679,13 @@ public partial class MainWindow : Window
                 cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
 
-            string json = JsonSerializer.Serialize(report, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                WriteIndented = true
-            });
-            string temporaryReport = saveDialog.FileName + "." + Guid.NewGuid().ToString("N") + ".partial";
-            try
-            {
-                await File.WriteAllTextAsync(temporaryReport, json, cancellation.Token);
-                cancellation.Token.ThrowIfCancellationRequested();
-                File.Move(temporaryReport, saveDialog.FileName, overwrite: true);
-            }
-            finally
-            {
-                try
-                {
-                    if (File.Exists(temporaryReport))
-                        File.Delete(temporaryReport);
-                }
-                catch
-                {
-                    // Do not hide the original report write, cancellation, or publication failure.
-                }
-            }
+            var reportFiles = new Ps4PkgFingerprintReportFileService();
+            await reportFiles.WriteAtomicAsync(saveDialog.FileName, report, cancellation.Token);
+            Ps4PkgFingerprintReport savedReport = reportFiles.Read(saveDialog.FileName, cancellation.Token);
+            if (savedReport.EntryCount != report.EntryCount ||
+                savedReport.BytesHashed != report.BytesHashed ||
+                savedReport.Entries.Count != report.Entries.Count)
+                throw new InvalidDataException("Saved PKG fingerprint report did not round-trip to the original inventory.");
 
             StatusText.Text = $"PKG fingerprinting complete: {report.EntryCount:N0} entry payload(s)";
             FooterText.Text =

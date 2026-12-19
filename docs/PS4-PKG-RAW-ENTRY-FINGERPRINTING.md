@@ -41,3 +41,8 @@ The PKG fingerprint comparison treats an entry as unchanged only when its entry 
 ### Stable entry-table enumeration
 
 The full entry-table reader now acquires its read-only source handle before inspecting the header and retains that handle through table enumeration. This closes the inspection-to-enumeration gap for same-length source rewrites on platforms honoring the read-sharing contract. It also explicitly rejects overlapping payload ranges before returning the inventory. The fingerprint service and plaintext metadata extractor inherit this stricter entry-table gate.
+
+
+### Validated fingerprint report files
+
+Raw-entry fingerprint JSON is now written through a bounded report-file service. Before publication it serializes to a same-directory temporary file, reopens the temporary report, rejects duplicate/case-variant or unsupported JSON properties, checks required schema fields and entry bounds, and runs the comparison service's full inventory invariant validation. Only after that round-trip succeeds is the report atomically moved into place. The reader can validate report structure and internal totals but cannot independently recompute raw payload hashes without the original PKG.

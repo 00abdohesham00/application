@@ -24,6 +24,37 @@ try
     if (report.Limitations.Count < 3)
         throw new Exception("Fingerprint report must state its security and compatibility limitations.");
 
+    string fingerprintReportPath = Path.Combine(root, "fingerprint-report.json");
+    var reportFiles = new Ps4PkgFingerprintReportFileService();
+    reportFiles.WriteAtomicAsync(fingerprintReportPath, report).GetAwaiter().GetResult();
+    Ps4PkgFingerprintReport reopenedReport = reportFiles.Read(fingerprintReportPath);
+    if (reopenedReport.EntryCount != report.EntryCount ||
+        reopenedReport.BytesHashed != report.BytesHashed ||
+        reopenedReport.Entries[0].RawPayloadSha256 != report.Entries[0].RawPayloadSha256)
+        throw new Exception("PKG fingerprint report did not survive validated JSON round-trip.");
+
+    string duplicatePropertyReport = Path.Combine(root, "duplicate-property-report.json");
+    File.WriteAllText(duplicatePropertyReport,
+        File.ReadAllText(fingerprintReportPath).Replace(
+            "\\"schemaVersion\\": 1", "\\"schemaVersion\\": 1, \\"schemaVersion\\": 1",
+            StringComparison.Ordinal));
+    bool duplicatePropertyRejected = false;
+    try { _ = reportFiles.Read(duplicatePropertyReport); }
+    catch (InvalidDataException) { duplicatePropertyRejected = true; }
+    if (!duplicatePropertyRejected)
+        throw new Exception("PKG fingerprint report reader accepted duplicate JSON properties.");
+
+    string unknownPropertyReport = Path.Combine(root, "unknown-property-report.json");
+    File.WriteAllText(unknownPropertyReport,
+        File.ReadAllText(fingerprintReportPath).Replace(
+            "\\"schemaVersion\\": 1", "\\"schemaVersion\\": 1, \\"untrustedExtra\\": true",
+            StringComparison.Ordinal));
+    bool unknownPropertyRejected = false;
+    try { _ = reportFiles.Read(unknownPropertyReport); }
+    catch (InvalidDataException) { unknownPropertyRejected = true; }
+    if (!unknownPropertyRejected)
+        throw new Exception("PKG fingerprint report reader accepted an unsupported JSON property.");
+
 
     var beforeInventory = new Ps4PkgFingerprintReport(
         1, "before.pkg", 1024, "CONTENT-A", 5, 20, 1,

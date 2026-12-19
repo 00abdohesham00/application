@@ -1,3 +1,9 @@
+## Validated PS4 fingerprint report persistence (2026-12-19; CI pending)
+
+- Added `Ps4PkgFingerprintReportFileService` with bounded 64 MiB read/write, strict schema/entry-property checks, duplicate/case-variant JSON property rejection, and inventory invariant validation through the comparison service.
+- Fingerprint export now writes a same-directory temporary report, reopens and validates it, then atomically publishes it and checks the saved report round-trip.
+- Added regression coverage for valid round-trip, duplicate JSON properties and unsupported properties.
+
 ## Source readiness JSON export (2026-12-19; CI pending)
 
 - Added a JSON export prompt after source readiness analysis.
