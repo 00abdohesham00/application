@@ -105,6 +105,8 @@ public sealed class TtGamesDecodedAssetIdentifier
                 detected = ValidateDds(path, detected, cancellationToken);
             else if (detected.Format == "TT Games NuResource candidate")
                 detected = ValidateTsh(path, detected, cancellationToken);
+            else if (detected.Format == "TGA image candidate")
+                detected = ValidateTga(path, detected, cancellationToken);
             uint index = ParseIndex(Path.GetFileName(path));
             if (manifest.TryGetValue(index, out DecodedManifestEntry? source) && source is not null)
             {
@@ -356,6 +358,32 @@ public sealed class TtGamesDecodedAssetIdentifier
         {
             return ("Unsupported TT Games NuTextureSheet candidate", ".bin", "low",
                 $"CC4/HSER resource contains an HSXT marker but its TSH variant is unsupported: {ex.Message}");
+        }
+    }
+
+    private static (string Format, string Extension, string Confidence, string Assessment) ValidateTga(
+        string path,
+        (string Format, string Extension, string Confidence, string Assessment) detected,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            TgaTextureInspectionReport report =
+                new TgaTextureInspector().Inspect(path, cancellationToken);
+            return ("TGA image (structurally validated)", ".tga", "high",
+                $"TGA {report.Width}×{report.Height}, {report.PixelLayout}, {report.PixelCount:N0} pixels; " +
+                $"the complete {(report.IsRunLengthEncoded ? "RLE" : "uncompressed")} pixel stream passed bounds validation. " +
+                "Pixel decoding and visual correctness are not certified.");
+        }
+        catch (InvalidDataException ex)
+        {
+            return ("Malformed TGA candidate", ".bin", "low",
+                $"TGA-like header is present but full header/pixel-stream inspection failed: {ex.Message}");
+        }
+        catch (NotSupportedException ex)
+        {
+            return ("Unsupported TGA candidate", ".bin", "low",
+                $"TGA-like header is present but its image layout is unsupported: {ex.Message}");
         }
     }
 
