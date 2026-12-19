@@ -467,8 +467,17 @@ f 1 2 3
                 compressedMipTexture, 32, Xbox360TextureEndianMode.None);
         string compressedPayloadPath = Path.Combine(temp, compressedFormat + ".bc.xenos");
         File.WriteAllBytes(compressedPayloadPath, compressedResult.TiledPayload);
+        Xbox360TextureResourceFormat resourceFormat = (Xbox360TextureResourceFormat)Enum.Parse(
+            typeof(Xbox360TextureResourceFormat), compressedFormat.ToString(), ignoreCase: true);
         string compressedLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
-            .WriteAssetSceneBlockSurface(compressedPayloadPath, compressedResult);
+            .WriteAssetSceneBlockSurface(
+                compressedPayloadPath, resourceFormat,
+                compressedResult.Width, compressedResult.Height, compressedResult.BytesPerBlock,
+                compressedResult.EndianMode, compressedResult.TiledPayloadBytes,
+                compressedResult.TiledPayloadSha256,
+                compressedResult.Mips.Select(mip => new Xbox360TextureResourceMipPayload(
+                    mip.Level, mip.WidthInBlocks, mip.HeightInBlocks, mip.PitchInBlocks,
+                    mip.PayloadOffset, mip.PayloadBytes, mip.PayloadSha256)).ToArray());
         Xbox360TextureResourceLayout compressedLayout =
             new Xbox360TextureResourceLayoutReader().Read(compressedLayoutPath);
         compressedAssetSceneRoundTrips &= compressedResult.Format == compressedFormat &&
@@ -497,8 +506,13 @@ f 1 2 3
             try
             {
                 _ = new Xbox360TextureResourceLayoutDescriptorWriter().WriteAssetSceneBlockSurface(
-                    compressedPayloadPath,
-                    compressedResult with { Mips = tamperedMips });
+                    compressedPayloadPath, resourceFormat,
+                    compressedResult.Width, compressedResult.Height, compressedResult.BytesPerBlock,
+                    compressedResult.EndianMode, compressedResult.TiledPayloadBytes,
+                    compressedResult.TiledPayloadSha256,
+                    tamperedMips.Select(mip => new Xbox360TextureResourceMipPayload(
+                        mip.Level, mip.WidthInBlocks, mip.HeightInBlocks, mip.PitchInBlocks,
+                        mip.PayloadOffset, mip.PayloadBytes, mip.PayloadSha256)).ToArray());
             }
             catch (InvalidDataException) { tamperedMipHashRejected = true; }
             compressedAssetSceneRoundTrips &= tamperedMipHashRejected;
