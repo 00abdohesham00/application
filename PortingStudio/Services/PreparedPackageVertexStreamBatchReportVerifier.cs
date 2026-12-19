@@ -41,12 +41,17 @@ public sealed class PreparedPackageVertexStreamBatchReportVerifier
         PreparedPackageVertexStreamBatchReport? report;
         try
         {
-            var info = new FileInfo(reportPath);
-            if (info.Length is <= 0 or > MaximumReportBytes)
-                return Invalid("Vertex-stream batch report is empty or exceeds the 16 MiB limit.");
-            byte[] bytes = File.ReadAllBytes(reportPath);
-            if (bytes.LongLength != info.Length || bytes.LongLength > MaximumReportBytes)
-                return Invalid("Vertex-stream batch report changed while being read.");
+            byte[] bytes;
+            using (var stream = new FileStream(reportPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                64 * 1024, FileOptions.SequentialScan))
+            {
+                if (stream.Length is <= 0 or > MaximumReportBytes)
+                    return Invalid("Vertex-stream batch report is empty or exceeds the 16 MiB limit.");
+                bytes = new byte[checked((int)stream.Length)];
+                stream.ReadExactly(bytes);
+                if (stream.ReadByte() != -1 || stream.Length != bytes.LongLength)
+                    return Invalid("Vertex-stream batch report changed while being read.");
+            }
             using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 64 });
             if (document.RootElement.ValueKind != JsonValueKind.Object || HasDuplicateProperties(document.RootElement))
                 return Invalid("Vertex-stream batch report must be an object without duplicate property names.");
