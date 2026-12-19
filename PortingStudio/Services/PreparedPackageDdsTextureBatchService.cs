@@ -250,7 +250,7 @@ public sealed class PreparedPackageDdsTextureBatchService
         cancellationToken.ThrowIfCancellationRequested();
         if (bytesRead != stream.Length)
             throw new IOException("DDS source length changed while its SHA-256 was being calculated.");
-        return Convert.ToHexString(hash.GetHashAndReset());
+        return System.Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static IEnumerable<string> EnumerateDdsSources(
