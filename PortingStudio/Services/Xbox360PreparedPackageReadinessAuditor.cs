@@ -297,15 +297,18 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             }
         }
 
+        bool packageIntegrityPass = report.Findings.Any(finding =>
+            finding.Category == "Package integrity" && finding.Status == "PASS");
         if (report.ChecksPassed != passed ||
             report.ChecksFailed != failed ||
             report.ChecksInformational != informational ||
             report.IsInternallyConsistent != (failed == 0) ||
+            report.PackageIntegrityVerified != packageIntegrityPass ||
             report.NativeXbox360BuildReady ||
             report.NativeBuildBlockers.Count == 0 ||
             report.NativeBuildBlockers.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException(
-                "Readiness report summary counters or native-build safety declarations are inconsistent.");
+                "Readiness report summary counters, package-integrity declaration or native-build safety declarations are inconsistent.");
     }
 
     private static string[] EnumerateFiles(string root, CancellationToken cancellationToken)
