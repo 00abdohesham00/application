@@ -75,22 +75,26 @@ try
     Assert(animationAudit.Findings.Any(finding =>
         finding.Category == "AssetScene structural and dependency integrity" && finding.Status == "PASS"),
         "aggregate readiness audit discovers and validates packaged AssetScene documents");
+    string dependencyManifestPackage = Path.Combine(temporaryRoot, "assetscene-manifest-package");
+    Directory.CreateDirectory(dependencyManifestPackage);
     AssetScene readinessScene = AssetSceneJson.Read(assetSceneFixturePath);
     byte[] readinessSceneBytes = File.ReadAllBytes(assetSceneFixturePath);
     string readinessSceneHash = Convert.ToHexString(SHA256.HashData(readinessSceneBytes));
     var readinessGraph = AssetSceneDependencyGraphBuilder.Build(readinessScene);
     var readinessDependencyManifest = new AssetSceneDependencyManifest(
         AssetSceneDependencyGraphBuilder.CurrentSchema, readinessSceneHash, readinessGraph);
-    string readinessDependencyPath = Path.Combine(packageRoot, "character.assetscene.dependencies.v1.json");
+    string namedScenePath = Path.Combine(dependencyManifestPackage, "character.assetscene.v1.json");
+    File.WriteAllBytes(namedScenePath, readinessSceneBytes);
+    string readinessDependencyPath = Path.Combine(dependencyManifestPackage, "character.assetscene.dependencies.v1.json");
     File.WriteAllBytes(readinessDependencyPath, JsonSerializer.SerializeToUtf8Bytes(
         readinessDependencyManifest, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true }));
-    string pipelineScenePath = Path.Combine(packageRoot, "assetscene.v1.json");
+    string pipelineScenePath = Path.Combine(dependencyManifestPackage, "assetscene.v1.json");
     File.WriteAllBytes(pipelineScenePath, readinessSceneBytes);
-    string pipelineDependencyPath = Path.Combine(packageRoot, "assetscene.dependencies.v1.json");
+    string pipelineDependencyPath = Path.Combine(dependencyManifestPackage, "assetscene.dependencies.v1.json");
     File.WriteAllBytes(pipelineDependencyPath, JsonSerializer.SerializeToUtf8Bytes(
         readinessDependencyManifest, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true }));
     Xbox360PreparedPackageReadinessReport dependencyManifestAudit =
-        new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
+        new Xbox360PreparedPackageReadinessAuditor().Audit(dependencyManifestPackage);
     Assert(dependencyManifestAudit.Findings.Count(finding =>
         finding.Category == "AssetScene structural and dependency integrity" && finding.Status == "PASS") >= 2,
         "aggregate readiness audit discovers both named and pipeline-standard AssetScene filenames");
@@ -102,7 +106,7 @@ try
     tamperedDependencyManifest["assetSceneSha256"] = new string('0', 64);
     File.WriteAllText(pipelineDependencyPath, tamperedDependencyManifest.ToJsonString());
     Xbox360PreparedPackageReadinessReport tamperedDependencyAudit =
-        new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
+        new Xbox360PreparedPackageReadinessAuditor().Audit(dependencyManifestPackage);
     Assert(tamperedDependencyAudit.Findings.Any(finding =>
         finding.Category == "AssetScene dependency manifest integrity" && finding.Status == "FAIL" &&
         finding.RelativePath.EndsWith("assetscene.dependencies.v1.json", StringComparison.OrdinalIgnoreCase)),
