@@ -1,11 +1,15 @@
+using System.Text;
+using System.Text.Json;
+
 namespace PortingStudio.Core;
 
 /// <summary>One-way, loss-aware projection from rich assetscene.v1 to the structural SceneModel v1 contract.</summary>
 public static class AssetSceneProjection
 {
-    public static SceneProjectionResult ToSceneModel(AssetScene source)
+    public static SceneProjectionResult ToSceneModel(AssetScene source, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(source);
+        ct.ThrowIfCancellationRequested();
         var validation = AssetSceneValidator.Validate(source);
         if (!validation.IsValid)
             throw new InvalidDataException("Cannot project invalid AssetScene: " +
@@ -24,6 +28,7 @@ public static class AssetSceneProjection
 
         foreach (var mesh in source.Meshes)
         {
+            ct.ThrowIfCancellationRequested();
             var primary = mesh.Streams[0];
             long vb = checked((long)primary.Stride * primary.VertexCount);
             long ib = checked((long)mesh.Indices.Count * sizeof(uint));
@@ -57,6 +62,7 @@ public static class AssetSceneProjection
 
         foreach (var material in source.Materials)
         {
+            ct.ThrowIfCancellationRequested();
             materials.Add(new SceneMaterial { Id = material.Id, Name = material.Name,
                 TextureSlots = material.TextureSlots.ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal) });
             if (material.Parameters.Count > 0 || material.SourceFeatures.Count > 0 ||
@@ -67,6 +73,7 @@ public static class AssetSceneProjection
 
         foreach (var texture in source.Textures)
         {
+            ct.ThrowIfCancellationRequested();
             textures.Add(new SceneTexture { Id = texture.Id, Name = texture.Name, Format = texture.Format.ToString(),
                 Width = texture.Width, Height = texture.Height, SourcePath = texture.Provenance.Source?.LogicalPath,
                 ContentSha256 = texture.Provenance.Source?.Sha256 });
@@ -81,6 +88,7 @@ public static class AssetSceneProjection
         var boneIds = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var skeleton in source.Skeletons)
         {
+            ct.ThrowIfCancellationRequested();
             var ids = skeleton.Joints.Select((_, i) => $"{skeleton.Id}:joint:{i}").ToArray();
             boneIds.Add(skeleton.Id, ids);
             skeletons.Add(new SceneSkeleton { Id = skeleton.Id, Bones = skeleton.Joints.Select((j, i) =>
@@ -93,6 +101,7 @@ public static class AssetSceneProjection
 
         foreach (var clip in source.Clips)
         {
+            ct.ThrowIfCancellationRequested();
             var ids = boneIds[clip.SkeletonId];
             animations.Add(new SceneAnimation { Id = clip.Id, SkeletonId = clip.SkeletonId,
                 DurationSeconds = clip.DurationSeconds, Tracks = clip.Channels.Select(ch =>
@@ -143,3 +152,58 @@ public sealed record SceneProjectionResult(SceneModel Scene, IReadOnlyList<Scene
 {
     public bool IsLossless => Losses.Count == 0 && Warnings.Count == 0;
 }
+
+
+/// <summary>Writes the reduced SceneModel and a machine-readable report of every known projection loss.</summary>
+public sealed class ProjectSceneModelStage : IPipelineStage
+{
+    public string Name => "project-scene-model";
+
+    public StageOutcome Run(PipelineContext ctx, CancellationToken ct)
+    {
+        if (ctx.Scene is null) return StageOutcome.Fail("No AssetScene was produced by earlier stages.");
+        ct.ThrowIfCancellationRequested();
+
+        var projection = AssetSceneProjection.ToSceneModel(ctx.Scene, ct);
+        var sourceBytes = AssetSceneJson.Serialize(ctx.Scene);
+        var sceneBytes = Encoding.UTF8.GetBytes(SceneJson.Serialize(projection.Scene));
+        var report = new SceneProjectionReport("sceneprojectionreport.v1",
+            SafeIo.Sha256Hex(sourceBytes), projection.Losses.Count, projection.Warnings.Count,
+            projection.Losses, projection.Warnings);
+        var reportBytes = JsonSerializer.SerializeToUtf8Bytes(report, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            WriteIndented = true
+        });
+
+        ct.ThrowIfCancellationRequested();
+        string scenePath = Path.Combine(ctx.StagingDirectory, "scene-model.v1.json");
+        string reportPath = Path.Combine(ctx.StagingDirectory, "scene-projection-report.v1.json");
+        File.WriteAllBytes(scenePath, sceneBytes);
+        File.WriteAllBytes(reportPath, reportBytes);
+        if (SceneJson.Serialize(SceneJson.Deserialize(File.ReadAllText(scenePath))) !=
+            SceneJson.Serialize(projection.Scene))
+            return StageOutcome.Fail("Read-back of scene-model.v1.json differs from the projected scene.");
+
+        ctx.OutputHashes["scene-model.v1.json"] = SafeIo.Sha256Hex(sceneBytes);
+        ctx.OutputHashes["scene-projection-report.v1.json"] = SafeIo.Sha256Hex(reportBytes);
+        ctx.Items["scene-projection"] = projection;
+
+        var messages = projection.Losses.Take(8)
+            .Select(x => $"{x.AssetId}/{x.Field}: {x.Reason}")
+            .Concat(projection.Warnings.Take(8)).ToArray();
+        if (projection.Losses.Count > 0 || projection.Warnings.Count > 0)
+            return new StageOutcome(StageStatus.SucceededWithWarnings,
+                $"Projected SceneModel with {projection.Losses.Count} known loss(es) and {projection.Warnings.Count} warning(s).",
+                messages);
+        return StageOutcome.Ok("SceneModel projection written and read back.");
+    }
+}
+
+public sealed record SceneProjectionReport(
+    string Schema,
+    string SourceAssetSceneSha256,
+    int LossCount,
+    int WarningCount,
+    IReadOnlyList<SceneProjectionLoss> Losses,
+    IReadOnlyList<string> Warnings);
