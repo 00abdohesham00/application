@@ -365,6 +365,16 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
                     issues.Add($"Batch {i} vertex/index payload contains invalid values.");
                     continue;
                 }
+
+                // Recheck both digests after the semantic read-back. This closes
+                // the gap between the initial hash pass and the separate payload
+                // readers, preventing a mid-verification replacement from passing.
+                if (!VerifyHash(vertexPath, expectedVertexBytes, batch.VertexSha256, cancellationToken) ||
+                    !VerifyHash(indexPath, expectedIndexBytes, batch.IndexSha256, cancellationToken))
+                {
+                    issues.Add($"Batch {i} payload changed during verification.");
+                    continue;
+                }
                 filesVerified += 2;
                 batchesVerified++;
                 verticesVerified = checked(verticesVerified + batch.VertexCount);
