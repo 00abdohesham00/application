@@ -44,7 +44,7 @@ try
             new(0x1003, "new-entry", 350, 4, false, new string('7', 64)),
             new(0x2000, "duplicate-a", 450, 4, false, new string('D', 64)),
             new(0x2000, "duplicate-b", 550, 4, false, new string('E', 64))
-        }, Array.Empty<string>());
+        }, new[] { "Raw payload hashes only." });
     var comparisonService = new Ps4PkgFingerprintComparisonService();
     Ps4PkgFingerprintComparisonReport comparison =
         comparisonService.Compare(beforeInventory, afterInventory);
