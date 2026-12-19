@@ -274,6 +274,54 @@ f 1 2 3
         missing.Scene.Materials.Count == 0 &&
         missing.Scene.Meshes.Single().SubMeshes.Single().MaterialId is null &&
         missing.Warnings.Any(x => x.Contains("not found", StringComparison.OrdinalIgnoreCase)));
+
+    AssetSceneXenosTextureEncodingResult xenosTexture =
+        new AssetSceneXenosTextureEncoder().Encode(
+            scene.Textures.Single(), 32, Xbox360TextureEndianMode.None);
+    Check("embedded BGRA8 AssetScene texture converts to verified Xenos RGBA8 tiled surface",
+        xenosTexture.Width == scene.Textures.Single().Width &&
+        xenosTexture.Height == scene.Textures.Single().Height &&
+        xenosTexture.PitchInBlocks == 32 &&
+        xenosTexture.TiledPayloadBytes == xenosTexture.TiledPayload.LongLength &&
+        xenosTexture.TiledPayloadSha256 == Convert.ToHexString(SHA256.HashData(xenosTexture.TiledPayload)) &&
+        xenosTexture.Limitations.Count >= 5);
+    bool unsupportedTextureFormatRejected = false;
+    try
+    {
+        TextureAsset compressed = scene.Textures.Single() with { Format = TextureFormat.Bc1 };
+        _ = new AssetSceneXenosTextureEncoder().Encode(compressed, 32, Xbox360TextureEndianMode.None);
+    }
+    catch (NotSupportedException) { unsupportedTextureFormatRejected = true; }
+    Check("AssetScene Xenos encoder rejects compressed textures instead of reinterpreting their bytes",
+        unsupportedTextureFormatRejected);
+    bool invalidMipDescriptorRejected = false;
+    try
+    {
+        TextureAsset invalidMip = scene.Textures.Single() with
+        {
+            Mips = new[] { new MipLevel(0, 2, 1, 1, 0, 4) }
+        };
+        _ = new AssetSceneXenosTextureEncoder().Encode(invalidMip, 32, Xbox360TextureEndianMode.None);
+    }
+    catch (InvalidDataException) { invalidMipDescriptorRejected = true; }
+    Check("AssetScene Xenos encoder rejects mip metadata that does not match the embedded payload",
+        invalidMipDescriptorRejected);
+    bool invalidPitchRejected = false;
+    try { _ = new AssetSceneXenosTextureEncoder().Encode(scene.Textures.Single(), 1, Xbox360TextureEndianMode.None); }
+    catch (ArgumentOutOfRangeException) { invalidPitchRejected = true; }
+    Check("AssetScene Xenos encoder requires explicit 32-pixel-aligned pitch",
+        invalidPitchRejected);
+    bool xenosTextureCancellationObserved = false;
+    try
+    {
+        _ = new AssetSceneXenosTextureEncoder().Encode(
+            scene.Textures.Single(), 32, Xbox360TextureEndianMode.None,
+            new CancellationToken(true));
+    }
+    catch (OperationCanceledException) { xenosTextureCancellationObserved = true; }
+    Check("AssetScene Xenos texture encoding honors pre-cancellation",
+        xenosTextureCancellationObserved);
+
 }
 finally { Directory.Delete(temp, true); }
 
