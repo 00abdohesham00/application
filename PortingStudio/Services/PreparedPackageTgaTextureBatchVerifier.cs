@@ -88,6 +88,7 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
             var sourcePaths = new HashSet<string>(comparer);
             var expectedPackageDirectories = new HashSet<string>(comparer);
+            long sourceBytesReported = 0;
 
             foreach (PreparedPackageTgaTextureItem item in report.Items)
             {
@@ -118,6 +119,9 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     issues.Add($"TGA batch item metadata is invalid: {item.SourceRelativePath}");
                     continue;
                 }
+                sourceBytesReported = checked(sourceBytesReported + item.SourceBytes);
+                if (sourceBytesReported > PreparedPackageTgaTextureBatchService.MaximumAggregateSourceBytes)
+                    throw new InvalidDataException("TGA batch report exceeds the 4 GiB aggregate source-byte safety limit.");
                 if (!File.Exists(sourcePath))
                 {
                     issues.Add($"TGA source is missing: {item.SourceRelativePath}");
@@ -254,6 +258,9 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     issues.Add($"TGA skipped-source record is invalid: {skipped.SourceRelativePath}");
                     continue;
                 }
+                sourceBytesReported = checked(sourceBytesReported + skipped.SourceBytes);
+                if (sourceBytesReported > PreparedPackageTgaTextureBatchService.MaximumAggregateSourceBytes)
+                    throw new InvalidDataException("TGA batch report exceeds the 4 GiB aggregate source-byte safety limit.");
                 if (!File.Exists(sourcePath))
                 {
                     issues.Add($"Skipped TGA source is missing: {skipped.SourceRelativePath}");
