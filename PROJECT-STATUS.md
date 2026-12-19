@@ -1025,3 +1025,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Packages without AssetScene documents receive an explicit informational finding; no feature is implied when no scene is present.
 - Added prepared-package integration coverage for a valid packaged AssetScene and a negative case with a dangling material-to-texture reference.
 - This integrates engine-neutral asset dependency integrity into package readiness; it does not certify native Xbox 360 serialization or runtime compatibility.
+
+
+## 2026-12-19 — Defensive AssetScene validation and coordinate/material checks
+
+- Expanded the core validator to return structured findings for null scenes, null required collections, null asset entries and malformed nested mesh/texture/skeleton/animation payloads instead of leaking NullReferenceException from hand-built or partially deserialized object graphs.
+- Added finite material parameter checks and explicit alpha-mode validation.
+- Added coordinate metadata validation for handedness/axis enums, positive finite unit scale and distinct non-collinear up/forward axes.
+- Added negative tests for null scene/collections/assets/payloads, non-finite material parameters and invalid coordinate scale.
+- This complements the strict JSON reader: callers that construct AssetScene objects directly now receive the same defensive validation behavior rather than relying solely on deserialization guards.
