@@ -6131,11 +6131,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             finding.Status == "PASS"));
     string vertexBatchReportPath = Path.Combine(vertexBatchConversion.OutputRoot, "vertex-stream-batch-report.json");
     PreparedPackageVertexStreamBatchReport vertexBatchReport =
-        JsonSerializer.Deserialize<PreparedPackageVertexStreamBatchReport>(
+        System.Text.Json.JsonSerializer.Deserialize<PreparedPackageVertexStreamBatchReport>(
             File.ReadAllText(vertexBatchReportPath))!;
-    File.WriteAllText(vertexBatchReportPath, JsonSerializer.Serialize(
+    File.WriteAllText(vertexBatchReportPath, System.Text.Json.JsonSerializer.Serialize(
         vertexBatchReport with { TotalVertices = checked(vertexBatchReport.TotalVertices + 1) },
-        new JsonSerializerOptions { WriteIndented = true }));
+        new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
     PreparedPackageVertexStreamBatchVerificationResult tamperedVertexBatch =
         new PreparedPackageVertexStreamBatchReportVerifier().Verify(vertexBatchRoot);
     Xbox360PreparedPackageReadinessReport tamperedVertexBatchReadiness =
