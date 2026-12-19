@@ -1013,7 +1013,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     var volumeResourceLayout = new Xbox360TextureResourceLayout(
         1, Xbox360TextureResourceDimension.Texture3D, 32, 16, 8, 1,
         Xbox360TextureResourceFormat.RGBA8, Xbox360TextureEndianMode.Swap8In16,
-        true, false, 0, 2, 0, 16384, 16384, 2304,
+        true, false, 0, 2, 0, 16384, 16384, 5120,
         new[]
         {
             new Xbox360TextureResourceSubresource(0, 0, 0, 16384, 32, 16, 8, 32),
@@ -1036,7 +1036,7 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         tiledVolumeGuestPlan.MipLevels[0].ZSliceStrideBytes == 4096 &&
         tiledVolumeGuestPlan.MipLevels[0].ArraySliceStrideBytes == 32768 &&
         tiledVolumeGuestPlan.MipLevels[1].RegionOffsetBytes == 0 &&
-        tiledVolumeGuestPlan.MipLevels[2].RegionOffsetBytes == 32768 &&
+        tiledVolumeGuestPlan.MipLevels[2].RegionOffsetBytes == 16384 &&
         !tiledVolumeGuestPlan.BaseRegionCoversReferenceExtent &&
         !tiledVolumeGuestPlan.MipRegionCoversReferenceExtent);
 
