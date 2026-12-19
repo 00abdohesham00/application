@@ -770,7 +770,7 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 ## 2026-12-19 — Decoded asset structural triage (CI pending)
 
 - Extended the decoded-record identifier beyond magic-byte matching with first-pass GLB v2 and DDS structural checks.
-- GLB checks verify version 2, exact declared file length, minimum/chunk-header bounds, first JSON chunk type, four-byte alignment and containment. When the JSON chunk fits inside the 64 KiB inspection prefix, it also parses JSON and requires a glTF 2.x `asset.version` declaration.
+- GLB checks verify version 2, exact declared file length, minimum/chunk-header bounds, first JSON chunk type, four-byte alignment and containment, then walk every chunk header in the full file (100,000-chunk cap) to reject truncated, misaligned or out-of-bounds chunks. When the JSON chunk fits inside the 64 KiB inspection prefix, it also parses JSON and requires a glTF 2.x `asset.version` declaration.
 - DDS checks validate the 124-byte header size, 32-byte pixel-format structure, bounded nonzero dimensions, FourCC flag and presence of the 20-byte DX10 extension when indicated.
 - Malformed GLB/DDS candidates are explicitly classified as malformed and suggested as `.bin`, rather than being treated as valid assets from their magic bytes alone.
 - Added positive and malformed synthetic GLB/DDS inventory tests. The scan still hashes full records, reads only a bounded prefix for classification, and never modifies source files.
