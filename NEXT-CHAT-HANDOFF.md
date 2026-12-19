@@ -1,4 +1,4 @@
-## 2026-12-19 — Coordinate conversion integrated into prepared skeletal packages (CI pending)
+## 2026-12-19 — Coordinate conversion integrated into prepared skeletal packages (CI passed on 2707f3a)
 
 - Prepared-package skeletal integration now accepts an optional explicit `MeshCoordinateTransform`. The default path still preserves the original interchange byte-for-byte.
 - When selected, the same conversion basis is applied to vertex positions/normals/tangents, inverse-bind matrices, local animation translations/rotations, and triangle winding when handedness changes. Skin weights and joint indices are retained.
@@ -6,7 +6,7 @@
 - The WPF integration workflow now asks whether to apply coordinate conversion and reuses the existing scale/axis options dialog. Choosing No preserves source coordinates; cancelling the options dialog cancels before package changes.
 - Focused tests cover scale + X reflection, handedness/winding correction, animation translation conversion, original-source preservation, converted animation-stream provenance and package manifest verification.
 - This remains explicit neutral coordinate conversion. It does not infer proprietary PS4/TT Games coordinate conventions, retarget skeletons, or create native Xbox 360 resources.
-- Windows CI pending; do not pull this checkpoint until both push and PR workflows pass.
+- Windows push CI: [run #50433102282 — passed](https://github.com/00abdohesham00/application/actions/runs/50433102282). Windows PR CI: [run #50433107516 — passed](https://github.com/00abdohesham00/application/actions/runs/50433107516).
 
 ## 2026-12-19 — Skeletal animation binary stream export (CI passed on c46f145)
 
