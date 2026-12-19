@@ -143,7 +143,23 @@ try
     var readinessAuditor = new Xbox360PreparedPackageReadinessAuditor();
     Xbox360PreparedPackageReadinessReport readiness = readinessAuditor.Audit(integratedPackage);
     string readinessReportPath = Path.Combine(root, "integrated-readiness-report.json");
-    readinessAuditor.WriteReport(readinessReportPath, readiness);
+    bool packageLocalReportRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(
+            Path.Combine(integratedPackage, "readiness-report.json"), integratedPackage, readiness);
+    }
+    catch (InvalidOperationException) { packageLocalReportRejected = true; }
+    readinessAuditor.WriteReport(readinessReportPath, integratedPackage, readiness);
+    using (var preCancelledAudit = new CancellationTokenSource())
+    {
+        preCancelledAudit.Cancel();
+        bool auditCancellationObserved = false;
+        try { readinessAuditor.Audit(integratedPackage, preCancelledAudit.Token); }
+        catch (OperationCanceledException) { auditCancellationObserved = true; }
+        Check("Package-wide audit honors cancellation before scanning", auditCancellationObserved);
+    }
+    Check("Readiness report writer refuses to place output inside the package", packageLocalReportRejected);
     Check("Package-wide audit verifies semantic dependencies, final inventory and every discovered vertex-stream package",
         readiness.IsInternallyConsistent &&
         !readiness.NativeXbox360BuildReady &&
