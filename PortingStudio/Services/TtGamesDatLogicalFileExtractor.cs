@@ -56,7 +56,9 @@ public sealed class TtGamesDatLogicalFileExtractor
             throw new FileNotFoundException("DAT source file was not found.", source);
         FileSystemPathSafety.RejectReparsePoints(source, "DAT source");
 
-        var records = new Dictionary<uint, TtGamesDatPhysicalRecord>();
+        if (physicalRecords.Count > MaximumFiles)
+            throw new InvalidDataException($"Physical record inventory exceeds {MaximumFiles:N0} entries.");
+        var records = new Dictionary<uint, TtGamesDatPhysicalRecord>(physicalRecords.Count);
         foreach (TtGamesDatPhysicalRecord record in physicalRecords)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -160,7 +162,7 @@ public sealed class TtGamesDatLogicalFileExtractor
                 string hash;
                 using (var verify = new FileStream(outputPath, FileMode.Open, FileAccess.Read, FileShare.Read,
                     BufferBytes, FileOptions.SequentialScan))
-                    hash = Convert.ToHexString(SHA256.HashData(verify)).ToLowerInvariant();
+                    hash = ComputeSha256(verify, cancellationToken);
                 string expected = Convert.ToHexString(SHA256.HashData(decoded.Data)).ToLowerInvariant();
                 if (!string.Equals(hash, expected, StringComparison.Ordinal))
                     throw new InvalidDataException($"Logical output '{item.RelativePath}' failed read-back SHA-256 verification.");
@@ -210,6 +212,28 @@ public sealed class TtGamesDatLogicalFileExtractor
         {
             try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
             throw;
+        }
+    }
+
+    private static string ComputeSha256(FileStream stream, CancellationToken cancellationToken)
+    {
+        stream.Position = 0;
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferBytes);
+        try
+        {
+            int read;
+            while ((read = stream.Read(buffer, 0, buffer.Length)) != 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                hash.AppendData(buffer, 0, read);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
         }
     }
 
