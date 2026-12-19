@@ -33,7 +33,8 @@ try
     Assert(verified.IsValid && verified.SourcesVerified == 1 &&
         verified.PackagesVerified == 1 && verified.UnsupportedSourcesVerified == 0 &&
         verified.TiledPayloadBytesVerified > 0,
-        "TGA batch verifier replays the source conversion and reconciles package inventory");
+        "TGA batch verifier replays the source conversion and reconciles package inventory: " +
+        string.Join("; ", verified.Issues) + $" (sources={verified.SourcesVerified}, packages={verified.PackagesVerified}, payload={verified.TiledPayloadBytesVerified})");
     Xbox360PreparedPackageReadinessReport tgaAudit =
         new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
     Assert(tgaAudit.Findings.Any(finding =>
