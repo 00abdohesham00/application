@@ -6129,6 +6129,19 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         vertexBatchReadiness.Findings.Any(finding =>
             finding.Category == "Vertex-stream batch reconciliation" &&
             finding.Status == "PASS"));
+    string vertexBatchSourcePath = Path.Combine(vertexBatchRoot, "Xbox360-Preparation",
+        "IntermediateMeshes", "Models", "triangle.psmb");
+    byte[] vertexBatchSourceBytes = File.ReadAllBytes(vertexBatchSourcePath);
+    byte[] tamperedVertexBatchSourceBytes = (byte[])vertexBatchSourceBytes.Clone();
+    tamperedVertexBatchSourceBytes[tamperedVertexBatchSourceBytes.Length / 2] ^= 0x01;
+    File.WriteAllBytes(vertexBatchSourcePath, tamperedVertexBatchSourceBytes);
+    PreparedPackageVertexStreamBatchVerificationResult changedVertexBatchSource =
+        new PreparedPackageVertexStreamBatchReportVerifier().Verify(vertexBatchRoot);
+    File.WriteAllBytes(vertexBatchSourcePath, vertexBatchSourceBytes);
+    Check("Vertex-stream batch verifier rejects source PSMB changes after conversion",
+        !changedVertexBatchSource.IsValid &&
+        changedVertexBatchSource.Issues.Any(issue => issue.Contains("source PSMB identity/hash",
+            StringComparison.OrdinalIgnoreCase)));
     string vertexBatchReportPath = Path.Combine(vertexBatchConversion.OutputRoot, "vertex-stream-batch-report.json");
     PreparedPackageVertexStreamBatchReport vertexBatchReport =
         System.Text.Json.JsonSerializer.Deserialize<PreparedPackageVertexStreamBatchReport>(
