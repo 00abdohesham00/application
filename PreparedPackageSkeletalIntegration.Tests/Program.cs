@@ -152,6 +152,24 @@ try
         convertedPackage, convertedResult.PackageManifestPath).IsValid,
         "coordinate-converted prepared package manifest verifies all published outputs");
 
+    string selfImportPackage = Path.Combine(temporaryRoot, "self-import-package");
+    Directory.CreateDirectory(selfImportPackage);
+    string internalSkeletalSource = Path.Combine(selfImportPackage, "internal-source.json");
+    File.Copy(source, internalSkeletalSource);
+    bool selfImportRejected = false;
+    try
+    {
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(
+            selfImportPackage, skeletalInterchangePath: internalSkeletalSource);
+    }
+    catch (InvalidOperationException ex)
+    {
+        selfImportRejected = ex.Message.Contains("outside the prepared package", StringComparison.OrdinalIgnoreCase);
+    }
+    Assert(selfImportRejected &&
+        !Directory.Exists(Path.Combine(selfImportPackage, "Xbox360-Preparation")),
+        "unified pipeline rejects a skeletal source inside the package before publishing any stage");
+
     string unifiedPipelinePackage = Path.Combine(temporaryRoot, "unified-pipeline-package");
     string unifiedModels = Path.Combine(unifiedPipelinePackage, "Models");
     Directory.CreateDirectory(unifiedModels);
