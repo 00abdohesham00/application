@@ -1,8 +1,8 @@
-## Expanded Xenos planner regression coverage (2026-12-19; CI pending)
+## Xenos descriptor/package integration coverage (2026-12-19; CI pending)
 
-- Extended the focused DDS/Xenos test project to compile the resource storage planner, address auditor, and address extent calculator.
-- Added tests for single-level BC1 base-region capacity, a three-level BC1 layout with 32-block-aligned intermediate mip storage and visible base/final mip sizes, and the auditor's explicit 1D not-assessable behavior.
-- Combined with the previous padded-pitch fix, these tests cover both descriptor capacity and emulator-reference storage estimates. They do not claim official hardware allocation or native XPR/XG compatibility.
+- Added focused integration tests for writing and reading a schema-v1 resource descriptor, verifying the referenced payload size and SHA-256, rejecting descriptor overwrite, rejecting a truncated package, and rejecting duplicate JSON properties.
+- The focused test project now compiles the descriptor writer and resource package verifier in addition to the reader, storage planner and address auditor.
+- The test validates the intermediate package/descriptor integrity contract only; it does not establish native XPR/XG or console runtime compatibility.
 
 
 

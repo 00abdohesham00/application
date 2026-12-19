@@ -614,5 +614,71 @@ Check("Xenos address auditor explicitly marks 1D resources as not assessable",
     !oneDimensionalAudit.Subresources[0].IsAssessable &&
     !oneDimensionalAudit.AllDeclaredRangesCoverConservativeUpperBounds);
 
+
+string layoutPackageRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio-XenosLayoutPackageTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(layoutPackageRoot);
+try
+{
+    string layoutPayloadPath = Path.Combine(layoutPackageRoot, "texture.xenos2d");
+    string layoutDescriptorPath = Path.Combine(layoutPackageRoot, "texture.xenos2d.layout.json");
+    File.WriteAllBytes(layoutPayloadPath, new byte[2048]);
+
+    string writtenLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter().WriteDescriptor(
+        completePitchedLayout, layoutPayloadPath, layoutDescriptorPath);
+    Xbox360TextureResourceLayout roundTrippedLayout =
+        new Xbox360TextureResourceLayoutReader().Read(writtenLayoutPath);
+    Check("Xenos layout descriptor writer and strict reader round-trip a valid layout",
+        roundTrippedLayout == completePitchedLayout ||
+        (roundTrippedLayout.Subresources.Count == completePitchedLayout.Subresources.Count &&
+         roundTrippedLayout.Subresources[0] == completePitchedLayout.Subresources[0]));
+
+    Xbox360TextureResourcePackageVerificationReport validLayoutPackage =
+        new Xbox360TextureResourcePackageVerifier().Verify(layoutDescriptorPath, layoutPayloadPath);
+    Check("Xenos package verifier confirms descriptor coverage and computes package SHA-256",
+        validLayoutPackage.IsValid &&
+        validLayoutPackage.ActualPackageBytes == 2048 &&
+        validLayoutPackage.RequiredPackageBytes == 2048 &&
+        validLayoutPackage.PackageSha256.Length == 64);
+
+    bool descriptorOverwriteRejected = false;
+    try
+    {
+        _ = new Xbox360TextureResourceLayoutDescriptorWriter().WriteDescriptor(
+            completePitchedLayout, layoutPayloadPath, layoutDescriptorPath);
+    }
+    catch (IOException) { descriptorOverwriteRejected = true; }
+    Check("Xenos layout descriptor writer refuses to overwrite an existing descriptor",
+        descriptorOverwriteRejected);
+
+    string originalLayoutJson = File.ReadAllText(layoutDescriptorPath);
+    File.WriteAllBytes(layoutPayloadPath, new byte[1024]);
+    Xbox360TextureResourcePackageVerificationReport shortLayoutPackage =
+        new Xbox360TextureResourcePackageVerifier().Verify(layoutDescriptorPath, layoutPayloadPath);
+    Check("Xenos package verifier rejects payloads shorter than declared resource ranges",
+        !shortLayoutPackage.IsValid &&
+        shortLayoutPackage.Errors.Any(error => error.Contains("requires at least", StringComparison.Ordinal)));
+
+    File.WriteAllBytes(layoutPayloadPath, new byte[2048]);
+    string duplicatePropertyJson = originalLayoutJson.TrimEnd();
+    duplicatePropertyJson = duplicatePropertyJson[..^1] + ",\"schemaVersion\":1}";
+    File.WriteAllText(layoutDescriptorPath, duplicatePropertyJson);
+    bool duplicateLayoutPropertyRejected = false;
+    try { _ = new Xbox360TextureResourceLayoutReader().Read(layoutDescriptorPath); }
+    catch (InvalidDataException) { duplicateLayoutPropertyRejected = true; }
+    Check("Xenos layout reader rejects duplicate JSON properties",
+        duplicateLayoutPropertyRejected);
+}
+catch (Exception ex)
+{
+    Check("Xenos layout package integration tests complete", false);
+    Console.WriteLine(ex);
+}
+finally
+{
+    if (Directory.Exists(layoutPackageRoot))
+        Directory.Delete(layoutPackageRoot, recursive: true);
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

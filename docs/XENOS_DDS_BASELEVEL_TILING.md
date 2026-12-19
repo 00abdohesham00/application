@@ -109,3 +109,8 @@ The schema-v1 resource-layout reader now requires every explicit subresource ran
 ### Xenos storage planning regression coverage
 
 The focused DDS/Xenos test project now compiles the non-packed resource storage planner and conservative address auditor. Tests exercise a fully covered single-level BC1 surface, a three-level BC1 chain with visible base/final mip storage and 32-block-aligned intermediate mip storage, and the explicit not-assessable status for 1D address auditing. These checks remain emulator-reference screening and do not certify native XPR/XG allocations.
+
+
+### Descriptor and package integration tests
+
+The focused suite now exercises descriptor serialization and strict read-back, package-size coverage and SHA-256 reporting, refusal to overwrite an existing descriptor, rejection of a truncated payload, and duplicate JSON property rejection. This verifies the intermediate descriptor/package contract end to end without asserting native Xbox resource compatibility.
