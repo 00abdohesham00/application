@@ -151,6 +151,12 @@ try
     }
     catch (InvalidOperationException) { packageLocalReportRejected = true; }
     readinessAuditor.WriteReport(readinessReportPath, integratedPackage, readiness);
+    string originalReadinessReport = File.ReadAllText(readinessReportPath);
+    bool readinessOverwriteRejected = false;
+    try { readinessAuditor.WriteReport(readinessReportPath, integratedPackage, readiness); }
+    catch (IOException) { readinessOverwriteRejected = true; }
+    Check("Readiness report writer refuses to overwrite an existing report without changing it",
+        readinessOverwriteRejected && File.ReadAllText(readinessReportPath) == originalReadinessReport);
     using (JsonDocument readinessJson = JsonDocument.Parse(File.ReadAllText(readinessReportPath)))
     {
         Check("Readiness report v2 serializes explicit package-integrity verification",
