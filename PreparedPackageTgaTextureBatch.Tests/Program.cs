@@ -41,6 +41,16 @@ try
         string.Equals(layoutVerified.Layout?.PackageSha256, layoutVerified.PackageSha256,
             StringComparison.OrdinalIgnoreCase),
         "TGA package layout sidecar binds the declared RGBA8 surface, payload range and SHA-256 identity");
+    JsonNode descriptorIdentity = JsonNode.Parse(File.ReadAllText(layoutDescriptorPath))!;
+    descriptorIdentity["packageSha256"] = new string('0', 64);
+    File.WriteAllText(layoutDescriptorPath, descriptorIdentity.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    TgaXbox360TextureVerificationReport changedDescriptorIdentity =
+        new TgaXbox360TexturePackageVerifier().Verify(
+            Path.Combine(firstPackageDirectory, TgaXbox360TexturePackageBuilder.ManifestFileName));
+    Assert(!changedDescriptorIdentity.IsValid && changedDescriptorIdentity.Issues.Any(issue =>
+        issue.Contains("layout descriptor", StringComparison.OrdinalIgnoreCase)),
+        "standalone TGA package verifier rejects a sidecar with a mismatched package identity");
+    File.WriteAllBytes(layoutDescriptorPath, originalLayoutDescriptor);
     string tgaPayloadPath = Path.Combine(firstPackageDirectory, TgaXbox360TexturePackageBuilder.DataFileName);
     byte[] originalTgaPayload = File.ReadAllBytes(tgaPayloadPath);
     byte[] replacedTgaPayload = (byte[])originalTgaPayload.Clone();
