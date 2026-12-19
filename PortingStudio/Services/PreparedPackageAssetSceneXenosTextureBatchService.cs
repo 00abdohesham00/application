@@ -301,7 +301,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         var expectedFiles = new HashSet<string>(expectedOutputs, StringComparer.OrdinalIgnoreCase);
         expectedFiles.UnionWith(expectedLayouts);
         expectedFiles.Add(Path.GetRelativePath(root, fullReport).Replace('\\', '/'));
-        string[] actualFiles = Directory.EnumerateFiles(outputDirectory, "*", SearchOption.TopDirectoryOnly)
+        string[] actualFiles = Directory.EnumerateFileSystemEntries(outputDirectory)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).ToArray();
         if (!expectedOutputs.SetEquals(actualPayloads) ||
             !new HashSet<string>(expectedLayouts, StringComparer.OrdinalIgnoreCase).SetEquals(actualLayouts) ||
