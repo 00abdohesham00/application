@@ -1,3 +1,10 @@
+## 2026-12-20 — Packed Xenos mip-tail plan integrity
+
+- Hardened Xbox360PackedMipTailExtentCalculator to independently regenerate the expected packed mip coordinates from the plan's dimension, size, format and maximum mip.
+- The calculator now requires a complete, contiguous, ordered chain and exact agreement for each packed/unpacked flag and X/Y/Z block offset before calculating the conservative tiled-address upper bound.
+- Missing mip levels, duplicate identities, reordered entries and tampered offsets are returned as not-assessable findings rather than silently producing a potentially understated packed-tail extent.
+- Added regression checks for altered packed coordinates and incomplete chains, while retaining the existing 2D/3D extent, storage-budget and cancellation coverage.
+- Packed-tail schema acceptance and native serialization remain intentionally disabled. The result is a validated Xenia-reference address upper bound, not an exact allocation size or native XPR/XG output. CI verification is pending.
 ## 2026-12-20 — AssetScene Xenos explicit mip-chain conversion
 
 - Extended the AssetScene Xenos encoder from base-level-only output to 1–16 explicit linear RGBA8/BGRA8 2D mip levels. Each level is normalized to RGBA8, tiled independently with a 32-pixel-aligned pitch, and independently untile/read-back verified.
