@@ -618,19 +618,21 @@ try
     BinaryPrimitives.WriteUInt32LittleEndian(glbSignature.AsSpan(8), 16);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin"), pngSignature);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000032.decoded.bin"), glbSignature);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000034.decoded.bin"), BuildTsh(4, true));
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Identifies decoded PNG and GLB payload signatures without changing source files",
-        assetInventory.FilesInspected == 3 && assetInventory.RecognizedFiles == 2 &&
+        assetInventory.FilesInspected == 4 && assetInventory.RecognizedFiles == 3 &&
         assetInventory.UnknownFiles == 1 &&
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SuggestedExtension == ".png" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).SuggestedExtension == ".glb" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 34).DetectedFormat == "TT Games NuResource candidate" &&
         File.ReadAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin")).SequenceEqual(pngSignature));
     Check("Writes a decoded asset inventory with exact file sizes and SHA-256 provenance",
         File.Exists(assetInventory.ReportPath) &&
         assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
-        assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + 5 &&
+        assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length + 5 &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
             .GetProperty("interpretation").GetString()!.Contains("Signature-based format triage only", StringComparison.Ordinal));
     using (var cancelledAssetIdentification = new CancellationTokenSource())
