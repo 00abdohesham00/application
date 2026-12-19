@@ -202,6 +202,24 @@ try
         tamperedReadiness.Findings.Any(finding =>
             finding.Category == "Static vertex streams" && finding.Status == "FAIL"));
 
+    string duplicateMeshReportPackage = Path.Combine(root, "duplicate-mesh-report-package");
+    DirectoryCopy(integratedPackage, duplicateMeshReportPackage);
+    string duplicateMeshReportPath = Path.Combine(duplicateMeshReportPackage,
+        "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
+    string duplicateMeshReport = File.ReadAllText(duplicateMeshReportPath);
+    const string meshSchemaProperty = "\\"schema\\": \\"PortingStudio.PreparedPackageMeshConversion.v1\\"";
+    if (!duplicateMeshReport.Contains(meshSchemaProperty, StringComparison.Ordinal))
+        throw new InvalidDataException("Mesh conversion test fixture did not contain its expected schema property.");
+    duplicateMeshReport = duplicateMeshReport.Replace(meshSchemaProperty,
+        meshSchemaProperty + ", " + meshSchemaProperty, StringComparison.Ordinal);
+    File.WriteAllText(duplicateMeshReportPath, duplicateMeshReport);
+    Xbox360PreparedPackageReadinessReport duplicateMeshReportReadiness =
+        readinessAuditor.Audit(duplicateMeshReportPackage);
+    Check("Package-wide audit rejects duplicate JSON properties in mesh conversion reports",
+        !duplicateMeshReportReadiness.IsInternallyConsistent &&
+        duplicateMeshReportReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
+
     string tamperedPsmbPackage = Path.Combine(root, "tampered-psmb-package");
     DirectoryCopy(integratedPackage, tamperedPsmbPackage);
     string tamperedPsmbPath = Directory.GetFiles(tamperedPsmbPackage, "*.psmb", SearchOption.AllDirectories).First();
