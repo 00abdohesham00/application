@@ -600,6 +600,7 @@ public partial class MainWindow : Window
                         $"Content version: {title.ContentVersion ?? "(not declared)"}",
                         $"Category: {title.Category ?? "(not declared)"}",
                         $"Required system version: {(title.SystemVersionDisplay is not null ? $"{title.SystemVersionDisplay} (raw 0x{title.SystemVersionRaw:X8})" : title.SystemVersion ?? "(not declared)")}",
+                        $"Required root system version: {(title.SystemRootVersionDisplay is not null ? $"{title.SystemRootVersionDisplay} (raw 0x{title.SystemRootVersionRaw:X8})" : "(not declared)")}",
                         $"Application type code: {title.ApplicationType?.ToString(CultureInfo.InvariantCulture) ?? "(not declared or invalid)" }",
                         $"Application type: {title.ApplicationTypeName ?? "(unknown)"}"
                     };

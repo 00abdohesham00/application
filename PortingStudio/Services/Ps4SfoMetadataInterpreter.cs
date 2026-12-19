@@ -5,7 +5,8 @@ public sealed record Ps4TitleMetadata(
     string? ApplicationVersion, string? PackageVersion, string? SystemVersion,
     IReadOnlyDictionary<string, string> LocalizedTitles, IReadOnlyList<string> Notes,
     string? ContentVersion = null, uint? ApplicationType = null, string? ApplicationTypeName = null,
-    uint? SystemVersionRaw = null, string? SystemVersionDisplay = null);
+    uint? SystemVersionRaw = null, string? SystemVersionDisplay = null,
+    uint? SystemRootVersionRaw = null, string? SystemRootVersionDisplay = null);
 
 /// <summary>Interprets common SFO fields without inferring missing identity or version values.</summary>
 public static class Ps4SfoMetadataInterpreter
@@ -50,6 +51,15 @@ public static class Ps4SfoMetadataInterpreter
         string? systemVersionDisplay = systemVersionRaw is > 0 && (systemVersionRaw.Value >> 16) != 0
             ? $"{(systemVersionRaw.Value >> 24) & 0xFF}.{((systemVersionRaw.Value >> 16) & 0xFF).ToString("X2", System.Globalization.CultureInfo.InvariantCulture)}"
             : null;
+        string? systemRootVersion = Text("SYSTEM_ROOT_VER", allowInteger: true);
+        uint? systemRootVersionRaw = groups.TryGetValue("SYSTEM_ROOT_VER", out var rootSystemEntries) &&
+            rootSystemEntries.Length == 1 && rootSystemEntries[0].Type == "integer" &&
+            uint.TryParse(systemRootVersion, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out uint parsedRootSystemVersion)
+                ? parsedRootSystemVersion : null;
+        string? systemRootVersionDisplay = systemRootVersionRaw is > 0 && (systemRootVersionRaw.Value >> 16) != 0
+            ? $"{(systemRootVersionRaw.Value >> 24) & 0xFF}.{((systemRootVersionRaw.Value >> 16) & 0xFF).ToString("X2", System.Globalization.CultureInfo.InvariantCulture)}"
+            : null;
         string? appTypeText = Text("APP_TYPE", allowInteger: true);
         uint? appType = groups.TryGetValue("APP_TYPE", out var appEntries) && appEntries.Length == 1 &&
             appEntries[0].Type == "integer" && uint.TryParse(appTypeText, out uint parsedType) ? parsedType : null;
@@ -61,6 +71,6 @@ public static class Ps4SfoMetadataInterpreter
         string? contentVersion = Text("CONTENT_VER");
         return new(title, titleId, contentId, category, appVersion, version, systemVersion,
             localized, notes.AsReadOnly(), contentVersion, appType, appTypeName,
-            systemVersionRaw, systemVersionDisplay);
+            systemVersionRaw, systemVersionDisplay, systemRootVersionRaw, systemRootVersionDisplay);
     }
 }

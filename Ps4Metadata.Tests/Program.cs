@@ -31,6 +31,14 @@ var firmwareReport = report with
 if (firmwareReport.Metadata.SystemVersionRaw != 0x05050000 ||
     firmwareReport.Metadata.SystemVersionDisplay != "5.05")
     throw new Exception("PS4 SYSTEM_VER 0x05050000 must be displayed as firmware 5.05.");
+var rootFirmwareReport = report with
+{
+    Entries = report.Entries.Append(
+        new Ps4SfoEntry("SYSTEM_ROOT_VER", 0x0404, 4, 4, "integer", "108134400")).ToArray()
+};
+if (rootFirmwareReport.Metadata.SystemRootVersionRaw != 0x06720000 ||
+    rootFirmwareReport.Metadata.SystemRootVersionDisplay != "6.72")
+    throw new Exception("PS4 SYSTEM_ROOT_VER 0x06720000 must be displayed as firmware 6.72.");
 
 if (Ps4PkgContentTypes.Describe(0x1A) != "PS4 game data" ||
     Ps4PkgContentTypes.Describe(0x1B) != "PS4 additional content" ||
