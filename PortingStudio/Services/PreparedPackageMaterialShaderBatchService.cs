@@ -167,7 +167,11 @@ public sealed class PreparedPackageMaterialShaderBatchService
             using (var stream = new FileStream(
                 reportPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, report, new JsonSerializerOptions { WriteIndented = true });
+                JsonSerializer.Serialize(stream, report, new JsonSerializerOptions
+                {
+                    WriteIndented = true,
+                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+                });
                 stream.Flush(true);
             }
 
