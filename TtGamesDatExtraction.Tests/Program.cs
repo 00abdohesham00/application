@@ -635,7 +635,7 @@ try
     glbSignature.CopyTo(malformedGlbChunk, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlbChunk.AsSpan(8), (uint)malformedGlbChunk.Length);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlbChunk.AsSpan(glbSignature.Length), 100);
-    "BIN\\0"u8.CopyTo(malformedGlbChunk.AsSpan(glbSignature.Length + 4));
+    "BIN "u8.CopyTo(malformedGlbChunk.AsSpan(glbSignature.Length + 4));
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin"), pngSignature);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000032.decoded.bin"), glbSignature);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000034.decoded.bin"), BuildTsh(4, true));
