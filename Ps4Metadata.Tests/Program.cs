@@ -309,6 +309,32 @@ try
         if (!unsafeManifestRejected)
             throw new Exception("PKG metadata verifier accepted a path-traversal manifest entry.");
 
+        string oversizedSkippedReason = Path.Combine(extractionRoot, "oversized-skipped-reason");
+        CopyDirectory(extractionOutput, oversizedSkippedReason);
+        string oversizedReasonManifestPath = Path.Combine(
+            oversizedSkippedReason, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        JsonNode oversizedReasonManifest = JsonNode.Parse(File.ReadAllText(oversizedReasonManifestPath))!;
+        oversizedReasonManifest["skippedEntries"]![0]!["reason"] = new string('R', 4097);
+        File.WriteAllText(oversizedReasonManifestPath, oversizedReasonManifest.ToJsonString());
+        bool oversizedSkippedReasonRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(oversizedSkippedReason); }
+        catch (InvalidDataException) { oversizedSkippedReasonRejected = true; }
+        if (!oversizedSkippedReasonRejected)
+            throw new Exception("PKG metadata verifier accepted an oversized skipped-entry reason.");
+
+        string missingLimitations = Path.Combine(extractionRoot, "missing-limitations");
+        CopyDirectory(extractionOutput, missingLimitations);
+        string missingLimitationsPath = Path.Combine(
+            missingLimitations, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        JsonNode missingLimitationsManifest = JsonNode.Parse(File.ReadAllText(missingLimitationsPath))!;
+        missingLimitationsManifest["limitations"] = new JsonArray();
+        File.WriteAllText(missingLimitationsPath, missingLimitationsManifest.ToJsonString());
+        bool missingLimitationsRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(missingLimitations); }
+        catch (InvalidDataException) { missingLimitationsRejected = true; }
+        if (!missingLimitationsRejected)
+            throw new Exception("PKG metadata verifier accepted a report with no declared limitations.");
+
         string extraMetadata = Path.Combine(extractionRoot, "extra-metadata");
         CopyDirectory(extractionOutput, extraMetadata);
         File.WriteAllText(Path.Combine(extraMetadata, "unlisted.bin"), "unexpected");
