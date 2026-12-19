@@ -654,23 +654,30 @@ try
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
-    Check("Identifies decoded PNG and GLB payload signatures without changing source files",
+    Check("Counts all decoded records and recognized signatures",
         assetInventory.FilesInspected == 9 && assetInventory.RecognizedFiles == 8 &&
-        assetInventory.UnknownFiles == 1 &&
+        assetInventory.UnknownFiles == 1);
+    Check("Recognizes valid PNG and structurally valid GLB v2",
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SuggestedExtension == ".png" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).SuggestedExtension == ".glb" &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 34).DetectedFormat == "TT Games NuResource candidate" &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 32).Assessment.Contains("glTF 2.x asset declaration", StringComparison.Ordinal) &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 32).Assessment.Contains("glTF 2.x asset declaration", StringComparison.Ordinal));
+    Check("Recognizes the TT Games NuResource candidate",
+        assetInventory.Findings.Single(item => item.RecordIndex == 34).DetectedFormat == "TT Games NuResource candidate");
+    Check("Rejects malformed GLB and DDS headers",
         assetInventory.Findings.Single(item => item.RecordIndex == 35).DetectedFormat == "Malformed GLB candidate" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate");
+    Check("Walks the complete GLB chunk table and rejects an out-of-bounds trailing chunk",
+        assetInventory.Findings.Single(item => item.RecordIndex == 38).DetectedFormat == "Malformed GLB candidate" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 38).Assessment.Contains("extends beyond", StringComparison.Ordinal));
+    Check("Recognizes compressed and RGB DDS pixel layouts",
         assetInventory.Findings.Single(item => item.RecordIndex == 36).DetectedFormat == "DirectDraw Surface" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 36).Assessment.Contains("structurally plausible", StringComparison.Ordinal) &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate" &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 38).DetectedFormat == "Malformed GLB candidate" &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 38).Assessment.Contains("extends beyond", StringComparison.Ordinal) &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 39).DetectedFormat == "DirectDraw Surface" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 39).DetectedFormat == "DirectDraw Surface");
+    Check("Asset category totals reconcile with inventory file and byte totals",
         assetInventory.Categories.Sum(item => item.Files) == assetInventory.FilesInspected &&
         assetInventory.Categories.Sum(item => item.Bytes) == assetInventory.BytesInspected &&
-        assetInventory.Categories.Single(item => item.DetectedFormat == "DirectDraw Surface").Files == 1 &&
+        assetInventory.Categories.Single(item => item.DetectedFormat == "DirectDraw Surface").Files == 2);
+    Check("Identification leaves the original decoded PNG bytes unchanged",
         File.ReadAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin")).SequenceEqual(pngSignature));
     Check("Writes a decoded asset inventory with exact file sizes and SHA-256 provenance",
         File.Exists(assetInventory.ReportPath) &&
