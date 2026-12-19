@@ -410,5 +410,66 @@ byte[] oversized = MakeDds("DXT1", 16, 16, 8);
 BinaryPrimitives.WriteUInt32LittleEndian(oversized.AsSpan(16, 4), uint.MaxValue);
 Check("Oversized DDS dimensions are rejected", Rejects(oversized));
 
+
+// Exercise the single-top-mip BC2/BC3 conversion manifest verifier independently
+// of the multi-mip package verifier above.
+string conversionRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio-DdsConversionVerifier-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(conversionRoot);
+try
+{
+    string sourcePath = Path.Combine(conversionRoot, "source.dds");
+    string outputPath = Path.Combine(conversionRoot, "converted");
+    File.WriteAllBytes(sourcePath, MakeDds("DXT5", 64, 32, 16));
+    DdsXbox360TextureConversionResult converted =
+        new DdsToXbox360TextureConversionService().ConvertTopMip(
+            sourcePath, outputPath, pitchInBlocks: 32, Xbox360TextureEndianMode.Swap8In16);
+    string manifestPath = converted.ManifestPath;
+
+    DdsXbox360TextureVerificationReport verified =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath, sourcePath);
+    Check("DDS-to-Xenos verifier accepts an authentic conversion and replays its bytes",
+        verified.IsValid && verified.SourceVerified && verified.ConversionReplayed);
+
+    string extraPath = Path.Combine(outputPath, "unexpected.bin");
+    File.WriteAllBytes(extraPath, [0x11, 0x22]);
+    DdsXbox360TextureVerificationReport extraRejected =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath);
+    Check("DDS-to-Xenos verifier rejects unlisted package files",
+        !extraRejected.IsValid && extraRejected.Issues.Any(issue =>
+            issue.Contains("unexpected files", StringComparison.OrdinalIgnoreCase) ||
+            issue.Contains("unlisted", StringComparison.OrdinalIgnoreCase)));
+    File.Delete(extraPath);
+
+    string outputPayload = converted.TextureDataPath;
+    byte[] originalOutput = File.ReadAllBytes(outputPayload);
+    byte[] changedOutput = (byte[])originalOutput.Clone();
+    changedOutput[0] ^= 0x80;
+    File.WriteAllBytes(outputPayload, changedOutput);
+    DdsXbox360TextureVerificationReport tamperedRejected =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath, sourcePath);
+    Check("DDS-to-Xenos verifier rejects tampered texture payload bytes",
+        !tamperedRejected.IsValid && !tamperedRejected.ConversionReplayed);
+    File.WriteAllBytes(outputPayload, originalOutput);
+
+    byte[] originalSource = File.ReadAllBytes(sourcePath);
+    originalSource[^1] ^= 0x01;
+    File.WriteAllBytes(sourcePath, originalSource);
+    DdsXbox360TextureVerificationReport sourceRejected =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath, sourcePath);
+    Check("DDS-to-Xenos verifier rejects a modified original source",
+        !sourceRejected.IsValid && !sourceRejected.SourceVerified);
+}
+catch (Exception ex)
+{
+    Check("DDS-to-Xenos conversion verifier integration tests complete", false);
+    Console.WriteLine(ex);
+}
+finally
+{
+    if (Directory.Exists(conversionRoot))
+        Directory.Delete(conversionRoot, recursive: true);
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
