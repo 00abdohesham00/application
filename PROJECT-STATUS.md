@@ -1070,3 +1070,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - The aggregate readiness auditor validates batch-report schema/counters, safe and unique paths, source/scene/manifest existence and hashes, aggregate mesh/material totals, and the exact scene/manifest file set.
 - A prepared-package AssetScene batch without its reconciliation report is a readiness failure. Standalone legacy AssetScene files remain supported.
 - Added regression coverage for successful batch reconciliation and detection of source OBJ drift after import.
+
+
+## 2026-12-19 — Explicit unknown coordinate convention
+
+- Corrected a semantic defect where CoordinateSystem.Unknown was numerically identical to the glTF-like convention. Unknown now uses explicit Unknown enum values for handedness, up axis and forward axis.
+- AssetScene validation accepts the fully unknown tuple as an honest source state, rejects partially unknown conventions, and continues validating known axis pairs and positive finite unit scale.
+- The prepared-package OBJ-to-AssetScene stage now records genuinely unknown coordinates instead of accidentally labelling OBJ data as right-handed Y-up/Z-forward.
+- Added regression coverage for distinction from glTF-like metadata, valid fully-unknown metadata and rejection of partial unknown metadata.

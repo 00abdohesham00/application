@@ -87,12 +87,17 @@ public static class AssetSceneValidator
 
     private static void ValidateCoordinates(CoordinateSystem coordinates, string loc, ValidationReport r)
     {
-        if (!Enum.IsDefined(coordinates.Handedness) || !Enum.IsDefined(coordinates.Up) ||
-            !Enum.IsDefined(coordinates.Forward) || !double.IsFinite(coordinates.UnitScaleMeters) ||
-            coordinates.UnitScaleMeters <= 0)
-            r.Error("COORD-METADATA", loc, "Coordinate convention contains unsupported axes/handedness or a non-positive/non-finite unit scale.");
-        else if (Math.Abs((int)coordinates.Up - (int)coordinates.Forward) == 0 ||
-                 (int)coordinates.Up / 2 == (int)coordinates.Forward / 2)
+        bool allUnknown = coordinates.Handedness == Handedness.Unknown &&
+            coordinates.Up == Axis.Unknown && coordinates.Forward == Axis.Unknown;
+        bool partiallyUnknown = coordinates.Handedness == Handedness.Unknown ||
+            coordinates.Up == Axis.Unknown || coordinates.Forward == Axis.Unknown;
+        if (!double.IsFinite(coordinates.UnitScaleMeters) || coordinates.UnitScaleMeters <= 0 ||
+            !Enum.IsDefined(coordinates.Handedness) || !Enum.IsDefined(coordinates.Up) ||
+            !Enum.IsDefined(coordinates.Forward) || (partiallyUnknown && !allUnknown))
+            r.Error("COORD-METADATA", loc, "Coordinate convention contains unsupported or partially unknown axes/handedness, or a non-positive/non-finite unit scale.");
+        else if (!allUnknown &&
+                 (Math.Abs((int)coordinates.Up - (int)coordinates.Forward) == 0 ||
+                  (int)coordinates.Up / 2 == (int)coordinates.Forward / 2))
             r.Error("COORD-AXIS", loc, "Up and forward axes must be distinct and non-collinear.");
     }
 

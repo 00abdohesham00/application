@@ -1,13 +1,13 @@
 namespace PortingStudio.Core;
 
-public enum Handedness { Right, Left }
-public enum Axis { PositiveX, NegativeX, PositiveY, NegativeY, PositiveZ, NegativeZ }
+public enum Handedness { Right, Left, Unknown }
+public enum Axis { PositiveX, NegativeX, PositiveY, NegativeY, PositiveZ, NegativeZ, Unknown }
 
 /// <summary>Declared coordinate convention. Conversions must name both source and target explicitly.</summary>
 public sealed record CoordinateSystem(Handedness Handedness, Axis Up, Axis Forward, double UnitScaleMeters)
 {
     public static CoordinateSystem GltfLike { get; } = new(Handedness.Right, Axis.PositiveY, Axis.PositiveZ, 1.0);
-    public static CoordinateSystem Unknown { get; } = new(Handedness.Right, Axis.PositiveY, Axis.PositiveZ, 1.0);
+    public static CoordinateSystem Unknown { get; } = new(Handedness.Unknown, Axis.Unknown, Axis.Unknown, 1.0);
 }
 
 public enum VertexSemantic { Position, Normal, Tangent, Binormal, TexCoord, Color, BlendIndices, BlendWeights }

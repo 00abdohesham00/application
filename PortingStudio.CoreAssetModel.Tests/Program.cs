@@ -101,6 +101,12 @@ try
     Check("null animation channel payload is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Clips = new[] { good.Clips[0] with { Channels = new[] { good.Clips[0].Channels[0] with { Times = null! } } } } }), "ANM-CHANNEL-NULL"));
     Check("non-finite material parameter is rejected", Has(AssetSceneValidator.Validate(good with { Materials = new[] { good.Materials[0] with { Parameters = new Dictionary<string, float[]> { ["roughness"] = new[] { float.NaN } } } } }), "MAT-PARAM"));
     Check("invalid coordinate scale is rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Coordinates = good.Meshes[0].Coordinates with { UnitScaleMeters = 0 } } } }), "COORD-METADATA"));
+    Check("unknown coordinate convention is distinct from glTF-like and remains valid",
+        CoordinateSystem.Unknown != CoordinateSystem.GltfLike &&
+        AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Coordinates = CoordinateSystem.Unknown } } }).IsValid);
+    Check("partially unknown coordinate convention is rejected",
+        Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Coordinates = new CoordinateSystem(Handedness.Right, Axis.Unknown, Axis.PositiveZ, 1.0) } } }), "COORD-METADATA"));
+
 
 
     var noTex = good with { Textures = Array.Empty<TextureAsset>() };
