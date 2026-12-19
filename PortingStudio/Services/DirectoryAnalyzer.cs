@@ -23,7 +23,7 @@ public sealed class DirectoryAnalyzer
         {
             ".png", ".jpg", ".jpeg", ".tga", ".dds",
             ".ktx", ".ktx2", ".bmp", ".tif", ".tiff",
-            ".ppm", ".pgm", ".pbm", ".pnm"
+            ".ppm", ".pgm", ".pbm", ".pnm", ".btf", ".tf8"
         };
 
     private static readonly HashSet<string> ModelExtensions =

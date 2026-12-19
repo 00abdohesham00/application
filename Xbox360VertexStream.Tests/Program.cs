@@ -13,7 +13,7 @@ Directory.CreateDirectory(root);
 try
 {
     string psmbV2 = Path.Combine(root, "triangle-v2.psmb");
-    CreatePsmbFixture(psmbV2, version: 2);
+    CreatePsmbFixture(psmbV2, version: 2, tangentZ: 0.019f);
     string outputV2 = Path.Combine(root, "vertex-stream-v2");
     Xbox360VertexStreamPackageResult v2 = new Xbox360VertexStreamPackageWriter().Write(psmbV2, outputV2);
     Check("PSMB v2 converts into a read-back-verified vertex/index package",
@@ -43,6 +43,31 @@ try
         BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(26, 2)) == short.MaxValue &&
         BitConverter.UInt16BitsToHalf(BinaryPrimitives.ReadUInt16LittleEndian(vertexBytes.AsSpan(28, 2))) == (Half)0);
 
+    double packedNormalZ = Math.Max(-1.0,
+        BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(16, 2)) / 32767.0);
+    double packedTangentZ = Math.Max(-1.0,
+        BinaryPrimitives.ReadInt16LittleEndian(vertexBytes.AsSpan(24, 2)) / 32767.0);
+    Check("Writer orthogonalizes non-perpendicular source tangents against packed normals",
+        Math.Abs(packedNormalZ * packedTangentZ) < 0.005);
+
+    string parallelTangentPsmb = Path.Combine(root, "parallel-tangent.psmb");
+    CreatePsmbFixture(parallelTangentPsmb, version: 2, tangentX: 0f, tangentZ: 1f);
+    string parallelTangentOutput = Path.Combine(root, "parallel-tangent-output");
+    bool parallelTangentRejected = false;
+    try { new Xbox360VertexStreamPackageWriter().Write(parallelTangentPsmb, parallelTangentOutput); }
+    catch (InvalidDataException) { parallelTangentRejected = true; }
+    Check("PSMB reader rejects a tangent parallel to its normal",
+        parallelTangentRejected && !Directory.Exists(parallelTangentOutput));
+
+    string invalidHandednessPsmb = Path.Combine(root, "invalid-handedness.psmb");
+    CreatePsmbFixture(invalidHandednessPsmb, version: 2, tangentHandedness: 0f);
+    string invalidHandednessOutput = Path.Combine(root, "invalid-handedness-output");
+    bool invalidHandednessRejected = false;
+    try { new Xbox360VertexStreamPackageWriter().Write(invalidHandednessPsmb, invalidHandednessOutput); }
+    catch (InvalidDataException) { invalidHandednessRejected = true; }
+    Check("PSMB reader rejects invalid tangent handedness before package output",
+        invalidHandednessRejected && !Directory.Exists(invalidHandednessOutput));
+
     string psmbV1 = Path.Combine(root, "triangle-v1.psmb");
     CreatePsmbFixture(psmbV1, version: 1);
     string outputV1 = Path.Combine(root, "vertex-stream-v1");
@@ -66,31 +91,259 @@ try
         "vt 0 1\n" +
         "vn 0 0 1\n" +
         "f 1/1/1 2/2/1 3/3/1\n");
+    string sourceObj2 = Path.Combine(sourceProject, "triangle-second.obj");
+    File.WriteAllText(sourceObj2,
+        "o triangle-second\n" +
+        "v 0 0 0\n" +
+        "v 2 0 0\n" +
+        "v 0 2 0\n" +
+        "vt 0 0\n" +
+        "vt 1 0\n" +
+        "vt 0 1\n" +
+        "vn 0 0 1\n" +
+        "f 1/1/1 2/2/1 3/3/1\n");
     string integratedPackage = Path.Combine(root, "integrated-prepared-package");
     PreparedAssetPackageResult prepared = await new PreparedAssetPackageBuilder().BuildAsync(
-        [sourceObj], sourceProject, integratedPackage);
+        [sourceObj, sourceObj2], sourceProject, integratedPackage);
     PreparedPackageMeshConversionResult converted =
         await new PreparedPackageMeshConversionService().ConvertAsync(integratedPackage);
-    string[] integratedPsmbs = Directory.GetFiles(converted.OutputRoot, "*.psmb", SearchOption.AllDirectories);
-    int integratedVertexPackages = 0;
-    foreach (string psmb in integratedPsmbs)
+    using (var cancellation = new CancellationTokenSource())
     {
-        string vertexPackage = Path.Combine(Path.GetDirectoryName(psmb)!,
-            Path.GetFileNameWithoutExtension(psmb) + ".vertex-streams");
-        new Xbox360VertexStreamPackageWriter().Write(psmb, vertexPackage);
-        integratedVertexPackages++;
+        cancellation.Cancel();
+        bool batchCancelled = false;
+        try
+        {
+            await new PreparedPackageVertexStreamBatchService().ConvertAsync(integratedPackage, cancellation.Token);
+        }
+        catch (OperationCanceledException) { batchCancelled = true; }
+        Check("Prepared-package vertex-stream batch observes cancellation before staging output",
+            batchCancelled && !Directory.Exists(Path.Combine(integratedPackage, "Xbox360-Preparation", "VertexStreams")));
     }
+
+    PreparedPackageVertexStreamBatchResult vertexBatch =
+        await new PreparedPackageVertexStreamBatchService().ConvertAsync(integratedPackage);
     string integratedManifestPath = Path.Combine(integratedPackage, "portingstudio-package-manifest.json");
     PreparedPackageManifest integratedManifest = new PreparedPackageManifestService().Create(
         integratedPackage, integratedManifestPath, sourceProject, "Synthetic integration profile");
     PreparedPackageVerificationResult integratedVerification =
         new PreparedPackageManifestService().Verify(integratedPackage, integratedManifestPath);
     Check("Prepared package pipeline can add verified vertex-stream packages before final manifest hashing",
-        prepared.ModelsPrepared == 1 &&
-        converted.ModelsConverted == 1 &&
-        integratedVertexPackages == 1 &&
+        prepared.ModelsPrepared == 2 &&
+        converted.ModelsConverted == 2 &&
+        vertexBatch.ModelsDiscovered == 2 &&
+        vertexBatch.ModelsConverted == 2 &&
+        vertexBatch.Items.Count == 2 &&
+        vertexBatch.Items.All(item => item.FilesVerified == 3) &&
+        vertexBatch.TotalVertices == 6 &&
+        vertexBatch.TotalTriangles == 2 &&
+        File.Exists(vertexBatch.ReportPath) &&
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
+
+    var readinessAuditor = new Xbox360PreparedPackageReadinessAuditor();
+    Xbox360PreparedPackageReadinessReport readiness = readinessAuditor.Audit(integratedPackage);
+    string orphanStaticPackage = Path.Combine(root, "orphan-static-stream-package");
+    DirectoryCopy(integratedPackage, orphanStaticPackage);
+    string orphanStaticDirectory = Path.Combine(orphanStaticPackage,
+        "Xbox360-Preparation", "VertexStreams", "orphan", "submeshes");
+    Directory.CreateDirectory(orphanStaticDirectory);
+    File.WriteAllBytes(Path.Combine(orphanStaticDirectory, "0000.vertices.bin"), [1, 2, 3, 4]);
+    Xbox360PreparedPackageReadinessReport orphanStaticAudit = readinessAuditor.Audit(orphanStaticPackage);
+    Check("Package-wide audit fails when static vertex payloads exist without a stream manifest",
+        orphanStaticAudit.Findings.Any(finding =>
+            finding.Category == "Static vertex streams" && finding.Status == "FAIL" &&
+            finding.Summary.Contains("without its package manifest", StringComparison.OrdinalIgnoreCase)));
+
+    string orphanSkinnedPackage = Path.Combine(root, "orphan-skinned-stream-package");
+    DirectoryCopy(integratedPackage, orphanSkinnedPackage);
+    string orphanSkinnedDirectory = Path.Combine(orphanSkinnedPackage,
+        "Xbox360-Preparation", "SkinnedVertexStreams", "orphan", "batches");
+    Directory.CreateDirectory(orphanSkinnedDirectory);
+    File.WriteAllBytes(Path.Combine(orphanSkinnedDirectory, "00000.indices.bin"), [1, 2, 3, 4]);
+    Xbox360PreparedPackageReadinessReport orphanSkinnedAudit = readinessAuditor.Audit(orphanSkinnedPackage);
+    Check("Package-wide audit fails when skinned index payloads exist without a stream manifest",
+        orphanSkinnedAudit.Findings.Any(finding =>
+            finding.Category == "Skinned vertex streams" && finding.Status == "FAIL" &&
+            finding.Summary.Contains("without its package manifest", StringComparison.OrdinalIgnoreCase)));
+
+    string readinessReportPath = Path.Combine(root, "integrated-readiness-report.json");
+    bool packageLocalReportRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(
+            Path.Combine(integratedPackage, "readiness-report.json"), integratedPackage, readiness);
+    }
+    catch (InvalidOperationException) { packageLocalReportRejected = true; }
+    readinessAuditor.WriteReport(readinessReportPath, integratedPackage, readiness);
+    string originalReadinessReport = File.ReadAllText(readinessReportPath);
+    bool readinessOverwriteRejected = false;
+    try { readinessAuditor.WriteReport(readinessReportPath, integratedPackage, readiness); }
+    catch (IOException) { readinessOverwriteRejected = true; }
+    Check("Readiness report writer refuses to overwrite an existing report without changing it",
+        readinessOverwriteRejected && File.ReadAllText(readinessReportPath) == originalReadinessReport);
+    string inconsistentReadinessPath = Path.Combine(root, "inconsistent-readiness-report.json");
+    bool inconsistentReadinessRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { ChecksPassed = readiness.ChecksPassed + 1 });
+    }
+    catch (InvalidDataException) { inconsistentReadinessRejected = true; }
+    Check("Readiness report writer rejects inconsistent summary counters without creating output",
+        inconsistentReadinessRejected && !File.Exists(inconsistentReadinessPath));
+    bool falseIntegrityClaimRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { PackageIntegrityVerified = false });
+    }
+    catch (InvalidDataException) { falseIntegrityClaimRejected = true; }
+    Check("Readiness report writer binds package-integrity flag to its PASS finding",
+        falseIntegrityClaimRejected && !File.Exists(inconsistentReadinessPath));
+    bool unsafeNativeReadyRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { NativeXbox360BuildReady = true });
+    }
+    catch (InvalidDataException) { unsafeNativeReadyRejected = true; }
+    Check("Readiness report writer cannot publish a false native Xbox 360 readiness claim",
+        unsafeNativeReadyRejected && !File.Exists(inconsistentReadinessPath));
+    bool unsafeFindingPathRejected = false;
+    Xbox360PreparedPackageAuditFinding[] unsafeFindings = readiness.Findings
+        .Select((finding, index) => index == 0
+            ? finding with { RelativePath = "../outside-package.txt" }
+            : finding).ToArray();
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { Findings = unsafeFindings });
+    }
+    catch (InvalidDataException) { unsafeFindingPathRejected = true; }
+    Check("Readiness report writer rejects path-traversal findings",
+        unsafeFindingPathRejected && !File.Exists(inconsistentReadinessPath));
+    using (JsonDocument readinessJson = JsonDocument.Parse(File.ReadAllText(readinessReportPath)))
+    {
+        Check("Readiness report v2 serializes explicit package-integrity verification",
+            readinessJson.RootElement.GetProperty("schema").GetString() ==
+                "PortingStudio.Xbox360PreparedPackageReadiness.v2" &&
+            readinessJson.RootElement.GetProperty("packageIntegrityVerified").GetBoolean());
+    }
+    using (var preCancelledAudit = new CancellationTokenSource())
+    {
+        preCancelledAudit.Cancel();
+        bool auditCancellationObserved = false;
+        try { readinessAuditor.Audit(integratedPackage, preCancelledAudit.Token); }
+        catch (OperationCanceledException) { auditCancellationObserved = true; }
+        Check("Package-wide audit honors cancellation before scanning", auditCancellationObserved);
+    }
+    Check("Readiness report writer refuses to place output inside the package", packageLocalReportRejected);
+    Check("Package-wide audit verifies semantic dependencies, final inventory and every discovered vertex-stream package",
+        readiness.IsInternallyConsistent &&
+        readiness.PackageIntegrityVerified &&
+        !readiness.NativeXbox360BuildReady &&
+        readiness.ChecksFailed == 0 &&
+        readiness.ChecksPassed >= 5 &&
+        readiness.Findings.Any(finding => finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS") &&
+        readiness.Findings.Count(finding => finding.Category == "Static vertex streams" && finding.Status == "PASS") == 2 &&
+        readiness.NativeBuildBlockers.Count >= 4 &&
+        File.Exists(readinessReportPath));
+
+    string packageWithoutIntegrityManifest = Path.Combine(root, "package-without-integrity-manifest");
+    DirectoryCopy(integratedPackage, packageWithoutIntegrityManifest);
+    File.Delete(Path.Combine(packageWithoutIntegrityManifest, "portingstudio-package-manifest.json"));
+    Xbox360PreparedPackageReadinessReport missingIntegrity =
+        readinessAuditor.Audit(packageWithoutIntegrityManifest);
+    Check("Package-wide audit distinguishes valid individual assets from a missing package integrity manifest",
+        !missingIntegrity.PackageIntegrityVerified &&
+        missingIntegrity.Findings.Any(finding =>
+            finding.Category == "Package integrity" && finding.Status == "INFO"));
+
+    string packageWithoutMeshReport = Path.Combine(root, "package-without-mesh-report");
+    DirectoryCopy(integratedPackage, packageWithoutMeshReport);
+    File.Delete(Path.Combine(packageWithoutMeshReport,
+        "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json"));
+    Xbox360PreparedPackageReadinessReport missingMeshReport =
+        readinessAuditor.Audit(packageWithoutMeshReport);
+    Check("Package-wide audit fails when PSMB files exist without their conversion inventory report",
+        !missingMeshReport.IsInternallyConsistent &&
+        missingMeshReport.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL" &&
+            finding.Summary.Contains("report is missing", StringComparison.OrdinalIgnoreCase)));
+
+    string tamperedPreparedPackage = Path.Combine(root, "tampered-prepared-package");
+    DirectoryCopy(integratedPackage, tamperedPreparedPackage);
+    string tamperedPreparedVertex = Directory.GetFiles(tamperedPreparedPackage, "*.vertices.bin", SearchOption.AllDirectories).First();
+    byte[] tamperedPreparedBytes = File.ReadAllBytes(tamperedPreparedVertex);
+    tamperedPreparedBytes[0] ^= 0x40;
+    File.WriteAllBytes(tamperedPreparedVertex, tamperedPreparedBytes);
+    Xbox360PreparedPackageReadinessReport tamperedReadiness =
+        readinessAuditor.Audit(tamperedPreparedPackage);
+    Check("Package-wide audit catches both package-hash and vertex-stream payload tampering",
+        !tamperedReadiness.IsInternallyConsistent &&
+        tamperedReadiness.ChecksFailed >= 2 &&
+        tamperedReadiness.Findings.Any(finding =>
+            finding.Category == "Static vertex streams" && finding.Status == "FAIL"));
+
+    string duplicateMeshReportPackage = Path.Combine(root, "duplicate-mesh-report-package");
+    DirectoryCopy(integratedPackage, duplicateMeshReportPackage);
+    string duplicateMeshReportPath = Path.Combine(duplicateMeshReportPackage,
+        "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
+    string duplicateMeshReport = File.ReadAllText(duplicateMeshReportPath);
+    const string meshSchemaProperty = "\"Schema\": \"PortingStudio.PreparedPackageMeshConversion.v1\"";
+    if (!duplicateMeshReport.Contains(meshSchemaProperty, StringComparison.Ordinal))
+        throw new InvalidDataException("Mesh conversion test fixture did not contain its expected schema property.");
+    duplicateMeshReport = duplicateMeshReport.Replace(meshSchemaProperty,
+        meshSchemaProperty + ", " + meshSchemaProperty, StringComparison.Ordinal);
+    File.WriteAllText(duplicateMeshReportPath, duplicateMeshReport);
+    Xbox360PreparedPackageReadinessReport duplicateMeshReportReadiness =
+        readinessAuditor.Audit(duplicateMeshReportPackage);
+    Check("Package-wide audit rejects duplicate JSON properties in mesh conversion reports",
+        !duplicateMeshReportReadiness.IsInternallyConsistent &&
+        duplicateMeshReportReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
+
+    string inconsistentMeshReportPackage = Path.Combine(root, "inconsistent-mesh-report-package");
+    DirectoryCopy(integratedPackage, inconsistentMeshReportPackage);
+    string inconsistentMeshReportPath = Path.Combine(inconsistentMeshReportPackage,
+        "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
+    string inconsistentMeshReport = File.ReadAllText(inconsistentMeshReportPath);
+    const string declaredIndexCount = "\"Indices\": 3";
+    if (!inconsistentMeshReport.Contains(declaredIndexCount, StringComparison.Ordinal))
+        throw new InvalidDataException("Mesh conversion test fixture did not contain its expected index count.");
+    inconsistentMeshReport = inconsistentMeshReport.Replace(declaredIndexCount,
+        "\"Indices\": 4", StringComparison.Ordinal);
+    File.WriteAllText(inconsistentMeshReportPath, inconsistentMeshReport);
+    Xbox360PreparedPackageReadinessReport inconsistentMeshReadiness =
+        readinessAuditor.Audit(inconsistentMeshReportPackage);
+    Check("Package-wide audit rejects inconsistent mesh report triangle and index counts",
+        !inconsistentMeshReadiness.IsInternallyConsistent &&
+        inconsistentMeshReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
+
+    string tamperedPsmbPackage = Path.Combine(root, "tampered-psmb-package");
+    DirectoryCopy(integratedPackage, tamperedPsmbPackage);
+    string tamperedPsmbPath = Directory.GetFiles(tamperedPsmbPackage, "*.psmb", SearchOption.AllDirectories).First();
+    byte[] tamperedPsmbBytes = File.ReadAllBytes(tamperedPsmbPath);
+    tamperedPsmbBytes[^1] ^= 0x20;
+    File.WriteAllBytes(tamperedPsmbPath, tamperedPsmbBytes);
+    Xbox360PreparedPackageReadinessReport tamperedPsmbReadiness =
+        readinessAuditor.Audit(tamperedPsmbPackage);
+    Check("Package-wide audit detects tampered PSMB intermediates through the mesh conversion report verifier",
+        !tamperedPsmbReadiness.IsInternallyConsistent &&
+        tamperedPsmbReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
+
+    string extraPsmbPackage = Path.Combine(root, "extra-psmb-package");
+    DirectoryCopy(integratedPackage, extraPsmbPackage);
+    string extraPsmbSource = Directory.GetFiles(extraPsmbPackage, "*.psmb", SearchOption.AllDirectories).First();
+    File.Copy(extraPsmbSource, Path.Combine(Path.GetDirectoryName(extraPsmbSource)!, "unlisted-extra.psmb"));
+    Xbox360PreparedPackageReadinessReport extraPsmbReadiness =
+        readinessAuditor.Audit(extraPsmbPackage);
+    Check("Package-wide audit rejects PSMB files missing from the mesh conversion report inventory",
+        !extraPsmbReadiness.IsInternallyConsistent &&
+        extraPsmbReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
 
     string tamperedOutput = Path.Combine(root, "tampered-index");
     DirectoryCopy(outputV2, tamperedOutput);
@@ -123,6 +376,15 @@ try
         new Xbox360VertexStreamPackageVerifier().Verify(extraOutput);
     Check("Verifier rejects unexpected files in a vertex-stream package", !extra.IsValid);
 
+    string emptyDirectoryOutput = Path.Combine(root, "empty-directory");
+    DirectoryCopy(outputV2, emptyDirectoryOutput);
+    Directory.CreateDirectory(Path.Combine(emptyDirectoryOutput, "unexpected-empty-folder"));
+    Xbox360VertexStreamPackageVerificationReport emptyDirectory =
+        new Xbox360VertexStreamPackageVerifier().Verify(emptyDirectoryOutput);
+    Check("Verifier rejects unexpected empty directories in a vertex-stream package",
+        !emptyDirectory.IsValid && emptyDirectory.Issues.Any(issue =>
+            issue.Contains("Unexpected directory", StringComparison.OrdinalIgnoreCase)));
+
     string traversalOutput = Path.Combine(root, "traversal");
     DirectoryCopy(outputV2, traversalOutput);
     string traversalManifestPath = Path.Combine(traversalOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
@@ -139,6 +401,66 @@ try
     Xbox360VertexStreamPackageVerificationReport traversal =
         new Xbox360VertexStreamPackageVerifier().Verify(traversalOutput);
     Check("Verifier rejects package payload path traversal", !traversal.IsValid);
+
+    string sourceTraversalOutput = Path.Combine(root, "source-traversal");
+    DirectoryCopy(outputV2, sourceTraversalOutput);
+    string sourceTraversalManifestPath = Path.Combine(sourceTraversalOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string sourceTraversalManifest = File.ReadAllText(sourceTraversalManifestPath)
+        .Replace("\"sourceFileName\": \"triangle-v2.psmb\"",
+            "\"sourceFileName\": \"../triangle-v2.psmb\"", StringComparison.Ordinal);
+    File.WriteAllText(sourceTraversalManifestPath, sourceTraversalManifest);
+    Xbox360VertexStreamPackageVerificationReport sourceTraversal =
+        new Xbox360VertexStreamPackageVerifier().Verify(sourceTraversalOutput);
+    Check("Verifier rejects path components in the source filename metadata", !sourceTraversal.IsValid &&
+        sourceTraversal.Issues.Any(issue => issue.Contains("source identity", StringComparison.OrdinalIgnoreCase)));
+
+    string invalidMaterialOutput = Path.Combine(root, "invalid-material-name");
+    DirectoryCopy(outputV2, invalidMaterialOutput);
+    string invalidMaterialPath = Path.Combine(invalidMaterialOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string invalidMaterialJson = File.ReadAllText(invalidMaterialPath)
+        .Replace("\"materialName\": \"fixture-material\"",
+            "\"materialName\": \" \"", StringComparison.Ordinal);
+    File.WriteAllText(invalidMaterialPath, invalidMaterialJson);
+    Xbox360VertexStreamPackageVerificationReport invalidMaterial =
+        new Xbox360VertexStreamPackageVerifier().Verify(invalidMaterialOutput);
+    Check("Verifier rejects blank material identity metadata", !invalidMaterial.IsValid &&
+        invalidMaterial.Issues.Any(issue => issue.Contains("material metadata", StringComparison.OrdinalIgnoreCase)));
+
+    string oversizedMaterialOutput = Path.Combine(root, "oversized-material-name");
+    DirectoryCopy(outputV2, oversizedMaterialOutput);
+    string oversizedMaterialPath = Path.Combine(oversizedMaterialOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string oversizedMaterialJson = File.ReadAllText(oversizedMaterialPath)
+        .Replace("\"materialName\": \"fixture-material\"",
+            "\"materialName\": \"" + new string('M', 4_097) + "\"", StringComparison.Ordinal);
+    File.WriteAllText(oversizedMaterialPath, oversizedMaterialJson);
+    Xbox360VertexStreamPackageVerificationReport oversizedMaterial =
+        new Xbox360VertexStreamPackageVerifier().Verify(oversizedMaterialOutput);
+    Check("Verifier rejects oversized material identity metadata", !oversizedMaterial.IsValid &&
+        oversizedMaterial.Issues.Any(issue => issue.Contains("material metadata", StringComparison.OrdinalIgnoreCase)));
+
+    string duplicateJsonOutput = Path.Combine(root, "duplicate-json-output");
+    DirectoryCopy(outputV2, duplicateJsonOutput);
+    string duplicateJsonPath = Path.Combine(duplicateJsonOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string duplicateJson = File.ReadAllText(duplicateJsonPath)
+        .Replace("\"schemaVersion\": 1,", "\"schemaVersion\": 1,\n  \"SchemaVersion\": 1,", StringComparison.Ordinal);
+    File.WriteAllText(duplicateJsonPath, duplicateJson);
+    Xbox360VertexStreamPackageVerificationReport duplicateJsonReport =
+        new Xbox360VertexStreamPackageVerifier().Verify(duplicateJsonOutput);
+    Check("Verifier rejects case-variant duplicate JSON manifest properties",
+        !duplicateJsonReport.IsValid && duplicateJsonReport.Issues.Any(issue =>
+            issue.Contains("duplicate or case-variant", StringComparison.OrdinalIgnoreCase)));
+
+    string unknownJsonOutput = Path.Combine(root, "unknown-json-output");
+    DirectoryCopy(outputV2, unknownJsonOutput);
+    string unknownJsonPath = Path.Combine(unknownJsonOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
+    string unknownJson = File.ReadAllText(unknownJsonPath)
+        .Replace("\"materialName\":", "\"unexpectedField\": true,\n      \"materialName\":", StringComparison.Ordinal);
+    File.WriteAllText(unknownJsonPath, unknownJson);
+    Xbox360VertexStreamPackageVerificationReport unknownJsonReport =
+        new Xbox360VertexStreamPackageVerifier().Verify(unknownJsonOutput);
+    Check("Verifier rejects unknown nested manifest properties",
+        !unknownJsonReport.IsValid && unknownJsonReport.Issues.Any(issue =>
+            issue.Contains("unsupported JSON property", StringComparison.OrdinalIgnoreCase)));
 
     using (var cancellation = new CancellationTokenSource())
     {
@@ -229,7 +551,9 @@ void Check(string name, bool condition)
     }
 }
 
-static void CreatePsmbFixture(string path, ushort version, int vertexCount = 3)
+static void CreatePsmbFixture(
+    string path, ushort version, int vertexCount = 3,
+    float tangentX = 1f, float tangentZ = 0f, float tangentHandedness = 1f)
 {
     if (vertexCount is < 3 or > ushort.MaxValue)
         throw new ArgumentOutOfRangeException(nameof(vertexCount));
@@ -263,10 +587,10 @@ static void CreatePsmbFixture(string path, ushort version, int vertexCount = 3)
         writer.Write(v);
         if (version >= 2)
         {
-            writer.Write(1f);
+            writer.Write(tangentX);
             writer.Write(0f);
-            writer.Write(0f);
-            writer.Write(1f);
+            writer.Write(tangentZ);
+            writer.Write(tangentHandedness);
         }
     }
 

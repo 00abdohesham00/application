@@ -126,3 +126,20 @@ Important safety requirements before implementing a parser:
 - A parser must return "unknown/unsupported" rather than guess when header fields are inconsistent.
 
 The current application only records a small header preview and companion presence. None of the index structures above has been implemented yet.
+
+
+## Opaque DAT record extraction safety update — 18 December 2026
+
+The CC4 physical-record copy workflow now verifies its staged output before publishing the destination directory. After copying selected stored byte ranges and writing the manifest, the extractor reopens the staging directory with the independent TtGamesDatOpaqueExtractionVerifier. Publication is refused if any record is missing, has an unexpected size, fails its SHA-256 check, or if the manifest/file inventory is inconsistent. Cancellation is also observed during this read-back pass.
+
+This is an integrity gate for the application's own opaque byte copy; it does not validate that the CC4 interpretation is correct for a particular game build, identify the records as assets, or decompress them. The existing verifier remains independently callable for later audits.
+
+
+The extractor now checks every existing output-parent ancestor for reparse points before creating the parent directory, then rechecks the parent and the newly created private staging directory. This avoids traversing a linked output parent before the safety check. A focused regression attempts a symbolic-link parent and confirms no destination is created through it when the platform permits creating the link.
+
+
+## Synthetic CC4/HDR parser regression coverage (2026-12-18)
+
+The focused TT Games extraction test executable now builds synthetic CC4/0TAD companion headers and exercises the physical-record parser. Fixtures cover the public-research-derived record-type branches -13, -12, -10 and -9, including compressed-size/flag handling and the packed high/low offset form. Additional cases cover a valid in-bounds record, an out-of-DAT range, a truncated physical table and pre-cancelled inspection.
+
+These tests validate the implementation against controlled byte fixtures only. They do not establish that every branch is used by LEGO Batman 3 or another retail title; real authorized DAT/HDR samples are still required to validate title/build applicability.

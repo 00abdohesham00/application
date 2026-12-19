@@ -12,6 +12,8 @@ public sealed record Ps4SfoReport(
     IReadOnlyList<Ps4SfoEntry> Entries,
     IReadOnlyList<string> Warnings)
 {
+    public Ps4TitleMetadata Metadata => Ps4SfoMetadataInterpreter.Interpret(this);
+
     public string? GetValue(string key) =>
         Entries.FirstOrDefault(entry => entry.Key.Equals(key, StringComparison.Ordinal))?.Value;
 }
@@ -35,14 +37,22 @@ public sealed class Ps4SfoInspector
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         cancellationToken.ThrowIfCancellationRequested();
         string path = Path.GetFullPath(filePath);
-        var info = new FileInfo(path);
-        if (!info.Exists) throw new FileNotFoundException("PARAM.SFO file was not found.", path);
+        if (!File.Exists(path)) throw new FileNotFoundException("PARAM.SFO file was not found.", path);
         FileSystemPathSafety.RejectReparsePoints(path, "PARAM.SFO source");
-        if (info.Length < HeaderSize || info.Length > MaximumFileBytes)
+
+        // Read from one bounded, read-only handle so the size check and parser
+        // consume the same source revision. A file that grows after a FileInfo
+        // check cannot trigger an unbounded ReadAllBytes allocation.
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 64 * 1024, FileOptions.SequentialScan);
+        long sourceLength = stream.Length;
+        if (sourceLength < HeaderSize || sourceLength > MaximumFileBytes)
             throw new InvalidDataException($"PARAM.SFO size must be between {HeaderSize} bytes and {MaximumFileBytes / (1024 * 1024)} MiB.");
 
         cancellationToken.ThrowIfCancellationRequested();
-        byte[] data = File.ReadAllBytes(path);
+        byte[] data = new byte[checked((int)sourceLength)];
+        stream.ReadExactly(data);
         cancellationToken.ThrowIfCancellationRequested();
         if (!data.AsSpan(0, 4).SequenceEqual(new byte[] { 0x00, 0x50, 0x53, 0x46 }))
             throw new InvalidDataException("PARAM.SFO magic must be 00 50 53 46 (\\0PSF).");

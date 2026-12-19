@@ -26,6 +26,8 @@ public sealed class PreparedPackageManifestService
         if (!Directory.Exists(preparedRoot)) throw new DirectoryNotFoundException(preparedRoot);
         string root = Path.GetFullPath(preparedRoot), output = Path.GetFullPath(outputJson);
         string source = Path.GetFullPath(sourceProject);
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package manifest root");
+        FileSystemPathSafety.RejectReparsePoints(output, "Prepared package manifest output path");
         if (PathsOverlap(root, source)) throw new InvalidOperationException("Prepared package folder must be separate from the original source project.");
         if (File.Exists(output)) throw new IOException("Manifest output already exists; choose a new filename.");
         if (!IsWithin(root, output)) throw new InvalidOperationException("Package manifest must be written inside the prepared package folder.");
@@ -40,12 +42,19 @@ public sealed class PreparedPackageManifestService
                 throw new InvalidDataException($"Package manifest exceeds the {MaximumPackageFiles:N0}-file safety limit.");
             var info = new FileInfo(file);
             if ((info.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException($"Reparse-point file is not accepted: {file}");
-            totalBytes = checked(totalBytes + info.Length);
+            using var stream = new FileStream(
+                file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 128 * 1024, FileOptions.SequentialScan);
+            long fileBytes = stream.Length;
+            totalBytes = checked(totalBytes + fileBytes);
             if (totalBytes > MaximumPackageBytes)
                 throw new InvalidDataException("Package manifest exceeds the 4 GiB safety limit.");
-            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
             string hash = ComputeSha256(stream, cancellationToken);
-            files.Add(new PreparedPackageFile(Path.GetRelativePath(root,file).Replace('\\','/'),info.Length,hash,info.Extension.ToLowerInvariant()));
+            if (stream.Length != fileBytes)
+                throw new IOException($"Package file length changed while its manifest hash was calculated: {file}");
+            files.Add(new PreparedPackageFile(
+                Path.GetRelativePath(root, file).Replace('\\', '/'),
+                fileBytes, hash, info.Extension.ToLowerInvariant()));
         }
         var manifest = new PreparedPackageManifest(
             "PortingStudio.PreparedAssetPackage.v1", new DirectoryInfo(root).Name, DateTimeOffset.UtcNow,
@@ -53,7 +62,10 @@ public sealed class PreparedPackageManifestService
             "Prepared asset inventory only — NOT an Xbox 360 executable or certified console package.",
             totalBytes,files.Count,files,
             ["Hashes establish package file identity, not semantic correctness.","Xbox 360 resource encoding, shader conversion, SDK packaging, executable generation and hardware/runtime validation are not performed.","Use only assets and development tools you are authorized to use."]);
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        string outputDirectory = Path.GetDirectoryName(output)!;
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Prepared package manifest output directory");
+        Directory.CreateDirectory(outputDirectory);
+        FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Prepared package manifest output directory");
         string temporary = output + ".tmp-" + Guid.NewGuid().ToString("N");
         try
         {
@@ -95,12 +107,17 @@ public sealed class PreparedPackageManifestService
         PreparedPackageManifest? manifest;
         try
         {
-            if (new FileInfo(manifestFile).Length > MaximumManifestBytes)
-                return new PreparedPackageVerificationResult(false, 0, ["Manifest exceeds the 64 MiB safety limit."]);
             cancellationToken.ThrowIfCancellationRequested();
             using var manifestStream = new FileStream(
-                manifestFile, FileMode.Open, FileAccess.Read, FileShare.Read);
-            manifest = JsonSerializer.Deserialize<PreparedPackageManifest>(manifestStream);
+                manifestFile, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 64 * 1024, FileOptions.SequentialScan);
+            if (manifestStream.Length > MaximumManifestBytes)
+                return new PreparedPackageVerificationResult(false, 0, ["Manifest exceeds the 64 MiB safety limit."]);
+            using JsonDocument manifestDocument = JsonDocument.Parse(
+                manifestStream, new JsonDocumentOptions { MaxDepth = 64 });
+            RejectDuplicateProperties(manifestDocument.RootElement, "$", cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            manifest = manifestDocument.RootElement.Deserialize<PreparedPackageManifest>();
             cancellationToken.ThrowIfCancellationRequested();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -125,7 +142,10 @@ public sealed class PreparedPackageManifestService
             if (entry is null || string.IsNullOrWhiteSpace(entry.RelativePath) ||
                 Path.IsPathRooted(entry.RelativePath) ||
                 entry.RelativePath.Contains('\\') ||
-                entry.RelativePath.Split('/').Any(part => part is "" or "." or ".."))
+                entry.RelativePath.Contains(':') ||
+                entry.RelativePath.Split('/').Any(part =>
+                    part is "" or "." or ".." ||
+                    part.EndsWith(' ') || part.EndsWith('.')))
             {
                 issues.Add($"Unsafe manifest path: {entry?.RelativePath ?? "<null>"}");
                 continue;
@@ -158,18 +178,6 @@ public sealed class PreparedPackageManifestService
                     continue;
                 }
 
-                var info = new FileInfo(filePath);
-                declaredBytes = checked(declaredBytes + info.Length);
-                if (declaredBytes > maximumBytes)
-                {
-                    issues.Add("Package exceeds the 4 GiB verification safety limit.");
-                    break;
-                }
-                if (entry.SizeBytes != info.Length)
-                {
-                    issues.Add($"Size mismatch: {entry.RelativePath}");
-                    continue;
-                }
                 if (string.IsNullOrEmpty(entry.Sha256) ||
                     entry.Sha256.Length != 64 ||
                     !entry.Sha256.All(Uri.IsHexDigit))
@@ -178,8 +186,28 @@ public sealed class PreparedPackageManifestService
                     continue;
                 }
 
-                using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                using var stream = new FileStream(
+                    filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    bufferSize: 128 * 1024, FileOptions.SequentialScan);
+                long actualFileBytes = stream.Length;
+                declaredBytes = checked(declaredBytes + actualFileBytes);
+                if (declaredBytes > maximumBytes)
+                {
+                    issues.Add("Package exceeds the 4 GiB verification safety limit.");
+                    break;
+                }
+                if (entry.SizeBytes != actualFileBytes)
+                {
+                    issues.Add($"Size mismatch: {entry.RelativePath}");
+                    continue;
+                }
+
                 string actualHash = ComputeSha256(stream, cancellationToken);
+                if (stream.Length != actualFileBytes)
+                {
+                    issues.Add($"File length changed during verification: {entry.RelativePath}");
+                    continue;
+                }
                 if (!string.Equals(actualHash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
                 {
                     issues.Add($"SHA-256 mismatch: {entry.RelativePath}");
@@ -222,6 +250,33 @@ public sealed class PreparedPackageManifestService
         }
 
         return new PreparedPackageVerificationResult(issues.Count == 0 && verified == manifest.Files.Count, verified, issues);
+    }
+
+    private static void RejectDuplicateProperties(
+        JsonElement element, string path, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!names.Add(property.Name))
+                    throw new JsonException(
+                        $"Prepared package manifest contains duplicate property '{property.Name}' at {path}.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name, cancellationToken);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                RejectDuplicateProperties(item, $"{path}[{index++}]", cancellationToken);
+            }
+        }
     }
 
     private static bool PathsOverlap(string a, string b)

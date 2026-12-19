@@ -39,9 +39,11 @@ public sealed class SkeletalAnimationDataValidator
 
     public SkeletalAnimationValidationReport Validate(
         SkeletalAnimationClip clip,
-        int skeletonJointCount)
+        int skeletonJointCount,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(clip);
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(clip.Name) || clip.Name.Length > 256)
             throw new InvalidDataException("Animation clip name must contain 1–256 characters.");
         if (!float.IsFinite(clip.DurationSeconds) || clip.DurationSeconds <= 0 ||
@@ -56,6 +58,7 @@ public sealed class SkeletalAnimationDataValidator
         int keyframeCount = 0;
         foreach (JointAnimationTrack track in clip.Tracks)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (track is null)
                 throw new InvalidDataException("Animation contains a null joint track.");
             if (track.JointIndex < 0 || track.JointIndex >= skeletonJointCount)
@@ -68,6 +71,7 @@ public sealed class SkeletalAnimationDataValidator
             float previousTime = -1;
             foreach (JointTransformKeyframe key in track.Keyframes)
             {
+                if ((keyframeCount & 1023) == 0) cancellationToken.ThrowIfCancellationRequested();
                 if (key is null)
                     throw new InvalidDataException($"Animation track {track.JointIndex} contains a null keyframe.");
                 if (!float.IsFinite(key.TimeSeconds) || key.TimeSeconds < 0 ||
@@ -89,6 +93,7 @@ public sealed class SkeletalAnimationDataValidator
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return new SkeletalAnimationValidationReport(
             clip.Name, clip.DurationSeconds, clip.Tracks.Count, keyframeCount,
             new[]

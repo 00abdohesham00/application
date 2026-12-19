@@ -22,11 +22,16 @@ internal static class FileSystemPathSafety
             StringSplitOptions.RemoveEmptyEntries))
         {
             current = Path.Combine(current, segment);
-            if (!File.Exists(current) && !Directory.Exists(current))
-                continue;
-
             FileAttributes attributes;
             try { attributes = File.GetAttributes(current); }
+            catch (FileNotFoundException)
+            {
+                continue;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                continue;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {
                 throw new InvalidDataException($"{description} path could not be verified safely.", ex);

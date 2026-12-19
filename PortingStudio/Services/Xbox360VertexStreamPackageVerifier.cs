@@ -24,6 +24,7 @@ public sealed class Xbox360VertexStreamPackageVerifier
     private const int MaximumSubmeshes = 100_000;
     private const long MaximumPayloadBytes = 1024L * 1024 * 1024;
     private const int MaximumIssues = 1_000;
+    private const int MaximumInventoryEntries = 200_000;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -70,9 +71,20 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifestInfo.Length is <= 0 or > MaximumManifestBytes)
                 return Invalid(root, "Vertex-stream manifest size is outside the supported limits.");
 
-            Xbox360VertexStreamManifest? manifest;
-            using (var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                manifest = JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(stream, JsonOptions);
+            byte[] manifestBytes = new byte[checked((int)manifestInfo.Length)];
+            using (var manifestStream = new FileStream(
+                manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                64 * 1024, FileOptions.SequentialScan))
+            {
+                manifestStream.ReadExactly(manifestBytes);
+                if (manifestStream.ReadByte() != -1)
+                    return Invalid(root, "Vertex-stream manifest grew beyond its inspected size.");
+            }
+            using JsonDocument manifestDocument = JsonDocument.Parse(manifestBytes,
+                new JsonDocumentOptions { MaxDepth = 32, CommentHandling = JsonCommentHandling.Disallow });
+            ValidateManifestJson(manifestDocument.RootElement);
+            Xbox360VertexStreamManifest? manifest =
+                JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(manifestBytes, JsonOptions);
             if (manifest is null)
                 return Invalid(root, "Vertex-stream manifest is empty or invalid.");
 
@@ -83,6 +95,10 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (manifest.CreatedUtc == default)
                 AddIssue(issues, "Vertex-stream manifest has no valid creation timestamp.");
             if (string.IsNullOrWhiteSpace(manifest.SourceFileName) ||
+                manifest.SourceFileName is "." or ".." ||
+                manifest.SourceFileName.Contains('/') ||
+                manifest.SourceFileName.Contains('\\') ||
+                manifest.SourceFileName.Contains(':') ||
                 !IsSha256(manifest.SourceSha256))
                 AddIssue(issues, "Vertex-stream manifest source identity or SHA-256 is invalid.");
             if (manifest.SourcePsmbVersion is < 1 or > 2)
@@ -90,9 +106,10 @@ public sealed class Xbox360VertexStreamPackageVerifier
             if (!string.Equals(manifest.IndexFormat, "UInt16", StringComparison.Ordinal) ||
                 !string.Equals(manifest.ByteOrder, "LittleEndian", StringComparison.Ordinal))
                 AddIssue(issues, "Vertex-stream package index format or byte order is unsupported.");
-            if (manifest.Limitations is null || manifest.Limitations.Count == 0 ||
-                manifest.Limitations.Any(string.IsNullOrWhiteSpace))
-                AddIssue(issues, "Vertex-stream package must state its limitations.");
+            if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 128 ||
+                manifest.Limitations.Any(value =>
+                    string.IsNullOrWhiteSpace(value) || value.Length > 4_096 || value.Any(char.IsControl)))
+                AddIssue(issues, "Vertex-stream package must state a bounded list of valid limitations.");
             if (manifestSubmeshes is null ||
                 manifestSubmeshes.Count is < 1 or > MaximumSubmeshes ||
                 manifest.SubmeshCount != manifestSubmeshes.Count)
@@ -119,12 +136,15 @@ public sealed class Xbox360VertexStreamPackageVerifier
                 }
 
                 if (submesh.Index != i ||
+                    string.IsNullOrWhiteSpace(submesh.MaterialName) ||
+                    submesh.MaterialName.Length > 4_096 ||
+                    submesh.MaterialName.Any(char.IsControl) ||
                     submesh.VertexCount is < 3 or > ushort.MaxValue ||
                     submesh.IndexCount is < 3 or > 30_000_000 ||
                     submesh.IndexCount % 3 != 0 ||
                     submesh.TriangleCount != submesh.IndexCount / 3)
                 {
-                    AddIssue(issues, $"Submesh {i} has invalid identity or geometry counts.");
+                    AddIssue(issues, $"Submesh {i} has invalid identity, material metadata or geometry counts.");
                     continue;
                 }
 
@@ -160,6 +180,14 @@ public sealed class Xbox360VertexStreamPackageVerifier
                     continue;
                 }
 
+                aggregateVertices = checked(aggregateVertices + submesh.VertexCount);
+                aggregateTriangles = checked(aggregateTriangles + submesh.TriangleCount);
+                if (aggregateVertices > 20_000_000 || aggregateTriangles > 10_000_000)
+                {
+                    AddIssue(issues, "Vertex-stream geometry exceeds the supported aggregate vertex or triangle limit.");
+                    break;
+                }
+
                 aggregatePayloadBytes = checked(aggregatePayloadBytes + expectedVertexBytes + expectedIndexBytes);
                 if (aggregatePayloadBytes > MaximumPayloadBytes)
                 {
@@ -192,26 +220,57 @@ public sealed class Xbox360VertexStreamPackageVerifier
                         cancellationToken, issues, i))
                     continue;
 
+                // The semantic readers open the payloads separately from the
+                // initial digest pass. Confirm the bytes again after read-back.
+                if (!VerifyPayload(vertexPath, expectedVertexBytes, submesh.VertexPayload.Sha256,
+                        cancellationToken, issues, $"Submesh {i} vertex payload after read-back") ||
+                    !VerifyPayload(indexPath, expectedIndexBytes, submesh.IndexPayload.Sha256,
+                        cancellationToken, issues, $"Submesh {i} index payload after read-back"))
+                    continue;
+
                 expectedFiles.Add(submesh.VertexPayload.RelativePath);
                 expectedFiles.Add(submesh.IndexPayload.RelativePath);
                 filesVerified += 2;
                 submeshesVerified++;
                 verticesVerified = checked(verticesVerified + submesh.VertexCount);
                 trianglesVerified = checked(trianglesVerified + submesh.TriangleCount);
-                aggregateVertices = checked(aggregateVertices + submesh.VertexCount);
-                aggregateTriangles = checked(aggregateTriangles + submesh.TriangleCount);
             }
 
             if (manifest.VertexCount != aggregateVertices ||
                 manifest.TriangleCount != aggregateTriangles)
                 AddIssue(issues, "Aggregate vertex or triangle totals do not match the verified submeshes.");
 
-            foreach (string file in EnumerateFilesWithoutReparsePoints(root, cancellationToken))
+            // The package has one permitted directory ("submeshes"). Audit
+            // directories as well as files so empty or deeply nested folders
+            // cannot evade the exact package-layout check.
+            var pendingDirectories = new Stack<string>();
+            pendingDirectories.Push(root);
+            int inventoryEntries = 0;
+            while (pendingDirectories.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                if (!expectedFiles.Contains(relative))
-                    AddIssue(issues, $"Unexpected file is present in the vertex-stream package: {relative}");
+                string directory = pendingDirectories.Pop();
+                FileSystemPathSafety.RejectReparsePoints(directory, "Vertex-stream package directory");
+                foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (++inventoryEntries > MaximumInventoryEntries)
+                        throw new InvalidDataException("Vertex-stream package exceeds the 200,000-entry inventory limit.");
+                    FileAttributes attributes = File.GetAttributes(entry);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                        throw new InvalidDataException("Vertex-stream packages cannot contain reparse points.");
+                    string relative = Path.GetRelativePath(root, entry).Replace('\\', '/');
+                    if ((attributes & FileAttributes.Directory) != 0)
+                    {
+                        if (!string.Equals(relative, "submeshes", StringComparison.Ordinal))
+                            AddIssue(issues, $"Unexpected directory is present in the vertex-stream package: {relative}");
+                        pendingDirectories.Push(entry);
+                    }
+                    else if (!expectedFiles.Contains(relative))
+                    {
+                        AddIssue(issues, $"Unexpected file is present in the vertex-stream package: {relative}");
+                    }
+                }
             }
 
             return CreateReport(root, issues.Count == 0, filesVerified, submeshesVerified,
@@ -228,6 +287,74 @@ public sealed class Xbox360VertexStreamPackageVerifier
         }
     }
 
+
+    private static void ValidateManifestJson(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Vertex-stream manifest root must be a JSON object.");
+        ValidateObject(root,
+            ["schemaVersion", "createdUtc", "packageKind", "sourceFileName", "sourceSha256",
+             "sourcePsmbVersion", "submeshCount", "vertexCount", "triangleCount",
+             "indexFormat", "byteOrder", "limitations", "submeshes"],
+            "manifest");
+
+        if (root.TryGetProperty("submeshes", out JsonElement submeshes) &&
+            submeshes.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement submesh in submeshes.EnumerateArray())
+            {
+                if (submesh.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Vertex-stream submesh entries must be JSON objects.");
+                ValidateObject(submesh,
+                    ["index", "materialName", "vertexCount", "indexCount", "triangleCount",
+                     "vertexStride", "attributes", "vertexPayload", "indexPayload"],
+                    "submesh");
+                if (submesh.TryGetProperty("attributes", out JsonElement attributes) &&
+                    attributes.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement attribute in attributes.EnumerateArray())
+                    {
+                        if (attribute.ValueKind != JsonValueKind.Object)
+                            throw new InvalidDataException("Vertex-stream attributes must be JSON objects.");
+                        ValidateObject(attribute,
+                            ["semantic", "format", "offset", "sizeBytes", "normalized"],
+                            "attribute");
+                    }
+                }
+                ValidatePayloadObject(submesh, "vertexPayload");
+                ValidatePayloadObject(submesh, "indexPayload");
+            }
+        }
+    }
+
+    private static void ValidatePayloadObject(JsonElement parent, string propertyName)
+    {
+        if (!parent.TryGetProperty(propertyName, out JsonElement payload))
+            return;
+        if (payload.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("Vertex-stream payload declarations must be JSON objects.");
+        ValidateObject(payload, ["relativePath", "sizeBytes", "sha256"], "payload");
+    }
+
+    private static void ValidateObject(
+        JsonElement element,
+        IReadOnlyCollection<string> allowedProperties,
+        string description)
+    {
+        var allowed = new HashSet<string>(allowedProperties, StringComparer.Ordinal);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty property in element.EnumerateObject())
+        {
+            if (!seen.Add(property.Name))
+                throw new InvalidDataException(
+                    "Vertex-stream " + description + " contains a duplicate or case-variant JSON property '" +
+                    property.Name + "'.");
+            if (!allowed.Contains(property.Name))
+                throw new InvalidDataException(
+                    "Vertex-stream " + description + " contains an unsupported JSON property '" +
+                    property.Name + "'.");
+        }
+    }
 
     private static IEnumerable<string> EnumerateFilesWithoutReparsePoints(
         string root,

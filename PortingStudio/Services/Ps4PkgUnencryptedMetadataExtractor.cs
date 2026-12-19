@@ -121,6 +121,25 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
                 source, FileMode.Open, FileAccess.Read, FileShare.Read,
                 CopyBufferSize, FileOptions.RandomAccess);
 
+            // Revalidate the header and complete entry table while the source handle
+            // is open with read-only sharing. This closes the gap between the initial
+            // inspection and the actual payload copy: another process cannot replace
+            // the package contents with a writable handle during extraction.
+            Ps4PkgHeaderReport lockedHeader = _inspector.Inspect(source, cancellationToken);
+            IReadOnlyList<Ps4PkgEntryReport> lockedEntries =
+                _inspector.ReadEntries(source, cancellationToken);
+            if (lockedHeader.ActualPackageSize != header.ActualPackageSize ||
+                lockedHeader.ContentId != header.ContentId ||
+                lockedHeader.EntryCount != header.EntryCount ||
+                lockedHeader.EntryTableOffset != header.EntryTableOffset ||
+                lockedHeader.BodyOffset != header.BodyOffset ||
+                lockedHeader.BodySize != header.BodySize ||
+                !entries.SequenceEqual(lockedEntries))
+            {
+                throw new IOException(
+                    "The PS4 PKG header or entry table changed before extraction acquired its read-only source handle.");
+            }
+
             foreach (Ps4PkgEntryReport entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -206,6 +225,13 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
                 JsonSerializer.Serialize(reportStream, report, JsonOptions);
                 reportStream.Flush(flushToDisk: true);
             }
+
+            Ps4PkgMetadataVerificationReport stagedVerification =
+                new Ps4PkgMetadataExtractionVerifier().Verify(stagingRoot, cancellationToken);
+            if (!stagedVerification.IsValid)
+                throw new InvalidDataException(
+                    "Staged PKG metadata extraction failed read-back verification: " +
+                    string.Join("; ", stagedVerification.Issues.Take(8)));
 
             cancellationToken.ThrowIfCancellationRequested();
             string[] stagedFiles = Directory.EnumerateFiles(

@@ -24,7 +24,12 @@ public sealed record Xbox360TiledDdsMipPackageManifest(
     int MipCount,
     long TotalBytes,
     IReadOnlyList<Xbox360TiledDdsMipPackageEntry> Mips,
-    IReadOnlyList<string> Limitations);
+    IReadOnlyList<string> Limitations)
+{
+    public string? SourceFileName { get; init; }
+    public long? SourceBytes { get; init; }
+    public string? SourceSha256 { get; init; }
+}
 
 /// <summary>
 /// Writes an auditable intermediate folder for independently tiled DDS mip buffers.
@@ -35,6 +40,8 @@ public static class Xbox360TiledDdsMipPackageWriter
     public const long MaximumPackageBytes = 512L * 1024 * 1024;
     public const int MaximumMipCount = 32;
     public const string ManifestFileName = "xenos-tiled-mip-manifest.json";
+    public const string AssembledResourcePackageFileName = "texture.xenos2d";
+    public const string AssembledResourceLayoutFileName = "texture.xenos2d.layout.json";
 
     public static void EnsureNoReparsePoints(string path, string description)
     {
@@ -47,11 +54,20 @@ public static class Xbox360TiledDdsMipPackageWriter
     public static Xbox360TiledDdsMipPackageManifest WriteNew(
         IReadOnlyList<Xbox360TiledDdsBaseLevel> mips,
         string outputDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? sourceFileName = null,
+        long? sourceBytes = null,
+        string? sourceSha256 = null)
     {
         ArgumentNullException.ThrowIfNull(mips);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         cancellationToken.ThrowIfCancellationRequested();
+        bool hasSourceIdentity = sourceFileName is not null || sourceBytes.HasValue || sourceSha256 is not null;
+        if (hasSourceIdentity &&
+            (string.IsNullOrWhiteSpace(sourceFileName) || sourceFileName != Path.GetFileName(sourceFileName) ||
+             !sourceBytes.HasValue || sourceBytes.Value <= 0 ||
+             sourceSha256 is not { Length: 64 } || !sourceSha256.All(Uri.IsHexDigit)))
+            throw new ArgumentException("Source identity must include a safe file name, positive byte count and SHA-256 digest.");
         if (mips.Count is < 1 or > MaximumMipCount)
             throw new ArgumentOutOfRangeException(nameof(mips),
                 $"A tiled mip package must contain between 1 and {MaximumMipCount} levels.");
@@ -78,6 +94,8 @@ public static class Xbox360TiledDdsMipPackageWriter
         string staging = Path.Combine(parent,
             "." + Path.GetFileName(output) + ".staging-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
+        if (HasReparsePointInPath(staging))
+            throw new InvalidOperationException("Package staging path cannot contain symbolic links or reparse points.");
         var entries = new List<Xbox360TiledDdsMipPackageEntry>(mipSnapshot.Length);
         long totalBytes = 0;
         string? format = null;
@@ -187,7 +205,12 @@ public static class Xbox360TiledDdsMipPackageWriter
                     "This is an application-defined intermediate package, not an Xbox 360 XPR/XG resource.",
                     "Each mip is stored independently; packed Xenos mip tails and GPU fetch constants are not generated.",
                     "No shader bytecode, XEX, SDK build, runtime residency or hardware compatibility is produced or certified."
-                ]);
+                ])
+            {
+                SourceFileName = sourceFileName,
+                SourceBytes = sourceBytes,
+                SourceSha256 = sourceSha256
+            };
 
             string manifestPath = Path.Combine(staging, ManifestFileName);
             using (var stream = new FileStream(

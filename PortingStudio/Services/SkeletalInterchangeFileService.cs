@@ -19,7 +19,8 @@ public sealed record SkeletalInterchangeLoadResult(
 /// </summary>
 public sealed class SkeletalInterchangeFileService
 {
-    public const string CurrentSchema = "PortingStudio.SkeletalInterchange.v1";
+    public const string LegacySchema = "PortingStudio.SkeletalInterchange.v1";
+    public const string CurrentSchema = "PortingStudio.SkeletalInterchange.v2";
     public const long MaximumFileBytes = 64L * 1024 * 1024;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -117,7 +118,9 @@ public sealed class SkeletalInterchangeFileService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        if (document is null || document.Schema != CurrentSchema || document.Mesh is null)
+        if (document is null ||
+            (document.Schema != CurrentSchema && document.Schema != LegacySchema) ||
+            document.Mesh is null)
             throw new InvalidDataException("Skeletal interchange schema or required mesh data is missing or unsupported.");
 
         SkeletalMeshValidationReport meshReport = _meshValidator.Validate(document.Mesh);

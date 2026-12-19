@@ -27,6 +27,10 @@ public sealed class DdsLinearDecoder
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         string path = Path.GetFullPath(filePath);
         FileSystemPathSafety.RejectReparsePoints(path, "DDS texture");
+        // Prevent the file from being replaced between the metadata and pixel passes.
+        using var sourceLock = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
         var info = new FileInfo(path);
         if (!info.Exists) throw new FileNotFoundException("DDS texture not found.", path);
         if (info.Length > MaximumFileBytes)

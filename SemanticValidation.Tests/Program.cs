@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text.Json;
 using PortingStudio.Services;
 
@@ -35,6 +36,189 @@ try
         validResult.ObjFilesChecked == 1 && validResult.MaterialLibrariesChecked == 1 &&
         validResult.ReferencesChecked == 2);
 
+    string skeletalPackage = NewPackage("skeletal-package");
+    string skeletalSource = Path.Combine(root, "skeletal-source.psskel.json");
+    var skeletalMesh = new SkeletalMeshData(
+        new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0) },
+        new[] { new SkeletonJoint("root", -1, Matrix4x4.Identity) },
+        new IReadOnlyList<BoneWeight>[]
+        {
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) },
+            new[] { new BoneWeight(0, 1f) }
+        },
+        new[] { 0, 1, 2 });
+    new SkeletalInterchangeFileService().Save(skeletalSource, skeletalMesh);
+    string skeletalDirectory = Path.Combine(skeletalPackage, "skeletal");
+    Directory.CreateDirectory(skeletalDirectory);
+    string packagedSkeletal = Path.Combine(skeletalDirectory, "skeleton.psskel.json");
+    File.Copy(skeletalSource, packagedSkeletal);
+    SkeletalPalettePartitionResult skeletalPartition =
+        new SkeletalPalettePartitionService().Partition(skeletalMesh);
+    string packagedPalette = Path.Combine(skeletalDirectory, "skeleton.pspalette.json");
+    new SkeletalPalettePartitionFileService().Save(
+        packagedPalette, "fixture.glb", skeletalPartition);
+    string skinnedStreamDirectory = Path.Combine(skeletalDirectory, "SkinnedVertexStreams");
+    new Xbox360SkinnedVertexStreamPackageWriter().Write(
+        packagedSkeletal, packagedPalette, skinnedStreamDirectory);
+    Directory.CreateDirectory(Path.Combine(skeletalPackage, "materials"));
+    string skeletalMaterialSourceHash = new('A', 64);
+    File.WriteAllText(Path.Combine(skeletalPackage, "materials", "materials.json"),
+        JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            sourceFile = "fixture.glb",
+            sourceSha256 = skeletalMaterialSourceHash,
+            materialCount = 0,
+            images = Array.Empty<object>(),
+            materials = Array.Empty<object>()
+        }));
+    new SkeletalMaterialBindingFileService().Save(
+        Path.Combine(skeletalDirectory, "material-bindings.json"),
+        "fixture.glb", skeletalMaterialSourceHash,
+        Path.Combine(skeletalPackage, "materials", "materials.json"),
+        new[] { new GlbSkeletalPrimitiveMaterialBinding(0, null, 0, 3, 0, 3) });
+    var skeletalResult = validator.Validate(skeletalPackage);
+    Check("prepared-package semantic validation verifies paired skeletal interchange, palette and material bindings",
+        skeletalResult.IsValid && skeletalResult.SkeletalInterchangesChecked == 1 &&
+        skeletalResult.SkeletalPalettePartitionsChecked == 1 &&
+        skeletalResult.SkinnedVertexStreamPackagesChecked == 1 &&
+        skeletalResult.SkeletalMaterialBindingsChecked == 1);
+
+    PreparedPackageDependencyGraphResult dependencyGraphResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(skeletalPackage);
+    using (JsonDocument dependencyGraph = JsonDocument.Parse(File.ReadAllText(dependencyGraphResult.OutputPath)))
+    {
+        JsonElement edges = dependencyGraph.RootElement.GetProperty("Edges");
+        bool bindingEdge = edges.EnumerateArray().Any(edge =>
+            edge.GetProperty("Relationship").GetString() == "primitive-material-bindings" &&
+            edge.GetProperty("Resolved").GetBoolean());
+        bool manifestEdge = edges.EnumerateArray().Any(edge =>
+            edge.GetProperty("Relationship").GetString() == "material-manifest" &&
+            edge.GetProperty("Resolved").GetBoolean());
+        Check("dependency graph resolves skeletal primitive bindings to their source material manifest",
+            bindingEdge && manifestEdge);
+    }
+
+    string invalidGraphPackage = NewPackage("invalid-material-graph");
+    string invalidGraphSkeletalDirectory = Path.Combine(invalidGraphPackage, "skeletal");
+    string invalidGraphMaterialsDirectory = Path.Combine(invalidGraphPackage, "materials");
+    Directory.CreateDirectory(invalidGraphSkeletalDirectory);
+    Directory.CreateDirectory(invalidGraphMaterialsDirectory);
+    File.Copy(packagedSkeletal, Path.Combine(invalidGraphSkeletalDirectory, "skeleton.psskel.json"));
+    File.Copy(packagedPalette, Path.Combine(invalidGraphSkeletalDirectory, "skeleton.pspalette.json"));
+    File.Copy(Path.Combine(skeletalDirectory, "material-bindings.json"),
+        Path.Combine(invalidGraphSkeletalDirectory, "material-bindings.json"));
+    var invalidGraphMaterialManifest = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(Path.Combine(skeletalPackage, "materials", "materials.json")))!.AsObject();
+    invalidGraphMaterialManifest["sourceFile"] = "different-source.glb";
+    File.WriteAllText(Path.Combine(invalidGraphMaterialsDirectory, "materials.json"),
+        invalidGraphMaterialManifest.ToJsonString());
+    PreparedPackageDependencyGraphResult invalidGraphResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(invalidGraphPackage);
+    using (JsonDocument invalidGraph = JsonDocument.Parse(File.ReadAllText(invalidGraphResult.OutputPath)))
+    {
+        bool unresolvedBindingEdge = invalidGraph.RootElement.GetProperty("Edges").EnumerateArray().Any(edge =>
+            edge.GetProperty("Relationship").GetString() == "primitive-material-bindings" &&
+            !edge.GetProperty("Resolved").GetBoolean());
+        Check("dependency graph rejects a material manifest from a different GLB source",
+            invalidGraphResult.UnresolvedReferences > 0 && unresolvedBindingEdge);
+    }
+
+    string duplicateGraphPackage = NewPackage("duplicate-material-graph");
+    string duplicateGraphSkeletalDirectory = Path.Combine(duplicateGraphPackage, "skeletal");
+    string duplicateGraphMaterialsDirectory = Path.Combine(duplicateGraphPackage, "materials");
+    Directory.CreateDirectory(duplicateGraphSkeletalDirectory);
+    Directory.CreateDirectory(duplicateGraphMaterialsDirectory);
+    File.Copy(packagedSkeletal, Path.Combine(duplicateGraphSkeletalDirectory, "skeleton.psskel.json"));
+    File.Copy(packagedPalette, Path.Combine(duplicateGraphSkeletalDirectory, "skeleton.pspalette.json"));
+    File.Copy(Path.Combine(skeletalDirectory, "material-bindings.json"),
+        Path.Combine(duplicateGraphSkeletalDirectory, "material-bindings.json"));
+    string duplicateGraphManifest = File.ReadAllText(Path.Combine(skeletalPackage, "materials", "materials.json"))
+        .Replace("{", """{"schemaVersion":1,""", StringComparison.Ordinal);
+    File.WriteAllText(Path.Combine(duplicateGraphMaterialsDirectory, "materials.json"), duplicateGraphManifest);
+    PreparedPackageDependencyGraphResult duplicateGraphResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(duplicateGraphPackage);
+    Check("dependency graph rejects duplicate GLB material manifest properties",
+        duplicateGraphResult.UnresolvedReferences > 0 &&
+        duplicateGraphResult.Warnings.Any(warning =>
+            warning.Contains("duplicate", StringComparison.OrdinalIgnoreCase)));
+
+    string oversizedImagePackage = NewPackage("oversized-image-inventory");
+    string oversizedImageMaterialsDirectory = Path.Combine(oversizedImagePackage, "materials");
+    Directory.CreateDirectory(oversizedImageMaterialsDirectory);
+    File.WriteAllText(Path.Combine(oversizedImageMaterialsDirectory, "materials.json"),
+        JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            sourceFile = "oversized.glb",
+            sourceSha256 = new string('A', 64),
+            materialCount = 0,
+            images = Enumerable.Range(0, 9).Select(index => new
+            {
+                FileName = $"image_{index:D4}.png",
+                ByteLength = 64 * 1024 * 1024,
+                Sha256 = new string('A', 64)
+            }).ToArray(),
+            materials = Array.Empty<object>()
+        }));
+    PreparedPackageDependencyGraphResult oversizedImageResult =
+        new PreparedPackageDependencyGraphService().AnalyzeAndWrite(oversizedImagePackage);
+    Check("dependency graph rejects GLB image inventories above the aggregate payload limit",
+        oversizedImageResult.UnresolvedReferences > 0 &&
+        oversizedImageResult.Warnings.Any(warning =>
+            warning.Contains("512-MiB aggregate payload limit", StringComparison.OrdinalIgnoreCase)));
+
+    string materialBindingPath = Path.Combine(skeletalDirectory, "material-bindings.json");
+    string validMaterialBinding = File.ReadAllText(materialBindingPath);
+    File.WriteAllText(materialBindingPath,
+        validMaterialBinding.Replace("\"vertexCount\": 3", "\"vertexCount\": 2", StringComparison.Ordinal));
+    var incompleteMaterialBindingResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects skeletal material bindings that do not cover all geometry",
+        !incompleteMaterialBindingResult.IsValid && incompleteMaterialBindingResult.Issues.Any(x =>
+            x.Contains("do not cover the complete sibling skeletal interchange geometry", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(materialBindingPath, validMaterialBinding);
+
+    string materialManifestPath = Path.Combine(skeletalPackage, "materials", "materials.json");
+    string validMaterialManifest = File.ReadAllText(materialManifestPath);
+    var alteredManifest = System.Text.Json.Nodes.JsonNode.Parse(validMaterialManifest)!.AsObject();
+    alteredManifest["sourceFile"] = "different-source.glb";
+    File.WriteAllText(materialManifestPath, alteredManifest.ToJsonString());
+    var mismatchedMaterialSourceResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects material manifests with a different source filename",
+        !mismatchedMaterialSourceResult.IsValid && mismatchedMaterialSourceResult.Issues.Any(x =>
+            x.Contains("same GLB source/material set", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(materialManifestPath, validMaterialManifest);
+
+    File.WriteAllText(materialManifestPath,
+        validMaterialManifest.Replace("{", """{"schemaVersion":1,""", StringComparison.Ordinal));
+    var duplicateMaterialManifestResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects duplicate material-manifest properties",
+        !duplicateMaterialManifestResult.IsValid && duplicateMaterialManifestResult.Issues.Any(x =>
+            x.Contains("same GLB source/material set", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(materialManifestPath, validMaterialManifest);
+
+    string streamVertexPayload = Directory.GetFiles(
+        skinnedStreamDirectory, "*.vertices.bin", SearchOption.AllDirectories).Single();
+    using (var payload = new FileStream(streamVertexPayload, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+    {
+        int firstByte = payload.ReadByte();
+        if (firstByte < 0) throw new Exception("Expected a non-empty skinned vertex payload.");
+        payload.Position = 0;
+        payload.WriteByte((byte)(firstByte ^ 0xFF));
+        payload.Flush(true);
+    }
+    var damagedStreamResult = validator.Validate(skeletalPackage);
+    Check("semantic validation rejects tampered skinned vertex-stream payloads",
+        !damagedStreamResult.IsValid && damagedStreamResult.Issues.Any(x =>
+            x.Contains("skinned vertex-stream payload verification failed", StringComparison.OrdinalIgnoreCase)));
+
+    File.Delete(packagedPalette);
+    var missingPaletteResult = validator.Validate(skeletalPackage);
+    Check("missing skeletal palette sidecar is reported",
+        !missingPaletteResult.IsValid && missingPaletteResult.Issues.Any(x =>
+            x.Contains("no matching .pspalette.json", StringComparison.OrdinalIgnoreCase)));
+
     string missing = NewPackage("missing");
     File.WriteAllText(Path.Combine(missing, "Models", "mesh.obj"),
         "mtllib absent.mtl\nusemtl MissingMaterial\n");
@@ -64,6 +248,16 @@ try
     Check("material names must be defined by the referenced MTL libraries", !undefinedMaterialResult.IsValid &&
         undefinedMaterialResult.Issues.Any(x => x.Contains("not defined", StringComparison.OrdinalIgnoreCase)));
 
+    string duplicateMaterial = NewPackage("duplicate-material");
+    File.WriteAllText(Path.Combine(duplicateMaterial, "Models", "mesh.obj"),
+        "mtllib mesh.mtl\nusemtl Surface\n");
+    File.WriteAllText(Path.Combine(duplicateMaterial, "Models", "mesh.mtl"),
+        "newmtl Surface\nnewmtl Surface\n");
+    var duplicateMaterialResult = validator.Validate(duplicateMaterial);
+    Check("duplicate material definitions in one MTL library are rejected",
+        !duplicateMaterialResult.IsValid && duplicateMaterialResult.Issues.Any(x =>
+            x.Contains("declared more than once", StringComparison.OrdinalIgnoreCase)));
+
     string unsafeTexture = NewPackage("unsafe-texture");
     File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.obj"), "mtllib mesh.mtl\n");
     File.WriteAllText(Path.Combine(unsafeTexture, "Models", "mesh.mtl"), "newmtl Surface\nmap_Kd ../../outside.png\n");
@@ -91,8 +285,9 @@ try
     string reportText = File.ReadAllText(reportPath);
     using JsonDocument reportJson = JsonDocument.Parse(reportText);
     Check("semantic report exports schema, validity and counts without absolute paths",
-        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+        reportJson.RootElement.GetProperty("schemaVersion").GetInt32() == 4 &&
         reportJson.RootElement.GetProperty("isValid").GetBoolean() &&
+        reportJson.RootElement.GetProperty("skeletalMaterialBindingsChecked").GetInt32() == 0 &&
         !reportText.Contains(root, StringComparison.OrdinalIgnoreCase));
     string sourceProject = Path.Combine(root, "source-project");
     Directory.CreateDirectory(sourceProject);

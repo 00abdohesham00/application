@@ -40,6 +40,60 @@ try
         Check("Duplicate audit observes cancellation between streamed source files", observed);
     }
 
+    string duplicateA = Path.Combine(root, "duplicate-a.bin");
+    string duplicateB = Path.Combine(root, "duplicate-b.bin");
+    File.WriteAllBytes(duplicateA, [9, 8, 7, 6]);
+    File.WriteAllBytes(duplicateB, [9, 8, 7, 6]);
+    SourceAssetInventoryReport rootInventory =
+        new SourceAssetClassifier().ClassifyFiles([duplicateA, duplicateB], root);
+    SourceAssetDuplicateAuditReport rootDuplicates =
+        new SourceAssetDuplicateAnalyzer().Analyze([duplicateA, duplicateB]);
+    SourceAssetReadinessReport rootReadiness = new SourceAssetReadinessReportBuilder().Build(
+        rootInventory, rootDuplicates, inventoryRoot: root);
+    Check("Root-aware readiness audit links duplicate hashes to the classified inventory",
+        rootReadiness.DuplicateGroupCount == 1 && rootReadiness.FilesInDuplicateGroups == 2);
+    Check("Readiness report exposes successful duplicate-hash file and byte coverage",
+        rootReadiness.FilesHashedForDuplicates == 2 &&
+        rootReadiness.DuplicateAuditBytesHashed == 8);
+
+    SourceAssetDuplicateAuditReport outsideDuplicate = rootDuplicates with
+    {
+        DuplicateGroups = rootDuplicates.DuplicateGroups.Select(group => group with
+        {
+            Files = group.Files.Select((file, index) => index == 0
+                ? file with { Path = Path.Combine(Path.GetTempPath(), "outside-inventory.bin") }
+                : file).ToArray()
+        }).ToArray()
+    };
+    bool outsideRejected = false;
+    try
+    {
+        _ = new SourceAssetReadinessReportBuilder().Build(
+            rootInventory, outsideDuplicate, inventoryRoot: root);
+    }
+    catch (InvalidDataException) { outsideRejected = true; }
+    Check("Root-aware readiness audit rejects duplicate records outside the selected inventory",
+        outsideRejected);
+
+    SourceAssetDuplicateAuditReport missingDuplicate = rootDuplicates with
+    {
+        DuplicateGroups = rootDuplicates.DuplicateGroups.Select(group => group with
+        {
+            Files = group.Files.Select((file, index) => index == 0
+                ? file with { Path = Path.Combine(root, "missing-after-hash.bin") }
+                : file).ToArray()
+        }).ToArray()
+    };
+    bool missingRejected = false;
+    try
+    {
+        _ = new SourceAssetReadinessReportBuilder().Build(
+            rootInventory, missingDuplicate, inventoryRoot: root);
+    }
+    catch (InvalidDataException) { missingRejected = true; }
+    Check("Root-aware readiness audit rejects duplicate files removed after hashing",
+        missingRejected);
+
     SourceAssetInventoryReport inventory = new SourceAssetClassifier().ClassifyFiles([first]);
     SourceAssetDuplicateAuditReport duplicates = new SourceAssetDuplicateAnalyzer().Analyze([first]);
     using (var cancellation = new CancellationTokenSource())

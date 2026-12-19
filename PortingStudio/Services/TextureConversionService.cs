@@ -25,7 +25,7 @@ public sealed record TextureConversionResult(
     string Validation = "Not validated");
 
 /// <summary>
-/// Converts PPM, supported DDS surfaces, PNG, BMP, JPEG and TIFF textures into common image formats.
+/// Converts PPM, supported DDS surfaces, PNG, BMP, JPEG, TIFF and supported TGA textures into common image formats.
 /// Source files are never modified.
 /// </summary>
 public sealed class TextureConversionService
@@ -159,8 +159,8 @@ public sealed class TextureConversionService
                     throw new InvalidDataException($"Texture source exceeds the {MaxSourceFileBytes / (1024 * 1024)} MiB safety limit.");
 
                 string sourceExtension = Path.GetExtension(fullSource).ToLowerInvariant();
-                if (sourceExtension is not (".ppm" or ".dds" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff"))
-                    throw new NotSupportedException("Supported source textures are PPM, selected linear DXGI R8/RG8/R16/RGB565/RGB5551/R10G10B10A2/RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 DDS, PNG, BMP, JPEG and TIFF.");
+                if (sourceExtension is not (".ppm" or ".dds" or ".png" or ".bmp" or ".jpg" or ".jpeg" or ".tif" or ".tiff" or ".tga"))
+                    throw new NotSupportedException("Supported source textures are PPM, selected linear DXGI R8/RG8/R16/RGB565/RGB5551/R10G10B10A2/RGBA8/BGRA8 and BC1/BC2/BC3/BC4/BC5 DDS, PNG, BMP, JPEG, TIFF and supported TGA variants.");
 
                 BitmapSource bitmap = await Task.Run(
                     () => LoadSourceBitmap(fullSource, sourceExtension, cancellationToken),
@@ -405,6 +405,16 @@ public sealed class TextureConversionService
                 bgra, checked(ddsWidth * 4));
             ddsBitmap.Freeze();
             return ddsBitmap;
+        }
+
+        if (extension == ".tga")
+        {
+            TgaDecodedTexture tga = new TgaTextureDecoder().Decode(path, cancellationToken);
+            var tgaBitmap = BitmapSource.Create(
+                tga.Width, tga.Height, 96, 96, PixelFormats.Bgra32, null,
+                tga.BgraPixels, checked(tga.Width * 4));
+            tgaBitmap.Freeze();
+            return tgaBitmap;
         }
 
         if (extension == ".ppm")

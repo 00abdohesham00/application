@@ -84,10 +84,29 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         PreparedPackageMeshConversionReport? report;
         try
         {
-            using var stream = new FileStream(reportPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            report = JsonSerializer.Deserialize<PreparedPackageMeshConversionReport>(stream);
+            byte[] reportBytes;
+            using (var reportStream = new FileStream(
+                reportPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                64 * 1024, FileOptions.SequentialScan))
+            {
+                if (reportStream.Length is <= 0 or > MaximumReportBytes)
+                    return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                        ["Mesh-conversion report changed outside its supported size limit."]);
+                reportBytes = new byte[checked((int)reportStream.Length)];
+                reportStream.ReadExactly(reportBytes);
+                if (reportStream.ReadByte() != -1 || reportStream.Length != reportBytes.LongLength)
+                    return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                        ["Mesh-conversion report changed while it was being read."]);
+            }
+            using JsonDocument document = JsonDocument.Parse(reportBytes,
+                new JsonDocumentOptions { MaxDepth = 64 });
+            if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                HasDuplicateProperties(document.RootElement))
+                return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                    ["Mesh-conversion report must be a JSON object without duplicate property names."]);
+            report = document.RootElement.Deserialize<PreparedPackageMeshConversionReport>();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
         {
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
                 [$"Mesh-conversion report could not be read: {ex.Message}"]);
@@ -96,15 +115,16 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         if (report is null || report.Schema != ExpectedSchema || report.Files is null)
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
                 ["Mesh-conversion report schema or file inventory is missing or unsupported."]);
-        if (report.Files.Count > MaximumReportFiles)
+        if (report.Files.Count is < 1 or > MaximumReportFiles)
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
-                [$"Mesh-conversion report exceeds the {MaximumReportFiles} file limit."]);
-        if (report.ModelsDiscovered < 0 || report.ModelsConverted < 0 ||
-            report.TotalSubmeshes < 0 || report.TotalVertices < 0 || report.TotalTriangles < 0 ||
+                [$"Mesh-conversion report must contain between 1 and {MaximumReportFiles} converted files."]);
+        if (report.GeneratedUtc == default || report.Limitations is null || report.Limitations.Count == 0 ||
+            report.ModelsDiscovered < 1 || report.ModelsConverted < 1 ||
+            report.TotalSubmeshes < 1 || report.TotalVertices < 3 || report.TotalTriangles < 1 ||
             report.ModelsDiscovered != report.ModelsConverted ||
             report.ModelsConverted != report.Files.Count)
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
-                ["Mesh-conversion report summary counts are inconsistent."]);
+                ["Mesh-conversion report timestamp, limitations or summary counts are inconsistent."]);
 
         var issues = new List<string>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -118,9 +138,11 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                 entry.RelativePath.Split('/').Any(part => part is "" or "." or "..") ||
                 !entry.RelativePath.StartsWith("Xbox360-Preparation/IntermediateMeshes/",
                     StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetExtension(entry.RelativePath).Equals(".psmb", StringComparison.OrdinalIgnoreCase) ||
                 !paths.Add(entry.RelativePath) ||
-                entry.SizeBytes <= 0 || entry.Submeshes < 0 || entry.Vertices < 0 ||
-                entry.Triangles < 0 || entry.Indices < 0 ||
+                entry.SizeBytes <= 0 || entry.Submeshes < 1 || entry.Vertices < 3 ||
+                entry.Triangles < 1 || entry.Indices < 3 ||
+                (long)entry.Triangles * 3 != entry.Indices ||
                 string.IsNullOrWhiteSpace(entry.Sha256) || entry.Sha256.Length != 64 ||
                 !entry.Sha256.All(Uri.IsHexDigit))
             {
@@ -174,6 +196,22 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                     continue;
                 }
 
+                // The hash pass and geometry read use separate file handles. Re-hash
+                // after parsing so a concurrent replacement between those passes
+                // cannot be accepted as the bytes whose digest was just verified.
+                using (var confirmationStream = new FileStream(
+                    filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    128 * 1024, FileOptions.SequentialScan))
+                {
+                    if (confirmationStream.Length != entry.SizeBytes ||
+                        !string.Equals(ComputeSha256(confirmationStream, cancellationToken),
+                            entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add($"PSMB changed during verification: {entry.RelativePath}");
+                        continue;
+                    }
+                }
+
                 submeshes = checked(submeshes + document.Submeshes.Count);
                 vertices = checked(vertices + document.VertexCount);
                 triangles = checked(triangles + document.TriangleCount);
@@ -185,6 +223,54 @@ public sealed class PreparedPackageMeshConversionReportVerifier
             }
         }
 
+        var actualPsmbPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (Directory.Exists(outputRoot))
+        {
+            var pendingDirectories = new Stack<string>();
+            pendingDirectories.Push(outputRoot);
+            int scannedEntries = 0;
+            while (pendingDirectories.Count > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string directory = pendingDirectories.Pop();
+                FileSystemPathSafety.RejectReparsePoints(directory, "Mesh conversion output directory");
+                foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (++scannedEntries > MaximumReportFiles * 16)
+                    {
+                        issues.Add("Mesh conversion output exceeds the bounded directory-entry scan limit.");
+                        pendingDirectories.Clear();
+                        break;
+                    }
+                    FileAttributes attributes = File.GetAttributes(entryPath);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        issues.Add($"Mesh conversion output contains a reparse point: {Path.GetRelativePath(root, entryPath)}");
+                        continue;
+                    }
+                    if ((attributes & FileAttributes.Directory) != 0)
+                    {
+                        pendingDirectories.Push(entryPath);
+                        continue;
+                    }
+                    if (!Path.GetExtension(entryPath).Equals(".psmb", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    string relativePath = Path.GetRelativePath(root, entryPath).Replace('\\', '/');
+                    if (actualPsmbPaths.Count >= MaximumReportFiles)
+                    {
+                        issues.Add($"Mesh conversion output exceeds the {MaximumReportFiles} PSMB file limit.");
+                        break;
+                    }
+                    actualPsmbPaths.Add(relativePath);
+                }
+            }
+        }
+        foreach (string unexpected in actualPsmbPaths.Except(paths, StringComparer.OrdinalIgnoreCase))
+            issues.Add($"Unlisted PSMB intermediate: {unexpected}");
+        foreach (string missing in paths.Except(actualPsmbPaths, StringComparer.OrdinalIgnoreCase))
+            issues.Add($"Reported PSMB intermediate is missing from the output inventory: {missing}");
+
         if (submeshes != report.TotalSubmeshes || vertices != report.TotalVertices ||
             triangles != report.TotalTriangles)
             issues.Add("Mesh-conversion report aggregate geometry totals do not match the verified PSMB files.");
@@ -192,6 +278,25 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         return new PreparedPackageMeshConversionVerificationResult(
             issues.Count == 0 && verified == report.Files.Count, verified, issues);
     }
+    private static bool HasDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name) || HasDuplicateProperties(property.Value))
+                    return true;
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+                if (HasDuplicateProperties(item)) return true;
+        }
+        return false;
+    }
+
     private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

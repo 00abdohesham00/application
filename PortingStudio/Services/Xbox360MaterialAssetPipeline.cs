@@ -21,12 +21,23 @@ public sealed class Xbox360MaterialAssetPipeline
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
         cancellationToken.ThrowIfCancellationRequested();
 
+        // Capture source identities before parsing, then compare them again after both
+        // readers finish. This prevents a package manifest from describing one revision
+        // while the material bindings or mesh were actually parsed from another.
+        Xbox360SourceAssetRecord mtlSourceRecord = ComputeSourceAssetRecord(mtlPath, "MTL", cancellationToken);
+        Xbox360SourceAssetRecord psmbSourceRecord = ComputeSourceAssetRecord(psmbPath, "PSMB", cancellationToken);
+
         MaterialConversionResult parsed = _materials.Inspect(mtlPath, assetRootDirectory, cancellationToken);
         IReadOnlyList<ConvertedMaterialDescription> descriptions = parsed.MaterialDescriptions
             ?? throw new InvalidDataException("MTL inspection returned no material descriptions.");
         IndexedMeshBufferDocument mesh = _meshes.Read(psmbPath, cancellationToken);
-        Xbox360SourceAssetRecord mtlSourceRecord = ComputeSourceAssetRecord(mtlPath, "MTL", cancellationToken);
-        Xbox360SourceAssetRecord psmbSourceRecord = ComputeSourceAssetRecord(psmbPath, "PSMB", cancellationToken);
+
+        Xbox360SourceAssetRecord verifiedMtlRecord = ComputeSourceAssetRecord(mtlPath, "MTL", cancellationToken);
+        Xbox360SourceAssetRecord verifiedPsmbRecord = ComputeSourceAssetRecord(psmbPath, "PSMB", cancellationToken);
+        if (!SameSourceRevision(mtlSourceRecord, verifiedMtlRecord))
+            throw new IOException("The MTL source changed during material inspection; no package was written.");
+        if (!SameSourceRevision(psmbSourceRecord, verifiedPsmbRecord))
+            throw new IOException("The PSMB source changed during mesh inspection; no package was written.");
         Xbox360ShaderPackage package = _shaders.Generate(descriptions, options, cancellationToken);
 
         var shadersByName = package.Materials.ToDictionary(x => x.MaterialName, StringComparer.OrdinalIgnoreCase);
@@ -131,7 +142,10 @@ public sealed class Xbox360MaterialAssetPipeline
         string fullOutput = Path.TrimEndingDirectorySeparator(Path.GetFullPath(outputDirectory));
         string parentDirectory = Path.GetDirectoryName(fullOutput)
             ?? throw new InvalidDataException("Shader package output has no parent directory.");
+        // Check existing ancestors before creation so a linked parent is never traversed.
+        FileSystemPathSafety.RejectReparsePoints(parentDirectory, "Shader package output");
         Directory.CreateDirectory(parentDirectory);
+        // Recheck after creation to detect a path replaced during the create operation.
         FileSystemPathSafety.RejectReparsePoints(parentDirectory, "Shader package output");
         if (Directory.Exists(fullOutput) || File.Exists(fullOutput))
             throw new IOException("Shader package output already exists; choose a new directory.");
@@ -203,6 +217,12 @@ public sealed class Xbox360MaterialAssetPipeline
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryManifest, stagedManifest, false);
             cancellationToken.ThrowIfCancellationRequested();
+
+            // Verify every referenced shader and every bundled texture hash while
+            // the package is still isolated in staging; publish only a verified tree.
+            _ = Xbox360MaterialAssetPackageVerifier.Verify(stagingDirectory, cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(fullOutput) || File.Exists(fullOutput))
                 throw new IOException("Shader package output appeared during generation; refusing to overwrite it.");
             Directory.Move(stagingDirectory, fullOutput);
@@ -217,6 +237,12 @@ public sealed class Xbox360MaterialAssetPipeline
             matched, normalMapped, package.Shaders.Count, package.Materials.Count,
             warnings, package.Limitations, bundledTextures.Count, bundledTextureBytes);
     }
+    private static bool SameSourceRevision(
+        Xbox360SourceAssetRecord before,
+        Xbox360SourceAssetRecord after) =>
+        before.Bytes == after.Bytes &&
+        string.Equals(before.Sha256, after.Sha256, StringComparison.Ordinal);
+
     private static Xbox360SourceAssetRecord ComputeSourceAssetRecord(
         string path, string assetType, CancellationToken cancellationToken)
     {

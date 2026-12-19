@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -52,13 +54,73 @@ public partial class MainWindow
             {
                 SourceAssetDuplicateAuditReport duplicates =
                     new SourceAssetDuplicateAnalyzer().Analyze(paths, cancellation.Token);
-                return new SourceAssetReadinessReportBuilder().Build(inventory, duplicates, cancellation.Token);
+                return new SourceAssetReadinessReportBuilder().Build(
+                    inventory, duplicates, cancellation.Token, inventoryRoot: root);
             }, cancellation.Token);
+
+            string? exportedReportPath = null;
+            SaveFileDialog exportDialog = new()
+            {
+                Title = "Export source asset readiness report",
+                Filter = "JSON report (*.json)|*.json",
+                DefaultExt = ".json",
+                AddExtension = true,
+                FileName = System.IO.Path.GetFileName(root.TrimEnd(
+                    System.IO.Path.DirectorySeparatorChar,
+                    System.IO.Path.AltDirectorySeparatorChar)) + ".source-readiness.json",
+                OverwritePrompt = true
+            };
+            if (exportDialog.ShowDialog(this) == true)
+            {
+                SourceAssetReadinessReport portableReport = report with
+                {
+                    DuplicateGroups = report.DuplicateGroups.Select(group => group with
+                    {
+                        Files = group.Files.Select(file => file with
+                        {
+                            Path = System.IO.Path.GetRelativePath(root, file.Path)
+                                .Replace(System.IO.Path.DirectorySeparatorChar, '/')
+                                .Replace(System.IO.Path.AltDirectorySeparatorChar, '/')
+                        }).ToArray()
+                    }).ToArray()
+                };
+                string json = JsonSerializer.Serialize(portableReport, new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                    WriteIndented = true
+                });
+                string temporaryPath = exportDialog.FileName + "." +
+                    Guid.NewGuid().ToString("N") + ".partial";
+                try
+                {
+                    await System.IO.File.WriteAllTextAsync(
+                        temporaryPath, json, cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    System.IO.File.Move(temporaryPath, exportDialog.FileName, overwrite: true);
+                    exportedReportPath = exportDialog.FileName;
+                }
+                finally
+                {
+                    try
+                    {
+                        if (System.IO.File.Exists(temporaryPath))
+                            System.IO.File.Delete(temporaryPath);
+                    }
+                    catch
+                    {
+                        // Preserve the original export, cancellation, or publication error.
+                    }
+                }
+            }
 
             var summary = new StringBuilder();
             summary.AppendLine("SOURCE ASSET READINESS AUDIT");
             summary.AppendLine($"Files reviewed: {report.FilesReviewed:N0}");
             summary.AppendLine($"Inventory size: {FormatBytes(report.InventoryBytes)}");
+            summary.AppendLine($"Files successfully hashed for duplicates: {report.FilesHashedForDuplicates:N0} of {report.FilesReviewed:N0}");
+            summary.AppendLine($"Bytes hashed for duplicate detection: {FormatBytes(report.DuplicateAuditBytesHashed)}");
+            if (report.FilesHashedForDuplicates < report.FilesReviewed || report.Warnings.Count > 0)
+                summary.AppendLine("Duplicate detection coverage is partial; review the warnings before treating the absence of a duplicate match as meaningful.");
             summary.AppendLine($"Signature verified; needs structural inspector: {report.SignatureVerifiedCount:N0}");
             summary.AppendLine($"Extension-only candidates: {report.CandidateCount:N0}");
             summary.AppendLine($"Malformed or truncated: {report.MalformedCount:N0}");
@@ -79,6 +141,20 @@ public partial class MainWindow
             if (report.DuplicateGroupCount > 20)
                 summary.AppendLine($"Only the first 20 of {report.DuplicateGroupCount:N0} duplicate groups are shown.");
 
+            summary.AppendLine();
+            const int maximumDisplayedReadinessItems = 50;
+            summary.AppendLine($"Per-file readiness (first {Math.Min(report.Items.Count, maximumDisplayedReadinessItems):N0} of {report.Items.Count:N0}):");
+            foreach (SourceAssetReadinessItem item in report.Items.Take(maximumDisplayedReadinessItems))
+            {
+                string displayPath = string.IsNullOrWhiteSpace(item.RelativePath)
+                    ? item.FileName
+                    : item.RelativePath;
+                summary.AppendLine($"{item.State} | {displayPath} | {FormatBytes(item.SizeBytes)}");
+                summary.AppendLine($"  Next step: {item.NextStep}");
+            }
+            if (report.Items.Count > maximumDisplayedReadinessItems)
+                summary.AppendLine($"  ... and {report.Items.Count - maximumDisplayedReadinessItems:N0} more files; the complete inventory remains available in the analysis report.");
+
             if (report.Warnings.Count > 0)
             {
                 summary.AppendLine();
@@ -96,8 +172,9 @@ public partial class MainWindow
 
             InspectionText.Text = summary.ToString();
             StatusText.Text = "Source asset audit complete";
-            FooterText.Text =
-                "Audit is read-only. Matching hashes mean byte-identical content, not semantic equivalence or Xbox 360 compatibility.";
+            FooterText.Text = exportedReportPath is null
+                ? "Audit is read-only. Matching hashes mean byte-identical content, not semantic equivalence or Xbox 360 compatibility. JSON export was skipped."
+                : $"Audit is read-only. JSON report exported to {exportedReportPath}. Duplicate-group paths are relative to the selected source root.";
         }
         catch (OperationCanceledException)
         {

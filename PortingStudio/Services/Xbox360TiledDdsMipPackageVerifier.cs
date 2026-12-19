@@ -13,7 +13,8 @@ public static class Xbox360TiledDdsMipPackageVerifier
 
     public static Xbox360TiledDdsMipPackageManifest Verify(
         string packageDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? originalSourcePath = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
         cancellationToken.ThrowIfCancellationRequested();
@@ -37,8 +38,14 @@ public static class Xbox360TiledDdsMipPackageVerifier
         try
         {
             using var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            manifest = JsonSerializer.Deserialize<Xbox360TiledDdsMipPackageManifest>(
-                stream, new JsonSerializerOptions { MaxDepth = 16 })
+            using JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions
+            {
+                MaxDepth = 16,
+                CommentHandling = JsonCommentHandling.Disallow,
+                AllowTrailingCommas = false
+            });
+            RejectDuplicateProperties(document.RootElement, "$", cancellationToken);
+            manifest = document.RootElement.Deserialize<Xbox360TiledDdsMipPackageManifest>()
                 ?? throw new InvalidDataException("Package manifest contains no JSON object.");
         }
         catch (JsonException ex)
@@ -53,12 +60,41 @@ public static class Xbox360TiledDdsMipPackageVerifier
             throw new InvalidDataException("Package manifest declares an unsupported BC format.");
         if (manifest.CreatedUtc == default)
             throw new InvalidDataException("Package manifest creation timestamp is missing or invalid.");
+        bool hasSourceIdentity = manifest.SourceFileName is not null ||
+            manifest.SourceBytes.HasValue || manifest.SourceSha256 is not null;
+        if (hasSourceIdentity &&
+            (string.IsNullOrWhiteSpace(manifest.SourceFileName) ||
+             manifest.SourceFileName != Path.GetFileName(manifest.SourceFileName) ||
+             !manifest.SourceBytes.HasValue || manifest.SourceBytes.Value <= 0 ||
+             manifest.SourceSha256 is not { Length: 64 } ||
+             !manifest.SourceSha256.All(Uri.IsHexDigit)))
+            throw new InvalidDataException("Package manifest source identity is incomplete or invalid.");
         if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 32 ||
             manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 1024))
             throw new InvalidDataException("Package manifest limitations are missing or exceed the supported bounds.");
         if (manifest.Mips is null || manifest.MipCount is < 1 or > Xbox360TiledDdsMipPackageWriter.MaximumMipCount ||
             manifest.Mips.Count != manifest.MipCount)
             throw new InvalidDataException("Package manifest mip count is invalid.");
+
+        if (originalSourcePath is not null)
+        {
+            string source = Path.GetFullPath(originalSourcePath);
+            if (!File.Exists(source) || HasReparsePointInPath(source))
+                throw new InvalidDataException("Original DDS source is missing or traverses a reparse point.");
+            if (manifest.SourceFileName is null || !manifest.SourceBytes.HasValue ||
+                manifest.SourceSha256 is null)
+                throw new InvalidDataException("Package manifest does not contain source identity required for source verification.");
+            var sourceInfo = new FileInfo(source);
+            if (!string.Equals(sourceInfo.Name, manifest.SourceFileName, StringComparison.Ordinal) ||
+                sourceInfo.Length != manifest.SourceBytes.Value)
+                throw new InvalidDataException("Original DDS source filename or byte count does not match the package manifest.");
+            (string actualSourceHash, long actualSourceBytes) = HashFile(source, cancellationToken);
+            if (actualSourceBytes != manifest.SourceBytes.Value ||
+                !CryptographicOperations.FixedTimeEquals(
+                    Convert.FromHexString(actualSourceHash),
+                    Convert.FromHexString(manifest.SourceSha256)))
+                throw new InvalidDataException("Original DDS source length or SHA-256 does not match the package manifest.");
+        }
 
         int expectedBytesPerBlock = manifest.Format == "BC1" ? 8 : 16;
         int baseWidth = manifest.Mips[0]?.Width ?? 0;
@@ -143,10 +179,11 @@ public static class Xbox360TiledDdsMipPackageVerifier
             if (payloadInfo.Length != entry.SizeBytes)
                 throw new InvalidDataException($"Manifest mip {level} payload length does not match its declared size.");
 
-            string actualHash = HashFile(payloadPath, cancellationToken);
-            if (!CryptographicOperations.FixedTimeEquals(
+            (string actualHash, long actualPayloadBytes) = HashFile(payloadPath, cancellationToken);
+            if (actualPayloadBytes != entry.SizeBytes ||
+                !CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(actualHash), Convert.FromHexString(entry.Sha256)))
-                throw new InvalidDataException($"Manifest mip {level} SHA-256 digest does not match its payload.");
+                throw new InvalidDataException($"Manifest mip {level} payload length or SHA-256 digest does not match its payload.");
 
             totalBytes = checked(totalBytes + entry.SizeBytes);
             if (totalBytes > Xbox360TiledDdsMipPackageWriter.MaximumPackageBytes)
@@ -156,11 +193,187 @@ public static class Xbox360TiledDdsMipPackageVerifier
         if (manifest.TotalBytes != totalBytes)
             throw new InvalidDataException("Manifest aggregate byte count does not match the verified payloads.");
 
+        // A valid manifest must describe the complete package directory, not just
+        // a subset of files. Reject stale payloads, unlisted files, subdirectories,
+        // and reparse points so downstream consumers see one unambiguous inventory.
+        string assembledPackagePath = Path.Combine(
+            root, Xbox360TiledDdsMipPackageWriter.AssembledResourcePackageFileName);
+        string assembledLayoutPath = Path.Combine(
+            root, Xbox360TiledDdsMipPackageWriter.AssembledResourceLayoutFileName);
+        bool hasAssembledPackage = File.Exists(assembledPackagePath) || Directory.Exists(assembledPackagePath);
+        bool hasAssembledLayout = File.Exists(assembledLayoutPath) || Directory.Exists(assembledLayoutPath);
+        if (hasAssembledPackage != hasAssembledLayout)
+            throw new InvalidDataException("DDS package contains only one file of the assembled resource/layout pair.");
+
+        var expectedEntries = new HashSet<string>(StringComparer.Ordinal)
+        {
+            Xbox360TiledDdsMipPackageWriter.ManifestFileName
+        };
+        for (int level = 0; level < manifest.Mips.Count; level++)
+            expectedEntries.Add($"mip-{level:D2}.bin");
+        if (hasAssembledPackage)
+        {
+            expectedEntries.Add(Xbox360TiledDdsMipPackageWriter.AssembledResourcePackageFileName);
+            expectedEntries.Add(Xbox360TiledDdsMipPackageWriter.AssembledResourceLayoutFileName);
+        }
+
+        int actualEntries = 0;
+        foreach (string entryPath in Directory.EnumerateFileSystemEntries(root))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++actualEntries > Xbox360TiledDdsMipPackageWriter.MaximumMipCount + 3)
+                throw new InvalidDataException("Package directory exceeds the supported file inventory.");
+            FileAttributes attributes = File.GetAttributes(entryPath);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Package directory contains a reparse point.");
+            if ((attributes & FileAttributes.Directory) != 0)
+                throw new InvalidDataException("Package directory contains an unexpected subdirectory.");
+            if (!expectedEntries.Remove(Path.GetFileName(entryPath)))
+                throw new InvalidDataException($"Package contains an unlisted or duplicate file: {Path.GetFileName(entryPath)}");
+        }
+        if (expectedEntries.Count != 0)
+            throw new InvalidDataException("Package directory is missing one or more manifest-declared files.");
+
+        if (hasAssembledPackage)
+        {
+            Xbox360TextureResourcePackageVerificationReport assembledVerification =
+                new Xbox360TextureResourcePackageVerifier().Verify(
+                    assembledLayoutPath, assembledPackagePath, cancellationToken);
+            if (!assembledVerification.IsValid || assembledVerification.Layout is null ||
+                !MatchesAssembledResource(assembledVerification.Layout, manifest))
+                throw new InvalidDataException(
+                    "DDS assembled Xenos resource package or layout descriptor does not reconcile with its mip manifest: " +
+                    string.Join("; ", assembledVerification.Errors.Take(16)));
+            VerifyAssembledMipPayloads(
+                assembledPackagePath, manifest, cancellationToken);
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         if (HasReparsePointInPath(root))
             throw new InvalidDataException("Package directory path changed during verification.");
 
         return manifest;
+    }
+
+    private static void VerifyAssembledMipPayloads(
+        string packagePath,
+        Xbox360TiledDdsMipPackageManifest manifest,
+        CancellationToken cancellationToken)
+    {
+        using var package = new FileStream(
+            packagePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        if (package.Length != manifest.TotalBytes)
+            throw new InvalidDataException("Assembled DDS resource length differs from its mip manifest.");
+
+        byte[] buffer = new byte[128 * 1024];
+        long expectedOffset = 0;
+        for (int i = 0; i < manifest.Mips.Count; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TiledDdsMipPackageEntry mip = manifest.Mips[i];
+            package.Position = expectedOffset;
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long remaining = mip.SizeBytes;
+            while (remaining > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int requested = (int)Math.Min(buffer.Length, remaining);
+                int read = package.Read(buffer, 0, requested);
+                if (read == 0)
+                    throw new EndOfStreamException(
+                        $"Assembled DDS resource ended inside mip {mip.MipLevel}.");
+                hash.AppendData(buffer, 0, read);
+                remaining -= read;
+            }
+            string assembledMipHash = Convert.ToHexString(hash.GetHashAndReset());
+            if (!string.Equals(assembledMipHash, mip.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(
+                    $"Assembled DDS resource mip {mip.MipLevel} does not match the independently verified mip payload SHA-256.");
+            expectedOffset = checked(expectedOffset + mip.SizeBytes);
+        }
+        if (expectedOffset != package.Length)
+            throw new InvalidDataException("Assembled DDS resource contains bytes outside the declared mip payload ranges.");
+    }
+
+    private static bool MatchesAssembledResource(
+        Xbox360TextureResourceLayout layout,
+        Xbox360TiledDdsMipPackageManifest manifest)
+    {
+        Xbox360TextureResourceFormat expectedFormat = manifest.Format switch
+        {
+            "BC1" => Xbox360TextureResourceFormat.BC1,
+            "BC2" => Xbox360TextureResourceFormat.BC2,
+            "BC3" => Xbox360TextureResourceFormat.BC3,
+            "BC5" => Xbox360TextureResourceFormat.BC5,
+            _ => (Xbox360TextureResourceFormat)(-1)
+        };
+        if (manifest.Mips.Count == 0)
+            return false;
+        long baseBytes = manifest.Mips[0].SizeBytes;
+        long mipBytes = manifest.TotalBytes - baseBytes;
+        if (layout.Dimension != Xbox360TextureResourceDimension.Texture2D ||
+            layout.Width != manifest.Mips[0].Width ||
+            layout.Height != manifest.Mips[0].Height ||
+            layout.Depth != 1 || layout.ArraySize != 1 ||
+            layout.Format != expectedFormat ||
+            !Enum.TryParse(manifest.Mips[0].EndianMode, ignoreCase: false,
+                out Xbox360TextureEndianMode expectedEndian) ||
+            layout.EndianMode != expectedEndian ||
+            !layout.IsTiled || layout.PackedMipTail ||
+            layout.MinimumMipLevel != 0 ||
+            layout.MaximumMipLevel != manifest.MipCount - 1 ||
+            layout.BaseDataOffset != 0 ||
+            layout.BaseDataLength != baseBytes ||
+            layout.MipDataOffset != baseBytes ||
+            layout.MipDataLength != mipBytes ||
+            layout.Subresources is null ||
+            layout.Subresources.Count != manifest.Mips.Count)
+            return false;
+
+        long expectedOffset = 0;
+        for (int i = 0; i < manifest.Mips.Count; i++)
+        {
+            Xbox360TiledDdsMipPackageEntry mip = manifest.Mips[i];
+            Xbox360TextureResourceSubresource subresource = layout.Subresources[i];
+            if (subresource.MipLevel != mip.MipLevel ||
+                subresource.ArraySlice != 0 ||
+                subresource.DataOffset != expectedOffset ||
+                subresource.DataLength != mip.SizeBytes ||
+                subresource.WidthInBlocks != mip.WidthInBlocks ||
+                subresource.HeightInBlocks != mip.HeightInBlocks ||
+                subresource.DepthInBlocks != 1 ||
+                subresource.PitchInBlocks != mip.PitchInBlocks)
+                return false;
+            expectedOffset = checked(expectedOffset + mip.SizeBytes);
+        }
+        return expectedOffset == manifest.TotalBytes;
+    }
+
+    private static void RejectDuplicateProperties(
+        JsonElement element,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!names.Add(property.Name))
+                    throw new InvalidDataException(
+                        $"Package manifest contains duplicate JSON property '{path}.{property.Name}'.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name, cancellationToken);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, $"{path}[{index++}]", cancellationToken);
+        }
     }
 
     private static int MaximumMipLevels(int width, int height)
@@ -175,19 +388,28 @@ public static class Xbox360TiledDdsMipPackageVerifier
         return levels;
     }
 
-    private static string HashFile(string path, CancellationToken cancellationToken)
+    private static (string Sha256, long BytesRead) HashFile(
+        string path,
+        CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        long initialLength = stream.Length;
         byte[] buffer = new byte[128 * 1024];
+        long bytesRead = 0;
         int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             hash.AppendData(buffer, 0, read);
+            bytesRead = checked(bytesRead + read);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return Convert.ToHexString(hash.GetHashAndReset());
+        if (stream.Length != initialLength || bytesRead != initialLength)
+            throw new InvalidDataException("A package file changed length while its digest was being verified.");
+        return (Convert.ToHexString(hash.GetHashAndReset()), bytesRead);
     }
 
     private static bool HasReparsePointInPath(string path)
