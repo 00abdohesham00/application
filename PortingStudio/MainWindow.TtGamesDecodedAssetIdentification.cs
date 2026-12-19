@@ -42,13 +42,12 @@ public partial class MainWindow
                 () => new TtGamesDecodedAssetIdentifier().Identify(folderDialog.FolderName, token), token);
             token.ThrowIfCancellationRequested();
 
-            string recognized = string.Join("\n", result.Findings
-                .Where(item => item.DetectedFormat != "Unknown")
-                .GroupBy(item => item.DetectedFormat)
-                .OrderBy(group => group.Key, StringComparer.Ordinal)
-                .Select(group => $"{group.Key}: {group.Count():N0}"));
+            string recognized = string.Join("\n", result.Categories
+                .Select(category =>
+                    $"{category.DetectedFormat}: {category.Files:N0} file(s), {category.Bytes:N0} bytes " +
+                    $"({category.Confidence} confidence; {category.SuggestedExtension})"));
             if (string.IsNullOrWhiteSpace(recognized))
-                recognized = "No supported signatures were recognized.";
+                recognized = "No decoded records were available for classification.";
 
             StatusText.Text = "Decoded TT Games asset identification completed.";
             FooterText.Text = $"Inspected {result.FilesInspected:N0} records ({result.BytesInspected:N0} bytes); " +
@@ -58,7 +57,7 @@ public partial class MainWindow
                 $"Bytes inspected: {result.BytesInspected:N0}\n" +
                 $"Recognized: {result.RecognizedFiles:N0}\n" +
                 $"Unknown: {result.UnknownFiles:N0}\n\n" +
-                recognized + "\n\n" +
+                "Format breakdown:\n" + recognized + "\n\n" +
                 $"Inventory: {result.ReportPath}\n\n" +
                 string.Join("\n", result.Warnings),
                 "Decoded asset identification complete",
