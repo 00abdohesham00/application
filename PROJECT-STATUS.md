@@ -1,3 +1,12 @@
+## 2026-12-20 — Verified AssetScene texture → Xenos RGBA8 surface conversion
+
+- Added `AssetSceneXenosTextureEncoder` to convert embedded linear RGBA8/BGRA8 AssetScene 2D textures into the existing Xenos tiled-surface intermediate.
+- Requires explicit caller-selected pitch and endian mode. BGRA8 is channel-reordered to RGBA8 before the existing endian/tiling encoder is used.
+- Validates source kind, format, linear layout, dimensions, exact byte count, single-level mip descriptor and pitch alignment. Unsupported compressed, non-linear, array, volume, cubemap and multi-mip cases are rejected explicitly.
+- Independently untile-reads the generated output and compares the restored logical pixel bytes against the normalized source. Returns SHA-256 identities for source payload and tiled output plus explicit limitations.
+- Added focused OBJ AssetScene regression checks for successful embedded-texture conversion, output digest/metadata, unsupported compressed formats, mismatched mip descriptors, invalid pitch and cancellation.
+- The result is an in-memory Xenos-tiled surface intermediate, not a native XPR/XG resource, game-specific texture layout, packed mip chain or proof of runtime compatibility. Windows CI verification is pending for this checkpoint.
+
 ## 2026-12-19 — OBJ/MTL AssetScene adapter and desktop export action (Windows CI passed)
 
 **Code checkpoint:** `97c1c291b67809700f8c2e1ca436cb2224594b75`  
