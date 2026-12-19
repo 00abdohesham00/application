@@ -12,3 +12,10 @@ The audit:
 - Writes through a temporary file and refuses to overwrite the source or an existing report. The UI exposes cancellation.
 
 A dependency-closed and structurally valid AssetScene is still only an engine-neutral intermediate. This audit does not create native Xbox 360 XPR/XG resources, shader microcode, executable/runtime integration or a playable title package.
+
+
+## Pipeline dependency manifest
+
+The AssetScene pipeline's WriteSceneStage now writes `assetscene.dependencies.v1.json` next to `assetscene.v1.json`. The manifest contains the typed graph and SHA-256 of the exact AssetScene JSON bytes. It is deterministic for identical source scenes (no generation timestamp), read back before publication, and included in `run-record.json` output hashes. The pipeline refuses publication if dependency resolution is not closed or the manifest cannot be read back consistently.
+
+The desktop dependency-audit report remains a separate user-invoked audit and includes validation findings and a source hash. Neither report represents a native Xbox 360 load-order/resource package.
