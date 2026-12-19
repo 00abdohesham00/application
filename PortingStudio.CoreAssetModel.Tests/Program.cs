@@ -66,6 +66,15 @@ try
     Check("unsupported vertex element enum is reported without throwing", Has(AssetSceneValidator.Validate(invalidElementFormat), "MSH-ELEMENT-ENUM"));
     Check("unsupported texture enum is reported without throwing", Has(AssetSceneValidator.Validate(good with { Textures = new[] { good.Textures[0] with { Format = (TextureFormat)999 } } }), "TEX-ENUM"));
     Check("unsupported index enum is reported without reading malformed index data", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Indices = good.Meshes[0].Indices with { Format = (IndexFormat)999 } } } }), "MSH-INDEX-ENUM"));
+    Check("null scene returns a validation finding instead of throwing", Has(AssetSceneValidator.Validate(null), "SCN-NULL"));
+    Check("null required collection returns a validation finding instead of throwing", Has(AssetSceneValidator.Validate(good with { Materials = null! }), "SCN-COLLECTION-NULL"));
+    Check("null mesh entry is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Meshes = new MeshAsset[] { null! } }), "SCN-ASSET-NULL"));
+    Check("null texture payload is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Textures = new[] { good.Textures[0] with { Data = null! } } }), "TEX-NULL"));
+    Check("null vertex element list is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Streams = new[] { good.Meshes[0].Streams[0] with { Elements = null! }, good.Meshes[0].Streams[1] } } }), "MSH-STREAM-NULL"));
+    Check("null animation channel payload is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Clips = new[] { good.Clips[0] with { Channels = new[] { good.Clips[0].Channels[0] with { Times = null! } } } } }), "ANM-CHANNEL-NULL"));
+    Check("non-finite material parameter is rejected", Has(AssetSceneValidator.Validate(good with { Materials = new[] { good.Materials[0] with { Parameters = new Dictionary<string, float[]> { ["roughness"] = new[] { float.NaN } } } } }), "MAT-PARAM"));
+    Check("invalid coordinate scale is rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Coordinates = good.Meshes[0].Coordinates with { UnitScaleMeters = 0 } } } }), "COORD-METADATA"));
+
 
     var noTex = good with { Textures = Array.Empty<TextureAsset>() };
     Check("dangling material->texture reference rejected", Has(AssetSceneValidator.Validate(noTex), "MAT-TEX-REF"));
