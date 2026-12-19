@@ -96,12 +96,12 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
                     !Path.GetExtension(mtl).Equals(".mtl", StringComparison.OrdinalIgnoreCase) ||
                     !Path.GetExtension(psmb).Equals(".psmb", StringComparison.OrdinalIgnoreCase))
                     issues.Add("Material-shader batch contains a source path with an unexpected extension.");
-                if (!objPaths.Add(item.SourceObjRelativePath.Replace('\\\\', '/')) ||
-                    !mtlPaths.Add(item.MaterialLibraryRelativePath.Replace('\\\\', '/')))
+                if (!objPaths.Add(item.SourceObjRelativePath.Replace('\\', '/')) ||
+                    !mtlPaths.Add(item.MaterialLibraryRelativePath.Replace('\\', '/')))
                     issues.Add("Material-shader batch contains a duplicate OBJ or MTL source path.");
-                if (!packagePaths.Add(item.OutputRelativePath.Replace('\\\\', '/')))
+                if (!packagePaths.Add(item.OutputRelativePath.Replace('\\', '/')))
                     issues.Add("Material-shader batch contains a duplicate output package path.");
-                string normalizedOutput = item.OutputRelativePath.Replace('\\\\', '/');
+                string normalizedOutput = item.OutputRelativePath.Replace('\\', '/');
                 const string outputPrefix = "Xbox360-Preparation/MaterialShaders/";
                 if (!normalizedOutput.StartsWith(outputPrefix, StringComparison.Ordinal))
                     issues.Add($"Material-shader package is outside its designated output directory: {item.OutputRelativePath}");
@@ -191,7 +191,7 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
     private static string ResolveRelative(string root, string relative, string description)
     {
         if (string.IsNullOrWhiteSpace(relative) || Path.IsPathRooted(relative) ||
-            relative.Contains(':') || relative.Contains('\\\\'))
+            relative.Contains(':') || relative.Contains('\\'))
             throw new InvalidDataException($"{description} path is empty, rooted or malformed.");
         string[] segments = relative.Split('/');
         if (segments.Any(segment => segment.Length == 0 || segment is "." or ".."))
