@@ -8,7 +8,7 @@ public sealed record Xbox360PreparedPackageAuditFinding(
 
 public sealed record Xbox360PreparedPackageReadinessReport(
     string Schema, DateTimeOffset GeneratedUtc, string PackageDirectory,
-    bool IsInternallyConsistent, bool NativeXbox360BuildReady,
+    bool IsInternallyConsistent, bool PackageIntegrityVerified, bool NativeXbox360BuildReady,
     int FilesDiscovered, int ChecksPassed, int ChecksFailed, int ChecksInformational,
     IReadOnlyList<Xbox360PreparedPackageAuditFinding> Findings,
     IReadOnlyList<string> NativeBuildBlockers);
@@ -88,11 +88,13 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     new PreparedPackageManifestService().Verify(root, packageManifest, cancellationToken);
                 if (!result.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+                packageIntegrityVerified = true;
             }, "Package inventory, file sizes, hashes and exact file set verified.");
         }
         else Add("Package integrity", packageManifest, "INFO",
             "No prepared-package integrity manifest was found; package-wide hashes were not checked.");
 
+        bool packageIntegrityVerified = false;
         string[] vertexManifests = Find(files, Xbox360VertexStreamPackageWriter.ManifestFileName);
         foreach (string manifest in vertexManifests)
         {
@@ -178,8 +180,8 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         cancellationToken.ThrowIfCancellationRequested();
         FileSystemPathSafety.RejectReparsePoints(root, "Prepared package audit root");
         return new(
-            "PortingStudio.Xbox360PreparedPackageReadiness.v1", DateTimeOffset.UtcNow,
-            new DirectoryInfo(root).Name, failed == 0, false, files.Length,
+            "PortingStudio.Xbox360PreparedPackageReadiness.v2", DateTimeOffset.UtcNow,
+            new DirectoryInfo(root).Name, failed == 0, packageIntegrityVerified, false, files.Length,
             passed, failed, informational, findings.AsReadOnly(),
             [
                 "Native XDK/XPR/XG resource serialization and title-specific resource headers are not generated.",
