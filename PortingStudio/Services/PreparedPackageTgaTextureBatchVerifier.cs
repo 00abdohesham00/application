@@ -134,7 +134,7 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                         issues.Add($"TGA source size changed: {item.SourceRelativePath}");
                         continue;
                     }
-                    string sourceHash = Convert.ToHexString(SHA256.HashData(source));
+                    string sourceHash = ComputeSha256(source, cancellationToken);
                     if (!string.Equals(sourceHash, item.SourceSha256, StringComparison.OrdinalIgnoreCase))
                     {
                         issues.Add($"TGA source SHA-256 changed: {item.SourceRelativePath}");
@@ -345,6 +345,20 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
         string relative = Path.GetRelativePath(root, path);
         return !Path.IsPathRooted(relative) && relative != ".." &&
             !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static bool IsSha256(string? value) =>
