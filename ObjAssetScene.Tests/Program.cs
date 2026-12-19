@@ -263,7 +263,16 @@ f 1/1/1 2/2/1 3/3/1
     string manyMaterialsPath = Path.Combine(temp, "many-textures.mtl");
     string manyObjPath = Path.Combine(temp, "many-textures.obj");
     var manyMaterials = new System.Text.StringBuilder();
-    var manyObj = new System.Text.StringBuilder("mtllib many-textures.mtl\\nv 0 0 0\\nv 1 0 0\\nv 0 1 0\\nvt 0 0\\nvt 1 0\\nvt 0 1\\nvn 0 0 1\\n");
+    var manyObj = new System.Text.StringBuilder("""
+mtllib many-textures.mtl
+v 0 0 0
+v 1 0 0
+v 0 1 0
+vt 0 0
+vt 1 0
+vt 0 1
+vn 0 0 1
+""");
     string onePixelPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=";
     for (int textureIndex = 0; textureIndex < 65; textureIndex++)
     {
