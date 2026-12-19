@@ -893,3 +893,5 @@ The status and handoff documents are being refreshed after this verified code ch
 - Motivation: recursive enumeration can traverse a junction/symlink before a later safety check gets a chance to inspect it, potentially escaping the selected extraction root during verification.
 - Code commit: `460537d2b16b49c4007182a5a70e147cc1589d8a`; status documentation commit: `ac7dd97773a0e4ef890668a53a0d994bc386ab8d`.
 - Windows CI status must be checked before treating this security fix as verified or asking the user to pull.
+
+- Added a Windows regression fixture in `TtGamesDatExtraction.Tests` that creates a directory symlink to an external folder and asserts the verifier reports the reparse point without enumerating the external sentinel file. Test addition commit: `0e60e94fe98984eab4a12e0016a4da99c51cae93`; status update commit: `4809554e209ef80d0edc17b4600c48e22edaedee`.
