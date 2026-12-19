@@ -63,6 +63,9 @@ public partial class MainWindow
                 $"Materials: {result.MaterialsDirectory}\n" +
                 $"MTL bridge: {result.MaterialsMtlPath}\n" +
                 $"MTL report: {result.MaterialsMtlReportPath}\n" +
+                $"Static vertex-stream directory: {result.StaticVertexStreamDirectory}\n" +
+                $"Static vertex-stream files verified: {result.StaticVertexStreamPackagesValidated:N0}\n" +
+                $"Static vertex-stream payload: {result.StaticVertexStreamPayloadBytes:N0} bytes\n" +
                 $"Meshes / instances: {result.MeshInstances:N0}\n" +
                 $"Primitives: {result.Primitives:N0}\n" +
                 $"Vertices / triangles: {result.Vertices:N0} / {result.Triangles:N0}\n" +
