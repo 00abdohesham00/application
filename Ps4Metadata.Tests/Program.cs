@@ -152,6 +152,37 @@ try
     if (!tamperedSourceRejected)
         throw new Exception("PARAM.SFO verification accepted a source file with a different SHA-256.");
 
+    string afterSfoDirectory = Path.Combine(tempRoot, "after-sfo");
+    Directory.CreateDirectory(afterSfoDirectory);
+    string afterSfoPath = Path.Combine(afterSfoDirectory, "param-after.sfo");
+    byte[] afterSfoBytes = BuildSfoFixture();
+    int afterDataTableOffset = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(afterSfoBytes.AsSpan(12)));
+    afterSfoBytes[afterDataTableOffset] = (byte)'C';
+    File.WriteAllBytes(afterSfoPath, afterSfoBytes);
+    string afterSfoReportPath = Path.Combine(afterSfoDirectory, "param-after.sfo.metadata.json");
+    Ps4SfoMetadataExportReport afterSfoReport =
+        sfoReportService.Export(afterSfoPath, afterSfoReportPath);
+    Ps4SfoMetadataComparisonReport sfoComparison =
+        new Ps4SfoMetadataComparisonService().CompareSavedReports(sfoExportPath, afterSfoReportPath);
+    if (sfoComparison.FieldChanges.Count != 1 ||
+        sfoComparison.FieldChanges[0].Field != "Title" ||
+        sfoComparison.FieldChanges[0].Before != "Example" ||
+        sfoComparison.FieldChanges[0].After != "Cxample" ||
+        sfoComparison.EntriesChanged != 1 || sfoComparison.EntriesUnchanged != 4 ||
+        sfoComparison.EntriesAdded != 0 || sfoComparison.EntriesRemoved != 0 ||
+        sfoComparison.EntriesAmbiguous != 0)
+        throw new Exception("PARAM.SFO comparison did not identify the changed title and raw entry.");
+
+    Ps4SfoMetadataExportReport duplicateKeyReport = exportedSfo with
+    {
+        Entries = exportedSfo.Entries.Append(exportedSfo.Entries[0]).ToArray(),
+        EntryCount = exportedSfo.EntryCount + 1
+    };
+    Ps4SfoMetadataComparisonReport duplicateKeyComparison =
+        new Ps4SfoMetadataComparisonService().Compare(duplicateKeyReport, afterSfoReport);
+    if (duplicateKeyComparison.EntriesAmbiguous != 1)
+        throw new Exception("PARAM.SFO comparison must mark duplicate entry keys as ambiguous.");
+
     using (JsonDocument exportedDocument = JsonDocument.Parse(File.ReadAllBytes(sfoExportPath)))
     {
         JsonElement exportedRoot = exportedDocument.RootElement;

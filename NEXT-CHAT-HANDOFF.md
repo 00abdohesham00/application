@@ -1,3 +1,11 @@
+## PARAM.SFO report comparison (CI pending)
+
+- Added **Compare SFO Reports** to compare two saved metadata JSON reports.
+- Interpreted field differences include title/title ID/content ID, category, application/package/content versions, system and root-system firmware requirements, application type and localized titles.
+- Raw SFO entries are compared by key. Duplicate keys on either side are explicitly marked ambiguous instead of being paired arbitrarily.
+- Regression coverage checks a changed title/raw entry and duplicate-key ambiguity.
+- Comparison does not authenticate either report; use **Verify SFO Report** against each original PARAM.SFO when source provenance is required.
+
 ## PARAM.SFO report verification (CI pending)
 
 - Added **Verify SFO Report** beside the standalone report exporter.

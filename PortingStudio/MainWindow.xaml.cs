@@ -524,6 +524,79 @@ public partial class MainWindow : Window
         FooterText.Text = "The current copy step will stop and staged output will be discarded.";
     }
 
+    private async void CompareSfoMetadataReports_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog beforeDialog = new()
+        {
+            Title = "Select the earlier PARAM.SFO metadata report",
+            Filter = "SFO metadata reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (beforeDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog afterDialog = new()
+        {
+            Title = "Select the later PARAM.SFO metadata report",
+            Filter = "SFO metadata reports (*.json)|*.json|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (afterDialog.ShowDialog(this) != true)
+            return;
+
+        System.Windows.Controls.Button? compareButton = sender as System.Windows.Controls.Button;
+        if (compareButton is not null)
+            compareButton.IsEnabled = false;
+        StatusText.Text = "Comparing saved PARAM.SFO metadata reports...";
+        FooterText.Text = "Comparing interpreted fields and raw entry values. Source verification is a separate action.";
+
+        try
+        {
+            Ps4SfoMetadataComparisonReport comparison = await Task.Run(() =>
+                new Ps4SfoMetadataComparisonService().CompareSavedReports(
+                    beforeDialog.FileName, afterDialog.FileName));
+            string fields = comparison.FieldChanges.Count == 0
+                ? "No interpreted metadata fields changed."
+                : string.Join(Environment.NewLine, comparison.FieldChanges.Take(15).Select(change =>
+                    $"{change.Field}: {change.Before} → {change.After}")) +
+                  (comparison.FieldChanges.Count > 15
+                    ? Environment.NewLine + $"Additional field changes omitted: {comparison.FieldChanges.Count - 15:N0}."
+                    : string.Empty);
+            string entrySummary =
+                $"Unchanged: {comparison.EntriesUnchanged:N0} | Changed: {comparison.EntriesChanged:N0} | " +
+                $"Added: {comparison.EntriesAdded:N0} | Removed: {comparison.EntriesRemoved:N0} | " +
+                $"Ambiguous duplicate keys: {comparison.EntriesAmbiguous:N0}";
+            StatusText.Text = $"SFO comparison complete: {comparison.FieldChanges.Count:N0} field change(s)";
+            FooterText.Text = entrySummary;
+            MessageBox.Show(
+                this,
+                $"PARAM.SFO REPORT COMPARISON\n\n" +
+                $"Earlier: {comparison.BeforeSourceFileName}\n" +
+                $"Later: {comparison.AfterSourceFileName}\n\n" +
+                $"METADATA CHANGES\n{fields}\n\n" +
+                $"RAW ENTRY SUMMARY\n{entrySummary}\n\n" +
+                "Duplicate keys are marked ambiguous rather than guessed. Compare saved reports only; use Verify SFO Report to validate each report against its original file.",
+                "PARAM.SFO metadata comparison",
+                MessageBoxButton.OK,
+                comparison.EntriesAmbiguous == 0
+                    ? MessageBoxImage.Information
+                    : MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PARAM.SFO comparison failed";
+            MessageBox.Show(this, ex.Message, "PARAM.SFO comparison error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (compareButton is not null)
+                compareButton.IsEnabled = true;
+        }
+    }
+
     private async void VerifySfoMetadataReport_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog reportDialog = new()

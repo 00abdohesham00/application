@@ -143,6 +143,14 @@
                     Background="#426B64"
                     ToolTip="Verify extracted metadata files and re-hash each plaintext entry against the original PKG; encrypted content is never decrypted."/>
             <Button DockPanel.Dock="Right"
+                    Content="Compare SFO Reports"
+                    Click="CompareSfoMetadataReports_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#526B82"
+                    ToolTip="Compare two saved PARAM.SFO JSON reports, including title/version/firmware fields and per-key raw entry changes; verify reports against their sources separately when provenance is required."/>
+            <Button DockPanel.Dock="Right"
                     Content="Verify SFO Report"
                     Click="VerifySfoMetadataReport_Click"
                     VerticalAlignment="Center"
