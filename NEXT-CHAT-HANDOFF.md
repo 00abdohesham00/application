@@ -855,6 +855,7 @@ The status and handoff documents are being refreshed after this verified code ch
 - Detects fixed signatures for DDS, PNG, JPEG, GLB v2, ZIP, RIFF/WEBP, KTX2, Ogg and FLAC; TGA, OBJ, MTL and glTF JSON are only medium-confidence candidates.
 - Produces `asset-identification.json` with record index, filename, size, SHA-256, format, suggested extension, confidence and a next-validator note.
 - Reads only a 64 KiB prefix for classification and streams the full SHA-256 with cancellation. Enforces 100,000 files / 2 GiB aggregate, rejects empty files and reparse points, and never renames or mutates decoded records.
+- Wired the scan into MainWindow with **Identify Decoded Assets** and **Cancel Asset Scan** controls; scanning runs asynchronously and displays format counts and the report path.
 - Added tests for PNG/GLB recognition, unknown records, source preservation, hash/size provenance and cancellation; added `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
 - CI is pending. Run the Windows WPF Release build and `TtGamesDatExtraction.Tests`; do not call the work validated until those checks pass.
 - Next: connect signature findings to dedicated structural validators without guessing asset types; then work toward logical archive-path reconstruction and title-specific NuResource parsing. Native XPR/XG, official shader microcode, PS4 PKG decryption and runtime integration remain major blockers.
