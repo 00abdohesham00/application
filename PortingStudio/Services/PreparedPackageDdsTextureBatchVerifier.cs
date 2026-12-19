@@ -66,7 +66,7 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
             PreparedPackageDdsTextureBatchReport report =
                 JsonSerializer.Deserialize<PreparedPackageDdsTextureBatchReport>(bytes, JsonOptions)
                 ?? throw new InvalidDataException("DDS batch report is empty.");
-            if (!string.Equals(report.Schema, "PortingStudio.PreparedPackageDdsTextureBatch.v1",
+            if (!string.Equals(report.Schema, "PortingStudio.PreparedPackageDdsTextureBatch.v2",
                 StringComparison.Ordinal))
                 issues.Add("DDS batch report schema is unsupported.");
             if (report.GeneratedUtc == default)
@@ -125,7 +125,7 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
                         issues.Add($"DDS source byte count changed: {item.SourceRelativePath}");
                         continue;
                     }
-                    string hash = Convert.ToHexString(SHA256.HashData(source));
+                    string hash = ComputeSha256(source, cancellationToken);
                     if (!string.Equals(hash, item.SourceSha256, StringComparison.OrdinalIgnoreCase))
                     {
                         issues.Add($"DDS source SHA-256 changed: {item.SourceRelativePath}");
@@ -134,6 +134,15 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
                 }
 
                 FileSystemPathSafety.RejectReparsePoints(outputPath, "DDS batch output package");
+                string assembledPackagePath = Path.Combine(
+                    outputPath, Xbox360DdsMipResourcePackageAssembler.PackageFileName);
+                string assembledLayoutPath = Path.Combine(
+                    outputPath, Xbox360DdsMipResourcePackageAssembler.LayoutFileName);
+                if (!File.Exists(assembledPackagePath) || !File.Exists(assembledLayoutPath))
+                {
+                    issues.Add($"DDS batch package is missing its assembled Xenos resource or layout descriptor: {item.SourceRelativePath}");
+                    continue;
+                }
                 Xbox360TiledDdsMipPackageManifest manifest =
                     Xbox360TiledDdsMipPackageVerifier.Verify(outputPath, cancellationToken);
                 if (manifest.SourceBytes != item.SourceBytes ||
@@ -160,14 +169,38 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
                 string sourcePath = ResolveRelative(root, skipped.SourceRelativePath, "Skipped DDS source");
                 if (!sourcePaths.Add(skipped.SourceRelativePath.Replace('\\', '/')))
                     issues.Add($"DDS batch report contains a duplicate source path: {skipped.SourceRelativePath}");
-                if (string.IsNullOrWhiteSpace(skipped.Reason) || skipped.Reason.Length > 4096)
-                    issues.Add($"Skipped DDS reason is missing or oversized: {skipped.SourceRelativePath}");
+                if (skipped.SourceBytes is <= 0 or > MaximumSourceBytes ||
+                    !IsSha256(skipped.SourceSha256) ||
+                    string.IsNullOrWhiteSpace(skipped.Reason) || skipped.Reason.Length > 4096)
+                {
+                    issues.Add($"Skipped DDS source identity or reason is invalid: {skipped.SourceRelativePath}");
+                    continue;
+                }
                 if (!File.Exists(sourcePath))
+                {
                     issues.Add($"Skipped DDS source is missing: {skipped.SourceRelativePath}");
-                else
-                    FileSystemPathSafety.RejectReparsePoints(sourcePath, "Skipped DDS source");
-                if (File.Exists(sourcePath))
-                    sourcesVerified++;
+                    continue;
+                }
+
+                FileSystemPathSafety.RejectReparsePoints(sourcePath, "Skipped DDS source");
+                using (var skippedStream = new FileStream(
+                    sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    128 * 1024, FileOptions.SequentialScan))
+                {
+                    if (skippedStream.Length != skipped.SourceBytes)
+                    {
+                        issues.Add($"Skipped DDS source size changed: {skipped.SourceRelativePath}");
+                        continue;
+                    }
+                    string skippedHash = ComputeSha256(skippedStream, cancellationToken);
+                    if (!string.Equals(skippedHash, skipped.SourceSha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add($"Skipped DDS source SHA-256 changed: {skipped.SourceRelativePath}");
+                        continue;
+                    }
+                }
+                sourceBytesVerified = checked(sourceBytesVerified + skipped.SourceBytes);
+                sourcesVerified++;
             }
 
             string[] actualDirectories = Directory.EnumerateDirectories(outputRoot)
@@ -196,6 +229,24 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
         PreparedPackageDdsTextureBatchVerificationReport Result() => new(
             issues.Count == 0, sourcesVerified, packagesVerified,
             sourceBytesVerified, payloadBytesVerified, issues.ToArray());
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        long bytesRead = 0;
+        int count;
+        while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, count);
+            bytesRead = checked(bytesRead + count);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (bytesRead != stream.Length)
+            throw new IOException("DDS source length changed while its SHA-256 was being verified.");
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static string ResolveRelative(string root, string relative, string description)
