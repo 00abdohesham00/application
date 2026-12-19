@@ -54,6 +54,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
     public const string ReportFileName = "assetscene-xenos-texture-batch.json";
     private const int MaximumScenes = 256;
     private const int MaximumTextures = 4096;
+    private const long MaximumAggregateOutputBytes = 2L * 1024 * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -124,6 +125,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     int pitch = checked((texture.Width + 31) / 32 * 32);
                     AssetSceneXenosTextureEncodingResult encoded =
                         new AssetSceneXenosTextureEncoder().Encode(texture, pitch, endianMode, cancellationToken);
+                    if (encoded.TiledPayloadBytes > MaximumAggregateOutputBytes - outputBytes)
+                        throw new InvalidDataException("AssetScene Xenos texture batch exceeds the 2 GiB aggregate output limit.");
                     string safeId = SafeSegment(texture.Id);
                     string outputRelative = Path.GetRelativePath(sceneRoot, scenePath).Replace('\\', '/')
                         .Replace('/', '_') + "." + safeId + "." + ordinal.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".rgba8.xenos";
@@ -178,7 +181,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         if (report is null || report.Schema != "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v2" ||
             report.Items is null || report.Skipped is null || report.ScenesDiscovered < 1 ||
             report.TexturesDiscovered < report.TexturesConverted || report.TexturesConverted != report.Items.Count ||
-            report.UnsupportedTexturesSkipped != report.Skipped.Count || report.OutputBytes < 0 ||
+            report.UnsupportedTexturesSkipped != report.Skipped.Count ||
+            report.OutputBytes < 0 || report.OutputBytes > MaximumAggregateOutputBytes ||
             (report.TexturesConverted == 0 && report.OutputBytes != 0))
             throw new InvalidDataException("AssetScene Xenos texture report header or counters are invalid.");
         long totalBytes = 0;
