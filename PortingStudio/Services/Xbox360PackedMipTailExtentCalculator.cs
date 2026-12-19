@@ -43,6 +43,38 @@ public sealed class Xbox360PackedMipTailExtentCalculator
             return NotAssessable(plan, "Packed mip plan dimensions, format, mip list, or first packed level are invalid.");
         }
 
+        if (plan.Levels.Count is < 1 or > Xbox360TextureResourceLayoutReader.MaximumMipLevels)
+            return NotAssessable(plan, "Packed mip plan must contain between 1 and 32 explicit mip entries.");
+
+        int maximumMipLevel = plan.Levels.Max(level => level.MipLevel);
+        if (maximumMipLevel < 0 ||
+            plan.Levels.Count != maximumMipLevel + 1 ||
+            plan.Levels.Select(level => level.MipLevel).Distinct().Count() != plan.Levels.Count)
+            return NotAssessable(plan, "Packed mip plan must contain one unique, contiguous entry for every level from zero through its maximum.");
+
+        Xbox360PackedMipTailPlan canonicalPlan;
+        try
+        {
+            canonicalPlan = new Xbox360PackedMipTailPlanner().Plan(
+                plan.Dimension, plan.Width, plan.Height, plan.Depth,
+                plan.Format, maximumMipLevel, cancellationToken);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or OverflowException)
+        {
+            return NotAssessable(plan, "Packed mip plan parameters cannot be independently reproduced: " + ex.Message);
+        }
+
+        for (int i = 0; i < canonicalPlan.Levels.Count; i++)
+        {
+            Xbox360PackedMipLevelOffset supplied = plan.Levels[i];
+            Xbox360PackedMipLevelOffset expected = canonicalPlan.Levels[i];
+            if (supplied != expected)
+                return NotAssessable(plan,
+                    $"Packed mip level {i} does not match the independently regenerated Xenia-reference mip coordinate plan.");
+        }
+        if (plan.FirstPackedMipLevel != canonicalPlan.FirstPackedMipLevel)
+            return NotAssessable(plan, "Packed mip first-level boundary does not match the independently regenerated plan.");
+
         Xbox360TextureResourceFormatGeometry geometry =
             Xbox360TextureResourceLayoutReader.GetGeometry(plan.Format);
         Xbox360PackedMipLevelOffset[] packedLevels = plan.Levels
