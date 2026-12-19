@@ -204,6 +204,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                 !IsSha256(item.OutputSha256) || item.Width < 1 || item.Height < 1 ||
                 item.PitchInPixels < item.Width || item.PitchInPixels % 32 != 0 ||
                 item.OutputBytes < 1 || item.Mips is null || item.Mips.Count != item.SourceMipCount ||
+                item.Mips.Any(mip => mip is null) ||
                 item.SourceMipCount is < 1 or > 16 || !expectedOutputs.Add(item.OutputRelativePath))
                 throw new InvalidDataException("AssetScene Xenos texture report contains an unsafe or incomplete item.");
             string scenePath = Path.GetFullPath(Path.Combine(root, item.SceneRelativePath.Replace('/', Path.DirectorySeparatorChar)));
