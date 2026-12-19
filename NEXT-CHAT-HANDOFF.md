@@ -1,13 +1,12 @@
-## Latest checkpoint — prepared-package verifier hardening (2026-12-19; CI pending)
+## Latest checkpoint — prepared-package report publication hardening (2026-12-19; CI not yet confirmed)
 
-- Added a post-read-back SHA-256 confirmation for each PSMB intermediate. The mesh report verifier now checks the digest again after parsing the PSMB geometry, reducing the chance that a file replaced between the initial hash pass and geometry read-back is accepted.
-- Added equivalent post-read-back digest confirmations for static and skinned vertex/index payloads. The verifiers now check payload integrity both before and after semantic decoding.
-- Added a readiness regression case proving that discovered PSMB files without their required mesh-conversion inventory report produce a FAIL finding.
-- Updated the prepared-package audit documentation to describe the stricter integrity checks.
-- Latest source changes were committed to `claude-code-development`; Windows GitHub Actions WPF build/regression workflow was pending at the time this handoff was written. Do not describe these latest changes as locally built or fully regression-tested until the workflow completes.
-- The current work still validates application-defined intermediate packages only. It does not provide native XDK/XPR/XG serialization, official Xbox 360 shader microcode, PS4 PKG decryption, game executable/runtime integration, or real-game end-to-end validation.
-
-
+- The readiness report writer now validates schema version, package identity, generation timestamp, finding status values, safe relative paths, bounded field sizes, and bounded finding/blocker collections before publishing.
+- It recomputes the PASS/FAIL/INFO counters from the findings and rejects inconsistent summary flags.
+- The package-integrity boolean must agree with an actual Package integrity PASS finding; a caller cannot downgrade or fabricate that declaration.
+- The writer refuses any report that claims native Xbox 360 build readiness. Native XDK/XPR/XG output, official shader microcode, executable/runtime integration and real-game validation are still outstanding.
+- Added regression cases for inconsistent counters, false package-integrity claims, false native-readiness claims, path traversal and no-overwrite behavior.
+- Latest code checkpoint: `8e3c00b130a23db40abf0f41a3c3cc13dfe88876` on `claude-code-development`.
+- This work was committed through GitHub. It has not been built locally. At the time of this handoff, no successful workflow run or status was returned for the latest commits; do not claim the newest changes passed CI.
 
 - Latest code checkpoint before this handoff note: `00c145d6eaadb594878aee45faf452c2a0fb4589`.
 - Added optional `CancellationToken` parameters to `SkeletalMeshDataValidator.Validate` and `SkeletalAnimationDataValidator.Validate`. Existing callers remain source-compatible.
