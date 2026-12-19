@@ -58,7 +58,7 @@ public partial class MainWindow
             {
                 Xbox360PreparedPackageReadinessReport report =
                     auditor.Audit(packageRoot, cancellation.Token);
-                string path = auditor.WriteReport(report, reportDialog.FileName, cancellation.Token);
+                string path = auditor.WriteReport(reportDialog.FileName, report, cancellation.Token);
                 return (Report: report, Path: path);
             }, cancellation.Token);
 
