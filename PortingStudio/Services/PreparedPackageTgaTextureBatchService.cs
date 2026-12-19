@@ -251,13 +251,17 @@ public sealed class PreparedPackageTgaTextureBatchService
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[128 * 1024];
+        long bytesRead = 0;
         int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             hash.AppendData(buffer, 0, read);
+            bytesRead = checked(bytesRead + read);
         }
         cancellationToken.ThrowIfCancellationRequested();
+        if (bytesRead != stream.Length)
+            throw new IOException("Skipped TGA source length changed while its SHA-256 was being recorded.");
         return System.Convert.ToHexString(hash.GetHashAndReset());
     }
 
