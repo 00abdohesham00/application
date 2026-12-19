@@ -109,9 +109,14 @@ public sealed class PreparedPackageVertexStreamBatchReportVerifier
                 Xbox360VertexStreamManifest? manifest = JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(manifestStream,\n                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                 if (manifest is null || manifest.SubmeshCount != item.Submeshes ||
                     manifest.VertexCount != item.Vertices || manifest.TriangleCount != item.Triangles ||
-                    item.FilesVerified != verification.FilesVerified + 1)
+                    verification.SubmeshesVerified != item.Submeshes ||
+                    verification.VerticesVerified != item.Vertices ||
+                    verification.TrianglesVerified != item.Triangles ||
+                    item.FilesVerified != verification.FilesVerified + 1 ||
+                    !Path.GetFileName(sourcePath).Equals(manifest.SourceFileName, StringComparison.OrdinalIgnoreCase) ||
+                    !ComputeSha256(sourcePath, cancellationToken).Equals(manifest.SourceSha256, StringComparison.OrdinalIgnoreCase))
                 {
-                    AddIssue($"{item.OutputRelativePath}: batch counts or verified-file count do not match the package manifest.");
+                    AddIssue($"{item.OutputRelativePath}: source PSMB identity/hash, geometry totals or verified-file count do not match the batch package manifest.");
                     continue;
                 }
 
@@ -147,6 +152,23 @@ public sealed class PreparedPackageVertexStreamBatchReportVerifier
 
     private static PreparedPackageVertexStreamBatchVerificationResult Invalid(string issue) =>
         new(false, 0, 0, [issue]);
+
+    private static string ComputeSha256(string path, CancellationToken cancellationToken)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(
+            System.Security.Cryptography.HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
 
     private static int CountPackageManifests(string root, CancellationToken cancellationToken)
     {
