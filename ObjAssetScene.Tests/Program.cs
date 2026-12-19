@@ -24,7 +24,8 @@ d 0.5
 illum 2
 map_Kd albedo.png
 """);
-    File.WriteAllBytes(Path.Combine(temp, "albedo.png"), new byte[] { 1, 2, 3, 4 });
+    File.WriteAllBytes(Path.Combine(temp, "albedo.png"),
+        Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII="));
     string obj = Path.Combine(temp, "triangle.obj");
     File.WriteAllText(obj, """
 mtllib scene.mtl
@@ -60,9 +61,12 @@ f 1/1/1 2/2/1 3/3/1
         scene.Materials.Single().Alpha == AlphaMode.Straight &&
         Math.Abs(scene.Materials.Single().Parameters["diffuseColor"][0] - 0.8f) < 0.01f &&
         Math.Abs(scene.Materials.Single().Parameters["opacity"][0] - 0.5f) < 0.001f);
-    Check("map_Kd is reported as an omitted texture payload rather than fabricated",
-        scene.Textures.Count == 0 &&
-        scene.Materials.Single().Provenance.Losses.Any(x => x.Attribute == "DiffuseTexture"));
+    Check("map_Kd image is decoded and embedded as a BGRA8 AssetScene texture",
+        scene.Textures.Count == 1 &&
+        scene.Textures.Single().Format == TextureFormat.Bgra8 &&
+        scene.Textures.Single().Data.Length == 4 &&
+        scene.Materials.Single().TextureSlots.TryGetValue("diffuse", out string? diffuseId) &&
+        diffuseId == scene.Textures.Single().Id);
     Check("material library provenance limitation is explicit",
         scene.Materials.Single().Provenance.Losses.Any(x => x.Attribute == "MaterialLibraryProvenance"));
     string sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(obj)));

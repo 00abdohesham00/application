@@ -32,3 +32,8 @@ Focused tests cover typed import, v1 compatibility without fabricated tangents, 
 
 
 Coordinate metadata now distinguishes an explicitly unknown source convention from the right-handed Y-up/Z-forward convention. OBJ imports that do not declare axes use the all-unknown representation; conversion must not infer a basis from the file extension or visual geometry.
+
+
+### OBJ/MTL diffuse texture payloads
+
+The OBJ AssetScene adapter now resolves supported MTL `map_Kd` image paths and decodes PNG, JPEG, BMP and TIFF images into linear-memory BGRA8 sRGB TextureAsset payloads. Material `diffuse` slots reference the resulting content-derived texture IDs. Each texture records the original image SHA-256 and a decode step. Missing and unsupported image files remain explicit losses; they are never represented by placeholder bytes. The conversion is an interchange decode only and does not claim native PS4 or Xbox 360 texture compatibility.

@@ -1078,3 +1078,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - AssetScene validation accepts the fully unknown tuple as an honest source state, rejects partially unknown conventions, and continues validating known axis pairs and positive finite unit scale.
 - The prepared-package OBJ-to-AssetScene stage now records genuinely unknown coordinates instead of accidentally labelling OBJ data as right-handed Y-up/Z-forward.
 - Added regression coverage for distinction from glTF-like metadata, valid fully-unknown metadata and rejection of partial unknown metadata.
+
+
+## 2026-12-19 — OBJ/MTL diffuse texture embedding
+
+- Extended the OBJ-to-AssetScene adapter to decode supported MTL map_Kd PNG, JPEG, BMP and TIFF images through the bounded WPF bitmap decoder.
+- Diffuse images are normalized to explicit BGRA8 sRGB texture payloads, assigned stable content-derived IDs, given independent SHA-256 provenance, and linked to materials through the typed diffuse texture slot.
+- Added source-size, decoded-pixel and decoded-byte limits; unsupported extensions and missing files remain explicit material losses rather than fabricated textures.
+- Added an OBJ adapter regression fixture that verifies a real PNG becomes an embedded texture and that the material's diffuse slot resolves to that texture.
+- This is an interchange-level image decode, not PS4-native texture decoding or Xenos/XPR serialization.

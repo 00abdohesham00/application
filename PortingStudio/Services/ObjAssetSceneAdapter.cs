@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Media.Media3D;
+using System.Windows.Media.Imaging;
+using System.Windows.Media;
 using PortingStudio.Core;
 
 namespace PortingStudio.Services;
@@ -64,6 +66,43 @@ public sealed class ObjAssetSceneAdapter
                 materialIds[name] = AssetIds.Create("material", logicalPath + "#mtl:" + name, hashBefore);
         }
 
+        var textures = new List<TextureAsset>();
+        var textureIdsByPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var textureWarnings = new Dictionary<string, AssetWarning>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in materialIds.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ObjMaterialDefinition definition = imported.Materials[pair.Key];
+            if (string.IsNullOrWhiteSpace(definition.DiffuseTexturePath))
+                continue;
+            string texturePath = Path.GetFullPath(definition.DiffuseTexturePath);
+            if (!File.Exists(texturePath))
+            {
+                textureWarnings[pair.Key] = new AssetWarning("OBJ-TEXTURE-MISSING",
+                    $"Diffuse texture for material '{definition.Name}' could not be found.");
+                continue;
+            }
+            FileSystemPathSafety.RejectReparsePoints(texturePath, "OBJ diffuse texture");
+            string extension = Path.GetExtension(texturePath);
+            if (!extension.Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".bmp", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".tif", StringComparison.OrdinalIgnoreCase) &&
+                !extension.Equals(".tiff", StringComparison.OrdinalIgnoreCase))
+            {
+                textureWarnings[pair.Key] = new AssetWarning("OBJ-TEXTURE-UNSUPPORTED",
+                    $"Diffuse texture for material '{definition.Name}' uses an unsupported image extension '{extension}'.");
+                continue;
+            }
+            if (!textureIdsByPath.ContainsKey(texturePath))
+            {
+                TextureAsset decoded = DecodeDiffuseTexture(texturePath, gameProfileId, cancellationToken);
+                textures.Add(decoded);
+                textureIdsByPath.Add(texturePath, decoded.Id);
+            }
+        }
+
         var materials = new List<MaterialAsset>();
         foreach (var pair in materialIds.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
         {
@@ -75,12 +114,19 @@ public sealed class ObjAssetSceneAdapter
                     "TwoSided=false placeholder.")
             };
             var warnings = new List<AssetWarning>();
+            var textureSlots = new Dictionary<string, string>(StringComparer.Ordinal);
             if (!string.IsNullOrWhiteSpace(definition.DiffuseTexturePath))
             {
-                losses.Add(new("DiffuseTexture", "The OBJ loader resolves map_Kd paths but this adapter does not decode or package image bytes.",
-                    "Texture slot omitted; retain the original MTL/image files alongside this scene."));
-                warnings.Add(new AssetWarning("OBJ-TEXTURE-NOT-EMBEDDED",
-                    $"Diffuse texture for material '{definition.Name}' is referenced by path only and is not embedded in AssetScene."));
+                string texturePath = Path.GetFullPath(definition.DiffuseTexturePath);
+                if (textureIdsByPath.TryGetValue(texturePath, out string? textureId))
+                    textureSlots["diffuse"] = textureId;
+                else
+                {
+                    losses.Add(new("DiffuseTexture", "The referenced image was unavailable or its encoding is not supported by the bounded WPF decoder.",
+                        "Texture slot omitted; original source files remain unchanged."));
+                    if (textureWarnings.TryGetValue(pair.Key, out AssetWarning? warning))
+                        warnings.Add(warning);
+                }
             }
             losses.Add(new("MaterialLibraryProvenance", "ObjMeshData does not expose the originating MTL library path/hash.",
                 "Material properties are retained, but their exact MTL source-file identity is not independently bound."));
@@ -97,7 +143,7 @@ public sealed class ObjAssetSceneAdapter
                 parameters["haloDissolveFactor"] = new[] { ToFloat(halo, "material halo dissolve") };
             materials.Add(new MaterialAsset(pair.Value, definition.Name, MakeProvenance(losses, warnings),
                 definition.Opacity < 0.999 ? AlphaMode.Straight : AlphaMode.None,
-                false, new Dictionary<string, string>(StringComparer.Ordinal), parameters,
+                false, textureSlots, parameters,
                 new[] { "wavefront-obj", "wavefront-mtl" }));
         }
 
@@ -153,7 +199,8 @@ public sealed class ObjAssetSceneAdapter
             Name = Path.GetFileNameWithoutExtension(fullPath),
             GameProfileId = gameProfileId,
             Meshes = meshes,
-            Materials = materials
+            Materials = materials,
+            Textures = textures
         };
         var validation = AssetSceneValidator.Validate(scene, cancellationToken);
         if (!validation.IsValid)
@@ -164,10 +211,69 @@ public sealed class ObjAssetSceneAdapter
         var warningsResult = imported.Warnings.Concat(new[]
         {
             "OBJ coordinates are not self-describing; the caller-supplied coordinate convention was recorded without guessing.",
-            "MTL material values are preserved as named parameters. map_Kd image paths are not decoded or embedded, and MTL library file hashes are not currently part of provenance.",
+            "MTL material values are preserved as named parameters. Supported map_Kd PNG/JPEG/BMP/TIFF images are decoded to BGRA8 and embedded; unsupported or missing images are reported as explicit losses. MTL library file hashes are not currently part of provenance.",
             "This is a neutral AssetScene representation, not a native Xbox 360 mesh/material package."
         }).ToArray();
         return new ObjAssetSceneImportResult(scene, warningsResult);
+    }
+
+    private static TextureAsset DecodeDiffuseTexture(
+        string path, string? gameProfileId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        const long maximumSourceBytes = 256L * 1024 * 1024;
+        const long maximumDecodedBytes = 128L * 1024 * 1024;
+        var info = new FileInfo(path);
+        if (!info.Exists || info.Length <= 0 || info.Length > maximumSourceBytes)
+            throw new InvalidDataException("OBJ diffuse image is empty or exceeds the 256 MiB source limit.");
+        byte[] sourceBytes = File.ReadAllBytes(path);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (sourceBytes.LongLength != info.Length)
+            throw new IOException("OBJ diffuse image changed while it was being read.");
+        string hash = Convert.ToHexString(SHA256.HashData(sourceBytes));
+        using var stream = new MemoryStream(sourceBytes, writable: false);
+        BitmapDecoder decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        if (decoder.Frames.Count == 0)
+            throw new InvalidDataException("OBJ diffuse image contains no decodable frames.");
+        BitmapSource frame = decoder.Frames[0];
+        if (frame.PixelWidth <= 0 || frame.PixelHeight <= 0 ||
+            (long)frame.PixelWidth * frame.PixelHeight > 33_554_432 ||
+            (long)frame.PixelWidth * frame.PixelHeight * 4 > maximumDecodedBytes)
+            throw new InvalidDataException("OBJ diffuse image exceeds the 32-Mi-pixel / 128 MiB decoded-image limit.");
+        var converted = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
+        converted.Freeze();
+        int stride = checked(converted.PixelWidth * 4);
+        byte[] pixels = new byte[checked(stride * converted.PixelHeight)];
+        for (int row = 0; row < converted.PixelHeight; row++)
+        {
+            if ((row & 255) == 0) cancellationToken.ThrowIfCancellationRequested();
+            converted.CopyPixels(new Int32Rect(0, row, converted.PixelWidth, 1),
+                pixels, stride, 0);
+        }
+        var source = new SourceRef("image:" + hash[..16], Path.GetFileName(path), 0, sourceBytes.LongLength, hash);
+        var provenance = new Provenance
+        {
+            Source = source,
+            GameProfileId = gameProfileId,
+            Decoder = new DecoderInfo("WPF-BitmapDecoder", "1", ConfidenceLevel.Hypothesis),
+            Steps = new[]
+            {
+                new ConversionStep("decode-diffuse-image-to-bgra8",
+                    new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        ["sourceExtension"] = Path.GetExtension(path).ToLowerInvariant(),
+                        ["pixelFormat"] = "BGRA8",
+                        ["frameIndex"] = "0"
+                    }, "1", hash, Convert.ToHexString(SHA256.HashData(pixels)))
+            }
+        };
+        return new TextureAsset(
+            AssetIds.Create("texture", Path.GetFileName(path), hash),
+            Path.GetFileName(path), provenance, SurfaceKind.Texture2D, TextureFormat.Bgra8,
+            ColorSpace.Srgb, AlphaMode.Straight, MemoryLayout.Linear,
+            converted.PixelWidth, converted.PixelHeight, 1, 1,
+            new[] { new MipLevel(0, converted.PixelWidth, converted.PixelHeight, 1, 0, pixels.LongLength) },
+            pixels);
     }
 
     private static void AddStream(List<VertexStream> streams, VertexSemantic semantic, ElementFormat format, int stride, byte[] data) =>
