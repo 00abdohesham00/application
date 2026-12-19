@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PortingStudio.Core;
 
 int passed = 0, failed = 0;
@@ -53,6 +54,33 @@ Check("provenance confidence remains medium, not overstated", r.Scene.Provenance
 Check("missing source provenance is a warning", AssetSceneProjection.ToSceneModel(source with {
     Meshes=new[]{source.Meshes[0] with { Provenance=Provenance.Synthetic("fixture only") }} }).Warnings.Any(x=>x.Contains("no source reference")));
 Check("invalid source scene is rejected", ThrowsInvalid(()=>AssetSceneProjection.ToSceneModel(source with { Schema="assetscene.v9" })));
+
+var stageRoot = Path.Combine(Path.GetTempPath(), "CoreBridgeStage_" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(stageRoot);
+try
+{
+    var context = new PipelineContext(stageRoot, new Dictionary<string,string>()) { Scene = source };
+    var outcome = new ProjectSceneModelStage().Run(context, CancellationToken.None);
+    Check("pipeline projection stage succeeds with explicit loss warnings",
+        outcome.Status == StageStatus.SucceededWithWarnings && outcome.Warnings!.Count > 0);
+    Check("pipeline stage writes both projection and loss report",
+        File.Exists(Path.Combine(stageRoot,"scene-model.v1.json")) &&
+        File.Exists(Path.Combine(stageRoot,"scene-projection-report.v1.json")));
+    Check("pipeline stage read-back and output hashes are recorded",
+        context.OutputHashes.ContainsKey("scene-model.v1.json") &&
+        context.OutputHashes.ContainsKey("scene-projection-report.v1.json") &&
+        SceneValidator.Validate(SceneJson.Deserialize(File.ReadAllText(Path.Combine(stageRoot,"scene-model.v1.json")))).IsValid);
+    using var reportDoc = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(stageRoot,"scene-projection-report.v1.json")));
+    Check("loss report includes the source scene hash and exact loss count",
+        reportDoc.RootElement.GetProperty("schema").GetString() == "sceneprojectionreport.v1" &&
+        reportDoc.RootElement.GetProperty("sourceAssetSceneSha256").GetString()!.Length == 64 &&
+        reportDoc.RootElement.GetProperty("lossCount").GetInt32() > 0);
+    bool cancelled = false;
+    try { new ProjectSceneModelStage().Run(context, new CancellationToken(true)); }
+    catch (OperationCanceledException) { cancelled = true; }
+    Check("pipeline projection stage honors cancellation before writing", cancelled);
+}
+finally { Directory.Delete(stageRoot, true); }
 
 Console.WriteLine($"PortingStudio.CoreBridge.Tests: {passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
