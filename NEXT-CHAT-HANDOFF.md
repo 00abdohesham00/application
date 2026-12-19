@@ -1,3 +1,15 @@
+## 2026-12-19 — Authorized porting sample-kit exporter and verifier (CI pending)
+
+- Added `PortingSampleKitService` for an explicit list of one to 32 user-selected files. It does not recursively scan a game directory.
+- Enforces 128 MiB per-file and 512 MiB aggregate limits; rejects duplicate sources, duplicate output names, traversal, reparse points, pre-existing destinations and cancellation.
+- Opens source files read-only while copying to a sibling staging directory; publishes only after payloads and metadata are complete.
+- Emits `porting-sample-kit.json` with purpose labels, sizes, SHA-256 hashes, aggregate totals and limitations, plus a short README.
+- Added `PortingSampleKitVerifier` to check schema, duplicate JSON properties, exact file inventory, file sizes and SHA-256 values.
+- Focused tests cover successful export, payload tampering, overwrite refusal, traversal rejection and pre-cancellation.
+- This is an evidence-bundle utility, not a game-wide scanner, PS4 package decryptor, proprietary decoder or proof of real-title format compatibility.
+- Windows push/PR CI must pass before asking the user to pull.
+- Documentation: `docs/AUTHORIZED_PORTING_SAMPLE_KIT.md`.
+
 ## 2026-12-19 — CC4 logical filename inventory (CI pending)
 
 - Extended TtGamesDatHeaderInspector with bounded CC4 name-graph parsing: null-terminated UTF-8 name strings, folder IDs, file IDs, v2 Chunk2 index hints, and logical path reconstruction.
