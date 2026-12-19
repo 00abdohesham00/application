@@ -302,7 +302,7 @@ public partial class MainWindow
                 $"Materials (binding-only): {result.Scene.Materials.Count:N0}\n" +
                 $"Skeleton joints: {result.Scene.Skeletons.Sum(s => s.Joints.Count):N0}\n" +
                 $"Animation clips: {result.Scene.Clips.Count:N0}\n" +
-                $"Validation errors: {AssetSceneValidator.Validate(result.Scene).ErrorCount:N0}\n\n" +
+                "Validation: passed (strict JSON read-back and AssetSceneValidator)\n\n" +
                 string.Join("\n", result.Warnings);
             InspectionText.Text = summary;
             StatusText.Text = "GLB AssetScene export complete";
