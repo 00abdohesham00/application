@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using PortingStudio.Core;
 
 namespace PortingStudio.Services;
@@ -58,6 +59,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         WriteIndented = true
     };
 
@@ -185,7 +188,13 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         if (info.Length is <= 0 or > 64L * 1024 * 1024)
             throw new InvalidDataException("AssetScene Xenos texture report is empty or exceeds 64 MiB.");
         byte[] reportBytes = File.ReadAllBytes(fullReport);
-        using JsonDocument json = JsonDocument.Parse(reportBytes, new JsonDocumentOptions { MaxDepth = 64 });
+        using JsonDocument json = JsonDocument.Parse(reportBytes, new JsonDocumentOptions
+        {
+            MaxDepth = 64,
+            AllowTrailingCommas = false,
+            CommentHandling = JsonCommentHandling.Disallow
+        });
+        RejectDuplicateProperties(json.RootElement, "$", cancellationToken);
         PreparedPackageAssetSceneXenosTextureReport? report =
             json.RootElement.Deserialize<PreparedPackageAssetSceneXenosTextureReport>(JsonOptions);
         if (report is null || report.Schema != "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v2" ||
@@ -357,6 +366,30 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             totalBytes != report.OutputBytes)
             throw new InvalidDataException("AssetScene Xenos texture report does not match the exact output-file inventory or aggregate byte total.");
         return report;
+    }
+
+    private static void RejectDuplicateProperties(
+        JsonElement element, string path, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!names.Add(property.Name))
+                    throw new InvalidDataException(
+                        $"AssetScene Xenos report contains duplicate JSON property '{property.Name}' at {path}.");
+                RejectDuplicateProperties(property.Value, path + "." + property.Name, cancellationToken);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateProperties(item, path + "[" + index++ + "]", cancellationToken);
+        }
     }
 
     private static string TextureIdentityKey(string sceneRelativePath, string textureId) =>
