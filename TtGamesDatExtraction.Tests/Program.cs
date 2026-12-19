@@ -433,6 +433,30 @@ try
             tshExtraction.Entries.Select(entry => entry with { MinX = 60 }).ToArray(),
             Path.Combine(root, "invalid-tsh-crops")),
         typeof(InvalidDataException));
+    ExpectFailure("Rejects non-finite UV metadata supplied directly to the TSH crop service", () =>
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            tshExtraction.AtlasPath,
+            tshExtraction.Entries.Select((entry, index) => index == 0
+                ? entry with { MinU = float.NaN }
+                : entry).ToArray(),
+            Path.Combine(root, "invalid-tsh-uv-crops")),
+        typeof(InvalidDataException));
+    ExpectFailure("Rejects out-of-range normalized UV metadata supplied directly to the TSH crop service", () =>
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            tshExtraction.AtlasPath,
+            tshExtraction.Entries.Select((entry, index) => index == 0
+                ? entry with { MaxV = 1.5f }
+                : entry).ToArray(),
+            Path.Combine(root, "invalid-tsh-uv-range-crops")),
+        typeof(InvalidDataException));
+    ExpectFailure("Rejects malformed compression FourCC metadata supplied directly to the TSH crop service", () =>
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            tshExtraction.AtlasPath,
+            tshExtraction.Entries.Select((entry, index) => index == 0
+                ? entry with { CompressionFourCc = "DXT\n" }
+                : entry).ToArray(),
+            Path.Combine(root, "invalid-tsh-fourcc-crops")),
+        typeof(InvalidDataException));
     ExpectFailure("Rejects duplicate TSH crop entry indices before writing output", () =>
         new TtGamesTextureSheetCropExtractionService().Extract(
             tshExtraction.AtlasPath,
