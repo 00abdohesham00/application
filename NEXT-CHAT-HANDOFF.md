@@ -1,3 +1,14 @@
+## 2026-12-19 — TT Games NuTextureSheet v4/v5 extraction (CI pending)
+
+- Added TtGamesTextureSheetReader for the community-documented TSH v4/v5 texture-sheet table and trailing embedded DDS atlas.
+- Reader checks outer CC4 and paired HSER signatures, locates the repeated TXSH/HSXT block, validates version/vector-tag variants, bounded entry count, UV ranges, crop bounds, printable FourCC, DDS header and atlas dimensions.
+- Parsed 56-byte records preserve UVs, pixel crop coordinates/dimensions, compression FourCC, trim values and name hash.
+- Added TtGamesTextureSheetExtractionService: extracts atlas DDS byte-for-byte, inspects it with the existing DDS inspector, writes JSON crop metadata and source/atlas SHA-256, stages output, refuses overwrite and supports cancellation.
+- Focused tests use synthetic v4/v5 fixtures and cover field values, invalid version, invalid UV/crop, truncated DDS, missing HSER signature, extraction output, hashes, overwrite refusal and cancellation.
+- This does not fully parse all NuResourceHeader variants, split each crop into a separate DDS, repack TSH, or prove game-runtime compatibility. Real LEGO Batman 3 TSH samples are required for production validation.
+- Windows push/PR CI must pass before asking the user to pull.
+- Documentation: docs/TT_GAMES_TSH_V4_V5_EXTRACTION.md.
+
 ## 2026-12-19 — Packed Xenos mip-tail storage audit (CI pending)
 
 - Added `Xbox360PackedMipTailStorageAuditor` to combine the existing Xenia-reference packed-mip coordinate planner and conservative tiled-address extent calculator.

@@ -291,6 +291,89 @@ try
         Check("Cancellation leaves no output directory", !Directory.Exists(Path.Combine(root, "cancelled")));
     }
 
+
+    byte[] tshV4 = BuildTsh(version: 4, includeVectorTag: true);
+    TtGamesTextureSheetDocument tshDocument =
+        new TtGamesTextureSheetReader().Read(tshV4);
+    Check("Reads TT Games NuTextureSheet version 4 and its DDS atlas",
+        tshDocument.Version == 4 && tshDocument.HasVectorTag &&
+        tshDocument.AtlasWidth == 64 && tshDocument.AtlasHeight == 64 &&
+        tshDocument.Entries.Count == 2 && tshDocument.AtlasDdsBytes.Length == 128 + 2048);
+    Check("Preserves TSH UVs, crop bounds, trims, FourCC and little-endian name hash",
+        tshDocument.Entries[0].MinU == 0f && tshDocument.Entries[0].MaxV == 0.5f &&
+        tshDocument.Entries[0].MinX == 0 && tshDocument.Entries[0].Width == 32 &&
+        tshDocument.Entries[0].CompressionFourCc == "DXT1" &&
+        tshDocument.Entries[0].TrimTop == 1 && tshDocument.Entries[0].TrimBottom == 2 &&
+        tshDocument.Entries[0].TrimRight == -3 && tshDocument.Entries[0].TrimLeft == -4 &&
+        tshDocument.Entries[0].NameHash == 0x12345678u);
+
+    TtGamesTextureSheetDocument tshV5 =
+        new TtGamesTextureSheetReader().Read(BuildTsh(version: 5, includeVectorTag: false));
+    Check("Accepts documented TSH version 5 variant without the ROTV vector tag",
+        tshV5.Version == 5 && !tshV5.HasVectorTag &&
+        tshV5.Warnings.Any(warning => warning.Contains("omitted the ROTV", StringComparison.Ordinal)));
+
+    string tshSourcePath = Path.Combine(root, "BATMAN3_TEXTURES.TSH");
+    File.WriteAllBytes(tshSourcePath, tshV4);
+    string tshOutputPath = Path.Combine(root, "tsh-extracted");
+    TtGamesTextureSheetExtractionResult tshExtraction =
+        new TtGamesTextureSheetExtractionService().Extract(tshSourcePath, tshOutputPath);
+    DdsTextureInspectionReport extractedAtlas =
+        new DdsTextureInspector().Inspect(tshExtraction.AtlasPath);
+    using JsonDocument tshMetadata = JsonDocument.Parse(File.ReadAllText(tshExtraction.MetadataPath));
+    Check("Extracts the embedded TSH DDS atlas and verifies its dimensions and bytes",
+        File.Exists(tshExtraction.AtlasPath) && extractedAtlas.Width == 64 &&
+        extractedAtlas.Height == 64 && tshExtraction.EntriesExtracted == 2 &&
+        new FileInfo(tshExtraction.AtlasPath).Length == tshExtraction.AtlasBytes);
+    Check("Writes TSH crop/trim metadata with source and atlas SHA-256 provenance",
+        tshMetadata.RootElement.GetProperty("schemaVersion").GetInt32() == 1 &&
+        tshMetadata.RootElement.GetProperty("entries").GetArrayLength() == 2 &&
+        tshMetadata.RootElement.GetProperty("sourceSha256").GetString() ==
+            Convert.ToHexString(SHA256.HashData(tshV4)).ToLowerInvariant() &&
+        tshMetadata.RootElement.GetProperty("atlasSha256").GetString() == tshExtraction.AtlasSha256);
+    ExpectFailure("Refuses to overwrite an existing TSH extraction destination", () =>
+        new TtGamesTextureSheetExtractionService().Extract(tshSourcePath, tshOutputPath),
+        typeof(IOException));
+
+    byte[] unsupportedTshVersion = BuildTsh(version: 11, includeVectorTag: true);
+    ExpectFailure("Rejects TSH versions outside the explicitly supported v4/v5 scope", () =>
+        new TtGamesTextureSheetReader().Read(unsupportedTshVersion), typeof(NotSupportedException));
+    byte[] invalidTshUv = BuildTsh(version: 4, includeVectorTag: true, invalidUv: true);
+    ExpectFailure("Rejects non-finite TSH UV metadata", () =>
+        new TtGamesTextureSheetReader().Read(invalidTshUv), typeof(InvalidDataException));
+    byte[] invalidTshCrop = BuildTsh(version: 4, includeVectorTag: true, invalidCrop: true);
+    ExpectFailure("Rejects TSH crop rectangles outside the DDS atlas", () =>
+        new TtGamesTextureSheetReader().Read(invalidTshCrop), typeof(InvalidDataException));
+    byte[] truncatedTsh = tshV4[..^64];
+    string truncatedTshPath = Path.Combine(root, "truncated.TSH");
+    File.WriteAllBytes(truncatedTshPath, truncatedTsh);
+    ExpectFailure("Rejects a TSH file whose embedded DDS atlas payload is truncated", () =>
+        new TtGamesTextureSheetExtractionService().Extract(
+            truncatedTshPath, Path.Combine(root, "truncated-tsh-output")),
+        typeof(InvalidDataException));
+    byte[] missingTshResourceSignature = (byte[])tshV4.Clone();
+    "BAD!"u8.CopyTo(missingTshResourceSignature.AsSpan(12, 4));
+    ExpectFailure("Rejects a TSH without its paired HSER resource-header signature", () =>
+        new TtGamesTextureSheetReader().Read(missingTshResourceSignature), typeof(InvalidDataException));
+    using (var cancelledTshRead = new CancellationTokenSource())
+    {
+        cancelledTshRead.Cancel();
+        ExpectFailure("Observes cancellation before TSH parsing", () =>
+            new TtGamesTextureSheetReader().Read(tshV4, cancelledTshRead.Token),
+            typeof(OperationCanceledException));
+    }
+    using (var cancelledTshExtract = new CancellationTokenSource())
+    {
+        cancelledTshExtract.Cancel();
+        string cancelledTshOutput = Path.Combine(root, "tsh-cancelled");
+        ExpectFailure("Observes cancellation before TSH extraction", () =>
+            new TtGamesTextureSheetExtractionService().Extract(
+                tshSourcePath, cancelledTshOutput, cancelledTshExtract.Token),
+            typeof(OperationCanceledException));
+        Check("Cancelled TSH extraction publishes no destination",
+            !Directory.Exists(cancelledTshOutput));
+    }
+
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
@@ -349,6 +432,70 @@ byte[] BuildCc4Header(
     return header;
 }
 
+
+
+byte[] BuildTsh(
+    int version,
+    bool includeVectorTag,
+    bool invalidUv = false,
+    bool invalidCrop = false)
+{
+    byte[] dds = new byte[128 + (64 / 4) * (64 / 4) * 8];
+    "DDS "u8.CopyTo(dds);
+    BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(4), 124);
+    BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(8), 0x0002100Fu);
+    BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(12), 64);
+    BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(16), 64);
+    BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(28), 1);
+    BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(76), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(dds.AsSpan(80), 4);
+    "DXT1"u8.CopyTo(dds.AsSpan(84));
+    for (int i = 128; i < dds.Length; i++)
+        dds[i] = (byte)(i * 13);
+
+    const int innerHeaderOffset = 32;
+    const int tableOffset = innerHeaderOffset + 8;
+    const int entryCount = 2;
+    byte[] result = new byte[tableOffset + 20 + entryCount * 56 + dds.Length];
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(0, 4), (uint)(result.Length - 4));
+    ".CC4"u8.CopyTo(result.AsSpan(4));
+    "HSERHSER"u8.CopyTo(result.AsSpan(12));
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(innerHeaderOffset, 4),
+        (uint)(result.Length - innerHeaderOffset));
+    ".CC4"u8.CopyTo(result.AsSpan(innerHeaderOffset + 4));
+    "HSXT"u8.CopyTo(result.AsSpan(tableOffset));
+    "HSXT"u8.CopyTo(result.AsSpan(tableOffset + 4));
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(tableOffset + 8), (uint)version);
+    if (includeVectorTag)
+        "ROTV"u8.CopyTo(result.AsSpan(tableOffset + 12));
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(tableOffset + 16), entryCount);
+
+    for (int index = 0; index < entryCount; index++)
+    {
+        Span<byte> entry = result.AsSpan(tableOffset + 20 + index * 56, 56);
+        WriteTshFloat(entry, 0, invalidUv && index == 0 ? float.NaN : index == 0 ? 0f : 0.5f);
+        WriteTshFloat(entry, 4, index == 0 ? 0f : 0.5f);
+        WriteTshFloat(entry, 8, index == 0 ? 0.5f : 1f);
+        WriteTshFloat(entry, 12, index == 0 ? 0.5f : 1f);
+        BinaryPrimitives.WriteUInt32BigEndian(entry.Slice(16, 4),
+            invalidCrop && index == 0 ? 60u : index == 0 ? 0u : 32u);
+        BinaryPrimitives.WriteUInt32BigEndian(entry.Slice(20, 4), index == 0 ? 0u : 32u);
+        BinaryPrimitives.WriteUInt32BigEndian(entry.Slice(24, 4), 32);
+        BinaryPrimitives.WriteUInt32BigEndian(entry.Slice(28, 4), 32);
+        "DXT1"u8.CopyTo(entry.Slice(32, 4));
+        BinaryPrimitives.WriteInt32BigEndian(entry.Slice(36, 4), 1 + index);
+        BinaryPrimitives.WriteInt32BigEndian(entry.Slice(40, 4), 2 + index);
+        BinaryPrimitives.WriteInt32BigEndian(entry.Slice(44, 4), -3 - index);
+        BinaryPrimitives.WriteInt32BigEndian(entry.Slice(48, 4), -4 - index);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry.Slice(52, 4), 0x12345678u + (uint)index);
+    }
+    dds.CopyTo(result, tableOffset + 20 + entryCount * 56);
+    return result;
+}
+
+void WriteTshFloat(Span<byte> destination, int offset, float value) =>
+    BinaryPrimitives.WriteInt32BigEndian(
+        destination.Slice(offset, 4), BitConverter.SingleToInt32Bits(value));
 
 void Check(string name, bool condition)
 {
