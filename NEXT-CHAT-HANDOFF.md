@@ -884,3 +884,12 @@ The status and handoff documents are being refreshed after this verified code ch
 - Added synthetic valid and malformed GLB/DDS fixtures to TT Games extraction tests. Documentation updated at `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
 - Added per-format category totals (files, bytes, suggested extension and confidence) to the service report and JSON manifest; tests assert category totals exactly reconcile with inventory totals. The WPF completion dialog now shows this grouped breakdown.
 - CI pending; these are triage checks, not replacements for complete format validators.
+
+
+## 2026-12-19 — Logical extraction verifier filesystem-boundary hardening
+
+- Changed `TtGamesDatLogicalExtractionVerifier` to enumerate one directory level at a time instead of using recursive `SearchOption.AllDirectories` enumeration.
+- Reparse points are now detected before any directory is descended into; they are reported as `reparse-point` issues and are never followed.
+- Motivation: recursive enumeration can traverse a junction/symlink before a later safety check gets a chance to inspect it, potentially escaping the selected extraction root during verification.
+- Code commit: `460537d2b16b49c4007182a5a70e147cc1589d8a`; status documentation commit: `ac7dd97773a0e4ef890668a53a0d994bc386ab8d`.
+- Windows CI status must be checked before treating this security fix as verified or asking the user to pull.
