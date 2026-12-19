@@ -259,9 +259,9 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[64 * 1024]; int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0) { token.ThrowIfCancellationRequested(); hash.AppendData(buffer, 0, read); }
-        return Convert.ToHexString(hash.GetHashAndReset());
+        return System.Convert.ToHexString(hash.GetHashAndReset());
     }
-    private static string HashBytes(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+    private static string HashBytes(byte[] bytes) => System.Convert.ToHexString(SHA256.HashData(bytes));
     private static bool IsSha256(string value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
     private static bool IsWithin(string root, string path)
     {
