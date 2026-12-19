@@ -1,3 +1,13 @@
+## 2026-12-20 — Prepared-package AssetScene Xenos texture batch integration
+
+- Added a prepared-package batch stage that converts embedded single-level linear AssetScene RGBA8/BGRA8 2D textures into Xenos-tiled RGBA8 surface payloads.
+- The unified geometry pipeline now runs this stage immediately after OBJ/MTL-to-AssetScene import. The desktop workflow asks for an explicit endian mode and displays converted/skipped counts and output bytes.
+- Pitch is padded to a 32-pixel boundary. Every output records its source AssetScene hash, texture identity, source payload hash, explicit pitch/endian settings, output path, output length and output SHA-256.
+- Added independent report verification that reloads source scenes, checks exact source/output hashes and metadata, regenerates tiled bytes and reconciles the exact output file inventory and aggregate byte total. The package readiness auditor now includes this report.
+- Unsupported texture kinds, compressed formats, non-linear layouts and multi-mip textures are recorded as skipped; no format guessing or silent flattening is performed.
+- Expanded prepared-package integration tests to check pipeline output, deterministic re-encoding, readiness reconciliation and tampered-payload detection.
+- Output remains a Xenos-tiled intermediate surface, not native XPR/XG metadata or proof of game runtime compatibility. Windows CI verification is pending for this checkpoint.
+
 ## 2026-12-20 — Verified AssetScene texture → Xenos RGBA8 surface conversion
 
 - Added `AssetSceneXenosTextureEncoder` to convert embedded linear RGBA8/BGRA8 AssetScene 2D textures into the existing Xenos tiled-surface intermediate.
