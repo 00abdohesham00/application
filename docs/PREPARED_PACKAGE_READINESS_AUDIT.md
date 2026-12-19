@@ -22,7 +22,7 @@ The report writer enforces the external destination rule. This prevents the repo
 |---|---|
 | Semantic dependencies | OBJ to MTL and texture references plus supported skeletal interchange/palette and skinned-stream relationships |
 | Package integrity | Exact prepared-package file inventory, declared sizes and SHA-256 digests |
-| Intermediate mesh conversion | Strict JSON report parsing (duplicate fields rejected), exact PSMB file inventory, file hashes and read-back geometry totals |
+| Intermediate mesh conversion | Strict JSON report parsing (duplicate fields rejected), exact PSMB inventory, file hashes, valid triangle/index arithmetic and read-back geometry totals |
 | Skinned vertex-stream package | Bounded package inventory, manifest/payload hashes, palette indices, blend weights and index bounds |
 | Static vertex streams | Manifest schema, payload hashes and lengths, attribute declarations, finite positions/UVs, packed normal/tangent validity and index bounds |
 | Skinned vertex streams | Existing skeletal batch/palette verification and payload integrity |
@@ -64,6 +64,7 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Treat discovered PSMB files without their conversion report as a failure.
 - Reject extra PSMB files that are not represented in the mesh-conversion report.
 - Reject ambiguous mesh-conversion JSON containing duplicate property names.
+- Reject reports with impossible per-model index/triangle counts or invalid summary metadata.
 - Bound recursive skinned-stream package inventory scanning to prevent unbounded directory traversal.
 - Deliberately alter a vertex payload and require both package-integrity and stream-level failures.
 - Confirm report output inside the package is rejected.
