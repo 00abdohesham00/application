@@ -561,7 +561,8 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
 
         string[] layouts = files.Where(path =>
             path.EndsWith(".xenos2d.layout.json", StringComparison.OrdinalIgnoreCase) ||
-            path.EndsWith(".rgba8.xenos.layout.json", StringComparison.OrdinalIgnoreCase)).ToArray();
+            path.EndsWith(".rgba8.xenos.layout.json", StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(".bc.xenos.layout.json", StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (string layout in layouts)
         {
             string dataPath = layout[..^".layout.json".Length];
@@ -679,7 +680,8 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (string payload in files.Where(path =>
             (Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase) ||
-             Path.GetFileName(path).EndsWith(".rgba8.xenos", StringComparison.OrdinalIgnoreCase)) &&
+             Path.GetFileName(path).EndsWith(".rgba8.xenos", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".bc.xenos", StringComparison.OrdinalIgnoreCase)) &&
             !describedXenosPayloads.Contains(Path.GetFullPath(path))))
         {
             Add("Xenos resource layout", payload, "FAIL",
@@ -687,7 +689,8 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         }
         if (layouts.Length == 0 && !files.Any(path =>
             Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase) ||
-            Path.GetFileName(path).EndsWith(".rgba8.xenos", StringComparison.OrdinalIgnoreCase)))
+            Path.GetFileName(path).EndsWith(".rgba8.xenos", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(path).EndsWith(".bc.xenos", StringComparison.OrdinalIgnoreCase)))
             Add("Xenos resource layout", root, "INFO", "No schema-v1 Xenos 2D resource layout sidecar or resource payload was discovered.");
 
         cancellationToken.ThrowIfCancellationRequested();
