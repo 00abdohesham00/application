@@ -197,13 +197,31 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 if (!Path.GetExtension(sourcePath).Equals(".tga", StringComparison.OrdinalIgnoreCase) ||
                     IsInsidePreparation(root, sourcePath) ||
                     string.IsNullOrWhiteSpace(skipped.Reason) || skipped.Reason.Length > 4096)
-                    issues.Add($"TGA skipped-source record is invalid: {skipped.SourceRelativePath}");
-                else if (!File.Exists(sourcePath))
-                    issues.Add($"Skipped TGA source is missing: {skipped.SourceRelativePath}");
-                else
                 {
-                    FileSystemPathSafety.RejectReparsePoints(sourcePath, "Skipped TGA source");
+                    issues.Add($"TGA skipped-source record is invalid: {skipped.SourceRelativePath}");
+                    continue;
+                }
+                if (!File.Exists(sourcePath))
+                {
+                    issues.Add($"Skipped TGA source is missing: {skipped.SourceRelativePath}");
+                    continue;
+                }
+
+                FileSystemPathSafety.RejectReparsePoints(sourcePath, "Skipped TGA source");
+                try
+                {
+                    _ = new TgaTextureDecoder().Decode(sourcePath, cancellationToken);
+                    issues.Add($"TGA source is marked unsupported but decodes successfully: {skipped.SourceRelativePath}");
+                }
+                catch (NotSupportedException)
+                {
                     skippedVerified++;
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                    InvalidDataException or ArgumentException or InvalidOperationException or OverflowException)
+                {
+                    issues.Add($"Skipped TGA source is malformed rather than a supported skip case ({skipped.SourceRelativePath}): {ex.Message}");
                 }
             }
 
