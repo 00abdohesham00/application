@@ -46,6 +46,9 @@ Check("bone hierarchy and animation key times preserved", r.Scene.Skeletons.Sing
 Check("losses identify secondary streams and vertex declarations", r.Losses.Any(x=>x.Field=="VertexStreams") && r.Losses.Any(x=>x.Field=="VertexElements"));
 Check("losses identify index format, texture payload and animation values", r.Losses.Any(x=>x.Field=="IndexFormat") &&
     r.Losses.Any(x=>x.Field=="TexturePayload") && r.Losses.Any(x=>x.Field=="AnimationChannelData"));
+Check("loss report includes metadata absent from the legacy contract", r.Losses.Any(x=>x.Field=="SkeletonName") &&
+    r.Losses.Any(x=>x.Field=="AnimationName") && r.Losses.Any(x=>x.Field=="CoordinateSystem") &&
+    r.Losses.Any(x=>x.Field=="GameProfileId"));
 Check("provenance confidence remains medium, not overstated", r.Scene.Provenance.All(x=>x.Confidence=="medium"));
 Check("missing source provenance is a warning", AssetSceneProjection.ToSceneModel(source with {
     Meshes=new[]{source.Meshes[0] with { Provenance=Provenance.Synthetic("fixture only") }} }).Warnings.Any(x=>x.Contains("no source reference")));
