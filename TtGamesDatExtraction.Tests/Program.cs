@@ -396,6 +396,27 @@ try
     ExpectFailure("Rejects truncated uncompressed TGA pixel streams", () =>
         new TgaTextureInspector().Inspect(tgaTruncatedPath), typeof(InvalidDataException));
 
+    byte[] tgaIndexed = new byte[18 + 3 + 2];
+    tgaIndexed[1] = 1;
+    tgaIndexed[2] = 1;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed.AsSpan(3, 2), 5);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed.AsSpan(5, 2), 1);
+    tgaIndexed[7] = 24;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed.AsSpan(14, 2), 1);
+    tgaIndexed[16] = 8;
+    tgaIndexed[18] = 0x10; tgaIndexed[19] = 0x20; tgaIndexed[20] = 0x30;
+    tgaIndexed[21] = 5; tgaIndexed[22] = 5;
+    string tgaIndexedPath = Path.Combine(root, "valid-indexed.tga");
+    File.WriteAllBytes(tgaIndexedPath, tgaIndexed);
+    Check("Validates indexed TGA pixels against a non-zero color-map origin",
+        new TgaTextureInspector().Inspect(tgaIndexedPath).HasColorMap);
+    tgaIndexed[21] = 4;
+    string tgaBadIndexPath = Path.Combine(root, "palette-index-out-of-range.tga");
+    File.WriteAllBytes(tgaBadIndexPath, tgaIndexed);
+    ExpectFailure("Rejects indexed TGA pixels that reference outside the declared color map", () =>
+        new TgaTextureInspector().Inspect(tgaBadIndexPath), typeof(InvalidDataException));
+
     string tgaDecodedDirectory = Path.Combine(root, "tga-decoded-records");
     Directory.CreateDirectory(tgaDecodedDirectory);
     File.WriteAllBytes(Path.Combine(tgaDecodedDirectory, "record-00000001.decoded.bin"), tgaRgb);
