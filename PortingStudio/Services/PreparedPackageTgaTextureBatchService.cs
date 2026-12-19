@@ -186,7 +186,7 @@ public sealed class PreparedPackageTgaTextureBatchService
                         source, FileMode.Open, FileAccess.Read, FileShare.Read,
                         128 * 1024, FileOptions.SequentialScan);
                     long skippedBytes = skippedSource.Length;
-                    string skippedHash = Convert.ToHexString(SHA256.HashData(skippedSource));
+                    string skippedHash = System.Convert.ToHexString(SHA256.HashData(skippedSource));
                     skipped.Add(new PreparedPackageTgaTextureSkip(
                         relative, skippedBytes, skippedHash, ex.Message));
                     if (Directory.Exists(stagedPackage))
