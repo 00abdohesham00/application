@@ -1402,6 +1402,15 @@ try
         tgaXenosReadiness.Findings.Any(finding =>
             finding.Category == "TGA to Xenos surface package" &&
             finding.Status == "PASS"));
+    byte[] tamperedTgaSurface = File.ReadAllBytes(tgaXenosResult.TextureDataPath);
+    tamperedTgaSurface[0] ^= 0x01;
+    File.WriteAllBytes(tgaXenosResult.TextureDataPath, tamperedTgaSurface);
+    Xbox360PreparedPackageReadinessReport tamperedTgaReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(tgaXenosPackage);
+    Check("Prepared-package readiness audit detects tampered TGA-to-Xenos surface payloads",
+        tamperedTgaReadiness.Findings.Any(finding =>
+            finding.Category == "TGA to Xenos surface package" &&
+            finding.Status == "FAIL"));
 
     ExpectFailure("Sample-kit exporter refuses an existing destination", () =>
         new PortingSampleKitService().Create(
