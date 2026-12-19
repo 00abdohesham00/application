@@ -163,6 +163,83 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             Add("AssetScene structural and dependency integrity", root, "INFO",
                 "No AssetScene v1 documents were discovered in the prepared package.");
 
+        string[] assetSceneBatchReports = Find(files, "assetscene-batch-report.json");
+        foreach (string batchReportPath in assetSceneBatchReports)
+        {
+            Run("AssetScene batch reconciliation", batchReportPath, () =>
+            {
+                var info = new FileInfo(batchReportPath);
+                if (info.Length is <= 0 or > 64L * 1024 * 1024)
+                    throw new InvalidDataException("AssetScene batch report is empty or exceeds the 64 MiB audit limit.");
+                byte[] bytes = File.ReadAllBytes(batchReportPath);
+                using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 64 });
+                RejectDuplicateJsonProperties(document.RootElement, "$");
+                PreparedPackageAssetSceneBatchReport? report =
+                    document.RootElement.Deserialize<PreparedPackageAssetSceneBatchReport>(JsonOptions);
+                if (report is null || report.Schema != "PortingStudio.PreparedPackageAssetSceneBatch.v1" ||
+                    report.Items is null || report.SourcesDiscovered < 1 ||
+                    report.ScenesWritten != report.SourcesDiscovered ||
+                    report.Items.Count != report.ScenesWritten || report.MeshesWritten < 0 ||
+                    report.MaterialsWritten < 0)
+                    throw new InvalidDataException("AssetScene batch report header or aggregate counts are invalid.");
+
+                var expectedScenes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var expectedManifests = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                int meshes = 0, materials = 0;
+                foreach (PreparedPackageAssetSceneBatchItem? item in report.Items)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (item is null ||
+                        !PathGuard.IsSafeRelative(item.SourceRelativePath, out _) ||
+                        !PathGuard.IsSafeRelative(item.SceneRelativePath, out _) ||
+                        !PathGuard.IsSafeRelative(item.DependencyManifestRelativePath, out _) ||
+                        item.SourceRelativePath.Contains('\\') ||
+                        item.SceneRelativePath.Contains('\\') ||
+                        item.DependencyManifestRelativePath.Contains('\\') ||
+                        !item.SourceRelativePath.EndsWith(".obj", StringComparison.OrdinalIgnoreCase) ||
+                        !item.SceneRelativePath.EndsWith(".assetscene.v1.json", StringComparison.OrdinalIgnoreCase) ||
+                        !item.DependencyManifestRelativePath.EndsWith(".assetscene.dependencies.v1.json", StringComparison.OrdinalIgnoreCase) ||
+                        !IsSha256(item.SourceSha256) || !IsSha256(item.SceneSha256) ||
+                        !IsSha256(item.DependencyManifestSha256) || item.MeshCount < 1 ||
+                        item.MaterialCount < 0 || item.WarningCount < 0 ||
+                        !expectedScenes.Add(item.SceneRelativePath) ||
+                        !expectedManifests.Add(item.DependencyManifestRelativePath))
+                        throw new InvalidDataException("AssetScene batch report contains an unsafe, duplicate or incomplete item.");
+
+                    string sourcePath = Path.GetFullPath(Path.Combine(root, item.SourceRelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                    string scenePath = Path.GetFullPath(Path.Combine(root, item.SceneRelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                    string manifestPath = Path.GetFullPath(Path.Combine(root, item.DependencyManifestRelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                    if (!IsWithin(root, sourcePath) || !IsWithin(root, scenePath) || !IsWithin(root, manifestPath) ||
+                        !File.Exists(sourcePath) || !File.Exists(scenePath) || !File.Exists(manifestPath))
+                        throw new InvalidDataException("AssetScene batch report references a missing or escaping source/output file.");
+                    if (!string.Equals(ComputeSha256File(sourcePath), item.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(ComputeSha256File(scenePath), item.SceneSha256, StringComparison.OrdinalIgnoreCase) ||
+                        !string.Equals(ComputeSha256File(manifestPath), item.DependencyManifestSha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"AssetScene batch source/output hash mismatch for {item.SourceRelativePath}.");
+                    meshes = checked(meshes + item.MeshCount);
+                    materials = checked(materials + item.MaterialCount);
+                }
+
+                string batchDirectory = Path.GetDirectoryName(batchReportPath)!;
+                var actualScenes = files.Where(file => IsWithin(batchDirectory, file) &&
+                    Path.GetFileName(file).EndsWith(".assetscene.v1.json", StringComparison.OrdinalIgnoreCase))
+                    .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var actualManifests = files.Where(file => IsWithin(batchDirectory, file) &&
+                    Path.GetFileName(file).EndsWith(".assetscene.dependencies.v1.json", StringComparison.OrdinalIgnoreCase))
+                    .Select(file => Path.GetRelativePath(root, file).Replace('\\', '/'))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (!expectedScenes.SetEquals(actualScenes) || !expectedManifests.SetEquals(actualManifests))
+                    throw new InvalidDataException("AssetScene batch report does not describe the exact scene and dependency-manifest file set.");
+                if (meshes != report.MeshesWritten || materials != report.MaterialsWritten)
+                    throw new InvalidDataException("AssetScene batch report mesh/material totals do not match its items.");
+            }, "Batch report source mappings, exact scene/manifest inventory, geometry/material totals and source/output SHA-256 hashes verified.");
+        }
+        if (assetSceneBatchReports.Length == 0 &&
+            assetSceneDocuments.Any(file => IsWithin(Path.Combine(root, "Xbox360-Preparation", "AssetScenes"), file)))
+            Add("AssetScene batch reconciliation", Path.Combine(root, "Xbox360-Preparation", "AssetScenes"), "FAIL",
+                "Prepared-package AssetScene batch documents were found without their batch reconciliation report.");
+
         bool packageIntegrityVerified = false;
         string packageManifest = Path.Combine(root, "portingstudio-package-manifest.json");
         if (File.Exists(packageManifest))
@@ -727,6 +804,17 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             }
         }
         return files.ToArray();
+    }
+
+
+    private static bool IsSha256(string? value) =>
+        value is { Length: 64 } && value.All(Uri.IsHexDigit);
+
+    private static string ComputeSha256File(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        return Convert.ToHexString(SHA256.HashData(stream));
     }
 
     private static void RejectDuplicateJsonProperties(JsonElement element, string path)
