@@ -119,7 +119,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
 
         string[] vertexManifests = Find(files, Xbox360VertexStreamPackageWriter.ManifestFileName);
         var vertexPackageDirectories = new HashSet<string>(
-            vertexManifests.Select(Path.GetDirectoryName).Where(path => path is not null)!,
+            vertexManifests.Select(path => Path.GetDirectoryName(path)!),
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (string manifest in vertexManifests)
         {
@@ -135,7 +135,9 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         foreach (string orphan in files.Where(path =>
             (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
              Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)) &&
-            !vertexPackageDirectories.Contains(Path.GetDirectoryName(path)!)))
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "submeshes",
+                StringComparison.OrdinalIgnoreCase) &&
+            !vertexPackageDirectories.Contains(Directory.GetParent(Path.GetDirectoryName(path)!)!.FullName)))
             Add("Static vertex streams", orphan, "FAIL",
                 "A static vertex/index payload was found without its package manifest.");
         if (vertexManifests.Length == 0 && !files.Any(path =>
@@ -145,7 +147,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
 
         string[] skinnedManifests = Find(files, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
         var skinnedPackageDirectories = new HashSet<string>(
-            skinnedManifests.Select(Path.GetDirectoryName).Where(path => path is not null)!,
+            skinnedManifests.Select(path => Path.GetDirectoryName(path)!),
             OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (string manifest in skinnedManifests)
         {
@@ -161,7 +163,9 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         foreach (string orphan in files.Where(path =>
             (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
              Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)) &&
-            !skinnedPackageDirectories.Contains(Path.GetDirectoryName(path)!)))
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "batches",
+                StringComparison.OrdinalIgnoreCase) &&
+            !skinnedPackageDirectories.Contains(Directory.GetParent(Path.GetDirectoryName(path)!)!.FullName)))
             Add("Skinned vertex streams", orphan, "FAIL",
                 "A skinned vertex/index payload was found without its package manifest.");
         if (skinnedManifests.Length == 0)
