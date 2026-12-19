@@ -1,12 +1,12 @@
-## Latest checkpoint — readiness report fix and DDS source revalidation (2026-12-19; CI pending)
+## Latest checkpoint — DDS mip package inventory verification (2026-12-19; latest CI pending)
 
-- The prior CI run #3054 failed only in the Xbox 360 vertex-stream focused test executable. The WPF Release build, regression-project compile, skeletal GLB, skeletal palette, prepared-package skeletal integration, and TT Games DAT focused tests all succeeded before the failure.
-- Root cause: the readiness auditor represents a finding located at the package root with the relative path `.`, but the new report-writer path validator rejected every dot segment, including this exact root sentinel. This prevented valid reports from being written.
-- Fixed the validator to allow `.` only as the complete root-relative path. Traversal segments, embedded dot segments, backslashes and drive-qualified paths remain rejected.
-- GitHub Actions run #3056 was started for the fix commit `ed44c914395ce12f9b601810e8745bbce19a542e`; it was still in progress at the latest check. Do not claim the fix is verified until that run completes.
-- Additional texture-conversion hardening: the DDS BC2/BC3 top-mip reader now recomputes the source SHA-256 after extracting the payload and rejects same-length content changes between the initial fingerprint and extraction. This closes a source-identity/read race in the intermediate texture export.
-- Latest source commit after that hardening: `1695f87b5b50f252981d8de70f243b122d557ecb`. CI status for this newest commit has not yet been confirmed.
-- Changes were committed directly to `claude-code-development` through GitHub. They have not been built locally in the user's Windows checkout.
+- Fixed the earlier readiness-report test failure: a finding whose relative path is exactly `.` is a valid package-root finding. Traversal paths and embedded dot segments remain rejected.
+- Windows CI run #3057 passed the WPF Release build, regression-project compilation, focused skeletal GLB/palette/prepared-package skeletal tests, TT Games DAT extraction, Xbox 360 vertex-stream tests, PS4 metadata and PKG fingerprint tests, semantic validation, shader generation, Xenos DDS tiling and source cancellation checks. The full general regression suite was skipped by workflow policy.
+- Extended `Xbox360TiledDdsMipPackageVerifier` to verify the complete package directory inventory. It now rejects unlisted files, unexpected subdirectories, reparse points, and excess directory entries in addition to validating every declared mip and digest.
+- Added regression cases for unlisted payload files and unexpected subdirectories.
+- DDS BC2/BC3 top-mip extraction now re-hashes the source after reading its payload and rejects content changes during extraction.
+- Latest code commit: `b01b7479cc2c3aeece082702dc9fce677313d6dc`. CI runs #3063/#3064 for this code checkpoint were pending at the latest check; do not claim this newest inventory-verifier change has passed until they finish.
+- Latest handoff/doc updates may advance the branch SHA beyond the code checkpoint. Changes are committed directly to `claude-code-development` through GitHub and have not been built locally in the user's Windows checkout.
 - Native XDK/XPR/XG serialization, official Xbox 360 shader microcode, PS4 PKG decryption, executable/runtime integration and real-game end-to-end validation remain outstanding.
 
 
