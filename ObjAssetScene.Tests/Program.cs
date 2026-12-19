@@ -87,8 +87,8 @@ f 1/1/1 2/2/1 3/3/1
         psmbResult.VerifiedExport.ReadBack.Submeshes.Single().MaterialName == "body");
     Check("PSMB conversion reports material and texture losses explicitly",
         psmbResult.Losses.Any(x => x.Contains("shader parameters", StringComparison.OrdinalIgnoreCase)) &&
-        psmbResult.Losses.Any(x => x.Contains("texture-slot", StringComparison.OrdinalIgnoreCase)) &&
-        psmbResult.Losses.Any(x => x.Contains("Texture", StringComparison.OrdinalIgnoreCase)));
+        psmbResult.Losses.Any(x => x.Contains("DiffuseTexture", StringComparison.OrdinalIgnoreCase)) &&
+        psmbResult.Losses.Any(x => x.Contains("MaterialLibraryProvenance", StringComparison.OrdinalIgnoreCase)));
 
     bool outputCollisionRejected = false;
     try { new AssetScenePsmBExporter().ExportWithReadBackValidation(scene, psmb); }
