@@ -5,6 +5,7 @@ public sealed record PreparedPackageGeometryPipelineResult(
     PreparedPackageMeshConversionResult MeshConversion,
     PreparedPackageMaterialShaderBatchResult MaterialShaders,
     PreparedPackageDdsTextureBatchResult Textures,
+    PreparedPackageTgaTextureBatchResult TgaTextures,
     PreparedPackageVertexStreamBatchResult VertexStreams,
     Xbox360PreparedPackageReadinessReport Readiness,
     DateTimeOffset CompletedUtc);
@@ -19,7 +20,8 @@ public sealed class PreparedPackageGeometryPipelineService
 {
     public async Task<PreparedPackageGeometryPipelineResult> ConvertAsync(
         string packageRoot,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Xbox360TextureEndianMode? tgaEndianMode = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         cancellationToken.ThrowIfCancellationRequested();
@@ -43,10 +45,12 @@ public sealed class PreparedPackageGeometryPipelineService
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
         string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
         string textureOutput = Path.Combine(preparationRoot, "TextureMipPackages");
+        string tgaOutput = Path.Combine(preparationRoot, "TgaTexturePackages");
         string vertexOutput = Path.Combine(preparationRoot, "VertexStreams");
         if (File.Exists(preparationRoot) || Directory.Exists(meshOutput) ||
             File.Exists(meshOutput) || Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
             Directory.Exists(textureOutput) || File.Exists(textureOutput) ||
+            Directory.Exists(tgaOutput) || File.Exists(tgaOutput) ||
             Directory.Exists(vertexOutput) || File.Exists(vertexOutput))
             throw new IOException(
                 "The prepared package already contains geometry pipeline outputs. Use a fresh package or audit the existing outputs.");
@@ -54,6 +58,7 @@ public sealed class PreparedPackageGeometryPipelineService
         bool meshPublished = false;
         bool materialPublished = false;
         bool texturePublished = false;
+        bool tgaPublished = false;
         bool vertexPublished = false;
         try
         {
@@ -81,6 +86,15 @@ public sealed class PreparedPackageGeometryPipelineService
                 await new PreparedPackageDdsTextureBatchService()
                     .ConvertAsync(root, cancellationToken).ConfigureAwait(false);
             texturePublished = textures.SourcesDiscovered > 0;
+
+            bool hasTgaSources = PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken);
+            if (hasTgaSources && tgaEndianMode is null)
+                throw new InvalidOperationException("TGA images were found. Select an explicit Xenos endian mode before running the geometry pipeline.");
+            PreparedPackageTgaTextureBatchResult tgaTextures =
+                await new PreparedPackageTgaTextureBatchService()
+                    .ConvertAsync(root, tgaEndianMode ?? Xbox360TextureEndianMode.None, cancellationToken)
+                    .ConfigureAwait(false);
+            tgaPublished = tgaTextures.SourcesDiscovered > 0;
 
             PreparedPackageVertexStreamBatchResult streams =
                 await new PreparedPackageVertexStreamBatchService().ConvertAsync(root, cancellationToken)
@@ -112,7 +126,12 @@ public sealed class PreparedPackageGeometryPipelineService
                     finding.Category == "DDS texture batch reconciliation" && finding.Status == "PASS") &&
                  !readiness.Findings.Any(finding =>
                     finding.Category == "DDS texture batch reconciliation" && finding.Status == "FAIL"));
-            if (!meshPass || !vertexPass || !materialPass || !texturePass)
+            bool tgaPass = tgaTextures.SourcesDiscovered == 0 ||
+                (readiness.Findings.Any(finding =>
+                    finding.Category == "TGA texture batch reconciliation" && finding.Status == "PASS") &&
+                 !readiness.Findings.Any(finding =>
+                    finding.Category == "TGA texture batch reconciliation" && finding.Status == "FAIL"));
+            if (!meshPass || !vertexPass || !materialPass || !texturePass || !tgaPass)
                 throw new InvalidDataException(
                     "The aggregate package readiness audit did not confirm both geometry stages. " +
                     string.Join("; ", readiness.Findings
@@ -121,12 +140,21 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, materialShaders, textures, streams, readiness, DateTimeOffset.UtcNow);
+                root, meshes, materialShaders, textures, tgaTextures, streams, readiness, DateTimeOffset.UtcNow);
         }
         catch
         {
             // Only remove output directories that this invocation successfully
             // published. Never recursively clean the user's original package.
+            if (tgaPublished && Directory.Exists(tgaOutput))
+            {
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(tgaOutput, "Geometry pipeline rollback output");
+                    Directory.Delete(tgaOutput, true);
+                }
+                catch { }
+            }
             if (texturePublished && Directory.Exists(textureOutput))
             {
                 try
