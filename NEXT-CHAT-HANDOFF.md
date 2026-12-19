@@ -1,12 +1,12 @@
-## Latest checkpoint — DDS mip package inventory verification (2026-12-19; latest CI pending)
+## Latest checkpoint — tiled mip package provenance and stable hashing (2026-12-19; latest CI pending)
 
-- Fixed the earlier readiness-report test failure: a finding whose relative path is exactly `.` is a valid package-root finding. Traversal paths and embedded dot segments remain rejected.
-- Windows CI run #3057 passed the WPF Release build, regression-project compilation, focused skeletal GLB/palette/prepared-package skeletal tests, TT Games DAT extraction, Xbox 360 vertex-stream tests, PS4 metadata and PKG fingerprint tests, semantic validation, shader generation, Xenos DDS tiling and source cancellation checks. The full general regression suite was skipped by workflow policy.
-- Extended `Xbox360TiledDdsMipPackageVerifier` to verify the complete package directory inventory. It now rejects unlisted files, unexpected subdirectories, reparse points, and excess directory entries in addition to validating every declared mip and digest.
-- Added regression cases for unlisted payload files and unexpected subdirectories.
-- DDS BC2/BC3 top-mip extraction now re-hashes the source after reading its payload and rejects content changes during extraction.
-- Latest code commit: `b01b7479cc2c3aeece082702dc9fce677313d6dc`. CI runs #3063/#3064 for this code checkpoint were pending at the latest check; do not claim this newest inventory-verifier change has passed until they finish.
-- Latest handoff/doc updates may advance the branch SHA beyond the code checkpoint. Changes are committed directly to `claude-code-development` through GitHub and have not been built locally in the user's Windows checkout.
+- Fixed the readiness report writer regression: a finding path exactly equal to `.` is the valid package-root sentinel; traversal and embedded dot segments remain rejected.
+- CI run #3061 completed successfully. Its WPF Release build and selected focused checks passed, including Xbox 360 vertex-stream tests, PS4 metadata and PKG fingerprint tests, skeletal import/palette/integration, TT Games DAT extraction, semantic validation, shader generation, Xenos DDS tiling and source cancellation.
+- Extended the tiled DDS mip package verifier to require an exact package directory inventory: only the manifest and declared mip payloads are allowed. It rejects unlisted files, unexpected directories, reparse points and excessive entries.
+- The verifier now checks actual bytes read against declared source/payload lengths while hashing, rather than relying only on an earlier FileInfo length. Original DDS provenance verification confirms filename, byte count and SHA-256 when the caller supplies the source path.
+- Added focused tests for unlisted files, unexpected directories, valid original-source provenance, and rejection of same-length source tampering.
+- Latest code commit: `a4ec7a44993dda77d0926704fae3e3d90dd4433a`. Latest CI for this commit has not yet been confirmed; the previous code checkpoint's successful CI does not validate these newest changes.
+- Changes were committed directly to `claude-code-development` through GitHub; the user's local Windows checkout has not been updated or built locally.
 - Native XDK/XPR/XG serialization, official Xbox 360 shader microcode, PS4 PKG decryption, executable/runtime integration and real-game end-to-end validation remain outstanding.
 
 
