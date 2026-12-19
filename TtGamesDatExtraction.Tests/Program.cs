@@ -680,6 +680,28 @@ try
             !Directory.Exists(cancelledDecodedOutput));
     }
 
+    byte[] decodedTshBytes = BuildTsh(4, true);
+    string decodedTshDatPath = Path.Combine(root, "decoded-tsh-source.dat");
+    File.WriteAllBytes(decodedTshDatPath, decodedTshBytes);
+    string decodedTshOutputPath = Path.Combine(root, "decoded-tsh-output");
+    var decodedTshRecord = new TtGamesDatPhysicalRecord(
+        50, 0, (uint)decodedTshBytes.Length, (uint)decodedTshBytes.Length, false, true);
+    var decodedTshLogicalName = new[]
+    {
+        new TtGamesDatLogicalFile(15, "Textures/character.tsh", 50, true, "chunk2-index-hint")
+    };
+    new TtGamesDatDecodedRecordExtractor().Extract(
+        decodedTshDatPath, new[] { decodedTshRecord }, decodedTshOutputPath,
+        CancellationToken.None, decodedTshLogicalName);
+    TtGamesDecodedAssetInventoryReport endToEndTshInventory =
+        new TtGamesDecodedAssetIdentifier().Identify(decodedTshOutputPath);
+    Check("Carries a decoded TSH from DAT extraction through structural identification with source mapping",
+        endToEndTshInventory.FilesInspected == 1 &&
+        endToEndTshInventory.Findings.Single().DetectedFormat == "TT Games NuTextureSheet v4" &&
+        endToEndTshInventory.Findings.Single().SourceManifestVerified &&
+        endToEndTshInventory.Findings.Single().SourcePayloadOffset == 0 &&
+        endToEndTshInventory.Findings.Single().SourceLogicalFiles?.Single().ArchivePath == "Textures/character.tsh");
+
     string identifiedDirectory = Path.Combine(root, "identified-decoded-assets");
     Directory.CreateDirectory(identifiedDirectory);
     byte[] pngSignature = File.ReadAllBytes(Path.Combine(cropOutputPath, firstCrop.FileName));
