@@ -1,7 +1,45 @@
-## TGA inventory-cap assertion correction (2026-12-19; CI pending)
+## Latest verified checkpoint — 2026-12-19
 
-- The latest Windows Xenos run reached 107 passing checks and one failing assertion. The new fourth-entry cap correctly rejected an extra TGA package file, but its message did not include the word "unexpected" expected by the existing negative test.
-- Updated the rejection wording to explicitly identify unexpected package entries. The inventory cap and strict three-file limit remain unchanged.
+**Code commit:** `91ccce132ce857b60e94dd7714a5b4276d6f530f`  
+**Local comparison:** 105 commits ahead, 0 behind versus the user's last known local commit `f51ff8d5c0ff05eb9631b1333f64ff725366c180`. The user has not pulled; all changes are remote on `claude-code-development`.
+
+### Latest implementation
+- Hardened PS4 PKG raw-entry fingerprint comparison and plaintext metadata extraction report verification, including bounded metadata, safe filenames, limitations, skipped-entry fields, and exact entry-ID-to-output-path identity checks.
+- Fixed Windows path-separator normalization in the PKG metadata verifier while preserving the fixed ID/path allowlist.
+- Hardened DDS and TGA intermediate Xenos texture packages: strict manifests, exact package inventories, optional schema-v1 layout sidecars, descriptor/manifest cross-checks, source replay and payload SHA-256 verification.
+- DDS BC2/BC3 top-mip and TGA RGBA8 outputs now pad to cover declared pitch rows and the conservative Xenia-reference tiled-address upper bound. DDS and TGA WPF export flows verify descriptors/packages and then replay the original source.
+- Added schema-v1 resource-layout capacity checks, storage planner/address auditor tests, descriptor serialization and package integration tests. The TGA verifier's package inventory is bounded to three entries.
+- DDS schema-v1 sidecars are currently emitted for dimensions up to 8192 texels; larger DDS top-mip packages still export and source-replay but skip the layout sidecar due to the current schema reader's dimension limit. sRGB/view interpretation remains in the source DDS manifest; the sidecar records physical BC2/BC3 storage family only.
+
+### Windows CI evidence
+Both push run **#3141** and pull-request run **#3142** completed successfully for code commit `91ccce1`.
+- WPF .NET 10 Release build: passed.
+- Regression project compilation: passed.
+- Skeletal GLB import, skeletal palette partition and prepared-package skeletal integration focused checks: passed with 0 failures.
+- TT Games opaque DAT extraction: **43 passed / 0 failed**.
+- Xbox 360 vertex-stream: **41 passed / 0 failed**.
+- PS4 metadata interpretation and PKG raw-entry fingerprint checks: passed.
+- Semantic validation: **28 passed / 0 failed**.
+- Shader generation: **33 passed / 0 failed**.
+- Xenos DDS tiler / resource layout / TGA / DDS integration suite: **108 passed / 0 failed**.
+- Source asset cancellation: **7 passed / 0 failed**.
+
+The workflow skips the main broad regression executable on this development branch; do not invent or report a main-regression total from these focused checks. The focused checks above are real Windows CI evidence.
+
+### Remaining major blockers
+- No PS4 PKG decryption or protected PFS/game-content extraction.
+- No proprietary game-asset decoding or full real-game asset mapping.
+- No native Xbox 360 XPR/XG container serialization or title-specific GPU fetch/resource metadata.
+- No official Xbox 360 shader microcode generation.
+- No XEX/runtime integration or real-game end-to-end conversion validation.
+- The TGA/DDS outputs remain intermediate tiled resource packages, not native Xbox 360 game resources.
+
+### Next development priorities
+1. Continue closing source PS4 package-to-asset pipeline gaps without claiming encrypted extraction.
+2. Research and implement native XPR/XG serialization only against verified format references and independent fixtures.
+3. Extend schema-v1 descriptor coverage beyond the current 8192-texel limit and preserve color-space/view semantics where needed.
+4. Integrate more of the asset conversion pipeline into prepared-package generation and keep every new capability covered by focused Windows tests.
+5. Do not ask the user to pull until a deliberate checkpoint after further requested work.
 
 
 
