@@ -769,6 +769,10 @@ try
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000038.decoded.bin"), malformedGlbChunk);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000039.decoded.bin"), rgbDds);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000042.decoded.bin"), truncatedDdsPayload);
+    byte[] nonTshNuResource = new byte[64];
+    ".CC4"u8.CopyTo(nonTshNuResource.AsSpan(4));
+    "HSERHSER"u8.CopyTo(nonTshNuResource.AsSpan(12));
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000044.decoded.bin"), nonTshNuResource);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
     string pngOutputHash = Convert.ToHexString(SHA256.HashData(pngSignature)).ToLowerInvariant();
     string fakeStoredHash = new string('a', 64);
@@ -798,7 +802,7 @@ try
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Counts all decoded records and recognized signatures",
-        assetInventory.FilesInspected == 12 && assetInventory.RecognizedFiles == 11 &&
+        assetInventory.FilesInspected == 13 && assetInventory.RecognizedFiles == 12 &&
         assetInventory.UnknownFiles == 1);
     Check("Restores verified DAT source provenance and rejects manifest mismatches",
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceManifestVerified &&
@@ -816,6 +820,8 @@ try
         assetInventory.Findings.Single(item => item.RecordIndex == 31).Assessment.Contains("chunk CRC are valid", StringComparison.Ordinal) &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).SuggestedExtension == ".glb" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).Assessment.Contains("glTF 2.x asset declaration", StringComparison.Ordinal));
+    Check("Keeps non-TSH CC4/HSER resources as candidates instead of falsely labeling them malformed TSH",
+        assetInventory.Findings.Single(item => item.RecordIndex == 44).DetectedFormat == "TT Games NuResource candidate");
     Check("Fully parses TT Games NuTextureSheet v4 crop-table metadata",
         assetInventory.Findings.Single(item => item.RecordIndex == 34).DetectedFormat == "TT Games NuTextureSheet v4" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 34).Assessment.Contains("2 crop entries", StringComparison.Ordinal));
@@ -843,7 +849,7 @@ try
         assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
         assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length +
             malformedGlb.Length + ddsSignature.Length + malformedDds.Length + malformedGlbChunk.Length +
-            rgbDds.Length + malformedTsh.Length + malformedPng.Length + truncatedDdsPayload.Length + 5 &&
+            rgbDds.Length + malformedTsh.Length + malformedPng.Length + truncatedDdsPayload.Length + 5 + nonTshNuResource.Length &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
             .GetProperty("interpretation").GetString()!.Contains("full structural checks for DDS, PNG, GLB and supported TT Games TSH", StringComparison.Ordinal) &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
