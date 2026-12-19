@@ -151,6 +151,13 @@ try
     }
     catch (InvalidOperationException) { packageLocalReportRejected = true; }
     readinessAuditor.WriteReport(readinessReportPath, integratedPackage, readiness);
+    using (JsonDocument readinessJson = JsonDocument.Parse(File.ReadAllText(readinessReportPath)))
+    {
+        Check("Readiness report v2 serializes explicit package-integrity verification",
+            readinessJson.RootElement.GetProperty("schema").GetString() ==
+                "PortingStudio.Xbox360PreparedPackageReadiness.v2" &&
+            readinessJson.RootElement.GetProperty("packageIntegrityVerified").GetBoolean());
+    }
     using (var preCancelledAudit = new CancellationTokenSource())
     {
         preCancelledAudit.Cancel();
