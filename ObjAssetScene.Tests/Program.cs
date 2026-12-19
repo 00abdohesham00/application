@@ -485,6 +485,24 @@ f 1 2 3
             string.Equals(compressedLayout.PackageSha256,
                 Convert.ToHexString(SHA256.HashData(compressedResult.TiledPayload)).ToLowerInvariant(),
                 StringComparison.OrdinalIgnoreCase);
+
+        if (compressedFormat == TextureFormat.Bc1)
+        {
+            AssetSceneXenosBlockMipEncodingResult[] tamperedMips = compressedResult.Mips
+                .Select((mip, index) => index == 0
+                    ? mip with { PayloadSha256 = new string('0', 64) }
+                    : mip)
+                .ToArray();
+            bool tamperedMipHashRejected = false;
+            try
+            {
+                _ = new Xbox360TextureResourceLayoutDescriptorWriter().WriteAssetSceneBlockSurface(
+                    compressedPayloadPath,
+                    compressedResult with { Mips = tamperedMips });
+            }
+            catch (InvalidDataException) { tamperedMipHashRejected = true; }
+            compressedAssetSceneRoundTrips &= tamperedMipHashRejected;
+        }
     }
     Check("AssetScene BC1/BC2/BC3/BC5 mip chains tile and independently round-trip as compressed blocks",
         compressedAssetSceneRoundTrips);
