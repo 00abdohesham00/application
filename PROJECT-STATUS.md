@@ -1,3 +1,9 @@
+## 2026-12-20 — AssetScene Xenos verification path safety
+
+- The prepared-package AssetScene Xenos verifier now rejects filesystem reparse points along the package root, report, source scene, tiled payload, and descriptor paths before reading them.
+- This closes a lexical-path containment gap where an otherwise safe relative path could resolve through a symlink outside the prepared package.
+- Combined with descriptor sidecar inventory reconciliation and per-mip SHA-256 verification, the verification stage now checks both artifact identity and filesystem path integrity. CI remains pending.
+
 ## 2026-12-20 — Per-mip descriptor hash verification
 
 - Hardened AssetScene Xenos resource descriptor creation to verify every supplied mip SHA-256 against its exact byte range while streaming the payload once. The whole-package hash and each per-mip hash are checked in the same bounded-memory pass.
