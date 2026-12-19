@@ -3,7 +3,7 @@
 - Added a 64-unique-texture cap and a 256 MiB aggregate decoded-payload budget to OBJ/MTL-to-AssetScene import, on top of existing per-image source-size, pixel-count and decoded-size limits.
 - Repeated references to a texture path remain deduplicated. When the count or aggregate budget is reached, additional texture bindings are omitted with explicit per-material warnings rather than risking unbounded scene memory.
 - Added a regression fixture with 65 distinct MTL diffuse image references and checks that the 64-texture limit is enforced and disclosed.
-- This safety extension does not change the supported image formats or claim native game texture compatibility. CI verification is pending.
+- This safety extension does not change the supported image formats or claim native game texture compatibility. **Windows CI:** run [#50551733098](https://github.com/00abdohesham00/application/actions/runs/50551733098) passed all 37 workflow steps with zero failures; WPF build reported 0 warnings and 0 errors, and ObjAssetScene.Tests reported 34 passed / 0 failed.
 
 ## 2026-12-20 — Prepared-package AssetScene Xenos texture batch integration
 
