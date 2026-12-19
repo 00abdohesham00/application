@@ -149,6 +149,11 @@ try
     Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
         result.AnimationStreamDirectory!, result.InterchangePath).IsValid,
         "animation stream verifier rejects tampered binary payload bytes");
+    Xbox360PreparedPackageReadinessReport damagedAnimationAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
+    Assert(damagedAnimationAudit.Findings.Any(finding =>
+        finding.Category == "Skeletal animation streams" && finding.Status == "FAIL"),
+        "aggregate readiness audit reports tampered skeletal animation payloads as failures");
     File.WriteAllBytes(animationPayload, originalAnimationPayload);
 
     SkeletalInterchangeLoadResult roundTrip =
