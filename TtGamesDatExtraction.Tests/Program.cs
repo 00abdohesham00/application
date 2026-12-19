@@ -327,7 +327,9 @@ try
             pipeline.LogicalFilesVerified == 1 &&
             File.Exists(Path.Combine(pipelineOutput, "decoded-records", "record-00000000.decoded.bin")) &&
             File.Exists(Path.Combine(pipelineOutput, "decoded-records", "asset-identification.json")) &&
-            File.Exists(Path.Combine(pipelineOutput, "resolved-files", "characters", "hero.mesh")));
+            File.Exists(Path.Combine(pipelineOutput, "resolved-files", "characters", "hero.mesh")) &&
+            new TtGamesDatDecodedRecordVerifier().Verify(
+                Path.Combine(pipelineOutput, "decoded-records"), pipelineDatPath).IsValid);
         Check("Writes a pipeline manifest with explicit stage status and limitations",
             pipelineReport.RootElement.GetProperty("format").GetString() ==
                 "tt-games-cc4-preparation-pipeline" &&

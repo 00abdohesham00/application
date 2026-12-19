@@ -116,6 +116,14 @@ public sealed class TtGamesDatDecodedRecordVerifier
                     {
                         "manifest.json"
                     };
+                    string inventorySidecar = Path.Combine(root, TtGamesDecodedAssetIdentifier.ReportFileName);
+                    if (File.Exists(inventorySidecar))
+                    {
+                        FileSystemPathSafety.RejectReparsePoints(
+                            inventorySidecar, "Decoded asset-identification sidecar");
+                        expectedFiles.Add(TtGamesDecodedAssetIdentifier.ReportFileName);
+                        warnings.Add("The asset-identification JSON sidecar is permitted but is not covered by the decoded-record manifest hashes.");
+                    }
                     var indexes = new HashSet<uint>();
                     long storedTotal = 0;
                     long outputTotal = 0;

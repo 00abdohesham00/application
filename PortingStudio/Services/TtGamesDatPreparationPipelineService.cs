@@ -122,6 +122,18 @@ public sealed class TtGamesDatPreparationPipelineService
             cancellationToken.ThrowIfCancellationRequested();
             TtGamesDecodedAssetInventoryReport inventory =
                 new TtGamesDecodedAssetIdentifier().Identify(decodedDirectory, cancellationToken);
+            TtGamesDatDecodedVerificationReport finalDecodedVerification =
+                new TtGamesDatDecodedRecordVerifier().Verify(
+                    decodedDirectory, source, cancellationToken);
+            if (!finalDecodedVerification.IsValid ||
+                finalDecodedVerification.RecordsVerified != decoded.RecordsWritten ||
+                finalDecodedVerification.StoredSourceRangesVerified != decoded.RecordsWritten)
+            {
+                string issues = string.Join("; ", finalDecodedVerification.Issues.Select(issue =>
+                    issue.Code + ": " + issue.Message));
+                throw new InvalidDataException(
+                    "Decoded records failed their post-inventory integrity check. " + issues);
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             TtGamesDatLogicalExtractionReport? logical = null;
