@@ -109,9 +109,9 @@ public partial class MainWindow
                     sourcePath, outputDirectory, pitchInBlocks,
                     Xbox360TextureEndianMode.None));
 
-            string layoutPath = await Task.Run(
-                () => new Xbox360TextureResourceLayoutDescriptorWriter()
-                    .WriteTgaRgba8Surface(result.OutputDirectory, result.Manifest));
+            string layoutPath = Path.Combine(
+                result.OutputDirectory,
+                Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName);
 
             Xbox360TextureResourcePackageVerificationReport resourceVerification = await Task.Run(
                 () => new Xbox360TextureResourcePackageVerifier().Verify(
