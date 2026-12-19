@@ -3324,8 +3324,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tgaXenosPackageVerification.ConversionReplayed &&
         tgaXenosPackageVerification.ActualOutputSha256 == tgaXenosPackage.Manifest.OutputSha256);
 
-    string tgaResourceLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
-        .WriteTgaRgba8Surface(tgaXenosPackageDirectory, tgaXenosPackage.Manifest);
+    string tgaResourceLayoutPath = Path.Combine(
+        tgaXenosPackageDirectory,
+        Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName);
     Xbox360TextureResourceLayout generatedTgaResourceLayout =
         new Xbox360TextureResourceLayoutReader().Read(tgaResourceLayoutPath);
     Xbox360TextureResourceAddressAuditReport generatedTgaAddressAudit =
