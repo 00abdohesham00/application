@@ -141,7 +141,7 @@ public sealed class PreparedPackageDdsTextureBatchService
                         inspection.Width,
                         inspection.Height,
                         inspection.MipCount,
-                        inspection.PixelFormat,
+                        verified.Format,
                         payloadBytes));
                 }
                 catch (NotSupportedException ex)
