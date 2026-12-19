@@ -742,7 +742,12 @@ try
         {
             new { index = 31, fileName = "record-00000031.decoded.bin", payloadOffset = 4096UL,
                 storedSize = 512U, unpackedSize = (uint)pngSignature.Length, compression = "ZLIB",
-                chunksDecoded = 2, storedSha256 = fakeStoredHash, outputSha256 = pngOutputHash },
+                chunksDecoded = 2, storedSha256 = fakeStoredHash, outputSha256 = pngOutputHash,
+                logicalFiles = new[]
+                {
+                    new { logicalIndex = 7U, archivePath = "Characters/hero.png",
+                        physicalRecordIndex = 31U, hasResolvedName = true, mappingMethod = "chunk2-index-hint" }
+                } },
             new { index = 32, fileName = "record-00000032.decoded.bin", payloadOffset = 8192UL,
                 storedSize = 256U, unpackedSize = (uint)glbSignature.Length, compression = "LZ2K",
                 chunksDecoded = 1, storedSha256 = fakeStoredHash, outputSha256 = new string('b', 64) }
@@ -759,6 +764,8 @@ try
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceStoredSize == 512 &&
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceCompression == "ZLIB" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceChunksDecoded == 2 &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceLogicalFiles?.Single().ArchivePath == "Characters/hero.png" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceLogicalFiles?.Single().MappingMethod == "chunk2-index-hint" &&
         !assetInventory.Findings.Single(item => item.RecordIndex == 32).SourceManifestVerified &&
         assetInventory.Warnings.Any(warning => warning.Contains("Record 32 does not match", StringComparison.Ordinal)));
     Check("Recognizes valid PNG and structurally valid GLB v2",
