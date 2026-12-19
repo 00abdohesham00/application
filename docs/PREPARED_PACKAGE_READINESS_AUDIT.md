@@ -1,0 +1,64 @@
+# Prepared-package Xbox 360 readiness audit
+
+## Purpose
+
+The desktop **Audit Prepared Package** action runs a read-only, package-wide verification pass over supported intermediate outputs. It brings existing verifiers together so a user can see whether the prepared assets agree with their own schemas and integrity manifests.
+
+A passing audit means **internally consistent intermediate assets only**. It does not mean that the package is a native Xbox 360 build.
+
+## How to use it
+
+1. Open Porting Studio and choose **Audit Prepared Package**.
+2. Select the prepared asset package directory.
+3. Choose a JSON report destination outside that directory.
+4. Review the summary in the application and the saved JSON report.
+5. Correct any FAIL findings, rebuild the package integrity manifest if package contents change, and run the audit again.
+
+The report writer enforces the external destination rule. This prevents the report itself from changing the file inventory after the prepared-package SHA-256 manifest has been created. Existing reports are never overwritten. The audit and report writer support cancellation.
+
+## Checks performed
+
+| Category | Verification |
+|---|---|
+| Semantic dependencies | OBJ to MTL and texture references plus supported skeletal interchange/palette and skinned-stream relationships |
+| Package integrity | Exact prepared-package file inventory, declared sizes and SHA-256 digests |
+| Static vertex streams | Manifest schema, payload hashes and lengths, attribute declarations, finite positions/UVs, packed normal/tangent validity and index bounds |
+| Skinned vertex streams | Existing skeletal batch/palette verification and payload integrity |
+| Material and shader bindings | Material-to-shader bindings, shader source marker/files and bundled texture SHA-256 values |
+| Xenos texture mip packages | Mip metadata, source/output integrity and payload consistency |
+| Tiled DDS mip packages | Mip inventory and payload verification |
+| Xenos resource layout | Explicit descriptor, declared package ranges and package SHA-256 |
+
+Only artifacts actually discovered in the selected directory are deeply checked. Missing optional artifact families are reported as INFO rather than treated as failures.
+
+## Report meaning
+
+The JSON report schema is `PortingStudio.Xbox360PreparedPackageReadiness.v1`. It includes:
+- Package name and generation timestamp.
+- Number of files discovered.
+- PASS, FAIL and INFO finding counts.
+- Relative path, category, summary and bounded detail list for each finding.
+- Explicit blockers for native Xbox 360 output.
+
+`IsInternallyConsistent` is true only when no discovered check fails. `NativeXbox360BuildReady` is deliberately always false in this version. The auditor does not generate native resources or a game executable.
+
+## Safety and limitations
+
+- The audit refuses to follow symbolic links/reparse points and has a 250,000-entry inventory limit.
+- It does not modify source or package files.
+- The report must be written outside the package and an existing report is not overwritten.
+- Passing checks do not prove that a game will run on Xbox 360 hardware or an emulator.
+- Native XDK/XPR/XG serialization, title-specific resource headers, official GPU microcode compilation, complete runtime bindings, executable packaging and real-game validation remain outstanding.
+- It does not decrypt PS4 PKGs or supply proprietary keys.
+
+## Regression coverage
+
+The Xbox 360 vertex-stream test program includes synthetic prepared-package integration checks:
+- Audit a package containing two converted mesh assets and two vertex-stream packages.
+- Verify semantic dependencies and the package hash inventory.
+- Confirm both static vertex-stream packages pass.
+- Deliberately alter a vertex payload and require both package-integrity and stream-level failures.
+- Confirm report output inside the package is rejected.
+- Confirm pre-cancelled audits stop before scanning.
+
+At checkpoint `02e39ba486c48ac0e3f3c33b017827c37cd9a148`, Windows push CI passed the WPF Release build and selected focused tests. The Xbox 360 vertex-stream suite reported **27 passed, 0 failed**. The PR workflow was still running when this document was added. Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy; they are not represented as passed.
