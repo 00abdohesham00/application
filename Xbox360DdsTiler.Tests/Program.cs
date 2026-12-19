@@ -557,7 +557,7 @@ var undersizedVolumeLayout = completePitchedLayout with
     BaseDataLength = 8192,
     Subresources = new[]
     {
-        new Xbox360TextureResourceSubresource(0, 0, 0, 4096, 8, 8, 4, 16)
+        new Xbox360TextureResourceSubresource(0, 0, 0, 4096, 8, 8, 4, 32)
     }
 };
 Xbox360TextureResourceLayoutValidation undersizedVolumeValidation =
