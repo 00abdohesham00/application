@@ -1016,3 +1016,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - The report includes source SHA-256, validation findings, typed nodes/edges, resolved and unresolved counts, and dependency-closure status.
 - Added cancellation, a 512 MiB source-file limit, reparse-point checks, temporary-file publication and overwrite refusal. The source AssetScene remains unchanged.
 - The report explicitly distinguishes intermediate-data integrity from native Xbox 360 output or game-playability certification.
+
+
+## 2026-12-19 — AssetScene integrated into prepared-package readiness
+
+- Extended the package-wide Xbox 360 readiness audit to discover every AssetScene v1 document inside a prepared package.
+- Each discovered scene is read through the bounded strict JSON reader, structurally validated, and checked with the typed AssetScene dependency graph. Dangling or ambiguous references fail the package audit rather than being silently ignored.
+- Packages without AssetScene documents receive an explicit informational finding; no feature is implied when no scene is present.
+- Added prepared-package integration coverage for a valid packaged AssetScene and a negative case with a dangling material-to-texture reference.
+- This integrates engine-neutral asset dependency integrity into package readiness; it does not certify native Xbox 360 serialization or runtime compatibility.
