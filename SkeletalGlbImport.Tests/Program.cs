@@ -1,3 +1,4 @@
+using PortingStudio.Core;
 using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
@@ -71,6 +72,45 @@ try
         "animated translation values are preserved");
     Assert(imported.Warnings.Any(x => x.Contains("not", StringComparison.OrdinalIgnoreCase)),
         "limitations are disclosed");
+
+    GlbSkeletalAssetSceneResult assetSceneResult =
+        new GlbSkeletalAssetSceneAdapter().ImportToAssetScene(validPath, Profiles.Lb3Ps4.Id);
+    AssetScene assetScene = assetSceneResult.Scene;
+    ValidationReport assetSceneValidation = AssetSceneValidator.Validate(assetScene);
+    Assert(assetSceneValidation.IsValid,
+        "GLB skeletal adapter produces a structurally valid AssetScene");
+    MeshAsset coreMesh = assetScene.Meshes.Single();
+    Assert(coreMesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.Position)) &&
+        coreMesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.Normal)) &&
+        coreMesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.Tangent)) &&
+        coreMesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.TexCoord)),
+        "adapter preserves position, normal, tangent and UV vertex streams");
+    Assert(coreMesh.Streams.Count(s => s.Elements.Any(e => e.Semantic == VertexSemantic.BlendIndices)) == 1 &&
+        coreMesh.Streams.Count(s => s.Elements.Any(e => e.Semantic == VertexSemantic.BlendWeights)) == 1,
+        "adapter packs skin indices and weights into typed vertex streams");
+    Assert(coreMesh.Indices.Format == IndexFormat.UInt32 && coreMesh.Indices.Count == 3 &&
+        coreMesh.Indices.Read(2) == 2,
+        "adapter preserves and validates the triangle index buffer");
+    Assert(coreMesh.SubMeshes.Single().MaterialId is string materialId &&
+        assetScene.Materials.Single().Id == materialId &&
+        assetScene.Materials.Single().Provenance.Warnings.Any(w => w.Code == "GLB-MATERIAL-BINDING-ONLY"),
+        "adapter preserves primitive material binding without inventing material properties");
+    Assert(assetScene.Skeletons.Single().Joints.Count == 2 &&
+        assetScene.Skeletons.Single().Joints[0].InverseBind4x4?.Length == 16 &&
+        assetScene.Skeletons.Single().Provenance.Losses.Any(l => l.Attribute == "joint.localTransform"),
+        "adapter preserves inverse-bind matrices and labels identity local-transform placeholders");
+    Assert(assetScene.Clips.Single().Channels.Count == 3 &&
+        assetScene.Clips.Single().Channels.Any(ch => ch.Path == ChannelPath.Translation) &&
+        assetScene.Clips.Single().Channels.Any(ch => ch.Path == ChannelPath.Rotation) &&
+        assetScene.Clips.Single().Channels.Any(ch => ch.Path == ChannelPath.Scale),
+        "adapter maps imported animation TRS keyframes into typed core channels");
+    byte[] assetSceneJson = AssetSceneJson.Serialize(assetScene);
+    Assert(AssetSceneValidator.Validate(AssetSceneJson.Deserialize(assetSceneJson)).IsValid,
+        "adapted GLB AssetScene survives strict JSON round trip");
+    bool adapterCancelled = false;
+    try { new GlbSkeletalAssetSceneAdapter().ImportToAssetScene(validPath, cancellationToken: new CancellationToken(true)); }
+    catch (OperationCanceledException) { adapterCancelled = true; }
+    Assert(adapterCancelled, "GLB AssetScene adapter honors pre-cancellation");
 
     string interchangePath = Path.Combine(temp, "animated.psskel.json");
     SkeletalInterchangeFileService interchange = new();
