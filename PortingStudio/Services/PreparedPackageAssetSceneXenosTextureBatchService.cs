@@ -298,11 +298,16 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         string[] expectedLayouts = expectedOutputs.Select(path => path + ".layout.json").ToArray();
         string[] actualLayouts = Directory.EnumerateFiles(outputDirectory, "*.rgba8.xenos.layout.json", SearchOption.TopDirectoryOnly)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).ToArray();
+        var expectedFiles = new HashSet<string>(expectedOutputs, StringComparer.OrdinalIgnoreCase);
+        expectedFiles.UnionWith(expectedLayouts);
+        expectedFiles.Add(Path.GetRelativePath(root, fullReport).Replace('\\', '/'));
+        string[] actualFiles = Directory.EnumerateFiles(outputDirectory, "*", SearchOption.TopDirectoryOnly)
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).ToArray();
         if (!expectedOutputs.SetEquals(actualPayloads) ||
-            !new HashSet<string>(expectedLayouts, StringComparer.OrdinalIgnoreCase)
-                .SetEquals(actualLayouts) ||
+            !new HashSet<string>(expectedLayouts, StringComparer.OrdinalIgnoreCase).SetEquals(actualLayouts) ||
+            !expectedFiles.SetEquals(actualFiles) ||
             totalBytes != report.OutputBytes)
-            throw new InvalidDataException("AssetScene Xenos texture report does not match the exact payload/descriptor inventory or aggregate byte total.");
+            throw new InvalidDataException("AssetScene Xenos texture report does not match the exact output-file inventory or aggregate byte total.");
         return report;
     }
 
