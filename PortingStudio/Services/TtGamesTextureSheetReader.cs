@@ -197,7 +197,7 @@ public sealed class TtGamesTextureSheetReader
             if (version is 4 or 5)
             {
                 bool tagValid = bytes.Slice(offset + 12, 4).SequenceEqual("ROTV"u8) ||
-                    (version == 5 && bytes.Slice(offset + 12, 4).SequenceEqual(stackalloc byte[4]));
+                    (version == 5 && BinaryPrimitives.ReadUInt32BigEndian(bytes.Slice(offset + 12, 4)) == 0);
                 if (!tagValid)
                     continue;
             }
