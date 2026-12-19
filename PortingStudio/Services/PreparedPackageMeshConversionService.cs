@@ -196,6 +196,22 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                     continue;
                 }
 
+                // The hash pass and geometry read use separate file handles. Re-hash
+                // after parsing so a concurrent replacement between those passes
+                // cannot be accepted as the bytes whose digest was just verified.
+                using (var confirmationStream = new FileStream(
+                    filePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                    128 * 1024, FileOptions.SequentialScan))
+                {
+                    if (confirmationStream.Length != entry.SizeBytes ||
+                        !string.Equals(ComputeSha256(confirmationStream, cancellationToken),
+                            entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        issues.Add($"PSMB changed during verification: {entry.RelativePath}");
+                        continue;
+                    }
+                }
+
                 submeshes = checked(submeshes + document.Submeshes.Count);
                 vertices = checked(vertices + document.VertexCount);
                 triangles = checked(triangles + document.TriangleCount);
