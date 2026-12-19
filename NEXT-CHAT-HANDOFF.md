@@ -1,3 +1,13 @@
+## 2026-12-19 — Packed Xenos mip-tail storage audit (CI pending)
+
+- Added `Xbox360PackedMipTailStorageAuditor` to combine the existing Xenia-reference packed-mip coordinate planner and conservative tiled-address extent calculator.
+- The audit compares a caller-declared packed mip-region byte count with the calculated address upper bound and distinguishes no-packed-mip ranges.
+- It enforces the 512 MiB safety limit and honors cancellation.
+- Focused tests cover 2D BC1 tail coordinates, 3D Z-slice offsets, extent calculation, undersized/sufficient region decisions, no packed levels, budget rejection and cancellation.
+- It does not assemble packed mip payloads, place complete base/mip resources, or serialize native XPR/XG files.
+- Windows push/PR CI must pass before asking the user to pull.
+- Documentation: `docs/PACKED_XENOS_MIP_TAIL_STORAGE_AUDIT.md`.
+
 ## 2026-12-19 — Neutral skeletal animation sampling (CI pending)
 
 - Added `SkeletalAnimationSampler` for deterministic engine-neutral pose evaluation from the neutral skeletal interchange model and a caller-supplied bind pose.

@@ -28,5 +28,8 @@
     <Compile Include="../PortingStudio/Services/TgaToXbox360TiledSurfaceEncoder.cs" />
     <Compile Include="../PortingStudio/Services/TgaXbox360TexturePackageBuilder.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureAddressExtentCalculator.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360PackedMipTailPlanner.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360PackedMipTailExtentCalculator.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360PackedMipTailStorageAuditor.cs" />
   </ItemGroup>
 </Project>

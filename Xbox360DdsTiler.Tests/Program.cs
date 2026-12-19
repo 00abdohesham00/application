@@ -858,5 +858,93 @@ finally
         Directory.Delete(tgaPackageRoot, recursive: true);
 }
 
+
+try
+{
+    var packed2D = new Xbox360PackedMipTailPlanner().Plan(
+        Xbox360TextureResourceDimension.Texture2D,
+        256, 128, 1, Xbox360TextureResourceFormat.BC1, 7);
+    var packed2DLevels = packed2D.Levels.Where(level => level.IsPacked).ToArray();
+    Check("Packed mip planner identifies the Xenia-reference first packed mip for a 256x128 BC1 texture",
+        packed2D.FirstPackedMipLevel == 3 && packed2DLevels.Length == 5);
+    Check("Packed mip planner produces expected 2D tail block coordinates",
+        packed2DLevels[0].MipLevel == 3 &&
+        packed2DLevels[0].OffsetXInBlocks == 0 && packed2DLevels[0].OffsetYInBlocks == 4 &&
+        packed2DLevels[1].OffsetXInBlocks == 0 && packed2DLevels[1].OffsetYInBlocks == 2 &&
+        packed2DLevels[2].OffsetXInBlocks == 0 && packed2DLevels[2].OffsetYInBlocks == 1 &&
+        packed2DLevels[3].OffsetXInBlocks == 4 && packed2DLevels[3].OffsetYInBlocks == 0);
+    Xbox360PackedMipTailExtentReport packed2DExtent =
+        new Xbox360PackedMipTailExtentCalculator().Calculate(packed2D);
+    Check("Packed mip extent calculator produces an assessable non-zero tiled address extent",
+        packed2DExtent.IsAssessable && packed2DExtent.HasPackedMipLevels &&
+        packed2DExtent.ConservativeAddressUpperBoundBytes > 0 &&
+        packed2DExtent.WidthInBlocks > 0 && packed2DExtent.HeightInBlocks > 0);
+
+    var packed3D = new Xbox360PackedMipTailPlanner().Plan(
+        Xbox360TextureResourceDimension.Texture3D,
+        128, 64, 32, Xbox360TextureResourceFormat.BC1, 7);
+    Xbox360PackedMipLevelOffset final3DLevel = packed3D.Levels.Single(level => level.MipLevel == 7);
+    Xbox360PackedMipTailExtentReport packed3DExtent =
+        new Xbox360PackedMipTailExtentCalculator().Calculate(packed3D);
+    Check("3D packed mip planner includes the Xenos Z-slice offset for the smallest levels",
+        final3DLevel.IsPacked && final3DLevel.OffsetZInBlocks == 4 &&
+        packed3DExtent.IsAssessable && packed3DExtent.DepthInBlocks >= 5);
+
+    var packedAuditor = new Xbox360PackedMipTailStorageAuditor();
+    Xbox360PackedMipTailStorageAuditReport underAllocatedTail = packedAuditor.Audit(
+        Xbox360TextureResourceDimension.Texture2D,
+        256, 128, 1, Xbox360TextureResourceFormat.BC1, 7, 0);
+    Check("Packed mip storage audit flags a declared region below the conservative address upper bound",
+        underAllocatedTail.IsAssessable && underAllocatedTail.HasPackedMipLevels &&
+        !underAllocatedTail.DeclaredRegionCoversAddressUpperBound &&
+        underAllocatedTail.Warnings.Count == 1);
+    Xbox360PackedMipTailStorageAuditReport adequatelyDeclaredTail = packedAuditor.Audit(
+        Xbox360TextureResourceDimension.Texture2D,
+        256, 128, 1, Xbox360TextureResourceFormat.BC1, 7,
+        underAllocatedTail.RequiredAddressUpperBoundBytes);
+    Check("Packed mip storage audit accepts a region meeting its conservative address upper bound",
+        adequatelyDeclaredTail.IsAssessable &&
+        adequatelyDeclaredTail.DeclaredRegionCoversAddressUpperBound &&
+        adequatelyDeclaredTail.Warnings.Count == 0);
+    Xbox360PackedMipTailStorageAuditReport noPackedLevels = packedAuditor.Audit(
+        Xbox360TextureResourceDimension.Texture2D,
+        128, 128, 1, Xbox360TextureResourceFormat.BC1, 2, 0);
+    Check("Packed mip storage audit distinguishes mip ranges with no packed levels",
+        noPackedLevels.IsAssessable && !noPackedLevels.HasPackedMipLevels &&
+        noPackedLevels.DeclaredRegionCoversAddressUpperBound);
+
+    bool packedTailBudgetRejected = false;
+    try
+    {
+        _ = packedAuditor.Audit(
+            Xbox360TextureResourceDimension.Texture2D,
+            256, 128, 1, Xbox360TextureResourceFormat.BC1, 7,
+            Xbox360PackedMipTailStorageAuditor.MaximumDeclaredRegionBytes + 1);
+    }
+    catch (ArgumentOutOfRangeException) { packedTailBudgetRejected = true; }
+    Check("Packed mip storage audit enforces the 512 MiB declared-region safety budget",
+        packedTailBudgetRejected);
+
+    bool packedTailCancellationHonored = false;
+    using (var packedTailCancellation = new CancellationTokenSource())
+    {
+        packedTailCancellation.Cancel();
+        try
+        {
+            _ = packedAuditor.Audit(
+                Xbox360TextureResourceDimension.Texture2D,
+                256, 128, 1, Xbox360TextureResourceFormat.BC1, 7, 4096,
+                packedTailCancellation.Token);
+        }
+        catch (OperationCanceledException) { packedTailCancellationHonored = true; }
+    }
+    Check("Packed mip storage audit honors cancellation", packedTailCancellationHonored);
+}
+catch (Exception ex)
+{
+    Check("Packed mip-tail storage audit integration tests complete", false);
+    Console.WriteLine(ex);
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
