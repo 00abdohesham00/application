@@ -73,6 +73,28 @@ f 1/1/1 2/2/1 3/3/1
     Check("OBJ AssetScene survives strict JSON round trip",
         AssetSceneValidator.Validate(AssetSceneJson.Deserialize(json)).IsValid);
 
+    string psmb = Path.Combine(temp, "triangle.psmb");
+    AssetScenePsmBExportResult psmbResult = new AssetScenePsmBExporter()
+        .ExportWithReadBackValidation(scene, psmb);
+    Check("AssetScene static mesh exports through production PSMB writer and reader",
+        psmbResult.VerifiedExport.IsValid && File.Exists(psmb) &&
+        psmbResult.VerifiedExport.ReadBack.TriangleCount == 1 &&
+        psmbResult.VerifiedExport.ReadBack.Submeshes.Count == 1);
+    Check("AssetScene UV orientation survives the OBJ bridge conversion",
+        Math.Abs(psmbResult.VerifiedExport.ReadBack.Submeshes.Single().Vertices[0].TextureV - 1f) < 0.001f);
+    Check("PSMB read-back preserves triangle topology and material label",
+        psmbResult.VerifiedExport.ReadBack.Submeshes.Single().Indices.Count == 3 &&
+        psmbResult.VerifiedExport.ReadBack.Submeshes.Single().MaterialName == "body");
+    Check("PSMB conversion reports material and texture losses explicitly",
+        psmbResult.Losses.Any(x => x.Contains("shader parameters", StringComparison.OrdinalIgnoreCase)) &&
+        psmbResult.Losses.Any(x => x.Contains("texture-slot", StringComparison.OrdinalIgnoreCase)) &&
+        psmbResult.Losses.Any(x => x.Contains("Texture", StringComparison.OrdinalIgnoreCase)));
+
+    bool outputCollisionRejected = false;
+    try { new AssetScenePsmBExporter().ExportWithReadBackValidation(scene, psmb); }
+    catch (IOException) { outputCollisionRejected = true; }
+    Check("PSMB exporter refuses to overwrite an existing destination", outputCollisionRejected);
+
     bool cancelled = false;
     try
     {

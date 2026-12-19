@@ -982,3 +982,8 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - These changes strengthen provenance and safe publication; they do not expand decoder format support or create native XPR/XG resources. Native Xbox 360 serialization/runtime integration, encrypted PS4 PKG extraction and real-game validation remain unimplemented.
 
 - Tightened unsupported-source classification: only `NotSupportedException` raised by the TGA decoder can create a skipped-source record. Builder, package-verifier, and other failures now propagate as failures rather than being misreported as an unsupported input. Existing unsupported-layout focused coverage exercises the intended skip path.
+
+
+## AssetScene → PSMB bridge (implementation pending CI)
+
+Added AssetScenePsmBExporter in the WPF service layer. It converts supported static triangle-list AssetScene meshes to a temporary OBJ and delegates to the production PSMB exporter, then requires production-reader read-back validation before output publication. The bridge preserves supported positions/normals/UVs, submesh topology and material labels; compensates for OBJ V inversion; rejects skinned/skeletal/animated data; and returns explicit losses for material/texture metadata and omitted vertex attributes. Added focused tests for round-trip geometry, material labels, UV orientation, output collision safety and explicit rejection behavior. PSMB remains an engine-neutral intermediate, not Xbox 360-native output. CI has not yet validated this commit.
