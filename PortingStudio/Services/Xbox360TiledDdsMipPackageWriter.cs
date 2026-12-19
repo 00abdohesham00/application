@@ -40,6 +40,8 @@ public static class Xbox360TiledDdsMipPackageWriter
     public const long MaximumPackageBytes = 512L * 1024 * 1024;
     public const int MaximumMipCount = 32;
     public const string ManifestFileName = "xenos-tiled-mip-manifest.json";
+    public const string AssembledResourcePackageFileName = "texture.xenos2d";
+    public const string AssembledResourceLayoutFileName = "texture.xenos2d.layout.json";
 
     public static void EnsureNoReparsePoints(string path, string description)
     {
