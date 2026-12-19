@@ -967,6 +967,17 @@ public partial class MainWindow : Window
         };
         if (saveDialog.ShowDialog(this) != true) return;
         string outputPath = Path.GetFullPath(saveDialog.FileName);
+        string? outputParent = Path.GetDirectoryName(outputPath);
+        if (string.IsNullOrWhiteSpace(outputParent) || !Directory.Exists(outputParent))
+            throw new DirectoryNotFoundException("Comparison report destination folder does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(outputParent, "Saved PKG comparison report destination");
+        if (File.Exists(outputPath) &&
+            (File.GetAttributes(outputPath) & FileAttributes.ReparsePoint) != 0)
+        {
+            MessageBox.Show(this, "The comparison output cannot replace a symbolic link or reparse point.",
+                "Unsafe report destination", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         if (string.Equals(outputPath, beforePath, pathComparison) ||
             string.Equals(outputPath, afterPath, pathComparison))
         {
