@@ -149,7 +149,7 @@ public sealed class TtGamesDatPreparationPipelineService
             TtGamesDatLogicalVerificationReport? logicalVerification = logical is null
                 ? null
                 : new TtGamesDatLogicalExtractionVerifier().Verify(logicalDirectory, cancellationToken);
-            if (logicalVerification is not null &&
+            if (logical is not null && logicalVerification is not null &&
                 (!logicalVerification.IsValid ||
                  logicalVerification.FilesVerified != logical.FilesWritten))
             {
