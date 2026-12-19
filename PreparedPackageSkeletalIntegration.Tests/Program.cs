@@ -248,6 +248,46 @@ try
         generatedAssetScene.Meshes[0].Coordinates == CoordinateSystem.Unknown &&
         generatedAssetScene.Meshes[0].SubMeshes.Single().MaterialId == generatedAssetScene.Materials[0].Id,
         "generated AssetScene preserves validated geometry and MTL material bindings");
+    PreparedPackageAssetSceneXenosTextureResult assetSceneXenosBatch =
+        new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+            unifiedPipelinePackage, Xbox360TextureEndianMode.None);
+    Assert(assetSceneXenosBatch.ScenesDiscovered == 1 &&
+        assetSceneXenosBatch.TexturesDiscovered == 1 &&
+        assetSceneXenosBatch.TexturesConverted == 1 &&
+        assetSceneXenosBatch.UnsupportedTexturesSkipped == 0 &&
+        assetSceneXenosBatch.OutputBytes > 0,
+        "prepared-package batch converts embedded AssetScene diffuse textures into Xenos-tiled payloads");
+    string assetSceneXenosReportPath = Path.Combine(assetSceneXenosBatch.OutputDirectory,
+        PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName);
+    PreparedPackageAssetSceneXenosTextureReport verifiedAssetSceneXenosBatch =
+        new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            unifiedPipelinePackage, assetSceneXenosReportPath);
+    Assert(verifiedAssetSceneXenosBatch.TexturesConverted == 1 &&
+        verifiedAssetSceneXenosBatch.Items.Single().EndianMode == Xbox360TextureEndianMode.None,
+        "AssetScene Xenos texture report verifies explicit endian settings and deterministically regenerated output");
+    Xbox360PreparedPackageReadinessReport assetSceneXenosAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(unifiedPipelinePackage);
+    Assert(assetSceneXenosAudit.Findings.Any(finding =>
+        finding.Category == "AssetScene Xenos texture batch reconciliation" && finding.Status == "PASS"),
+        "aggregate readiness audit independently reconciles AssetScene Xenos texture outputs");
+    string assetSceneXenosPayloadPath = Path.Combine(
+        unifiedPipelinePackage,
+        assetSceneXenosBatch.Items.Single().OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    byte[] originalAssetSceneXenosPayload = File.ReadAllBytes(assetSceneXenosPayloadPath);
+    byte[] tamperedAssetSceneXenosPayload = (byte[])originalAssetSceneXenosPayload.Clone();
+    tamperedAssetSceneXenosPayload[^1] ^= 0x5A;
+    File.WriteAllBytes(assetSceneXenosPayloadPath, tamperedAssetSceneXenosPayload);
+    bool assetSceneXenosTamperRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            unifiedPipelinePackage, assetSceneXenosReportPath);
+    }
+    catch (InvalidDataException) { assetSceneXenosTamperRejected = true; }
+    Assert(assetSceneXenosTamperRejected,
+        "AssetScene Xenos texture verifier detects tampered tiled payload bytes");
+    File.WriteAllBytes(assetSceneXenosPayloadPath, originalAssetSceneXenosPayload);
+
     Assert(unifiedPipeline.Readiness.Findings.Any(finding =>
         finding.Category == "AssetScene structural and dependency integrity" && finding.Status == "PASS" &&
         finding.RelativePath.EndsWith("triangle.assetscene.v1.json", StringComparison.OrdinalIgnoreCase)) &&
