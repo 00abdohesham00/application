@@ -98,7 +98,9 @@ public partial class MainWindow
         using var cancellation = new CancellationTokenSource();
         _ttGamesPreparationPipelineCancellation = cancellation;
         CancelTtGamesPreparationPipelineButton.IsEnabled = true;
-        if (sender is System.Windows.Controls.Button actionButton)
+        System.Windows.Controls.Button? actionButton =
+            sender as System.Windows.Controls.Button;
+        if (actionButton is not null)
             actionButton.IsEnabled = false;
 
         try
@@ -145,7 +147,7 @@ public partial class MainWindow
         {
             _ttGamesPreparationPipelineCancellation = null;
             CancelTtGamesPreparationPipelineButton.IsEnabled = false;
-            if (sender is System.Windows.Controls.Button actionButton)
+            if (actionButton is not null)
                 actionButton.IsEnabled = true;
         }
     }
