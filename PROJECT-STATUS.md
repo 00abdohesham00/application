@@ -1,3 +1,15 @@
+## 2026-12-19 — OBJ/MTL AssetScene adapter and desktop export action (Windows CI passed)
+
+**Code checkpoint:** `97c1c291b67809700f8c2e1ca436cb2224594b75`  
+**Windows push CI:** [run #4146 — passed](https://github.com/00abdohesham00/application/actions/runs/50535946847)
+
+- Added `ObjAssetSceneAdapter` over the existing bounded `ObjMeshLoader` and `ObjMaterialLoader`. Each OBJ material part becomes a validated MeshAsset with typed position, normal, UV and tangent streams, UInt32 triangle indices and a material reference when its MTL definition is available.
+- Preserves MTL ambient/diffuse/specular colors, shininess, opacity, illumination model and halo dissolve factor as named material parameters. The caller must provide a coordinate convention; the desktop action explicitly asks the user to confirm right-handed, +Y-up, +Z-forward, 1 m/unit before proceeding.
+- Diffuse image paths are not embedded as textures, two-sided behavior is not declared by MTL, and MTL library file hashes are not currently exposed by ObjMeshData. These are explicit provenance losses/warnings, not fabricated texture assets.
+- Added **Export OBJ AssetScene** and cancellation actions. Output is written to a temporary sibling file, read back through the strict AssetScene JSON reader, validated, and only then published.
+- **Verification:** Windows WPF Release build passed with **0 warnings and 0 errors**. OBJ AssetScene suite: **11 passed, 0 failed**; core bridge: **17 passed, 0 failed**; rich asset model: **110 passed, 0 failed**; all other configured focused suites passed, including skeletal GLB import (**0 failures**). Full regression was skipped by feature-branch CI policy.
+- This adds OBJ/MTL-to-neutral-AssetScene import only; it does not decode proprietary PS4 assets or serialize native Xbox 360 game resources.
+
 ## 2026-12-19 — Desktop GLB AssetScene export action (Windows CI passed)
 
 **Code checkpoint:** `7ab125c81ed48a34ca80e333e2b03178b0031204`  
