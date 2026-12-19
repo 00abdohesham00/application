@@ -25,7 +25,7 @@ if (duplicate.Metadata.ContentId is not null || duplicate.Metadata.Notes.Count =
 var firmwareReport = report with
 {
     Entries = report.Entries.Select(entry => entry.Key == "SYSTEM_VER"
-        ? entry with { Value = "84279296" }
+        ? entry with { Value = "84213760" }
         : entry).ToArray()
 };
 if (firmwareReport.Metadata.SystemVersionRaw != 0x05050000 ||
