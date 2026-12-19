@@ -220,6 +220,14 @@ public sealed class Xbox360VertexStreamPackageVerifier
                         cancellationToken, issues, i))
                     continue;
 
+                // The semantic readers open the payloads separately from the
+                // initial digest pass. Confirm the bytes again after read-back.
+                if (!VerifyPayload(vertexPath, expectedVertexBytes, submesh.VertexPayload.Sha256,
+                        cancellationToken, issues, $"Submesh {i} vertex payload after read-back") ||
+                    !VerifyPayload(indexPath, expectedIndexBytes, submesh.IndexPayload.Sha256,
+                        cancellationToken, issues, $"Submesh {i} index payload after read-back"))
+                    continue;
+
                 expectedFiles.Add(submesh.VertexPayload.RelativePath);
                 expectedFiles.Add(submesh.IndexPayload.RelativePath);
                 filesVerified += 2;
