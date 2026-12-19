@@ -1,3 +1,10 @@
+## 2026-12-20 — Per-mip descriptor hash verification
+
+- Hardened AssetScene Xenos resource descriptor creation to verify every supplied mip SHA-256 against its exact byte range while streaming the payload once. The whole-package hash and each per-mip hash are checked in the same bounded-memory pass.
+- Added a regression test proving that a valid whole-package hash cannot mask an incorrect per-mip hash in the descriptor input.
+- Hardened prepared-package report parsing against null mip entries and made the descriptor-tampering test restore its fixture even if verification throws.
+- Added coverage for missing and unexpected resource-layout sidecars. CI verification is pending.
+
 ## 2026-12-20 — AssetScene Xenos descriptor sidecar verification
 
 - Extended prepared-package AssetScene Xenos verification to require each generated `.rgba8.xenos.layout.json` sidecar and parse it through the strict Xenos resource-layout reader.
