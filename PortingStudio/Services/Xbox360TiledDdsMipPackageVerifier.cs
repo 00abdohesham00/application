@@ -88,11 +88,12 @@ public static class Xbox360TiledDdsMipPackageVerifier
             if (!string.Equals(sourceInfo.Name, manifest.SourceFileName, StringComparison.Ordinal) ||
                 sourceInfo.Length != manifest.SourceBytes.Value)
                 throw new InvalidDataException("Original DDS source filename or byte count does not match the package manifest.");
-            string actualSourceHash = HashFile(source, cancellationToken);
-            if (!CryptographicOperations.FixedTimeEquals(
+            (string actualSourceHash, long actualSourceBytes) = HashFile(source, cancellationToken);
+            if (actualSourceBytes != manifest.SourceBytes.Value ||
+                !CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(actualSourceHash),
                     Convert.FromHexString(manifest.SourceSha256)))
-                throw new InvalidDataException("Original DDS source SHA-256 does not match the package manifest.");
+                throw new InvalidDataException("Original DDS source length or SHA-256 does not match the package manifest.");
         }
 
         int expectedBytesPerBlock = manifest.Format == "BC1" ? 8 : 16;
@@ -178,10 +179,11 @@ public static class Xbox360TiledDdsMipPackageVerifier
             if (payloadInfo.Length != entry.SizeBytes)
                 throw new InvalidDataException($"Manifest mip {level} payload length does not match its declared size.");
 
-            string actualHash = HashFile(payloadPath, cancellationToken);
-            if (!CryptographicOperations.FixedTimeEquals(
+            (string actualHash, long actualPayloadBytes) = HashFile(payloadPath, cancellationToken);
+            if (actualPayloadBytes != entry.SizeBytes ||
+                !CryptographicOperations.FixedTimeEquals(
                     Convert.FromHexString(actualHash), Convert.FromHexString(entry.Sha256)))
-                throw new InvalidDataException($"Manifest mip {level} SHA-256 digest does not match its payload.");
+                throw new InvalidDataException($"Manifest mip {level} payload length or SHA-256 digest does not match its payload.");
 
             totalBytes = checked(totalBytes + entry.SizeBytes);
             if (totalBytes > Xbox360TiledDdsMipPackageWriter.MaximumPackageBytes)
@@ -263,19 +265,28 @@ public static class Xbox360TiledDdsMipPackageVerifier
         return levels;
     }
 
-    private static string HashFile(string path, CancellationToken cancellationToken)
+    private static (string Sha256, long BytesRead) HashFile(
+        string path,
+        CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        long initialLength = stream.Length;
         byte[] buffer = new byte[128 * 1024];
+        long bytesRead = 0;
         int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             hash.AppendData(buffer, 0, read);
+            bytesRead = checked(bytesRead + read);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return Convert.ToHexString(hash.GetHashAndReset());
+        if (stream.Length != initialLength || bytesRead != initialLength)
+            throw new InvalidDataException("A package file changed length while its digest was being verified.");
+        return (Convert.ToHexString(hash.GetHashAndReset()), bytesRead);
     }
 
     private static bool HasReparsePointInPath(string path)
