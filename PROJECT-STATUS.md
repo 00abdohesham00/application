@@ -774,5 +774,5 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - DDS checks validate the 124-byte header size, 32-byte pixel-format structure, bounded nonzero dimensions, FourCC flag and presence of the 20-byte DX10 extension when indicated.
 - Malformed GLB/DDS candidates are explicitly classified as malformed and suggested as `.bin`, rather than being treated as valid assets from their magic bytes alone.
 - Added positive and malformed synthetic GLB/DDS inventory tests. The scan still hashes full records, reads only a bounded prefix for classification, and never modifies source files.
-- Added grouped format summaries to the inventory JSON and service result, including file counts, suggested extension, confidence and aggregate bytes; tests verify category totals reconcile exactly with inventory totals.
+- Added grouped format summaries to the inventory JSON and service result, including file counts, suggested extension, confidence and aggregate bytes; tests verify category totals reconcile exactly with inventory totals. The WPF results dialog now displays the grouped breakdown rather than only format counts.
 - This is triage, not a substitute for full GLB/DDS parsing, texture decode or runtime validation. Windows CI is pending.
