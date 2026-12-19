@@ -123,6 +123,10 @@ public sealed class TgaXbox360TexturePackageBuilder
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            _ = new Xbox360TextureResourceLayoutDescriptorWriter()
+                .WriteTgaRgba8Surface(staging, manifest, cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
             if (Directory.Exists(output) || File.Exists(output))
                 throw new IOException("Texture package destination appeared during conversion.");
             Directory.Move(staging, output);
