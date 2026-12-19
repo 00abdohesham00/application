@@ -4,7 +4,8 @@ public sealed record Ps4TitleMetadata(
     string? Title, string? TitleId, string? ContentId, string? Category,
     string? ApplicationVersion, string? PackageVersion, string? SystemVersion,
     IReadOnlyDictionary<string, string> LocalizedTitles, IReadOnlyList<string> Notes,
-    string? ContentVersion = null, uint? ApplicationType = null, string? ApplicationTypeName = null);
+    string? ContentVersion = null, uint? ApplicationType = null, string? ApplicationTypeName = null,
+    uint? SystemVersionRaw = null, string? SystemVersionDisplay = null);
 
 /// <summary>Interprets common SFO fields without inferring missing identity or version values.</summary>
 public static class Ps4SfoMetadataInterpreter
@@ -41,6 +42,14 @@ public static class Ps4SfoMetadataInterpreter
         string? appVersion = Text("APP_VER");
         string? version = Text("VERSION");
         string? systemVersion = Text("SYSTEM_VER", allowInteger: true);
+        uint? systemVersionRaw = groups.TryGetValue("SYSTEM_VER", out var systemEntries) &&
+            systemEntries.Length == 1 && systemEntries[0].Type == "integer" &&
+            uint.TryParse(systemVersion, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out uint parsedSystemVersion)
+                ? parsedSystemVersion : null;
+        string? systemVersionDisplay = systemVersionRaw is > 0 && (systemVersionRaw.Value >> 16) != 0
+            ? $"{(systemVersionRaw.Value >> 24) & 0xFF}.{((systemVersionRaw.Value >> 16) & 0xFF).ToString("X2", System.Globalization.CultureInfo.InvariantCulture)}"
+            : null;
         string? appTypeText = Text("APP_TYPE", allowInteger: true);
         uint? appType = groups.TryGetValue("APP_TYPE", out var appEntries) && appEntries.Length == 1 &&
             appEntries[0].Type == "integer" && uint.TryParse(appTypeText, out uint parsedType) ? parsedType : null;
@@ -51,6 +60,7 @@ public static class Ps4SfoMetadataInterpreter
         };
         string? contentVersion = Text("CONTENT_VER");
         return new(title, titleId, contentId, category, appVersion, version, systemVersion,
-            localized, notes.AsReadOnly(), contentVersion, appType, appTypeName);
+            localized, notes.AsReadOnly(), contentVersion, appType, appTypeName,
+            systemVersionRaw, systemVersionDisplay);
     }
 }
