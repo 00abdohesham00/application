@@ -1,7 +1,7 @@
 ## 2026-12-19 — Orphan Xenos resource payload detection (CI pending)
 
 - Extended the aggregate prepared-package readiness audit to inventory raw `.xenos2d` resource payloads as well as their schema-v1 `.layout.json` descriptors. A payload without its sibling descriptor is now an explicit **FAIL** finding instead of being silently omitted from descriptor-driven checks.
-- Added a regression case for an orphan payload and documented the pairing contract in `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md`.
+- Added regression coverage proving that an orphan payload creates a FAIL finding and makes the aggregate report internally inconsistent, while a correctly descriptor-backed payload is not misclassified. Documented the pairing contract in `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md`.
 - The existing descriptor-driven path still verifies payload size/hash and gates address/storage estimates on successful package verification. No metadata is guessed and no descriptor is auto-generated for an orphan.
 - **Verification pending:** Windows WPF Release build and regression suite must pass before this change is considered validated. This improves intermediate-package completeness checks; it does not implement native XPR/XG serialization or game compatibility.
 
