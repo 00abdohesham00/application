@@ -859,3 +859,12 @@ The status and handoff documents are being refreshed after this verified code ch
 - Added tests for PNG/GLB recognition, unknown records, source preservation, hash/size provenance and cancellation; added `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
 - CI is pending. Run the Windows WPF Release build and `TtGamesDatExtraction.Tests`; do not call the work validated until those checks pass.
 - Next: connect signature findings to dedicated structural validators without guessing asset types; then work toward logical archive-path reconstruction and title-specific NuResource parsing. Native XPR/XG, official shader microcode, PS4 PKG decryption and runtime integration remain major blockers.
+
+## 2026-12-19 — Resolved CC4 logical-path extraction (CI pending)
+
+- Added `TtGamesDatLogicalFileExtractor` to reconstruct output folders from the CC4 logical-name inventory and validated physical-record table.
+- Extracts only `HasResolvedName` entries and counts unresolved names as skipped. Rechecks DAT source ranges, applies the existing bounded chunk decompressor, and stages all output before publishing.
+- Path safety rejects rooted/drive paths, traversal, invalid Windows characters, excessive depth and duplicate destinations. No overwrite; read-back SHA-256; cancellation and failures remove staged output.
+- Emits `logical-extraction-manifest.json` containing logical and physical indexes, archive path, mapping method, codec, byte counts and hashes.
+- Added focused tests for nested path mapping, unresolved skipping, manifest, overwrite refusal and traversal. Added WPF **Extract Resolved CC4 Paths** / cancel actions with an explicit warning about unvalidated reverse-engineered mapping assumptions.
+- Documentation: `docs/TT_GAMES_DAT_RECORD_DECOMPRESSION.md`. CI must pass before pull.
