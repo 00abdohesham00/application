@@ -388,6 +388,28 @@ try
         legacyCropExtraction.SourceFormat.StartsWith("Legacy DDS RGB32", StringComparison.Ordinal) &&
         new PngStructuralInspector().Inspect(
             Path.Combine(legacyCropOutput, legacyCropExtraction.Crops[0].FileName)).Warnings.Count == 0);
+    string legacy565Path = Path.Combine(root, "legacy-rgb565.dds");
+    File.WriteAllBytes(legacy565Path, BuildLegacyRgbDds(
+        64, 64, 16, 0xF800, 0x07E0, 0x001F, 0,
+        static (_, _) => 0xF800));
+    DdsLegacyRgbDecodedTexture legacy565 =
+        new DdsLegacyRgbDecoder().DecodeTopMip(legacy565Path);
+    Check("Decodes legacy RGB565 DDS masks with opaque alpha expansion",
+        legacy565.Width == 64 && legacy565.Height == 64 &&
+        legacy565.RgbaPixels[0] == 255 && legacy565.RgbaPixels[1] == 0 &&
+        legacy565.RgbaPixels[2] == 0 && legacy565.RgbaPixels[3] == 255);
+
+    string legacy24Path = Path.Combine(root, "legacy-rgb24.dds");
+    File.WriteAllBytes(legacy24Path, BuildLegacyRgbDds(
+        64, 64, 24, 0xFF0000, 0x00FF00, 0x0000FF, 0,
+        static (_, _) => 0x00FF00));
+    DdsLegacyRgbDecodedTexture legacy24 =
+        new DdsLegacyRgbDecoder().DecodeTopMip(legacy24Path);
+    Check("Decodes packed 24-bit legacy RGB DDS rows",
+        legacy24.Width == 64 && legacy24.RgbaPixels[0] == 0 &&
+        legacy24.RgbaPixels[1] == 255 && legacy24.RgbaPixels[2] == 0 &&
+        legacy24.RgbaPixels[3] == 255);
+
     byte[] overlappingLegacyMasks = BuildLegacyRgbaDds(64, 64);
     BinaryPrimitives.WriteUInt32LittleEndian(overlappingLegacyMasks.AsSpan(96), 0x00FF0000);
     string overlappingLegacyPath = Path.Combine(root, "overlapping-legacy-rgb.dds");
@@ -1059,9 +1081,18 @@ void ExpectFailure(string name, Action action, Type expected)
     try { action(); Check(name, false); }
     catch (Exception ex) when (expected.IsInstanceOfType(ex)) { Check(name, true); }
 }
-byte[] BuildLegacyRgbaDds(int width, int height)
+byte[] BuildLegacyRgbaDds(int width, int height) =>
+    BuildLegacyRgbDds(width, height, 32,
+        0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000,
+        static (x, y) => 0xFF000000u | ((uint)x & 0xFFu) << 16 |
+            ((uint)y & 0xFFu) << 8 | 0x55u);
+
+byte[] BuildLegacyRgbDds(
+    int width, int height, int bits, uint redMask, uint greenMask,
+    uint blueMask, uint alphaMask, Func<int, int, uint> pixelFactory)
 {
-    int pitch = checked(width * 4);
+    int bytesPerPixel = bits / 8;
+    int pitch = checked(width * bytesPerPixel);
     byte[] bytes = new byte[checked(128 + pitch * height)];
     "DDS "u8.CopyTo(bytes);
     BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), 124);
@@ -1070,17 +1101,19 @@ byte[] BuildLegacyRgbaDds(int width, int height)
     BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), (uint)width);
     BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), (uint)pitch);
     BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(76), 32);
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(80), 0x41);
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(88), 32);
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(92), 0x00FF0000);
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(96), 0x0000FF00);
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(100), 0x000000FF);
-    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(104), 0xFF000000);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(80), alphaMask == 0 ? 0x40u : 0x41u);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(88), (uint)bits);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(92), redMask);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(96), greenMask);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(100), blueMask);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(104), alphaMask);
     for (int y = 0; y < height; y++)
     for (int x = 0; x < width; x++)
     {
-        uint pixel = 0xFF000000u | ((uint)x & 0xFFu) << 16 | ((uint)y & 0xFFu) << 8 | 0x55u;
-        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(128 + y * pitch + x * 4, 4), pixel);
+        uint pixel = pixelFactory(x, y);
+        Span<byte> target = bytes.AsSpan(128 + y * pitch + x * bytesPerPixel, bytesPerPixel);
+        for (int b = 0; b < bytesPerPixel; b++)
+            target[b] = (byte)(pixel >> (b * 8));
     }
     return bytes;
 }
