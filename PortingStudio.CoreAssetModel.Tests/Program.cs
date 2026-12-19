@@ -54,6 +54,17 @@ try
     var missingTextureGraph = AssetSceneDependencyGraphBuilder.Build(missingTextureScene);
     Check("typed dependency graph reports a missing texture", !missingTextureGraph.IsDependencyClosed && missingTextureGraph.UnresolvedReferenceCount == 1 && !missingTextureGraph.Edges.Single(edge => edge.Relationship == "texture:baseColor").Resolved);
     Check("typed dependency graph reports both missing skeleton consumers", AssetSceneDependencyGraphBuilder.Build(good with { Skeletons = Array.Empty<SkeletonAsset>() }).UnresolvedReferenceCount == 2);
+    var wrongKindTarget = good with
+    {
+        Materials = Array.Empty<MaterialAsset>(),
+        Textures = new[] { good.Textures[0] with { Id = "material:m" } }
+    };
+    Check("typed dependency graph does not resolve material references against a texture with the same id",
+        !AssetSceneDependencyGraphBuilder.Build(wrongKindTarget).Edges.Single(edge => edge.Relationship == "submesh-material").Resolved);
+    var ambiguousMaterialTarget = good with { Materials = good.Materials.Concat(good.Materials).ToArray() };
+    Check("typed dependency graph leaves duplicate material identities unresolved",
+        !AssetSceneDependencyGraphBuilder.Build(ambiguousMaterialTarget).Edges.Single(edge => edge.Relationship == "submesh-material").Resolved);
+
 
     var s1 = good with { Schema = "assetscene.v9" };
     Check("unknown schema rejected", Has(AssetSceneValidator.Validate(s1), "SCN-SCHEMA"));
