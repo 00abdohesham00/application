@@ -143,6 +143,19 @@ try
         streamPackage.Verification.TrianglesVerified == result.OutputTriangleCount,
         "skinned vertex/index payloads pass binary read-back verification");
 
+    string skinnedManifestPath = Path.Combine(streamOutput,
+        Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
+    string originalSkinnedManifest = File.ReadAllText(skinnedManifestPath);
+    const string skinnedSchemaProperty = "\\"schemaVersion\\": 2";
+    if (!originalSkinnedManifest.Contains(skinnedSchemaProperty, StringComparison.Ordinal))
+        throw new InvalidDataException("Skinned stream test fixture did not contain its expected schema version.");
+    File.WriteAllText(skinnedManifestPath, originalSkinnedManifest.Replace(
+        skinnedSchemaProperty, skinnedSchemaProperty + ", " + skinnedSchemaProperty,
+        StringComparison.Ordinal));
+    Assert(!new Xbox360SkinnedVertexStreamPackageWriter().Verify(streamOutput).IsValid,
+        "duplicate JSON properties in skinned stream manifests are rejected");
+    File.WriteAllText(skinnedManifestPath, originalSkinnedManifest);
+
     using (var cancelledVerification = new CancellationTokenSource())
     {
         cancelledVerification.Cancel();
