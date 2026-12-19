@@ -79,15 +79,27 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             report.CreatedUtc == default ||
             string.IsNullOrWhiteSpace(report.SourceFileName) ||
             Path.GetFileName(report.SourceFileName) != report.SourceFileName ||
-            string.IsNullOrWhiteSpace(report.ContentId) ||
-            report.EntriesExamined < 0 ||
-            report.Limitations is null || report.Limitations.Count == 0 ||
-            report.Limitations.Any(string.IsNullOrWhiteSpace) ||
+            report.SourceFileName.Length > 260 || report.SourceFileName.Any(char.IsControl) ||
+            string.IsNullOrWhiteSpace(report.ContentId) || report.ContentId.Length > 64 ||
+            report.ContentId.Any(char.IsControl) ||
+            report.EntriesExamined < 0 || report.EntriesExamined > MaximumInventoryEntries ||
+            report.BytesWritten < 0 || report.BytesWritten > 1024L * 1024 * 1024 ||
+            report.Limitations is null || report.Limitations.Count is < 1 or > 32 ||
+            report.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 2048) ||
             report.ExtractedEntries is null || report.SkippedEntries is null ||
             report.ExtractedEntries.Count > MaximumEntries ||
             report.SkippedEntries.Count > MaximumEntries ||
             report.EntriesExamined != report.ExtractedEntries.Count + report.SkippedEntries.Count)
             throw new InvalidDataException("PS4 PKG metadata report schema or summary fields are invalid.");
+
+        foreach (Ps4PkgSkippedMetadataEntry skipped in report.SkippedEntries)
+        {
+            if (skipped is null || string.IsNullOrWhiteSpace(skipped.EntryName) ||
+                skipped.EntryName.Length > 256 || skipped.EntryName.Any(char.IsControl) ||
+                string.IsNullOrWhiteSpace(skipped.Reason) || skipped.Reason.Length > 4096 ||
+                skipped.Reason.Any(char.IsControl))
+                throw new InvalidDataException("PKG metadata report contains an invalid skipped-entry description.");
+        }
 
         var issues = new List<string>();
         var expectedFiles = new HashSet<string>(PathComparer())
