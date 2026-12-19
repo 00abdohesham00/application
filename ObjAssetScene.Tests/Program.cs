@@ -344,7 +344,12 @@ f 1 2 3
     File.WriteAllBytes(assetSceneXenosPayloadPath, twoMipEncoded.TiledPayload);
     string assetSceneXenosLayoutPath =
         new Xbox360TextureResourceLayoutDescriptorWriter().WriteAssetSceneRgba8Surface(
-            assetSceneXenosPayloadPath, twoMipEncoded);
+            assetSceneXenosPayloadPath, twoMipEncoded.Width, twoMipEncoded.Height,
+            twoMipEncoded.EndianMode, twoMipEncoded.TiledPayloadBytes,
+            twoMipEncoded.TiledPayloadSha256,
+            twoMipEncoded.Mips.Select(mip => new Xbox360TextureResourceMipPayload(
+                mip.Level, mip.Width, mip.Height, mip.PitchInPixels,
+                mip.PayloadOffset, mip.PayloadBytes, mip.PayloadSha256)).ToArray());
     Xbox360TextureResourceLayout parsedAssetSceneXenosLayout =
         new Xbox360TextureResourceLayoutReader().Read(assetSceneXenosLayoutPath);
     Xbox360TextureResourcePackageVerificationReport assetSceneXenosPackageVerification =
