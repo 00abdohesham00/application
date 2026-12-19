@@ -1,3 +1,11 @@
+## 2026-12-19 — Animation-to-skeleton provenance verification (verified)
+
+- Latest verified code commit: `d7d960a149251da66c2d3d2ea6c88ebf7d6d6583`.
+- Readiness auditor passes the sibling `SkeletalAssets/skeleton.psskel.json` into animation-stream verification. If the skeleton changed after animation export, source SHA-256/filename provenance fails.
+- Added a regression case that modifies the sibling skeleton after stream generation and expects the animation-stream readiness finding to fail.
+- CI passed on push #3767 and PR #3768; PR ran full regression suite and all focused suites.
+- No pull instruction yet; additional work follows this verified checkpoint.
+
 ## 2026-12-19 — Skeletal dependency integrity hardening (verified)
 
 - Latest branch head: `328e998eabc3b6037d965e88b92050b045388360`.
