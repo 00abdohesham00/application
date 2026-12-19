@@ -140,6 +140,33 @@ try
         integratedManifest.Files.Any(file => file.RelativePath.EndsWith(".vertices.bin", StringComparison.Ordinal)) &&
         integratedVerification.IsValid);
 
+    var readinessAuditor = new Xbox360PreparedPackageReadinessAuditor();
+    Xbox360PreparedPackageReadinessReport readiness = readinessAuditor.Audit(integratedPackage);
+    string readinessReportPath = Path.Combine(root, "integrated-readiness-report.json");
+    readinessAuditor.WriteReport(readinessReportPath, readiness);
+    Check("Package-wide audit verifies semantic dependencies, final inventory and every discovered vertex-stream package",
+        readiness.IsInternallyConsistent &&
+        !readiness.NativeXbox360BuildReady &&
+        readiness.ChecksFailed == 0 &&
+        readiness.ChecksPassed >= 4 &&
+        readiness.Findings.Count(finding => finding.Category == "Static vertex streams" && finding.Status == "PASS") == 2 &&
+        readiness.NativeBuildBlockers.Count >= 4 &&
+        File.Exists(readinessReportPath));
+
+    string tamperedPreparedPackage = Path.Combine(root, "tampered-prepared-package");
+    DirectoryCopy(integratedPackage, tamperedPreparedPackage);
+    string tamperedPreparedVertex = Directory.GetFiles(tamperedPreparedPackage, "*.vertices.bin", SearchOption.AllDirectories).First();
+    byte[] tamperedPreparedBytes = File.ReadAllBytes(tamperedPreparedVertex);
+    tamperedPreparedBytes[0] ^= 0x40;
+    File.WriteAllBytes(tamperedPreparedVertex, tamperedPreparedBytes);
+    Xbox360PreparedPackageReadinessReport tamperedReadiness =
+        readinessAuditor.Audit(tamperedPreparedPackage);
+    Check("Package-wide audit catches both package-hash and vertex-stream payload tampering",
+        !tamperedReadiness.IsInternallyConsistent &&
+        tamperedReadiness.ChecksFailed >= 2 &&
+        tamperedReadiness.Findings.Any(finding =>
+            finding.Category == "Static vertex streams" && finding.Status == "FAIL"));
+
     string tamperedOutput = Path.Combine(root, "tampered-index");
     DirectoryCopy(outputV2, tamperedOutput);
     string tamperedManifestPath = Path.Combine(tamperedOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);

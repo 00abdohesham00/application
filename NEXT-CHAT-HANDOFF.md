@@ -549,3 +549,14 @@ The status and handoff documents are being refreshed after this verified code ch
 - Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy.
 - `PROJECT-STATUS.md` now records the checkpoint. This handoff update advances the branch SHA; verify the latest CI runs before asking the user to pull.
 - Overall engineering estimate: approximately **48%**. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode, encrypted PS4 package extraction and real-game validation remain major gaps.
+
+
+## 2026-12-19 — New package-wide readiness audit (CI pending at handoff)
+
+- Added `Xbox360PreparedPackageReadinessAuditor` to run one read-only pass across prepared-package semantic dependencies, the final SHA-256 inventory, static and skinned vertex-stream packages, material/shader bundles, Xenos mip packages and explicit Xenos resource-layout sidecars.
+- Each discovered subsystem receives a PASS/FAIL/INFO finding. The JSON report includes counts, relative paths, concise diagnostics and explicit native-build blockers.
+- The report is intentionally saved outside the prepared package so it cannot invalidate the package's hash manifest. Desktop UI exposes **Audit Prepared Package** and **Cancel Package Audit**.
+- The report always marks native Xbox 360 build readiness false: no native XDK/XPR/XG resource serialization, official GPU microcode compilation, complete executable/runtime binding or real LEGO Batman 3 / LEGO DC Super-Villains end-to-end validation is claimed.
+- Added synthetic prepared-package integration coverage, including a tampered vertex payload that must trigger both package-hash and vertex-stream verification failures.
+- Prior checkpoint `0159925c828c85e7606b06726a97383d7fb4f40a` passed both Windows workflows. The package-wide auditor commit still needs fresh CI; verify both push and PR workflows before asking the user to pull.
+- Overall engineering estimate remains approximately **48%**; this audit makes package quality visible but does not close native runtime gaps.

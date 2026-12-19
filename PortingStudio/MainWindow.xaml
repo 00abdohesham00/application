@@ -169,6 +169,25 @@
                     Background="#526B82"
                     ToolTip="Compare raw entry fingerprints from two PS4 packages to identify unchanged, changed, added, removed and ambiguous entry IDs. No decryption is performed."/>
 
+            <Button x:Name="AuditPreparedPackageButton"
+                    DockPanel.Dock="Right"
+                    Content="Audit Prepared Package"
+                    Click="AuditPreparedPackage_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#58734F"
+                    ToolTip="Run one read-only audit across semantic dependencies, package hashes, static/skinned meshes, materials, shaders and Xenos texture intermediates; not native-console certification."/>
+            <Button x:Name="CancelPreparedPackageAuditButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel Package Audit"
+                    Click="CancelPreparedPackageAudit_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel the package-wide readiness audit without modifying package contents."/>
             <Button DockPanel.Dock="Right"
                     Content="Export Vertex Streams"
                     Click="ExportXbox360VertexStreams_Click"

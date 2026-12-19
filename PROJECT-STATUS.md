@@ -678,3 +678,13 @@ These are reliability and responsiveness improvements, not new native-console ou
 - The full regression suite, shader-generation suite, Xenos DDS tiler suite and source-asset cancellation suite were skipped by branch policy; they are not newly verified by this checkpoint.
 
 These are skeletal-data integrity and responsiveness improvements. They do not make the intermediate vertex streams native XDK/XPR resources. Native Xbox 360 resource serialization/runtime integration, XDK shader bytecode compilation, encrypted PS4 package extraction and real-game validation remain major gaps. Overall engineering estimate remains approximately **48%**.
+
+
+## 2026-12-19 — Package-wide Xbox 360 readiness audit (implementation checkpoint)
+
+- Added `Xbox360PreparedPackageReadinessAuditor`, a read-only orchestrator for the existing prepared-package semantic validator, package hash manifest verifier, static/skinned vertex-stream verifiers, material/shader package verifier, Xenos mip package verifiers and explicit Xenos resource-layout verifier.
+- The report inventories discovered files and emits per-category PASS/FAIL/INFO findings, counts, and explicit native-build blockers. It deliberately keeps `NativeXbox360BuildReady=false`: the audit does not create native XDK/XPR/XG resources, compiled Xbox 360 GPU microcode, a game executable, runtime bindings or a deployable title package.
+- Added a desktop **Audit Prepared Package** workflow with cancellation and an external JSON report destination, so audit output cannot invalidate the prepared package's integrity manifest.
+- Added integration coverage against a synthetic prepared package containing two mesh conversions and two verified vertex-stream packages. The test also mutates a vertex payload and expects both package-integrity and stream-level failures.
+- The previous vertex-stream verifier checkpoint `0159925c828c85e7606b06726a97383d7fb4f40a` passed both Windows workflows (#50413975457 and #50413980777). This larger audit change is not yet CI-verified; wait for both Windows runs before pulling.
+- The new audit's passing checks measure package-internal consistency, not actual game conversion. The overall engineering estimate remains approximately **48%** until native Xbox 360 output/runtime and real-game validation advance.
