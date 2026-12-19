@@ -103,14 +103,23 @@ public sealed class Ps4PkgFingerprintComparisonService
     {
         if (report.SchemaVersion != 1 || report.Entries is null ||
             report.Entries.Count > MaximumEntries || report.EntryCount != report.Entries.Count ||
-            report.SourceLength < 0 || report.BytesHashed < 0 || report.BytesHashed > MaximumAggregateBytes)
-            throw new InvalidDataException($"The {label} PKG fingerprint inventory has an unsupported schema or invalid summary.");
+            report.SourceLength < 0 || report.BytesHashed < 0 || report.BytesHashed > MaximumAggregateBytes ||
+            report.EncryptedEntryCount < 0 || report.EncryptedEntryCount > report.EntryCount ||
+            string.IsNullOrWhiteSpace(report.SourceFileName) ||
+            !string.Equals(Path.GetFileName(report.SourceFileName), report.SourceFileName, StringComparison.Ordinal) ||
+            report.SourceFileName.Length > 260 || report.SourceFileName.Any(char.IsControl) ||
+            report.ContentId is null || report.ContentId.Length > 64 ||
+            report.ContentId.Any(char.IsControl) ||
+            report.Limitations is null || report.Limitations.Count is < 1 or > 16 ||
+            report.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 2048))
+            throw new InvalidDataException($"The {label} PKG fingerprint inventory has an unsupported schema or invalid summary metadata.");
 
         long bytes = 0;
         int encrypted = 0;
         foreach (Ps4PkgEntryFingerprint? entry in report.Entries)
         {
             if (entry is null || string.IsNullOrWhiteSpace(entry.EntryName) ||
+                entry.EntryName.Length > 256 || entry.EntryName.Any(char.IsControl) ||
                 entry.RawPayloadSha256 is null || entry.RawPayloadSha256.Length != 64 ||
                 !entry.RawPayloadSha256.All(Uri.IsHexDigit) ||
                 (ulong)entry.Offset + entry.Size > (ulong)report.SourceLength)
