@@ -861,6 +861,11 @@ The status and handoff documents are being refreshed after this verified code ch
 - CI is pending. Run the Windows WPF Release build and `TtGamesDatExtraction.Tests`; do not call the work validated until those checks pass.
 - Next: connect signature findings to dedicated structural validators without guessing asset types; then work toward logical archive-path reconstruction and title-specific NuResource parsing. Native XPR/XG, official shader microcode, PS4 PKG decryption and runtime integration remain major blockers.
 
+## 2026-12-19 — CC4 nested-folder separator regression fix (CI pending)
+
+- First Windows CI run built the WPF app and focused test project, then reported 88 passed / 1 failed. The failure was the existing synthetic nested-folder name-map test: the parser appended a separator to a folder name and then added another separator when joining the child.
+- Corrected path joining to trim the stored trailing separator before adding the child segment. A new Windows run on the updated branch is pending.
+
 ## 2026-12-19 — Resolved CC4 logical-path extraction (CI pending)
 
 - Added `TtGamesDatLogicalFileExtractor` to reconstruct output folders from the CC4 logical-name inventory and validated physical-record table.
