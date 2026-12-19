@@ -22,6 +22,7 @@ The report writer enforces the external destination rule. This prevents the repo
 |---|---|
 | Semantic dependencies | OBJ to MTL and texture references plus supported skeletal interchange/palette and skinned-stream relationships |
 | Package integrity | Exact prepared-package file inventory, declared sizes and SHA-256 digests |
+| Intermediate mesh conversion | Batch report schema, PSMB file inventory, file hashes and read-back geometry totals |
 | Static vertex streams | Manifest schema, payload hashes and lengths, attribute declarations, finite positions/UVs, packed normal/tangent validity and index bounds |
 | Skinned vertex streams | Existing skeletal batch/palette verification and payload integrity |
 | Material and shader bindings | Material-to-shader bindings, shader source marker/files and bundled texture SHA-256 values |
@@ -58,6 +59,8 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Audit a package containing two converted mesh assets and two vertex-stream packages.
 - Verify semantic dependencies and the package hash inventory.
 - Confirm both static vertex-stream packages pass.
+- Verify the PSMB mesh-conversion report and reject a deliberately modified PSMB intermediate.
+- Treat discovered PSMB files without their conversion report as a failure.
 - Deliberately alter a vertex payload and require both package-integrity and stream-level failures.
 - Confirm report output inside the package is rejected.
 - Confirm pre-cancelled audits stop before scanning.
