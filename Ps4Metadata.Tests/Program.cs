@@ -115,6 +115,45 @@ try
         parsedSfo.Metadata.ApplicationTypeName != "Demo app" ||
         parsedSfo.Metadata.ContentId != "CONTENT-A")
         throw new Exception("Binary PARAM.SFO parser did not return expected metadata.");
+    string sfoExportPath = Path.Combine(tempRoot, "param.sfo.metadata.json");
+    Ps4SfoMetadataExportReport exportedSfo =
+        new Ps4SfoMetadataReportFileService().Export(sfoPath, sfoExportPath);
+    using (JsonDocument exportedDocument = JsonDocument.Parse(File.ReadAllBytes(sfoExportPath)))
+    {
+        JsonElement exportedRoot = exportedDocument.RootElement;
+        if (exportedSfo.SchemaVersion != 1 ||
+            exportedSfo.SourceFileName != "param.sfo" ||
+            exportedSfo.SourceLength != new FileInfo(sfoPath).Length ||
+            exportedSfo.SourceSha256 != Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(sfoPath))) ||
+            exportedSfo.Metadata.Title != "Example" ||
+            exportedSfo.Metadata.TitleId != "CUSA00001" ||
+            exportedSfo.Entries.Count != parsedSfo.EntryCount ||
+            exportedRoot.GetProperty("schemaVersion").GetInt32() != 1 ||
+            exportedRoot.GetProperty("sourceSha256").GetString() != exportedSfo.SourceSha256 ||
+            exportedRoot.TryGetProperty("sourcePath", out _))
+            throw new Exception("PARAM.SFO JSON export did not preserve metadata and source fingerprint safely.");
+    }
+
+    bool sfoOverwriteRejected = false;
+    try { _ = new Ps4SfoMetadataReportFileService().Export(sfoPath, sfoPath); }
+    catch (InvalidDataException) { sfoOverwriteRejected = true; }
+    if (!sfoOverwriteRejected)
+        throw new Exception("PARAM.SFO JSON export must not overwrite its source.");
+
+    using (var cancelledSfoExport = new CancellationTokenSource())
+    {
+        cancelledSfoExport.Cancel();
+        bool sfoExportCancellationObserved = false;
+        try
+        {
+            _ = new Ps4SfoMetadataReportFileService().Export(
+                sfoPath, Path.Combine(tempRoot, "cancelled-sfo-report.json"), cancelledSfoExport.Token);
+        }
+        catch (OperationCanceledException) { sfoExportCancellationObserved = true; }
+        if (!sfoExportCancellationObserved)
+            throw new Exception("PARAM.SFO metadata report export did not observe cancellation.");
+    }
+
 
     byte[] invalidMagicSfo = BuildSfoFixture();
     invalidMagicSfo[1] = (byte)'X';

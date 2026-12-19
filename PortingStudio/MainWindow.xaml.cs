@@ -524,6 +524,79 @@ public partial class MainWindow : Window
         FooterText.Text = "The current copy step will stop and staged output will be discarded.";
     }
 
+    private async void ExportSfoMetadataReport_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog sourceDialog = new()
+        {
+            Title = "Select a standalone PS4 PARAM.SFO file",
+            Filter = "PARAM.SFO files (param.sfo;*.sfo)|param.sfo;*.sfo|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (sourceDialog.ShowDialog(this) != true)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Export interpreted PARAM.SFO metadata",
+            Filter = "JSON report (*.json)|*.json",
+            DefaultExt = ".json",
+            AddExtension = true,
+            FileName = Path.GetFileName(sourceDialog.FileName) + ".metadata.json",
+            OverwritePrompt = true
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        if (string.Equals(
+                Path.GetFullPath(sourceDialog.FileName),
+                Path.GetFullPath(saveDialog.FileName),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            MessageBox.Show(this, "The JSON report must not overwrite the source PARAM.SFO file.",
+                "Invalid SFO report path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        System.Windows.Controls.Button? exportButton = sender as System.Windows.Controls.Button;
+        if (exportButton is not null)
+            exportButton.IsEnabled = false;
+        StatusText.Text = "Inspecting PARAM.SFO and exporting metadata report...";
+        FooterText.Text = "The source is opened read-only. The report includes raw entries, interpreted fields and a SHA-256 source fingerprint.";
+
+        try
+        {
+            Ps4SfoMetadataExportReport report = await Task.Run(() =>
+                new Ps4SfoMetadataReportFileService().Export(
+                    sourceDialog.FileName, saveDialog.FileName, CancellationToken.None));
+            StatusText.Text = $"PARAM.SFO report exported: {report.EntryCount:N0} entries";
+            FooterText.Text = $"Source SHA-256: {report.SourceSha256}";
+            MessageBox.Show(
+                this,
+                $"PARAM.SFO METADATA REPORT EXPORTED\n\n" +
+                $"Title: {report.Metadata.Title ?? "(not declared)"}\n" +
+                $"Title ID: {report.Metadata.TitleId ?? "(not declared)"}\n" +
+                $"Entries: {report.EntryCount:N0}\n" +
+                $"Source SHA-256: {report.SourceSha256}\n\n" +
+                $"Report: {saveDialog.FileName}\n\n" +
+                "This is a read-only metadata report. It does not decrypt a PKG or extract game content.",
+                "PARAM.SFO metadata export",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PARAM.SFO report export failed";
+            MessageBox.Show(this, ex.Message, "PARAM.SFO report error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (exportButton is not null)
+                exportButton.IsEnabled = true;
+        }
+    }
+
     private async void ExtractPkgMetadata_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog pkgDialog = new()

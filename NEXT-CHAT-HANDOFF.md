@@ -1,3 +1,11 @@
+## PARAM.SFO standalone metadata JSON export (CI pending)
+
+- Added an **Export SFO Report** desktop action for a standalone PARAM.SFO file.
+- The exporter emits a bounded JSON report containing all parsed raw SFO entries, interpreted title/version/firmware fields, parser warnings, the source filename/length and a SHA-256 fingerprint. It does not store the user's absolute source path.
+- The report is written through a temporary sibling file and atomically published; the source is opened read-only and cannot be selected as the report destination.
+- Added focused checks for JSON round-trip fields, source SHA-256, source-overwrite rejection and pre-cancelled export.
+- This is metadata inspection/export only; it does not decrypt PKG content or extract game assets. Windows CI must pass before this work is considered verified or ready to pull.
+
 ## PARAM.SFO firmware requirement decoding (CI pending)
 
 - The SFO interpreter now preserves the raw integer `SYSTEM_VER` and decodes the upper 16-bit firmware representation for display (for example, `0x05050000` → `5.05`).

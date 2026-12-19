@@ -11,6 +11,7 @@
     <Compile Include="../PortingStudio/Services/Ps4PkgUnencryptedMetadataExtractor.cs" />
     <Compile Include="../PortingStudio/Services/Ps4PkgMetadataExtractionVerifier.cs" />
     <Compile Include="../PortingStudio/Services/Ps4SfoMetadataInterpreter.cs" />
+    <Compile Include="../PortingStudio/Services/Ps4SfoMetadataReportFileService.cs" />
     <Compile Include="../PortingStudio/Services/FileSystemPathSafety.cs" />
   </ItemGroup>
 </Project>

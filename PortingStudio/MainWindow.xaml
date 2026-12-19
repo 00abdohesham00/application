@@ -143,6 +143,14 @@
                     Background="#426B64"
                     ToolTip="Verify extracted metadata files and re-hash each plaintext entry against the original PKG; encrypted content is never decrypted."/>
             <Button DockPanel.Dock="Right"
+                    Content="Export SFO Report"
+                    Click="ExportSfoMetadataReport_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#526B82"
+                    ToolTip="Inspect a standalone PARAM.SFO and export its interpreted metadata, raw entries, parser warnings and source SHA-256 to JSON; no package decryption is performed."/>
+            <Button DockPanel.Dock="Right"
                     Content="Extract PKG Metadata"
                     Click="ExtractPkgMetadata_Click"
                     VerticalAlignment="Center"
