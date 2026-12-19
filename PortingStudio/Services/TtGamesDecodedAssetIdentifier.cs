@@ -77,6 +77,7 @@ public sealed class TtGamesDecodedAssetIdentifier
         var manifestWarnings = new List<string>();
         IReadOnlyDictionary<uint, DecodedManifestEntry> manifest =
             ReadDecodedManifest(root, manifestWarnings, cancellationToken);
+        var matchedManifestIndexes = new HashSet<uint>();
         long total = 0;
         var findings = new List<TtGamesDecodedAssetFinding>(files.Length);
         foreach (string path in files)
@@ -108,6 +109,7 @@ public sealed class TtGamesDecodedAssetIdentifier
             uint index = ParseIndex(Path.GetFileName(path));
             if (manifest.TryGetValue(index, out DecodedManifestEntry source))
             {
+                matchedManifestIndexes.Add(index);
                 bool verified = string.Equals(source.FileName, Path.GetFileName(path), StringComparison.Ordinal) &&
                     source.UnpackedSize == length &&
                     string.Equals(source.OutputSha256, hash, StringComparison.OrdinalIgnoreCase);
@@ -124,6 +126,10 @@ public sealed class TtGamesDecodedAssetIdentifier
                 findings.Add(new(index, Path.GetFileName(path), length, hash,
                     detected.Format, detected.Extension, detected.Confidence, detected.Assessment));
         }
+
+        int missingManifestFiles = manifest.Keys.Count(index => !matchedManifestIndexes.Contains(index));
+        if (missingManifestFiles > 0)
+            manifestWarnings.Add($"{missingManifestFiles:N0} decoded manifest record(s) have no matching numbered output file in this directory.");
 
         IReadOnlyList<TtGamesDecodedAssetCategorySummary> categories = findings
             .GroupBy(item => item.DetectedFormat, StringComparer.Ordinal)
