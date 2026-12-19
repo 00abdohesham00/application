@@ -1,3 +1,12 @@
+## 2026-12-19 — Material-shader batch source provenance and readiness verification (verified)
+
+- Added `PreparedPackageMaterialShaderBatchVerifier` and connected it to the aggregate prepared-package readiness auditor. It reconciles each batch report's OBJ/MTL/PSMB paths, duplicate source pairs, generated package paths, package manifest totals, shader files, bundled texture hashes and exact output-directory inventory.
+- The batch verifier re-hashes the current MTL and PSMB sources and compares byte lengths, filenames and SHA-256 identities with the source records embedded in each generated material package. Post-generation source replacement now fails readiness verification.
+- Standardized the batch report's JSON property names to camelCase and added regression coverage for a valid batch, unexpected output directories and changed source files.
+- Updated `docs/XBOX360_SHADER_GENERATION.md` and README with the batch verification contract and its limits.
+- Windows .NET 10 push workflow #4006 and PR workflow #4007 passed on commit `2ed63cd59f95b71659cd2e13be2bc09e58702fc7`. The WPF Release build completed with zero errors; the full regression suite reported **999 passed, 0 failed**. Prepared-package skeletal integration, TT Games DAT extraction (170), Xbox 360 vertex streams (41), semantic validation (28), shader generation (33), Xenos DDS tiling (118), TGA batch and cancellation checks also passed.
+- Overall engineering estimate remains approximately **59%**. Real LEGO Batman 3 validation and playable Xbox 360 output remain **0%**. Native XPR/XG serialization, game-specific PS4 texture extraction, XDK-compiled shader microcode and runtime integration remain major gaps.
+
 ## 2026-12-19 — Assembled DDS resource packages and stronger source provenance (verified)
 
 - Extended the prepared-package DDS batch to assemble every supported BC1/BC2/BC3/BC5 mip chain into a contiguous texture.xenos2d resource-data file and a schema-v1 texture.xenos2d.layout.json descriptor. The descriptor is SHA-256-bound to the combined payload.
