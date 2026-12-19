@@ -697,12 +697,14 @@ try
     byte[] malformedDds = new byte[16];
     "DDS "u8.CopyTo(malformedDds);
     byte[] rgbDds = (byte[])ddsSignature.Clone();
+    Array.Resize(ref rgbDds, 128 + 64 * 64 * 4);
     BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(80), 0x41);
     BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(88), 32);
     BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(92), 0x00ff0000);
     BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(96), 0x0000ff00);
     BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(100), 0x000000ff);
     BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(104), 0xff000000);
+    byte[] truncatedDdsPayload = ddsSignature[..^64];
     byte[] malformedGlbChunk = new byte[glbSignature.Length + 8];
     glbSignature.CopyTo(malformedGlbChunk, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlbChunk.AsSpan(8), (uint)malformedGlbChunk.Length);
@@ -718,11 +720,12 @@ try
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000037.decoded.bin"), malformedDds);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000038.decoded.bin"), malformedGlbChunk);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000039.decoded.bin"), rgbDds);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000042.decoded.bin"), truncatedDdsPayload);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Counts all decoded records and recognized signatures",
-        assetInventory.FilesInspected == 11 && assetInventory.RecognizedFiles == 10 &&
+        assetInventory.FilesInspected == 12 && assetInventory.RecognizedFiles == 11 &&
         assetInventory.UnknownFiles == 1);
     Check("Recognizes valid PNG and structurally valid GLB v2",
         assetInventory.Findings.Single(item => item.RecordIndex == 31).DetectedFormat == "PNG image (structurally validated)" &&
@@ -735,19 +738,20 @@ try
     Check("Rejects malformed GLB and DDS headers",
         assetInventory.Findings.Single(item => item.RecordIndex == 35).DetectedFormat == "Malformed GLB candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 42).DetectedFormat == "Malformed DDS candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 40).DetectedFormat == "Malformed TT Games NuTextureSheet candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 41).DetectedFormat == "Malformed PNG candidate");
     Check("Walks the complete GLB chunk table and rejects an out-of-bounds trailing chunk",
         assetInventory.Findings.Single(item => item.RecordIndex == 38).DetectedFormat == "Malformed GLB candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 38).Assessment.Contains("extends beyond", StringComparison.Ordinal));
     Check("Recognizes compressed and RGB DDS pixel layouts",
-        assetInventory.Findings.Single(item => item.RecordIndex == 36).DetectedFormat == "DirectDraw Surface" &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 36).Assessment.Contains("structurally plausible", StringComparison.Ordinal) &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 39).DetectedFormat == "DirectDraw Surface");
+        assetInventory.Findings.Single(item => item.RecordIndex == 36).DetectedFormat == "DDS (structurally validated)" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 36).Assessment.Contains("passed metadata/payload-bound checks", StringComparison.Ordinal) &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 39).DetectedFormat == "DDS (structurally validated)");
     Check("Asset category totals reconcile with inventory file and byte totals",
         assetInventory.Categories.Sum(item => item.Files) == assetInventory.FilesInspected &&
         assetInventory.Categories.Sum(item => item.Bytes) == assetInventory.BytesInspected &&
-        assetInventory.Categories.Single(item => item.DetectedFormat == "DirectDraw Surface").Files == 2);
+        assetInventory.Categories.Single(item => item.DetectedFormat == "DDS (structurally validated)").Files == 2);
     Check("Identification leaves the original decoded PNG bytes unchanged",
         File.ReadAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin")).SequenceEqual(pngSignature));
     Check("Writes a decoded asset inventory with exact file sizes and SHA-256 provenance",
@@ -755,9 +759,9 @@ try
         assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
         assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length +
             malformedGlb.Length + ddsSignature.Length + malformedDds.Length + malformedGlbChunk.Length +
-            rgbDds.Length + malformedTsh.Length + malformedPng.Length + 5 &&
+            rgbDds.Length + malformedTsh.Length + malformedPng.Length + truncatedDdsPayload.Length + 5 &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
-            .GetProperty("interpretation").GetString()!.Contains("full structural checks for PNG, GLB and supported TT Games TSH", StringComparison.Ordinal) &&
+            .GetProperty("interpretation").GetString()!.Contains("full structural checks for DDS, PNG, GLB and supported TT Games TSH", StringComparison.Ordinal) &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
             .GetProperty("categories").GetArrayLength() == assetInventory.Categories.Count);
     using (var cancelledAssetIdentification = new CancellationTokenSource())
