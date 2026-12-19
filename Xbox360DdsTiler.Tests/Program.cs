@@ -186,6 +186,24 @@ try
     catch { verifierAcceptsValidPackage = false; }
     Check("Tiled mip package verifier accepts a valid package", verifierAcceptsValidPackage);
 
+    string unexpectedPackageFile = Path.Combine(packagePath, "unlisted-payload.bin");
+    File.WriteAllBytes(unexpectedPackageFile, [1, 2, 3, 4]);
+    bool verifierRejectsUnlistedFile = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsUnlistedFile = true; }
+    File.Delete(unexpectedPackageFile);
+    Check("Tiled mip package verifier rejects unlisted files in the package directory",
+        verifierRejectsUnlistedFile);
+
+    string unexpectedPackageDirectory = Path.Combine(packagePath, "unexpected");
+    Directory.CreateDirectory(unexpectedPackageDirectory);
+    bool verifierRejectsUnexpectedDirectory = false;
+    try { _ = Xbox360TiledDdsMipPackageVerifier.Verify(packagePath); }
+    catch (InvalidDataException) { verifierRejectsUnexpectedDirectory = true; }
+    Directory.Delete(unexpectedPackageDirectory);
+    Check("Tiled mip package verifier rejects unexpected subdirectories",
+        verifierRejectsUnexpectedDirectory);
+
     string firstPayloadPath = Path.Combine(packagePath, manifest.Mips[0].RelativePath);
     byte[] originalFirstPayload = File.ReadAllBytes(firstPayloadPath);
     byte[] tamperedFirstPayload = (byte[])originalFirstPayload.Clone();
