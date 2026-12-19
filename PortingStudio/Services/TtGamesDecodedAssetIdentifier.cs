@@ -69,8 +69,7 @@ public sealed class TtGamesDecodedAssetIdentifier
 
             byte[] prefix = new byte[checked((int)Math.Min(length, MaximumSignatureBytes))];
             stream.ReadExactly(prefix);
-            stream.Position = 0;
-            string hash = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+            string hash = ComputeSha256(stream, cancellationToken);
             var detected = Detect(prefix, length);
             uint index = ParseIndex(Path.GetFileName(path));
             findings.Add(new(index, Path.GetFileName(path), length, hash,
@@ -156,6 +155,21 @@ public sealed class TtGamesDecodedAssetIdentifier
                 return ("glTF JSON candidate", ".gltf", "medium", "JSON resembles glTF; schema, buffers and external dependencies need validation.");
         }
         return ("Unknown", ".bin", "none", $"No supported signature was recognized in the first {data.Length:N0} bytes of a {length:N0}-byte record.");
+    }
+
+    private static string ComputeSha256(FileStream stream, CancellationToken cancellationToken)
+    {
+        stream.Position = 0;
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) != 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
     private static bool LooksLikeText(ReadOnlySpan<byte> data)
