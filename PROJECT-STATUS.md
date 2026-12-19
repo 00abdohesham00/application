@@ -1,3 +1,10 @@
+## 2026-12-20 — AssetScene Xenos descriptor sidecar verification
+
+- Extended prepared-package AssetScene Xenos verification to require each generated `.rgba8.xenos.layout.json` sidecar and parse it through the strict Xenos resource-layout reader.
+- The verifier now reconciles descriptor dimensions, format, endian mode, mip range, package SHA-256, and every subresource byte range/pitch against the independently re-encoded mip report.
+- Exact output inventory reconciliation now includes both tiled payloads and their layout sidecars, so missing, extra, or altered descriptors invalidate the package report.
+- Added a regression case that tampers with a generated descriptor and confirms verification rejects it. CI verification is pending; this descriptor remains a structural intermediate and does not claim native XPR/XG compatibility.
+
 ## 2026-12-20 — Strict AssetScene mip payload coverage
 
 - Tightened the AssetScene Xenos texture encoder's source mip validation: each mip must begin exactly at the previous mip's end, and the final mip must end exactly at the embedded texture payload boundary.
