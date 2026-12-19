@@ -1,3 +1,12 @@
+## 2026-12-19 — Platform-neutral scene foundation v1 (CI pending)
+
+- Added a standalone .NET 10 `PortingStudio.Core` library, independent of WPF, with a typed scene model for meshes, materials, textures, skeletons, animation and per-asset provenance.
+- Added structural validation for stable IDs, cross-asset references, vertex/index buffer bounds, texture dimensions/hashes, skeleton parent bounds/cycles, animation timing and provenance confidence.
+- Added a strict versioned JSON contract that rejects unknown fields and duplicate object properties, plus a deterministic indented writer.
+- Added a focused 12-case console test suite and wired its build/run into the Windows workflow. The workflow now also triggers on `codex/**` branches.
+- The existing WPF application already has a sample-kit exporter and verifier; this work intentionally reuses that capability rather than creating a duplicate.
+- **Verification pending:** the new branch's Windows CI must pass before this foundation is considered validated. This is a shared structural contract, not a PS4 decoder, native Xbox 360 serializer or real-game conversion path. No proprietary content is decrypted and no playable output is claimed.
+
 ## 2026-12-19 — Complete nested Xenos subresource overlap detection (CI pending)
 
 - Fixed the Xenos resource-layout structural validator's interval sweep. It now compares each sorted subresource range with the furthest end offset seen so far, rather than only the immediately preceding range.
