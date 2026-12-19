@@ -912,6 +912,27 @@ try
         final3DLevel.IsPacked && final3DLevel.OffsetZInBlocks == 4 &&
         packed3DExtent.IsAssessable && packed3DExtent.DepthInBlocks >= 5);
 
+    Xbox360PackedMipTailPlan alteredPackedOffset = packed2D with
+    {
+        Levels = packed2D.Levels.Select(level => level.MipLevel == 3
+            ? level with { OffsetYInBlocks = level.OffsetYInBlocks + 1 }
+            : level).ToArray()
+    };
+    Xbox360PackedMipTailExtentReport alteredPackedOffsetReport =
+        new Xbox360PackedMipTailExtentCalculator().Calculate(alteredPackedOffset);
+    Check("Packed mip extent calculator rejects a tampered per-level packed-tail coordinate",
+        !alteredPackedOffsetReport.IsAssessable &&
+        alteredPackedOffsetReport.Limitation?.Contains("independently regenerated", StringComparison.OrdinalIgnoreCase) == true);
+    Xbox360PackedMipTailPlan missingPackedLevel = packed2D with
+    {
+        Levels = packed2D.Levels.Where(level => level.MipLevel != 5).ToArray()
+    };
+    Xbox360PackedMipTailExtentReport missingPackedLevelReport =
+        new Xbox360PackedMipTailExtentCalculator().Calculate(missingPackedLevel);
+    Check("Packed mip extent calculator rejects an incomplete mip chain instead of underestimating its tail",
+        !missingPackedLevelReport.IsAssessable &&
+        missingPackedLevelReport.Limitation?.Contains("contiguous", StringComparison.OrdinalIgnoreCase) == true);
+
     var packedAuditor = new Xbox360PackedMipTailStorageAuditor();
     Xbox360PackedMipTailStorageAuditReport underAllocatedTail = packedAuditor.Audit(
         Xbox360TextureResourceDimension.Texture2D,
