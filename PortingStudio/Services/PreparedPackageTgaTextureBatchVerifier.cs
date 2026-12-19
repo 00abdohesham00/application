@@ -88,7 +88,6 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
             var sourcePaths = new HashSet<string>(comparer);
             var expectedPackageDirectories = new HashSet<string>(comparer);
-            var sourcePathByOutputDirectory = new Dictionary<string, string>(comparer);
 
             foreach (PreparedPackageTgaTextureItem item in report.Items)
             {
@@ -105,7 +104,6 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 string packageDirectory = Path.GetDirectoryName(outputPath)!;
                 if (!expectedPackageDirectories.Add(packageDirectory))
                     issues.Add($"TGA batch report contains a duplicate package directory: {item.OutputRelativePath}");
-                sourcePathByOutputDirectory[packageDirectory] = sourcePath;
 
                 if (!Path.GetExtension(sourcePath).Equals(".tga", StringComparison.OrdinalIgnoreCase) ||
                     IsInsidePreparation(root, sourcePath) ||
@@ -268,8 +266,8 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
             !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    private static bool IsSha256(string value) =>
-        value.Length == 64 && value.All(Uri.IsHexDigit);
+    private static bool IsSha256(string? value) =>
+        !string.IsNullOrEmpty(value) && value.Length == 64 && value.All(Uri.IsHexDigit);
 
     private static void RejectDuplicateProperties(
         JsonElement element, string path, CancellationToken cancellationToken)
