@@ -626,21 +626,31 @@ try
     "glTF"u8.CopyTo(malformedGlb);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlb.AsSpan(4), 2);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlb.AsSpan(8), 16);
+    byte[] tshForDds = BuildTsh(4, true);
+    int embeddedDdsOffset = 32 + 8 + 20 + 2 * 56;
+    byte[] ddsSignature = tshForDds.AsSpan(embeddedDdsOffset).ToArray();
+    byte[] malformedDds = new byte[16];
+    "DDS "u8.CopyTo(malformedDds);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin"), pngSignature);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000032.decoded.bin"), glbSignature);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000034.decoded.bin"), BuildTsh(4, true));
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000035.decoded.bin"), malformedGlb);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000036.decoded.bin"), ddsSignature);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000037.decoded.bin"), malformedDds);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Identifies decoded PNG and GLB payload signatures without changing source files",
-        assetInventory.FilesInspected == 5 && assetInventory.RecognizedFiles == 4 &&
+        assetInventory.FilesInspected == 7 && assetInventory.RecognizedFiles == 6 &&
         assetInventory.UnknownFiles == 1 &&
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SuggestedExtension == ".png" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).SuggestedExtension == ".glb" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 34).DetectedFormat == "TT Games NuResource candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).Assessment.Contains("glTF 2.x asset declaration", StringComparison.Ordinal) &&
         assetInventory.Findings.Single(item => item.RecordIndex == 35).DetectedFormat == "Malformed GLB candidate" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 36).DetectedFormat == "DirectDraw Surface" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 36).Assessment.Contains("structurally plausible", StringComparison.Ordinal) &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate" &&
         File.ReadAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin")).SequenceEqual(pngSignature));
     Check("Writes a decoded asset inventory with exact file sizes and SHA-256 provenance",
         File.Exists(assetInventory.ReportPath) &&
