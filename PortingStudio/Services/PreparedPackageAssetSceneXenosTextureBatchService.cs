@@ -132,6 +132,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                         .Replace('/', '_') + "." + safeId + "." + ordinal.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".rgba8.xenos";
                     string outputPath = Path.Combine(staging, outputRelative);
                     WriteDurable(outputPath, encoded.TiledPayload);
+                    _ = new Xbox360TextureResourceLayoutDescriptorWriter()
+                        .WriteAssetSceneRgba8Surface(outputPath, encoded, cancellationToken);
                     string sourcePayloadHash = HashBytes(texture.Data);
                     if (!string.Equals(sourcePayloadHash, encoded.SourcePayloadSha256, StringComparison.Ordinal))
                         throw new InvalidDataException($"Source texture changed during conversion: {texture.Id}");
