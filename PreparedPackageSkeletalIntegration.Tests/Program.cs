@@ -226,7 +226,8 @@ try
         Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII="));
     PreparedPackageGeometryPipelineResult unifiedPipeline =
         await new PreparedPackageGeometryPipelineService().ConvertAsync(
-            unifiedPipelinePackage, skeletalInterchangePath: source);
+            unifiedPipelinePackage, skeletalInterchangePath: source,
+            assetSceneTextureEndianMode: Xbox360TextureEndianMode.None);
 
     Assert(unifiedPipeline.AssetScenes.SourcesDiscovered == 1 &&
         unifiedPipeline.AssetScenes.ScenesWritten == 1 &&
