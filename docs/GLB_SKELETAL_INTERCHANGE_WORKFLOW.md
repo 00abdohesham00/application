@@ -118,3 +118,16 @@ The dependency graph also reads the extracted GLB image inventory in `materials/
 The dependency-graph regression also tampers with the extracted PNG after package creation and verifies that the image payload's SHA-256 mismatch is reported as an unresolved dependency.
 
 The GLB dependency-graph tests also modify the extracted image payload after package creation and confirm that the graph reports the image as unresolved when its bytes no longer match the declared SHA-256, even when the file remains present.
+
+## Shared AssetScene export
+
+The desktop toolbar also exposes **Export GLB AssetScene**. It uses `GlbSkeletalAssetSceneAdapter` to adapt the existing validated skeletal import result into the platform-neutral `assetscene.v1` contract.
+
+The adapter preserves typed vertex streams for positions, normals, tangents and UVs; up to eight skin influences as typed joint-index/weight streams; 32-bit triangle indices; per-primitive material-index bindings; skeleton parent indices and inverse-bind matrices; and imported local translation/rotation/scale animation channels. The adapter validates the source and output scene and binds provenance to the source GLB SHA-256. It re-hashes the source after import to detect a file replacement during the operation.
+
+Two limitations are explicit in the resulting scene provenance:
+
+- The skeletal importer does not expose decomposed local bind-pose TRS. The adapter uses identity local TRS placeholders while preserving inverse-bind matrices, and records this as a loss. These placeholders are **not** recovered bind transforms.
+- The skeletal importer supplies material indices but not full material/image data. The adapter creates binding-only placeholder materials and records a warning; use the separate GLB material extraction workflow for PBR properties and images.
+
+The desktop action writes a strict `assetscene.v1.json` through a temporary file, reads it back through `AssetSceneJson`, validates it, and only then publishes the output. Cancellation removes temporary output. This remains a neutral interchange representation and does not create native Xbox 360 resources or decode encrypted PS4 game assets.
