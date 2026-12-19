@@ -1137,7 +1137,10 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         guestStorageAudit.Findings.Any(item =>
             item.Category == "Xenos resource layout" && item.Status == "PASS") &&
         guestStorageAudit.Findings.Any(item =>
-            item.Category == "Xenos resource address assessment"));
+            item.Category == "Xenos resource address assessment") &&
+        guestStorageFinding.Details.Any(item =>
+            item.Contains("Base region: declared 4096 bytes; reference requirement 4096 bytes",
+                StringComparison.Ordinal)));
 
     string volumeStorageAuditRoot = Path.Combine(temp, "VolumeGuestStorageReadinessAudit");
     Directory.CreateDirectory(volumeStorageAuditRoot);
@@ -1164,7 +1167,9 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
     Check("Prepared-package readiness audit runs the dedicated 3D guest-layout assessment without claiming native allocation compatibility",
         volumeGuestStorageFinding is not null &&
         volumeGuestStorageFinding.Status == "INFO" &&
-        volumeGuestStorageFinding.Summary.Contains("3D", StringComparison.OrdinalIgnoreCase));
+        volumeGuestStorageFinding.Summary.Contains("3D", StringComparison.OrdinalIgnoreCase) &&
+        volumeGuestStorageFinding.Details.Any(item =>
+            item.Contains("Mip 2:", StringComparison.Ordinal)));
 
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
