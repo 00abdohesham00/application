@@ -37,7 +37,8 @@ static byte[] BuildSfoFixture()
         ("TITLE", 0x0204, Encoding.UTF8.GetBytes("Example\0")),
         ("TITLE_01", 0x0204, Encoding.UTF8.GetBytes("Localized\0")),
         ("CONTENT_ID", 0x0204, Encoding.UTF8.GetBytes("CONTENT-A\0")),
-        ("APP_TYPE", 0x0404, new byte[] { 3, 0, 0, 0 })
+        ("APP_TYPE", 0x0404, new byte[] { 3, 0, 0, 0 }),
+        ("TITLE_ID", 0x0204, Encoding.UTF8.GetBytes("CUSA00001\\0"))
     };
     byte[] keys = entries.SelectMany(entry => Encoding.UTF8.GetBytes(entry.Key + "\0")).ToArray();
     int keyTableOffset = 20 + entries.Length * 16;
