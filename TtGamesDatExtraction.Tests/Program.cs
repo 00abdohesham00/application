@@ -351,6 +351,60 @@ try
             !Directory.Exists(cancelledPipelineOutput));
     }
 
+    // TGA validation covers the entire image stream, not only plausible header fields.
+    byte[] tgaRgb = new byte[18 + 2 * 2 * 3];
+    tgaRgb[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRgb.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRgb.AsSpan(14, 2), 2);
+    tgaRgb[16] = 24;
+    tgaRgb[17] = 0x20;
+    for (int i = 18; i < tgaRgb.Length; i++) tgaRgb[i] = (byte)i;
+    string tgaRgbPath = Path.Combine(root, "valid-rgb.tga");
+    File.WriteAllBytes(tgaRgbPath, tgaRgb);
+    TgaTextureInspectionReport tgaRgbReport =
+        new TgaTextureInspector().Inspect(tgaRgbPath);
+    Check("Validates complete uncompressed true-color TGA pixel streams",
+        tgaRgbReport.Width == 2 && tgaRgbReport.Height == 2 &&
+        tgaRgbReport.PixelDepth == 24 && tgaRgbReport.PixelCount == 4 &&
+        !tgaRgbReport.IsRunLengthEncoded && tgaRgbReport.PixelDataBytes == 12);
+
+    byte[] tgaRle = new byte[18 + 4];
+    tgaRle[2] = 10;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRle.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRle.AsSpan(14, 2), 2);
+    tgaRle[16] = 24;
+    tgaRle[17] = 0x20;
+    tgaRle[18] = 0x83;
+    tgaRle[19] = 0x11; tgaRle[20] = 0x22; tgaRle[21] = 0x33;
+    string tgaRlePath = Path.Combine(root, "valid-rle.tga");
+    File.WriteAllBytes(tgaRlePath, tgaRle);
+    TgaTextureInspectionReport tgaRleReport =
+        new TgaTextureInspector().Inspect(tgaRlePath);
+    Check("Walks TGA RLE packets and validates expanded pixel totals",
+        tgaRleReport.IsRunLengthEncoded && tgaRleReport.PixelCount == 4 &&
+        tgaRleReport.PixelDataBytes == 4);
+
+    byte[] tgaRleOverrun = (byte[])tgaRle.Clone();
+    tgaRleOverrun[18] = 0x84;
+    string tgaRleOverrunPath = Path.Combine(root, "rle-overrun.tga");
+    File.WriteAllBytes(tgaRleOverrunPath, tgaRleOverrun);
+    ExpectFailure("Rejects TGA RLE packets that expand beyond image dimensions", () =>
+        new TgaTextureInspector().Inspect(tgaRleOverrunPath), typeof(InvalidDataException));
+    byte[] tgaTruncated = tgaRgb[..^1];
+    string tgaTruncatedPath = Path.Combine(root, "truncated.tga");
+    File.WriteAllBytes(tgaTruncatedPath, tgaTruncated);
+    ExpectFailure("Rejects truncated uncompressed TGA pixel streams", () =>
+        new TgaTextureInspector().Inspect(tgaTruncatedPath), typeof(InvalidDataException));
+
+    string tgaDecodedDirectory = Path.Combine(root, "tga-decoded-records");
+    Directory.CreateDirectory(tgaDecodedDirectory);
+    File.WriteAllBytes(Path.Combine(tgaDecodedDirectory, "record-00000001.decoded.bin"), tgaRgb);
+    TtGamesDecodedAssetInventoryReport tgaInventory =
+        new TtGamesDecodedAssetIdentifier().Identify(tgaDecodedDirectory);
+    Check("Promotes TGA signature candidates only after full structural validation",
+        tgaInventory.Findings.Single().DetectedFormat == "TGA image (structurally validated)" &&
+        tgaInventory.Findings.Single().Confidence == "high");
+
     byte[] tshV4 = BuildTsh(version: 4, includeVectorTag: true);
     TtGamesTextureSheetDocument tshDocument =
         new TtGamesTextureSheetReader().Read(tshV4);
