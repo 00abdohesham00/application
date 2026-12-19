@@ -882,4 +882,5 @@ The status and handoff documents are being refreshed after this verified code ch
 - DDS: checks base header size, pixel-format structure size, dimensions, FourCC flag and DX10 extension presence.
 - Malformed GLB/DDS signatures are classified separately as malformed candidates, not as valid assets.
 - Added synthetic valid and malformed GLB/DDS fixtures to TT Games extraction tests. Documentation updated at `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
+- Added per-format category totals (files, bytes, suggested extension and confidence) to the service report and JSON manifest; tests assert category totals exactly reconcile with inventory totals.
 - CI pending; these are triage checks, not replacements for complete format validators.
