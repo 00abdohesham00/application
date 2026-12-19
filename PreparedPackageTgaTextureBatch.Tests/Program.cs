@@ -42,7 +42,9 @@ try
         "aggregate readiness audit independently verifies the prepared-package TGA batch");
 
     byte[] originalSource = File.ReadAllBytes(source);
-    File.WriteAllBytes(source, originalSource.Concat(new byte[] { 0x7f }).ToArray());
+    byte[] modifiedSource = (byte[])originalSource.Clone();
+    modifiedSource[^1] ^= 0x7f;
+    File.WriteAllBytes(source, modifiedSource);
     PreparedPackageTgaTextureBatchVerificationReport changedSource =
         new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
     Assert(!changedSource.IsValid &&
