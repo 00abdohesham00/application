@@ -235,11 +235,16 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                 throw new InvalidDataException($"Xenos resource-layout sidecar is missing: {item.OutputRelativePath}");
             Xbox360TextureResourceLayout layout =
                 new Xbox360TextureResourceLayoutReader().Read(layoutPath, cancellationToken);
+            long expectedMipDataOffset = item.Mips.Count > 1
+                ? item.Mips[1].PayloadOffset : item.OutputBytes;
             if (layout.Dimension != Xbox360TextureResourceDimension.Texture2D ||
                 layout.Width != item.Width || layout.Height != item.Height || layout.Depth != 1 ||
                 layout.ArraySize != 1 || layout.Format != Xbox360TextureResourceFormat.RGBA8 ||
                 layout.EndianMode != item.EndianMode || !layout.IsTiled || layout.PackedMipTail ||
                 layout.MinimumMipLevel != 0 || layout.MaximumMipLevel != item.SourceMipCount - 1 ||
+                layout.BaseDataOffset != 0 || layout.BaseDataLength != item.Mips[0].PayloadBytes ||
+                layout.MipDataOffset != expectedMipDataOffset ||
+                layout.MipDataLength != item.OutputBytes - expectedMipDataOffset ||
                 !string.Equals(layout.PackageSha256, item.OutputSha256, StringComparison.OrdinalIgnoreCase) ||
                 layout.Subresources.Count != item.Mips.Count)
                 throw new InvalidDataException($"Xenos resource-layout sidecar does not match the verified texture payload: {item.OutputRelativePath}");
