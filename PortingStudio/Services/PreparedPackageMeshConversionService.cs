@@ -84,10 +84,16 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         PreparedPackageMeshConversionReport? report;
         try
         {
-            using var stream = new FileStream(reportPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            report = JsonSerializer.Deserialize<PreparedPackageMeshConversionReport>(stream);
+            byte[] reportBytes = File.ReadAllBytes(reportPath);
+            using JsonDocument document = JsonDocument.Parse(reportBytes,
+                new JsonDocumentOptions { MaxDepth = 64 });
+            if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                HasDuplicateProperties(document.RootElement))
+                return new PreparedPackageMeshConversionVerificationResult(false, 0,
+                    ["Mesh-conversion report must be a JSON object without duplicate property names."]);
+            report = document.RootElement.Deserialize<PreparedPackageMeshConversionReport>();
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
         {
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
                 [$"Mesh-conversion report could not be read: {ex.Message}"]);
@@ -241,6 +247,25 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         return new PreparedPackageMeshConversionVerificationResult(
             issues.Count == 0 && verified == report.Files.Count, verified, issues);
     }
+    private static bool HasDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name) || HasDuplicateProperties(property.Value))
+                    return true;
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+                if (HasDuplicateProperties(item)) return true;
+        }
+        return false;
+    }
+
     private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
