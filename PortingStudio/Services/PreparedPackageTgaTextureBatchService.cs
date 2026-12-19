@@ -54,6 +54,7 @@ public sealed class PreparedPackageTgaTextureBatchService
     public const int MaximumSources = 256;
     public const long MaximumAggregateSourceBytes = 4L * 1024 * 1024 * 1024;
     private const int MaximumEntries = 100_000;
+    private const long MaximumSourceBytes = 512L * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -137,7 +138,7 @@ public sealed class PreparedPackageTgaTextureBatchService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string relative = Path.GetRelativePath(root, source).Replace('\\', '/');
-                string identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(relative)))
+                string identity = System.Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(relative)))
                     .ToLowerInvariant()[..16];
                 string packageName = SafeSegment(Path.GetFileNameWithoutExtension(source)) + "__" + identity;
                 string stagedPackage = Path.Combine(staging, packageName);
