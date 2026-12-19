@@ -32,6 +32,12 @@ public sealed class Xbox360DdsMipResourcePackageAssembler
             throw new DirectoryNotFoundException("DDS tiled-mip package directory was not found.");
         Xbox360TiledDdsMipPackageWriter.EnsureNoReparsePoints(root, "DDS tiled-mip package");
 
+        string packagePath = Path.Combine(root, PackageFileName);
+        string layoutPath = Path.Combine(root, LayoutFileName);
+        if (File.Exists(packagePath) || Directory.Exists(packagePath) ||
+            File.Exists(layoutPath) || Directory.Exists(layoutPath))
+            throw new IOException("An assembled Xenos resource package or layout descriptor already exists.");
+
         Xbox360TiledDdsMipPackageManifest manifest =
             Xbox360TiledDdsMipPackageVerifier.Verify(root, cancellationToken);
         if (manifest.TotalBytes <= 0 ||
@@ -97,12 +103,6 @@ public sealed class Xbox360DdsMipResourcePackageAssembler
             throw new InvalidDataException(
                 "Assembled DDS resource layout failed schema-v1 validation: " +
                 string.Join(" ", validation.Errors));
-
-        string packagePath = Path.Combine(root, PackageFileName);
-        string layoutPath = Path.Combine(root, LayoutFileName);
-        if (File.Exists(packagePath) || Directory.Exists(packagePath) ||
-            File.Exists(layoutPath) || Directory.Exists(layoutPath))
-            throw new IOException("An assembled Xenos resource package or layout descriptor already exists.");
 
         string stagingPath = packagePath + ".staging-" + Guid.NewGuid().ToString("N");
         bool packagePublished = false;
