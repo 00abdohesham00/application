@@ -1,9 +1,8 @@
-## TGA Xenos package verifier hardening (2026-12-19; CI pending)
+## Windows CI correction — PKG nested path normalization (2026-12-19)
 
-- Tightened TGA package manifest validation: timestamp required; source filename bounded and control-character-free; limitations must contain 3–32 nonempty bounded strings.
-- Verifier now enforces the exact manifest filename and exact package inventory (only the manifest and `texture.xenos2d`), rejecting extra files, directories and reparse points.
-- Added executable integration tests that build a tiny real TGA fixture, verify source identity and conversion replay, and reject an unlisted package file, missing limitations and missing timestamp.
-- The focused test project now compiles the TGA decoder, Xenos surface encoder and TGA package builder/verifier. CI must complete on the latest head before these tests are treated as passed.
+- Investigated failed Windows focused PS4 metadata test from workflow #3113/#3114. The failure was a path separator mismatch in the new entry-ID-to-allowlist check: normalized filesystem paths were compared to slash-separated manifest paths before normalization.
+- Fixed the comparison to use the already-normalized forward-slash manifest path, preserving the exact ID-to-path allowlist security rule.
+- The failure was in verifier path comparison, not in the extractor's output. A new Windows CI run is required to validate the correction.
 
 
 

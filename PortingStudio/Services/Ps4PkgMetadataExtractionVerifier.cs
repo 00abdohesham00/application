@@ -139,11 +139,11 @@ public sealed class Ps4PkgMetadataExtractionVerifier
                 throw new InvalidDataException("PKG metadata report contains an invalid or duplicate extracted entry.");
 
             string relative = ValidateRelativePath(entry.RelativePath);
+            string manifestRelative = relative.Replace(Path.DirectorySeparatorChar, '/');
             if (!AllowedEntryPaths.TryGetValue(entry.EntryId, out string? expectedRelativePath) ||
-                !string.Equals(relative, expectedRelativePath, StringComparison.Ordinal))
+                !string.Equals(manifestRelative, expectedRelativePath, StringComparison.Ordinal))
                 throw new InvalidDataException(
                     $"PKG metadata entry ID 0x{entry.EntryId:X4} does not match its fixed allowlist output path.");
-            string manifestRelative = relative.Replace(Path.DirectorySeparatorChar, '/');
             if (!expectedFiles.Add(manifestRelative))
                 throw new InvalidDataException("PKG metadata report contains duplicate output paths.");
             if (entry.Sha256 is null || entry.Sha256.Length != 64 ||
