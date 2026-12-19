@@ -186,6 +186,39 @@ try
     catch { verifierAcceptsValidPackage = false; }
     Check("Tiled mip package verifier accepts a valid package", verifierAcceptsValidPackage);
 
+    byte[] provenanceSource = MakeDdsChain("DXT5", 128, 64, 16, 4);
+    string provenanceSourcePath = Path.Combine(packageRoot, "provenance-source.dds");
+    File.WriteAllBytes(provenanceSourcePath, provenanceSource);
+    string provenanceHash = Convert.ToHexString(SHA256.HashData(provenanceSource));
+    string provenancePackagePath = Path.Combine(packageRoot, "source-verified-output");
+    Xbox360TiledDdsMipPackageWriter.WriteNew(
+        packageMips, provenancePackagePath,
+        sourceFileName: Path.GetFileName(provenanceSourcePath),
+        sourceBytes: provenanceSource.LongLength,
+        sourceSha256: provenanceHash);
+    bool sourceProvenanceVerified = false;
+    try
+    {
+        Xbox360TiledDdsMipPackageVerifier.Verify(
+            provenancePackagePath, originalSourcePath: provenanceSourcePath);
+        sourceProvenanceVerified = true;
+    }
+    catch { sourceProvenanceVerified = false; }
+    Check("Tiled mip package verifier confirms original DDS source identity",
+        sourceProvenanceVerified);
+
+    provenanceSource[provenanceSource.Length - 1] ^= 0xA5;
+    File.WriteAllBytes(provenanceSourcePath, provenanceSource);
+    bool sourceProvenanceTamperRejected = false;
+    try
+    {
+        _ = Xbox360TiledDdsMipPackageVerifier.Verify(
+            provenancePackagePath, originalSourcePath: provenanceSourcePath);
+    }
+    catch (InvalidDataException) { sourceProvenanceTamperRejected = true; }
+    Check("Tiled mip package verifier rejects a same-length modified DDS source",
+        sourceProvenanceTamperRejected);
+
     string unexpectedPackageFile = Path.Combine(packagePath, "unlisted-payload.bin");
     File.WriteAllBytes(unexpectedPackageFile, [1, 2, 3, 4]);
     bool verifierRejectsUnlistedFile = false;
