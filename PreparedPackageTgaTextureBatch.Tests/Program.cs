@@ -190,7 +190,16 @@ try
     File.WriteAllBytes(unsupportedReportPath, originalUnsupportedReport);
 
     byte[] originalUnsupported = File.ReadAllBytes(skippedSource);
-    byte[] replacedUnsupported = (byte[])originalUnsupported.Clone();
+    File.AppendAllText(skippedSource, "x");
+    PreparedPackageTgaTextureBatchVerificationReport physicallyResizedSkippedSource =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
+    Assert(!physicallyResizedSkippedSource.IsValid && physicallyResizedSkippedSource.Issues.Any(issue =>
+        issue.Contains("Skipped TGA source size changed", StringComparison.Ordinal)),
+        "TGA batch verifier detects a skipped source whose actual file length changed");
+    File.WriteAllBytes(skippedSource, originalUnsupported);
+
+    byte[] originalUnsupportedAgain = File.ReadAllBytes(skippedSource);
+    byte[] replacedUnsupported = (byte[])originalUnsupportedAgain.Clone();
     replacedUnsupported[17] ^= 0x10;
     File.WriteAllBytes(skippedSource, replacedUnsupported);
     PreparedPackageTgaTextureBatchVerificationReport changedSkippedSource =
@@ -198,7 +207,7 @@ try
     Assert(!changedSkippedSource.IsValid && changedSkippedSource.Issues.Any(issue =>
         issue.Contains("Skipped TGA source SHA-256 changed", StringComparison.Ordinal)),
         "TGA batch verifier detects replacement of an unsupported source image");
-    File.WriteAllBytes(skippedSource, originalUnsupported);
+    File.WriteAllBytes(skippedSource, originalUnsupportedAgain);
     WriteTga(skippedSource);
     JsonNode unsupportedReport = JsonNode.Parse(File.ReadAllText(
         Path.Combine(unsupportedPackage, "Xbox360-Preparation", "TgaTexturePackages",
