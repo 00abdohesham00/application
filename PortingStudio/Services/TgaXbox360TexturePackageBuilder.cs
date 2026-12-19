@@ -214,10 +214,14 @@ public sealed class TgaXbox360TexturePackageVerifier
                 issues.Add("Manifest output file name is unsupported.");
             if (!string.Equals(manifest.Conversion, TgaXbox360TexturePackageBuilder.ConversionDescription, StringComparison.Ordinal))
                 issues.Add("Manifest conversion declaration is unsupported.");
+            if (manifest.CreatedUtc == default)
+                issues.Add("Manifest creation timestamp is missing or invalid.");
             if (string.IsNullOrWhiteSpace(manifest.SourceFileName) ||
+                manifest.SourceFileName.Length > 260 ||
                 Path.GetFileName(manifest.SourceFileName) != manifest.SourceFileName ||
-                manifest.SourceFileName.Contains(':'))
-                issues.Add("Manifest source file name is unsafe.");
+                manifest.SourceFileName.Contains(':') ||
+                manifest.SourceFileName.Any(char.IsControl))
+                issues.Add("Manifest source file name is unsafe or exceeds its bounded filename limit.");
             if (manifest.SourceBytes < 18 || manifest.SourceBytes > MaximumPayloadBytes)
                 issues.Add("Manifest source byte count is outside the supported range.");
             if (!IsSha256(manifest.SourceSha256) || !IsSha256(manifest.OutputSha256))
@@ -232,14 +236,41 @@ public sealed class TgaXbox360TexturePackageVerifier
                 issues.Add("Manifest RGBA8 block size or endian mode is invalid.");
             if (manifest.OutputBytes <= 0 || manifest.OutputBytes > MaximumPayloadBytes)
                 issues.Add("Manifest output byte count is outside the supported range.");
-            if (manifest.Limitations is null || manifest.Limitations.Count < 3)
-                issues.Add("Manifest conversion limitations are missing.");
+            if (manifest.Limitations is null || manifest.Limitations.Count is < 3 or > 32 ||
+                manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) ||
+                    item.Length > 2048 || item.Any(char.IsControl)))
+                issues.Add("Manifest conversion limitations are missing or outside the supported bounds.");
 
             if (issues.Count > 0)
                 return new TgaXbox360TextureVerificationReport(
                     false, false, false, 0, null, issues.AsReadOnly());
 
             string directory = Path.GetDirectoryName(manifestFullPath)!;
+            if (!string.Equals(Path.GetFileName(manifestFullPath),
+                TgaXbox360TexturePackageBuilder.ManifestFileName, StringComparison.Ordinal))
+                issues.Add("TGA Xenos manifest must use the exact package manifest filename.");
+
+            var expectedPackageFiles = new HashSet<string>(
+                new[]
+                {
+                    TgaXbox360TexturePackageBuilder.ManifestFileName,
+                    TgaXbox360TexturePackageBuilder.DataFileName
+                },
+                OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                FileSystemPathSafety.RejectReparsePoints(entryPath, "TGA Xenos package entry");
+                string entryName = Path.GetFileName(entryPath);
+                if (Directory.Exists(entryPath) || !expectedPackageFiles.Remove(entryName))
+                    issues.Add($"TGA Xenos package contains an unexpected file or directory '{entryName}'.");
+            }
+            if (expectedPackageFiles.Count > 0)
+                issues.Add("TGA Xenos package is missing one or more required files.");
+            if (issues.Count > 0)
+                return new TgaXbox360TextureVerificationReport(
+                    false, false, false, 0, null, issues.AsReadOnly());
+
             string outputPath = Path.Combine(directory, TgaXbox360TexturePackageBuilder.DataFileName);
             FileSystemPathSafety.RejectReparsePoints(outputPath, "TGA Xenos texture output");
             using var outputStream = new FileStream(

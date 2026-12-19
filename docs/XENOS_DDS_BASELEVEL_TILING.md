@@ -114,3 +114,8 @@ The focused DDS/Xenos test project now compiles the non-packed resource storage 
 ### Descriptor and package integration tests
 
 The focused suite now exercises descriptor serialization and strict read-back, package-size coverage and SHA-256 reporting, refusal to overwrite an existing descriptor, rejection of a truncated payload, and duplicate JSON property rejection. This verifies the intermediate descriptor/package contract end to end without asserting native Xbox resource compatibility.
+
+
+### TGA package verifier hardening
+
+TGA Xenos package verification now requires a valid creation timestamp, bounded source filename, and 3–32 nonempty bounded limitation statements. It also requires the exact manifest filename and exact two-file package inventory (manifest plus surface payload), rejecting extra files, subdirectories and reparse points. The focused test suite now builds a small TGA package, verifies source replay, and checks rejection of an extra file, missing limitations and missing timestamp.

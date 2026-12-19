@@ -680,5 +680,70 @@ finally
         Directory.Delete(layoutPackageRoot, recursive: true);
 }
 
+
+string tgaPackageRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio-TgaXenosPackageTests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(tgaPackageRoot);
+try
+{
+    string tgaSourcePath = Path.Combine(tgaPackageRoot, "tiny-source.tga");
+    byte[] tgaBytes = new byte[18 + 2 * 2 * 3];
+    tgaBytes[2] = 2; // uncompressed true-color TGA
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaBytes.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaBytes.AsSpan(14, 2), 2);
+    tgaBytes[16] = 24;
+    for (int i = 18; i < tgaBytes.Length; i++)
+        tgaBytes[i] = (byte)(i * 7);
+    File.WriteAllBytes(tgaSourcePath, tgaBytes);
+
+    string tgaPackagePath = Path.Combine(tgaPackageRoot, "tga-package");
+    TgaXbox360TexturePackageResult tgaPackage =
+        new TgaXbox360TexturePackageBuilder().Build(
+            tgaSourcePath, tgaPackagePath, 32, Xbox360TextureEndianMode.None);
+    TgaXbox360TextureVerificationReport tgaVerified =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath, tgaSourcePath);
+    Check("TGA Xenos package builds, verifies its exact inventory and replays source conversion",
+        tgaVerified.IsValid && tgaVerified.SourceVerified && tgaVerified.ConversionReplayed);
+
+    string tgaExtraPath = Path.Combine(tgaPackagePath, "unlisted-extra.bin");
+    File.WriteAllBytes(tgaExtraPath, [0x01, 0x02, 0x03]);
+    TgaXbox360TextureVerificationReport tgaExtraRejected =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);
+    Check("TGA Xenos package verifier rejects unlisted files",
+        !tgaExtraRejected.IsValid &&
+        tgaExtraRejected.Issues.Any(issue => issue.Contains("unexpected", StringComparison.OrdinalIgnoreCase)));
+    File.Delete(tgaExtraPath);
+
+    string originalTgaManifest = File.ReadAllText(tgaPackage.ManifestPath);
+    JsonNode missingTgaLimitations = JsonNode.Parse(originalTgaManifest)!;
+    missingTgaLimitations["limitations"] = new JsonArray();
+    File.WriteAllText(tgaPackage.ManifestPath, missingTgaLimitations.ToJsonString());
+    TgaXbox360TextureVerificationReport missingTgaLimitationsRejected =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);
+    Check("TGA Xenos package verifier rejects missing conversion limitations",
+        !missingTgaLimitationsRejected.IsValid &&
+        missingTgaLimitationsRejected.Issues.Any(issue => issue.Contains("limitations", StringComparison.OrdinalIgnoreCase)));
+
+    File.WriteAllText(tgaPackage.ManifestPath, originalTgaManifest);
+    JsonNode missingTgaTimestamp = JsonNode.Parse(originalTgaManifest)!;
+    missingTgaTimestamp.Remove("createdUtc");
+    File.WriteAllText(tgaPackage.ManifestPath, missingTgaTimestamp.ToJsonString());
+    TgaXbox360TextureVerificationReport missingTgaTimestampRejected =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);
+    Check("TGA Xenos package verifier rejects missing creation timestamps",
+        !missingTgaTimestampRejected.IsValid &&
+        missingTgaTimestampRejected.Issues.Any(issue => issue.Contains("timestamp", StringComparison.OrdinalIgnoreCase)));
+}
+catch (Exception ex)
+{
+    Check("TGA Xenos package integration tests complete", false);
+    Console.WriteLine(ex);
+}
+finally
+{
+    if (Directory.Exists(tgaPackageRoot))
+        Directory.Delete(tgaPackageRoot, recursive: true);
+}
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

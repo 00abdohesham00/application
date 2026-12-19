@@ -1,8 +1,9 @@
-## Xenos descriptor/package integration coverage (2026-12-19; CI pending)
+## TGA Xenos package verifier hardening (2026-12-19; CI pending)
 
-- Added focused integration tests for writing and reading a schema-v1 resource descriptor, verifying the referenced payload size and SHA-256, rejecting descriptor overwrite, rejecting a truncated package, and rejecting duplicate JSON properties.
-- The focused test project now compiles the descriptor writer and resource package verifier in addition to the reader, storage planner and address auditor.
-- The test validates the intermediate package/descriptor integrity contract only; it does not establish native XPR/XG or console runtime compatibility.
+- Tightened TGA package manifest validation: timestamp required; source filename bounded and control-character-free; limitations must contain 3–32 nonempty bounded strings.
+- Verifier now enforces the exact manifest filename and exact package inventory (only the manifest and `texture.xenos2d`), rejecting extra files, directories and reparse points.
+- Added executable integration tests that build a tiny real TGA fixture, verify source identity and conversion replay, and reject an unlisted package file, missing limitations and missing timestamp.
+- The focused test project now compiles the TGA decoder, Xenos surface encoder and TGA package builder/verifier. CI must complete on the latest head before these tests are treated as passed.
 
 
 

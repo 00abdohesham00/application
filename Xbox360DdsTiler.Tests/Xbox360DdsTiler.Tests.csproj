@@ -24,6 +24,9 @@
     <Compile Include="../PortingStudio/Services/Xbox360TextureResourceAddressAuditor.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureResourceLayoutDescriptorWriter.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureResourcePackageVerifier.cs" />
+    <Compile Include="../PortingStudio/Services/TgaTextureDecoder.cs" />
+    <Compile Include="../PortingStudio/Services/TgaToXbox360TiledSurfaceEncoder.cs" />
+    <Compile Include="../PortingStudio/Services/TgaXbox360TexturePackageBuilder.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureAddressExtentCalculator.cs" />
   </ItemGroup>
 </Project>
