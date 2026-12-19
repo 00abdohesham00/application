@@ -37,8 +37,21 @@ try
         new Xbox360TextureResourcePackageVerifier().Verify(
             layoutDescriptorPath,
             Path.Combine(firstPackageDirectory, TgaXbox360TexturePackageBuilder.DataFileName));
-    Assert(layoutVerified.IsValid,
-        "TGA package layout sidecar binds the declared RGBA8 surface and payload range");
+    Assert(layoutVerified.IsValid &&
+        string.Equals(layoutVerified.Layout?.PackageSha256, layoutVerified.PackageSha256,
+            StringComparison.OrdinalIgnoreCase),
+        "TGA package layout sidecar binds the declared RGBA8 surface, payload range and SHA-256 identity");
+    string tgaPayloadPath = Path.Combine(firstPackageDirectory, TgaXbox360TexturePackageBuilder.DataFileName);
+    byte[] originalTgaPayload = File.ReadAllBytes(tgaPayloadPath);
+    byte[] replacedTgaPayload = (byte[])originalTgaPayload.Clone();
+    replacedTgaPayload[0] ^= 0x5a;
+    File.WriteAllBytes(tgaPayloadPath, replacedTgaPayload);
+    Xbox360TextureResourcePackageVerificationReport changedPayloadIdentity =
+        new Xbox360TextureResourcePackageVerifier().Verify(layoutDescriptorPath, tgaPayloadPath);
+    Assert(!changedPayloadIdentity.IsValid && changedPayloadIdentity.Errors.Any(issue =>
+        issue.Contains("SHA-256 does not match", StringComparison.Ordinal)),
+        "Xenos resource verifier rejects payload replacement against an unchanged layout sidecar");
+    File.WriteAllBytes(tgaPayloadPath, originalTgaPayload);
 
     PreparedPackageTgaTextureBatchVerificationReport verified =
         new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
