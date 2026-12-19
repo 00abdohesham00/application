@@ -322,7 +322,9 @@ public sealed class TgaXbox360TexturePackageVerifier
                 issues.Add("TGA Xenos output length does not match the manifest.");
             else
             {
-                actualOutputHash = Convert.ToHexString(SHA256.HashData(outputStream));
+                actualOutputHash = ComputeSha256(outputStream, cancellationToken);
+                if (outputStream.Length != actualOutputBytes)
+                    throw new IOException("TGA Xenos output length changed while its digest was calculated.");
                 if (!string.Equals(actualOutputHash, manifest.OutputSha256, StringComparison.OrdinalIgnoreCase))
                     issues.Add("TGA Xenos output SHA-256 does not match the manifest.");
             }
@@ -408,6 +410,24 @@ public sealed class TgaXbox360TexturePackageVerifier
             subresource.PitchInBlocks == manifest.PitchInBlocks &&
             string.Equals(layout.PackageSha256, manifest.OutputSha256,
                 StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        long bytesRead = 0;
+        int count;
+        while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, count);
+            bytesRead = checked(bytesRead + count);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (bytesRead != stream.Length)
+            throw new IOException("TGA Xenos output length changed while its digest was calculated.");
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static bool IsSha256(string? value) =>
