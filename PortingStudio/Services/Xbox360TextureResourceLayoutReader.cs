@@ -265,7 +265,7 @@ public sealed class Xbox360TextureResourceLayoutReader
             try
             {
                 end = checked(item.DataOffset + item.DataLength);
-                minimumBytes = checked((long)item.WidthInBlocks * item.HeightInBlocks *
+                minimumBytes = checked((long)item.PitchInBlocks * item.HeightInBlocks *
                     item.DepthInBlocks * geometry.BytesPerBlock);
                 totalDeclaredBytes = checked(totalDeclaredBytes + item.DataLength);
             }
@@ -275,7 +275,7 @@ public sealed class Xbox360TextureResourceLayoutReader
                 continue;
             }
             if (item.DataLength < minimumBytes)
-                errors.Add($"Subresource {i} length is smaller than its logical block payload.");
+                errors.Add($"Subresource {i} length is smaller than its declared padded-pitch tiled payload.");
             if (end > MaximumPackageBytes)
                 errors.Add($"Subresource {i} exceeds the 512 MiB package limit.");
 

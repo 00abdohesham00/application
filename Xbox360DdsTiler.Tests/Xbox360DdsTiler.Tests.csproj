@@ -19,5 +19,6 @@
     <Compile Include="../PortingStudio/Services/Xbox360TextureUntiler.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureTiling.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TextureEndian.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360TextureResourceLayoutReader.cs" />
   </ItemGroup>
 </Project>

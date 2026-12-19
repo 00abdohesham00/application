@@ -515,5 +515,57 @@ finally
         Directory.Delete(conversionRoot, recursive: true);
 }
 
+
+// Validate that resource-layout subresource lengths include padded pitch rows,
+// not merely the unpadded logical texel/block count.
+var layoutReader = new Xbox360TextureResourceLayoutReader();
+var undersizedPitchedLayout = new Xbox360TextureResourceLayout(
+    1, Xbox360TextureResourceDimension.Texture2D, 32, 32, 1, 1,
+    Xbox360TextureResourceFormat.BC1, Xbox360TextureEndianMode.Swap8In16,
+    true, false, 0, 0, 0, 512, 0, 0,
+    new[]
+    {
+        new Xbox360TextureResourceSubresource(0, 0, 0, 512, 8, 8, 1, 32)
+    });
+Xbox360TextureResourceLayoutValidation undersizedPitchedValidation =
+    layoutReader.Validate(undersizedPitchedLayout);
+Check("Xenos resource layout rejects subresources shorter than padded pitch storage",
+    !undersizedPitchedValidation.IsValid &&
+    undersizedPitchedValidation.Errors.Any(error =>
+        error.Contains("padded-pitch tiled payload", StringComparison.Ordinal)));
+
+var completePitchedLayout = undersizedPitchedLayout with
+{
+    BaseDataLength = 2048,
+    Subresources = new[]
+    {
+        new Xbox360TextureResourceSubresource(0, 0, 0, 2048, 8, 8, 1, 32)
+    }
+};
+Xbox360TextureResourceLayoutValidation completePitchedValidation =
+    layoutReader.Validate(completePitchedLayout);
+Check("Xenos resource layout accepts complete padded pitch storage",
+    completePitchedValidation.IsValid && completePitchedValidation.DeclaredPackageEnd == 2048);
+
+var undersizedVolumeLayout = completePitchedLayout with
+{
+    Dimension = Xbox360TextureResourceDimension.Texture3D,
+    Width = 32,
+    Height = 32,
+    Depth = 4,
+    ArraySize = 1,
+    BaseDataLength = 8192,
+    Subresources = new[]
+    {
+        new Xbox360TextureResourceSubresource(0, 0, 0, 4096, 8, 8, 4, 16)
+    }
+};
+Xbox360TextureResourceLayoutValidation undersizedVolumeValidation =
+    layoutReader.Validate(undersizedVolumeLayout);
+Check("Xenos resource layout rejects 3D subresources with undersized padded pitch",
+    !undersizedVolumeValidation.IsValid &&
+    undersizedVolumeValidation.Errors.Any(error =>
+        error.Contains("padded-pitch tiled payload", StringComparison.Ordinal)));
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;

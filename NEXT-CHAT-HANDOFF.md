@@ -1,9 +1,9 @@
-## Additional PKG extraction identity check (2026-12-19; CI pending)
+## Latest Xenos layout correctness batch (2026-12-19; CI pending)
 
-- Closed a manifest consistency gap in `Ps4PkgMetadataExtractionVerifier`: extracted PKG entry IDs must now map to their exact fixed allowlist paths (for example, ID `0x1000` must be `param.sfo`). A modified report cannot relabel another entry as trusted metadata merely by changing the path.
-- Added a regression test that changes the extracted `param.sfo` entry ID to an unapproved ID and expects verification to reject it.
-- Updated `docs/PS4-PKG-PLAINTEXT-METADATA-EXTRACTION.md`.
-- Batch commit: `fcaab993454da7fb50f9a8f8509b599a329f24f2` (includes the verifier, regression test, documentation and handoff updates). CI status for this exact commit must be checked before treating it as validated.
+- Fixed a resource-layout validation gap: subresource storage must now cover declared padded pitch × block rows × depth × bytes-per-block, not just logical unpadded blocks. This prevents undersized tiled ranges from passing the descriptor validator.
+- Added focused tests for a BC1 2D layout that previously passed with only logical bytes, a complete padded-pitch 2D layout, and an undersized 3D volume range.
+- Added the strict layout reader to the DDS/Xenos focused test project and updated the Xenos tiling documentation.
+- This validates the descriptor's declared storage capacity, not native XPR/XG allocation correctness or GPU execution. CI for the batch must pass before calling it verified.
 
 
 

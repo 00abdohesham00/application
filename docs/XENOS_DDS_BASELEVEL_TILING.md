@@ -99,3 +99,8 @@ The verifier also requires a non-default creation timestamp and a bounded, non-e
 ## Desktop workflow
 
 The **Export Xenos DDS Mips** window reads the selected DDS, converts the declared mip chain, then reverses the endian transform and untile operation for each mip and compares the reconstructed bytes with the original linear DDS payload before publishing the package. After publication, it runs the manifest verifier and checks that the verified mip count, format and aggregate payload size match the generated package. Cancellation is disabled after the atomic package publication step because verification cannot safely roll back an already-published output.
+
+
+### Padded-pitch resource-layout validation
+
+The schema-v1 resource-layout reader now requires every explicit subresource range to cover its declared tiled pitch multiplied by block-row count, depth slices, and bytes per block. It no longer accepts a descriptor whose range covers only the unpadded logical blocks while omitting the padded storage rows. Focused tests cover undersized and complete BC1 2D layouts and an undersized 3D volume layout. This is a conservative byte-capacity check; it does not claim that the descriptor matches undocumented XPR/XG allocation rules.
