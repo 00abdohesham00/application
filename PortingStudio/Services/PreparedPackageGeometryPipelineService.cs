@@ -189,10 +189,12 @@ public sealed class PreparedPackageGeometryPipelineService
                     finding.Category == "Skeletal animation streams" && finding.Status == "PASS") &&
                  !readiness.Findings.Any(finding =>
                     finding.Category == "Skeletal animation streams" && finding.Status == "FAIL"));
-            if (!meshPass || !vertexPass || !materialPass || !texturePass || !tgaPass ||
-                !skeletalPackagePass || !skinnedStreamsPass || !skeletalAnimationPass)
+            bool aggregateAuditPass = readiness.IsInternallyConsistent;
+            if (!aggregateAuditPass || !meshPass || !vertexPass || !materialPass ||
+                !texturePass || !tgaPass || !skeletalPackagePass ||
+                !skinnedStreamsPass || !skeletalAnimationPass)
                 throw new InvalidDataException(
-                    "The aggregate package readiness audit did not confirm both geometry stages. " +
+                    "The aggregate package readiness audit did not confirm every requested asset stage. " +
                     string.Join("; ", readiness.Findings
                         .Where(finding => finding.Status == "FAIL")
                         .Select(finding => finding.Category + ": " + finding.Summary)
