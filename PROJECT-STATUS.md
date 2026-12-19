@@ -1,3 +1,10 @@
+## 2026-12-19 — Cancellable skipped-TGA source verification (CI pending)
+
+- Hardened the prepared-package TGA batch verifier's unsupported-source path. It now hashes skipped TGA files through the same bounded, cancellation-aware streaming helper used by the normal source path instead of a single non-cancellable whole-stream hash call.
+- The verifier also confirms that the byte count read during hashing still matches the recorded source length, so a source that changes size during verification cannot silently pass the skipped-source identity check.
+- Added regression coverage for cancellation while validating a batch containing unsupported TGA sources.
+- **Verification pending:** the Windows WPF build, focused TGA batch suite and full regression suite must pass before this change is considered validated. This is verification hardening; it does not expand supported TGA formats or claim native XPR/XG output.
+
 ## 2026-12-19 — Orphan Xenos resource payload detection (CI pending)
 
 - Updated the development-branch CI policy so pushes to `claude-code-development` execute the full regression suite, rather than only compiling the regression project and running focused suites. This makes the new package-readiness regression cases execute on the active development branch.
