@@ -13,6 +13,9 @@ public sealed record ObjAssetSceneImportResult(AssetScene Scene, IReadOnlyList<s
 /// <summary>Adapts the bounded OBJ/MTL loader output into the shared AssetScene contract.</summary>
 public sealed class ObjAssetSceneAdapter
 {
+    private const int MaximumEmbeddedTextureCount = 64;
+    private const long MaximumAggregateDecodedTextureBytes = 256L * 1024 * 1024;
+
     public ObjAssetSceneImportResult ImportToAssetScene(
         string objPath,
         CoordinateSystem coordinates,
@@ -69,6 +72,8 @@ public sealed class ObjAssetSceneAdapter
         var textures = new List<TextureAsset>();
         var textureIdsByPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var textureWarnings = new Dictionary<string, AssetWarning>(StringComparer.OrdinalIgnoreCase);
+        var rejectedTexturePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long aggregateDecodedTextureBytes = 0;
         foreach (var pair in materialIds.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -95,10 +100,25 @@ public sealed class ObjAssetSceneAdapter
                     $"Diffuse texture for material '{definition.Name}' uses an unsupported image extension '{extension}'.");
                 continue;
             }
-            if (!textureIdsByPath.ContainsKey(texturePath))
+            if (!textureIdsByPath.ContainsKey(texturePath) && !rejectedTexturePaths.Contains(texturePath))
             {
+                if (textures.Count >= MaximumEmbeddedTextureCount)
+                {
+                    rejectedTexturePaths.Add(texturePath);
+                    textureWarnings[pair.Key] = new AssetWarning("OBJ-TEXTURE-COUNT-LIMIT",
+                        $"Diffuse texture for material '{definition.Name}' was skipped because the OBJ AssetScene import reached its {MaximumEmbeddedTextureCount}-texture limit.");
+                    continue;
+                }
                 TextureAsset decoded = DecodeDiffuseTexture(texturePath, gameProfileId, cancellationToken);
+                if (decoded.Data.LongLength > MaximumAggregateDecodedTextureBytes - aggregateDecodedTextureBytes)
+                {
+                    rejectedTexturePaths.Add(texturePath);
+                    textureWarnings[pair.Key] = new AssetWarning("OBJ-TEXTURE-AGGREGATE-LIMIT",
+                        $"Diffuse texture for material '{definition.Name}' was skipped because the OBJ AssetScene import would exceed its 256 MiB aggregate decoded-texture budget.");
+                    continue;
+                }
                 textures.Add(decoded);
+                aggregateDecodedTextureBytes = checked(aggregateDecodedTextureBytes + decoded.Data.LongLength);
                 textureIdsByPath.Add(texturePath, decoded.Id);
             }
         }
@@ -215,7 +235,7 @@ public sealed class ObjAssetSceneAdapter
             .Concat(new[]
             {
                 "OBJ coordinates are not self-describing; the caller-supplied coordinate convention was recorded without guessing.",
-                "MTL material values are preserved as named parameters. Supported map_Kd PNG/JPEG/BMP/TIFF images are decoded to BGRA8 and embedded; unsupported or missing images are reported as explicit losses. MTL library file hashes are not currently part of provenance.",
+                "MTL material values are preserved as named parameters. Supported map_Kd PNG/JPEG/BMP/TIFF images are decoded to BGRA8 and embedded within per-image, 64-texture and 256 MiB aggregate decoded-payload limits; unsupported, missing or over-budget images are reported as explicit losses. MTL library file hashes are not currently part of provenance.",
                 "This is a neutral AssetScene representation, not a native Xbox 360 mesh/material package."
             })
             .Distinct(StringComparer.Ordinal)
