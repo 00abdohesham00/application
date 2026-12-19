@@ -377,6 +377,23 @@ try
         firstCropMetadata.TryGetProperty("TrimTop", out _) &&
         firstCropMetadata.TryGetProperty("TrimLeft", out _) &&
         firstCropMetadata.GetProperty("CompressionFourCc").GetString() is not null);
+    string legacyAtlasPath = Path.Combine(root, "legacy-rgb-atlas.dds");
+    File.WriteAllBytes(legacyAtlasPath, BuildLegacyRgbaDds(64, 64));
+    string legacyCropOutput = Path.Combine(root, "legacy-rgb-tsh-crops");
+    TtGamesTextureSheetCropExtractionReport legacyCropExtraction =
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            legacyAtlasPath, tshExtraction.Entries, legacyCropOutput);
+    Check("Extracts TSH crops from legacy mask-based 32-bit RGB DDS atlases",
+        legacyCropExtraction.CropsWritten == 2 &&
+        legacyCropExtraction.SourceFormat.StartsWith("Legacy DDS RGB32", StringComparison.Ordinal) &&
+        new PngStructuralInspector().Inspect(
+            Path.Combine(legacyCropOutput, legacyCropExtraction.Crops[0].FileName)).Warnings.Count == 0);
+    byte[] overlappingLegacyMasks = BuildLegacyRgbaDds(64, 64);
+    BinaryPrimitives.WriteUInt32LittleEndian(overlappingLegacyMasks.AsSpan(96), 0x00FF0000);
+    string overlappingLegacyPath = Path.Combine(root, "overlapping-legacy-rgb.dds");
+    File.WriteAllBytes(overlappingLegacyPath, overlappingLegacyMasks);
+    ExpectFailure("Rejects overlapping channel masks in legacy RGB DDS atlases", () =>
+        new DdsLegacyRgbDecoder().DecodeTopMip(overlappingLegacyPath), typeof(InvalidDataException));
     ExpectFailure("Refuses to overwrite an existing TSH crop output directory", () =>
         new TtGamesTextureSheetCropExtractionService().Extract(
             tshExtraction.AtlasPath, tshExtraction.Entries, cropOutputPath),
@@ -1042,3 +1059,29 @@ void ExpectFailure(string name, Action action, Type expected)
     try { action(); Check(name, false); }
     catch (Exception ex) when (expected.IsInstanceOfType(ex)) { Check(name, true); }
 }
+byte[] BuildLegacyRgbaDds(int width, int height)
+{
+    int pitch = checked(width * 4);
+    byte[] bytes = new byte[checked(128 + pitch * height)];
+    "DDS "u8.CopyTo(bytes);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), 124);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), 0x0002100F);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), (uint)height);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), (uint)width);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), (uint)pitch);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(76), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(80), 0x41);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(88), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(92), 0x00FF0000);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(96), 0x0000FF00);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(100), 0x000000FF);
+    BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(104), 0xFF000000);
+    for (int y = 0; y < height; y++)
+    for (int x = 0; x < width; x++)
+    {
+        uint pixel = 0xFF000000u | ((uint)x & 0xFFu) << 16 | ((uint)y & 0xFFu) << 8 | 0x55u;
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(128 + y * pitch + x * 4, 4), pixel);
+    }
+    return bytes;
+}
+
