@@ -75,13 +75,15 @@ public sealed class TgaTextureInspector
                 throw new InvalidDataException("Indexed TGA requires a non-empty color map, 8/16-bit indices and 15/16/24/32-bit palette entries.");
             if (colorMapFirst + colorMapLength > 65536)
                 throw new InvalidDataException("TGA color-map index range exceeds 16-bit addressable indices.");
-            if (attributeBits != 0)
-                throw new InvalidDataException("Indexed TGA descriptor must not declare per-pixel attribute bits.");
+            int maximumPaletteAttributes = colorMapDepth == 16 ? 1 :
+                colorMapDepth == 32 ? 8 : 0;
+            if (attributeBits > maximumPaletteAttributes)
+                throw new InvalidDataException("Indexed TGA descriptor attribute bits are inconsistent with the color-map entry depth.");
         }
         else
         {
-            if (hasColorMap && (colorMapLength == 0 || colorMapDepth is not (15 or 16 or 24 or 32)))
-                throw new InvalidDataException("Optional TGA color map has invalid entry metadata.");
+            if (hasColorMap)
+                throw new NotSupportedException("Optional color maps on true-color or grayscale TGA images are not supported by the current decoder.");
             if (baseType == 2 && pixelDepth is not (15 or 16 or 24 or 32))
                 throw new NotSupportedException($"True-color TGA pixel depth {pixelDepth} is unsupported.");
             if (baseType == 3 && pixelDepth is not (8 or 16))
