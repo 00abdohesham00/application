@@ -7,7 +7,7 @@ Porting Studio can now perform a conservative signature pass over numbered decod
 1. Inspect the DAT/HDR pair and extract only physical records already validated as in-bounds.
 2. Decompress supported LZ2K, DFLT and ZLIB chunks into numbered `record-XXXXXXXX.decoded.bin` files.
 3. Run `TtGamesDecodedAssetIdentifier` against that decoded-record directory.
-4. Review `asset-identification.json` to see recognized signatures, suggested extensions, confidence, byte counts and SHA-256 provenance.
+4. Review `asset-identification.json` to see recognized signatures, suggested extensions, confidence, byte counts and SHA-256 provenance, plus grouped format totals (file count and bytes per detected format).
 
 The identifier currently recognizes TT Games CC4/0TAD metadata, CC4 + paired HSER NuResource candidates, DDS, PNG, JPEG, GLB v2, ZIP, RIFF/WEBP, KTX2, plausible TGA headers, Ogg, FLAC, and text candidates for OBJ, MTL and glTF JSON. TGA/OBJ/MTL/glTF JSON are explicitly medium-confidence heuristics because they do not have a unique fixed binary signature.
 
