@@ -384,6 +384,20 @@ try
         tgaRleReport.IsRunLengthEncoded && tgaRleReport.PixelCount == 4 &&
         tgaRleReport.PixelDataBytes == 4);
 
+    byte[] tgaUnsupportedOptionalMap = (byte[])tgaRgb.Clone();
+    tgaUnsupportedOptionalMap[1] = 1;
+    string tgaUnsupportedOptionalMapPath = Path.Combine(root, "unsupported-optional-map.tga");
+    File.WriteAllBytes(tgaUnsupportedOptionalMapPath, tgaUnsupportedOptionalMap);
+    ExpectFailure("Reports optional color maps on true-color TGA as unsupported", () =>
+        new TgaTextureInspector().Inspect(tgaUnsupportedOptionalMapPath), typeof(NotSupportedException));
+
+    byte[] tgaInterleaved = (byte[])tgaRgb.Clone();
+    tgaInterleaved[17] = 0x40;
+    string tgaInterleavedPath = Path.Combine(root, "interleaved.tga");
+    File.WriteAllBytes(tgaInterleavedPath, tgaInterleaved);
+    ExpectFailure("Rejects unsupported interleaved TGA scan ordering", () =>
+        new TgaTextureInspector().Inspect(tgaInterleavedPath), typeof(NotSupportedException));
+
     byte[] tgaRleOverrun = (byte[])tgaRle.Clone();
     tgaRleOverrun[18] = 0x84;
     string tgaRleOverrunPath = Path.Combine(root, "rle-overrun.tga");
