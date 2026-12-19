@@ -262,7 +262,8 @@ public sealed class TgaXbox360TexturePackageVerifier
                 new[]
                 {
                     TgaXbox360TexturePackageBuilder.ManifestFileName,
-                    TgaXbox360TexturePackageBuilder.DataFileName
+                    TgaXbox360TexturePackageBuilder.DataFileName,
+                    Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName
                 }, packagePathComparer);
             var allowedPackageFiles = new HashSet<string>(
                 new[]
@@ -404,7 +405,9 @@ public sealed class TgaXbox360TexturePackageVerifier
             subresource.WidthInBlocks == manifest.Width &&
             subresource.HeightInBlocks == manifest.Height &&
             subresource.DepthInBlocks == 1 &&
-            subresource.PitchInBlocks == manifest.PitchInBlocks;
+            subresource.PitchInBlocks == manifest.PitchInBlocks &&
+            string.Equals(layout.PackageSha256, manifest.OutputSha256,
+                StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsSha256(string? value) =>
