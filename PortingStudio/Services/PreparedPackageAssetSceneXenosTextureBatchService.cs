@@ -229,6 +229,21 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             if (payload.LongLength != item.OutputBytes ||
                 !string.Equals(HashBytes(payload), item.OutputSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Xenos tiled payload length/hash mismatch: {item.OutputRelativePath}");
+
+            string layoutPath = outputPath + ".layout.json";
+            if (!File.Exists(layoutPath))
+                throw new InvalidDataException($"Xenos resource-layout sidecar is missing: {item.OutputRelativePath}");
+            Xbox360TextureResourceLayout layout =
+                new Xbox360TextureResourceLayoutReader().Read(layoutPath, cancellationToken);
+            if (layout.Dimension != Xbox360TextureResourceDimension.Texture2D ||
+                layout.Width != item.Width || layout.Height != item.Height || layout.Depth != 1 ||
+                layout.ArraySize != 1 || layout.Format != Xbox360TextureResourceFormat.RGBA8 ||
+                layout.EndianMode != item.EndianMode || !layout.IsTiled || layout.PackedMipTail ||
+                layout.MinimumMipLevel != 0 || layout.MaximumMipLevel != item.SourceMipCount - 1 ||
+                !string.Equals(layout.PackageSha256, item.OutputSha256, StringComparison.OrdinalIgnoreCase) ||
+                layout.Subresources.Count != item.Mips.Count)
+                throw new InvalidDataException($"Xenos resource-layout sidecar does not match the verified texture payload: {item.OutputRelativePath}");
+
             long expectedMipOffset = 0;
             for (int mipIndex = 0; mipIndex < item.Mips.Count; mipIndex++)
             {
@@ -240,6 +255,12 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     mip.PayloadOffset > payload.LongLength - mip.PayloadBytes ||
                     !IsSha256(mip.PayloadSha256))
                     throw new InvalidDataException($"Xenos mip layout is invalid: {item.TextureId} mip {mipIndex}");
+                Xbox360TextureResourceSubresource subresource = layout.Subresources[mipIndex];
+                if (subresource.MipLevel != mipIndex || subresource.ArraySlice != 0 ||
+                    subresource.DataOffset != mip.PayloadOffset || subresource.DataLength != mip.PayloadBytes ||
+                    subresource.WidthInBlocks != mip.Width || subresource.HeightInBlocks != mip.Height ||
+                    subresource.DepthInBlocks != 1 || subresource.PitchInBlocks != mip.PitchInPixels)
+                    throw new InvalidDataException($"Xenos resource-layout subresource does not match mip {mipIndex}: {item.TextureId}");
                 byte[] mipPayload = payload.AsSpan(checked((int)mip.PayloadOffset), checked((int)mip.PayloadBytes)).ToArray();
                 if (!string.Equals(HashBytes(mipPayload), mip.PayloadSha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"Xenos mip payload hash mismatch: {item.TextureId} mip {mipIndex}");
@@ -258,8 +279,14 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         string outputDirectory = Path.GetDirectoryName(fullReport)!;
         string[] actualPayloads = Directory.EnumerateFiles(outputDirectory, "*.rgba8.xenos", SearchOption.TopDirectoryOnly)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).ToArray();
-        if (!expectedOutputs.SetEquals(actualPayloads) || totalBytes != report.OutputBytes)
-            throw new InvalidDataException("AssetScene Xenos texture report does not match the exact payload inventory or aggregate byte total.");
+        string[] expectedLayouts = expectedOutputs.Select(path => path + ".layout.json").ToArray();
+        string[] actualLayouts = Directory.EnumerateFiles(outputDirectory, "*.rgba8.xenos.layout.json", SearchOption.TopDirectoryOnly)
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).ToArray();
+        if (!expectedOutputs.SetEquals(actualPayloads) ||
+            !new HashSet<string>(expectedLayouts, StringComparer.OrdinalIgnoreCase)
+                .SetEquals(actualLayouts) ||
+            totalBytes != report.OutputBytes)
+            throw new InvalidDataException("AssetScene Xenos texture report does not match the exact payload/descriptor inventory or aggregate byte total.");
         return report;
     }
 
