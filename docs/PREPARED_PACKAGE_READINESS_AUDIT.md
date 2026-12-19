@@ -14,7 +14,7 @@ A passing audit means **internally consistent intermediate assets only**. It doe
 4. Review the summary in the application and the saved JSON report.
 5. Correct any FAIL findings, rebuild the package integrity manifest if package contents change, and run the audit again.
 
-The report writer enforces the external destination rule. This prevents the report itself from changing the file inventory after the prepared-package SHA-256 manifest has been created. Existing reports are never overwritten. Before publishing, it validates the report schema, package identity, finding paths, bounded field sizes, summary counters and consistency flags. It also rejects any attempt to mark native Xbox 360 readiness as true. The audit and report writer support cancellation.
+The report writer enforces the external destination rule. This prevents the report itself from changing the file inventory after the prepared-package SHA-256 manifest has been created. Existing reports are never overwritten. Before publishing, it validates the report schema, package identity, finding paths, bounded field sizes, summary counters and consistency flags. The package-integrity flag must agree with an actual PASS finding. It also rejects any attempt to mark native Xbox 360 readiness as true. The audit and report writer support cancellation.
 
 ## Checks performed
 
@@ -69,7 +69,7 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Reject duplicate JSON properties in skinned vertex-stream manifests.
 - Deliberately alter a vertex payload and require both package-integrity and stream-level failures.
 - Confirm report output inside the package is rejected.
-- Reject inconsistent readiness summary counters, false native-readiness claims and path-traversal finding paths before writing a report.
+- Reject inconsistent readiness summary counters, package-integrity flag mismatches, false native-readiness claims and path-traversal finding paths before writing a report.
 - Confirm pre-cancelled audits stop before scanning.
 
 At checkpoint `02e39ba486c48ac0e3f3c33b017827c37cd9a148`, Windows push CI passed the WPF Release build and selected focused tests. The Xbox 360 vertex-stream suite reported **27 passed, 0 failed**. The Windows PR workflow passed on the workflow-expansion checkpoint. Shader-generation, Xenos DDS tiler and source-asset cancellation suites now run on every push/PR and passed on checkpoint `d6e23c648f5a0c5224767fb7b78f15c3f3b814e6`. The complete regression suite remains manually triggerable and was skipped in this run.
