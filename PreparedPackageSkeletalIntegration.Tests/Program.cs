@@ -64,6 +64,9 @@ try
     Assert(animationAudit.Findings.Any(finding =>
         finding.Category == "Skeletal animation streams" && finding.Status == "PASS"),
         "aggregate readiness audit independently verifies skeletal animation stream packages");
+    Assert(animationAudit.Findings.Any(finding =>
+        finding.Category == "Skeletal package integrity" && finding.Status == "PASS"),
+        "aggregate readiness audit verifies the supplemental skeletal package manifest");
     Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
         result.AnimationStreamDirectory!, source).IsValid,
         "animation stream rejects a source with the wrong filename even when its content hash matches");
@@ -154,6 +157,9 @@ try
     Assert(damagedAnimationAudit.Findings.Any(finding =>
         finding.Category == "Skeletal animation streams" && finding.Status == "FAIL"),
         "aggregate readiness audit reports tampered skeletal animation payloads as failures");
+    Assert(damagedAnimationAudit.Findings.Any(finding =>
+        finding.Category == "Skeletal package integrity" && finding.Status == "FAIL"),
+        "aggregate readiness audit detects package-manifest hash drift after animation tampering");
     File.WriteAllBytes(animationPayload, originalAnimationPayload);
 
     SkeletalInterchangeLoadResult roundTrip =
