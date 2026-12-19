@@ -786,3 +786,10 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - Added grouped format summaries to the inventory JSON and service result, including file counts, suggested extension, confidence and aggregate bytes; tests verify category totals reconcile exactly with inventory totals. The WPF results dialog now displays the grouped breakdown rather than only format counts.
 - This is triage, not a substitute for full GLB/DDS parsing, texture decode or runtime validation. Windows CI is pending.
 - **TGA decode and PNG conversion (Windows CI pending):** added a WPF action to convert the selected TGA into a separate verified PNG output. The workflow uses the existing bounded TGA BGRA decoder, validates supported image streams, normalizes image origin, stages output, verifies PNG structure, records SHA-256 and refuses overwrite; cancellation discards staged output. Tests cover true-color, RLE, indexed/palette-origin, grayscale, alpha, orientation, PNG read-back, hash, overwrite and cancellation. This is a conventional image conversion utility, not native Xenos/XPR output. See `docs/TGA_DECODE_AND_PNG_CONVERSION.md`.
+
+
+## 2026-12-19 — Sample-kit evidence included in package readiness audit (CI pending)
+
+- Extended `Xbox360PreparedPackageReadinessAuditor` to discover every `porting-sample-kit.json` within the prepared package and run the independent `PortingSampleKitVerifier` against that kit directory.
+- The audit now reports a dedicated **Authorized sample-kit evidence** finding with verified payload counts and any size/hash/inventory failures. If no sample kit is present, the audit records an informational finding rather than implying that real source samples were validated.
+- This connects the user-selected sample evidence workflow to the broader prepared-package audit. It does not decode proprietary TT Games assets or validate a real game conversion. Windows CI is pending.
