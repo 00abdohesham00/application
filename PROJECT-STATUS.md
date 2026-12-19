@@ -1,3 +1,9 @@
+## 2026-12-20 — BC Xenos packages included in readiness auditing
+
+- Extended the prepared-package readiness auditor to discover `.bc.xenos` tiled payloads and their `.bc.xenos.layout.json` descriptors, then run the same package-hash, subresource, address-extent and guest-storage checks used for other Xenos intermediates.
+- Added a regression fixture that writes a BC1 multi-mip package and confirms the aggregate readiness audit discovers and verifies its descriptor.
+- BC AssetScene encoding is still a lower-level conversion foundation, not a complete UI-integrated batch workflow or native XPR/XG output.
+
 ## 2026-12-20 — AssetScene BC resource-layout descriptors
 
 - Added schema-v1 resource-layout sidecar generation for AssetScene BC1/BC2/BC3/BC5 tiled mip chains, including format-specific block geometry, exact per-mip ranges, package identity and per-mip SHA-256 verification.
