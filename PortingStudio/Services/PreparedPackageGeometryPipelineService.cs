@@ -7,6 +7,7 @@ public sealed record PreparedPackageGeometryPipelineResult(
     PreparedPackageDdsTextureBatchResult Textures,
     PreparedPackageTgaTextureBatchResult TgaTextures,
     PreparedPackageVertexStreamBatchResult VertexStreams,
+    PreparedPackageSkeletalIntegrationResult? SkeletalAssets,
     Xbox360PreparedPackageReadinessReport Readiness,
     DateTimeOffset CompletedUtc);
 
@@ -21,7 +22,10 @@ public sealed class PreparedPackageGeometryPipelineService
     public async Task<PreparedPackageGeometryPipelineResult> ConvertAsync(
         string packageRoot,
         CancellationToken cancellationToken = default,
-        Xbox360TextureEndianMode? tgaEndianMode = null)
+        Xbox360TextureEndianMode? tgaEndianMode = null,
+        string? skeletalInterchangePath = null,
+        int maximumPaletteJoints = 75,
+        MeshCoordinateTransform? skeletalCoordinateTransform = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         cancellationToken.ThrowIfCancellationRequested();
@@ -41,12 +45,30 @@ public sealed class PreparedPackageGeometryPipelineService
                 "Prepared-package semantic preflight failed; geometry outputs were not created: " +
                 string.Join("; ", semantic.Issues.Take(64)));
 
+        string? skeletalSource = null;
+        if (skeletalInterchangePath is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(skeletalInterchangePath);
+            skeletalSource = Path.GetFullPath(skeletalInterchangePath);
+            if (!File.Exists(skeletalSource))
+                throw new FileNotFoundException("Skeletal interchange source was not found.", skeletalSource);
+            FileSystemPathSafety.RejectReparsePoints(skeletalSource, "Geometry pipeline skeletal source");
+            if (IsWithin(root, skeletalSource))
+                throw new InvalidOperationException(
+                    "Select a skeletal interchange source outside the prepared package.");
+            if (maximumPaletteJoints is < 1 or > 75)
+                throw new ArgumentOutOfRangeException(nameof(maximumPaletteJoints));
+            _ = new SkeletalInterchangeFileService().Load(skeletalSource, cancellationToken);
+        }
+
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
         string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
         string textureOutput = Path.Combine(preparationRoot, "TextureMipPackages");
         string tgaOutput = Path.Combine(preparationRoot, "TgaTexturePackages");
         string vertexOutput = Path.Combine(preparationRoot, "VertexStreams");
+        string skeletalOutput = Path.Combine(preparationRoot, "SkeletalAssets");
+        string skeletalManifest = Path.Combine(root, PreparedPackageSkeletalAssetService.PackageManifestFileName);
         if (File.Exists(preparationRoot) || Directory.Exists(meshOutput) ||
             File.Exists(meshOutput) || Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
             Directory.Exists(textureOutput) || File.Exists(textureOutput) ||
@@ -54,6 +76,11 @@ public sealed class PreparedPackageGeometryPipelineService
             Directory.Exists(vertexOutput) || File.Exists(vertexOutput))
             throw new IOException(
                 "The prepared package already contains geometry pipeline outputs. Use a fresh package or audit the existing outputs.");
+        if (skeletalSource is not null &&
+            (Directory.Exists(skeletalOutput) || File.Exists(skeletalOutput) ||
+             File.Exists(skeletalManifest) || Directory.Exists(skeletalManifest)))
+            throw new IOException(
+                "The prepared package already contains skeletal integration outputs. Use a fresh package or audit the existing outputs.");
 
         bool hasTgaSources = PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken);
         if (hasTgaSources && tgaEndianMode is null)
@@ -67,6 +94,7 @@ public sealed class PreparedPackageGeometryPipelineService
         bool texturePublished = false;
         bool tgaPublished = false;
         bool vertexPublished = false;
+        bool skeletalPublished = false;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -114,6 +142,15 @@ public sealed class PreparedPackageGeometryPipelineService
                     "The vertex-stream batch did not pass independent report verification: " +
                     string.Join("; ", streamVerification.Issues.Take(32)));
 
+            PreparedPackageSkeletalIntegrationResult? skeletalAssets = null;
+            if (skeletalSource is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                skeletalAssets = new PreparedPackageSkeletalAssetService().Integrate(
+                    root, skeletalSource, maximumPaletteJoints, cancellationToken, skeletalCoordinateTransform);
+                skeletalPublished = true;
+            }
+
             Xbox360PreparedPackageReadinessReport readiness =
                 new Xbox360PreparedPackageReadinessAuditor().Audit(root, cancellationToken);
             bool meshPass = readiness.Findings.Any(finding =>
@@ -135,7 +172,23 @@ public sealed class PreparedPackageGeometryPipelineService
                     finding.Category == "TGA texture batch reconciliation" && finding.Status == "PASS") &&
                  !readiness.Findings.Any(finding =>
                     finding.Category == "TGA texture batch reconciliation" && finding.Status == "FAIL"));
-            if (!meshPass || !vertexPass || !materialPass || !texturePass || !tgaPass)
+            bool skeletalPackagePass = skeletalAssets is null ||
+                (readiness.Findings.Any(finding =>
+                    finding.Category == "Skeletal package integrity" && finding.Status == "PASS") &&
+                 !readiness.Findings.Any(finding =>
+                    finding.Category == "Skeletal package integrity" && finding.Status == "FAIL"));
+            bool skinnedStreamsPass = skeletalAssets is null ||
+                (readiness.Findings.Any(finding =>
+                    finding.Category == "Skinned vertex streams" && finding.Status == "PASS") &&
+                 !readiness.Findings.Any(finding =>
+                    finding.Category == "Skinned vertex streams" && finding.Status == "FAIL"));
+            bool skeletalAnimationPass = skeletalAssets is null || skeletalAssets.AnimationClips == 0 ||
+                (readiness.Findings.Any(finding =>
+                    finding.Category == "Skeletal animation streams" && finding.Status == "PASS") &&
+                 !readiness.Findings.Any(finding =>
+                    finding.Category == "Skeletal animation streams" && finding.Status == "FAIL"));
+            if (!meshPass || !vertexPass || !materialPass || !texturePass || !tgaPass ||
+                !skeletalPackagePass || !skinnedStreamsPass || !skeletalAnimationPass)
                 throw new InvalidDataException(
                     "The aggregate package readiness audit did not confirm both geometry stages. " +
                     string.Join("; ", readiness.Findings
@@ -144,7 +197,8 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, materialShaders, textures, tgaTextures, streams, readiness, DateTimeOffset.UtcNow);
+                root, meshes, materialShaders, textures, tgaTextures, streams, skeletalAssets,
+                readiness, DateTimeOffset.UtcNow);
         }
         catch
         {
@@ -186,6 +240,24 @@ public sealed class PreparedPackageGeometryPipelineService
                 }
                 catch { }
             }
+            if (skeletalPublished)
+            {
+                try
+                {
+                    if (File.Exists(skeletalManifest))
+                        File.Delete(skeletalManifest);
+                }
+                catch { }
+                try
+                {
+                    if (Directory.Exists(skeletalOutput))
+                    {
+                        FileSystemPathSafety.RejectReparsePoints(skeletalOutput, "Geometry pipeline rollback output");
+                        Directory.Delete(skeletalOutput, true);
+                    }
+                }
+                catch { }
+            }
             if (meshPublished && Directory.Exists(meshOutput))
             {
                 try
@@ -197,5 +269,15 @@ public sealed class PreparedPackageGeometryPipelineService
             }
             throw;
         }
+    }
+
+    private static bool IsWithin(string root, string path)
+    {
+        string normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string normalizedPath = Path.GetFullPath(path);
+        return string.Equals(normalizedRoot, normalizedPath, StringComparison.OrdinalIgnoreCase) ||
+            normalizedPath.StartsWith(
+                normalizedRoot + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase);
     }
 }
