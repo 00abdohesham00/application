@@ -1043,3 +1043,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Both scene and dependency-manifest hashes are recorded in `run-record.json` output hashes, so the new artifact participates in the existing reproducibility/integrity record.
 - Added pipeline tests that verify manifest schema, dependency closure, exact source-hash linkage, run-record inventory and byte-identical manifests across repeated runs with the same synthetic input.
 - This creates a deterministic intermediate dependency inventory; it is not a native Xbox 360 package manifest or runtime load-order specification.
+
+
+## 2026-12-19 — Readiness audit verifies paired AssetScene dependency manifests
+
+- Fixed AssetScene discovery so the pipeline's standard assetscene.v1.json output is included, as well as named *.assetscene.v1.json documents.
+- The aggregate prepared-package readiness auditor now discovers the matching assetscene.dependencies.v1.json (or named companion), rejects duplicate JSON properties, verifies its schema and SHA-256 against the exact scene bytes, rebuilds the typed graph, and compares the complete graph contents.
+- Missing companion manifests are reported as informational for compatibility with older packages; present but stale, malformed, unresolved or mismatched manifests fail the audit.
+- Added regression coverage for standard and named scene filenames, paired manifests, graph equivalence, and a deliberately incorrect source hash.
+- This closes the verification loop between the core pipeline's dependency-manifest output and the WPF prepared-package readiness audit. It does not change native Xbox 360 build limitations.

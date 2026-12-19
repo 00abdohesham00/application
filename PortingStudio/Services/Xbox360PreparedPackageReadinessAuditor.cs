@@ -81,7 +81,8 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         }, "OBJ, MTL, texture references and supported skeletal sidecars passed semantic validation.");
 
         string[] assetSceneDocuments = files.Where(path =>
-            Path.GetFileName(path).EndsWith(".assetscene.v1.json", StringComparison.OrdinalIgnoreCase))
+                Path.GetFileName(path).Equals("assetscene.v1.json", StringComparison.OrdinalIgnoreCase) ||
+                Path.GetFileName(path).EndsWith(".assetscene.v1.json", StringComparison.OrdinalIgnoreCase))
             .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (string assetScenePath in assetSceneDocuments)
         {
@@ -111,6 +112,50 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                         string.Join(Environment.NewLine, unresolved));
                 }
             }, "AssetScene v1 schema, structural validation and typed mesh/material/texture/skeleton/animation dependencies verified.");
+
+            string sceneFileName = Path.GetFileName(assetScenePath);
+            string dependencyManifestName = sceneFileName.Equals("assetscene.v1.json", StringComparison.OrdinalIgnoreCase)
+                ? "assetscene.dependencies.v1.json"
+                : sceneFileName[..^".assetscene.v1.json".Length] + ".assetscene.dependencies.v1.json";
+            string dependencyManifestPath = Path.Combine(Path.GetDirectoryName(assetScenePath)!, dependencyManifestName);
+            if (File.Exists(dependencyManifestPath))
+            {
+                Run("AssetScene dependency manifest integrity", dependencyManifestPath, () =>
+                {
+                    var manifestInfo = new FileInfo(dependencyManifestPath);
+                    if (manifestInfo.Length is <= 0 or > 64L * 1024 * 1024)
+                        throw new InvalidDataException("AssetScene dependency manifest is empty or exceeds the 64 MiB audit limit.");
+                    byte[] manifestBytes = File.ReadAllBytes(dependencyManifestPath);
+                    using JsonDocument document = JsonDocument.Parse(manifestBytes, new JsonDocumentOptions { MaxDepth = 64 });
+                    RejectDuplicateJsonProperties(document.RootElement, "$");
+                    AssetSceneDependencyManifest? manifest = document.RootElement.Deserialize<AssetSceneDependencyManifest>(JsonOptions);
+                    if (manifest is null || manifest.Schema != AssetSceneDependencyGraphBuilder.CurrentSchema ||
+                        manifest.Graph is null || manifest.Graph.Nodes is null || manifest.Graph.Edges is null)
+                        throw new InvalidDataException("AssetScene dependency manifest header or graph collections are missing or unsupported.");
+
+                    string actualSceneHash;
+                    using (var sceneStream = new FileStream(assetScenePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                        actualSceneHash = Convert.ToHexString(SHA256.HashData(sceneStream));
+                    if (!string.Equals(manifest.AssetSceneSha256, actualSceneHash, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Dependency manifest SHA-256 does not match the exact paired AssetScene document.");
+
+                    AssetSceneDependencyGraph expectedGraph = AssetSceneDependencyGraphBuilder.Build(scene);
+                    if (!expectedGraph.IsDependencyClosed || !manifest.Graph.IsDependencyClosed ||
+                        manifest.Graph.UnresolvedReferenceCount != 0 ||
+                        manifest.Graph.Schema != AssetSceneDependencyGraphBuilder.CurrentSchema)
+                        throw new InvalidDataException("Dependency manifest contains unresolved or unsupported dependency graph data.");
+
+                    byte[] expectedGraphBytes = JsonSerializer.SerializeToUtf8Bytes(expectedGraph, JsonOptions);
+                    byte[] actualGraphBytes = JsonSerializer.SerializeToUtf8Bytes(manifest.Graph, JsonOptions);
+                    if (!expectedGraphBytes.AsSpan().SequenceEqual(actualGraphBytes))
+                        throw new InvalidDataException("Dependency manifest graph does not exactly match the paired AssetScene dependency graph.");
+                }, "Dependency manifest schema, paired AssetScene SHA-256, dependency closure and exact typed graph contents verified.");
+            }
+            else
+            {
+                Add("AssetScene dependency manifest integrity", dependencyManifestPath, "INFO",
+                    "No paired AssetScene dependency manifest was found; structural and dependency validation still ran directly against the scene.");
+            }
         }
         if (assetSceneDocuments.Length == 0)
             Add("AssetScene structural and dependency integrity", root, "INFO",
@@ -680,6 +725,26 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             }
         }
         return files.ToArray();
+    }
+
+    private static void RejectDuplicateJsonProperties(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                    throw new JsonException($"Duplicate JSON property '{property.Name}' at {path}.");
+                RejectDuplicateJsonProperties(property.Value, path + "." + property.Name);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            int index = 0;
+            foreach (JsonElement item in element.EnumerateArray())
+                RejectDuplicateJsonProperties(item, $"{path}[{index++}]");
+        }
     }
 
     private static string[] Find(IEnumerable<string> files, string fileName) =>

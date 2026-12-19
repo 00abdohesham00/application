@@ -19,3 +19,8 @@ A dependency-closed and structurally valid AssetScene is still only an engine-ne
 The AssetScene pipeline's WriteSceneStage now writes `assetscene.dependencies.v1.json` next to `assetscene.v1.json`. The manifest contains the typed graph and SHA-256 of the exact AssetScene JSON bytes. It is deterministic for identical source scenes (no generation timestamp), read back before publication, and included in `run-record.json` output hashes. The pipeline refuses publication if dependency resolution is not closed or the manifest cannot be read back consistently.
 
 The desktop dependency-audit report remains a separate user-invoked audit and includes validation findings and a source hash. Neither report represents a native Xbox 360 load-order/resource package.
+
+
+## Aggregate readiness verification of AssetScene dependency manifests
+
+The prepared-package readiness auditor recognizes both the pipeline-standard assetscene.v1.json filename and named *.assetscene.v1.json documents. When a paired assetscene.dependencies.v1.json (or named companion) exists, it verifies the manifest schema, rejects duplicate JSON properties, recomputes the paired scene SHA-256, rebuilds the typed dependency graph, and compares the complete graph. A missing companion is informational for legacy packages; a present but stale or inconsistent companion is a failure.
