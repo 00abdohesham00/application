@@ -118,6 +118,7 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                 entry.RelativePath.Split('/').Any(part => part is "" or "." or "..") ||
                 !entry.RelativePath.StartsWith("Xbox360-Preparation/IntermediateMeshes/",
                     StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetExtension(entry.RelativePath).Equals(".psmb", StringComparison.OrdinalIgnoreCase) ||
                 !paths.Add(entry.RelativePath) ||
                 entry.SizeBytes <= 0 || entry.Submeshes < 0 || entry.Vertices < 0 ||
                 entry.Triangles < 0 || entry.Indices < 0 ||
@@ -184,6 +185,47 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                 issues.Add($"Could not verify PSMB intermediate {entry.RelativePath}: {ex.Message}");
             }
         }
+
+        var actualPsmbPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (Directory.Exists(outputRoot))
+        {
+            var pendingDirectories = new Stack<string>();
+            pendingDirectories.Push(outputRoot);
+            while (pendingDirectories.Count > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string directory = pendingDirectories.Pop();
+                FileSystemPathSafety.RejectReparsePoints(directory, "Mesh conversion output directory");
+                foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    FileAttributes attributes = File.GetAttributes(entryPath);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        issues.Add($"Mesh conversion output contains a reparse point: {Path.GetRelativePath(root, entryPath)}");
+                        continue;
+                    }
+                    if ((attributes & FileAttributes.Directory) != 0)
+                    {
+                        pendingDirectories.Push(entryPath);
+                        continue;
+                    }
+                    if (!Path.GetExtension(entryPath).Equals(".psmb", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    string relativePath = Path.GetRelativePath(root, entryPath).Replace('\\', '/');
+                    if (actualPsmbPaths.Count >= MaximumReportFiles)
+                    {
+                        issues.Add($"Mesh conversion output exceeds the {MaximumReportFiles} PSMB file limit.");
+                        break;
+                    }
+                    actualPsmbPaths.Add(relativePath);
+                }
+            }
+        }
+        foreach (string unexpected in actualPsmbPaths.Except(paths, StringComparer.OrdinalIgnoreCase))
+            issues.Add($"Unlisted PSMB intermediate: {unexpected}");
+        foreach (string missing in paths.Except(actualPsmbPaths, StringComparer.OrdinalIgnoreCase))
+            issues.Add($"Reported PSMB intermediate is missing from the output inventory: {missing}");
 
         if (submeshes != report.TotalSubmeshes || vertices != report.TotalVertices ||
             triangles != report.TotalTriangles)
