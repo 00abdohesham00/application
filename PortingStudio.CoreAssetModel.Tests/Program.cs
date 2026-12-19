@@ -106,6 +106,13 @@ try
         AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Coordinates = CoordinateSystem.Unknown } } }).IsValid);
     Check("partially unknown coordinate convention is rejected",
         Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Coordinates = new CoordinateSystem(Handedness.Right, Axis.Unknown, Axis.PositiveZ, 1.0) } } }), "COORD-METADATA"));
+    var unknownCoordinateScene = good with
+    {
+        Meshes = new[] { good.Meshes[0] with { Coordinates = CoordinateSystem.Unknown } }
+    };
+    Check("unknown coordinate convention survives strict AssetScene JSON round trip",
+        AssetSceneJson.Deserialize(AssetSceneJson.Serialize(unknownCoordinateScene)).Meshes[0].Coordinates == CoordinateSystem.Unknown);
+
 
 
 

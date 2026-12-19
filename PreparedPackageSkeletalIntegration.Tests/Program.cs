@@ -235,6 +235,7 @@ try
     Assert(AssetSceneValidator.Validate(generatedAssetScene).IsValid &&
         generatedAssetScene.Meshes.Count == 1 &&
         generatedAssetScene.Materials.Count == 1 &&
+        generatedAssetScene.Meshes[0].Coordinates == CoordinateSystem.Unknown &&
         generatedAssetScene.Meshes[0].SubMeshes.Single().MaterialId == generatedAssetScene.Materials[0].Id,
         "generated AssetScene preserves validated geometry and MTL material bindings");
     Assert(unifiedPipeline.Readiness.Findings.Any(finding =>
