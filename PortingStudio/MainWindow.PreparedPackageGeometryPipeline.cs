@@ -21,12 +21,17 @@ public partial class MainWindow
         if (packageDialog.ShowDialog(this) != true)
             return;
 
-        var textureOptions = new TgaTextureBatchOptionsWindow { Owner = this };
-        if (textureOptions.ShowDialog() != true || textureOptions.SelectedEndianMode is not { } selectedTextureEndianMode)
-            return;
-        Xbox360TextureEndianMode? tgaEndianMode =
-            PreparedPackageTgaTextureBatchService.HasSources(packageDialog.FolderName)
-                ? selectedTextureEndianMode : null;
+        bool hasObjSources = PreparedPackageAssetSceneBatchService.HasSources(packageDialog.FolderName);
+        bool hasTgaSources = PreparedPackageTgaTextureBatchService.HasSources(packageDialog.FolderName);
+        Xbox360TextureEndianMode? selectedTextureEndianMode = null;
+        if (hasObjSources || hasTgaSources)
+        {
+            var textureOptions = new TgaTextureBatchOptionsWindow { Owner = this };
+            if (textureOptions.ShowDialog() != true)
+                return;
+            selectedTextureEndianMode = textureOptions.SelectedEndianMode;
+        }
+        Xbox360TextureEndianMode? tgaEndianMode = hasTgaSources ? selectedTextureEndianMode : null;
 
         string? skeletalInterchangePath = null;
         MeshCoordinateTransform? skeletalCoordinateTransform = null;
@@ -84,7 +89,7 @@ public partial class MainWindow
                     tgaEndianMode,
                     skeletalInterchangePath: skeletalInterchangePath,
                     skeletalCoordinateTransform: skeletalCoordinateTransform,
-                    assetSceneTextureEndianMode: selectedTextureEndianMode);
+                    assetSceneTextureEndianMode: hasObjSources ? selectedTextureEndianMode : null);
 
             PreparedPackageSkeletalIntegrationResult? skeletal = result.SkeletalAssets;
             string summary =
