@@ -25,3 +25,7 @@ The atlas is inspected with the existing DDS inspector, read back and compared b
 This is a parser for the documented TSH v4/v5 texture-sheet table and embedded DDS atlas, not a full decoder for every possible NuResourceHeader variant. The surrounding resource header is signature-checked but not fully interpreted. Individual atlas rectangles are not cropped into separate DDS files, texture blocks are not recompressed, TSH repacking is not implemented, and no game-runtime compatibility is claimed. Version 11 and other variants are explicitly unsupported.
 
 The format description is community reverse engineering, not an official TT Games specification. Real Batman 3 files are still required to validate this parser against production samples.
+
+## Desktop workflow
+
+The main toolbar now exposes **Extract TT Games TSH**. The window accepts a source TSH file and a new output directory, runs extraction off the UI thread, reports the parsed version/entry count/atlas hash, and supports cancellation. Cancelling waits for staged-output cleanup; the source is never modified.

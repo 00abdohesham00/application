@@ -1,3 +1,10 @@
+## 2026-12-19 — TSH extraction desktop workflow (CI pending)
+
+- Added a dedicated WPF window and main-toolbar action named Extract TT Games TSH.
+- The user can select a source TSH and a new output directory; extraction runs off the UI thread and reports version, entry count, atlas dimensions/bytes/hash, and output file paths.
+- Cancellation is wired to the extraction service and the window prevents closing while staged cleanup is still running.
+- The underlying TSH parser/extractor tests passed push CI on d1bb3df. This UI wiring requires its own push/PR CI pass before asking the user to pull.
+
 ## 2026-12-19 — TT Games NuTextureSheet v4/v5 extraction (CI pending)
 
 - Added TtGamesTextureSheetReader for the community-documented TSH v4/v5 texture-sheet table and trailing embedded DDS atlas.

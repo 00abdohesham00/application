@@ -334,6 +334,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center">
@@ -467,6 +468,12 @@
                         VerticalAlignment="Center"
                         Background="#386B66"
                         ToolTip="Validate a schema-v1 resource layout and package file, then audit each 2D/3D subresource against reference tiled-address extents"/>
+                <Button Grid.Column="23"
+                        Content="Extract TT Games TSH"
+                        Click="OpenTtGamesTextureSheetExtraction_Click"
+                        VerticalAlignment="Center"
+                        Background="#765A36"
+                        ToolTip="Extract supported LEGO-era TT Games TSH v4/v5 DDS atlases and crop/trim metadata into a new verified folder"/>
                 <Button Grid.Column="11"
                         Content="Create Material Shader Plan"
                         Click="CreateMaterialShaderPlan_Click"
