@@ -682,7 +682,7 @@ try
     ExpectFailure("Rejects traversal in resolved logical CC4 archive paths", () =>
         new TtGamesDatLogicalFileExtractor().Extract(
             logicalDatPath,
-            new[] { new TtGamesDatLogicalFile(0, "../escape.bin", 40, true, "test") },
+            new[] { new TtGamesDatLogicalFile(0, "../escape.bin", 40, true, "chunk2-index-hint") },
             logicalPhysicalRecords, traversalOutput),
         typeof(InvalidDataException));
     Check("Unsafe logical CC4 paths publish no output directory", !Directory.Exists(traversalOutput));
@@ -692,8 +692,8 @@ try
             logicalDatPath,
             new[]
             {
-                new TtGamesDatLogicalFile(0, "same.bin", 40, true, "test"),
-                new TtGamesDatLogicalFile(1, "same.bin", 41, true, "test")
+                new TtGamesDatLogicalFile(0, "same.bin", 40, true, "chunk2-index-hint"),
+                new TtGamesDatLogicalFile(1, "same.bin", 41, true, "name-crc")
             },
             logicalPhysicalRecords, duplicateLogicalOutput),
         typeof(InvalidDataException));
@@ -702,7 +702,7 @@ try
     ExpectFailure("Rejects logical entries that reference a missing physical record", () =>
         new TtGamesDatLogicalFileExtractor().Extract(
             logicalDatPath,
-            new[] { new TtGamesDatLogicalFile(0, "missing.bin", 999, true, "test") },
+            new[] { new TtGamesDatLogicalFile(0, "missing.bin", 999, true, "chunk2-index-hint") },
             logicalPhysicalRecords, missingPhysicalOutput),
         typeof(InvalidDataException));
     using (var cancelledLogicalExtraction = new CancellationTokenSource())
