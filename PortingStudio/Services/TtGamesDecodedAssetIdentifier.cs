@@ -47,10 +47,16 @@ public sealed class TtGamesDecodedAssetIdentifier
             throw new DirectoryNotFoundException($"Decoded-record directory was not found: {root}");
         FileSystemPathSafety.RejectReparsePoints(root, "Decoded-record directory");
 
-        string[] files = Directory.GetFiles(root, "record-*.decoded.bin", SearchOption.TopDirectoryOnly)
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
-        if (files.Length > MaximumFiles)
-            throw new InvalidDataException($"Decoded asset identification exceeds {MaximumFiles:N0} files.");
+        var discoveredFiles = new List<string>();
+        foreach (string candidate in Directory.EnumerateFiles(root, "record-*.decoded.bin", SearchOption.TopDirectoryOnly))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            discoveredFiles.Add(candidate);
+            if (discoveredFiles.Count > MaximumFiles)
+                throw new InvalidDataException($"Decoded asset identification exceeds {MaximumFiles:N0} files.");
+        }
+        discoveredFiles.Sort(StringComparer.OrdinalIgnoreCase);
+        string[] files = discoveredFiles.ToArray();
 
         long total = 0;
         var findings = new List<TtGamesDecodedAssetFinding>(files.Length);
