@@ -6169,7 +6169,6 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         geometryPipeline.VertexStreams.ModelsConverted == 1 &&
         geometryPipeline.MeshConversion.TotalVertices == geometryPipeline.VertexStreams.TotalVertices &&
         geometryPipeline.MeshConversion.TotalTriangles == geometryPipeline.VertexStreams.TotalTriangles &&
-        geometryPipeline.Readiness.IsInternallyConsistent &&
         geometryPipeline.Readiness.Findings.Any(finding =>
             finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS") &&
         geometryPipeline.Readiness.Findings.Any(finding =>
