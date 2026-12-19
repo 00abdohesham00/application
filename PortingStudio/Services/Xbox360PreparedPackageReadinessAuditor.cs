@@ -118,6 +118,9 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         }
 
         string[] vertexManifests = Find(files, Xbox360VertexStreamPackageWriter.ManifestFileName);
+        var vertexPackageDirectories = new HashSet<string>(
+            vertexManifests.Select(Path.GetDirectoryName).Where(path => path is not null)!,
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (string manifest in vertexManifests)
         {
             string directory = Path.GetDirectoryName(manifest)!;
@@ -129,10 +132,21 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
             }, "Vertex/index payload hashes, declarations, finite attributes and index bounds verified.");
         }
-        if (vertexManifests.Length == 0)
+        foreach (string orphan in files.Where(path =>
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)) &&
+            !vertexPackageDirectories.Contains(Path.GetDirectoryName(path)!)))
+            Add("Static vertex streams", orphan, "FAIL",
+                "A static vertex/index payload was found without its package manifest.");
+        if (vertexManifests.Length == 0 && !files.Any(path =>
+            Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)))
             Add("Static vertex streams", root, "INFO", "No static vertex-stream intermediate package was discovered.");
 
         string[] skinnedManifests = Find(files, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
+        var skinnedPackageDirectories = new HashSet<string>(
+            skinnedManifests.Select(Path.GetDirectoryName).Where(path => path is not null)!,
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (string manifest in skinnedManifests)
         {
             string directory = Path.GetDirectoryName(manifest)!;
@@ -144,8 +158,14 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
             }, "Skinned vertex/index batches, palette references and payload integrity verified.");
         }
+        foreach (string orphan in files.Where(path =>
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)) &&
+            !skinnedPackageDirectories.Contains(Path.GetDirectoryName(path)!)))
+            Add("Skinned vertex streams", orphan, "FAIL",
+                "A skinned vertex/index payload was found without its package manifest.");
         if (skinnedManifests.Length == 0)
-            Add("Skinned vertex streams", root, "INFO", "No skinned vertex-stream intermediate package was discovered.");
+            Add("Skinned vertex streams", root, "INFO", "No skinned vertex-stream package manifest was discovered.");
 
         string[] materialManifests = Find(files, "asset-pipeline-manifest.json");
         foreach (string manifest in materialManifests)
