@@ -2,7 +2,7 @@
 
 - Added a bounded schema-v1 JSON comparison-report writer/reader for saved PARAM.SFO comparisons.
 - Export validates source filenames and SHA-256 fields, field-change and entry-change counts, per-entry classifications, and bounded nested values. The reader rejects duplicate/case-variant JSON properties and unknown JSON members.
-- Publication stages and reopens the report before an atomic no-overwrite move; cancellation is checked during validation and publication.
+- Publication stages and reopens the report before an atomic move. Existing files are replaced only when the caller explicitly authorizes overwrite (the desktop Save dialog asks first); cancellation is checked during validation and publication.
 - The Compare SFO Reports workflow now offers an optional save step. Cancelling the save dialog still leaves the in-memory comparison available.
 - Focused checks cover round-trip, unsupported schema rejection, no-overwrite behavior and cancellation.
 - This records differences between two saved metadata reports; it does not authenticate either source. Verify each source report against its original PARAM.SFO when provenance is required.

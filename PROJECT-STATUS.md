@@ -1,4 +1,4 @@
-- **PARAM.SFO comparison report export:** added bounded schema-v1 JSON persistence, strict read validation, atomic no-overwrite publication, optional desktop save workflow and focused round-trip/tamper/cancellation checks. CI pending; this remains metadata tooling, not encrypted package extraction.
+- **PARAM.SFO comparison report export:** added bounded schema-v1 JSON persistence, strict read validation, atomic publication with explicit overwrite authorization, optional desktop save workflow and focused round-trip/tamper/cancellation checks. CI pending; this remains metadata tooling, not encrypted package extraction.
 ## 2026-12-19 — PARAM.SFO report export, verification and comparison
 
 **Verified code checkpoint:** `d2d8f81d7e3cba729e6af411652a4521061d5870`  

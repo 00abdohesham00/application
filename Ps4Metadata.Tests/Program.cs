@@ -188,7 +188,10 @@ try
     try { _ = comparisonReportService.Write(comparisonReportPath, sfoComparison); }
     catch (IOException) { comparisonOverwriteRejected = true; }
     if (!comparisonOverwriteRejected)
-        throw new Exception("PARAM.SFO comparison report export must not overwrite an existing report.");
+        throw new Exception("PARAM.SFO comparison report export must not overwrite an existing report without explicit authorization.");
+    _ = comparisonReportService.Write(comparisonReportPath, sfoComparison, overwriteExisting: true);
+    if (comparisonReportService.Read(comparisonReportPath).Comparison.EntriesChanged != 1)
+        throw new Exception("PARAM.SFO comparison report did not replace an existing report after explicit authorization.");
 
     string tamperedComparisonPath = Path.Combine(tempRoot, "tampered-sfo-comparison.json");
     string comparisonJson = File.ReadAllText(comparisonReportPath);
