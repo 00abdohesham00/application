@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PortingStudio.Services;
+using PortingStudio.Core;
 
 string temporaryRoot = Path.Combine(
     Path.GetTempPath(), "PortingStudio.PreparedSkeletal.Tests." + Guid.NewGuid().ToString("N"));
@@ -13,6 +14,9 @@ Directory.CreateDirectory(sourceRoot);
 try
 {
     File.WriteAllText(Path.Combine(packageRoot, "existing-asset.txt"), "prepared asset fixture");
+    string assetSceneFixturePath = Path.Combine(packageRoot, "character.assetscene.v1.json");
+    File.WriteAllBytes(assetSceneFixturePath,
+        AssetSceneJson.Serialize(new AssetScene { Name = "readiness audit fixture" }));
     string source = Path.Combine(sourceRoot, "animated-character.psskel.json");
     var mesh = new SkeletalMeshData(
         new[] { new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(0, 1, 0) },
@@ -68,6 +72,9 @@ try
     Assert(animationAudit.Findings.Any(finding =>
         finding.Category == "Skeletal package integrity" && finding.Status == "PASS"),
         "aggregate readiness audit verifies the supplemental skeletal package manifest");
+    Assert(animationAudit.Findings.Any(finding =>
+        finding.Category == "AssetScene structural and dependency integrity" && finding.Status == "PASS"),
+        "aggregate readiness audit discovers and validates packaged AssetScene documents");
     byte[] originalInterchangeBytes = File.ReadAllBytes(result.InterchangePath);
     File.WriteAllBytes(result.InterchangePath, originalInterchangeBytes.Concat(new byte[] { 10 }).ToArray());
     Xbox360PreparedPackageReadinessReport staleAnimationAudit =
@@ -256,6 +263,29 @@ try
     Assert(existingSkeletalManifestProtected &&
         !Directory.Exists(Path.Combine(packageRoot, "Xbox360-Preparation", "IntermediateMeshes")),
         "unified pipeline refuses to stale an existing supplemental skeletal package manifest");
+
+
+    string unresolvedAssetScenePackage = Path.Combine(temporaryRoot, "unresolved-assetscene-package");
+    Directory.CreateDirectory(unresolvedAssetScenePackage);
+    var unresolvedAssetScene = new AssetScene
+    {
+        Name = "unresolved dependency fixture",
+        Materials = new[]
+        {
+            new MaterialAsset("material:test", "test", Provenance.Synthetic("readiness test"),
+                AlphaMode.None, false,
+                new Dictionary<string, string> { ["baseColor"] = "texture:missing" },
+                new Dictionary<string, float[]>(),
+                Array.Empty<string>())
+        }
+    };
+    File.WriteAllBytes(Path.Combine(unresolvedAssetScenePackage, "unresolved.assetscene.v1.json"),
+        AssetSceneJson.Serialize(unresolvedAssetScene));
+    Xbox360PreparedPackageReadinessReport unresolvedAssetSceneAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(unresolvedAssetScenePackage);
+    Assert(unresolvedAssetSceneAudit.Findings.Any(finding =>
+        finding.Category == "AssetScene structural and dependency integrity" && finding.Status == "FAIL"),
+        "aggregate readiness audit rejects AssetScene documents with dangling material-to-texture references");
 
     string texturePackage = Path.Combine(temporaryRoot, "texture-package");
     Directory.CreateDirectory(texturePackage);
