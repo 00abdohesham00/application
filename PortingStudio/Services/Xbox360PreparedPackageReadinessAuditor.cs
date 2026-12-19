@@ -273,6 +273,22 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         if (materialManifests.Length == 0)
             Add("Material and shader bindings", root, "INFO", "No material asset pipeline package was discovered.");
 
+        string materialShaderBatchReport = Path.Combine(root, "Xbox360-Preparation",
+            "MaterialShaders", "material-shader-batch-report.json");
+        if (File.Exists(materialShaderBatchReport))
+        {
+            Run("Material-shader batch reconciliation", materialShaderBatchReport, () =>
+            {
+                PreparedPackageMaterialShaderBatchVerificationReport result =
+                    new PreparedPackageMaterialShaderBatchVerifier().Verify(root, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "OBJ/MTL/PSMB source paths, generated material packages, shader files, bundled textures and exact output inventory verified.");
+        }
+        else
+            Add("Material-shader batch reconciliation", root, "INFO",
+                "No prepared-package material-shader batch report was discovered.");
+
         string[] textureMipManifests = Find(files, Xbox360TextureMipPackageBuilder.ManifestFileName);
         foreach (string manifest in textureMipManifests)
         {
