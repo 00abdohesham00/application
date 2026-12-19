@@ -268,9 +268,20 @@ try
     var outA = Path.Combine(root, "outA"); var outB = Path.Combine(root, "outB");
     var progress = new List<string>(); var res = okPipe.Run(outA, new Dictionary<string, string> { ["k"] = "v" }, new Progress<PipelineProgress>(p => progress.Add(p.Stage)));
     Check("pipeline publishes atomically and records stages", res.Success && Directory.Exists(outA) && File.Exists(Path.Combine(outA, "assetscene.v1.json")) && File.Exists(Path.Combine(outA, "run-record.json")) && res.Stages.Count == 3);
+    string dependencyManifestPath = Path.Combine(outA, "assetscene.dependencies.v1.json");
+    var dependencyManifest = JsonDocument.Parse(File.ReadAllBytes(dependencyManifestPath));
+    Check("pipeline emits typed dependency manifest linked to exact AssetScene hash",
+        dependencyManifest.RootElement.GetProperty("schema").GetString() == "assetscene.dependencies.v1" &&
+        dependencyManifest.RootElement.GetProperty("graph").GetProperty("isDependencyClosed").GetBoolean() &&
+        dependencyManifest.RootElement.GetProperty("assetSceneSha256").GetString() == res.Record!.OutputHashes["assetscene.v1.json"] &&
+        res.Record.OutputHashes.ContainsKey("assetscene.dependencies.v1.json"));
+
     Check("no staging folders left after success", !Directory.EnumerateDirectories(root, "outA.staging-*").Any());
     var resB = okPipe.Run(outB);
     Check("same inputs produce identical scene hash (reproducible)", res.Record!.OutputHashes["assetscene.v1.json"] == resB.Record!.OutputHashes["assetscene.v1.json"]);
+    Check("same inputs produce byte-identical dependency manifests",
+        File.ReadAllBytes(dependencyManifestPath).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(outB, "assetscene.dependencies.v1.json"))) &&
+        res.Record!.OutputHashes["assetscene.dependencies.v1.json"] == resB.Record!.OutputHashes["assetscene.dependencies.v1.json"]);
     Check("pipeline refuses to overwrite existing output", Throws<IOException>(() => okPipe.Run(outA)));
 
     var failPipe = new PipelineRunner(new IPipelineStage[] { new LambdaStage("a", c => { File.WriteAllText(Path.Combine(c.StagingDirectory, "x"), "x"); return StageOutcome.Ok(); }), new LambdaStage("boom", _ => throw new InvalidOperationException("kaput")), new LambdaStage("never", _ => throw new Exception("must not run")) });
