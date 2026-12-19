@@ -311,6 +311,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 string.IsNullOrWhiteSpace(finding.RelativePath) || finding.RelativePath.Length > 4096 ||
                 Path.IsPathRooted(finding.RelativePath) ||
                 finding.RelativePath.Contains('\\') ||
+                finding.RelativePath.Contains(':') ||
                 finding.RelativePath.Split('/').Any(segment => segment is "" or "." or "..") ||
                 string.IsNullOrWhiteSpace(finding.Summary) || finding.Summary.Length > 4096 ||
                 finding.Details is null || finding.Details.Count > 64 ||
