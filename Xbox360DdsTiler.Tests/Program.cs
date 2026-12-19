@@ -431,6 +431,38 @@ try
     Check("DDS-to-Xenos verifier accepts an authentic conversion and replays its bytes",
         verified.IsValid && verified.SourceVerified && verified.ConversionReplayed);
 
+    bool ReaderRejectsFormat(string fileName, byte[] bytes)
+    {
+        string path = Path.Combine(conversionRoot, fileName);
+        File.WriteAllBytes(path, bytes);
+        try
+        {
+            _ = new DdsBc23TopMipBlockReader().Read(path);
+            return false;
+        }
+        catch (NotSupportedException) { return true; }
+    }
+
+    bool rejectsPremultipliedDxt2 = ReaderRejectsFormat(
+        "premultiplied-dxt2.dds", MakeDds("DXT2", 16, 16, 16));
+    bool rejectsPremultipliedDxt4 = ReaderRejectsFormat(
+        "premultiplied-dxt4.dds", MakeDds("DXT4", 16, 16, 16));
+    bool rejectsTypelessBc2 = ReaderRejectsFormat(
+        "typeless-bc2.dds", MakeDds("DX10", 16, 16, 16, dxgiFormat: 73));
+    bool rejectsTypelessBc3 = ReaderRejectsFormat(
+        "typeless-bc3.dds", MakeDds("DX10", 16, 16, 16, dxgiFormat: 76));
+    Check("Top-mip converter rejects premultiplied DXT2/DXT4 and typeless BC2/BC3",
+        rejectsPremultipliedDxt2 && rejectsPremultipliedDxt4 &&
+        rejectsTypelessBc2 && rejectsTypelessBc3);
+
+    string explicitSrgbPath = Path.Combine(conversionRoot, "explicit-bc3-srgb.dds");
+    File.WriteAllBytes(explicitSrgbPath,
+        MakeDds("DX10", 16, 16, 16, dxgiFormat: 78));
+    DdsBc23TopMipBlocks explicitSrgb =
+        new DdsBc23TopMipBlockReader().Read(explicitSrgbPath);
+    Check("Top-mip converter accepts explicitly typed BC3 sRGB blocks",
+        explicitSrgb.SourcePixelFormat == "DXGI BC3_UNORM_SRGB");
+
     string extraPath = Path.Combine(outputPath, "unexpected.bin");
     File.WriteAllBytes(extraPath, [0x11, 0x22]);
     DdsXbox360TextureVerificationReport extraRejected =
