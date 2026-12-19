@@ -1,3 +1,11 @@
+## 2026-12-20 — AssetScene Xenos explicit mip-chain conversion
+
+- Extended the AssetScene Xenos encoder from base-level-only output to 1–16 explicit linear RGBA8/BGRA8 2D mip levels. Each level is normalized to RGBA8, tiled independently with a 32-pixel-aligned pitch, and independently untile/read-back verified.
+- The combined intermediate records per-mip level, dimensions, pitch, offset, length and SHA-256. The prepared-package report is now schema v2 and the readiness auditor validates each mip range/hash before deterministic full-chain re-encoding and exact output-inventory reconciliation.
+- Source mip descriptors are checked for expected halved dimensions, exact pixel byte lengths, non-overlapping ranges and in-bounds payloads. Compressed textures, non-linear layouts, arrays, cubemaps and volumes remain explicit skips.
+- Added regression checks for two-level conversion, per-mip offsets and dimensions, deterministic repeated output, and rejection of overlapping mip source ranges.
+- These remain concatenated Xenos-tiled surface intermediates, not native XPR/XG resources or packed GPU mip tails. Runtime compatibility is not claimed. Windows CI verification for this checkpoint is pending.
+
 ## 2026-12-20 — OBJ diffuse texture aggregate memory limits
 
 - Added a 64-unique-texture cap and a 256 MiB aggregate decoded-payload budget to OBJ/MTL-to-AssetScene import, on top of existing per-image source-size, pixel-count and decoded-size limits.
