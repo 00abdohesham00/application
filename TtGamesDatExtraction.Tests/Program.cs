@@ -722,11 +722,35 @@ try
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000039.decoded.bin"), rgbDds);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000042.decoded.bin"), truncatedDdsPayload);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
+    string pngOutputHash = Convert.ToHexString(SHA256.HashData(pngSignature)).ToLowerInvariant();
+    string fakeStoredHash = new string('a', 64);
+    File.WriteAllText(Path.Combine(identifiedDirectory, "manifest.json"), JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        format = "tt-games-cc4-decoded-record-inventory",
+        records = new[]
+        {
+            new { index = 31, fileName = "record-00000031.decoded.bin", payloadOffset = 4096UL,
+                storedSize = 512U, unpackedSize = (uint)pngSignature.Length, compression = "ZLIB",
+                chunksDecoded = 2, storedSha256 = fakeStoredHash, outputSha256 = pngOutputHash },
+            new { index = 32, fileName = "record-00000032.decoded.bin", payloadOffset = 8192UL,
+                storedSize = 256U, unpackedSize = (uint)glbSignature.Length, compression = "LZ2K",
+                chunksDecoded = 1, storedSha256 = fakeStoredHash, outputSha256 = new string('b', 64) }
+        }
+    }));
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Counts all decoded records and recognized signatures",
         assetInventory.FilesInspected == 12 && assetInventory.RecognizedFiles == 11 &&
         assetInventory.UnknownFiles == 1);
+    Check("Restores verified DAT source provenance and rejects manifest mismatches",
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceManifestVerified &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SourcePayloadOffset == 4096 &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceStoredSize == 512 &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceCompression == "ZLIB" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).SourceChunksDecoded == 2 &&
+        !assetInventory.Findings.Single(item => item.RecordIndex == 32).SourceManifestVerified &&
+        assetInventory.Warnings.Any(warning => warning.Contains("Record 32 does not match", StringComparison.Ordinal)));
     Check("Recognizes valid PNG and structurally valid GLB v2",
         assetInventory.Findings.Single(item => item.RecordIndex == 31).DetectedFormat == "PNG image (structurally validated)" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 31).Assessment.Contains("chunk CRC are valid", StringComparison.Ordinal) &&
