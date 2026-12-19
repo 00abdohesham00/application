@@ -1171,6 +1171,17 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         volumeGuestStorageFinding.Details.Any(item =>
             item.Contains("Mip 2:", StringComparison.Ordinal)));
 
+    string orphanXenosAuditRoot = Path.Combine(temp, "OrphanXenosPayloadReadinessAudit");
+    Directory.CreateDirectory(orphanXenosAuditRoot);
+    File.WriteAllBytes(Path.Combine(orphanXenosAuditRoot, "orphan.xenos2d"), new byte[4096]);
+    Xbox360PreparedPackageReadinessReport orphanXenosAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(orphanXenosAuditRoot);
+    Check("Prepared-package readiness audit fails a Xenos payload with no schema-v1 layout sidecar",
+        orphanXenosAudit.Findings.Any(item =>
+            item.Category == "Xenos resource layout" &&
+            item.Status == "FAIL" &&
+            item.Summary.Contains("without its required schema-v1", StringComparison.Ordinal)));
+
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
     for (int y = 0; y < 32; y++)
