@@ -167,6 +167,15 @@ try
     catch (InvalidDataException) { inconsistentReadinessRejected = true; }
     Check("Readiness report writer rejects inconsistent summary counters without creating output",
         inconsistentReadinessRejected && !File.Exists(inconsistentReadinessPath));
+    bool falseIntegrityClaimRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { PackageIntegrityVerified = false });
+    }
+    catch (InvalidDataException) { falseIntegrityClaimRejected = true; }
+    Check("Readiness report writer binds package-integrity flag to its PASS finding",
+        falseIntegrityClaimRejected && !File.Exists(inconsistentReadinessPath));
     bool unsafeNativeReadyRejected = false;
     try
     {
