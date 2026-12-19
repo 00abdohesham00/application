@@ -312,7 +312,8 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 Path.IsPathRooted(finding.RelativePath) ||
                 finding.RelativePath.Contains('\\') ||
                 finding.RelativePath.Contains(':') ||
-                finding.RelativePath.Split('/').Any(segment => segment is "" or "." or "..") ||
+                (finding.RelativePath != "." &&
+                 finding.RelativePath.Split('/').Any(segment => segment is "" or "." or "..")) ||
                 string.IsNullOrWhiteSpace(finding.Summary) || finding.Summary.Length > 4096 ||
                 finding.Details is null || finding.Details.Count > 64 ||
                 finding.Details.Any(detail => string.IsNullOrWhiteSpace(detail) || detail.Length > 4096))
