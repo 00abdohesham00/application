@@ -24,3 +24,8 @@ The desktop dependency-audit report remains a separate user-invoked audit and in
 ## Aggregate readiness verification of AssetScene dependency manifests
 
 The prepared-package readiness auditor recognizes both the pipeline-standard assetscene.v1.json filename and named *.assetscene.v1.json documents. When a paired assetscene.dependencies.v1.json (or named companion) exists, it verifies the manifest schema, rejects duplicate JSON properties, recomputes the paired scene SHA-256, rebuilds the typed dependency graph, and compares the complete graph. A missing companion is informational for legacy packages; a present but stale or inconsistent companion is a failure.
+
+
+## Prepared-package AssetScene batch stage
+
+The unified prepared-package geometry pipeline now imports discovered OBJ files into typed AssetScene documents before PSMB conversion. Each output is validated, serialized and read back, paired with a deterministic typed dependency manifest linked to the exact scene SHA-256, and included in the aggregate readiness audit. OBJ coordinate conventions remain explicitly unknown unless a caller supplies a conversion policy; the batch stage does not decode or embed MTL image payloads.

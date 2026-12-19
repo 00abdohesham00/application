@@ -221,6 +221,30 @@ try
     PreparedPackageGeometryPipelineResult unifiedPipeline =
         await new PreparedPackageGeometryPipelineService().ConvertAsync(
             unifiedPipelinePackage, skeletalInterchangePath: source);
+
+    Assert(unifiedPipeline.AssetScenes.SourcesDiscovered == 1 &&
+        unifiedPipeline.AssetScenes.ScenesWritten == 1 &&
+        unifiedPipeline.AssetScenes.MeshesWritten == 1 &&
+        unifiedPipeline.AssetScenes.MaterialsWritten == 1,
+        "unified geometry pipeline imports every prepared OBJ into the shared AssetScene model before PSMB conversion");
+    string generatedAssetScenePath = Path.Combine(unifiedPipelinePackage, "Xbox360-Preparation", "AssetScenes", "Models", "triangle.assetscene.v1.json");
+    string generatedDependencyPath = Path.Combine(unifiedPipelinePackage, "Xbox360-Preparation", "AssetScenes", "Models", "triangle.assetscene.dependencies.v1.json");
+    Assert(File.Exists(generatedAssetScenePath) && File.Exists(generatedDependencyPath),
+        "unified pipeline publishes a paired AssetScene document and typed dependency manifest for each OBJ source");
+    AssetScene generatedAssetScene = AssetSceneJson.Read(generatedAssetScenePath);
+    Assert(AssetSceneValidator.Validate(generatedAssetScene).IsValid &&
+        generatedAssetScene.Meshes.Count == 1 &&
+        generatedAssetScene.Materials.Count == 1 &&
+        generatedAssetScene.Meshes[0].SubMeshes.Single().MaterialId == generatedAssetScene.Materials[0].Id,
+        "generated AssetScene preserves validated geometry and MTL material bindings");
+    Assert(unifiedPipeline.Readiness.Findings.Any(finding =>
+        finding.Category == "AssetScene structural and dependency integrity" && finding.Status == "PASS" &&
+        finding.RelativePath.EndsWith("triangle.assetscene.v1.json", StringComparison.OrdinalIgnoreCase)) &&
+        unifiedPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "AssetScene dependency manifest integrity" && finding.Status == "PASS" &&
+            finding.RelativePath.EndsWith("triangle.assetscene.dependencies.v1.json", StringComparison.OrdinalIgnoreCase)),
+        "aggregate readiness audit verifies the generated AssetScene and its exact dependency manifest");
+
     PreparedPackageSkeletalIntegrationResult? unifiedSkeletal = unifiedPipeline.SkeletalAssets;
     Assert(unifiedSkeletal is not null &&
         unifiedSkeletal.Vertices == 3 &&

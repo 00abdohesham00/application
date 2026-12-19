@@ -3,6 +3,7 @@ namespace PortingStudio.Services;
 public sealed record PreparedPackageGeometryPipelineResult(
     string PackageRoot,
     PreparedPackageMeshConversionResult MeshConversion,
+    PreparedPackageAssetSceneBatchResult AssetScenes,
     PreparedPackageMaterialShaderBatchResult MaterialShaders,
     PreparedPackageDdsTextureBatchResult Textures,
     PreparedPackageTgaTextureBatchResult TgaTextures,
@@ -63,6 +64,7 @@ public sealed class PreparedPackageGeometryPipelineService
 
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
+        string assetSceneOutput = Path.Combine(preparationRoot, "AssetScenes");
         string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
         string textureOutput = Path.Combine(preparationRoot, "TextureMipPackages");
         string tgaOutput = Path.Combine(preparationRoot, "TgaTexturePackages");
@@ -70,7 +72,8 @@ public sealed class PreparedPackageGeometryPipelineService
         string skeletalOutput = Path.Combine(preparationRoot, "SkeletalAssets");
         string skeletalManifest = Path.Combine(root, PreparedPackageSkeletalAssetService.PackageManifestFileName);
         if (File.Exists(preparationRoot) || Directory.Exists(meshOutput) ||
-            File.Exists(meshOutput) || Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
+            File.Exists(meshOutput) || Directory.Exists(assetSceneOutput) || File.Exists(assetSceneOutput) ||
+            Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
             Directory.Exists(textureOutput) || File.Exists(textureOutput) ||
             Directory.Exists(tgaOutput) || File.Exists(tgaOutput) ||
             Directory.Exists(vertexOutput) || File.Exists(vertexOutput))
@@ -92,6 +95,7 @@ public sealed class PreparedPackageGeometryPipelineService
             throw new ArgumentOutOfRangeException(nameof(tgaEndianMode));
 
         bool meshPublished = false;
+        bool assetScenesPublished = false;
         bool materialPublished = false;
         bool texturePublished = false;
         bool tgaPublished = false;
@@ -99,6 +103,12 @@ public sealed class PreparedPackageGeometryPipelineService
         bool skeletalPublished = false;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            PreparedPackageAssetSceneBatchResult assetScenes =
+                await new PreparedPackageAssetSceneBatchService().ConvertAsync(root, cancellationToken)
+                    .ConfigureAwait(false);
+            assetScenesPublished = assetScenes.ScenesWritten > 0;
+
             cancellationToken.ThrowIfCancellationRequested();
             PreparedPackageMeshConversionResult meshes =
                 await new PreparedPackageMeshConversionService().ConvertAsync(root, cancellationToken)
@@ -201,13 +211,22 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, materialShaders, textures, tgaTextures, streams, skeletalAssets,
+                root, meshes, assetScenes, materialShaders, textures, tgaTextures, streams, skeletalAssets,
                 readiness, DateTimeOffset.UtcNow);
         }
         catch
         {
             // Only remove output directories that this invocation successfully
             // published. Never recursively clean the user's original package.
+            if (assetScenesPublished && Directory.Exists(assetSceneOutput))
+            {
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(assetSceneOutput, "Geometry pipeline rollback output");
+                    Directory.Delete(assetSceneOutput, true);
+                }
+                catch { }
+            }
             if (tgaPublished && Directory.Exists(tgaOutput))
             {
                 try

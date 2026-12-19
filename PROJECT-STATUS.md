@@ -1052,3 +1052,13 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Missing companion manifests are reported as informational for compatibility with older packages; present but stale, malformed, unresolved or mismatched manifests fail the audit.
 - Added regression coverage for standard and named scene filenames, paired manifests, graph equivalence, and a deliberately incorrect source hash.
 - This closes the verification loop between the core pipeline's dependency-manifest output and the WPF prepared-package readiness audit. It does not change native Xbox 360 build limitations.
+
+
+## 2026-12-19 — AssetScene is now a first-class stage in prepared-package conversion
+
+- Added a bounded prepared-package OBJ-to-AssetScene batch stage to the unified geometry pipeline. Every discovered OBJ is imported using the shared typed AssetScene adapter before PSMB conversion.
+- The stage records the explicit unknown OBJ coordinate convention instead of guessing, preserves typed geometry and material assignments, validates and serializes each scene, reads it back, builds a kind-aware dependency graph, and writes a paired SHA-256-linked dependency manifest.
+- Publishes the complete AssetScene batch from a temporary staging directory; cancellation or a later pipeline failure rolls back only this invocation's new AssetScene output.
+- The WPF geometry-pipeline completion summary now reports AssetScene import, mesh and material counts.
+- Added end-to-end prepared-package regression coverage asserting that a real synthetic OBJ/MTL fixture creates validated AssetScene and dependency files before the existing PSMB, texture, vertex-stream and skeletal stages, and that the aggregate readiness audit verifies both.
+- This creates a shared-model sidecar path in the actual package workflow. The existing PSMB and other conversion outputs remain their own formats; textures referenced by MTL are still not decoded/embedded by the OBJ adapter.
