@@ -1029,6 +1029,20 @@ try
     Check("Rejects tampering in a resolved logical CC4 output file",
         !tamperedLogicalVerification.IsValid &&
         tamperedLogicalVerification.Issues.Any(issue => issue.Code == "hash-mismatch"));
+
+    string logicalExternalDirectory = Path.Combine(root, "logical-verifier-external");
+    Directory.CreateDirectory(logicalExternalDirectory);
+    File.WriteAllText(Path.Combine(logicalExternalDirectory, "outside-sentinel.txt"), "must-not-be-traversed");
+    string logicalDirectoryLink = Path.Combine(logicalOutput, "external-link");
+    Directory.CreateSymbolicLink(logicalDirectoryLink, logicalExternalDirectory);
+    TtGamesDatLogicalVerificationReport reparseVerification =
+        new TtGamesDatLogicalExtractionVerifier().Verify(logicalOutput);
+    Check("Rejects reparse points without traversing outside logical extraction output",
+        !reparseVerification.IsValid &&
+        reparseVerification.Issues.Any(issue => issue.Code == "reparse-point") &&
+        !reparseVerification.Issues.Any(issue => issue.Path.Contains("outside-sentinel.txt", StringComparison.Ordinal)));
+    Directory.Delete(logicalDirectoryLink);
+    Directory.Delete(logicalExternalDirectory, true);
     originalLogicalBytes[0] ^= 0x01;
     File.WriteAllBytes(verifiedLogicalFile, originalLogicalBytes);
     ExpectFailure("Refuses to overwrite an existing logical CC4 extraction directory", () =>
