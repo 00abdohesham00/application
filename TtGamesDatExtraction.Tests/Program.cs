@@ -478,6 +478,43 @@ try
         decodedBottomOrigin.BgraPixels.AsSpan(0, 4).SequenceEqual(new byte[] { 4, 5, 6, 255 }) &&
         decodedBottomOrigin.BgraPixels.AsSpan(4, 4).SequenceEqual(new byte[] { 1, 2, 3, 255 }));
 
+    byte[] tga16Alpha = new byte[20];
+    tga16Alpha[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(tga16Alpha.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(tga16Alpha.AsSpan(14, 2), 1);
+    tga16Alpha[16] = 16; tga16Alpha[17] = 1;
+    BinaryPrimitives.WriteUInt16LittleEndian(tga16Alpha.AsSpan(18, 2), 0xFC00);
+    string tga16AlphaPath = Path.Combine(root, "truecolor-16-alpha.tga");
+    File.WriteAllBytes(tga16AlphaPath, tga16Alpha);
+    Check("Decodes 16-bit 5:5:5 TGA color and the one-bit alpha channel",
+        new TgaTextureDecoder().Decode(tga16AlphaPath).BgraPixels.AsSpan()
+            .SequenceEqual(new byte[] { 0, 0, 255, 255 }));
+
+    byte[] tga32Alpha = new byte[22];
+    tga32Alpha[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(tga32Alpha.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(tga32Alpha.AsSpan(14, 2), 1);
+    tga32Alpha[16] = 32; tga32Alpha[17] = 8;
+    tga32Alpha[18] = 3; tga32Alpha[19] = 2; tga32Alpha[20] = 1; tga32Alpha[21] = 0x7F;
+    string tga32AlphaPath = Path.Combine(root, "truecolor-32-alpha.tga");
+    File.WriteAllBytes(tga32AlphaPath, tga32Alpha);
+    Check("Preserves 8-bit alpha in 32-bit TGA true-color pixels",
+        new TgaTextureDecoder().Decode(tga32AlphaPath).BgraPixels.AsSpan()
+            .SequenceEqual(new byte[] { 3, 2, 1, 0x7F }));
+
+    byte[] tgaRightOrigin = new byte[18 + 6];
+    tgaRightOrigin[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRightOrigin.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRightOrigin.AsSpan(14, 2), 1);
+    tgaRightOrigin[16] = 24; tgaRightOrigin[17] = 0x30;
+    tgaRightOrigin[18] = 1; tgaRightOrigin[19] = 2; tgaRightOrigin[20] = 3;
+    tgaRightOrigin[21] = 4; tgaRightOrigin[22] = 5; tgaRightOrigin[23] = 6;
+    string tgaRightOriginPath = Path.Combine(root, "right-origin.tga");
+    File.WriteAllBytes(tgaRightOriginPath, tgaRightOrigin);
+    Check("Normalizes right-origin TGA images to left-to-right output orientation",
+        new TgaTextureDecoder().Decode(tgaRightOriginPath).BgraPixels.AsSpan()
+            .SequenceEqual(new byte[] { 4, 5, 6, 255, 1, 2, 3, 255 }));
+
     byte[] tgaIndexedAlpha = new byte[18 + 4 + 1];
     tgaIndexedAlpha[1] = 1; tgaIndexedAlpha[2] = 1;
     BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexedAlpha.AsSpan(5, 2), 1);
