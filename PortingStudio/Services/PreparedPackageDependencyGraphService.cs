@@ -426,8 +426,15 @@ public sealed class PreparedPackageDependencyGraphService
                     atlasNameElement.ValueKind != JsonValueKind.String ||
                     !manifest.TryGetProperty("atlasSha256", out JsonElement atlasHashElement) ||
                     atlasHashElement.ValueKind != JsonValueKind.String ||
+                    !manifest.TryGetProperty("cropsWritten", out JsonElement cropCountElement) ||
+                    !cropCountElement.TryGetInt32(out int declaredCropCount) ||
+                    !manifest.TryGetProperty("totalBytesWritten", out JsonElement totalBytesElement) ||
+                    !totalBytesElement.TryGetInt64(out long declaredTotalBytes) || declaredTotalBytes <= 0 ||
+                    !manifest.TryGetProperty("totalPixelsWritten", out JsonElement totalPixelsElement) ||
+                    !totalPixelsElement.TryGetInt64(out long declaredTotalPixels) || declaredTotalPixels <= 0 ||
                     !manifest.TryGetProperty("crops", out JsonElement crops) ||
-                    crops.ValueKind != JsonValueKind.Array || crops.GetArrayLength() is < 1 or > TtGamesTextureSheetCropExtractionService.MaximumCropEntries)
+                    crops.ValueKind != JsonValueKind.Array || crops.GetArrayLength() is < 1 or > TtGamesTextureSheetCropExtractionService.MaximumCropEntries ||
+                    declaredCropCount != crops.GetArrayLength())
                     throw new InvalidDataException("TSH crop manifest schema or required fields are invalid.");
 
                 string atlasName = atlasNameElement.GetString() ?? string.Empty;
@@ -452,6 +459,8 @@ public sealed class PreparedPackageDependencyGraphService
                 }
 
                 var entryIndices = new HashSet<int>();
+                long verifiedTotalBytes = 0;
+                long verifiedTotalPixels = 0;
                 foreach (JsonElement crop in crops.EnumerateArray())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -460,9 +469,13 @@ public sealed class PreparedPackageDependencyGraphService
                         !indexElement.TryGetInt32(out int entryIndex) || entryIndex < 0 || !entryIndices.Add(entryIndex) ||
                         !crop.TryGetProperty("FileName", out JsonElement fileElement) || fileElement.ValueKind != JsonValueKind.String ||
                         !crop.TryGetProperty("FileBytes", out JsonElement bytesElement) || !bytesElement.TryGetInt64(out long fileBytes) || fileBytes <= 0 ||
+                        !crop.TryGetProperty("Width", out JsonElement widthElement) || !widthElement.TryGetInt32(out int cropWidth) || cropWidth is < 1 or > 8192 ||
+                        !crop.TryGetProperty("Height", out JsonElement heightElement) || !heightElement.TryGetInt32(out int cropHeight) || cropHeight is < 1 or > 8192 ||
                         !crop.TryGetProperty("Sha256", out JsonElement hashElement) || hashElement.ValueKind != JsonValueKind.String)
                         throw new InvalidDataException("TSH crop manifest contains a malformed or duplicate crop entry.");
 
+                    verifiedTotalBytes = checked(verifiedTotalBytes + fileBytes);
+                    verifiedTotalPixels = checked(verifiedTotalPixels + (long)cropWidth * cropHeight);
                     string fileName = fileElement.GetString() ?? string.Empty;
                     string expectedHash = hashElement.GetString() ?? string.Empty;
                     if (string.IsNullOrWhiteSpace(fileName) || Path.IsPathRooted(fileName) ||
@@ -484,6 +497,8 @@ public sealed class PreparedPackageDependencyGraphService
                         AddWarning(warnings, $"{relativeManifest}: TSH crop PNG '{fileName}' is missing or failed size/hash verification: {cropReason}");
                     }
                 }
+                if (verifiedTotalBytes != declaredTotalBytes || verifiedTotalPixels != declaredTotalPixels)
+                    throw new InvalidDataException("TSH crop manifest aggregate byte/pixel totals do not match its crop entries.");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
                 ArgumentException or InvalidOperationException or JsonException or OverflowException)
