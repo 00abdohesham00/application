@@ -527,6 +527,14 @@ f 1 2 3
     Check("Prepared-package readiness audit discovers and verifies BC Xenos descriptor sidecars",
         bcReadiness.Findings.Any(finding =>
             finding.Category == "Xenos resource layout" && finding.Status == "PASS"));
+    string orphanBcPayload = Path.Combine(bcReadinessRoot, "orphan.bc.xenos");
+    File.Copy(bcPayloadSource, orphanBcPayload);
+    Xbox360PreparedPackageReadinessReport orphanBcReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(bcReadinessRoot);
+    File.Delete(orphanBcPayload);
+    Check("Prepared-package readiness audit rejects BC Xenos payloads without descriptors",
+        orphanBcReadiness.Findings.Any(finding =>
+            finding.Category == "Xenos resource layout" && finding.Status == "FAIL"));
 
     bool compressedMipGapRejected = false;
     try
