@@ -285,6 +285,7 @@ try
         new Ps4PkgUnencryptedMetadataExtractor().Extract(sfoPkg, sfoOutput);
         Ps4SfoReport extractedSfo = new Ps4SfoInspector().Inspect(Path.Combine(sfoOutput, "param.sfo"));
         if (extractedSfo.Metadata.Title != "Example" ||
+            extractedSfo.Metadata.TitleId != "CUSA00001" ||
             extractedSfo.Metadata.LocalizedTitles["TITLE_01"] != "Localized" ||
             extractedSfo.Metadata.ContentId != "CONTENT-A" ||
             extractedSfo.Metadata.ApplicationTypeName != "Demo app")
