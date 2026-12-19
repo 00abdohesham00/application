@@ -105,7 +105,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                      prefix.AsSpan().IndexOf("HSXT"u8) >= 0)
                 detected = ValidateTsh(path, prefix, detected, cancellationToken);
             uint index = ParseIndex(Path.GetFileName(path));
-            if (manifest.TryGetValue(index, out DecodedManifestEntry? source))
+            if (manifest.TryGetValue(index, out DecodedManifestEntry source))
             {
                 bool verified = string.Equals(source.FileName, Path.GetFileName(path), StringComparison.Ordinal) &&
                     source.UnpackedSize == length &&
@@ -203,6 +203,9 @@ public sealed class TtGamesDecodedAssetIdentifier
             if (rootElement.GetProperty("format").GetString() != "tt-games-cc4-decoded-record-inventory" ||
                 rootElement.GetProperty("schemaVersion").GetInt32() != 1)
                 throw new InvalidDataException("Decoded-record manifest format or schema version is unsupported.");
+            long sourceLength = rootElement.GetProperty("sourceLength").GetInt64();
+            if (sourceLength <= 0)
+                throw new InvalidDataException("Decoded-record manifest source length is invalid.");
             JsonElement records = rootElement.GetProperty("records");
             if (records.ValueKind != JsonValueKind.Array || records.GetArrayLength() > MaximumFiles)
                 throw new InvalidDataException("Decoded-record manifest has an invalid records array.");
@@ -221,6 +224,9 @@ public sealed class TtGamesDecodedAssetIdentifier
                     item.GetProperty("storedSha256").GetString() ?? string.Empty,
                     item.GetProperty("outputSha256").GetString() ?? string.Empty);
                 if (entry.FileName != $"record-{entry.Index:D8}.decoded.bin" ||
+                    entry.StoredSize == 0 || entry.UnpackedSize == 0 ||
+                    entry.PayloadOffset > (ulong)sourceLength ||
+                    entry.StoredSize > (ulong)sourceLength - entry.PayloadOffset ||
                     entry.Compression.Length is < 1 or > 64 || entry.ChunksDecoded < 0 ||
                     !IsSha256(entry.StoredSha256) || !IsSha256(entry.OutputSha256) ||
                     !result.TryAdd(entry.Index, entry))
