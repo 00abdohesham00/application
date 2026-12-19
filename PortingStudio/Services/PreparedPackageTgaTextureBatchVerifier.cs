@@ -157,9 +157,9 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 Xbox360TextureResourcePackageVerificationReport layoutVerification =
                     new Xbox360TextureResourcePackageVerifier().Verify(
                         layoutDescriptorPath, tiledPayloadPath, cancellationToken);
-                if (!layoutVerification.IsValid)
+                if (!layoutVerification.IsValid || layoutVerification.Layout is null)
                 {
-                    issues.Add($"TGA package layout descriptor failed verification ({item.SourceRelativePath}): " +
+                    issues.Add($"TGA Xenos layout descriptor failed package verification ({item.SourceRelativePath}): " +
                         string.Join("; ", layoutVerification.Errors.Take(16)));
                     continue;
                 }
@@ -197,17 +197,6 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     !string.Equals(Path.GetFileName(sourcePath), manifest.SourceFileName, StringComparison.Ordinal))
                 {
                     issues.Add($"TGA batch item does not reconcile with its package manifest: {item.SourceRelativePath}");
-                    continue;
-                }
-
-                string dataPath = Path.Combine(outputPath, TgaXbox360TexturePackageBuilder.DataFileName);
-                Xbox360TextureResourcePackageVerificationReport layoutVerification =
-                    new Xbox360TextureResourcePackageVerifier().Verify(
-                        layoutDescriptorPath, dataPath, cancellationToken);
-                if (!layoutVerification.IsValid || layoutVerification.Layout is null)
-                {
-                    issues.Add($"TGA Xenos layout descriptor failed package verification ({item.SourceRelativePath}): " +
-                        string.Join("; ", layoutVerification.Errors.Take(16)));
                     continue;
                 }
 
