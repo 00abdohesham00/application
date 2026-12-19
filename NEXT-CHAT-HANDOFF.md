@@ -1,4 +1,13 @@
-## Latest checkpoint — cancellable skeletal validation
+## Latest checkpoint — prepared-package verifier hardening (2026-12-19; CI pending)
+
+- Added a post-read-back SHA-256 confirmation for each PSMB intermediate. The mesh report verifier now checks the digest again after parsing the PSMB geometry, reducing the chance that a file replaced between the initial hash pass and geometry read-back is accepted.
+- Added equivalent post-read-back digest confirmations for static and skinned vertex/index payloads. The verifiers now check payload integrity both before and after semantic decoding.
+- Added a readiness regression case proving that discovered PSMB files without their required mesh-conversion inventory report produce a FAIL finding.
+- Updated the prepared-package audit documentation to describe the stricter integrity checks.
+- Latest source changes were committed to `claude-code-development`; Windows GitHub Actions WPF build/regression workflow was pending at the time this handoff was written. Do not describe these latest changes as locally built or fully regression-tested until the workflow completes.
+- The current work still validates application-defined intermediate packages only. It does not provide native XDK/XPR/XG serialization, official Xbox 360 shader microcode, PS4 PKG decryption, game executable/runtime integration, or real-game end-to-end validation.
+
+
 
 - Latest code checkpoint before this handoff note: `00c145d6eaadb594878aee45faf452c2a0fb4589`.
 - Added optional `CancellationToken` parameters to `SkeletalMeshDataValidator.Validate` and `SkeletalAnimationDataValidator.Validate`. Existing callers remain source-compatible.
