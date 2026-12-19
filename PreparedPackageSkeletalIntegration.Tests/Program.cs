@@ -21,7 +21,18 @@ try
             new[] { new BoneWeight(0, 1f) }
         },
         new[] { 0, 1, 2 });
-    new SkeletalInterchangeFileService().Save(source, mesh);
+    var animation = new SkeletalAnimationClip(
+        "idle",
+        1f,
+        new[]
+        {
+            new JointAnimationTrack(0, new[]
+            {
+                new JointTransformKeyframe(0f, Vector3.Zero, Quaternion.Identity, Vector3.One),
+                new JointTransformKeyframe(1f, new Vector3(0, 0.1f, 0), Quaternion.Identity, Vector3.One)
+            })
+        });
+    new SkeletalInterchangeFileService().Save(source, mesh, animation);
 
     PreparedPackageSkeletalIntegrationResult result =
         new PreparedPackageSkeletalAssetService().Integrate(packageRoot, source);
@@ -38,10 +49,34 @@ try
         "prepared-package integration includes the verified skinned vertex-stream package");
     Assert(result.SkinnedVertexStreamBatches == 1 && result.SkinnedVertexStreamPayloadBytes > 0,
         "prepared-package integration reports skinned batch and payload totals");
+    Assert(result.AnimationStreamDirectory is not null && result.AnimationStreamPayloadBytes > 0,
+        "prepared-package integration emits a binary animation stream");
+    Xbox360SkeletalAnimationStreamVerification animationVerification =
+        new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+            result.AnimationStreamDirectory!, result.InterchangePath);
+    Assert(animationVerification.IsValid && animationVerification.TracksVerified == 1 &&
+        animationVerification.KeyframesVerified == 2,
+        "animation stream verifies track offsets, keyframes and source provenance");
+    Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+        result.AnimationStreamDirectory!, source).IsValid,
+        "animation stream rejects a source with the wrong filename even when its content hash matches");
+    string animationPayload = Path.Combine(result.AnimationStreamDirectory!,
+        Xbox360SkeletalAnimationStreamPackageWriter.PayloadFileName);
+    byte[] originalAnimationPayload = File.ReadAllBytes(animationPayload);
+    byte[] tamperedAnimationPayload = (byte[])originalAnimationPayload.Clone();
+    tamperedAnimationPayload[^1] ^= 0x5A;
+    File.WriteAllBytes(animationPayload, tamperedAnimationPayload);
+    Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+        result.AnimationStreamDirectory!, result.InterchangePath).IsValid,
+        "animation stream verifier rejects tampered binary payload bytes");
+    File.WriteAllBytes(animationPayload, originalAnimationPayload);
 
     SkeletalInterchangeLoadResult roundTrip =
         new SkeletalInterchangeFileService().Load(result.InterchangePath);
     Assert(roundTrip.Document.Mesh.Joints.Count == 1, "copied skeleton can be loaded");
+    Assert(roundTrip.Document.Animation?.Name == "idle" &&
+        roundTrip.Document.Animation.Tracks.Single().Keyframes.Count == 2,
+        "copied animation clip and local-space keyframes are preserved");
     Assert(roundTrip.Document.Mesh.VertexWeights.All(weights =>
         weights.Count == 1 && weights[0].JointIndex == 0 && Math.Abs(weights[0].Weight - 1f) < 0.0001f),
         "copied skin weights are preserved");

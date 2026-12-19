@@ -20,7 +20,9 @@ public sealed record PreparedPackageSkeletalIntegrationResult(
     int FilesVerified,
     string SkinnedVertexStreamDirectory,
     int SkinnedVertexStreamBatches,
-    long SkinnedVertexStreamPayloadBytes);
+    long SkinnedVertexStreamPayloadBytes,
+    string? AnimationStreamDirectory,
+    long AnimationStreamPayloadBytes);
 
 /// <summary>
 /// Adds a validated neutral skeletal interchange and a palette-partition sidecar
@@ -99,6 +101,16 @@ public sealed class PreparedPackageSkeletalAssetService
                 throw new InvalidDataException("Generated skinned vertex streams failed verification: " +
                     string.Join("; ", skinnedStreams.Verification.Issues));
 
+            Xbox360SkeletalAnimationStreamPackageResult? animationStreams = null;
+            if (loaded.Document.Animation is not null)
+            {
+                animationStreams = new Xbox360SkeletalAnimationStreamPackageWriter().Write(
+                    interchangeOutput, Path.Combine(staging, "AnimationStreams"), cancellationToken);
+                if (!animationStreams.Verification.IsValid)
+                    throw new InvalidDataException("Generated skeletal animation streams failed verification: " +
+                        string.Join("; ", animationStreams.Verification.Issues));
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (new FileInfo(source).Length != sourceInfo.Length)
                 throw new IOException("Skeletal interchange source length changed while it was being integrated.");
@@ -142,7 +154,9 @@ public sealed class PreparedPackageSkeletalAssetService
                 verification.VerifiedFileCount,
                 Path.Combine(outputDirectory, "SkinnedVertexStreams"),
                 skinnedStreams.Manifest.Batches.Count,
-                skinnedStreams.Verification.PayloadBytes);
+                skinnedStreams.Verification.PayloadBytes,
+                animationStreams is null ? null : Path.Combine(outputDirectory, "AnimationStreams"),
+                animationStreams?.Verification.PayloadBytes ?? 0);
         }
         catch
         {

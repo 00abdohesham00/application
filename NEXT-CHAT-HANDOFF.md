@@ -1,3 +1,12 @@
+## 2026-12-19 — Skeletal animation binary stream export (CI pending)
+
+- Prepared-package skeletal integration now emits a separate `AnimationStreams` package whenever the neutral skeletal interchange contains an animation clip.
+- The binary intermediate has a versioned 16-byte header, ordered joint-track directory records, and fixed 44-byte little-endian FLOAT32 keyframes (time, translation, quaternion rotation, scale). The JSON manifest records source filename/SHA-256, clip duration/name, per-track offsets/counts, payload size and SHA-256.
+- The writer validates the source through the existing skeletal interchange loader, stages output, verifies the emitted bytes and source provenance, then publishes without overwriting an existing destination. The verifier checks bounded file sizes, duplicate JSON properties, track offsets/counts, finite transforms, monotonic keyframe times, normalized quaternions, nonzero scale, payload hash, unexpected files and optional original-source identity.
+- Prepared-package tests now use an animated fixture and check generated animation output, source identity rejection and tampered-payload rejection.
+- This is an application-defined animation intermediate only. It does not decode proprietary PS4 animation, convert coordinate systems, retarget, compress animation, implement runtime interpolation or generate an Xbox 360-native animation resource/controller.
+- Windows CI pending; do not pull this checkpoint until both push and PR workflows pass.
+
 ## 2026-12-19 — PARAM.SFO comparison report persistence (CI pending)
 
 - Added a bounded schema-v1 JSON comparison-report writer/reader for saved PARAM.SFO comparisons.
