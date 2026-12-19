@@ -647,9 +647,7 @@ public sealed class PreparedPackageDependencyGraphService
                             palettePath, skeletalLoad.Document.Mesh, cancellationToken);
                     AddEdge(edges, new(relativeSkeleton, "palette-partition",
                         Path.GetFileName(palettePath), relativePalette, true));
-                    AddWarning(warnings, $"{relativeSkeleton}: palette partition verified " +
-                        $"{paletteLoad.VerifiedBatches} batches, {paletteLoad.VerifiedVertices} vertices and " +
-                        $"{paletteLoad.VerifiedTriangles} triangles against its sibling skeletal interchange.");
+                    _ = paletteLoad;
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
                     ArgumentException or InvalidOperationException or JsonException or OverflowException)
