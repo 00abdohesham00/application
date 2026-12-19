@@ -236,8 +236,12 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             string directory = Path.GetDirectoryName(manifest)!;
             Run("Skeletal animation streams", manifest, () =>
             {
+                string sourceInterchange = Path.Combine(
+                    Path.GetDirectoryName(directory)!,
+                    "skeleton.psskel.json");
                 Xbox360SkeletalAnimationStreamVerification result =
-                    new Xbox360SkeletalAnimationStreamPackageWriter().Verify(directory, cancellationToken: cancellationToken);
+                    new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+                        directory, sourceInterchange, cancellationToken);
                 if (!result.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
             }, "Animation track offsets, keyframe transforms, source/payload hashes and exact package inventory verified.");
