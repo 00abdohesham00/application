@@ -338,6 +338,8 @@ public sealed class TtGamesDecodedAssetIdentifier
         (string Format, string Extension, string Confidence, string Assessment) detected,
         CancellationToken cancellationToken)
     {
+        if (!ContainsTshMarker(path, cancellationToken))
+            return detected;
         try
         {
             TtGamesTextureSheetDocument document =
@@ -355,6 +357,33 @@ public sealed class TtGamesDecodedAssetIdentifier
             return ("Unsupported TT Games NuTextureSheet candidate", ".bin", "low",
                 $"CC4/HSER resource contains an HSXT marker but its TSH variant is unsupported: {ex.Message}");
         }
+    }
+
+    private const int MaximumNuResourceMarkerSearchBytes = 16 * 1024 * 1024;
+
+    private static bool ContainsTshMarker(string path, CancellationToken cancellationToken)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.SequentialScan);
+        byte[] buffer = new byte[64 * 1024 + 3];
+        int carry = 0;
+        int scanned = 0;
+        while (scanned < MaximumNuResourceMarkerSearchBytes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int requested = Math.Min(buffer.Length - carry,
+                MaximumNuResourceMarkerSearchBytes - scanned);
+            int read = stream.Read(buffer, carry, requested);
+            if (read == 0)
+                return false;
+            int available = carry + read;
+            if (buffer.AsSpan(0, available).IndexOf("HSXT"u8) >= 0)
+                return true;
+            carry = Math.Min(3, available);
+            buffer.AsSpan(available - carry, carry).CopyTo(buffer);
+            scanned += read;
+        }
+        return false;
     }
 
     private static (string Format, string Extension, string Confidence, string Assessment) Detect(
