@@ -8481,7 +8481,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     {
         0xff, 0xd8,
         0xff, 0xe0, 0x00, 0x04, 0x12, 0x34,
-        0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x11, 0x00
+        0xff, 0xc0, 0x00, 0x0b, 0x08, 0x00, 0xc8, 0x01, 0x40, 0x01, 0x01, 0x11, 0x00
     };
     File.WriteAllBytes(jpegWithAppPath, jpegWithAppAndFrame);
     SourceAssetClassification jpegWithAppClassification = sourceClassifier.Classify(jpegWithAppPath);
@@ -8588,7 +8588,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Textures"));
     Directory.CreateDirectory(Path.Combine(sourceInventoryFixture, "Archives"));
     File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "verified.png"),
-        new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a });
+        validPngIhdrBytes);
     File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Textures", "wrong-extension.png"), ddsHeader);
     File.WriteAllBytes(Path.Combine(sourceInventoryFixture, "Archives", "sample.dat"),
         new byte[] { 0x10, 0x20, 0x30, 0x40 });
