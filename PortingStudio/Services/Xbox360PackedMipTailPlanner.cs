@@ -115,7 +115,7 @@ public sealed class Xbox360PackedMipTailPlanner
             int offset;
             if (log2Width > log2Height)
             {
-                offset = checked(1 << (log2Width - firstPackedMip))  >> (packedMip - 1);
+                offset = checked(1 << (log2Width - firstPackedMip)) >> (packedMip - 2);
                 xTexels = offset;
                 yTexels = 0;
             }
