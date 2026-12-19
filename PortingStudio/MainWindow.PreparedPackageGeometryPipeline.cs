@@ -87,6 +87,7 @@ public partial class MainWindow
                     skeletalInterchangePath: skeletalInterchangePath,
                     skeletalCoordinateTransform: skeletalCoordinateTransform);
 
+            PreparedPackageSkeletalIntegrationResult? skeletal = skeletal;
             string summary =
                 "PREPARED-PACKAGE GEOMETRY PIPELINE COMPLETE\n\n" +
                 $"Package: {result.PackageRoot}\n" +
@@ -103,21 +104,21 @@ public partial class MainWindow
                 $"Verified tiled mip payload: {result.Textures.Items.Sum(item => item.TiledPayloadBytes):N0} bytes\n" +
                 $"Vertex-stream packages: {result.VertexStreams.ModelsConverted:N0}\n" +
                 $"Vertex-stream verified submeshes / vertices / triangles: {result.VertexStreams.TotalSubmeshes:N0} / {result.VertexStreams.TotalVertices:N0} / {result.VertexStreams.TotalTriangles:N0}\n" +
-                (result.SkeletalAssets is null ? "Skeletal integration: not selected\n" :
-                    $"Skeletal vertices / triangles / joints: {result.SkeletalAssets.Vertices:N0} / {result.SkeletalAssets.Triangles:N0} / {result.SkeletalAssets.Joints:N0}\n" +
-                    $"Skeletal palette / skinned-stream batches: {result.SkeletalAssets.PaletteBatches:N0} / {result.SkeletalAssets.SkinnedVertexStreamBatches:N0}\n" +
-                    $"Skeletal animation clips / tracks / keyframes: {result.SkeletalAssets.AnimationClips:N0} / {result.SkeletalAssets.AnimationTracks:N0} / {result.SkeletalAssets.AnimationKeyframes:N0}\n" +
-                    $"Skeletal supplemental manifest: {result.SkeletalAssets.PackageManifestPath}\n") +
+                (skeletal is null ? "Skeletal integration: not selected\n" :
+                    $"Skeletal vertices / triangles / joints: {skeletal.Vertices:N0} / {skeletal.Triangles:N0} / {skeletal.Joints:N0}\n" +
+                    $"Skeletal palette / skinned-stream batches: {skeletal.PaletteBatches:N0} / {skeletal.SkinnedVertexStreamBatches:N0}\n" +
+                    $"Skeletal animation clips / tracks / keyframes: {skeletal.AnimationClips:N0} / {skeletal.AnimationTracks:N0} / {skeletal.AnimationKeyframes:N0}\n" +
+                    $"Skeletal supplemental manifest: {skeletal.PackageManifestPath}\n") +
                 $"Readiness checks: {result.Readiness.ChecksPassed:N0} passed, {result.Readiness.ChecksFailed:N0} failed, {result.Readiness.ChecksInformational:N0} informational\n" +
                 $"Internally consistent: {(result.Readiness.IsInternallyConsistent ? "Yes" : "No")}\n\n" +
                 "Stages: OBJ -> PSMB -> matched MTL shader-source packages -> supported DDS mip-chain Xenos tiling -> explicitly configured TGA RGBA8 Xenos tiling -> static vertex/index streams" +
-                (result.SkeletalAssets is null ? " -> independent package audit.\n" :
+                (skeletal is null ? " -> independent package audit.\n" :
                     " -> skeletal interchange -> palette partitions -> skinned vertex/index streams -> optional animation streams -> supplemental package manifest -> independent package audit.\n") +
                 "HLSL is source only, not XDK-compiled microcode. DDS and TGA packages are Xenos-tiled intermediates, not native XPR/XG resources. TGA pitch is padded to 32 pixels and endian mode is selected explicitly. Skeletal and static stream formats are application-defined intermediates; native XPR/XG serialization, native shader microcode and runtime compatibility are not claimed. Proprietary TT Games decoding remains separate work.";
 
             InspectionText.Text = summary;
             StatusText.Text = "Prepared-package geometry pipeline complete";
-            FooterText.Text = result.SkeletalAssets is null
+            FooterText.Text = skeletal is null
                 ? "Geometry, material/shader, texture and static vertex-stream packages passed independent verification."
                 : "Geometry, texture, skeletal palette, skinned vertex-stream and animation packages passed independent verification.";
             MessageBox.Show(this, summary, "Geometry pipeline complete",
