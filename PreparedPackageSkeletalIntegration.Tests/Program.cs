@@ -172,7 +172,7 @@ try
 
     string texturePackage = Path.Combine(temporaryRoot, "texture-package");
     Directory.CreateDirectory(texturePackage);
-    string cropManifestPath = WriteTshCropFixture(texturePackage, tamperCrop: false);
+    WriteTshCropFixture(texturePackage, tamperCrop: false);
     PreparedPackageDependencyGraphResult textureDependencies =
         new PreparedPackageDependencyGraphService().AnalyzeAndWrite(texturePackage);
     string textureDependencyJson = File.ReadAllText(textureDependencies.OutputPath);
