@@ -898,7 +898,7 @@ The status and handoff documents are being refreshed after this verified code ch
 
 ## 2026-12-19 — TGA structural asset validation (Windows CI pending)
 
-- Added `TgaTextureInspector` for bounded TGA v1 header and full pixel-stream validation: indexed, true-color and grayscale layouts; uncompressed and RLE packets; dimensions, image-ID/palette bounds, descriptor metadata, packet expansion and truncation checks.
+- Added `TgaTextureInspector` for bounded TGA v1 header and full pixel-stream validation: indexed, true-color and grayscale layouts; uncompressed and RLE packets; dimensions, image-ID/palette bounds, descriptor metadata, packet expansion, indexed-pixel palette range checks and truncation checks.
 - Decoded asset identification now upgrades plausible TGA candidates to high confidence only after the full supported pixel stream passes; malformed and unsupported variants are distinguished.
 - Added synthetic tests for uncompressed true-color, RLE run packets, RLE overrun, truncated payloads and inventory integration.
 - This does not decode pixel values or establish visual correctness; TGA v2 extension/developer metadata remains uninterpreted.
