@@ -77,6 +77,12 @@ public sealed class Xbox360TextureResourcePackageVerifier
             if (bytesRead != actualBytes || stream.Length != actualBytes)
                 throw new IOException("Xenos resource package length changed while it was being verified.");
             sha256 = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(layout.PackageSha256) ||
+                layout.PackageSha256.Length != 64 ||
+                !layout.PackageSha256.All(Uri.IsHexDigit))
+                errors.Add("Xenos resource layout does not contain a valid package SHA-256 identity.");
+            else if (!string.Equals(layout.PackageSha256, sha256, StringComparison.OrdinalIgnoreCase))
+                errors.Add("Xenos resource package SHA-256 does not match the identity recorded in its layout descriptor.");
         }
         catch (OperationCanceledException)
         {
