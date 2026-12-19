@@ -156,15 +156,43 @@ public sealed class TtGamesDatLogicalExtractionVerifier
                 issues.Add(new("unpacked-total-mismatch", "logical-extraction-manifest.json",
                     "Sum of unpackedBytes values does not match unpackedBytesWritten."));
 
-            foreach (string entry in Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories))
+            // Enumerate one directory at a time. SearchOption.AllDirectories may
+            // descend through a junction/symlink before the reparse-point check
+            // runs, allowing an untrusted package to make verification traverse
+            // outside the selected output root.
+            var pendingDirectories = new Stack<string>();
+            pendingDirectories.Push(root);
+            while (pendingDirectories.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                FileSystemPathSafety.RejectReparsePoints(entry, "Logical extraction output entry");
-                string relative = Path.GetRelativePath(root, entry).Replace(Path.DirectorySeparatorChar, '/');
-                bool isDirectory = (File.GetAttributes(entry) & FileAttributes.Directory) != 0;
-                if (isDirectory ? !expectedDirectories.Contains(relative) : !expectedFiles.Contains(relative))
-                    issues.Add(new("unlisted-entry", relative,
-                        "Unexpected file or directory exists in the logical extraction output."));
+                string currentDirectory = pendingDirectories.Pop();
+                foreach (string entry in Directory.EnumerateFileSystemEntries(currentDirectory))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    string relative = Path.GetRelativePath(root, entry)
+                        .Replace(Path.DirectorySeparatorChar, '/');
+                    FileAttributes attributes = File.GetAttributes(entry);
+                    bool isDirectory = (attributes & FileAttributes.Directory) != 0;
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        issues.Add(new("reparse-point", relative,
+                            "Reparse points are not followed during logical extraction verification."));
+                        continue;
+                    }
+
+                    if (isDirectory)
+                    {
+                        if (!expectedDirectories.Contains(relative))
+                            issues.Add(new("unlisted-entry", relative,
+                                "Unexpected directory exists in the logical extraction output."));
+                        pendingDirectories.Push(entry);
+                    }
+                    else if (!expectedFiles.Contains(relative))
+                    {
+                        issues.Add(new("unlisted-entry", relative,
+                            "Unexpected file exists in the logical extraction output."));
+                    }
+                }
             }
 
             return Result(root, declaredFiles, verified, unpackedTotal, issues);
