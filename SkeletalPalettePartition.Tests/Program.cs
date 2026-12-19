@@ -146,7 +146,7 @@ try
     string skinnedManifestPath = Path.Combine(streamOutput,
         Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
     string originalSkinnedManifest = File.ReadAllText(skinnedManifestPath);
-    const string skinnedSchemaProperty = "\\"schemaVersion\\": 2";
+    const string skinnedSchemaProperty = "\"schemaVersion\": 2";
     if (!originalSkinnedManifest.Contains(skinnedSchemaProperty, StringComparison.Ordinal))
         throw new InvalidDataException("Skinned stream test fixture did not contain its expected schema version.");
     File.WriteAllText(skinnedManifestPath, originalSkinnedManifest.Replace(
