@@ -364,9 +364,19 @@ try
     Check("Writes a crop manifest with file hashes, atlas format and aggregate pixel totals",
         cropManifest.RootElement.GetProperty("crops").GetArrayLength() == 2 &&
         cropManifest.RootElement.GetProperty("atlasFormat").GetString() is not null &&
+        cropManifest.RootElement.GetProperty("atlasSha256").GetString() ==
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(tshExtraction.AtlasPath))).ToLowerInvariant() &&
         cropManifest.RootElement.GetProperty("totalPixelsWritten").GetInt64() == 2048 &&
         cropExtraction.TotalPixelsWritten == 2048 &&
         cropExtraction.Crops.All(crop => crop.Sha256.Length == 64));
+    JsonElement firstCropMetadata = cropManifest.RootElement.GetProperty("crops").EnumerateArray()
+        .Single(crop => crop.GetProperty("entryIndex").GetInt32() == 0);
+    Check("Preserves TSH UV, trim and compression metadata beside each extracted crop",
+        firstCropMetadata.GetProperty("minU").GetSingle() == firstCrop.MinU &&
+        firstCropMetadata.GetProperty("maxV").GetSingle() == firstCrop.MaxV &&
+        firstCropMetadata.TryGetProperty("trimTop", out _) &&
+        firstCropMetadata.TryGetProperty("trimLeft", out _) &&
+        firstCropMetadata.GetProperty("compressionFourCc").GetString() is not null);
     ExpectFailure("Refuses to overwrite an existing TSH crop output directory", () =>
         new TtGamesTextureSheetCropExtractionService().Extract(
             tshExtraction.AtlasPath, tshExtraction.Entries, cropOutputPath),
@@ -376,6 +386,12 @@ try
             tshExtraction.AtlasPath,
             tshExtraction.Entries.Select(entry => entry with { MinX = 60 }).ToArray(),
             Path.Combine(root, "invalid-tsh-crops")),
+        typeof(InvalidDataException));
+    ExpectFailure("Rejects duplicate TSH crop entry indices before writing output", () =>
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            tshExtraction.AtlasPath,
+            new[] { tshExtraction.Entries[0], tshExtraction.Entries[0] with { NameHash = 0x12345678 } },
+            Path.Combine(root, "duplicate-index-tsh-crops")),
         typeof(InvalidDataException));
     using (var cancelledCropExtraction = new CancellationTokenSource())
     {
