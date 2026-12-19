@@ -188,6 +188,18 @@ try
         missingIntegrity.Findings.Any(finding =>
             finding.Category == "Package integrity" && finding.Status == "INFO"));
 
+    string packageWithoutMeshReport = Path.Combine(root, "package-without-mesh-report");
+    DirectoryCopy(integratedPackage, packageWithoutMeshReport);
+    File.Delete(Path.Combine(packageWithoutMeshReport,
+        "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json"));
+    Xbox360PreparedPackageReadinessReport missingMeshReport =
+        readinessAuditor.Audit(packageWithoutMeshReport);
+    Check("Package-wide audit fails when PSMB files exist without their conversion inventory report",
+        !missingMeshReport.IsInternallyConsistent &&
+        missingMeshReport.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL" &&
+            finding.Summary.Contains("report is missing", StringComparison.OrdinalIgnoreCase)));
+
     string tamperedPreparedPackage = Path.Combine(root, "tampered-prepared-package");
     DirectoryCopy(integratedPackage, tamperedPreparedPackage);
     string tamperedPreparedVertex = Directory.GetFiles(tamperedPreparedPackage, "*.vertices.bin", SearchOption.AllDirectories).First();
