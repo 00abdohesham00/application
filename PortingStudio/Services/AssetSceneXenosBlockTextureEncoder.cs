@@ -112,7 +112,10 @@ public sealed class AssetSceneXenosBlockTextureEncoder
                 endianAdjusted, widthBlocks, heightBlocks, pitch, bytesPerBlock, cancellationToken);
             long addressUpperBound = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
                 widthBlocks, heightBlocks, pitch, bytesPerBlock);
-            long requiredBytes = AlignUp(Math.Max(tiled.LongLength, addressUpperBound), PageAlignmentBytes);
+            long paddedPitchBytes = checked((long)pitch * heightBlocks * bytesPerBlock);
+            long requiredBytes = AlignUp(
+                Math.Max(Math.Max(tiled.LongLength, addressUpperBound), paddedPitchBytes),
+                PageAlignmentBytes);
             if (requiredBytes <= 0 || requiredBytes > MaximumOutputBytes ||
                 output.Length > MaximumOutputBytes - requiredBytes)
                 throw new InvalidDataException("AssetScene Xenos BC mip chain exceeds the 512 MiB output limit.");
