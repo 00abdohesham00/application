@@ -69,18 +69,16 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
                 report.GeneratedUtc == default ||
                 report.Items is null || report.Limitations is null)
                 throw new InvalidDataException("Material-shader batch report header or collections are invalid.");
-            if (report.MaterialLibrariesDiscovered is < 0 or > MaximumPackages ||
+            if (report.MaterialLibrariesDiscovered is < 1 or > MaximumPackages ||
                 report.PackagesGenerated != report.Items.Count ||
-                report.PackagesGenerated is < 1 or > MaximumPackages ||
-                report.MaterialLibrariesDiscovered < report.PackagesGenerated)
+                report.PackagesGenerated is < 1 or > MaximumPackages)
                 issues.Add("Material-shader batch report counts do not reconcile.");
             if (issues.Count > 0)
                 return Result();
 
             StringComparer comparer = OperatingSystem.IsWindows()
                 ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-            var objPaths = new HashSet<string>(comparer);
-            var mtlPaths = new HashSet<string>(comparer);
+            var sourcePairs = new HashSet<string>(comparer);
             var packagePaths = new HashSet<string>(comparer);
             var expectedDirectories = new HashSet<string>(comparer);
 
