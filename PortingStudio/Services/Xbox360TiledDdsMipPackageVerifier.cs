@@ -191,6 +191,33 @@ public static class Xbox360TiledDdsMipPackageVerifier
         if (manifest.TotalBytes != totalBytes)
             throw new InvalidDataException("Manifest aggregate byte count does not match the verified payloads.");
 
+        // A valid manifest must describe the complete package directory, not just
+        // a subset of files. Reject stale payloads, unlisted files, subdirectories,
+        // and reparse points so downstream consumers see one unambiguous inventory.
+        var expectedEntries = new HashSet<string>(StringComparer.Ordinal)
+        {
+            Xbox360TiledDdsMipPackageWriter.ManifestFileName
+        };
+        for (int level = 0; level < manifest.Mips.Count; level++)
+            expectedEntries.Add($"mip-{level:D2}.bin");
+
+        int actualEntries = 0;
+        foreach (string entryPath in Directory.EnumerateFileSystemEntries(root))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (++actualEntries > Xbox360TiledDdsMipPackageWriter.MaximumMipCount + 1)
+                throw new InvalidDataException("Package directory exceeds the supported file inventory.");
+            FileAttributes attributes = File.GetAttributes(entryPath);
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Package directory contains a reparse point.");
+            if ((attributes & FileAttributes.Directory) != 0)
+                throw new InvalidDataException("Package directory contains an unexpected subdirectory.");
+            if (!expectedEntries.Remove(Path.GetFileName(entryPath)))
+                throw new InvalidDataException($"Package contains an unlisted or duplicate file: {Path.GetFileName(entryPath)}");
+        }
+        if (expectedEntries.Count != 0)
+            throw new InvalidDataException("Package directory is missing one or more manifest-declared files.");
+
         cancellationToken.ThrowIfCancellationRequested();
         if (HasReparsePointInPath(root))
             throw new InvalidDataException("Package directory path changed during verification.");
