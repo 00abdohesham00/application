@@ -263,18 +263,43 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
             128 * 1024, FileOptions.SequentialScan))
         {
             using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            using IncrementalHash mipHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             byte[] buffer = new byte[128 * 1024];
             long bytesRead = 0;
+            long mipBytesHashed = 0;
+            int mipIndex = 0;
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int count = stream.Read(buffer, 0, buffer.Length);
                 if (count == 0) break;
                 hash.AppendData(buffer, 0, count);
+
+                int consumed = 0;
+                while (consumed < count && mipIndex < mips.Count)
+                {
+                    long remaining = mips[mipIndex].DataLength - mipBytesHashed;
+                    int take = checked((int)Math.Min(count - consumed, remaining));
+                    mipHash.AppendData(buffer, consumed, take);
+                    consumed += take;
+                    mipBytesHashed = checked(mipBytesHashed + take);
+                    if (mipBytesHashed == mips[mipIndex].DataLength)
+                    {
+                        string mipHashValue = Convert.ToHexString(mipHash.GetHashAndReset());
+                        if (!string.Equals(mipHashValue, mips[mipIndex].Sha256,
+                                StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException(
+                                $"AssetScene Xenos mip {mipIndex} SHA-256 does not match its payload range.");
+                        mipIndex++;
+                        mipBytesHashed = 0;
+                    }
+                }
                 bytesRead = checked(bytesRead + count);
             }
             if (bytesRead != payloadBytes || stream.Length != payloadBytes)
                 throw new IOException("AssetScene Xenos payload length changed while its descriptor was being prepared.");
+            if (mipIndex != mips.Count || mipBytesHashed != 0)
+                throw new InvalidDataException("AssetScene Xenos mip hashes do not cover the complete payload.");
             actualHash = Convert.ToHexString(hash.GetHashAndReset());
         }
         if (!string.Equals(actualHash, payloadSha256, StringComparison.OrdinalIgnoreCase))
