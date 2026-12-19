@@ -408,6 +408,26 @@ f 1 2 3
     Check("AssetScene Xenos encoder rejects overlapping or non-contiguous mip payload ranges",
         invalidMipChainRejected);
 
+    bool excessiveMipChainRejected = false;
+    try
+    {
+        TextureAsset excessiveMipChain = twoMipTexture with
+        {
+            Data = twoMipTexture.Data.Concat(new byte[] { 1, 2, 3, 4 }).ToArray(),
+            Mips = new[]
+            {
+                new MipLevel(0, 2, 2, 1, 0, 16),
+                new MipLevel(1, 1, 1, 1, 16, 4),
+                new MipLevel(2, 1, 1, 1, 20, 4)
+            }
+        };
+        _ = new AssetSceneXenosTextureEncoder().Encode(
+            excessiveMipChain, 32, Xbox360TextureEndianMode.None);
+    }
+    catch (InvalidDataException) { excessiveMipChainRejected = true; }
+    Check("AssetScene Xenos encoder rejects mip levels beyond the dimensions' maximum chain",
+        excessiveMipChainRejected);
+
     bool unsupportedTextureFormatRejected = false;
     try
     {
