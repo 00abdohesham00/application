@@ -1,3 +1,8 @@
+## Source duplicate-hash coverage reporting (2026-12-19; CI pending)
+
+- Added explicit `FilesHashedForDuplicates` and `DuplicateAuditBytesHashed` report fields, distinct from total classified inventory count/bytes.
+- WPF readiness summary displays actual duplicate-hash coverage and warns when coverage is partial or warnings exist, preventing a partial scan from looking complete.
+
 ## Readiness duplicate-file freshness guard (2026-12-19; CI pending)
 
 - Root-aware duplicate-group verification now rejects reparse-point files, missing files, and size changes detected after hashing.

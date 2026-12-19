@@ -60,6 +60,10 @@ public partial class MainWindow
             summary.AppendLine("SOURCE ASSET READINESS AUDIT");
             summary.AppendLine($"Files reviewed: {report.FilesReviewed:N0}");
             summary.AppendLine($"Inventory size: {FormatBytes(report.InventoryBytes)}");
+            summary.AppendLine($"Files successfully hashed for duplicates: {report.FilesHashedForDuplicates:N0} of {report.FilesReviewed:N0}");
+            summary.AppendLine($"Bytes hashed for duplicate detection: {FormatBytes(report.DuplicateAuditBytesHashed)}");
+            if (report.FilesHashedForDuplicates < report.FilesReviewed || report.Warnings.Count > 0)
+                summary.AppendLine("Duplicate detection coverage is partial; review the warnings before treating the absence of a duplicate match as meaningful.");
             summary.AppendLine($"Signature verified; needs structural inspector: {report.SignatureVerifiedCount:N0}");
             summary.AppendLine($"Extension-only candidates: {report.CandidateCount:N0}");
             summary.AppendLine($"Malformed or truncated: {report.MalformedCount:N0}");

@@ -21,6 +21,8 @@ public sealed record SourceAssetReadinessItem(
 public sealed record SourceAssetReadinessReport(
     int FilesReviewed,
     long InventoryBytes,
+    int FilesHashedForDuplicates,
+    long DuplicateAuditBytesHashed,
     int SignatureVerifiedCount,
     int CandidateCount,
     int MalformedCount,
@@ -217,6 +219,8 @@ public sealed class SourceAssetReadinessReportBuilder
         return new SourceAssetReadinessReport(
             items.Count,
             inventory.TotalBytes,
+            duplicateAudit.FilesHashed,
+            duplicateAudit.BytesHashed,
             verified,
             candidates,
             malformed,
