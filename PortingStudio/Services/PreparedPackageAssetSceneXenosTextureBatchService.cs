@@ -133,7 +133,13 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     string outputPath = Path.Combine(staging, outputRelative);
                     WriteDurable(outputPath, encoded.TiledPayload);
                     _ = new Xbox360TextureResourceLayoutDescriptorWriter()
-                        .WriteAssetSceneRgba8Surface(outputPath, encoded, cancellationToken);
+                        .WriteAssetSceneRgba8Surface(
+                            outputPath, encoded.Width, encoded.Height, encoded.EndianMode,
+                            encoded.TiledPayloadBytes, encoded.TiledPayloadSha256,
+                            encoded.Mips.Select(mip => new Xbox360TextureResourceMipPayload(
+                                mip.Level, mip.Width, mip.Height, mip.PitchInPixels,
+                                mip.PayloadOffset, mip.PayloadBytes, mip.PayloadSha256)).ToArray(),
+                            cancellationToken);
                     string sourcePayloadHash = HashBytes(texture.Data);
                     if (!string.Equals(sourcePayloadHash, encoded.SourcePayloadSha256, StringComparison.Ordinal))
                         throw new InvalidDataException($"Source texture changed during conversion: {texture.Id}");
