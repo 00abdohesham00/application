@@ -914,3 +914,5 @@ The status and handoff documents are being refreshed after this verified code ch
 - Added regression tests for true-color, RLE, indexed non-zero palette origin, grayscale, bottom-origin normalization, indexed alpha, PNG read-back/hash, overwrite refusal and cancellation.
 - This does not decode proprietary TT Games wrappers or create native Xenos/XPR resources. Windows CI is pending.
 - Commits: inspector correction `a6e17b9`, decoder tests `1fdd842`, conversion service `b8ae4bb` / `09755a5`, conversion tests `ddb98e9`, WPF action `15c6dee` / `6b831e0` / `d25117b`, documentation/status follow-ups below.
+
+- Follow-up verification found a Windows compiler error caused by the `Convert` method name shadowing `System.Convert` in SHA-256 formatting. Fixed with an explicit `System.Convert.ToHexString` call in commit `f7a720a` before proceeding. Expanded decoder tests again in `73454a5` to cover literal RLE packets and 16-bit palette indices with origins above 255.
