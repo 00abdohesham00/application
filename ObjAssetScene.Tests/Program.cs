@@ -263,16 +263,7 @@ f 1/1/1 2/2/1 3/3/1
     string manyMaterialsPath = Path.Combine(temp, "many-textures.mtl");
     string manyObjPath = Path.Combine(temp, "many-textures.obj");
     var manyMaterials = new System.Text.StringBuilder();
-    var manyObj = new System.Text.StringBuilder("""
-mtllib many-textures.mtl
-v 0 0 0
-v 1 0 0
-v 0 1 0
-vt 0 0
-vt 1 0
-vt 0 1
-vn 0 0 1
-""");
+    var manyObj = new System.Text.StringBuilder("mtllib many-textures.mtl" + Environment.NewLine);
     string onePixelPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=";
     for (int textureIndex = 0; textureIndex < 65; textureIndex++)
     {
@@ -281,8 +272,12 @@ vn 0 0 1
         manyMaterials.AppendLine($"newmtl many-{textureIndex:D2}");
         manyMaterials.AppendLine("Kd 1 1 1");
         manyMaterials.AppendLine($"map_Kd {imageName}");
+        int firstVertex = textureIndex * 3 + 1;
+        manyObj.AppendLine($"v {textureIndex * 2} 0 0");
+        manyObj.AppendLine($"v {textureIndex * 2 + 1} 0 0");
+        manyObj.AppendLine($"v {textureIndex * 2} 1 0");
         manyObj.AppendLine($"usemtl many-{textureIndex:D2}");
-        manyObj.AppendLine("f 1/1/1 2/2/1 3/3/1");
+        manyObj.AppendLine($"f {firstVertex} {firstVertex + 1} {firstVertex + 2}");
     }
     File.WriteAllText(manyMaterialsPath, manyMaterials.ToString());
     File.WriteAllText(manyObjPath, manyObj.ToString());
