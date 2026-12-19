@@ -76,11 +76,13 @@ public sealed class PreparedPackageGeometryPipelineService
             Directory.Exists(vertexOutput) || File.Exists(vertexOutput))
             throw new IOException(
                 "The prepared package already contains geometry pipeline outputs. Use a fresh package or audit the existing outputs.");
-        if (skeletalSource is not null &&
-            (Directory.Exists(skeletalOutput) || File.Exists(skeletalOutput) ||
-             File.Exists(skeletalManifest) || Directory.Exists(skeletalManifest)))
+        if (File.Exists(skeletalManifest) || Directory.Exists(skeletalManifest))
             throw new IOException(
-                "The prepared package already contains skeletal integration outputs. Use a fresh package or audit the existing outputs.");
+                "The prepared package already has a supplemental skeletal manifest. Rebuild its package inventory deliberately before adding more pipeline outputs.");
+        if (skeletalSource is not null &&
+            (Directory.Exists(skeletalOutput) || File.Exists(skeletalOutput)))
+            throw new IOException(
+                "The prepared package already contains SkeletalAssets output. Use a fresh package or audit the existing outputs.");
 
         bool hasTgaSources = PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken);
         if (hasTgaSources && tgaEndianMode is null)
