@@ -11,6 +11,10 @@ on:
     branches:
       - main
       - part-a-development
+      - claude-code-development
+  schedule:
+    # Full regression on the development branch every night (UTC).
+    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       run_full_regression:
@@ -29,6 +33,9 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          # Scheduled runs are defined on the default branch, but validate the active development branch.
+          ref: ${{ github.event_name == 'schedule' && 'claude-code-development' || github.ref }}
       - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -66,7 +73,8 @@ jobs:
       - name: Run PS4 PKG fingerprint focused checks
         run: dotnet run --project Ps4PkgFingerprint.Tests/Ps4PkgFingerprint.Tests.csproj --configuration Release
       - name: Run regression tests
-        if: github.ref == 'refs/heads/main' || inputs.run_full_regression == true
+        id: full_regression
+        if: github.event_name == 'schedule' || github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || inputs.run_full_regression == true
         run: dotnet run --project Tests/PortingStudio.RegressionTests.csproj --configuration Release -- DemoAssets/PortingStudioDemoGame
       - name: Run semantic validation tests
         run: dotnet run --project SemanticValidation.Tests/SemanticValidation.Tests.csproj --configuration Release
@@ -76,3 +84,17 @@ jobs:
         run: dotnet run --project Xbox360DdsTiler.Tests/Xbox360DdsTiler.Tests.csproj --configuration Release
       - name: Run source asset cancellation tests
         run: dotnet run --project SourceAssetCancellation.Tests/SourceAssetCancellation.Tests.csproj --configuration Release
+      - name: Publish commit-to-evidence summary
+        if: always()
+        shell: pwsh
+        run: |
+          "## Porting Studio CI evidence" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "| Field | Value |" >> $env:GITHUB_STEP_SUMMARY
+          "|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          "| Checked-out commit | $($env:GITHUB_SHA) |" >> $env:GITHUB_STEP_SUMMARY
+          "| Event | $($env:GITHUB_EVENT_NAME) |" >> $env:GITHUB_STEP_SUMMARY
+          "| Ref | $($env:GITHUB_REF) |" >> $env:GITHUB_STEP_SUMMARY
+          "| Full regression | ${{ steps.full_regression.outcome || 'not-run' }} |" >> $env:GITHUB_STEP_SUMMARY
+          "" >> $env:GITHUB_STEP_SUMMARY
+          "Focused suites are configured as required steps above; a failed workflow means the commit is not validated." >> $env:GITHUB_STEP_SUMMARY
