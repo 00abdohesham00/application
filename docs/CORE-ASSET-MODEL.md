@@ -1,7 +1,7 @@
 # PortingStudio.Core — rich asset model, pipeline runner and automatic sample kit
 
 Branch: `claude/core-asset-model-integration`, based on `claude-code-development` @ `f8bbfdcb`.
-Tests: `PortingStudio.CoreAssetModel.Tests` (110 checks, run on .NET 10 / Linux; Windows CI pending).
+Tests: `PortingStudio.CoreAssetModel.Tests` (110 checks) and `PortingStudio.CoreBridge.Tests` (17 checks), run on .NET 10 / Windows CI.
 
 ## Relationship to other work (read this before merging)
 
