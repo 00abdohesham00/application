@@ -220,6 +220,24 @@ try
         duplicateMeshReportReadiness.Findings.Any(finding =>
             finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
 
+    string inconsistentMeshReportPackage = Path.Combine(root, "inconsistent-mesh-report-package");
+    DirectoryCopy(integratedPackage, inconsistentMeshReportPackage);
+    string inconsistentMeshReportPath = Path.Combine(inconsistentMeshReportPackage,
+        "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
+    string inconsistentMeshReport = File.ReadAllText(inconsistentMeshReportPath);
+    const string declaredIndexCount = "\\"Indices\\": 3";
+    if (!inconsistentMeshReport.Contains(declaredIndexCount, StringComparison.Ordinal))
+        throw new InvalidDataException("Mesh conversion test fixture did not contain its expected index count.");
+    inconsistentMeshReport = inconsistentMeshReport.Replace(declaredIndexCount,
+        "\\"Indices\\": 4", StringComparison.Ordinal);
+    File.WriteAllText(inconsistentMeshReportPath, inconsistentMeshReport);
+    Xbox360PreparedPackageReadinessReport inconsistentMeshReadiness =
+        readinessAuditor.Audit(inconsistentMeshReportPackage);
+    Check("Package-wide audit rejects inconsistent mesh report triangle and index counts",
+        !inconsistentMeshReadiness.IsInternallyConsistent &&
+        inconsistentMeshReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
+
     string tamperedPsmbPackage = Path.Combine(root, "tampered-psmb-package");
     DirectoryCopy(integratedPackage, tamperedPsmbPackage);
     string tamperedPsmbPath = Directory.GetFiles(tamperedPsmbPackage, "*.psmb", SearchOption.AllDirectories).First();
