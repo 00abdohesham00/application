@@ -90,6 +90,30 @@ f 1/1/1 2/2/1 3/3/1
         psmbResult.Losses.Any(x => x.Contains("DiffuseTexture", StringComparison.OrdinalIgnoreCase)) &&
         psmbResult.Losses.Any(x => x.Contains("MaterialLibraryProvenance", StringComparison.OrdinalIgnoreCase)));
 
+    AssetScenePsmBImportResult psmbImported = new AssetScenePsmBImporter().ImportToAssetScene(psmb);
+    Check("PSMB imports back into a valid typed AssetScene", AssetSceneValidator.Validate(psmbImported.Scene).IsValid);
+    Check("PSMB import preserves material labels, triangle ranges and UInt32 indices",
+        psmbImported.Scene.Meshes.Single().SubMeshes.Single().MaterialId ==
+            psmbImported.Scene.Materials.Single().Id &&
+        psmbImported.Scene.Meshes.Single().Indices.Count == 3 &&
+        psmbImported.Scene.Meshes.Single().SubMeshes.Single().IndexCount == 3 &&
+        psmbImported.Scene.Meshes.Single().Indices.Read(2) == 2);
+    Check("PSMB v2 tangent frames become a typed tangent stream",
+        psmbImported.Scene.Meshes.Single().Streams.Any(stream =>
+            stream.Elements.Any(element => element.Semantic == VertexSemantic.Tangent &&
+                element.Format == ElementFormat.Float4)));
+    Check("PSMB import records source hash and unknown coordinate convention",
+        psmbImported.Scene.Meshes.Single().Provenance.Source?.Sha256 == psmbImported.SourceSha256 &&
+        psmbImported.Scene.Meshes.Single().Coordinates == CoordinateSystem.Unknown &&
+        psmbImported.Warnings.Any(x => x.Contains("coordinate convention", StringComparison.OrdinalIgnoreCase)));
+    string reexportedPsmb = Path.Combine(temp, "triangle-reexport.psmb");
+    AssetScenePsmBExportResult reexport = new AssetScenePsmBExporter()
+        .ExportWithReadBackValidation(psmbImported.Scene, reexportedPsmb);
+    Check("PSMB → AssetScene → PSMB round trip preserves triangle and material identity",
+        reexport.VerifiedExport.IsValid &&
+        reexport.VerifiedExport.ReadBack.TriangleCount == 1 &&
+        reexport.VerifiedExport.ReadBack.Submeshes.Single().MaterialName == "body");
+
     bool outputCollisionRejected = false;
     try { new AssetScenePsmBExporter().ExportWithReadBackValidation(scene, psmb); }
     catch (IOException) { outputCollisionRejected = true; }

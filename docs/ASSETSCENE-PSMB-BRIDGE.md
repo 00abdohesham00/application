@@ -19,3 +19,13 @@ AssetScenePsmBExporter is a loss-aware bridge for static triangle-list geometry.
 - This is an engine-neutral intermediate serialization path, not an Xbox 360-native mesh format or proof of in-game compatibility.
 
 The bridge reuses the production writer/reader rather than introducing a second PSMB serializer. It writes its intermediate OBJ under a unique temporary directory and removes that directory after success or failure. Existing destination files are never overwritten.
+
+## Reverse bridge: PSMB → AssetScene
+
+`AssetScenePsmBImporter` reads PSMB v1/v2 through the production reader and constructs a typed `assetscene.v1` scene. It creates typed position, normal, UV and (for PSMB v2) tangent streams, a UInt32 triangle index buffer, one submesh per PSMB partition, and material assets for the stored labels. It records the source file SHA-256 and decoder provenance.
+
+The desktop workflow adds **Import PSMB AssetScene** and **Cancel PSMB AssetScene**. It stages the JSON beside the destination, reads it back through strict `AssetSceneJson`, validates the scene, and only then publishes the file. Existing outputs are never overwritten.
+
+The reverse bridge applies a 192 MiB generated-payload safety ceiling. PSMB contains no coordinate-system declaration, so the importer uses the model's `CoordinateSystem.Unknown` placeholder and returns an explicit warning; the user must confirm coordinates before any game-target conversion. PSMB labels do not reconstruct shaders, textures, skeletons or animations. PSMB v1 has no tangent frame; no tangent data is fabricated.
+
+Focused tests cover typed import, v2 tangent preservation, provenance/hash, unknown-coordinate warning, and PSMB → AssetScene → PSMB read-back. The round trip validates structural consistency only, not native Xbox 360 compatibility.

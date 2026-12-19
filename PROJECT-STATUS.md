@@ -987,3 +987,13 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 ## AssetScene → PSMB bridge (implementation pending CI)
 
 Added AssetScenePsmBExporter in the WPF service layer. It converts supported static triangle-list AssetScene meshes to a temporary OBJ and delegates to the production PSMB exporter, then requires production-reader read-back validation before output publication. The bridge preserves supported positions/normals/UVs, submesh topology and material labels; compensates for OBJ V inversion; rejects skinned/skeletal/animated data; and returns explicit losses for material/texture metadata and omitted vertex attributes. Added focused tests for round-trip geometry, material labels, UV orientation, output collision safety, mixed-attribute safety and explicit rejection behavior. Windows CI run #4153 passed on commit dacd6ad: WPF Release build succeeded with 0 warnings and 0 errors; ObjAssetScene.Tests reported 17 passed / 0 failed; CoreAssetModel.Tests reported 110 passed / 0 failed; CoreBridge.Tests reported 17 passed / 0 failed; configured focused suites passed. Full regression was skipped by feature-branch CI policy. PSMB remains an engine-neutral intermediate, not Xbox 360-native output.
+
+
+## 2026-12-19 — Reverse PSMB-to-AssetScene import bridge (CI pending)
+
+- Added `AssetScenePsmBImporter`, which reads validated PSMB v1/v2 through the production reader and reconstructs typed position, normal, UV and PSMB-v2 tangent streams, UInt32 triangle indices, material labels and submesh ranges.
+- Added source SHA-256 and decoder provenance. Because PSMB does not encode coordinates, the imported scene carries the explicit `CoordinateSystem.Unknown` placeholder and a warning; no target coordinate convention is guessed.
+- Added a 192 MiB generated-payload ceiling to avoid uncontrolled memory growth during the conversion into AssetScene.
+- Added desktop **Import PSMB AssetScene** and cancellation actions. The JSON is staged, strictly read back and validated before atomic publication; existing outputs are never overwritten.
+- Added tests for imported scene validity, typed tangent stream, source provenance, coordinate warning, and PSMB → AssetScene → PSMB round-trip structural validation.
+- This closes the shared-model interchange loop for static PSMB geometry only. PSMB still carries no game shader/texture/skeleton/animation semantics and is not Xbox 360-native output. Windows CI pending.
