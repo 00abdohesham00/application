@@ -26,3 +26,5 @@ After choosing a source folder and running **Analyze Files**, use the main-windo
 ### Inventory-to-duplicate cross-check
 
 When the caller supplies the selected inventory root, the readiness builder now verifies that every duplicate-audit path resolves inside that root and maps to a classified inventory item with the same byte length. This prevents a report assembled from unrelated or out-of-root duplicate scan results from being presented as if it described the selected game folder. Existing rootless callers retain the original validation behavior; the WPF source-audit workflow now supplies its selected root.
+
+The root-aware cross-check also reopens each duplicate-group file as metadata (without reading or modifying its content), rejects reparse points, and confirms the file still exists at the hashed size before the readiness report is returned. This catches removed/replaced-size fixtures between duplicate hashing and report assembly; it is not a second content hash.

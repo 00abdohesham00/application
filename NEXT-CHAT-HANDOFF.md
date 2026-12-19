@@ -1,3 +1,8 @@
+## Readiness duplicate-file freshness guard (2026-12-19; CI pending)
+
+- Root-aware duplicate-group verification now rejects reparse-point files, missing files, and size changes detected after hashing.
+- Added a focused test for a duplicate member removed after the hash report was produced. This is a metadata freshness check, not a second SHA-256 pass.
+
 ## Source readiness inventory cross-check (2026-12-19; CI pending)
 
 - The readiness report builder accepts an optional inventory root and, when supplied, verifies each duplicate-audit file resolves within that root and matches a classified inventory relative path and byte size.

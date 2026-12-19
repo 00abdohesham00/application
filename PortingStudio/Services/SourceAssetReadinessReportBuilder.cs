@@ -140,6 +140,11 @@ public sealed class SourceAssetReadinessReportBuilder
                     if (!inventoryPathSizes.TryGetValue(normalizedRelative, out long inventorySize) ||
                         inventorySize != file.SizeBytes)
                         throw new InvalidDataException("Duplicate audit file path or size does not match the classified source inventory.");
+                    FileSystemPathSafety.RejectReparsePoints(fullPath, "Readiness duplicate-audit file");
+                    var currentFile = new FileInfo(fullPath);
+                    currentFile.Refresh();
+                    if (!currentFile.Exists || currentFile.Length != file.SizeBytes)
+                        throw new InvalidDataException("Duplicate audit file is missing or its size changed after hashing.");
                 }
             }
 

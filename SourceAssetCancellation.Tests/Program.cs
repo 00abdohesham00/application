@@ -72,6 +72,25 @@ try
     Check("Root-aware readiness audit rejects duplicate records outside the selected inventory",
         outsideRejected);
 
+    SourceAssetDuplicateAuditReport missingDuplicate = rootDuplicates with
+    {
+        DuplicateGroups = rootDuplicates.DuplicateGroups.Select(group => group with
+        {
+            Files = group.Files.Select((file, index) => index == 0
+                ? file with { Path = Path.Combine(root, "missing-after-hash.bin") }
+                : file).ToArray()
+        }).ToArray()
+    };
+    bool missingRejected = false;
+    try
+    {
+        _ = new SourceAssetReadinessReportBuilder().Build(
+            rootInventory, missingDuplicate, inventoryRoot: root);
+    }
+    catch (InvalidDataException) { missingRejected = true; }
+    Check("Root-aware readiness audit rejects duplicate files removed after hashing",
+        missingRejected);
+
     SourceAssetInventoryReport inventory = new SourceAssetClassifier().ClassifyFiles([first]);
     SourceAssetDuplicateAuditReport duplicates = new SourceAssetDuplicateAnalyzer().Analyze([first]);
     using (var cancellation = new CancellationTokenSource())
