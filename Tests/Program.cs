@@ -6158,6 +6158,48 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tamperedVertexBatchReadiness.Findings.Any(finding =>
             finding.Category == "Vertex-stream batch reconciliation" &&
             finding.Status == "FAIL"));
+    string geometryPipelineRoot = Path.Combine(temp, "prepared-geometry-pipeline");
+    string geometryPipelineModels = Path.Combine(geometryPipelineRoot, "Models");
+    Directory.CreateDirectory(geometryPipelineModels);
+    File.Copy(obj, Path.Combine(geometryPipelineModels, "triangle.obj"));
+    PreparedPackageGeometryPipelineResult geometryPipeline =
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(geometryPipelineRoot);
+    Check("Unified prepared-package geometry pipeline converts OBJ through PSMB and verified vertex streams",
+        geometryPipeline.MeshConversion.ModelsConverted == 1 &&
+        geometryPipeline.VertexStreams.ModelsConverted == 1 &&
+        geometryPipeline.MeshConversion.TotalVertices == geometryPipeline.VertexStreams.TotalVertices &&
+        geometryPipeline.MeshConversion.TotalTriangles == geometryPipeline.VertexStreams.TotalTriangles &&
+        geometryPipeline.Readiness.IsInternallyConsistent &&
+        geometryPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS") &&
+        geometryPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "PASS"));
+    bool duplicateGeometryPipelineRejected = false;
+    try
+    {
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(geometryPipelineRoot);
+    }
+    catch (IOException) { duplicateGeometryPipelineRejected = true; }
+    Check("Unified geometry pipeline refuses to overwrite an existing prepared-package conversion",
+        duplicateGeometryPipelineRejected &&
+        Directory.Exists(geometryPipeline.MeshConversion.OutputRoot) &&
+        Directory.Exists(geometryPipeline.VertexStreams.OutputRoot));
+    string cancelledGeometryPipelineRoot = Path.Combine(temp, "cancelled-geometry-pipeline");
+    Directory.CreateDirectory(cancelledGeometryPipelineRoot);
+    using (var cancelledGeometryPipeline = new CancellationTokenSource())
+    {
+        cancelledGeometryPipeline.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            await new PreparedPackageGeometryPipelineService().ConvertAsync(
+                cancelledGeometryPipelineRoot, cancelledGeometryPipeline.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        Check("Unified geometry pipeline observes cancellation before creating output",
+            cancellationObserved &&
+            !Directory.Exists(Path.Combine(cancelledGeometryPipelineRoot, "Xbox360-Preparation")));
+    }
     bool ddsBc1RejectedByXenosConverter = false;
     try
     {
