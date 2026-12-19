@@ -212,6 +212,37 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
              Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase))))
             Add("Skinned vertex streams", root, "INFO", "No skinned vertex-stream package manifest was discovered.");
 
+        string[] animationManifests = Find(files, Xbox360SkeletalAnimationStreamPackageWriter.ManifestFileName);
+        var animationPackageDirectories = new HashSet<string>(
+            animationManifests.Select(path => Path.GetDirectoryName(path)!),
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (string manifest in animationManifests)
+        {
+            string directory = Path.GetDirectoryName(manifest)!;
+            Run("Skeletal animation streams", manifest, () =>
+            {
+                Xbox360SkeletalAnimationStreamVerification result =
+                    new Xbox360SkeletalAnimationStreamPackageWriter().Verify(directory, cancellationToken: cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "Animation track offsets, keyframe transforms, source/payload hashes and exact package inventory verified.");
+        }
+        foreach (string orphan in files.Where(path =>
+            string.Equals(Path.GetFileName(path), Xbox360SkeletalAnimationStreamPackageWriter.PayloadFileName,
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "AnimationStreams",
+                StringComparison.OrdinalIgnoreCase) &&
+            !animationPackageDirectories.Contains(Path.GetDirectoryName(path)!)))
+            Add("Skeletal animation streams", orphan, "FAIL",
+                "An animation binary payload was found without its animation-stream manifest.");
+        if (animationManifests.Length == 0 && !files.Any(path =>
+            string.Equals(Path.GetFileName(path), Xbox360SkeletalAnimationStreamPackageWriter.PayloadFileName,
+                StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "AnimationStreams",
+                StringComparison.OrdinalIgnoreCase)))
+            Add("Skeletal animation streams", root, "INFO",
+                "No skeletal animation-stream package was discovered.");
+
         string[] materialManifests = Find(files, "asset-pipeline-manifest.json");
         foreach (string manifest in materialManifests)
         {
