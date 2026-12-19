@@ -433,7 +433,7 @@ try
 
     string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
     File.WriteAllText(multiMipReportPath,
-        originalMultiMipReport.Replace("\\\"pitchInPixels\\\": 32", "\\\"pitchInPixels\\\": 64",
+        originalMultiMipReport.Replace("\\\"pitchInPixels\\": 32", "\\\"pitchInPixels\\": 64",
             StringComparison.Ordinal));
     bool multiMipMetadataTamperRejected = false;
     try
