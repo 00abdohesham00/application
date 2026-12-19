@@ -12,6 +12,10 @@ The prepared-package TGA batch converts supported source TGA images into explici
 - Records unsupported TGA layouts as skipped entries. It does not count them as converted packages.
 - Does not overwrite an existing `Xbox360-Preparation/TgaTexturePackages` directory.
 
+## Unified geometry workflow
+
+The TGA batch is invoked by `PreparedPackageGeometryPipelineService` after semantic preflight and DDS batch conversion. If source TGAs are present, the pipeline requires an explicit endian mode before it starts publishing any geometry, material, or texture outputs. The end-to-end regression suite exercises both the missing-endian preflight and a successful TGA conversion whose result is included in the aggregate readiness audit.
+
 ## Independent verification
 
 The current report contract is schema v2. Each unsupported/skipped source records its original byte length and SHA-256 in addition to the skip reason. The verifier compares those values against the current source before accepting the skip, so replacing a skipped image after the batch is detected. Reports written with the earlier v1 contract do not satisfy this provenance requirement and must be regenerated.
