@@ -6158,6 +6158,25 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tamperedVertexBatchReadiness.Findings.Any(finding =>
             finding.Category == "Vertex-stream batch reconciliation" &&
             finding.Status == "FAIL"));
+    string invalidGeometryPipelineRoot = Path.Combine(temp, "invalid-preflight-geometry-pipeline");
+    string invalidGeometryModels = Path.Combine(invalidGeometryPipelineRoot, "Models");
+    Directory.CreateDirectory(invalidGeometryModels);
+    File.WriteAllText(Path.Combine(invalidGeometryModels, "broken.obj"),
+        "mtllib missing-materials.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+    bool invalidGeometryPreflightRejected = false;
+    try
+    {
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(invalidGeometryPipelineRoot);
+    }
+    catch (InvalidDataException ex)
+    {
+        invalidGeometryPreflightRejected =
+            ex.Message.Contains("semantic preflight", StringComparison.OrdinalIgnoreCase);
+    }
+    Check("Unified geometry pipeline rejects missing source material libraries before publishing outputs",
+        invalidGeometryPreflightRejected &&
+        !Directory.Exists(Path.Combine(invalidGeometryPipelineRoot, "Xbox360-Preparation")));
+
     string geometryPipelineRoot = Path.Combine(temp, "prepared-geometry-pipeline");
     string geometryPipelineModels = Path.Combine(geometryPipelineRoot, "Models");
     Directory.CreateDirectory(geometryPipelineModels);
