@@ -225,11 +225,11 @@ try
     string inconsistentMeshReportPath = Path.Combine(inconsistentMeshReportPackage,
         "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
     string inconsistentMeshReport = File.ReadAllText(inconsistentMeshReportPath);
-    const string declaredIndexCount = "\\"Indices\\": 3";
+    const string declaredIndexCount = "\"Indices\": 3";
     if (!inconsistentMeshReport.Contains(declaredIndexCount, StringComparison.Ordinal))
         throw new InvalidDataException("Mesh conversion test fixture did not contain its expected index count.");
     inconsistentMeshReport = inconsistentMeshReport.Replace(declaredIndexCount,
-        "\\"Indices\\": 4", StringComparison.Ordinal);
+        "\"Indices\": 4", StringComparison.Ordinal);
     File.WriteAllText(inconsistentMeshReportPath, inconsistentMeshReport);
     Xbox360PreparedPackageReadinessReport inconsistentMeshReadiness =
         readinessAuditor.Audit(inconsistentMeshReportPackage);
