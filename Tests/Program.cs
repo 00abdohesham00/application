@@ -6283,6 +6283,43 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         validDdsBatch.IsValid && validDdsBatch.SourcesVerified == 2 &&
         validDdsBatch.PackagesVerified == 1 &&
         validDdsBatch.TiledPayloadBytesVerified == geometryPipeline.Textures.Items[0].TiledPayloadBytes);
+    string ddsPackageDirectory = Path.Combine(
+        geometryPipelineRoot, geometryPipeline.Textures.Items[0].OutputRelativePath);
+    string ddsResourcePackagePath = Path.Combine(
+        ddsPackageDirectory, Xbox360DdsMipResourcePackageAssembler.PackageFileName);
+    string ddsLayoutPath = Path.Combine(
+        ddsPackageDirectory, Xbox360DdsMipResourcePackageAssembler.LayoutFileName);
+    Xbox360TextureResourcePackageVerificationReport ddsResourceVerification =
+        new Xbox360TextureResourcePackageVerifier().Verify(ddsLayoutPath, ddsResourcePackagePath);
+    Check("DDS batch emits a contiguous hash-bound Xenos resource package and mip layout descriptor",
+        File.Exists(ddsResourcePackagePath) && File.Exists(ddsLayoutPath) &&
+        ddsResourceVerification.IsValid &&
+        ddsResourceVerification.Layout?.Subresources.Count == geometryPipeline.Textures.Items[0].MipLevels);
+
+    byte[] originalDdsResourceBytes = File.ReadAllBytes(ddsResourcePackagePath);
+    byte[] tamperedDdsResourceBytes = (byte[])originalDdsResourceBytes.Clone();
+    tamperedDdsResourceBytes[^1] ^= 0x41;
+    File.WriteAllBytes(ddsResourcePackagePath, tamperedDdsResourceBytes);
+    PreparedPackageDdsTextureBatchVerificationReport changedDdsResource =
+        new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
+    Check("DDS batch verifier rejects a replaced contiguous resource payload",
+        !changedDdsResource.IsValid && changedDdsResource.Issues.Any(issue =>
+            issue.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllBytes(ddsResourcePackagePath, originalDdsResourceBytes);
+
+    string skippedDdsSourcePath = Path.Combine(
+        geometryPipelineRoot,
+        geometryPipeline.Textures.Skipped[0].SourceRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    byte[] originalSkippedDds = File.ReadAllBytes(skippedDdsSourcePath);
+    byte[] replacedSkippedDds = (byte[])originalSkippedDds.Clone();
+    replacedSkippedDds[^1] ^= 0x22;
+    File.WriteAllBytes(skippedDdsSourcePath, replacedSkippedDds);
+    PreparedPackageDdsTextureBatchVerificationReport changedSkippedDds =
+        new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
+    Check("DDS batch verifier detects replacement of an unsupported/skipped source",
+        !changedSkippedDds.IsValid && changedSkippedDds.Issues.Any(issue =>
+            issue.Contains("Skipped DDS source SHA-256 changed", StringComparison.Ordinal)));
+    File.WriteAllBytes(skippedDdsSourcePath, originalSkippedDds);
     string ddsBatchReportPath = Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json");
     string originalDdsBatchReport = File.ReadAllText(ddsBatchReportPath);
     var ddsBatchJsonOptions = new System.Text.Json.JsonSerializerOptions
