@@ -165,6 +165,23 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
              Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase))))
             Add("Static vertex streams", root, "INFO", "No static vertex-stream intermediate package was discovered.");
 
+        string vertexBatchReport = Path.Combine(root, "Xbox360-Preparation", "VertexStreams", "vertex-stream-batch-report.json");
+        if (File.Exists(vertexBatchReport))
+        {
+            Run("Vertex-stream batch reconciliation", vertexBatchReport, () =>
+            {
+                PreparedPackageVertexStreamBatchVerificationResult result =
+                    new PreparedPackageVertexStreamBatchReportVerifier().Verify(root, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "Batch source mapping, per-model manifests, geometry totals and verified file counts reconcile.");
+        }
+        else
+        {
+            Add("Vertex-stream batch reconciliation", root, "INFO",
+                "No vertex-stream batch report was discovered; standalone vertex-stream packages are checked individually.");
+        }
+
         string[] skinnedManifests = Find(files, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
         var skinnedPackageDirectories = new HashSet<string>(
             skinnedManifests.Select(path => Path.GetDirectoryName(path)!),
