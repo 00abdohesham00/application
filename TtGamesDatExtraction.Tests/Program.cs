@@ -411,11 +411,69 @@ try
     File.WriteAllBytes(tgaIndexedPath, tgaIndexed);
     Check("Validates indexed TGA pixels against a non-zero color-map origin",
         new TgaTextureInspector().Inspect(tgaIndexedPath).HasColorMap);
+    TgaDecodedTexture decodedRgb = new TgaTextureDecoder().Decode(tgaRgbPath);
+    Check("Decodes true-color TGA pixels into BGRA32",
+        decodedRgb.Width == 2 && decodedRgb.Height == 2 &&
+        decodedRgb.BgraPixels.AsSpan(0, 4).SequenceEqual(new byte[] { 18, 19, 20, 255 }));
+
+    TgaDecodedTexture decodedRle = new TgaTextureDecoder().Decode(tgaRlePath);
+    Check("Decodes repeated TGA RLE packets into the expected BGRA pixels",
+        decodedRle.BgraPixels.Length == 16 &&
+        decodedRle.BgraPixels.AsSpan(0, 4).SequenceEqual(new byte[] { 0x11, 0x22, 0x33, 255 }) &&
+        decodedRle.BgraPixels.AsSpan(12, 4).SequenceEqual(new byte[] { 0x11, 0x22, 0x33, 255 }));
+
     tgaIndexed[21] = 4;
     string tgaBadIndexPath = Path.Combine(root, "palette-index-out-of-range.tga");
     File.WriteAllBytes(tgaBadIndexPath, tgaIndexed);
     ExpectFailure("Rejects indexed TGA pixels that reference outside the declared color map", () =>
         new TgaTextureInspector().Inspect(tgaBadIndexPath), typeof(InvalidDataException));
+
+    TgaDecodedTexture decodedIndexed = new TgaTextureDecoder().Decode(tgaIndexedPath);
+    Check("Decodes indexed TGA pixels using the declared non-zero palette origin",
+        decodedIndexed.BgraPixels.AsSpan(0, 4).SequenceEqual(new byte[] { 0x10, 0x20, 0x30, 255 }));
+
+    byte[] tgaGray = new byte[19];
+    tgaGray[2] = 3;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaGray.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaGray.AsSpan(14, 2), 1);
+    tgaGray[16] = 8;
+    tgaGray[18] = 0x7F;
+    string tgaGrayPath = Path.Combine(root, "grayscale.tga");
+    File.WriteAllBytes(tgaGrayPath, tgaGray);
+    TgaDecodedTexture decodedGray = new TgaTextureDecoder().Decode(tgaGrayPath);
+    Check("Decodes grayscale TGA pixels to opaque RGBA color channels",
+        decodedGray.BgraPixels.AsSpan().SequenceEqual(new byte[] { 0x7F, 0x7F, 0x7F, 255 }));
+
+    byte[] tgaBottomOrigin = new byte[18 + 6];
+    tgaBottomOrigin[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaBottomOrigin.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaBottomOrigin.AsSpan(14, 2), 2);
+    tgaBottomOrigin[16] = 24;
+    tgaBottomOrigin[18] = 1; tgaBottomOrigin[19] = 2; tgaBottomOrigin[20] = 3;
+    tgaBottomOrigin[21] = 4; tgaBottomOrigin[22] = 5; tgaBottomOrigin[23] = 6;
+    string tgaBottomOriginPath = Path.Combine(root, "bottom-origin.tga");
+    File.WriteAllBytes(tgaBottomOriginPath, tgaBottomOrigin);
+    TgaDecodedTexture decodedBottomOrigin = new TgaTextureDecoder().Decode(tgaBottomOriginPath);
+    Check("Normalizes bottom-origin TGA images to top-left output orientation",
+        decodedBottomOrigin.BgraPixels.AsSpan(0, 4).SequenceEqual(new byte[] { 4, 5, 6, 255 }) &&
+        decodedBottomOrigin.BgraPixels.AsSpan(4, 4).SequenceEqual(new byte[] { 1, 2, 3, 255 }));
+
+    byte[] tgaIndexedAlpha = new byte[18 + 4 + 1];
+    tgaIndexedAlpha[1] = 1; tgaIndexedAlpha[2] = 1;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexedAlpha.AsSpan(5, 2), 1);
+    tgaIndexedAlpha[7] = 32;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexedAlpha.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexedAlpha.AsSpan(14, 2), 1);
+    tgaIndexedAlpha[16] = 8; tgaIndexedAlpha[17] = 8;
+    tgaIndexedAlpha[18] = 0x11; tgaIndexedAlpha[19] = 0x22;
+    tgaIndexedAlpha[20] = 0x33; tgaIndexedAlpha[21] = 0x44;
+    tgaIndexedAlpha[22] = 0;
+    string tgaIndexedAlphaPath = Path.Combine(root, "indexed-alpha.tga");
+    File.WriteAllBytes(tgaIndexedAlphaPath, tgaIndexedAlpha);
+    Check("Accepts and decodes alpha-bearing indexed TGA palettes",
+        new TgaTextureInspector().Inspect(tgaIndexedAlphaPath).PixelCount == 1 &&
+        new TgaTextureDecoder().Decode(tgaIndexedAlphaPath).BgraPixels.AsSpan()
+            .SequenceEqual(new byte[] { 0x11, 0x22, 0x33, 0x44 }));
 
     string tgaDecodedDirectory = Path.Combine(root, "tga-decoded-records");
     Directory.CreateDirectory(tgaDecodedDirectory);
