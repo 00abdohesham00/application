@@ -283,6 +283,20 @@ try
             sourceVerification.SourceBytesHashed != extractionPayload.Length)
             throw new Exception("PKG metadata extraction did not verify its plaintext payload against the original source package.");
 
+        string duplicateSkippedPkg = Path.Combine(extractionRoot, "duplicate-skipped-entries.pkg");
+        var duplicateSkippedEntries = Enumerable.Range(0, 10_000)
+            .Select(_ => (0x9999u, 0u, new byte[] { 0x5A }))
+            .ToArray();
+        File.WriteAllBytes(duplicateSkippedPkg, BuildPkgWithEntries(false, false, duplicateSkippedEntries));
+        string duplicateSkippedOutput = Path.Combine(extractionRoot, "duplicate-skipped-output");
+        _ = new Ps4PkgUnencryptedMetadataExtractor().Extract(duplicateSkippedPkg, duplicateSkippedOutput);
+        Ps4PkgMetadataSourceVerificationReport duplicateSkippedVerification =
+            new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(duplicateSkippedOutput, duplicateSkippedPkg);
+        if (!duplicateSkippedVerification.IsValid ||
+            duplicateSkippedVerification.SourceEntriesMatched != duplicateSkippedEntries.Length ||
+            duplicateSkippedVerification.SourceBytesHashed != 0)
+            throw new Exception("PKG provenance verification did not efficiently and deterministically match a large set of duplicate skipped entry IDs.");
+
         string wrongSourcePkg = Path.Combine(extractionRoot, "wrong-source.pkg");
         File.WriteAllBytes(wrongSourcePkg, BuildPkgWithEntries(false, false,
             (0x1000u, 0u, Encoding.ASCII.GetBytes("other plain text metadata")),
