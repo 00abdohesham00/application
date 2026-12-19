@@ -637,9 +637,28 @@ public sealed class PreparedPackageDependencyGraphService
             string relativePalette = ToRelative(root, palettePath);
             if (File.Exists(palettePath))
             {
-                FileSystemPathSafety.RejectReparsePoints(palettePath, "Skeletal palette dependency");
-                AddEdge(edges, new(relativeSkeleton, "palette-partition",
-                    Path.GetFileName(palettePath), relativePalette, true));
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(palettePath, "Skeletal palette dependency");
+                    SkeletalInterchangeLoadResult skeletalLoad =
+                        new SkeletalInterchangeFileService().Load(skeletalPath, cancellationToken);
+                    SkeletalPalettePartitionLoadResult paletteLoad =
+                        new SkeletalPalettePartitionFileService().Load(
+                            palettePath, skeletalLoad.Document.Mesh, cancellationToken);
+                    AddEdge(edges, new(relativeSkeleton, "palette-partition",
+                        Path.GetFileName(palettePath), relativePalette, true));
+                    AddWarning(warnings, $"{relativeSkeleton}: palette partition verified " +
+                        $"{paletteLoad.VerifiedBatches} batches, {paletteLoad.VerifiedVertices} vertices and " +
+                        $"{paletteLoad.VerifiedTriangles} triangles against its sibling skeletal interchange.");
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or
+                    ArgumentException or InvalidOperationException or JsonException or OverflowException)
+                {
+                    unresolved++;
+                    AddEdge(edges, new(relativeSkeleton, "palette-partition",
+                        Path.GetFileName(palettePath), null, false));
+                    AddWarning(warnings, $"{relativeSkeleton}: paired skeletal palette sidecar failed source-consistency validation: {ex.Message}");
+                }
             }
             else
             {
