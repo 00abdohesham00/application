@@ -905,3 +905,12 @@ The status and handoff documents are being refreshed after this verified code ch
 - Added `docs/TGA_STRUCTURAL_INSPECTION.md`.
 - Commits: inspector `ce364e3`, identifier integration `ffc5e34`, regression tests `b6a5062`, docs/status follow-ups pending below.
 - Windows CI is pending; do not treat the implementation as verified until the Windows workflow passes.
+
+## 2026-12-19 — TGA decode and WPF PNG conversion (Windows CI pending)
+
+- Audited the existing `TgaTextureDecoder` and connected the full TGA inspector/decoder to a new `TgaPngConversionService`.
+- Added a WPF **Convert Selected TGA to PNG** action for the selected TGA asset. It validates the selected path remains inside the analyzed project, requires an output parent outside the project, supports cancellation, stages a temporary PNG, validates the written PNG structure, hashes output, and refuses overwrite.
+- Improved TGA inspector indexed alpha metadata handling and explicitly classifies unsupported optional color maps on true-color/grayscale images as unsupported rather than high-confidence supported candidates.
+- Added regression tests for true-color, RLE, indexed non-zero palette origin, grayscale, bottom-origin normalization, indexed alpha, PNG read-back/hash, overwrite refusal and cancellation.
+- This does not decode proprietary TT Games wrappers or create native Xenos/XPR resources. Windows CI is pending.
+- Commits: inspector correction `a6e17b9`, decoder tests `1fdd842`, conversion service `b8ae4bb` / `09755a5`, conversion tests `ddb98e9`, WPF action `15c6dee` / `6b831e0` / `d25117b`, documentation/status follow-ups below.
