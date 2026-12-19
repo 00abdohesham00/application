@@ -1,3 +1,11 @@
+## Scalable PS4 PKG extraction provenance matching (CI pending)
+
+- Replaced repeated full entry-table scans in `Ps4PkgMetadataExtractionVerifier.VerifyAgainstPackage` with precomputed indexes by entry ID and by (entry ID, known name).
+- Unique extracted IDs still require exactly one source record; duplicate IDs remain explicitly ambiguous and are never guessed.
+- Skipped entries retain deterministic first-unmatched matching for duplicate (ID, name) pairs through per-key queues.
+- This changes provenance matching from repeated quadratic scans to bounded linear-time index construction and lookup for normal inventories, without changing the verification rules.
+- Windows push CI run #3177 was queued for commit `4c975df35f375fd5109fc43498b4b0899229f294`; verify its final result before treating this change as validated or asking the user to pull.
+
 ## PS4 plaintext extraction source provenance verification (2026-12-19; CI pending)
 
 - Added `Ps4PkgMetadataExtractionVerifier.VerifyAgainstPackage`: validates the output folder, matches extracted and skipped manifest records to the selected PKG entry table, and re-hashes each extracted plaintext payload directly from the original package.
