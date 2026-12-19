@@ -432,6 +432,22 @@ try
     Check("Decodes indexed TGA pixels using the declared non-zero palette origin",
         decodedIndexed.BgraPixels.AsSpan(0, 4).SequenceEqual(new byte[] { 0x10, 0x20, 0x30, 255 }));
 
+    byte[] tgaIndexed16 = new byte[18 + 3 + 2];
+    tgaIndexed16[1] = 1; tgaIndexed16[2] = 1;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed16.AsSpan(3, 2), 256);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed16.AsSpan(5, 2), 1);
+    tgaIndexed16[7] = 24;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed16.AsSpan(12, 2), 1);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed16.AsSpan(14, 2), 1);
+    tgaIndexed16[16] = 16;
+    tgaIndexed16[18] = 0xAA; tgaIndexed16[19] = 0xBB; tgaIndexed16[20] = 0xCC;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaIndexed16.AsSpan(21, 2), 256);
+    string tgaIndexed16Path = Path.Combine(root, "indexed-16-bit-index.tga");
+    File.WriteAllBytes(tgaIndexed16Path, tgaIndexed16);
+    Check("Decodes 16-bit indexed TGA pixels with palette origins above 255",
+        new TgaTextureDecoder().Decode(tgaIndexed16Path).BgraPixels.AsSpan()
+            .SequenceEqual(new byte[] { 0xAA, 0xBB, 0xCC, 255 }));
+
     byte[] tgaGray = new byte[19];
     tgaGray[2] = 3;
     BinaryPrimitives.WriteUInt16LittleEndian(tgaGray.AsSpan(12, 2), 1);
@@ -477,6 +493,20 @@ try
     Check("Normalizes bottom-origin TGA images to top-left output orientation",
         decodedBottomOrigin.BgraPixels.AsSpan(0, 4).SequenceEqual(new byte[] { 4, 5, 6, 255 }) &&
         decodedBottomOrigin.BgraPixels.AsSpan(4, 4).SequenceEqual(new byte[] { 1, 2, 3, 255 }));
+
+    byte[] tgaRawRle = new byte[18 + 1 + 6];
+    tgaRawRle[2] = 10;
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRawRle.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(tgaRawRle.AsSpan(14, 2), 1);
+    tgaRawRle[16] = 24; tgaRawRle[17] = 0x20;
+    tgaRawRle[18] = 1;
+    tgaRawRle[19] = 1; tgaRawRle[20] = 2; tgaRawRle[21] = 3;
+    tgaRawRle[22] = 4; tgaRawRle[23] = 5; tgaRawRle[24] = 6;
+    string tgaRawRlePath = Path.Combine(root, "raw-rle.tga");
+    File.WriteAllBytes(tgaRawRlePath, tgaRawRle);
+    Check("Decodes literal TGA RLE packets as well as repeated packets",
+        new TgaTextureDecoder().Decode(tgaRawRlePath).BgraPixels.AsSpan()
+            .SequenceEqual(new byte[] { 1, 2, 3, 255, 4, 5, 6, 255 }));
 
     byte[] tga16Alpha = new byte[20];
     tga16Alpha[2] = 2;
