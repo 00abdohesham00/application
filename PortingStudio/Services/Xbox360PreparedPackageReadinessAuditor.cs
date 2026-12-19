@@ -141,8 +141,10 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             Add("Static vertex streams", orphan, "FAIL",
                 "A static vertex/index payload was found without its package manifest.");
         if (vertexManifests.Length == 0 && !files.Any(path =>
-            Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
-            Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase)))
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "submeshes",
+                StringComparison.OrdinalIgnoreCase) &&
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase))))
             Add("Static vertex streams", root, "INFO", "No static vertex-stream intermediate package was discovered.");
 
         string[] skinnedManifests = Find(files, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
@@ -168,7 +170,11 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             !skinnedPackageDirectories.Contains(Directory.GetParent(Path.GetDirectoryName(path)!)!.FullName)))
             Add("Skinned vertex streams", orphan, "FAIL",
                 "A skinned vertex/index payload was found without its package manifest.");
-        if (skinnedManifests.Length == 0)
+        if (skinnedManifests.Length == 0 && !files.Any(path =>
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(path)), "batches",
+                StringComparison.OrdinalIgnoreCase) &&
+            (Path.GetFileName(path).EndsWith(".vertices.bin", StringComparison.OrdinalIgnoreCase) ||
+             Path.GetFileName(path).EndsWith(".indices.bin", StringComparison.OrdinalIgnoreCase))))
             Add("Skinned vertex streams", root, "INFO", "No skinned vertex-stream package manifest was discovered.");
 
         string[] materialManifests = Find(files, "asset-pipeline-manifest.json");
