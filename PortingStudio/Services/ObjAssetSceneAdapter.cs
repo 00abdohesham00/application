@@ -208,12 +208,18 @@ public sealed class ObjAssetSceneAdapter
                 string.Join("; ", validation.Findings.Where(x => x.Severity == Severity.Error)
                     .Select(x => $"{x.RuleId} at {x.Location}: {x.Message}")));
 
-        var warningsResult = imported.Warnings.Concat(new[]
-        {
-            "OBJ coordinates are not self-describing; the caller-supplied coordinate convention was recorded without guessing.",
-            "MTL material values are preserved as named parameters. Supported map_Kd PNG/JPEG/BMP/TIFF images are decoded to BGRA8 and embedded; unsupported or missing images are reported as explicit losses. MTL library file hashes are not currently part of provenance.",
-            "This is a neutral AssetScene representation, not a native Xbox 360 mesh/material package."
-        }).ToArray();
+        var warningsResult = imported.Warnings
+            .Concat(textureWarnings.Values.Select(warning => warning.Message))
+            .Concat(textures.SelectMany(texture => texture.Provenance.Warnings)
+                .Select(warning => warning.Message))
+            .Concat(new[]
+            {
+                "OBJ coordinates are not self-describing; the caller-supplied coordinate convention was recorded without guessing.",
+                "MTL material values are preserved as named parameters. Supported map_Kd PNG/JPEG/BMP/TIFF images are decoded to BGRA8 and embedded; unsupported or missing images are reported as explicit losses. MTL library file hashes are not currently part of provenance.",
+                "This is a neutral AssetScene representation, not a native Xbox 360 mesh/material package."
+            })
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
         return new ObjAssetSceneImportResult(scene, warningsResult);
     }
 
@@ -240,6 +246,10 @@ public sealed class ObjAssetSceneAdapter
             (long)frame.PixelWidth * frame.PixelHeight > 33_554_432 ||
             (long)frame.PixelWidth * frame.PixelHeight * 4 > maximumDecodedBytes)
             throw new InvalidDataException("OBJ diffuse image exceeds the 32-Mi-pixel / 128 MiB decoded-image limit.");
+        var decodeWarnings = decoder.Frames.Count > 1
+            ? new[] { new AssetWarning("OBJ-TEXTURE-MULTIFRAME",
+                $"Image '{Path.GetFileName(path)}' contains {decoder.Frames.Count} frames; only the first frame was embedded.") }
+            : Array.Empty<AssetWarning>();
         var converted = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
         converted.Freeze();
         int stride = checked(converted.PixelWidth * 4);
@@ -256,6 +266,7 @@ public sealed class ObjAssetSceneAdapter
             Source = source,
             GameProfileId = gameProfileId,
             Decoder = new DecoderInfo("WPF-BitmapDecoder", "1", ConfidenceLevel.Hypothesis),
+            Warnings = decodeWarnings,
             Steps = new[]
             {
                 new ConversionStep("decode-diffuse-image-to-bgra8",
