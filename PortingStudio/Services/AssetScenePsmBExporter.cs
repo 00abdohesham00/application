@@ -137,9 +137,9 @@ public sealed class AssetScenePsmBExporter
                     if (adjusted < 0 || adjusted >= position.VertexCount)
                         throw new InvalidDataException($"Mesh '{mesh.Name}' contains an index outside its position stream.");
                     int index = checked((int)adjusted);
-                    WriteVector(writer, "v", ReadVector(position, index, 3));
-                    if (uv is not null) WriteUv(writer, ReadVector(uv, index, 2));
-                    if (normal is not null) WriteVector(writer, "vn", ReadVector(normal, index, 3));
+                    WriteVector(writer, "v", ReadVector(position, VertexSemantic.Position, index, 3));
+                    if (uv is not null) WriteUv(writer, ReadVector(uv, VertexSemantic.TexCoord, index, 2));
+                    if (normal is not null) WriteVector(writer, "vn", ReadVector(normal, VertexSemantic.Normal, index, 3));
                     if ((i & 4095) == 4095)
                     {
                         writer.Flush();
@@ -176,9 +176,9 @@ public sealed class AssetScenePsmBExporter
         return null;
     }
 
-    private static float[] ReadVector(VertexStream stream, int vertex, int components)
+    private static float[] ReadVector(VertexStream stream, VertexSemantic semantic, int vertex, int components)
     {
-        VertexElement element = stream.Elements.First(e => e.SemanticIndex == 0);
+        VertexElement element = stream.Elements.First(e => e.Semantic == semantic && e.SemanticIndex == 0);
         int size = element.Format switch
         {
             ElementFormat.Float2 => 8, ElementFormat.Float3 => 12, ElementFormat.Half2 => 4,

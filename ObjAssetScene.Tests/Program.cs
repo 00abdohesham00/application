@@ -90,6 +90,40 @@ f 1/1/1 2/2/1 3/3/1
         psmbResult.Losses.Any(x => x.Contains("DiffuseTexture", StringComparison.OrdinalIgnoreCase)) &&
         psmbResult.Losses.Any(x => x.Contains("MaterialLibraryProvenance", StringComparison.OrdinalIgnoreCase)));
 
+    var positionStream = mesh.Streams.Single(stream =>
+        stream.Elements.Any(element => element.Semantic == VertexSemantic.Position));
+    var normalStream = mesh.Streams.Single(stream =>
+        stream.Elements.Any(element => element.Semantic == VertexSemantic.Normal));
+    var uvStream = mesh.Streams.Single(stream =>
+        stream.Elements.Any(element => element.Semantic == VertexSemantic.TexCoord));
+    var positionElement = positionStream.Elements.Single(element => element.Semantic == VertexSemantic.Position);
+    var normalElement = normalStream.Elements.Single(element => element.Semantic == VertexSemantic.Normal);
+    var uvElement = uvStream.Elements.Single(element => element.Semantic == VertexSemantic.TexCoord);
+    byte[] interleavedData = new byte[mesh.Streams[0].VertexCount * 32];
+    for (int vertex = 0; vertex < mesh.Streams[0].VertexCount; vertex++)
+    {
+        Buffer.BlockCopy(positionStream.Data, vertex * positionStream.Stride + positionElement.Offset,
+            interleavedData, vertex * 32, 12);
+        Buffer.BlockCopy(normalStream.Data, vertex * normalStream.Stride + normalElement.Offset,
+            interleavedData, vertex * 32 + 12, 12);
+        Buffer.BlockCopy(uvStream.Data, vertex * uvStream.Stride + uvElement.Offset,
+            interleavedData, vertex * 32 + 24, 8);
+    }
+    var interleaved = new VertexStream(0, 32, mesh.Streams[0].VertexCount,
+        new[]
+        {
+            new VertexElement(VertexSemantic.Position, 0, ElementFormat.Float3, 0),
+            new VertexElement(VertexSemantic.Normal, 0, ElementFormat.Float3, 12),
+            new VertexElement(VertexSemantic.TexCoord, 0, ElementFormat.Float2, 24)
+        }, interleavedData);
+    AssetScene interleavedScene = scene with { Meshes = new[] { mesh with { Streams = new[] { interleaved } } } };
+    AssetScenePsmBExportResult interleavedExport = new AssetScenePsmBExporter()
+        .ExportWithReadBackValidation(interleavedScene, Path.Combine(temp, "interleaved.psmb"));
+    Check("PSMB exporter resolves semantic elements correctly inside interleaved vertex streams",
+        interleavedExport.VerifiedExport.IsValid &&
+        Math.Abs(interleavedExport.VerifiedExport.ReadBack.Submeshes.Single().Vertices[1].PositionX - 1f) < 0.001f &&
+        Math.Abs(interleavedExport.VerifiedExport.ReadBack.Submeshes.Single().Vertices[0].TextureV - 1f) < 0.001f);
+
     AssetScenePsmBImportResult psmbImported = new AssetScenePsmBImporter().ImportToAssetScene(psmb);
     Check("PSMB imports back into a valid typed AssetScene", AssetSceneValidator.Validate(psmbImported.Scene).IsValid);
     Check("PSMB import preserves material labels, triangle ranges and UInt32 indices",
