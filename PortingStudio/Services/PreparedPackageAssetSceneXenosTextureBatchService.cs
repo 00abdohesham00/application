@@ -234,9 +234,9 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             var payloadInfo = new FileInfo(outputPath);
             if (payloadInfo.Length is <= 0 or > 512L * 1024 * 1024)
                 throw new InvalidDataException($"Xenos tiled payload is empty or exceeds 512 MiB: {item.OutputRelativePath}");
-            byte[] payload = File.ReadAllBytes(outputPath);
-            if (payload.LongLength != item.OutputBytes ||
-                !string.Equals(HashBytes(payload), item.OutputSha256, StringComparison.OrdinalIgnoreCase))
+            long payloadLength = payloadInfo.Length;
+            if (payloadLength != item.OutputBytes ||
+                !string.Equals(HashFile(outputPath, cancellationToken), item.OutputSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Xenos tiled payload length/hash mismatch: {item.OutputRelativePath}");
 
             string layoutPath = outputPath + ".layout.json";
@@ -267,7 +267,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     mip.Height != Math.Max(1, item.Height >> mipIndex) ||
                     mip.PitchInPixels < mip.Width || mip.PitchInPixels % 32 != 0 ||
                     mip.PayloadOffset != expectedMipOffset || mip.PayloadBytes <= 0 ||
-                    mip.PayloadOffset > payload.LongLength - mip.PayloadBytes ||
+                    mip.PayloadOffset > payloadLength - mip.PayloadBytes ||
                     !IsSha256(mip.PayloadSha256))
                     throw new InvalidDataException($"Xenos mip layout is invalid: {item.TextureId} mip {mipIndex}");
                 Xbox360TextureResourceSubresource subresource = layout.Subresources[mipIndex];
@@ -276,20 +276,21 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     subresource.WidthInBlocks != mip.Width || subresource.HeightInBlocks != mip.Height ||
                     subresource.DepthInBlocks != 1 || subresource.PitchInBlocks != mip.PitchInPixels)
                     throw new InvalidDataException($"Xenos resource-layout subresource does not match mip {mipIndex}: {item.TextureId}");
-                byte[] mipPayload = payload.AsSpan(checked((int)mip.PayloadOffset), checked((int)mip.PayloadBytes)).ToArray();
-                if (!string.Equals(HashBytes(mipPayload), mip.PayloadSha256, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(
+                    HashFileRange(outputPath, mip.PayloadOffset, mip.PayloadBytes, cancellationToken),
+                    mip.PayloadSha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"Xenos mip payload hash mismatch: {item.TextureId} mip {mipIndex}");
                 expectedMipOffset = checked(expectedMipOffset + mip.PayloadBytes);
             }
-            if (expectedMipOffset != payload.LongLength)
+            if (expectedMipOffset != payloadLength)
                 throw new InvalidDataException($"Xenos mip descriptors do not cover the complete payload: {item.TextureId}");
             var reencoded = new AssetSceneXenosTextureEncoder().Encode(
                 texture, item.PitchInPixels, item.EndianMode, cancellationToken);
-            if (!reencoded.TiledPayload.AsSpan().SequenceEqual(payload) ||
+            if (!FileMatchesBytes(outputPath, reencoded.TiledPayload, cancellationToken) ||
                 !string.Equals(reencoded.TiledPayloadSha256, item.OutputSha256, StringComparison.OrdinalIgnoreCase) ||
                 !reencoded.Mips.SequenceEqual(item.Mips))
                 throw new InvalidDataException($"Xenos tiled payload or per-mip metadata does not reproduce from its source AssetScene: {item.TextureId}");
-            totalBytes = checked(totalBytes + payload.LongLength);
+            totalBytes = checked(totalBytes + payloadLength);
         }
         string outputDirectory = Path.GetDirectoryName(fullReport)!;
         string[] actualPayloads = Directory.EnumerateFiles(outputDirectory, "*.rgba8.xenos", SearchOption.TopDirectoryOnly)
@@ -344,6 +345,49 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0) { token.ThrowIfCancellationRequested(); hash.AppendData(buffer, 0, read); }
         return System.Convert.ToHexString(hash.GetHashAndReset());
     }
+    private static string HashFileRange(string path, long offset, long length, CancellationToken token)
+    {
+        if (offset < 0 || length <= 0)
+            throw new InvalidDataException("Payload hash range must have a non-negative offset and positive length.");
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.RandomAccess);
+        if (offset > stream.Length - length)
+            throw new InvalidDataException("Payload hash range extends beyond the file.");
+        stream.Position = offset;
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[64 * 1024];
+        long remaining = length;
+        while (remaining > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            int requested = (int)Math.Min(buffer.Length, remaining);
+            int read = stream.Read(buffer, 0, requested);
+            if (read == 0) throw new EndOfStreamException("Payload ended while hashing a declared mip range.");
+            hash.AppendData(buffer, 0, read);
+            remaining -= read;
+        }
+        return System.Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static bool FileMatchesBytes(string path, byte[] expected, CancellationToken token)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            64 * 1024, FileOptions.SequentialScan);
+        if (stream.Length != expected.LongLength) return false;
+        byte[] buffer = new byte[64 * 1024];
+        int offset = 0;
+        while (offset < expected.Length)
+        {
+            token.ThrowIfCancellationRequested();
+            int requested = Math.Min(buffer.Length, expected.Length - offset);
+            int read = stream.Read(buffer, 0, requested);
+            if (read == 0 || !buffer.AsSpan(0, read).SequenceEqual(expected.AsSpan(offset, read)))
+                return false;
+            offset += read;
+        }
+        return stream.ReadByte() == -1;
+    }
+
     private static string HashBytes(byte[] bytes) => System.Convert.ToHexString(SHA256.HashData(bytes));
     private static bool IsSha256(string value) => value is { Length: 64 } && value.All(Uri.IsHexDigit);
     private static bool IsWithin(string root, string path)
