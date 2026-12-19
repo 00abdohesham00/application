@@ -56,7 +56,7 @@ public sealed class AssetScenePsmBExporter
         foreach (var material in scene.Materials)
         {
             foreach (var sourceLoss in material.Provenance.Losses)
-                losses.Add($"Material '{material.Name}' inherited source loss ${sourceLoss.Attribute}: ${sourceLoss.Reason} Fallback: ${sourceLoss.Fallback}");
+                losses.Add($"Material '{material.Name}' inherited source loss {sourceLoss.Attribute}: {sourceLoss.Reason} Fallback: {sourceLoss.Fallback}");
             if (material.Parameters.Count > 0 || material.SourceFeatures.Count > 0 ||
                 material.Alpha != AlphaMode.None || material.TwoSided)
                 losses.Add($"Material '{material.Name}': shader parameters, source features, alpha and two-sided state are not represented in PSMB.");
