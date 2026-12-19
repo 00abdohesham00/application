@@ -19,6 +19,7 @@
 ## Explicit limits
 
 - No BC4, BC6H, BC7, uncompressed formats, arrays, cubemaps or volumes.
+- The single-top-mip BC2/BC3 path accepts explicit DXT3/DXT5 and typed DXGI BC2/BC3 UNORM/sRGB formats only; premultiplied DXT2/DXT4 and typeless DXGI formats are rejected until their alpha/view semantics are handled explicitly.
 - No packed Xenos mip-tail reconstruction: every returned level is an independent allocation. The source layout is standard linear DDS, not a proprietary Xbox 360 container.
 - No XPR/XG container, GPU fetch constants, XEX generation, SDK build or hardware validation.
 - The caller must still provide and validate the remaining resource metadata required by a real Xbox 360 runtime.
