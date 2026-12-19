@@ -1115,6 +1115,30 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         unsupported3DPitchAudit.Subresources.All(item =>
             !item.IsAssessable && item.Limitation is not null));
 
+    string guestStorageAuditRoot = Path.Combine(temp, "GuestStorageReadinessAudit");
+    Directory.CreateDirectory(guestStorageAuditRoot);
+    string guestStoragePayloadPath = Path.Combine(guestStorageAuditRoot, "texture.xenos2d");
+    string guestStorageLayoutPath = guestStoragePayloadPath + ".layout.json";
+    File.WriteAllBytes(guestStoragePayloadPath, new byte[6144]);
+    File.WriteAllText(guestStorageLayoutPath, System.Text.Json.JsonSerializer.Serialize(
+        resourceLayout, new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        }));
+    Xbox360PreparedPackageReadinessReport guestStorageAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(guestStorageAuditRoot);
+    Xbox360PreparedPackageAuditFinding? guestStorageFinding =
+        guestStorageAudit.Findings.SingleOrDefault(item =>
+            item.Category == "Xenos guest storage assessment");
+    Check("Prepared-package readiness audit includes a passing pinned-Xenia guest storage assessment for a verified 2D resource",
+        guestStorageFinding is not null &&
+        guestStorageFinding.Status == "PASS" &&
+        guestStorageAudit.Findings.Any(item =>
+            item.Category == "Xenos resource layout" && item.Status == "PASS") &&
+        guestStorageAudit.Findings.Any(item =>
+            item.Category == "Xenos resource address assessment"));
+
     const int untileWidth = 5, untileHeight = 7, untileBytesPerBlock = 8;
     byte[] syntheticTiled = new byte[32 * 32 * untileBytesPerBlock];
     for (int y = 0; y < 32; y++)
