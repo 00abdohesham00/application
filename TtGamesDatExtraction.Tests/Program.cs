@@ -698,7 +698,13 @@ try
     TtGamesDatDecodedExtractionReport decodedExtraction =
         new TtGamesDatDecodedRecordExtractor().Extract(
             decodedDatPath, decodedRecords, decodedOutputPath, CancellationToken.None, decodedLogicalNames);
-    byte[] decodedFirst = File.ReadAllBytes(
+    TtGamesDatDecodedVerificationReport decodedVerification =
+        new TtGamesDatDecodedRecordVerifier().Verify(decodedOutputPath, decodedDatPath);
+    Check("Verifies decoded DAT outputs and re-hashes their original stored source ranges",
+        decodedVerification.IsValid && decodedVerification.RecordsExpected == 2 &&
+        decodedVerification.RecordsVerified == 2 &&
+        decodedVerification.StoredSourceRangesVerified == 2);
+        byte[] decodedFirst = File.ReadAllBytes(
         Path.Combine(decodedOutputPath, "record-00000020.decoded.bin"));
     byte[] decodedSecond = File.ReadAllBytes(
         Path.Combine(decodedOutputPath, "record-00000021.decoded.bin"));
@@ -718,7 +724,18 @@ try
         decodedManifest.RootElement.GetProperty("records")[0].GetProperty("outputSha256").GetString()?.Length == 64 &&
         decodedManifest.RootElement.GetProperty("records")[0].GetProperty("logicalFiles")[0].GetProperty("archivePath").GetString() == "Characters/hero.mesh" &&
         decodedManifest.RootElement.GetProperty("records")[1].GetProperty("logicalFiles")[0].GetProperty("mappingMethod").GetString() == "name-crc");
-    ExpectFailure("Refuses to overwrite an existing decoded DAT extraction directory", () =>
+    string decodedTamperPath = Path.Combine(decodedOutputPath, "record-00000020.decoded.bin");
+    byte[] originalDecodedPayload = File.ReadAllBytes(decodedTamperPath);
+    originalDecodedPayload[0] ^= 0x01;
+    File.WriteAllBytes(decodedTamperPath, originalDecodedPayload);
+    TtGamesDatDecodedVerificationReport tamperedDecodedVerification =
+        new TtGamesDatDecodedRecordVerifier().Verify(decodedOutputPath, decodedDatPath);
+    Check("Rejects decoded DAT payload tampering against the extraction manifest",
+        !tamperedDecodedVerification.IsValid &&
+        tamperedDecodedVerification.Issues.Any(issue => issue.Code == "output-hash-mismatch"));
+    originalDecodedPayload[0] ^= 0x01;
+    File.WriteAllBytes(decodedTamperPath, originalDecodedPayload);
+        ExpectFailure("Refuses to overwrite an existing decoded DAT extraction directory", () =>
         new TtGamesDatDecodedRecordExtractor().Extract(
             decodedDatPath, decodedRecords, decodedOutputPath),
         typeof(IOException));
