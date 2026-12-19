@@ -22,8 +22,8 @@ public static class SceneValidator
         var materialIds = UniqueIds(scene.Materials.Select(x => x.Id), "materials", Add);
         var textureIds = UniqueIds(scene.Textures.Select(x => x.Id), "textures", Add);
         var skeletonIds = UniqueIds(scene.Skeletons.Select(x => x.Id), "skeletons", Add);
-        var meshIds = UniqueIds(scene.Meshes.Select(x => x.Id), "meshes", Add);
-        var animationIds = UniqueIds(scene.Animations.Select(x => x.Id), "animations", Add);
+        UniqueIds(scene.Meshes.Select(x => x.Id), "meshes", Add);
+        UniqueIds(scene.Animations.Select(x => x.Id), "animations", Add);
 
         foreach (var material in scene.Materials)
             foreach (var slot in material.TextureSlots)
