@@ -86,7 +86,8 @@ public sealed class TgaTextureInspector
                 throw new NotSupportedException($"True-color TGA pixel depth {pixelDepth} is unsupported.");
             if (baseType == 3 && pixelDepth is not (8 or 16))
                 throw new NotSupportedException($"Grayscale TGA pixel depth {pixelDepth} is unsupported.");
-            int maxAttributes = baseType == 2 && pixelDepth is 16 or 32 ? 8 :
+            int maxAttributes = baseType == 2 && pixelDepth == 16 ? 1 :
+                baseType == 2 && pixelDepth == 32 ? 8 :
                 baseType == 3 && pixelDepth == 16 ? 8 : 0;
             if (attributeBits > maxAttributes)
                 throw new InvalidDataException("TGA descriptor attribute-bit count is inconsistent with its pixel depth.");
