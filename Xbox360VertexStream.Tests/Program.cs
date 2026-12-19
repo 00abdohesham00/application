@@ -207,7 +207,7 @@ try
     string duplicateMeshReportPath = Path.Combine(duplicateMeshReportPackage,
         "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
     string duplicateMeshReport = File.ReadAllText(duplicateMeshReportPath);
-    const string meshSchemaProperty = "\\"schema\\": \\"PortingStudio.PreparedPackageMeshConversion.v1\\"";
+    const string meshSchemaProperty = "\"schema\": \"PortingStudio.PreparedPackageMeshConversion.v1\"";
     if (!duplicateMeshReport.Contains(meshSchemaProperty, StringComparison.Ordinal))
         throw new InvalidDataException("Mesh conversion test fixture did not contain its expected schema property.");
     duplicateMeshReport = duplicateMeshReport.Replace(meshSchemaProperty,
