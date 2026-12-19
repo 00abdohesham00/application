@@ -683,6 +683,38 @@ try
             logicalPhysicalRecords, traversalOutput),
         typeof(InvalidDataException));
     Check("Unsafe logical CC4 paths publish no output directory", !Directory.Exists(traversalOutput));
+    string duplicateLogicalOutput = Path.Combine(root, "logical-duplicate-output");
+    ExpectFailure("Rejects duplicate resolved logical paths before writing output", () =>
+        new TtGamesDatLogicalFileExtractor().Extract(
+            logicalDatPath,
+            new[]
+            {
+                new TtGamesDatLogicalFile(0, "same.bin", 40, true, "test"),
+                new TtGamesDatLogicalFile(1, "same.bin", 41, true, "test")
+            },
+            logicalPhysicalRecords, duplicateLogicalOutput),
+        typeof(InvalidDataException));
+    Check("Duplicate logical paths publish no output directory", !Directory.Exists(duplicateLogicalOutput));
+    string missingPhysicalOutput = Path.Combine(root, "logical-missing-physical-output");
+    ExpectFailure("Rejects logical entries that reference a missing physical record", () =>
+        new TtGamesDatLogicalFileExtractor().Extract(
+            logicalDatPath,
+            new[] { new TtGamesDatLogicalFile(0, "missing.bin", 999, true, "test") },
+            logicalPhysicalRecords, missingPhysicalOutput),
+        typeof(InvalidDataException));
+    using (var cancelledLogicalExtraction = new CancellationTokenSource())
+    {
+        cancelledLogicalExtraction.Cancel();
+        string cancelledLogicalOutput = Path.Combine(root, "logical-cancelled-output");
+        ExpectFailure("Observes cancellation before logical CC4 extraction", () =>
+            new TtGamesDatLogicalFileExtractor().Extract(
+                logicalDatPath, logicalEntries, logicalPhysicalRecords,
+                cancelledLogicalOutput, cancelledLogicalExtraction.Token),
+            typeof(OperationCanceledException));
+        Check("Cancelled logical CC4 extraction publishes no output directory",
+            !Directory.Exists(cancelledLogicalOutput));
+    }
+
 
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
