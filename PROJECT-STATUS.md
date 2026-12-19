@@ -1,5 +1,7 @@
 ## 2026-12-19 — Orphan Xenos resource payload detection (CI pending)
 
+- Updated the development-branch CI policy so pushes to `claude-code-development` execute the full regression suite, rather than only compiling the regression project and running focused suites. This makes the new package-readiness regression cases execute on the active development branch.
+
 - Extended the aggregate prepared-package readiness audit to inventory raw `.xenos2d` resource payloads as well as their schema-v1 `.layout.json` descriptors. A payload without its sibling descriptor is now an explicit **FAIL** finding instead of being silently omitted from descriptor-driven checks.
 - Added regression coverage proving that an orphan payload creates a FAIL finding and makes the aggregate report internally inconsistent, while a correctly descriptor-backed payload is not misclassified. Documented the pairing contract in `docs/XENOS_RESOURCE_LAYOUT_SCHEMA_V1.md`.
 - The existing descriptor-driven path still verifies payload size/hash and gates address/storage estimates on successful package verification. No metadata is guessed and no descriptor is auto-generated for an orphan.
