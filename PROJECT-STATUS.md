@@ -1,3 +1,11 @@
+## 2026-12-19 — Animation-to-skeleton provenance verification (verified)
+
+- The readiness auditor now verifies every animation-stream package against the sibling `SkeletalAssets/skeleton.psskel.json`, not just the animation manifest and binary payload in isolation. It checks the source filename and SHA-256 recorded when the animation stream was generated.
+- Added a regression test that modifies the sibling skeleton after animation export and confirms the aggregate audit marks the animation package as FAIL.
+- Windows .NET 10 push workflow #3767 and pull-request workflow #3768 passed on commit `d7d960a149251da66c2d3d2ea6c88ebf7d6d6583`. WPF Release build, regression-project compilation, skeletal GLB import, skeletal palette partition, prepared-package skeletal integration, TT Games DAT, Xbox 360 vertex streams, PS4 metadata, PS4 PKG fingerprint, full regression suite, semantic validation, shader generation, Xenos DDS tiler and cancellation checks passed. The PR workflow ran the full regression suite.
+- Together with palette source-consistency and package-manifest/animation payload checks, the readiness audit now catches stale animation-to-skeleton links as well as payload corruption. These remain application-defined intermediate checks, not native Xbox 360 animation compatibility.
+- Overall engineering estimate remains approximately **57%**; real LEGO Batman 3 validation and playable Xbox 360 output remain **0%**.
+
 ## 2026-12-19 — Skeletal dependency integrity hardening (verified)
 
 - The aggregate readiness audit now independently verifies each skeletal animation-stream package and reports orphaned animation payloads. It also verifies the supplemental `package-manifest.skeletal.json` inventory, hashes, sizes and exact file set.
