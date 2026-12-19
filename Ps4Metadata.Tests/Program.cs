@@ -464,6 +464,33 @@ try
             sourceVerification.SourceBytesHashed != extractionPayload.Length)
             throw new Exception("PKG metadata extraction did not verify its plaintext payload against the original source package.");
 
+        // A source-matching report must not be able to hide an eligible plaintext
+        // metadata entry by changing its classification from extracted to skipped.
+        string falselySkippedOutput = Path.Combine(extractionRoot, "falsely-skipped-eligible-entry");
+        CopyDirectory(extractionOutput, falselySkippedOutput);
+        string falselySkippedReportPath = Path.Combine(
+            falselySkippedOutput, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        JsonNode falselySkippedReport = JsonNode.Parse(File.ReadAllText(falselySkippedReportPath))!;
+        JsonArray falselySkippedEntries = (JsonArray)falselySkippedReport["skippedEntries"]!;
+        falselySkippedEntries.Add(new JsonObject
+        {
+            ["entryId"] = 0x1000,
+            ["entryName"] = "param.sfo",
+            ["reason"] = "Entry is not in the conservative plaintext metadata allowlist."
+        });
+        falselySkippedReport["extractedEntries"] = new JsonArray();
+        falselySkippedReport["bytesWritten"] = 0;
+        File.WriteAllText(falselySkippedReportPath, falselySkippedReport.ToJsonString());
+        File.Delete(Path.Combine(falselySkippedOutput, "param.sfo"));
+        Ps4PkgMetadataVerificationReport falselySkippedOutputVerification =
+            new Ps4PkgMetadataExtractionVerifier().Verify(falselySkippedOutput);
+        Ps4PkgMetadataSourceVerificationReport falselySkippedSourceVerification =
+            new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(falselySkippedOutput, extractionPkg);
+        if (!falselySkippedOutputVerification.IsValid || falselySkippedSourceVerification.IsValid ||
+            !falselySkippedSourceVerification.Issues.Any(issue =>
+                issue.Contains("incorrectly reported as skipped", StringComparison.Ordinal)))
+            throw new Exception("PKG provenance verifier accepted an eligible plaintext entry falsely classified as skipped.");
+
         string duplicateSkippedPkg = Path.Combine(extractionRoot, "duplicate-skipped-entries.pkg");
         var duplicateSkippedEntries = Enumerable.Range(0, 10_000)
             .Select(_ => (0x9999u, 0u, new byte[] { 0x5A }))

@@ -1,3 +1,10 @@
+## 2026-12-19 — PKG source-policy provenance verification (CI pending)
+
+- Strengthened `Ps4PkgMetadataExtractionVerifier.VerifyAgainstPackage` to replay the plaintext metadata extractor's deterministic eligibility rules against the original PKG entry table in source order.
+- Provenance verification now rejects unjustified skipped classifications, inaccurate skip reasons, eligible allowlisted plaintext entries hidden as skipped, duplicate eligible output paths, and byte totals that disagree with the independently recomputed extraction policy.
+- Added a regression case that rewrites a source-matching extraction report to hide a real plaintext `param.sfo` entry as skipped. The output-only verifier still accepts the internally consistent report, while source-policy verification must reject it.
+- **Verification pending:** Windows WPF Release build, full regression suite and focused PS4 metadata checks must pass before this change is considered validated. This closes a report-classification gap; it does not add encrypted PKG/PFS extraction or native Xbox 360 output.
+
 ## 2026-12-19 — Cancellable skipped-TGA source verification (CI pending)
 
 - Hardened the prepared-package TGA batch verifier's unsupported-source path. It now hashes skipped TGA files through the same bounded, cancellation-aware streaming helper used by the normal source path instead of a single non-cancellable whole-stream hash call.

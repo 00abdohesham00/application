@@ -318,6 +318,8 @@ public sealed class Ps4PkgMetadataExtractionVerifier
             issues.Add($"Extraction report examined {report.EntriesExamined} entries, but the source PKG contains {sourceEntries.Count}.");
 
         var matched = new bool[sourceEntries.Count];
+        var matchedKinds = new string?[sourceEntries.Count];
+        var skippedReasonsBySourceIndex = new string?[sourceEntries.Count];
         var sourceIndexesById = new Dictionary<uint, List<int>>();
         var sourceIndexesByIdAndName = new Dictionary<(uint EntryId, string EntryName), Queue<int>>();
         for (int index = 0; index < sourceEntries.Count; index++)
@@ -361,6 +363,7 @@ public sealed class Ps4PkgMetadataExtractionVerifier
 
             Ps4PkgEntryReport sourceEntry = sourceEntries[sourceIndex];
             matched[sourceIndex] = true;
+            matchedKinds[sourceIndex] = "extracted";
             matchedCount++;
             if (sourceEntry.IsEncrypted)
             {
@@ -411,9 +414,70 @@ public sealed class Ps4PkgMetadataExtractionVerifier
                 continue;
             }
 
-            matched[candidates.Dequeue()] = true;
+            int skippedSourceIndex = candidates.Dequeue();
+            matched[skippedSourceIndex] = true;
+            matchedKinds[skippedSourceIndex] = "skipped";
+            skippedReasonsBySourceIndex[skippedSourceIndex] = skipped.Reason;
             matchedCount++;
         }
+
+        // Re-run the extractor's deterministic eligibility policy against the
+        // original source table. Provenance alone is insufficient: a tampered
+        // report must not be allowed to relabel an eligible plaintext entry as
+        // skipped and still pass source verification.
+        long policyBytesWritten = 0;
+        var policyOutputPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int index = 0; index < sourceEntries.Count; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Ps4PkgEntryReport sourceEntry = sourceEntries[index];
+            string? expectedSkipReason = null;
+
+            if (sourceEntry.IsEncrypted)
+            {
+                expectedSkipReason = "Entry is marked encrypted. Decryption is not attempted.";
+            }
+            else if (!AllowedEntryPaths.TryGetValue(sourceEntry.Id, out string? allowedPath))
+            {
+                expectedSkipReason = "Entry is not in the conservative plaintext metadata allowlist.";
+            }
+            else if (sourceEntry.Size == 0)
+            {
+                expectedSkipReason = "Entry is empty.";
+            }
+            else if (sourceEntry.Size > 256L * 1024 * 1024)
+            {
+                expectedSkipReason = "Entry exceeds the 256 MiB per-file extraction limit.";
+            }
+            else if (policyBytesWritten > 1024L * 1024 * 1024 - sourceEntry.Size)
+            {
+                expectedSkipReason = "Entry would exceed the 1024 MiB aggregate extraction limit.";
+            }
+            else if (!policyOutputPaths.Add(allowedPath))
+            {
+                issues.Add($"Source PKG contains multiple eligible entries targeting '{allowedPath}'; the extractor must reject this ambiguous output.");
+            }
+
+            if (expectedSkipReason is not null)
+            {
+                if (matchedKinds[index] != "skipped")
+                    issues.Add($"Source PKG entry 0x{sourceEntry.Id:X4} must be skipped: {expectedSkipReason}");
+                else if (!string.Equals(skippedReasonsBySourceIndex[index], expectedSkipReason, StringComparison.Ordinal))
+                    issues.Add($"Skipped source PKG entry 0x{sourceEntry.Id:X4} has an unjustified or inaccurate skip reason.");
+                continue;
+            }
+
+            if (matchedKinds[index] != "extracted")
+            {
+                issues.Add($"Eligible plaintext source PKG entry 0x{sourceEntry.Id:X4} was incorrectly reported as skipped.");
+                continue;
+            }
+
+            policyBytesWritten = checked(policyBytesWritten + sourceEntry.Size);
+        }
+
+        if (policyBytesWritten != report.BytesWritten)
+            issues.Add("Extraction report byte total does not match the deterministic source-entry extraction policy.");
 
         int unmatched = matched.Count(value => !value);
         if (unmatched > 0)

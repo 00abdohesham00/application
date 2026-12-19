@@ -83,3 +83,15 @@ The provenance verifier indexes the source entry table by numeric entry ID and b
 ## Automatic PARAM.SFO interpretation
 
 When extraction produces `param.sfo`, the desktop workflow now parses it with the bounded binary SFO inspector and displays the SFO version and entry count, title, title ID, content ID, application/package/content versions, category, required system version, and both the decoded application type and its raw numeric code. Up to eight localized title fields are shown; additional localized titles are counted rather than flooding the completion dialog. Parsing runs off the UI thread after extraction has committed, and the extraction-cancel control is disabled during this optional interpretation step so a completed extraction is not mislabeled as cancelled. Duplicate or malformed identity fields remain warnings/unknown values rather than being guessed. If the SFO content ID differs from the PKG header content ID, the result explicitly flags the discrepancy. The SFO bytes remain unchanged.
+
+## Independent source-policy verification
+
+Source provenance verification does more than match report records to PKG entry IDs and payload hashes. It replays the extractor's deterministic eligibility rules against the source entry table in original order:
+
+- encrypted entries must be skipped without decryption;
+- entries outside the fixed plaintext metadata allowlist must be skipped;
+- empty entries, entries over the 256 MiB per-entry limit, and entries that would exceed the 1 GiB aggregate limit must be skipped for their corresponding reason;
+- every eligible allowlisted plaintext entry must be extracted, and duplicate eligible output paths are rejected;
+- the independently calculated extracted-byte total must match the report.
+
+This prevents a report from passing provenance checks merely by matching a real source entry while falsely claiming that an otherwise extractable plaintext metadata entry was skipped. This remains metadata-only extraction; it does not decrypt the PFS image or extract game assets.
