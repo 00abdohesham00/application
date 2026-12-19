@@ -1377,6 +1377,32 @@ try
         tamperedKitReadiness.Findings.Any(finding =>
             finding.Category == "Authorized sample-kit evidence" &&
             finding.Status == "FAIL"));
+    // Verify that the aggregate readiness auditor discovers and checks a TGA-derived
+    // Xenos surface package, not merely the standalone TGA package verifier.
+    string tinyTgaPath = Path.Combine(root, "tiny-xenos-source.tga");
+    byte[] tinyTga =
+    [
+        0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        1, 0, 1, 0, 24, 0,
+        30, 20, 10
+    ];
+    File.WriteAllBytes(tinyTgaPath, tinyTga);
+    string tgaXenosPackage = Path.Combine(root, "tga-xenos-package");
+    TgaXbox360TexturePackageResult tgaXenosResult =
+        new TgaXbox360TexturePackageBuilder().Build(
+            tinyTgaPath, tgaXenosPackage, 32, Xbox360TextureEndianMode.None);
+    TgaXbox360TextureVerificationReport tgaXenosVerification =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaXenosResult.ManifestPath);
+    Check("TGA-to-Xenos surface package is independently verifiable",
+        tgaXenosVerification.IsValid && !tgaXenosVerification.SourceVerified &&
+        !tgaXenosVerification.ConversionReplayed);
+    Xbox360PreparedPackageReadinessReport tgaXenosReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(tgaXenosPackage);
+    Check("Prepared-package readiness audit discovers TGA-to-Xenos surface packages",
+        tgaXenosReadiness.Findings.Any(finding =>
+            finding.Category == "TGA to Xenos surface package" &&
+            finding.Status == "PASS"));
+
     ExpectFailure("Sample-kit exporter refuses an existing destination", () =>
         new PortingSampleKitService().Create(
             new[] { new PortingSampleKitInput(kitSourceA, "sample.bin", "fixture") }, kitOutput),
