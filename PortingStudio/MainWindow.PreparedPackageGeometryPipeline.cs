@@ -21,14 +21,12 @@ public partial class MainWindow
         if (packageDialog.ShowDialog(this) != true)
             return;
 
-        Xbox360TextureEndianMode? tgaEndianMode = null;
-        if (PreparedPackageTgaTextureBatchService.HasSources(packageDialog.FolderName))
-        {
-            var options = new TgaTextureBatchOptionsWindow { Owner = this };
-            if (options.ShowDialog() != true)
-                return;
-            tgaEndianMode = options.SelectedEndianMode;
-        }
+        var textureOptions = new TgaTextureBatchOptionsWindow { Owner = this };
+        if (textureOptions.ShowDialog() != true || textureOptions.SelectedEndianMode is not { } selectedTextureEndianMode)
+            return;
+        Xbox360TextureEndianMode? tgaEndianMode =
+            PreparedPackageTgaTextureBatchService.HasSources(packageDialog.FolderName)
+                ? selectedTextureEndianMode : null;
 
         string? skeletalInterchangePath = null;
         MeshCoordinateTransform? skeletalCoordinateTransform = null;
@@ -85,7 +83,8 @@ public partial class MainWindow
                     cancellation.Token,
                     tgaEndianMode,
                     skeletalInterchangePath: skeletalInterchangePath,
-                    skeletalCoordinateTransform: skeletalCoordinateTransform);
+                    skeletalCoordinateTransform: skeletalCoordinateTransform,
+                    assetSceneTextureEndianMode: selectedTextureEndianMode);
 
             PreparedPackageSkeletalIntegrationResult? skeletal = result.SkeletalAssets;
             string summary =
@@ -112,10 +111,10 @@ public partial class MainWindow
                     $"Skeletal supplemental manifest: {skeletal.PackageManifestPath}\n") +
                 $"Readiness checks: {result.Readiness.ChecksPassed:N0} passed, {result.Readiness.ChecksFailed:N0} failed, {result.Readiness.ChecksInformational:N0} informational\n" +
                 $"Internally consistent: {(result.Readiness.IsInternallyConsistent ? "Yes" : "No")}\n\n" +
-                "Stages: OBJ -> AssetScene + typed dependency manifests -> PSMB -> matched MTL shader-source packages -> supported DDS mip-chain Xenos tiling -> explicitly configured TGA RGBA8 Xenos tiling -> static vertex/index streams" +
+                "Stages: OBJ -> AssetScene + typed dependency manifests -> embedded AssetScene RGBA8/BGRA8 Xenos surfaces -> PSMB -> matched MTL shader-source packages -> supported DDS mip-chain Xenos tiling -> explicitly configured TGA RGBA8 Xenos tiling -> static vertex/index streams" +
                 (skeletal is null ? " -> independent package audit.\n" :
                     " -> skeletal interchange -> palette partitions -> skinned vertex/index streams -> optional animation streams -> supplemental package manifest -> independent package audit.\n") +
-                "HLSL is source only, not XDK-compiled microcode. DDS and TGA packages are Xenos-tiled intermediates, not native XPR/XG resources. TGA pitch is padded to 32 pixels and endian mode is selected explicitly. Skeletal and static stream formats are application-defined intermediates; native XPR/XG serialization, native shader microcode and runtime compatibility are not claimed. Proprietary TT Games decoding remains separate work.";
+                "HLSL is source only, not XDK-compiled microcode. AssetScene, DDS and TGA texture outputs are Xenos-tiled intermediates, not native XPR/XG resources. AssetScene/TGA pitch is padded to 32 pixels and endian mode is selected explicitly. Skeletal and static stream formats are application-defined intermediates; native XPR/XG serialization, native shader microcode and runtime compatibility are not claimed. Proprietary TT Games decoding remains separate work.";
 
             InspectionText.Text = summary;
             StatusText.Text = "Prepared-package geometry pipeline complete";
