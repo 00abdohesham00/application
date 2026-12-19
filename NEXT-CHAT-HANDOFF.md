@@ -1,12 +1,13 @@
-## Latest checkpoint — prepared-package report publication hardening (2026-12-19; CI not yet confirmed)
+## Latest checkpoint — readiness audit completeness and report safety (2026-12-19; CI not confirmed)
 
-- The readiness report writer now validates schema version, package identity, generation timestamp, finding status values, safe relative paths, bounded field sizes, and bounded finding/blocker collections before publishing.
-- It recomputes the PASS/FAIL/INFO counters from the findings and rejects inconsistent summary flags.
-- The package-integrity boolean must agree with an actual Package integrity PASS finding; a caller cannot downgrade or fabricate that declaration.
-- The writer refuses any report that claims native Xbox 360 build readiness. Native XDK/XPR/XG output, official shader microcode, executable/runtime integration and real-game validation are still outstanding.
-- Added regression cases for inconsistent counters, false package-integrity claims, false native-readiness claims, path traversal and no-overwrite behavior.
-- Latest code checkpoint: `8e3c00b130a23db40abf0f41a3c3cc13dfe88876` on `claude-code-development`.
-- This work was committed through GitHub. It has not been built locally. At the time of this handoff, no successful workflow run or status was returned for the latest commits; do not claim the newest changes passed CI.
+- Static and skinned vertex-stream package auditing now detects payload files in their expected `submeshes` / `batches` folders when the corresponding package manifest is missing. Such orphan payloads produce FAIL findings instead of being silently ignored.
+- Added synthetic regression cases for orphan static vertex and skinned index payloads.
+- The readiness report writer validates schema/version, package identity, timestamp, finding statuses, safe relative paths (including traversal, Windows separator and drive-qualified paths), bounded field sizes and collection sizes.
+- It recomputes PASS/FAIL/INFO counters and requires the package-integrity boolean to agree with a real Package integrity PASS finding. It refuses inconsistent reports and any attempt to claim native Xbox 360 build readiness.
+- Added regression coverage for inconsistent counters, false package-integrity claims, false native-readiness claims, path traversal, report overwrite protection and orphan payload detection.
+- Latest code checkpoint: `ffdf82b9ac21874d783dd7bb608e60cda3c5b0eb` on `claude-code-development`.
+- These edits were committed through GitHub; they have not been built locally. No successful workflow run or status has been confirmed for the latest commits. Do not claim CI passed until a run for this checkpoint completes.
+- Native XDK/XPR/XG serialization, official Xbox 360 shader microcode, PS4 PKG decryption, executable/runtime integration and real-game end-to-end validation remain outstanding.
 
 - Latest code checkpoint before this handoff note: `00c145d6eaadb594878aee45faf452c2a0fb4589`.
 - Added optional `CancellationToken` parameters to `SkeletalMeshDataValidator.Validate` and `SkeletalAnimationDataValidator.Validate`. Existing callers remain source-compatible.
