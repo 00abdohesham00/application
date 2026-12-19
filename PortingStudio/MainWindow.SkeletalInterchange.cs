@@ -19,6 +19,9 @@ public partial class MainWindow
     private Button? _assetSceneExportButton;
     private Button? _cancelAssetSceneExportButton;
     private CancellationTokenSource? _assetSceneExportCancellation;
+    private Button? _objAssetSceneExportButton;
+    private Button? _cancelObjAssetSceneExportButton;
+    private CancellationTokenSource? _objAssetSceneExportCancellation;
     private int _skeletalInterchangeInitializationAttempts;
 
     private void InitializeSkeletalInterchangeFeature()
@@ -51,6 +54,8 @@ public partial class MainWindow
                 AddSkinnedGlbImportButton(toolbar);
                 AddAssetSceneExportButton(toolbar);
                 AddCancelAssetSceneExportButton(toolbar);
+                AddObjAssetSceneExportButton(toolbar);
+                AddCancelObjAssetSceneExportButton(toolbar);
                 AddSkeletalPalettePartitionButton(toolbar);
                 AddPreparedPackageSkeletalIntegrationButton(toolbar);
                 return;
@@ -71,6 +76,8 @@ public partial class MainWindow
         AddSkinnedGlbImportButton(toolbar);
         AddAssetSceneExportButton(toolbar);
         AddCancelAssetSceneExportButton(toolbar);
+        AddObjAssetSceneExportButton(toolbar);
+        AddCancelObjAssetSceneExportButton(toolbar);
         AddSkeletalPalettePartitionButton(toolbar);
                 AddPreparedPackageSkeletalIntegrationButton(toolbar);
     }
@@ -336,6 +343,173 @@ public partial class MainWindow
         _assetSceneExportCancellation?.Cancel();
         if (_cancelAssetSceneExportButton is not null) _cancelAssetSceneExportButton.IsEnabled = false;
         StatusText.Text = "Cancelling GLB AssetScene export…";
+    }
+
+    private void AddObjAssetSceneExportButton(WrapPanel toolbar)
+    {
+        if (_objAssetSceneExportButton is not null)
+            return;
+        foreach (UIElement child in toolbar.Children)
+        {
+            if (child is Button existing &&
+                string.Equals(existing.Content?.ToString(), "Export OBJ AssetScene", StringComparison.OrdinalIgnoreCase))
+            {
+                _objAssetSceneExportButton = existing;
+                _objAssetSceneExportButton.Click -= ExportObjAssetSceneButton_Click;
+                _objAssetSceneExportButton.Click += ExportObjAssetSceneButton_Click;
+                return;
+            }
+        }
+        _objAssetSceneExportButton = new Button
+        {
+            Content = "Export OBJ AssetScene",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            ToolTip = "Convert OBJ/MTL geometry and supported material values into AssetScene. The coordinate convention must be explicitly confirmed."
+        };
+        _objAssetSceneExportButton.Click += ExportObjAssetSceneButton_Click;
+        toolbar.Children.Add(_objAssetSceneExportButton);
+    }
+
+    private void AddCancelObjAssetSceneExportButton(WrapPanel toolbar)
+    {
+        if (_cancelObjAssetSceneExportButton is not null)
+            return;
+        foreach (UIElement child in toolbar.Children)
+        {
+            if (child is Button existing &&
+                string.Equals(existing.Content?.ToString(), "Cancel OBJ AssetScene", StringComparison.OrdinalIgnoreCase))
+            {
+                _cancelObjAssetSceneExportButton = existing;
+                _cancelObjAssetSceneExportButton.Click -= CancelObjAssetSceneExportButton_Click;
+                _cancelObjAssetSceneExportButton.Click += CancelObjAssetSceneExportButton_Click;
+                _cancelObjAssetSceneExportButton.IsEnabled = false;
+                return;
+            }
+        }
+        _cancelObjAssetSceneExportButton = new Button
+        {
+            Content = "Cancel OBJ AssetScene",
+            Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(3),
+            IsEnabled = false,
+            ToolTip = "Cancel OBJ/MTL import and discard the temporary AssetScene JSON."
+        };
+        _cancelObjAssetSceneExportButton.Click += CancelObjAssetSceneExportButton_Click;
+        toolbar.Children.Add(_cancelObjAssetSceneExportButton);
+    }
+
+    private async void ExportObjAssetSceneButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFileDialog openDialog = new()
+        {
+            Title = "Select a Wavefront OBJ file",
+            Filter = "Wavefront OBJ (*.obj)|*.obj|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (openDialog.ShowDialog(this) != true)
+            return;
+
+        MessageBoxResult coordinateChoice = MessageBox.Show(this,
+            "OBJ does not declare a reliable coordinate-system convention.\n\n" +
+            "Continue by explicitly recording: right-handed, +Y up, +Z forward, 1 meter per unit?\n\n" +
+            "Choose No to cancel and use a different coordinate convention in a future workflow.",
+            "Confirm OBJ coordinate convention", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (coordinateChoice != MessageBoxResult.Yes)
+            return;
+
+        SaveFileDialog saveDialog = new()
+        {
+            Title = "Save validated OBJ AssetScene",
+            Filter = "AssetScene v1 (*.assetscene.v1.json)|*.assetscene.v1.json|JSON (*.json)|*.json",
+            DefaultExt = ".assetscene.v1.json",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(openDialog.FileName) + ".assetscene.v1.json"
+        };
+        if (saveDialog.ShowDialog(this) != true)
+            return;
+
+        string source = Path.GetFullPath(openDialog.FileName);
+        string destination = Path.GetFullPath(saveDialog.FileName);
+        if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, "The AssetScene output cannot overwrite the OBJ source.",
+                "Invalid output path", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        _objAssetSceneExportCancellation = cancellation;
+        if (_objAssetSceneExportButton is not null) _objAssetSceneExportButton.IsEnabled = false;
+        if (_cancelObjAssetSceneExportButton is not null) _cancelObjAssetSceneExportButton.IsEnabled = true;
+        StatusText.Text = "Importing OBJ/MTL into shared AssetScene…";
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            ObjAssetSceneImportResult result = await Task.Run(() =>
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                FileSystemPathSafety.RejectReparsePoints(destination, "OBJ AssetScene output path");
+                string parent = Path.GetDirectoryName(destination)
+                    ?? throw new IOException("AssetScene output directory could not be determined.");
+                FileSystemPathSafety.RejectReparsePoints(parent, "OBJ AssetScene output directory");
+                ObjAssetSceneImportResult converted = new ObjAssetSceneAdapter().ImportToAssetScene(
+                    source, CoordinateSystem.GltfLike, cancellationToken: cancellation.Token);
+                byte[] bytes = AssetSceneJson.Serialize(converted.Scene, indented: true);
+                File.WriteAllBytes(temporary, bytes);
+                AssetScene readBack = AssetSceneJson.Read(temporary);
+                if (!AssetSceneJson.Serialize(readBack, indented: true).AsSpan().SequenceEqual(bytes) ||
+                    !AssetSceneValidator.Validate(readBack, cancellation.Token).IsValid)
+                    throw new InvalidDataException("OBJ AssetScene JSON read-back or validation failed.");
+                cancellation.Token.ThrowIfCancellationRequested();
+                FileSystemPathSafety.RejectReparsePoints(destination, "OBJ AssetScene output path");
+                File.Move(temporary, destination, true);
+                return converted;
+            }, cancellation.Token);
+
+            string summary =
+                "OBJ ASSETSCENE EXPORT COMPLETE\n\n" +
+                $"Source: {Path.GetFileName(source)}\n" +
+                $"AssetScene: {destination}\n" +
+                $"Meshes / vertices / triangles: {result.Scene.Meshes.Count:N0} / {result.Scene.Meshes.Sum(m => m.Streams[0].VertexCount):N0} / {result.Scene.Meshes.Sum(m => m.Indices.Count / 3):N0}\n" +
+                $"Typed vertex streams: {result.Scene.Meshes.Sum(m => m.Streams.Count):N0}\n" +
+                $"Materials / textures embedded: {result.Scene.Materials.Count:N0} / {result.Scene.Textures.Count:N0}\n" +
+                "Coordinate convention: right-handed, +Y up, +Z forward, 1 m/unit (confirmed)\n\n" +
+                string.Join("\n", result.Warnings);
+            InspectionText.Text = summary;
+            StatusText.Text = "OBJ AssetScene export complete";
+            MessageBox.Show(this, summary, "OBJ AssetScene export", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            StatusText.Text = "OBJ AssetScene export cancelled";
+            FooterText.Text = "Temporary output was discarded; the source OBJ/MTL files were not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "OBJ AssetScene export failed";
+            MessageBox.Show(this, "The OBJ could not be converted to AssetScene:\n\n" + ex.Message,
+                "OBJ AssetScene export error", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (File.Exists(temporary))
+            {
+                try { File.Delete(temporary); } catch (IOException) { }
+            }
+            _objAssetSceneExportCancellation = null;
+            if (_objAssetSceneExportButton is not null) _objAssetSceneExportButton.IsEnabled = true;
+            if (_cancelObjAssetSceneExportButton is not null) _cancelObjAssetSceneExportButton.IsEnabled = false;
+        }
+    }
+
+    private void CancelObjAssetSceneExportButton_Click(object sender, RoutedEventArgs e)
+    {
+        _objAssetSceneExportCancellation?.Cancel();
+        if (_cancelObjAssetSceneExportButton is not null) _cancelObjAssetSceneExportButton.IsEnabled = false;
+        StatusText.Text = "Cancelling OBJ AssetScene export…";
     }
 
     private void AddNormalizeSkeletalInterchangeButton(WrapPanel toolbar)
