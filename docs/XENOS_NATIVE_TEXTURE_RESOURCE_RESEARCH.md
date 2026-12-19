@@ -79,7 +79,9 @@ The application now includes `Xbox360PackedMipTailPlanner`, a deliberately narro
 
 Reference implementation: [Xenia `texture_util.cc`](https://github.com/xenia-project/xenia/blob/95a5c3ee250f80c3b9d139658649d9ffb6db3eec/src/xenia/gpu/texture_util.cc), function `GetPackedMipOffset`. Xenia is an independent emulator implementation and research reference, not an official hardware specification.
 
-This planner does **not** yet enable `packedMipTail=true` in the schema-v1 resource reader. It does not calculate the full packed-tail extent, base/mip memory placement, per-face/per-slice stride, address upper bounds, or the native XPR/XG container. The schema reader continues to reject packed-tail packages until those additional calculations and reference fixtures exist.
+`Xbox360PackedMipTailExtentCalculator` now aggregates the packed levels' X/Y/Z block extents and applies the existing Xenia-reference 2D/3D tiled-address upper-bound functions. Before calculating, it independently regenerates the canonical mip-coordinate plan and requires a complete, ordered, contiguous chain with exactly matching per-level coordinates. Missing levels, duplicate identities, reordered entries, and altered offsets are reported as not assessable instead of producing a potentially understated extent. Dedicated regression fixtures cover 2D and 3D layouts, coordinate tampering, incomplete chains, storage-budget bounds and cancellation.
+
+This still does **not** enable `packedMipTail=true` in the schema-v1 resource reader. It does not establish exact native allocation size, base/mip memory placement, per-face/per-slice strides, packed-tail byte serialization, or the native XPR/XG container. The calculated extent remains a conservative address upper bound from the pinned Xenia reference, not a hardware allocation guarantee. The schema reader continues to reject packed-tail packages.
 
 ## Format mapping
 
