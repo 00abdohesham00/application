@@ -242,8 +242,9 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             var reencoded = new AssetSceneXenosTextureEncoder().Encode(
                 texture, item.PitchInPixels, item.EndianMode, cancellationToken);
             if (!reencoded.TiledPayload.AsSpan().SequenceEqual(payload) ||
-                !string.Equals(reencoded.TiledPayloadSha256, item.OutputSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Xenos tiled payload does not reproduce from its source AssetScene: {item.TextureId}");
+                !string.Equals(reencoded.TiledPayloadSha256, item.OutputSha256, StringComparison.OrdinalIgnoreCase) ||
+                !reencoded.Mips.SequenceEqual(item.Mips))
+                throw new InvalidDataException($"Xenos tiled payload or per-mip metadata does not reproduce from its source AssetScene: {item.TextureId}");
             totalBytes = checked(totalBytes + payload.LongLength);
         }
         string outputDirectory = Path.GetDirectoryName(fullReport)!;
