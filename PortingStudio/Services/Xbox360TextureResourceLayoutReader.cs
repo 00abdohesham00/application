@@ -116,7 +116,23 @@ public sealed class Xbox360TextureResourceLayoutReader
 
     public Xbox360TextureResourceLayoutValidation Validate(
         Xbox360TextureResourceLayout layout,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ValidateCore(layout, cancellationToken, allowLinearStorage: false);
+
+    /// <summary>
+    /// Validates the shared resource descriptor for guest-layout planning.
+    /// Linear storage is permitted here because the guest planner explicitly
+    /// models its row alignment; the strict package reader remains tiled-only.
+    /// </summary>
+    public Xbox360TextureResourceLayoutValidation ValidateForGuestLayout(
+        Xbox360TextureResourceLayout layout,
+        CancellationToken cancellationToken = default) =>
+        ValidateCore(layout, cancellationToken, allowLinearStorage: true);
+
+    private static Xbox360TextureResourceLayoutValidation ValidateCore(
+        Xbox360TextureResourceLayout layout,
+        CancellationToken cancellationToken,
+        bool allowLinearStorage)
     {
         ArgumentNullException.ThrowIfNull(layout);
         var errors = new List<string>();
@@ -127,8 +143,8 @@ public sealed class Xbox360TextureResourceLayoutReader
         if (!Enum.IsDefined(layout.Dimension) || !Enum.IsDefined(layout.Format) ||
             !Enum.IsDefined(layout.EndianMode))
             errors.Add("Resource dimension, format, or endian mode is unsupported.");
-        if (!layout.IsTiled)
-            errors.Add("This layout schema currently describes tiled Xenos surfaces only.");
+        if (!layout.IsTiled && !allowLinearStorage)
+            errors.Add("This package schema currently describes tiled Xenos surfaces only; linear layouts are accepted only for guest-layout assessment.");
         if (layout.PackedMipTail)
             errors.Add("Packed mip tails are declared but not supported by this explicit-subresource schema.");
 
