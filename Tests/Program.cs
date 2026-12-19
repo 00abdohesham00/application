@@ -6181,6 +6181,9 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     string geometryPipelineModels = Path.Combine(geometryPipelineRoot, "Models");
     Directory.CreateDirectory(geometryPipelineModels);
     File.Copy(obj, Path.Combine(geometryPipelineModels, "triangle.obj"));
+    File.Copy(Path.Combine(project, "Models", "tiny.mtl"), Path.Combine(geometryPipelineModels, "tiny.mtl"));
+    Directory.CreateDirectory(Path.Combine(geometryPipelineRoot, "Textures"));
+    File.Copy(Path.Combine(project, "Textures", "tiny.ppm"), Path.Combine(geometryPipelineRoot, "Textures", "tiny.ppm"));
     PreparedPackageGeometryPipelineResult geometryPipeline =
         await new PreparedPackageGeometryPipelineService().ConvertAsync(geometryPipelineRoot);
     Check("Unified prepared-package geometry pipeline converts OBJ through PSMB and verified vertex streams",
