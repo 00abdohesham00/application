@@ -28,3 +28,8 @@ The identifier currently recognizes TT Games CC4/0TAD metadata, CC4 + paired HSE
 ## Important limitations
 
 This is the first asset-identification pass, not complete TT Games archive reconstruction. It does not yet prove every physical-to-logical mapping against a real title sample, parse every proprietary NuResource container, decode proprietary mesh/animation formats, decrypt PS4 PKG content, or create native Xbox 360 XPR/XG resources. Real LEGO Batman 3 DAT/HDR samples remain necessary to verify the mappings and signatures against production assets.
+
+
+## Bounded NuTextureSheet table discovery
+
+The decoded-asset inventory invokes the existing bounded NuTextureSheet reader for every CC4/HSER NuResource candidate, rather than requiring the `HSXT` table marker to appear inside the inventory's 64 KiB signature prefix. The reader retains its own bounded table search (up to 16 MiB) and full structural checks. A CC4/HSER signature remains only a candidate: records without a supported, structurally valid TSH table remain explicitly classified by the reader's malformed/unsupported result or as an unvalidated NuResource candidate. This does not decode general NuResource section directories or prove resource-runtime compatibility.
