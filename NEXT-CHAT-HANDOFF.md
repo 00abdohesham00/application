@@ -1,3 +1,13 @@
+## 2026-12-19 — TT Games DAT record decompression (CI pending)
+
+- Added TtGamesLz2kDecompressor implementing the documented MSB-first bitstream, hybrid/coded Huffman tables, single-symbol mode, 8 KiB LZ window and overlapping repeats.
+- Added TtGamesDatRecordDecompressor for chunked LZ2K, DFLT raw-DEFLATE and ZLIB records. Equal-size stored/unpacked chunks are copied as raw payloads. Multiple codecs may appear in one record.
+- Enforces 512 MiB per-record limits, 100,000 chunks, exact output size, chunk-boundary checks, Huffman bounds, back-reference history and cancellation.
+- Focused synthetic tests cover LZ2K literals, distance-one repeat, DFLT, mixed chunks, raw chunks, malformed/truncated input, unsupported codecs, source-bound checks and cancellation.
+- This does not yet perform complete DAT name-table path resolution, full archive extraction/decryption, or game-specific asset decoding. Real LEGO Batman 3 DAT/HDR samples remain necessary.
+- Windows push/PR CI must pass before asking the user to pull.
+- Documentation: docs/TT_GAMES_DAT_RECORD_DECOMPRESSION.md.
+
 ## 2026-12-19 — TT Games TSH individual crop extraction (CI pending)
 
 - Added PngRgba32Writer, a bounded RGBA PNG writer using zlib IDAT data, PNG IHDR/IEND chunks and CRC32.

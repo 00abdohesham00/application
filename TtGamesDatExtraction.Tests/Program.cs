@@ -6,6 +6,7 @@ using System.Threading;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Buffers.Binary;
+using System.IO.Compression;
 using PortingStudio.Services;
 
 string root = Path.Combine(Path.GetTempPath(), "TtGamesOpaqueExtraction_" + Guid.NewGuid().ToString("N"));
@@ -418,6 +419,114 @@ try
             !Directory.Exists(cancelledTshOutput));
     }
 
+
+    var datRecordDecompressor = new TtGamesDatRecordDecompressor();
+    byte[] lz2kLiteralPayload = BuildLz2kSingleLiteralPayload((byte)'A', 4);
+    byte[] lz2kLiteralChunk = BuildLz2kChunk(lz2kLiteralPayload, 4);
+    var lz2kLiteralRecord = new TtGamesDatPhysicalRecord(
+        7, 0, (uint)lz2kLiteralChunk.Length, 4, true, true);
+    TtGamesDatRecordDecompressionReport lz2kLiteralResult =
+        datRecordDecompressor.Decompress(lz2kLiteralRecord, lz2kLiteralChunk);
+    Check("Decodes a TT Games LZ2K single-symbol literal block",
+        lz2kLiteralResult.Compression == "LZ2K" &&
+        lz2kLiteralResult.ChunksDecoded == 1 &&
+        lz2kLiteralResult.Data.SequenceEqual("AAAA"u8.ToArray()));
+
+    byte[] lz2kRepeatPayload = BuildLz2kRepeatDistanceOnePayload(includeInitialLiteral: true);
+    byte[] lz2kRepeatChunk = BuildLz2kChunk(lz2kRepeatPayload, 4);
+    var lz2kRepeatRecord = new TtGamesDatPhysicalRecord(
+        8, 0, (uint)lz2kRepeatChunk.Length, 4, true, true);
+    TtGamesDatRecordDecompressionReport lz2kRepeatResult =
+        datRecordDecompressor.Decompress(lz2kRepeatRecord, lz2kRepeatChunk);
+    Check("Decodes LZ2K distance-one overlapping repeats correctly",
+        lz2kRepeatResult.Data.SequenceEqual("AAAA"u8.ToArray()));
+
+    byte[] dfltInput = Enumerable.Repeat((byte)0x5A, 1024).ToArray();
+    byte[] dfltChunk = BuildDfltChunk(dfltInput);
+    var dfltRecord = new TtGamesDatPhysicalRecord(
+        9, 0, (uint)dfltChunk.Length, (uint)dfltInput.Length, true, true);
+    TtGamesDatRecordDecompressionReport dfltResult =
+        datRecordDecompressor.Decompress(dfltRecord, dfltChunk);
+    Check("Decodes a TT Games DFLT raw-DEFLATE chunk to its declared size",
+        dfltResult.Compression == "DFLT" &&
+        dfltResult.Data.SequenceEqual(dfltInput));
+
+    byte[] lz2kFirstChunk = BuildLz2kChunk(
+        BuildLz2kSingleLiteralPayload((byte)'A', 2), 2);
+    byte[] dfltSecondChunk = BuildDfltChunk("BBB"u8.ToArray());
+    byte[] mixedChunks = lz2kFirstChunk.Concat(dfltSecondChunk).ToArray();
+    var mixedRecord = new TtGamesDatPhysicalRecord(
+        10, 0, (uint)mixedChunks.Length, 5, true, true);
+    TtGamesDatRecordDecompressionReport mixedResult =
+        datRecordDecompressor.Decompress(mixedRecord, mixedChunks);
+    Check("Decodes mixed LZ2K and DFLT chunks in one TT Games record",
+        mixedResult.Compression == "mixed (DFLT/LZ2K)" &&
+        mixedResult.ChunksDecoded == 2 &&
+        mixedResult.Data.SequenceEqual("AABBB"u8.ToArray()));
+
+    byte[] rawChunk = BuildLz2kChunk("RAWW"u8.ToArray(), 4);
+    var rawChunkRecord = new TtGamesDatPhysicalRecord(
+        11, 0, (uint)rawChunk.Length, 4, true, true);
+    TtGamesDatRecordDecompressionReport rawChunkResult =
+        datRecordDecompressor.Decompress(rawChunkRecord, rawChunk);
+    Check("Copies equal-sized raw payload chunks without invoking a codec",
+        rawChunkResult.Data.SequenceEqual("RAWW"u8.ToArray()));
+
+    byte[] rawRecordBytes = { 1, 2, 3, 4, 5 };
+    var rawRecord = new TtGamesDatPhysicalRecord(
+        12, 0, (uint)rawRecordBytes.Length, (uint)rawRecordBytes.Length, false, true);
+    TtGamesDatRecordDecompressionReport rawRecordResult =
+        datRecordDecompressor.Decompress(rawRecord, rawRecordBytes);
+    Check("Preserves uncompressed TT Games DAT records byte-for-byte",
+        rawRecordResult.Compression == "none" &&
+        rawRecordResult.Data.SequenceEqual(rawRecordBytes));
+
+    byte[] invalidBackReferenceChunk = BuildLz2kChunk(
+        BuildLz2kRepeatDistanceOnePayload(includeInitialLiteral: false), 3);
+    var invalidBackReferenceRecord = new TtGamesDatPhysicalRecord(
+        13, 0, (uint)invalidBackReferenceChunk.Length, 3, true, true);
+    ExpectFailure("Rejects LZ2K back-references before any history has been decoded", () =>
+        datRecordDecompressor.Decompress(invalidBackReferenceRecord, invalidBackReferenceChunk),
+        typeof(InvalidDataException));
+
+    var overrunRepeatRecord = new TtGamesDatPhysicalRecord(
+        14, 0, (uint)lz2kRepeatChunk.Length, 2, true, true);
+    ExpectFailure("Rejects LZ2K repeat tokens that exceed the declared record output size", () =>
+        datRecordDecompressor.Decompress(overrunRepeatRecord, lz2kRepeatChunk),
+        typeof(InvalidDataException));
+
+    byte[] truncatedLz2kChunk = lz2kLiteralChunk[..^1];
+    var truncatedLz2kRecord = new TtGamesDatPhysicalRecord(
+        15, 0, (uint)truncatedLz2kChunk.Length, 4, true, true);
+    ExpectFailure("Rejects truncated TT Games LZ2K chunk payloads", () =>
+        datRecordDecompressor.Decompress(truncatedLz2kRecord, truncatedLz2kChunk),
+        typeof(InvalidDataException));
+
+    byte[] unknownCodecChunk = new byte[12];
+    "LZMA"u8.CopyTo(unknownCodecChunk);
+    BinaryPrimitives.WriteUInt32LittleEndian(unknownCodecChunk.AsSpan(4), 4);
+    BinaryPrimitives.WriteUInt32LittleEndian(unknownCodecChunk.AsSpan(8), 4);
+    var unknownCodecRecord = new TtGamesDatPhysicalRecord(
+        16, 0, (uint)unknownCodecChunk.Length, 4, true, true);
+    ExpectFailure("Rejects unsupported TT Games compression signatures explicitly", () =>
+        datRecordDecompressor.Decompress(unknownCodecRecord, unknownCodecChunk),
+        typeof(NotSupportedException));
+
+    var outOfBoundsRecord = new TtGamesDatPhysicalRecord(
+        17, 0, (uint)lz2kLiteralChunk.Length, 4, true, false);
+    ExpectFailure("Refuses to decode a DAT record that failed source-bound validation", () =>
+        datRecordDecompressor.Decompress(outOfBoundsRecord, lz2kLiteralChunk),
+        typeof(InvalidDataException));
+
+    using (var cancelledDatDecode = new CancellationTokenSource())
+    {
+        cancelledDatDecode.Cancel();
+        ExpectFailure("Observes cancellation before TT Games DAT decompression", () =>
+            datRecordDecompressor.Decompress(
+                lz2kLiteralRecord, lz2kLiteralChunk, cancelledDatDecode.Token),
+            typeof(OperationCanceledException));
+    }
+
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }
@@ -477,6 +586,81 @@ byte[] BuildCc4Header(
 }
 
 
+
+
+byte[] BuildLz2kSingleLiteralPayload(byte value, int literalCount)
+{
+    var bits = new List<int>();
+    void Put(uint number, int count)
+    {
+        for (int bit = count - 1; bit >= 0; bit--)
+            bits.Add((int)((number >> bit) & 1));
+    }
+
+    Put((uint)literalCount, 16); // token count in this LZ2K block
+    Put(0, 5); Put(0, 5);        // code-length dictionary: single symbol 0
+    Put(0, 9); Put(value, 9);    // literal dictionary: single literal symbol
+    Put(0, 4); Put(0, 4);        // offset dictionary: single symbol 0
+    while ((bits.Count & 7) != 0) bits.Add(0);
+    byte[] result = new byte[bits.Count / 8];
+    for (int i = 0; i < bits.Count; i++)
+        result[i >> 3] |= (byte)(bits[i] << (7 - (i & 7)));
+    return result;
+}
+
+byte[] BuildLz2kRepeatDistanceOnePayload(bool includeInitialLiteral)
+{
+    var bits = new List<int>();
+    void Put(uint number, int count)
+    {
+        for (int bit = count - 1; bit >= 0; bit--)
+            bits.Add((int)((number >> bit) & 1));
+    }
+
+    Put(includeInitialLiteral ? 2u : 1u, 16); // LZ tokens
+    Put(4, 5);       // four code-length symbols are described
+    Put(1, 3);       // symbol 0: one-bit code
+    Put(0, 3);       // symbol 1: unused
+    Put(0, 3);       // symbol 2: unused
+    Put(0, 2);       // no skipped symbols after segment one
+    Put(1, 3);       // symbol 3: one-bit code
+    Put(257, 9);     // literal/length symbols 0 through 256
+    for (int symbol = 0; symbol <= 256; symbol++)
+        Put(symbol is 65 or 256 ? 1u : 0u, 1); // code-length symbol 3 or 0
+    Put(0, 4); Put(0, 4); // offset dictionary: only offset symbol zero (distance 1)
+    if (includeInitialLiteral)
+        Put(0, 1); // literal 'A' is first among the one-bit literal codes
+    Put(1, 1);     // repeat symbol 256 => length 3, offset symbol zero => distance 1
+    while ((bits.Count & 7) != 0) bits.Add(0);
+    byte[] result = new byte[bits.Count / 8];
+    for (int i = 0; i < bits.Count; i++)
+        result[i >> 3] |= (byte)(bits[i] << (7 - (i & 7)));
+    return result;
+}
+
+byte[] BuildLz2kChunk(byte[] payload, uint unpackedSize)
+{
+    byte[] result = new byte[12 + payload.Length];
+    "LZ2K"u8.CopyTo(result);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), unpackedSize);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), (uint)payload.Length);
+    payload.CopyTo(result, 12);
+    return result;
+}
+
+byte[] BuildDfltChunk(byte[] unpacked)
+{
+    using var compressed = new MemoryStream();
+    using (var deflate = new DeflateStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+        deflate.Write(unpacked);
+    byte[] payload = compressed.ToArray();
+    byte[] result = new byte[12 + payload.Length];
+    "DFLT"u8.CopyTo(result);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), (uint)payload.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), (uint)unpacked.Length);
+    payload.CopyTo(result, 12);
+    return result;
+}
 
 byte[] BuildTsh(
     int version,
