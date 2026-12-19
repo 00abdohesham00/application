@@ -95,6 +95,21 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         else Add("Package integrity", packageManifest, "INFO",
             "No prepared-package integrity manifest was found; package-wide hashes were not checked.");
 
+        string skeletalPackageManifest = Path.Combine(root, PreparedPackageSkeletalAssetService.PackageManifestFileName);
+        if (File.Exists(skeletalPackageManifest))
+        {
+            Run("Skeletal package integrity", skeletalPackageManifest, () =>
+            {
+                PreparedPackageVerificationResult result =
+                    new PreparedPackageManifestService().Verify(root, skeletalPackageManifest, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "Supplemental skeletal package inventory, file sizes, hashes and exact file set verified.");
+        }
+        else
+            Add("Skeletal package integrity", root, "INFO",
+                "No supplemental skeletal package manifest was discovered; skeletal output files are checked by their individual verifiers.");
+
         string[] sampleKitManifests = Find(files, PortingSampleKitService.ManifestFileName);
         foreach (string sampleManifest in sampleKitManifests)
         {
