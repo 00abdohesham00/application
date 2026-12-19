@@ -151,7 +151,7 @@ public sealed class TtGamesDatPreparationPipelineService
                 recognizedAssets = inventory.RecognizedFiles,
                 unknownAssets = inventory.UnknownFiles,
                 logicalFilesWritten = logical?.FilesWritten ?? 0,
-                stages = new[]
+                stages = new object[]
                 {
                     new { name = "cc4-metadata-inspection", directory = (string?)null, status = "completed" },
                     new { name = "decoded-records", directory = "decoded-records", status = "completed" },
