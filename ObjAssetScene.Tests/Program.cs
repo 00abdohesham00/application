@@ -1,0 +1,103 @@
+using System.Security.Cryptography;
+using PortingStudio.Core;
+using PortingStudio.Services;
+
+int passed = 0, failed = 0;
+void Check(string name, bool condition)
+{
+    if (condition) { passed++; Console.WriteLine("PASS " + name); }
+    else { failed++; Console.WriteLine("FAIL " + name); }
+}
+
+string temp = Path.Combine(Path.GetTempPath(), "ObjAssetScene.Tests." + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(temp);
+try
+{
+    string mtl = Path.Combine(temp, "scene.mtl");
+    File.WriteAllText(mtl, """
+newmtl body
+Ka 0.1 0.1 0.1
+Kd 0.8 0.5 0.25
+Ks 0.2 0.2 0.2
+Ns 32
+d 0.5
+illum 2
+map_Kd albedo.png
+""");
+    File.WriteAllBytes(Path.Combine(temp, "albedo.png"), new byte[] { 1, 2, 3, 4 });
+    string obj = Path.Combine(temp, "triangle.obj");
+    File.WriteAllText(obj, """
+mtllib scene.mtl
+v 0 0 0
+v 1 0 0
+v 0 1 0
+vt 0 0
+vt 1 0
+vt 0 1
+vn 0 0 1
+usemtl body
+f 1/1/1 2/2/1 3/3/1
+""");
+
+    ObjAssetSceneImportResult imported = new ObjAssetSceneAdapter()
+        .ImportToAssetScene(obj, CoordinateSystem.GltfLike);
+    AssetScene scene = imported.Scene;
+    Check("OBJ adapter produces a valid AssetScene", AssetSceneValidator.Validate(scene).IsValid);
+    Check("one OBJ material part becomes one mesh and triangle submesh",
+        scene.Meshes.Count == 1 && scene.Meshes[0].Indices.Count == 3 &&
+        scene.Meshes[0].SubMeshes.Single().IndexCount == 3);
+    var mesh = scene.Meshes.Single();
+    Check("position, normal, UV and tangent attributes become typed streams",
+        mesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.Position)) &&
+        mesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.Normal)) &&
+        mesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.TexCoord)) &&
+        mesh.Streams.Any(s => s.Elements.Any(e => e.Semantic == VertexSemantic.Tangent)));
+    Check("triangle indices are stored as validated UInt32 data",
+        mesh.Indices.Format == IndexFormat.UInt32 && mesh.Indices.Read(0) == 0 &&
+        mesh.Indices.Read(1) == 1 && mesh.Indices.Read(2) == 2);
+    Check("material reference and MTL color/opacity values are preserved",
+        mesh.SubMeshes.Single().MaterialId == scene.Materials.Single().Id &&
+        scene.Materials.Single().Alpha == AlphaMode.Straight &&
+        Math.Abs(scene.Materials.Single().Parameters["diffuseColor"][0] - 0.8f) < 0.01f &&
+        Math.Abs(scene.Materials.Single().Parameters["opacity"][0] - 0.5f) < 0.001f);
+    Check("map_Kd is reported as an omitted texture payload rather than fabricated",
+        scene.Textures.Count == 0 &&
+        scene.Materials.Single().Provenance.Losses.Any(x => x.Attribute == "DiffuseTexture"));
+    Check("material library provenance limitation is explicit",
+        scene.Materials.Single().Provenance.Losses.Any(x => x.Attribute == "MaterialLibraryProvenance"));
+    string sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(obj)));
+    Check("OBJ source SHA-256 and explicit coordinate convention are retained",
+        scene.Meshes.Single().Provenance.Source?.Sha256 == sourceHash &&
+        scene.Meshes.Single().Coordinates == CoordinateSystem.GltfLike);
+    byte[] json = AssetSceneJson.Serialize(scene);
+    Check("OBJ AssetScene survives strict JSON round trip",
+        AssetSceneValidator.Validate(AssetSceneJson.Deserialize(json)).IsValid);
+
+    bool cancelled = false;
+    try
+    {
+        new ObjAssetSceneAdapter().ImportToAssetScene(obj, CoordinateSystem.GltfLike,
+            cancellationToken: new CancellationToken(true));
+    }
+    catch (OperationCanceledException) { cancelled = true; }
+    Check("OBJ adapter honors pre-cancellation", cancelled);
+
+    string missingMaterialObj = Path.Combine(temp, "missing-material.obj");
+    File.WriteAllText(missingMaterialObj, """
+v 0 0 0
+v 1 0 0
+v 0 1 0
+usemtl not-present
+f 1 2 3
+""");
+    ObjAssetSceneImportResult missing = new ObjAssetSceneAdapter()
+        .ImportToAssetScene(missingMaterialObj, CoordinateSystem.GltfLike);
+    Check("missing MTL definitions do not create fake material references",
+        missing.Scene.Materials.Count == 0 &&
+        missing.Scene.Meshes.Single().SubMeshes.Single().MaterialId is null &&
+        missing.Warnings.Any(x => x.Contains("not found", StringComparison.OrdinalIgnoreCase)));
+}
+finally { Directory.Delete(temp, true); }
+
+Console.WriteLine($"ObjAssetScene.Tests: {passed} passed, {failed} failed");
+return failed == 0 ? 0 : 1;
