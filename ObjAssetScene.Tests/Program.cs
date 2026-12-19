@@ -437,6 +437,81 @@ f 1 2 3
     catch (NotSupportedException) { unsupportedTextureFormatRejected = true; }
     Check("AssetScene Xenos encoder rejects compressed textures instead of reinterpreting their bytes",
         unsupportedTextureFormatRejected);
+
+    bool compressedAssetSceneRoundTrips = true;
+    foreach (TextureFormat compressedFormat in new[]
+        { TextureFormat.Bc1, TextureFormat.Bc2, TextureFormat.Bc3, TextureFormat.Bc5 })
+    {
+        int bytesPerBlock = compressedFormat == TextureFormat.Bc1 ? 8 : 16;
+        int totalCompressedBytes = 56 * bytesPerBlock / 8;
+        byte[] compressedBytes = Enumerable.Range(0, totalCompressedBytes)
+            .Select(value => (byte)(value * 13 + 7)).ToArray();
+        TextureAsset compressedMipTexture = scene.Textures.Single() with
+        {
+            Id = "texture:" + compressedFormat,
+            Name = compressedFormat + " compressed mip fixture",
+            Format = compressedFormat,
+            Width = 8,
+            Height = 8,
+            Data = compressedBytes,
+            Mips = new[]
+            {
+                new MipLevel(0, 8, 8, 1, 0, 4L * bytesPerBlock),
+                new MipLevel(1, 4, 4, 1, 4L * bytesPerBlock, bytesPerBlock),
+                new MipLevel(2, 2, 2, 1, 5L * bytesPerBlock, bytesPerBlock),
+                new MipLevel(3, 1, 1, 1, 6L * bytesPerBlock, bytesPerBlock)
+            }
+        };
+        AssetSceneXenosBlockTextureEncodingResult compressedResult =
+            new AssetSceneXenosBlockTextureEncoder().Encode(
+                compressedMipTexture, 32, Xbox360TextureEndianMode.None);
+        compressedAssetSceneRoundTrips &= compressedResult.Format == compressedFormat &&
+            compressedResult.BytesPerBlock == bytesPerBlock &&
+            compressedResult.Mips.Count == 4 &&
+            compressedResult.Mips[0].WidthInBlocks == 2 &&
+            compressedResult.Mips[0].HeightInBlocks == 2 &&
+            compressedResult.Mips.Select(mip => mip.Level).SequenceEqual(new[] { 0, 1, 2, 3 }) &&
+            compressedResult.TiledPayloadBytes == compressedResult.TiledPayload.LongLength &&
+            compressedResult.Mips.All(mip => mip.PayloadBytes > 0 && mip.PayloadSha256.Length == 64);
+    }
+    Check("AssetScene BC1/BC2/BC3/BC5 mip chains tile and independently round-trip as compressed blocks",
+        compressedAssetSceneRoundTrips);
+
+    bool compressedMipGapRejected = false;
+    try
+    {
+        TextureAsset compressedGap = scene.Textures.Single() with
+        {
+            Format = TextureFormat.Bc1,
+            Width = 8,
+            Height = 8,
+            Data = new byte[56],
+            Mips = new[]
+            {
+                new MipLevel(0, 8, 8, 1, 0, 32),
+                new MipLevel(1, 4, 4, 1, 33, 8),
+                new MipLevel(2, 2, 2, 1, 41, 8),
+                new MipLevel(3, 1, 1, 1, 49, 8)
+            }
+        };
+        _ = new AssetSceneXenosBlockTextureEncoder().Encode(
+            compressedGap, 32, Xbox360TextureEndianMode.None);
+    }
+    catch (InvalidDataException) { compressedMipGapRejected = true; }
+    Check("AssetScene BC Xenos encoder rejects gapped compressed mip payload ranges",
+        compressedMipGapRejected);
+
+    bool compressedEncoderCancellationObserved = false;
+    try
+    {
+        _ = new AssetSceneXenosBlockTextureEncoder().Encode(
+            scene.Textures.Single() with { Format = TextureFormat.Bc1 },
+            32, Xbox360TextureEndianMode.None, new CancellationToken(true));
+    }
+    catch (OperationCanceledException) { compressedEncoderCancellationObserved = true; }
+    Check("AssetScene BC Xenos encoder honors pre-cancellation",
+        compressedEncoderCancellationObserved);
+
     bool invalidMipDescriptorRejected = false;
     try
     {
