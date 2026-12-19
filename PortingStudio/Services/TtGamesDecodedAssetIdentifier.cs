@@ -133,14 +133,13 @@ public sealed class TtGamesDecodedAssetIdentifier
             data.IndexOf("HSERHSER"u8) >= 0)
             return ("TT Games NuResource candidate", ".cc4", "high", "CC4 plus paired HSER resource-header signatures found; use a title/resource-specific parser before interpreting payloads.");
         if (data.Length >= 4 && data[..4].SequenceEqual("DDS "u8))
-            return ("DirectDraw Surface", ".dds", "high", "DDS signature found; run the DDS structural inspector before texture conversion.");
+            return AssessDds(data, length);
         if (data.Length >= 8 && data[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
             return ("PNG image", ".png", "high", "PNG signature found; image decoding and dimensions are not yet validated.");
         if (data.Length >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff)
             return ("JPEG image", ".jpg", "high", "JPEG signature found; image decoding is not yet validated.");
-        if (data.Length >= 12 && data[..4].SequenceEqual("glTF"u8) &&
-            System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4)) == 2)
-            return ("glTF binary", ".glb", "high", "GLB v2 signature found; declared total length and chunks need GLB importer validation.");
+        if (data.Length >= 4 && data[..4].SequenceEqual("glTF"u8))
+            return AssessGlb(data, length);
         if (data.Length >= 4 && data[..4].SequenceEqual("PK\u0003\u0004"u8))
             return ("ZIP archive", ".zip", "high", "ZIP local-file header found; archive inventory and extraction safeguards are required.");
         if (data.Length >= 12 && data[..4].SequenceEqual("RIFF"u8) && data.Slice(8, 4).SequenceEqual("WEBP"u8))
@@ -167,6 +166,83 @@ public sealed class TtGamesDecodedAssetIdentifier
                 return ("glTF JSON candidate", ".gltf", "medium", "JSON resembles glTF; schema, buffers and external dependencies need validation.");
         }
         return ("Unknown", ".bin", "none", $"No supported signature was recognized in the first {data.Length:N0} bytes of a {length:N0}-byte record.");
+    }
+
+    private static (string Format, string Extension, string Confidence, string Assessment) AssessGlb(
+        ReadOnlySpan<byte> data, long actualLength)
+    {
+        if (data.Length < 12)
+            return ("Malformed GLB candidate", ".bin", "low", "GLB magic is present but the 12-byte header is truncated.");
+        uint version = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4));
+        uint declaredLength = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(8, 4));
+        if (version != 2)
+            return ("Unsupported glTF binary candidate", ".bin", "low", $"GLB magic is present but version {version} is not GLB v2.");
+        if (declaredLength != actualLength || declaredLength < 20)
+            return ("Malformed GLB candidate", ".bin", "low",
+                $"GLB v2 header declares {declaredLength:N0} bytes, but the file contains {actualLength:N0} bytes or is too short for a chunk header.");
+
+        if (data.Length < 20)
+            return ("GLB v2 (header only)", ".glb", "medium",
+                "GLB v2 header length matches the file, but the first chunk header is beyond the inspected signature window.");
+        uint firstChunkLength = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(12, 4));
+        if (!data.Slice(16, 4).SequenceEqual("JSON"u8) ||
+            firstChunkLength < 4 || (firstChunkLength & 3) != 0 ||
+            (ulong)firstChunkLength > (ulong)declaredLength - 20)
+            return ("Malformed GLB candidate", ".bin", "low",
+                "GLB v2 must begin with a four-byte-aligned JSON chunk contained within the declared file length.");
+
+        if (firstChunkLength <= data.Length - 20)
+        {
+            ReadOnlySpan<byte> json = data.Slice(20, checked((int)firstChunkLength));
+            while (!json.IsEmpty && (json[^1] == 0 || json[^1] == 0x20))
+                json = json[..^1];
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(json);
+                if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                    !document.RootElement.TryGetProperty("asset", out JsonElement asset) ||
+                    asset.ValueKind != JsonValueKind.Object ||
+                    !asset.TryGetProperty("version", out JsonElement assetVersion) ||
+                    assetVersion.ValueKind != JsonValueKind.String ||
+                    !assetVersion.GetString()!.StartsWith("2.", StringComparison.Ordinal))
+                    return ("Malformed GLB candidate", ".bin", "low",
+                        "GLB JSON chunk is valid JSON but does not contain a glTF 2.x asset.version declaration.");
+            }
+            catch (JsonException)
+            {
+                return ("Malformed GLB candidate", ".bin", "low", "GLB first JSON chunk is not valid JSON.");
+            }
+            return ("glTF binary", ".glb", "high",
+                "GLB v2 header, declared file length, first JSON chunk bounds and glTF 2.x asset declaration are consistent. Binary chunk/dependency semantics still require the full GLB validator.");
+        }
+
+        return ("glTF binary", ".glb", "medium",
+            "GLB v2 header, exact file length and first JSON chunk bounds are consistent; JSON content exceeds the signature window and was not parsed here.");
+    }
+
+    private static (string Format, string Extension, string Confidence, string Assessment) AssessDds(
+        ReadOnlySpan<byte> data, long actualLength)
+    {
+        if (data.Length < 128 || actualLength < 128)
+            return ("Malformed DDS candidate", ".bin", "low", "DDS magic is present but the 128-byte base header is truncated.");
+        uint headerSize = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(4, 4));
+        uint height = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(12, 4));
+        uint width = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(16, 4));
+        uint pixelFormatSize = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(76, 4));
+        uint pixelFlags = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(80, 4));
+        if (headerSize != 124 || pixelFormatSize != 32 ||
+            width is 0 or > 32768 || height is 0 or > 32768 ||
+            (pixelFlags & 0x4) == 0)
+            return ("Malformed DDS candidate", ".bin", "low",
+                "DDS magic is present but the base header size, pixel-format size, dimensions or FourCC flag are invalid.");
+        bool dx10 = data.Slice(84, 4).SequenceEqual("DX10"u8);
+        if (dx10 && actualLength < 148)
+            return ("Malformed DDS candidate", ".bin", "low", "DDS DX10 FourCC is present but the 20-byte DX10 extension header is truncated.");
+        if (dx10 && data.Length < 148)
+            return ("DDS DX10 (header window incomplete)", ".dds", "medium",
+                "DDS base header is plausible and the DX10 extension is within the file, but beyond the inspected signature window.");
+        return ("DirectDraw Surface", ".dds", "high",
+            $"DDS base header is structurally plausible ({width}×{height}); pixel payload, mip chain, array/cube layout and format support still require the DDS/Xenos validators.");
     }
 
     private static string ComputeSha256(FileStream stream, CancellationToken cancellationToken)
