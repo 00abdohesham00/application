@@ -611,10 +611,15 @@ try
             21, (ulong)lz2kLiteralChunk.Length, (uint)dfltChunk.Length,
             (uint)dfltInput.Length, true, true)
     };
+    var decodedLogicalNames = new[]
+    {
+        new TtGamesDatLogicalFile(7, "Characters/hero.mesh", 20, true, "chunk2-index-hint"),
+        new TtGamesDatLogicalFile(8, "Textures/hero.tsh", 21, true, "name-crc")
+    };
     string decodedOutputPath = Path.Combine(root, "decoded-dat-output");
     TtGamesDatDecodedExtractionReport decodedExtraction =
         new TtGamesDatDecodedRecordExtractor().Extract(
-            decodedDatPath, decodedRecords, decodedOutputPath);
+            decodedDatPath, decodedRecords, decodedOutputPath, CancellationToken.None, decodedLogicalNames);
     byte[] decodedFirst = File.ReadAllBytes(
         Path.Combine(decodedOutputPath, "record-00000020.decoded.bin"));
     byte[] decodedSecond = File.ReadAllBytes(
@@ -625,12 +630,16 @@ try
         decodedExtraction.RecordsWritten == 2 &&
         decodedFirst.SequenceEqual("AAAA"u8.ToArray()) &&
         decodedSecond.SequenceEqual(dfltInput) &&
-        decodedExtraction.UnpackedBytesWritten == 4 + dfltInput.Length);
+        decodedExtraction.UnpackedBytesWritten == 4 + dfltInput.Length &&
+        decodedExtraction.Records.Single(item => item.Index == 20).LogicalFiles?.Single().ArchivePath == "Characters/hero.mesh" &&
+        decodedExtraction.Records.Single(item => item.Index == 21).LogicalFiles?.Single().MappingMethod == "name-crc");
     Check("Writes decoded DAT manifest with codec names and stored/output SHA-256 hashes",
         decodedManifest.RootElement.GetProperty("records").GetArrayLength() == 2 &&
         decodedManifest.RootElement.GetProperty("records")[0].GetProperty("compression").GetString() == "LZ2K" &&
         decodedManifest.RootElement.GetProperty("records")[1].GetProperty("compression").GetString() == "DFLT" &&
-        decodedManifest.RootElement.GetProperty("records")[0].GetProperty("outputSha256").GetString()?.Length == 64);
+        decodedManifest.RootElement.GetProperty("records")[0].GetProperty("outputSha256").GetString()?.Length == 64 &&
+        decodedManifest.RootElement.GetProperty("records")[0].GetProperty("logicalFiles")[0].GetProperty("archivePath").GetString() == "Characters/hero.mesh" &&
+        decodedManifest.RootElement.GetProperty("records")[1].GetProperty("logicalFiles")[0].GetProperty("mappingMethod").GetString() == "name-crc");
     ExpectFailure("Refuses to overwrite an existing decoded DAT extraction directory", () =>
         new TtGamesDatDecodedRecordExtractor().Extract(
             decodedDatPath, decodedRecords, decodedOutputPath),
