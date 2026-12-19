@@ -101,7 +101,7 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 const string outputPrefix = "Xbox360-Preparation/TgaTexturePackages/";
                 if (!normalizedOutput.StartsWith(outputPrefix, StringComparison.Ordinal))
                     issues.Add($"TGA package output is outside the designated texture output directory: {item.OutputRelativePath}");
-                string packageDirectory = Path.GetDirectoryName(outputPath)!;
+                string packageDirectory = outputPath;
                 if (!expectedPackageDirectories.Add(packageDirectory))
                     issues.Add($"TGA batch report contains a duplicate package directory: {item.OutputRelativePath}");
 
