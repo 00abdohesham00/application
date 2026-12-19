@@ -324,13 +324,14 @@ try
             pipeline.DecodedRecordsVerified == 1 &&
             pipeline.StoredSourceRangesVerified == 1 &&
             pipeline.LogicalFilesWritten == 1 &&
+            pipeline.LogicalFilesVerified == 1 &&
             File.Exists(Path.Combine(pipelineOutput, "decoded-records", "record-00000000.decoded.bin")) &&
             File.Exists(Path.Combine(pipelineOutput, "decoded-records", "asset-identification.json")) &&
             File.Exists(Path.Combine(pipelineOutput, "resolved-files", "characters", "hero.mesh")));
         Check("Writes a pipeline manifest with explicit stage status and limitations",
             pipelineReport.RootElement.GetProperty("format").GetString() ==
                 "tt-games-cc4-preparation-pipeline" &&
-            pipelineReport.RootElement.GetProperty("stages").GetArrayLength() == 5 &&
+            pipelineReport.RootElement.GetProperty("stages").GetArrayLength() == 6 &&
             pipelineReport.RootElement.GetProperty("warnings").GetArrayLength() >= 3);
     }
     ExpectFailure("Refuses to overwrite an existing CC4 preparation pipeline output", () =>

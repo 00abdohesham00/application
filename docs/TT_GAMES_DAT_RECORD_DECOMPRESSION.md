@@ -65,3 +65,6 @@ The decoded-record output can now be checked independently with `TtGamesDatDecod
 ## Combined preparation pipeline
 
 The desktop **Prepare CC4 Archive** action runs CC4 metadata inspection, supported record decompression, decoded-output/source-range verification, signature-based asset identification and conservative resolved logical-path extraction in one staged output directory. The pipeline publishes only after all selected stages complete. Unsupported codecs, incomplete inspector inventories, failed hashes or cancellation discard the staging directory. A JSON `preparation-pipeline.json` records stage status, counts and explicit limitations.
+
+
+The combined preparation pipeline also verifies the resolved logical-file output directory before publication. The logical verifier validates the manifest, duplicate properties, relative paths, unique outputs, aggregate byte totals, every file size and SHA-256, and rejects unexpected files/directories. This protects the generated output but does not independently prove the research-derived mapping from CC4 logical names to physical records.
