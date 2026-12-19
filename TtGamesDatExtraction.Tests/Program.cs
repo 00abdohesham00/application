@@ -631,6 +631,13 @@ try
     byte[] ddsSignature = tshForDds.AsSpan(embeddedDdsOffset).ToArray();
     byte[] malformedDds = new byte[16];
     "DDS "u8.CopyTo(malformedDds);
+    byte[] rgbDds = (byte[])ddsSignature.Clone();
+    BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(80), 0x41);
+    BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(88), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(92), 0x00ff0000);
+    BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(96), 0x0000ff00);
+    BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(100), 0x000000ff);
+    BinaryPrimitives.WriteUInt32LittleEndian(rgbDds.AsSpan(104), 0xff000000);
     byte[] malformedGlbChunk = new byte[glbSignature.Length + 8];
     glbSignature.CopyTo(malformedGlbChunk, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlbChunk.AsSpan(8), (uint)malformedGlbChunk.Length);
@@ -643,11 +650,12 @@ try
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000036.decoded.bin"), ddsSignature);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000037.decoded.bin"), malformedDds);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000038.decoded.bin"), malformedGlbChunk);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000039.decoded.bin"), rgbDds);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000033.decoded.bin"), new byte[] { 1, 2, 3, 4, 5 });
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Identifies decoded PNG and GLB payload signatures without changing source files",
-        assetInventory.FilesInspected == 8 && assetInventory.RecognizedFiles == 7 &&
+        assetInventory.FilesInspected == 9 && assetInventory.RecognizedFiles == 8 &&
         assetInventory.UnknownFiles == 1 &&
         assetInventory.Findings.Single(item => item.RecordIndex == 31).SuggestedExtension == ".png" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).SuggestedExtension == ".glb" &&
@@ -659,6 +667,7 @@ try
         assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 38).DetectedFormat == "Malformed GLB candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 38).Assessment.Contains("extends beyond", StringComparison.Ordinal) &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 39).DetectedFormat == "DirectDraw Surface" &&
         assetInventory.Categories.Sum(item => item.Files) == assetInventory.FilesInspected &&
         assetInventory.Categories.Sum(item => item.Bytes) == assetInventory.BytesInspected &&
         assetInventory.Categories.Single(item => item.DetectedFormat == "DirectDraw Surface").Files == 1 &&
@@ -667,7 +676,8 @@ try
         File.Exists(assetInventory.ReportPath) &&
         assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
         assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length +
-            malformedGlb.Length + ddsSignature.Length + malformedDds.Length + malformedGlbChunk.Length + 5 &&
+            malformedGlb.Length + ddsSignature.Length + malformedDds.Length + malformedGlbChunk.Length +
+            rgbDds.Length + 5 &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
             .GetProperty("interpretation").GetString()!.Contains("Signature-based format triage only", StringComparison.Ordinal) &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
