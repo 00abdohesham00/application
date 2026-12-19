@@ -191,6 +191,7 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         {
             var pendingDirectories = new Stack<string>();
             pendingDirectories.Push(outputRoot);
+            int scannedEntries = 0;
             while (pendingDirectories.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -199,6 +200,12 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                 foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (++scannedEntries > MaximumReportFiles * 16)
+                    {
+                        issues.Add("Mesh conversion output exceeds the bounded directory-entry scan limit.");
+                        pendingDirectories.Clear();
+                        break;
+                    }
                     FileAttributes attributes = File.GetAttributes(entryPath);
                     if ((attributes & FileAttributes.ReparsePoint) != 0)
                     {
