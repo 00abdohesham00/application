@@ -110,7 +110,7 @@ public sealed class PreparedPackageTgaTextureBatchService
             cancellationToken.ThrowIfCancellationRequested();
             FileSystemPathSafety.RejectReparsePoints(source, "Prepared-package TGA source");
             long length = new FileInfo(source).Length;
-            if (length is < 18 or > TgaXbox360TexturePackageBuilder.MaximumSourceBytes)
+            if (length is < 18 or > MaximumSourceBytes)
                 throw new InvalidDataException($"TGA source size is outside the supported range: {Path.GetRelativePath(root, source)}");
             aggregateBytes = checked(aggregateBytes + length);
             if (aggregateBytes > MaximumAggregateSourceBytes)
