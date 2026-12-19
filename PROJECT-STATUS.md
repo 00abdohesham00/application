@@ -1,3 +1,8 @@
+## 2026-12-20 — BC Xenos orphan-payload regression coverage
+
+- Added a readiness-audit regression proving a `.bc.xenos` payload without its required layout descriptor is reported as a failure, while a valid BC1 multi-mip package and descriptor are accepted.
+- The readiness audit now recognizes both valid and orphaned BC Xenos package names alongside existing RGBA8 and DDS Xenos intermediates.
+
 ## 2026-12-20 — BC Xenos packages included in readiness auditing
 
 - Extended the prepared-package readiness auditor to discover `.bc.xenos` tiled payloads and their `.bc.xenos.layout.json` descriptors, then run the same package-hash, subresource, address-extent and guest-storage checks used for other Xenos intermediates.
