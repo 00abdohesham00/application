@@ -6107,6 +6107,44 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         tamperedDdsReadiness.Findings.Any(finding =>
             finding.Category == "DDS to Xenos surface package" &&
             finding.Status == "FAIL"));
+
+    string vertexBatchRoot = Path.Combine(temp, "vertex-stream-batch-readiness");
+    string vertexBatchModels = Path.Combine(vertexBatchRoot, "Models");
+    Directory.CreateDirectory(vertexBatchModels);
+    File.Copy(obj, Path.Combine(vertexBatchModels, "triangle.obj"));
+    PreparedPackageMeshConversionResult vertexBatchMeshConversion =
+        new PreparedPackageMeshConversionService().ConvertAsync(vertexBatchRoot).GetAwaiter().GetResult();
+    PreparedPackageVertexStreamBatchResult vertexBatchConversion =
+        new PreparedPackageVertexStreamBatchService().ConvertAsync(vertexBatchRoot).GetAwaiter().GetResult();
+    PreparedPackageVertexStreamBatchVerificationResult vertexBatchVerification =
+        new PreparedPackageVertexStreamBatchReportVerifier().Verify(vertexBatchRoot);
+    Check("Prepared-package vertex-stream batch report reconciles source PSMB and verified output packages",
+        vertexBatchMeshConversion.ModelsConverted == 1 &&
+        vertexBatchConversion.ModelsConverted == 1 &&
+        vertexBatchVerification.IsValid && vertexBatchVerification.PackagesVerified == 1 &&
+        vertexBatchVerification.FilesVerified > 0);
+    Xbox360PreparedPackageReadinessReport vertexBatchReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(vertexBatchRoot);
+    Check("Prepared-package readiness audit verifies the vertex-stream batch reconciliation report",
+        vertexBatchReadiness.Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" &&
+            finding.Status == "PASS"));
+    string vertexBatchReportPath = Path.Combine(vertexBatchConversion.OutputRoot, "vertex-stream-batch-report.json");
+    PreparedPackageVertexStreamBatchReport vertexBatchReport =
+        JsonSerializer.Deserialize<PreparedPackageVertexStreamBatchReport>(
+            File.ReadAllText(vertexBatchReportPath))!;
+    File.WriteAllText(vertexBatchReportPath, JsonSerializer.Serialize(
+        vertexBatchReport with { TotalVertices = checked(vertexBatchReport.TotalVertices + 1) },
+        new JsonSerializerOptions { WriteIndented = true }));
+    PreparedPackageVertexStreamBatchVerificationResult tamperedVertexBatch =
+        new PreparedPackageVertexStreamBatchReportVerifier().Verify(vertexBatchRoot);
+    Xbox360PreparedPackageReadinessReport tamperedVertexBatchReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(vertexBatchRoot);
+    Check("Vertex-stream batch verifier and aggregate readiness audit reject altered geometry totals",
+        !tamperedVertexBatch.IsValid &&
+        tamperedVertexBatchReadiness.Findings.Any(finding =>
+            finding.Category == "Vertex-stream batch reconciliation" &&
+            finding.Status == "FAIL"));
     bool ddsBc1RejectedByXenosConverter = false;
     try
     {
