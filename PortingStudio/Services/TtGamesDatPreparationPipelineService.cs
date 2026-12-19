@@ -16,6 +16,7 @@ public sealed record TtGamesDatPreparationPipelineResult(
     int RecognizedAssets,
     int UnknownAssets,
     int LogicalFilesWritten,
+    int LogicalFilesVerified,
     string PipelineReportPath,
     IReadOnlyList<string> Warnings);
 
@@ -133,6 +134,18 @@ public sealed class TtGamesDatPreparationPipelineService
                 logical = new TtGamesDatLogicalFileExtractor().Extract(
                     source, logicalFiles, physicalRecords, logicalDirectory, cancellationToken);
             }
+            TtGamesDatLogicalVerificationReport? logicalVerification = logical is null
+                ? null
+                : new TtGamesDatLogicalExtractionVerifier().Verify(logicalDirectory, cancellationToken);
+            if (logicalVerification is not null &&
+                (!logicalVerification.IsValid ||
+                 logicalVerification.FilesVerified != logical.FilesWritten))
+            {
+                string issues = string.Join("; ", logicalVerification.Issues.Select(issue =>
+                    issue.Code + ": " + issue.Message));
+                throw new InvalidDataException(
+                    "Resolved logical-file verification failed before publication. " + issues);
+            }
 
             var warnings = new List<string>
             {
@@ -167,13 +180,15 @@ public sealed class TtGamesDatPreparationPipelineService
                 recognizedAssets = inventory.RecognizedFiles,
                 unknownAssets = inventory.UnknownFiles,
                 logicalFilesWritten = logical?.FilesWritten ?? 0,
+                logicalFilesVerified = logicalVerification?.FilesVerified ?? 0,
                 stages = new object[]
                 {
                     new { name = "cc4-metadata-inspection", directory = (string?)null, status = "completed" },
                     new { name = "decoded-records", directory = "decoded-records", status = "completed" },
                     new { name = "decoded-output-and-source-range-verification", directory = "decoded-records", status = "completed" },
                     new { name = "asset-identification", directory = "decoded-records", report = "decoded-records/asset-identification.json", status = "completed" },
-                    new { name = "resolved-logical-files", directory = logical is null ? null : "resolved-files", status = logical is null ? "skipped-no-supported-mappings" : "completed" }
+                    new { name = "resolved-logical-files", directory = logical is null ? null : "resolved-files", status = logical is null ? "skipped-no-supported-mappings" : "completed" },
+                    new { name = "resolved-logical-file-verification", directory = logical is null ? null : "resolved-files", status = logical is null ? "skipped-no-supported-mappings" : "completed" }
                 },
                 warnings
             };
@@ -199,7 +214,7 @@ public sealed class TtGamesDatPreparationPipelineService
                 physicalRecords.Count, logicalFiles.Count, decoded.RecordsWritten,
                 decodedVerification.RecordsVerified, decodedVerification.StoredSourceRangesVerified,
                 inventory.RecognizedFiles, inventory.UnknownFiles,
-                logical?.FilesWritten ?? 0,
+                logical?.FilesWritten ?? 0, logicalVerification?.FilesVerified ?? 0,
                 Path.Combine(destination, ReportFileName), warnings.AsReadOnly());
         }
         catch

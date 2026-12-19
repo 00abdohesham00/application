@@ -1012,6 +1012,22 @@ try
         logicalExtraction.UnresolvedMappingsSkipped == 1 &&
         logicalExtraction.Files.Single().Sha256.Length == 64 &&
         File.Exists(Path.Combine(logicalOutput, "logical-extraction-manifest.json")));
+    TtGamesDatLogicalVerificationReport logicalVerification =
+        new TtGamesDatLogicalExtractionVerifier().Verify(logicalOutput);
+    Check("Verifies logical CC4 files, manifest totals and output SHA-256 values",
+        logicalVerification.IsValid && logicalVerification.FilesExpected == 1 &&
+        logicalVerification.FilesVerified == 1);
+    string verifiedLogicalFile = Path.Combine(logicalOutput, "textures", "hero.bin");
+    byte[] originalLogicalBytes = File.ReadAllBytes(verifiedLogicalFile);
+    originalLogicalBytes[0] ^= 0x01;
+    File.WriteAllBytes(verifiedLogicalFile, originalLogicalBytes);
+    TtGamesDatLogicalVerificationReport tamperedLogicalVerification =
+        new TtGamesDatLogicalExtractionVerifier().Verify(logicalOutput);
+    Check("Rejects tampering in a resolved logical CC4 output file",
+        !tamperedLogicalVerification.IsValid &&
+        tamperedLogicalVerification.Issues.Any(issue => issue.Code == "hash-mismatch"));
+    originalLogicalBytes[0] ^= 0x01;
+    File.WriteAllBytes(verifiedLogicalFile, originalLogicalBytes);
     ExpectFailure("Refuses to overwrite an existing logical CC4 extraction directory", () =>
         new TtGamesDatLogicalFileExtractor().Extract(
             logicalDatPath, logicalEntries, logicalPhysicalRecords, logicalOutput),
