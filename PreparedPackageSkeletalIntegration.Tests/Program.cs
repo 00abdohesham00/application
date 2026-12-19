@@ -243,6 +243,20 @@ try
         dependencyJson.Contains("index-payload"),
         "dependency graph links skeletal interchange, palette, skinned stream manifest and binary payloads");
 
+    bool existingSkeletalManifestProtected = false;
+    try
+    {
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(packageRoot);
+    }
+    catch (IOException ex)
+    {
+        existingSkeletalManifestProtected =
+            ex.Message.Contains("supplemental skeletal manifest", StringComparison.OrdinalIgnoreCase);
+    }
+    Assert(existingSkeletalManifestProtected &&
+        !Directory.Exists(Path.Combine(packageRoot, "Xbox360-Preparation", "IntermediateMeshes")),
+        "unified pipeline refuses to stale an existing supplemental skeletal package manifest");
+
     string texturePackage = Path.Combine(temporaryRoot, "texture-package");
     Directory.CreateDirectory(texturePackage);
     WriteTshCropFixture(texturePackage, tamperCrop: false, tamperTotals: false);
