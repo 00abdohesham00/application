@@ -6236,7 +6236,11 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         System.Text.Json.JsonSerializer.Deserialize<PreparedPackageDdsTextureBatchReport>(
             originalDdsBatchReport)!;
     File.WriteAllText(ddsBatchReportPath, System.Text.Json.JsonSerializer.Serialize(
-        parsedDdsBatchReport with { PackagesGenerated = parsedDdsBatchReport.PackagesGenerated + 1 }));
+        parsedDdsBatchReport with { PackagesGenerated = parsedDdsBatchReport.PackagesGenerated + 1 },
+        new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+        }));
     PreparedPackageDdsTextureBatchVerificationReport tamperedDdsBatch =
         new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
     File.WriteAllText(ddsBatchReportPath, originalDdsBatchReport);
