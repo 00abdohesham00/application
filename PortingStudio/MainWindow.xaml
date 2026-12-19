@@ -81,6 +81,16 @@
                     Margin="0,0,10,0"
                     Background="#713C43"
                     ToolTip="Cancel DDS top-mip Xenos tiling and discard staged package output."/>
+            <Button x:Name="CancelTgaPngConversionButton"
+                    DockPanel.Dock="Right"
+                    Content="Cancel TGA PNG"
+                    Click="CancelTgaPngConversion_Click"
+                    IsEnabled="False"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#713C43"
+                    ToolTip="Cancel TGA pixel decoding and discard the staged PNG output."/>
             <Button x:Name="BuildGlbPackageButton"
                     DockPanel.Dock="Right"
                     Content="Build GLB Asset Package"
