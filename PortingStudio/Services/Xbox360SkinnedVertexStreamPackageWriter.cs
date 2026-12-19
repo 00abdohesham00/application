@@ -68,6 +68,7 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
     public const string ManifestFileName = "portingstudio-xbox360-skinned-streams.json";
     public const int VertexStride = 96;
     private const int MaximumBatches = 100_000;
+    private const int MaximumPackageEntries = MaximumBatches * 3 + 1;
     private const int MaximumOutputVertices = 20_000_000;
     private const int MaximumTriangles = 10_000_000;
     private const long MaximumPayloadBytes = 1024L * 1024 * 1024;
@@ -594,13 +595,18 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
     {
         var pending = new Stack<string>();
         pending.Push(root);
+        int entriesScanned = 0;
         while (pending.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             string directory = pending.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "Skinned vertex-stream package directory");
             foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (++entriesScanned > MaximumPackageEntries)
+                    throw new InvalidDataException(
+                        $"Skinned vertex-stream package exceeds the {MaximumPackageEntries:N0}-entry verification limit.");
                 FileSystemPathSafety.RejectReparsePoints(entry, "Skinned vertex-stream package entry");
                 if (Directory.Exists(entry)) pending.Push(entry);
                 else yield return entry;
