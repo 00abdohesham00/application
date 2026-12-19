@@ -214,6 +214,19 @@ public sealed class PreparedPackageSemanticValidator
                 using JsonDocument bindingJson = JsonDocument.Parse(File.ReadAllBytes(bindingPath),
                     new JsonDocumentOptions { MaxDepth = 32 });
                 JsonElement bindingRoot = bindingJson.RootElement;
+                bool hasBindingSchema =
+                    bindingRoot.TryGetProperty("schema", out JsonElement bindingSchema) ||
+                    bindingRoot.TryGetProperty("Schema", out bindingSchema);
+                if (hasBindingSchema &&
+                    bindingSchema.ValueKind == JsonValueKind.String &&
+                    string.Equals(bindingSchema.GetString(),
+                        "PortingStudio.Xbox360MaterialBindings.v1", StringComparison.Ordinal))
+                    continue;
+                if (!hasBindingSchema || bindingSchema.ValueKind != JsonValueKind.String ||
+                    !string.Equals(bindingSchema.GetString(),
+                        SkeletalMaterialBindingFileService.CurrentSchema, StringComparison.Ordinal))
+                    throw new InvalidDataException(
+                        "material-bindings.json has an unsupported or missing schema; expected a skeletal sidecar or a recognized Xbox 360 shader-binding manifest.");
                 string sourceHash = ReadRequiredManifestHash(bindingRoot, "sourceSha256");
                 string sourceFileName = ReadRequiredManifestFileName(bindingRoot, "sourceFile");
                 if (!bindingRoot.TryGetProperty("materialCount", out JsonElement materialCountValue) ||

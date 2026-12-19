@@ -6195,6 +6195,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS") &&
         geometryPipeline.Readiness.Findings.Any(finding =>
             finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "PASS"));
+    Check("Semantic validator distinguishes Xbox 360 shader bindings from skeletal material sidecars",
+        geometryPipeline.Readiness.IsInternallyConsistent &&
+        geometryPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "Semantic dependencies" && finding.Status == "PASS"));
     Check("Unified geometry pipeline generates and audits matching material shader packages",
         geometryPipeline.MaterialShaders.PackagesGenerated == 1 &&
         geometryPipeline.MaterialShaders.Items.Count == 1 &&
