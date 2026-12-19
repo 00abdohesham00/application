@@ -491,8 +491,19 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 }
             }
         }
-        if (layouts.Length == 0)
-            Add("Xenos resource layout", root, "INFO", "No schema-v1 Xenos 2D resource layout sidecar was discovered.");
+        var describedXenosPayloads = new HashSet<string>(
+            layouts.Select(layout => Path.GetFullPath(layout[..^".layout.json".Length])),
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (string payload in files.Where(path =>
+            Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase) &&
+            !describedXenosPayloads.Contains(Path.GetFullPath(path))))
+        {
+            Add("Xenos resource layout", payload, "FAIL",
+                "A Xenos 2D resource payload was discovered without its required schema-v1 .layout.json sidecar; the payload cannot be structurally or hash-verified by this audit.");
+        }
+        if (layouts.Length == 0 && !files.Any(path =>
+            Path.GetFileName(path).EndsWith(".xenos2d", StringComparison.OrdinalIgnoreCase)))
+            Add("Xenos resource layout", root, "INFO", "No schema-v1 Xenos 2D resource layout sidecar or resource payload was discovered.");
 
         cancellationToken.ThrowIfCancellationRequested();
         FileSystemPathSafety.RejectReparsePoints(root, "Prepared package audit root");
