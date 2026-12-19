@@ -215,6 +215,17 @@ try
         tamperedPsmbReadiness.Findings.Any(finding =>
             finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
 
+    string extraPsmbPackage = Path.Combine(root, "extra-psmb-package");
+    DirectoryCopy(integratedPackage, extraPsmbPackage);
+    string extraPsmbSource = Directory.GetFiles(extraPsmbPackage, "*.psmb", SearchOption.AllDirectories).First();
+    File.Copy(extraPsmbSource, Path.Combine(Path.GetDirectoryName(extraPsmbSource)!, "unlisted-extra.psmb"));
+    Xbox360PreparedPackageReadinessReport extraPsmbReadiness =
+        readinessAuditor.Audit(extraPsmbPackage);
+    Check("Package-wide audit rejects PSMB files missing from the mesh conversion report inventory",
+        !extraPsmbReadiness.IsInternallyConsistent &&
+        extraPsmbReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
+
     string tamperedOutput = Path.Combine(root, "tampered-index");
     DirectoryCopy(outputV2, tamperedOutput);
     string tamperedManifestPath = Path.Combine(tamperedOutput, Xbox360VertexStreamPackageWriter.ManifestFileName);
