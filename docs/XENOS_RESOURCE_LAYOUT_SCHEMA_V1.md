@@ -138,3 +138,7 @@ The DDS desktop export workflow now performs this assembly after the original ti
 ## Orphan payload detection in aggregate readiness audits
 
 The aggregate prepared-package readiness auditor inventories every file ending in `.xenos2d` and requires a sibling schema-v1 descriptor named by appending `.layout.json` (for example, `texture.xenos2d.layout.json`). A payload without that sidecar is reported as **FAIL**, because its dimensions, format, endian mode, subresource ranges and SHA-256 cannot be independently checked. A descriptor whose corresponding payload is missing or fails its declared hash continues to fail the normal descriptor/package verification path. This check closes the gap where a raw intermediate payload could otherwise remain invisible to the descriptor-driven audit. It does not infer metadata or repair missing descriptors.
+
+### Subresource overlap validation
+
+Subresource ranges are sorted by start offset and checked against the furthest end offset reached by any preceding range. Comparing only adjacent ranges is insufficient: a short interval nested inside a longer interval can otherwise hide a later overlap with the longer interval. Every overlapping range is reported independently.

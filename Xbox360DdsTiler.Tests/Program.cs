@@ -614,6 +614,26 @@ Xbox360TextureResourceLayoutValidation completePitchedValidation =
 Check("Xenos resource layout accepts complete padded pitch storage",
     completePitchedValidation.IsValid && completePitchedValidation.DeclaredPackageEnd == 2048);
 
+// A nested interval must not hide a later overlap with the original long range.
+// The old adjacent-only comparison found the first overlap but missed the third
+// subresource, whose start is after the nested interval's end.
+var nestedOverlapLayout = new Xbox360TextureResourceLayout(
+    1, Xbox360TextureResourceDimension.Texture2D, 32, 32, 1, 3,
+    Xbox360TextureResourceFormat.RGBA8, Xbox360TextureEndianMode.None,
+    true, false, 0, 0, 0, 10240, 0, 0,
+    new[]
+    {
+        new Xbox360TextureResourceSubresource(0, 0, 0, 8192, 32, 32, 1, 32),
+        new Xbox360TextureResourceSubresource(0, 1, 1024, 4096, 32, 32, 1, 32),
+        new Xbox360TextureResourceSubresource(0, 2, 6144, 4096, 32, 32, 1, 32)
+    });
+Xbox360TextureResourceLayoutValidation nestedOverlapValidation =
+    layoutReader.Validate(nestedOverlapLayout);
+Check("Xenos resource layout detects every overlap hidden behind a nested interval",
+    !nestedOverlapValidation.IsValid &&
+    nestedOverlapValidation.Errors.Count(error =>
+        error == "Subresource data ranges overlap.") == 2);
+
 var undersizedVolumeLayout = completePitchedLayout with
 {
     Dimension = Xbox360TextureResourceDimension.Texture3D,

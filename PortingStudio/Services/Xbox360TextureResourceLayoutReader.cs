@@ -322,10 +322,19 @@ public sealed class Xbox360TextureResourceLayoutReader
             }
         }
 
-        ranges.Sort(static (a, b) => a.Start.CompareTo(b.Start));
+        ranges.Sort(static (a, b) =>
+            a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.End.CompareTo(b.End));
+        long furthestRangeEnd = ranges.Count == 0 ? 0 : ranges[0].End;
         for (int i = 1; i < ranges.Count; i++)
-            if (ranges[i].Start < ranges[i - 1].End)
+        {
+            // Compare with the furthest end seen so far, not only the immediately
+            // preceding range. A short range nested inside a long range must not
+            // hide a later range that still overlaps the long range.
+            if (ranges[i].Start < furthestRangeEnd)
                 errors.Add("Subresource data ranges overlap.");
+            if (ranges[i].End > furthestRangeEnd)
+                furthestRangeEnd = ranges[i].End;
+        }
 
         if (totalDeclaredBytes > MaximumPackageBytes)
             errors.Add("Combined subresource lengths exceed the 512 MiB safety limit.");

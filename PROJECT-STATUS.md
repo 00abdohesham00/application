@@ -1,3 +1,10 @@
+## 2026-12-19 — Complete nested Xenos subresource overlap detection (CI pending)
+
+- Fixed the Xenos resource-layout structural validator's interval sweep. It now compares each sorted subresource range with the furthest end offset seen so far, rather than only the immediately preceding range.
+- The previous adjacent-only check could miss an overlap when a short range was nested inside a longer range and a later range overlapped the longer range but began after the nested range ended.
+- Added a three-subresource regression fixture that contains two distinct overlaps and asserts that both are reported.
+- **Verification pending:** Windows WPF Release build, full regression suite and focused Xenos DDS tiler checks must pass before this change is considered validated. This is descriptor-range validation; it does not certify native XPR/XG or GPU allocation behavior.
+
 ## 2026-12-19 — PKG source-policy provenance verification (CI pending)
 
 - Strengthened `Ps4PkgMetadataExtractionVerifier.VerifyAgainstPackage` to replay the plaintext metadata extractor's deterministic eligibility rules against the original PKG entry table in source order.
