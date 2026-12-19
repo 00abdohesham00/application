@@ -28,6 +28,17 @@ try
         "batch derives 32-pixel-aligned pitch and records the caller-selected endian mode");
     Assert(result.ReportPath is not null && File.Exists(result.ReportPath),
         "TGA batch publishes a report with its output packages");
+    string firstPackageDirectory = Path.Combine(packageRoot, result.Items.Single().OutputRelativePath);
+    string layoutDescriptorPath = Path.Combine(firstPackageDirectory,
+        Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName);
+    Assert(File.Exists(layoutDescriptorPath),
+        "TGA batch package includes a schema-validated Xenos resource layout sidecar");
+    Xbox360TextureResourcePackageVerificationReport layoutVerified =
+        new Xbox360TextureResourcePackageVerifier().Verify(
+            layoutDescriptorPath,
+            Path.Combine(firstPackageDirectory, TgaXbox360TexturePackageBuilder.DataFileName));
+    Assert(layoutVerified.IsValid,
+        "TGA package layout sidecar binds the declared RGBA8 surface and payload range");
 
     PreparedPackageTgaTextureBatchVerificationReport verified =
         new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
@@ -41,6 +52,17 @@ try
     Assert(tgaAudit.Findings.Any(finding =>
         finding.Category == "TGA texture batch reconciliation" && finding.Status == "PASS"),
         "aggregate readiness audit independently verifies the prepared-package TGA batch");
+
+    byte[] originalLayoutDescriptor = File.ReadAllBytes(layoutDescriptorPath);
+    JsonNode layoutJson = JsonNode.Parse(originalLayoutDescriptor)!;
+    layoutJson["width"] = 3;
+    File.WriteAllText(layoutDescriptorPath, layoutJson.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    PreparedPackageTgaTextureBatchVerificationReport changedLayout =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
+    Assert(!changedLayout.IsValid && changedLayout.Issues.Any(issue =>
+        issue.Contains("layout descriptor", StringComparison.OrdinalIgnoreCase)),
+        "TGA batch verifier rejects a layout sidecar that disagrees with the package manifest");
+    File.WriteAllBytes(layoutDescriptorPath, originalLayoutDescriptor);
 
     string unreportedSource = Path.Combine(textureDirectory, "late-added.tga");
     WriteTga(unreportedSource);
