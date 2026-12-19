@@ -76,8 +76,7 @@ public sealed class PreparedPackageDdsTextureBatchService
 
         StringComparer comparer = OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-        string[] sources = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
-            .Where(path => string.Equals(Path.GetExtension(path), ".dds", StringComparison.OrdinalIgnoreCase))
+        string[] sources = EnumerateDdsSources(root, cancellationToken)
             .Where(path => !IsInsidePreparation(root, path))
             .OrderBy(path => Path.GetRelativePath(root, path), StringComparer.OrdinalIgnoreCase)
             .ToArray();
@@ -112,7 +111,7 @@ public sealed class PreparedPackageDdsTextureBatchService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string relative = Path.GetRelativePath(root, source).Replace('\\', '/');
-                string identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(relative)))
+                string identity = System.Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(relative)))
                     .ToLowerInvariant()[..16];
                 string segment = SafeSegment(Path.GetFileNameWithoutExtension(source));
                 string packageName = segment + "__" + identity;
@@ -132,7 +131,7 @@ public sealed class PreparedPackageDdsTextureBatchService
                         throw new InvalidDataException(
                             $"DDS mip package metadata did not reconcile with its source: {relative}");
 
-                    long payloadBytes = verified.Mips.Sum(mip => mip.OutputBytes);
+                    long payloadBytes = verified.Mips.Sum(mip => mip.SizeBytes);
                     items.Add(new PreparedPackageDdsTextureItem(
                         relative,
                         Path.Combine("Xbox360-Preparation", "TextureMipPackages", packageName)
@@ -208,6 +207,34 @@ public sealed class PreparedPackageDdsTextureBatchService
                 }
             }
             catch { }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateDdsSources(
+        string root, CancellationToken cancellationToken)
+    {
+        const int maximumEntries = 100_000;
+        var pending = new Stack<string>();
+        pending.Push(root);
+        int entries = 0;
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "Prepared-package DDS directory");
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++entries > maximumEntries)
+                    throw new InvalidDataException("Prepared package exceeds the 100,000-entry DDS discovery limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("Prepared-package DDS discovery refuses symbolic links and reparse points.");
+                if ((attributes & FileAttributes.Directory) != 0)
+                    pending.Push(entry);
+                else if (string.Equals(Path.GetExtension(entry), ".dds", StringComparison.OrdinalIgnoreCase))
+                    yield return entry;
+            }
         }
     }
 
