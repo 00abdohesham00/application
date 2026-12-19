@@ -1,13 +1,11 @@
-## Latest checkpoint — explicit source format validation in manifests (2026-12-19; CI pending)
+## Latest checkpoint — PS4 PKG report hardening (2026-12-19; CI pending)
 
-- CI run #3078 passed on commit `cbd350e`, including WPF Release build, regression project compile, focused skeletal/PS4/vertex-stream checks, semantic validation, shader generation, Xenos DDS tiler tests and source cancellation tests. The Xenos test stage exercised the newly added DDS conversion replay and tamper-detection cases.
-- Restricted single-mip DDS conversion to DXT3/DXT5 and explicitly typed DXGI BC2/BC3 UNORM/sRGB. Premultiplied DXT2/DXT4 and typeless BC2/BC3 now reject rather than being treated as interchangeable block formats.
-- Hardened the conversion manifest verifier to enforce that same explicit source-format allowlist even when the original DDS is not supplied, and to require the canonical `texture.xenos2d.json` manifest filename.
-- Added tests for rejecting DXT2, DXT4, typeless BC2/BC3, and a tampered manifest that claims premultiplied DXT2. Explicitly typed BC3 sRGB is accepted.
-- Code commits: `9706fe12a8ba68fb12f051d3d12ca8022ee44f3c` and `a83cf5f927c6c63be5c2983e969426618703f8b9`; tests commits: `ae5dea5197ee9d9f5b5d323f539060e6c2d96320` and `a708b2f5b461c34090e2b507c9de7f612b05935a`. Docs commit: `06b06beba0397e1de5e930a4d780da5daac4b76d`.
-- CI for these latest source-format and manifest-validation changes has not yet completed.
-- All changes are remote on `claude-code-development`; the user's local checkout remains unpulled and unbuilt.
-- The above improves the correctness of intermediate DDS/Xenos packages. Native XPR/XG serialization, PS4 PKG decryption, official shader microcode, executable/runtime integration and real-game end-to-end validation remain outstanding.
+- Tightened `Ps4PkgFingerprintComparisonService` validation of both imported fingerprint inventories: bounded source filename/content ID/entry names, plain leaf source filename only, required bounded limitations, valid summary counts, valid SHA-256 and byte totals. Added negative tests for missing limitations, path-like source filename and oversized entry label. Updated both comparison fixtures to include limitations and documented the checks.
+- Tightened `Ps4PkgMetadataExtractionVerifier` report validation: bounded source filename/content ID, entry counts, total bytes and limitations; skipped-entry names/reasons must be present, bounded and free of control characters. Added tests for oversized skipped-entry reasons and missing limitations. Updated metadata extraction docs.
+- Commits: fingerprint comparer `ee473632c4ff6b2c0b38c250f579c81a4bd4c223`; fingerprint tests `2c0b378e9cec1f7aade7b6ec6ac970cf9c6e2034`, `e67e616395e43a94a65f87d7b010eab484ce1d3c`; fingerprint docs `ba2a7345200c96f89e07dd2b3702c47380e0ba1d`; metadata verifier `1a46789b3726ef6aebb01029e7700a24c9e8c844`; metadata tests `12e46831b9dff840799b7e2ec18000fdde5b4d69`; metadata docs `f54eee55152938638398adbe61b664ad64e98469`.
+- CI workflows for latest changes are pending (#3104/#3105). Earlier workflows for intermediate commits were cancelled by subsequent pushes; do not claim these newest tests passed until latest-head CI completes.
+- All changes remain remote on `claude-code-development`; user has not pulled or locally built them.
+- This batch hardens PS4 PKG metadata and fingerprint report trust boundaries. It does not decrypt PS4 PKGs or extract protected PFS/game content; native Xbox XPR/XG serialization, shader microcode and runtime integration remain major gaps.
 
 
 
