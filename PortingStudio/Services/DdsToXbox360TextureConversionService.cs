@@ -71,11 +71,17 @@ public sealed class DdsBc23TopMipBlockReader
 
         DdsTextureInspectionReport report = new DdsTextureInspector().Inspect(
             source, cancellationToken);
-        bool isBc2OrBc3 = report.PixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) ||
-            report.PixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase);
-        if (!report.IsBlockCompressed || !isBc2OrBc3)
+        // Preserve only formats whose stored block interpretation is explicit.
+        // DXT2/DXT4 are premultiplied-alpha variants, while typeless DXGI formats
+        // require a concrete view interpretation. Neither should silently enter
+        // this byte-preserving BC2/BC3 path.
+        bool isSupportedBc2OrBc3 = report.PixelFormat is
+            "BC2/DXT3" or "BC3/DXT5" or
+            "DXGI BC2_UNORM" or "DXGI BC2_UNORM_SRGB" or
+            "DXGI BC3_UNORM" or "DXGI BC3_UNORM_SRGB";
+        if (!report.IsBlockCompressed || !isSupportedBc2OrBc3)
             throw new NotSupportedException(
-                $"DDS format '{report.PixelFormat}' is not a supported BC2/BC3 block format.");
+                $"DDS format '{report.PixelFormat}' is not an explicitly supported BC2/BC3 format.");
         if (!string.Equals(report.ResourceDimension, "Texture2D", StringComparison.Ordinal) ||
             report.Depth != 1 || report.ArraySize != 1 || report.IsCubeMap)
             throw new NotSupportedException(
