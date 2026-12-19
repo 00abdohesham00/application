@@ -95,6 +95,28 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         else Add("Package integrity", packageManifest, "INFO",
             "No prepared-package integrity manifest was found; package-wide hashes were not checked.");
 
+        string meshConversionReport = Path.Combine(root, "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
+        if (File.Exists(meshConversionReport))
+        {
+            Run("Intermediate mesh conversion", meshConversionReport, () =>
+            {
+                PreparedPackageMeshConversionVerificationResult result =
+                    new PreparedPackageMeshConversionReportVerifier().Verify(root, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "Converted PSMB files, report inventory, geometry totals and SHA-256 hashes verified.");
+        }
+        else if (files.Any(path => Path.GetExtension(path).Equals(".psmb", StringComparison.OrdinalIgnoreCase)))
+        {
+            Add("Intermediate mesh conversion", root, "FAIL",
+                "PSMB intermediates were discovered, but their batch conversion report is missing.");
+        }
+        else
+        {
+            Add("Intermediate mesh conversion", root, "INFO",
+                "No prepared-package PSMB mesh conversion batch was discovered.");
+        }
+
         string[] vertexManifests = Find(files, Xbox360VertexStreamPackageWriter.ManifestFileName);
         foreach (string manifest in vertexManifests)
         {
