@@ -1,3 +1,20 @@
+## 2026-12-19 — Prepared-package material-shader batch integration (verified)
+
+- Semantic validation now exposes the exact OBJ-to-MTL library references it already resolves safely.
+- Added `PreparedPackageMaterialShaderBatchService`: for each converted OBJ/PSMB pair, it matches referenced MTL libraries to submeshes and creates a separate verified Shader Model 3.0 HLSL package for each library that binds at least one submesh.
+- Each material package bundles only its referenced source textures unchanged, records source and texture SHA-256 identities, and is verified before staged publication. The batch emits `material-shader-batch-report.json`.
+- The unified **Build Geometry Pipeline** now runs OBJ → PSMB → matching material shader packages → vertex/index streams → aggregate readiness audit. The UI reports generated material package and matched-submesh totals.
+- The readiness auditor verifies each generated material package. Semantic validation now distinguishes `PortingStudio.Xbox360MaterialBindings.v1` from `PortingStudio.SkeletalMaterialBindings.v1`, so the two different `material-bindings.json` formats are not confused.
+- Regression coverage verifies generated material packages, internally consistent readiness, schema separation and refusal to overwrite prior outputs.
+- Windows .NET 10 PR workflow #3721 passed on head `81e8c4bdfc4fdbb7f8947280155ed7807c49ff63`: WPF Release build 0 warnings/0 errors; **985 regression checks passed / 0 failed**; TT Games DAT extraction 170/0; Xbox 360 vertex streams 41/0; semantic validation 28/0; shader generation 33/0; Xenos DDS tiler 117/0; source asset cancellation 11/0.
+- The preceding PR run #3719 exposed the material-manifest schema collision; the correction in commit `81e8c4b` is included in the passing #3721 run.
+- This remains an intermediate workflow. HLSL is not XDK-compiled microcode; textures are not native Xenos/XPR resources; no XEX or playable port is produced. Real LEGO Batman 3 validation remains outstanding.
+
+## 2026-12-19 — Geometry preflight fixture and dependency closure (verified)
+
+- Fixed the unified geometry-pipeline regression fixture to copy its referenced MTL and texture, matching the semantic preflight contract.
+- Windows .NET 10 PR workflow #3717 passed on commit `e39a5acf4006fe5e3a44a10af71cce15c12cb2a0`: **983 regression checks passed / 0 failed**, WPF build succeeded, and all focused suites passed.
+
 ## 2026-12-19 — Vertex-stream batch reconciliation (verified)
 
 - Added `PreparedPackageVertexStreamBatchReportVerifier` and integrated it into the aggregate Xbox 360 prepared-package readiness audit.
