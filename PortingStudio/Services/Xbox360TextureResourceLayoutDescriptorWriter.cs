@@ -388,21 +388,48 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
         string packageHash;
         using (var stream = new FileStream(package, FileMode.Open, FileAccess.Read, FileShare.Read,
             128 * 1024, FileOptions.SequentialScan))
+        using (IncrementalHash wholeHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
+        using (IncrementalHash mipHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
         {
-            packageHash = Convert.ToHexString(SHA256.HashData(stream));
-            if (stream.Length != encoding.TiledPayloadBytes)
+            byte[] buffer = new byte[128 * 1024];
+            long bytesRead = 0;
+            long mipBytesHashed = 0;
+            int mipIndex = 0;
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int count = stream.Read(buffer, 0, buffer.Length);
+                if (count == 0) break;
+                wholeHash.AppendData(buffer, 0, count);
+                int consumed = 0;
+                while (consumed < count && mipIndex < encoding.Mips.Count)
+                {
+                    long remaining = encoding.Mips[mipIndex].PayloadBytes - mipBytesHashed;
+                    int take = checked((int)Math.Min(count - consumed, remaining));
+                    mipHash.AppendData(buffer, consumed, take);
+                    consumed += take;
+                    mipBytesHashed = checked(mipBytesHashed + take);
+                    if (mipBytesHashed == encoding.Mips[mipIndex].PayloadBytes)
+                    {
+                        string actualMipHash = Convert.ToHexString(mipHash.GetHashAndReset());
+                        if (!string.Equals(actualMipHash, encoding.Mips[mipIndex].PayloadSha256,
+                                StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException(
+                                $"AssetScene BC Xenos mip {mipIndex} SHA-256 does not match its payload range.");
+                        mipIndex++;
+                        mipBytesHashed = 0;
+                    }
+                }
+                bytesRead = checked(bytesRead + count);
+            }
+            if (bytesRead != encoding.TiledPayloadBytes || stream.Length != encoding.TiledPayloadBytes)
                 throw new IOException("AssetScene BC Xenos payload length changed while its descriptor was being prepared.");
+            if (mipIndex != encoding.Mips.Count || mipBytesHashed != 0)
+                throw new InvalidDataException("AssetScene BC Xenos mip hashes do not cover the complete payload.");
+            packageHash = Convert.ToHexString(wholeHash.GetHashAndReset());
         }
         if (!string.Equals(packageHash, encoding.TiledPayloadSha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("AssetScene BC Xenos payload SHA-256 does not match the encoding result.");
-        for (int index = 0; index < encoding.Mips.Count; index++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            AssetSceneXenosBlockMipEncodingResult mip = encoding.Mips[index];
-            string mipHash = HashFileRange(package, mip.PayloadOffset, mip.PayloadBytes, cancellationToken);
-            if (!string.Equals(mipHash, mip.PayloadSha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"AssetScene BC Xenos mip {index} SHA-256 does not match its payload range.");
-        }
 
         long baseLength = encoding.Mips[0].PayloadBytes;
         long mipOffset = encoding.Mips.Count > 1 ? encoding.Mips[1].PayloadOffset : encoding.TiledPayloadBytes;
@@ -413,30 +440,6 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
             0, baseLength, mipOffset, encoding.TiledPayloadBytes - mipOffset,
             subresources.AsReadOnly());
         return WriteDescriptor(layout, package, package + ".layout.json", cancellationToken);
-    }
-
-    private static string HashFileRange(
-        string path, long offset, long length, CancellationToken cancellationToken)
-    {
-        if (offset < 0 || length <= 0)
-            throw new InvalidDataException("Xenos mip hash range must have a non-negative offset and positive length.");
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            64 * 1024, FileOptions.RandomAccess);
-        if (offset > stream.Length - length)
-            throw new InvalidDataException("Xenos mip hash range extends beyond the payload.");
-        stream.Position = offset;
-        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        byte[] buffer = new byte[64 * 1024];
-        long remaining = length;
-        while (remaining > 0)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            int read = stream.Read(buffer, 0, (int)Math.Min(buffer.Length, remaining));
-            if (read == 0) throw new EndOfStreamException("Xenos mip payload ended while hashing its declared range.");
-            hash.AppendData(buffer, 0, read);
-            remaining -= read;
-        }
-        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     public string WriteDescriptor(
