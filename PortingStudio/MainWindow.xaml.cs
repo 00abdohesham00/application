@@ -570,7 +570,7 @@ public partial class MainWindow : Window
             if (exportDialog.ShowDialog(this) == true)
             {
                 await Task.Run(() => new Ps4SfoMetadataComparisonReportFileService().Write(
-                    exportDialog.FileName, comparison));
+                    exportDialog.FileName, comparison, overwriteExisting: true));
                 FooterText.Text = $"Comparison report saved: {exportDialog.FileName}";
             }
 

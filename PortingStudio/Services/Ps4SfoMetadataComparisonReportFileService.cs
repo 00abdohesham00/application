@@ -23,6 +23,7 @@ public sealed class Ps4SfoMetadataComparisonReportFileService
 
     public Ps4SfoMetadataComparisonExportReport Write(
         string reportPath, Ps4SfoMetadataComparisonReport comparison,
+        bool overwriteExisting = false,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reportPath);
@@ -35,7 +36,11 @@ public sealed class Ps4SfoMetadataComparisonReportFileService
             throw new DirectoryNotFoundException("SFO comparison report destination folder does not exist.");
         FileSystemPathSafety.RejectReparsePoints(parent, "SFO comparison report destination");
         if (File.Exists(destination))
+        {
             FileSystemPathSafety.RejectReparsePoints(destination, "SFO comparison report destination");
+            if (!overwriteExisting)
+                throw new IOException("SFO comparison report already exists; overwrite was not authorized.");
+        }
         if (Directory.Exists(destination))
             throw new IOException("SFO comparison report destination is a directory.");
 
@@ -57,7 +62,7 @@ public sealed class Ps4SfoMetadataComparisonReportFileService
             cancellationToken.ThrowIfCancellationRequested();
             _ = Read(temporary, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, destination, overwrite: false);
+            File.Move(temporary, destination, overwrite: overwriteExisting);
             return report;
         }
         finally

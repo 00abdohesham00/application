@@ -208,7 +208,7 @@ try
         {
             _ = comparisonReportService.Write(
                 Path.Combine(tempRoot, "cancelled-sfo-comparison.json"),
-                sfoComparison, cancelledComparisonWrite.Token);
+                sfoComparison, cancellationToken: cancelledComparisonWrite.Token);
         }
         catch (OperationCanceledException) { cancellationObserved = true; }
         if (!cancellationObserved)
