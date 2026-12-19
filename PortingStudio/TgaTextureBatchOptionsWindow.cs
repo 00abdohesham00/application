@@ -13,7 +13,7 @@ public sealed class TgaTextureBatchOptionsWindow : Window
 
     public TgaTextureBatchOptionsWindow()
     {
-        Title = "TGA texture batch settings";
+        Title = "Xenos texture settings";
         Width = 480;
         Height = 210;
         MinWidth = 480;
