@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace PortingStudio.Services;
@@ -139,6 +140,8 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
                 {
                     Xbox360MaterialAssetPackageVerificationResult package =
                         Xbox360MaterialAssetPackageVerifier.Verify(output, cancellationToken);
+                    VerifySourceIdentity(output, "Mtl", mtl, cancellationToken);
+                    VerifySourceIdentity(output, "Psmb", psmb, cancellationToken);
                     if (package.MaterialsVerified != item.Materials ||
                         package.ShaderFilesVerified != item.ShaderFiles ||
                         package.TexturesVerified != item.BundledTextures ||
@@ -185,6 +188,63 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
         PreparedPackageMaterialShaderBatchVerificationReport Result() => new(
             issues.Count == 0, packagesVerified, materialsVerified, shaderFilesVerified,
             texturesVerified, textureBytesVerified, issues.ToArray());
+    }
+
+    private static void VerifySourceIdentity(
+        string packageDirectory, string sourceKind, string sourcePath,
+        CancellationToken cancellationToken)
+    {
+        string manifestPath = Path.Combine(packageDirectory, "asset-pipeline-manifest.json");
+        using var manifestStream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read,
+            FileShare.Read, 32 * 1024, FileOptions.SequentialScan);
+        using JsonDocument manifest = JsonDocument.Parse(manifestStream,
+            new JsonDocumentOptions { MaxDepth = 32 });
+        JsonElement root = manifest.RootElement;
+        string fileNameProperty = sourceKind == "Mtl" ? "MtlFileName" : "PsmbFileName";
+        if (!root.TryGetProperty(fileNameProperty, out JsonElement fileNameElement) ||
+            fileNameElement.ValueKind != JsonValueKind.String ||
+            !string.Equals(fileNameElement.GetString(), Path.GetFileName(sourcePath), StringComparison.Ordinal))
+            throw new InvalidDataException($"Material package {sourceKind} filename does not match its batch source.");
+
+        if (!root.TryGetProperty("SourceAssets", out JsonElement assets) ||
+            !assets.TryGetProperty(sourceKind, out JsonElement record) ||
+            !record.TryGetProperty("FileName", out JsonElement recordName) ||
+            recordName.ValueKind != JsonValueKind.String ||
+            !string.Equals(recordName.GetString(), Path.GetFileName(sourcePath), StringComparison.Ordinal) ||
+            !record.TryGetProperty("Bytes", out JsonElement bytesElement) ||
+            !bytesElement.TryGetInt64(out long expectedBytes) ||
+            !record.TryGetProperty("Sha256", out JsonElement hashElement) ||
+            hashElement.ValueKind != JsonValueKind.String)
+            throw new InvalidDataException($"Material package {sourceKind} source identity record is incomplete.");
+
+        string expectedHash = hashElement.GetString()!;
+        if (expectedBytes < 0 || expectedHash.Length != 64 || !expectedHash.All(Uri.IsHexDigit))
+            throw new InvalidDataException($"Material package {sourceKind} source identity record is invalid.");
+
+        using var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            128 * 1024, FileOptions.SequentialScan);
+        long initialLength = source.Length;
+        if (initialLength != expectedBytes)
+            throw new InvalidDataException($"Material package {sourceKind} source byte length changed after generation.");
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        long total = 0;
+        int read;
+        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            total = checked(total + read);
+            if (total > initialLength)
+                throw new IOException($"Material package {sourceKind} source grew during verification.");
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (total != initialLength || source.Length != initialLength)
+            throw new IOException($"Material package {sourceKind} source changed during verification.");
+        string actualHash = Convert.ToHexString(hash.GetHashAndReset());
+        if (!CryptographicOperations.FixedTimeEquals(
+                Convert.FromHexString(actualHash), Convert.FromHexString(expectedHash)))
+            throw new InvalidDataException($"Material package {sourceKind} source SHA-256 changed after generation.");
     }
 
     private static string ResolveRelative(string root, string relative, string description)
