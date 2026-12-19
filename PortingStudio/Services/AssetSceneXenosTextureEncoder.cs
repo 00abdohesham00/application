@@ -66,12 +66,12 @@ public sealed class AssetSceneXenosTextureEncoder
             int expectedHeight = Math.Max(1, texture.Height >> level);
             long expectedLength = checked((long)expectedWidth * expectedHeight * 4);
             if (mip.Level != level || mip.Width != expectedWidth || mip.Height != expectedHeight ||
-                mip.Depth != 1 || mip.Offset < expectedOffset || mip.Length != expectedLength)
-                throw new InvalidDataException($"AssetScene mip {level} metadata must describe tightly packed, contiguous RGBA8/BGRA8 pixels.");
+                mip.Depth != 1 || mip.Offset != expectedOffset || mip.Length != expectedLength)
+                throw new InvalidDataException($"AssetScene mip {level} metadata must describe tightly packed, contiguous RGBA8/BGRA8 pixels with no gaps.");
             expectedOffset = checked(mip.Offset + expectedLength);
         }
-        if (expectedOffset > texture.Data.LongLength)
-            throw new InvalidDataException("AssetScene mip descriptors extend beyond the embedded pixel payload.");
+        if (expectedOffset != texture.Data.LongLength)
+            throw new InvalidDataException("AssetScene mip descriptors must cover the complete embedded pixel payload without unreferenced trailing bytes.");
         if (pitchInBlocks < texture.Width || pitchInBlocks > 8192 || pitchInBlocks % 32 != 0)
             throw new ArgumentOutOfRangeException(nameof(pitchInBlocks),
                 "Base RGBA8 Xenos pitch must cover the image width and be aligned to 32 pixels.");
