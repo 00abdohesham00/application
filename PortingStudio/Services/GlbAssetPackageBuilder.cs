@@ -33,7 +33,10 @@ public sealed record GlbAssetPackageBuildResult(
     string? SkinnedVertexStreamDirectory = null,
     int SkinnedVertexStreamBatches = 0,
     long SkinnedVertexStreamPayloadBytes = 0,
-    int SkinnedVertexStreamPackagesValidated = 0);
+    int SkinnedVertexStreamPackagesValidated = 0,
+    string? StaticVertexStreamDirectory = null,
+    int StaticVertexStreamPackagesValidated = 0,
+    long StaticVertexStreamPayloadBytes = 0);
 
 /// <summary>
 /// Builds one transactional GLB interchange package containing a validated PSMB
@@ -81,6 +84,19 @@ public sealed class GlbAssetPackageBuilder
             GlbToPsmbConversionResult geometry = new GlbToPsmbConversionService().Convert(
                 source, Path.Combine(staging, "geometry.psmb"), transform, meshOptions, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+
+            const string staticVertexStreamRelativePath = "vertex-streams";
+            Xbox360VertexStreamPackageResult staticVertexStreams =
+                new Xbox360VertexStreamPackageWriter().Write(
+                    Path.Combine(staging, "geometry.psmb"),
+                    Path.Combine(staging, staticVertexStreamRelativePath),
+                    cancellationToken);
+            if (!staticVertexStreams.Verification.IsValid)
+                throw new InvalidDataException(
+                    "GLB static vertex-stream package failed read-back verification: " +
+                    string.Join("; ", staticVertexStreams.Verification.Issues.Take(32)));
+            long staticVertexStreamPayloadBytes = staticVertexStreams.Manifest.Submeshes.Sum(submesh =>
+                checked(submesh.VertexPayload.SizeBytes + submesh.IndexPayload.SizeBytes));
 
             MeshCoordinateTransform effectiveTransform = transform ?? new MeshCoordinateTransform();
             GlbSkeletalImportResult? skeletal = null;
@@ -186,6 +202,15 @@ public sealed class GlbAssetPackageBuilder
                     mtl = "materials/materials.mtl",
                     mtlReport = "materials/materials-mtl-report.json"
                 },
+                staticVertexStreams = new
+                {
+                    directory = staticVertexStreamRelativePath,
+                    manifest = Path.Combine(staticVertexStreamRelativePath,
+                        Xbox360VertexStreamPackageWriter.ManifestFileName).Replace('\\', '/'),
+                    packagesValidated = staticVertexStreams.Verification.FilesVerified,
+                    submeshes = staticVertexStreams.Manifest.SubmeshCount,
+                    payloadBytes = staticVertexStreamPayloadBytes
+                },
                 skeletal = skeletal is null ? null : new
                 {
                     schema = SkeletalInterchangeFileService.CurrentSchema,
@@ -217,6 +242,7 @@ public sealed class GlbAssetPackageBuilder
                     "PSMB is an application-defined intermediate, not an Xbox 360-native mesh resource.",
                     "Extracted image files are copied, not pixel-decoded or transcoded.",
                     "PBR metadata is preserved for interchange; shader generation and Xenos texture packing are not performed.",
+                    "Static vertex/index streams are application-defined intermediates, not native Xbox 360 fetch declarations or XG/XPR resources.",
                     "When one skinned mesh node is present, neutral skeleton/weights/optional animation, primitive-to-material bindings, a palette-planning sidecar and application-defined skinned vertex/index streams are included; these are not native Xbox 360 skinning or animation resources.",
                     "PS4 encrypted package extraction, proprietary game-resource decoding, executable conversion and runtime validation are not performed."
                 }
@@ -273,7 +299,10 @@ public sealed class GlbAssetPackageBuilder
                 skinnedStreams is null ? null : Path.Combine(destination, skinnedVertexStreamRelativePath!),
                 skinnedStreams?.Manifest.Batches.Count ?? 0,
                 skinnedStreams?.Verification.PayloadBytes ?? 0,
-                semanticValidation.SkinnedVertexStreamPackagesChecked);
+                semanticValidation.SkinnedVertexStreamPackagesChecked,
+                Path.Combine(destination, staticVertexStreamRelativePath),
+                staticVertexStreams.Verification.FilesVerified,
+                staticVertexStreamPayloadBytes);
         }
         catch
         {
