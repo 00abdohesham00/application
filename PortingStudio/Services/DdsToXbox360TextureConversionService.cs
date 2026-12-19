@@ -188,6 +188,19 @@ public sealed class DdsToXbox360TextureConversionService
                 source.WidthInBlocks, source.HeightInBlocks, pitchInBlocks,
                 BytesPerBlock, endianMode),
             cancellationToken);
+
+        // Reserve both the declared padded rows and the conservative reference
+        // tiled-address extent. The logical-pixel span alone is not a complete
+        // backing range for the descriptor's declared pitch.
+        long paddedPitchBytes = checked((long)pitchInBlocks * source.HeightInBlocks * BytesPerBlock);
+        long addressUpperBound = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
+            source.WidthInBlocks, source.HeightInBlocks, pitchInBlocks, BytesPerBlock);
+        long requiredStorageBytes = Math.Max(paddedPitchBytes, addressUpperBound);
+        if (requiredStorageBytes <= 0 || requiredStorageBytes > MaximumOutputBytes)
+            throw new InvalidDataException("Padded DDS Xenos surface exceeds the 512 MiB output limit.");
+        cancellationToken.ThrowIfCancellationRequested();
+        if (tiled.LongLength < requiredStorageBytes)
+            Array.Resize(ref tiled, checked((int)requiredStorageBytes));
         if (tiled.Length <= 0 || tiled.LongLength > MaximumOutputBytes)
             throw new InvalidDataException("Encoded Xenos texture exceeds the 512 MiB output limit.");
 
@@ -220,7 +233,7 @@ public sealed class DdsToXbox360TextureConversionService
                     "Only one non-cubemap 2D texture and its top mip are converted; lower mips, arrays, cubemaps and volumes are not handled.",
                     "The 16-byte BC2/BC3 blocks are preserved without decoding; no source-game format mapping or Xenos GPU format code is inferred.",
                     "Pitch and endian mode are explicit caller inputs; no title-specific texture layout is inferred.",
-                    "Output is the minimum address span referenced by logical blocks with zero-filled holes, not a certified native Xbox 360 GPU allocation or XPR/XG resource.",
+                    "Output is zero-padded to cover the declared pitch rows and conservative Xenia-reference tiled-address upper bound; this is not a certified native Xbox 360 GPU allocation or XPR/XG resource.",
                     "Native GPU metadata, sampler state, runtime binding and game-specific resource registration remain unimplemented."
                 ]);
             string manifestPath = Path.Combine(staging, manifestFileName);

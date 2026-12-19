@@ -113,6 +113,88 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
         return WriteDescriptor(layout, dataPath, destination, cancellationToken);
     }
 
+    public string WriteDdsBc23TopMipSurface(
+        string packageDirectory,
+        DdsXbox360TextureConversionManifest manifest,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageDirectory);
+        ArgumentNullException.ThrowIfNull(manifest);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        string directory = Path.GetFullPath(packageDirectory);
+        if (!Directory.Exists(directory))
+            throw new DirectoryNotFoundException("DDS Xenos package directory was not found.");
+        FileSystemPathSafety.RejectReparsePoints(directory, "DDS Xenos package directory");
+
+        if (manifest.SchemaVersion != 1 ||
+            manifest.Width is < 1 or > 8192 || manifest.Height is < 1 or > 8192 ||
+            manifest.WidthInBlocks != (manifest.Width + 3) / 4 ||
+            manifest.HeightInBlocks != (manifest.Height + 3) / 4 ||
+            manifest.BytesPerBlock != 16 ||
+            manifest.PitchInBlocks < manifest.WidthInBlocks ||
+            manifest.PitchInBlocks > 8192 || manifest.PitchInBlocks % 32 != 0 ||
+            !Enum.IsDefined(manifest.EndianMode) ||
+            manifest.OutputBytes <= 0 ||
+            manifest.OutputBytes > Xbox360TextureResourceLayoutReader.MaximumPackageBytes ||
+            !IsSha256(manifest.OutputSha256))
+            throw new InvalidDataException("DDS Xenos manifest does not describe a supported schema-v1 BC2/BC3 top-mip surface.");
+
+        Xbox360TextureResourceFormat format = manifest.SourcePixelFormat is
+            "BC2/DXT3" or "DXGI BC2_UNORM" or "DXGI BC2_UNORM_SRGB"
+            ? Xbox360TextureResourceFormat.BC2
+            : manifest.SourcePixelFormat is
+                "BC3/DXT5" or "DXGI BC3_UNORM" or "DXGI BC3_UNORM_SRGB"
+                ? Xbox360TextureResourceFormat.BC3
+                : throw new NotSupportedException(
+                    $"DDS format '{manifest.SourcePixelFormat}' cannot be represented by this BC2/BC3 layout writer.");
+
+        string manifestPath = Path.Combine(directory, "texture.xenos2d.json");
+        DdsXbox360TextureVerificationReport packageVerification =
+            new DdsXbox360TextureConversionVerifier().Verify(
+                manifestPath, sourceDdsPath: null, cancellationToken);
+        if (!packageVerification.IsValid)
+            throw new InvalidDataException(
+                "DDS Xenos package must pass manifest and payload verification before descriptor creation: " +
+                string.Join("; ", packageVerification.Issues));
+
+        string dataPath = Path.Combine(directory, "texture.xenos2d");
+        var layout = new Xbox360TextureResourceLayout(
+            1,
+            Xbox360TextureResourceDimension.Texture2D,
+            manifest.Width,
+            manifest.Height,
+            1,
+            1,
+            format,
+            manifest.EndianMode,
+            true,
+            false,
+            0,
+            0,
+            0,
+            manifest.OutputBytes,
+            manifest.OutputBytes,
+            0,
+            new[]
+            {
+                new Xbox360TextureResourceSubresource(
+                    0, 0, 0, manifest.OutputBytes,
+                    manifest.WidthInBlocks, manifest.HeightInBlocks, 1, manifest.PitchInBlocks)
+            });
+
+        Xbox360TextureResourceLayoutValidation validation =
+            new Xbox360TextureResourceLayoutReader().Validate(layout, cancellationToken);
+        if (!validation.IsValid)
+            throw new InvalidDataException(
+                "Generated DDS Xenos resource descriptor failed schema validation: " +
+                string.Join(" ", validation.Errors));
+
+        return WriteDescriptor(
+            layout, dataPath,
+            Path.Combine(directory, TgaLayoutFileName), cancellationToken);
+    }
+
     public string WriteDescriptor(
         Xbox360TextureResourceLayout layout,
         string packagePath,

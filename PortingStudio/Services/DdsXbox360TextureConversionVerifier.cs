@@ -96,9 +96,13 @@ public sealed class DdsXbox360TextureConversionVerifier
             if (!string.Equals(manifest.Conversion, ExpectedConversion, StringComparison.Ordinal))
                 issues.Add("Manifest conversion declaration is missing or unsupported.");
             if (string.IsNullOrWhiteSpace(manifest.SourceFileName) ||
+                manifest.SourceFileName.Length > 260 ||
                 Path.GetFileName(manifest.SourceFileName) != manifest.SourceFileName ||
-                manifest.SourceFileName.Contains(':'))
-                issues.Add("Manifest source file name is unsafe.");
+                manifest.SourceFileName.Contains(':') ||
+                manifest.SourceFileName.Contains('/') ||
+                manifest.SourceFileName.Contains('\\') ||
+                manifest.SourceFileName.Any(char.IsControl))
+                issues.Add("Manifest source file name is unsafe or exceeds its bounded filename limit.");
             if (manifest.SourceBytes < 128 || manifest.SourceBytes > MaximumPayloadBytes)
                 issues.Add("Manifest source byte count is outside the supported range.");
             if (!IsSha256(manifest.SourceSha256))
@@ -124,7 +128,7 @@ public sealed class DdsXbox360TextureConversionVerifier
             if (manifest.OutputBytes <= 0 || manifest.OutputBytes > MaximumPayloadBytes)
                 issues.Add("Manifest output byte count is outside the supported range.");
             if (manifest.Limitations is null || manifest.Limitations.Count is < 1 or > 32 ||
-                manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 2048))
+                manifest.Limitations.Any(item => string.IsNullOrWhiteSpace(item) || item.Length > 2048 || item.Any(char.IsControl)))
                 issues.Add("Manifest limitations are missing or outside supported bounds.");
 
             if (issues.Count > 0)
@@ -136,25 +140,50 @@ public sealed class DdsXbox360TextureConversionVerifier
             string outputPath = Path.Combine(directory, ExpectedOutputFileName);
             FileSystemPathSafety.RejectReparsePoints(outputPath, "Xenos texture output");
 
-            var expectedFiles = new HashSet<string>(StringComparer.Ordinal)
+            StringComparer packagePathComparer = OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var requiredFiles = new HashSet<string>(packagePathComparer)
             {
                 Path.GetFileName(manifestFullPath),
                 ExpectedOutputFileName
             };
+            var allowedFiles = new HashSet<string>(packagePathComparer)
+            {
+                Path.GetFileName(manifestFullPath),
+                ExpectedOutputFileName,
+                Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName
+            };
+            bool layoutDescriptorPresent = false;
             int entryCount = 0;
             foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (++entryCount > 2)
+                if (++entryCount > 3)
                     throw new InvalidDataException("Xenos texture package contains unexpected files or directories.");
                 FileAttributes attributes = File.GetAttributes(entryPath);
                 if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
                     throw new InvalidDataException("Xenos texture package cannot contain subdirectories or reparse points.");
-                if (!expectedFiles.Remove(Path.GetFileName(entryPath)))
+                string entryName = Path.GetFileName(entryPath);
+                if (!allowedFiles.Remove(entryName))
                     throw new InvalidDataException("Xenos texture package contains an unlisted or duplicate file.");
+                requiredFiles.Remove(entryName);
+                if (packagePathComparer.Equals(entryName,
+                    Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName))
+                    layoutDescriptorPresent = true;
             }
-            if (expectedFiles.Count != 0)
+            if (requiredFiles.Count != 0)
                 throw new InvalidDataException("Xenos texture package is missing its manifest or texture payload.");
+
+            if (layoutDescriptorPresent)
+            {
+                string layoutPath = Path.Combine(
+                    directory, Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName);
+                Xbox360TextureResourceLayout layout =
+                    new Xbox360TextureResourceLayoutReader().Read(layoutPath, cancellationToken);
+                if (!MatchesDdsLayout(layout, manifest))
+                    throw new InvalidDataException(
+                        "Xenos texture layout descriptor does not match the DDS manifest's dimensions, BC format, pitch, endian mode, mip range, or payload.");
+            }
 
             (actualOutputHash, actualOutputBytes) = HashFile(outputPath, cancellationToken);
             if (actualOutputBytes != manifest.OutputBytes)
@@ -189,6 +218,16 @@ public sealed class DdsXbox360TextureConversionVerifier
                             manifest.PitchInBlocks, manifest.BytesPerBlock,
                             manifest.EndianMode),
                         cancellationToken);
+                    long paddedPitchBytes = checked(
+                        (long)manifest.PitchInBlocks * source.HeightInBlocks * manifest.BytesPerBlock);
+                    long addressUpperBound = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
+                        source.WidthInBlocks, source.HeightInBlocks,
+                        manifest.PitchInBlocks, manifest.BytesPerBlock);
+                    long requiredStorageBytes = Math.Max(paddedPitchBytes, addressUpperBound);
+                    if (requiredStorageBytes > MaximumPayloadBytes)
+                        throw new InvalidDataException("Replayed DDS Xenos surface exceeds the 512 MiB output limit.");
+                    if (replayed.LongLength < requiredStorageBytes)
+                        Array.Resize(ref replayed, checked((int)requiredStorageBytes));
                     if (replayed.LongLength != actualOutputBytes)
                     {
                         issues.Add("Replayed Xenos texture length differs from the packaged output.");
@@ -232,6 +271,40 @@ public sealed class DdsXbox360TextureConversionVerifier
         return new DdsXbox360TextureVerificationReport(
             issues.Count == 0, sourceVerified, conversionReplayed,
             actualOutputBytes, actualOutputHash, issues.AsReadOnly());
+    }
+
+    private static bool MatchesDdsLayout(
+        Xbox360TextureResourceLayout layout,
+        DdsXbox360TextureConversionManifest manifest)
+    {
+        Xbox360TextureResourceFormat expectedFormat = manifest.SourcePixelFormat is
+            "BC2/DXT3" or "DXGI BC2_UNORM" or "DXGI BC2_UNORM_SRGB"
+            ? Xbox360TextureResourceFormat.BC2
+            : Xbox360TextureResourceFormat.BC3;
+
+        if (manifest.Width > 8192 || manifest.Height > 8192 ||
+            layout.SchemaVersion != 1 ||
+            layout.Dimension != Xbox360TextureResourceDimension.Texture2D ||
+            layout.Width != manifest.Width || layout.Height != manifest.Height ||
+            layout.Depth != 1 || layout.ArraySize != 1 ||
+            layout.Format != expectedFormat ||
+            layout.EndianMode != manifest.EndianMode ||
+            !layout.IsTiled || layout.PackedMipTail ||
+            layout.MinimumMipLevel != 0 || layout.MaximumMipLevel != 0 ||
+            layout.BaseDataOffset != 0 || layout.BaseDataLength != manifest.OutputBytes ||
+            layout.MipDataOffset != manifest.OutputBytes || layout.MipDataLength != 0 ||
+            layout.Subresources is null || layout.Subresources.Count != 1)
+            return false;
+
+        Xbox360TextureResourceSubresource subresource = layout.Subresources[0];
+        return subresource.MipLevel == 0 &&
+            subresource.ArraySlice == 0 &&
+            subresource.DataOffset == 0 &&
+            subresource.DataLength == manifest.OutputBytes &&
+            subresource.WidthInBlocks == manifest.WidthInBlocks &&
+            subresource.HeightInBlocks == manifest.HeightInBlocks &&
+            subresource.DepthInBlocks == 1 &&
+            subresource.PitchInBlocks == manifest.PitchInBlocks;
     }
 
     private static (string Sha256, long BytesRead) HashFile(

@@ -1,8 +1,11 @@
-## TGA padded-storage test correction (2026-12-19; CI pending)
+## DDS BC2/BC3 resource-layout integration (2026-12-19; CI pending)
 
-- Windows Xenos suite now passes the new TGA output padding, descriptor round-trip, optional-sidecar cross-check, and address-auditor coverage checks.
-- The run reported 101 passed and 1 failed; the remaining failure was an overly narrow test assertion. The verifier correctly rejected a removed required JSON property with a message naming `createdUtc`, while the test only searched for the word "timestamp". Updated the assertion to accept either accurate rejection message.
-- No relaxation of manifest validation was made. The latest CI rerun must confirm the corrected assertion.
+- DDS top-mip output now zero-pads to cover declared pitch rows and the conservative Xenia-reference 2D tiled-address upper bound; manifest length/hash and source replay include the padded bytes.
+- Added `WriteDdsBc23TopMipSurface` to create a schema-v1 BC2/BC3 layout sidecar only after the DDS manifest and payload pass verification.
+- DDS verifier now accepts exactly the two original package files plus one optional known layout sidecar, and cross-checks sidecar format, dimensions, block dimensions, pitch, endian mode, mip range and payload byte range. It also rejects cross-platform path-like source filenames and control characters.
+- WPF DDS top-mip export now creates and verifies the resource descriptor/package, then runs final source replay with the sidecar present. DDS dimensions above 8192 texels still export and replay, but skip the current schema-v1 descriptor because its dimension bound is lower.
+- Added tests for padded DDS extent, BC3 descriptor + package + replay agreement, address-audit coverage, sidecar tampering, BC2 DXT3 descriptor mapping and unsafe source filenames.
+- CI must complete for the exact latest head before this batch is treated as verified.
 
 
 

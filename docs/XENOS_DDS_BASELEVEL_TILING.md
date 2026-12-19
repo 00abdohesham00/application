@@ -129,3 +129,8 @@ The TGA package verifier accepts either the original two-file package or the sam
 ### TGA tiled storage extent correction
 
 The TGA RGBA8 encoder now pads its output to at least both the declared pitch-row byte count and the conservative Xenia-reference 2D tiled-address upper bound. The tile function's minimum logical-pixel address span is not by itself sufficient to back a reusable descriptor with the declared pitch. Padding bytes are zero-filled and included in the package SHA-256. Focused tests assert the output covers the upper bound and that the generated descriptor passes the address auditor.
+
+
+### DDS BC2/BC3 top-mip resource descriptors
+
+The single-top-mip DDS BC2/BC3 converter now pads output to cover both declared pitch rows and the conservative Xenia-reference tiled-address upper bound. Its verifier replays the same padded output and accepts one optional `texture.xenos2d.layout.json` sidecar, cross-checking BC2/BC3 format, texel/block dimensions, pitch, endian mode, mip range and exact payload range. The descriptor writer first verifies the two-file DDS package, then emits the schema-v1 layout. The WPF export writes and verifies this sidecar for dimensions within the schema-v1 8192-texel limit, then performs final source replay with the sidecar present. Larger DDS textures still export and source-replay, but skip the schema-v1 sidecar until its dimension bounds are expanded.

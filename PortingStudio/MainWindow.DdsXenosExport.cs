@@ -110,20 +110,41 @@ public partial class MainWindow
             DdsXbox360TextureConversionResult result = await Task.Run(
                 () => new DdsToXbox360TextureConversionService().ConvertTopMip(
                     sourcePath, outputDirectory, pitchInBlocks, Xbox360TextureEndianMode.None, token));
+            string? layoutPath = null;
+            Xbox360TextureResourcePackageVerificationReport? resourceVerification = null;
+            if (result.Manifest.Width <= 8192 && result.Manifest.Height <= 8192)
+            {
+                layoutPath = await Task.Run(
+                    () => new Xbox360TextureResourceLayoutDescriptorWriter()
+                        .WriteDdsBc23TopMipSurface(result.OutputDirectory, result.Manifest, token), token);
+                resourceVerification = await Task.Run(
+                    () => new Xbox360TextureResourcePackageVerifier().Verify(
+                        layoutPath, result.TextureDataPath, token), token);
+                if (!resourceVerification.IsValid)
+                    throw new InvalidDataException(
+                        "The generated DDS Xenos resource descriptor/package did not pass verification: " +
+                        string.Join("; ", resourceVerification.Errors));
+            }
+
             DdsXbox360TextureVerificationReport verification = await Task.Run(
                 () => new DdsXbox360TextureConversionVerifier().Verify(
-                    result.ManifestPath, sourcePath, token));
+                    result.ManifestPath, sourcePath, token), token);
             if (!verification.IsValid || !verification.SourceVerified ||
                 !verification.ConversionReplayed)
                 throw new InvalidDataException(
-                    "The generated DDS Xenos package did not pass source replay verification: " +
+                    "The generated DDS Xenos package did not pass source replay and descriptor verification: " +
                     string.Join("; ", verification.Issues));
 
-            StatusText.Text = "DDS BC2/BC3 Xenos surface package verified";
+            StatusText.Text = layoutPath is null
+                ? "DDS BC2/BC3 Xenos surface package verified (layout sidecar skipped)"
+                : "DDS BC2/BC3 Xenos surface package and layout descriptor verified";
             FooterText.Text =
                 $"{result.Manifest.SourcePixelFormat} {result.Manifest.Width}x{result.Manifest.Height}; " +
                 $"top mip only; pitch {result.Manifest.PitchInBlocks} blocks; " +
-                $"{verification.ActualOutputBytes:N0} bytes; source replay passed.";
+                $"{verification.ActualOutputBytes:N0} bytes; source replay passed; " +
+                (resourceVerification is null
+                    ? "schema-v1 layout sidecar skipped because dimensions exceed its current limit."
+                    : $"resource descriptor verified; package SHA-256 {resourceVerification.PackageSha256}.");
 
             MessageBox.Show(this,
                 "DDS XENOS TOP-MIP PACKAGE CREATED\n\n" +
@@ -135,6 +156,9 @@ public partial class MainWindow
                 $"Pitch: {result.Manifest.PitchInBlocks} blocks\n" +
                 $"Endian mode: {result.Manifest.EndianMode}\n" +
                 $"Output bytes: {verification.ActualOutputBytes:N0}\n" +
+                (layoutPath is null
+                    ? "Resource descriptor: not emitted (dimensions exceed schema-v1 limits).\n"
+                    : $"Resource descriptor: {layoutPath}\nPackage SHA-256: {resourceVerification!.PackageSha256}\n") +
                 "SHA-256 and source replay verification: PASSED\n\n" +
                 "Only the top mip is converted. This is an intermediate Xenos tiled block surface, not a native XPR/XG resource; lower mips, native GPU metadata, game-specific format mapping, and runtime bindings are not generated.",
                 "DDS Xenos export complete", MessageBoxButton.OK, MessageBoxImage.Information);

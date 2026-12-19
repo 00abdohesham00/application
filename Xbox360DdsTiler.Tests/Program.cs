@@ -427,10 +427,65 @@ try
             sourcePath, outputPath, pitchInBlocks: 32, Xbox360TextureEndianMode.Swap8In16);
     string manifestPath = converted.ManifestPath;
 
+    long ddsAddressUpperBound = Xbox360TextureAddressExtentCalculator.Calculate2DUpperBound(
+        converted.Manifest.WidthInBlocks, converted.Manifest.HeightInBlocks,
+        converted.Manifest.PitchInBlocks, converted.Manifest.BytesPerBlock);
+    Check("DDS BC2/BC3 converter pads output to its conservative tiled-address extent",
+        converted.Manifest.OutputBytes >= ddsAddressUpperBound &&
+        new FileInfo(converted.TextureDataPath).Length == converted.Manifest.OutputBytes);
+
     DdsXbox360TextureVerificationReport verified =
         new DdsXbox360TextureConversionVerifier().Verify(manifestPath, sourcePath);
     Check("DDS-to-Xenos verifier accepts an authentic conversion and replays its bytes",
         verified.IsValid && verified.SourceVerified && verified.ConversionReplayed);
+
+    string ddsLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
+        .WriteDdsBc23TopMipSurface(converted.OutputDirectory, converted.Manifest);
+    Xbox360TextureResourcePackageVerificationReport ddsResourcePackage =
+        new Xbox360TextureResourcePackageVerifier().Verify(ddsLayoutPath, converted.TextureDataPath);
+    DdsXbox360TextureVerificationReport ddsWithLayoutVerified =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath, sourcePath);
+    Check("DDS BC3 descriptor, package verifier and source replay agree on one output",
+        ddsResourcePackage.IsValid && ddsWithLayoutVerified.IsValid &&
+        ddsWithLayoutVerified.SourceVerified && ddsWithLayoutVerified.ConversionReplayed);
+
+    Xbox360TextureResourceLayout ddsLayout =
+        new Xbox360TextureResourceLayoutReader().Read(ddsLayoutPath);
+    Xbox360TextureResourceAddressAuditReport ddsAddressAudit =
+        new Xbox360TextureResourceAddressAuditor().Audit(ddsLayout);
+    Check("DDS BC3 descriptor covers the conservative tiled-address upper bound",
+        ddsAddressAudit.LayoutIsStructurallyValid &&
+        ddsAddressAudit.AllSubresourcesAssessable &&
+        ddsAddressAudit.AllDeclaredRangesCoverConservativeUpperBounds);
+
+    string originalDdsLayout = File.ReadAllText(ddsLayoutPath);
+    JsonNode tamperedDdsLayout = JsonNode.Parse(originalDdsLayout)!;
+    tamperedDdsLayout["width"] = converted.Manifest.Width + 4;
+    tamperedDdsLayout["subresources"]![0]!["widthInBlocks"] =
+        converted.Manifest.WidthInBlocks + 1;
+    File.WriteAllText(ddsLayoutPath, tamperedDdsLayout.ToJsonString());
+    DdsXbox360TextureVerificationReport mismatchedDdsLayoutRejected =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath);
+    Check("DDS verifier rejects a layout sidecar that disagrees with its manifest",
+        !mismatchedDdsLayoutRejected.IsValid &&
+        mismatchedDdsLayoutRejected.Issues.Any(issue =>
+            issue.Contains("layout descriptor", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(ddsLayoutPath, originalDdsLayout);
+
+    string bc2SourcePath = Path.Combine(conversionRoot, "source-bc2.dds");
+    string bc2OutputPath = Path.Combine(conversionRoot, "converted-bc2");
+    File.WriteAllBytes(bc2SourcePath, MakeDds("DXT3", 64, 32, 16));
+    DdsXbox360TextureConversionResult bc2Converted =
+        new DdsToXbox360TextureConversionService().ConvertTopMip(
+            bc2SourcePath, bc2OutputPath, pitchInBlocks: 32, Xbox360TextureEndianMode.None);
+    string bc2LayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
+        .WriteDdsBc23TopMipSurface(bc2Converted.OutputDirectory, bc2Converted.Manifest);
+    Xbox360TextureResourceLayout bc2Layout =
+        new Xbox360TextureResourceLayoutReader().Read(bc2LayoutPath);
+    Check("DDS BC2 DXT3 output receives a BC2 resource descriptor",
+        bc2Layout.Format == Xbox360TextureResourceFormat.BC2 &&
+        new DdsXbox360TextureConversionVerifier().Verify(
+            bc2Converted.ManifestPath, bc2SourcePath).IsValid);
 
     bool ReaderRejectsFormat(string fileName, byte[] bytes)
     {
@@ -465,6 +520,17 @@ try
         explicitSrgb.SourcePixelFormat == "DXGI BC3_UNORM_SRGB");
 
     string originalConversionManifest = File.ReadAllText(manifestPath);
+    var unsafeDdsSourceName = JsonNode.Parse(originalConversionManifest)!.AsObject();
+    unsafeDdsSourceName["sourceFileName"] = "../escape.dds";
+    File.WriteAllText(manifestPath, unsafeDdsSourceName.ToJsonString());
+    DdsXbox360TextureVerificationReport unsafeDdsSourceNameRejected =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath);
+    File.WriteAllText(manifestPath, originalConversionManifest);
+    Check("DDS verifier rejects path-like source filenames on every platform",
+        !unsafeDdsSourceNameRejected.IsValid &&
+        unsafeDdsSourceNameRejected.Issues.Any(issue =>
+            issue.Contains("filename", StringComparison.OrdinalIgnoreCase)));
+
     var ambiguousFormatManifest = JsonNode.Parse(originalConversionManifest)!.AsObject();
     ambiguousFormatManifest["sourcePixelFormat"] = "BC2/DXT2 (premultiplied alpha)";
     File.WriteAllText(manifestPath, ambiguousFormatManifest.ToJsonString(
