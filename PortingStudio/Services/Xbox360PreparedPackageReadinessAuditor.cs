@@ -180,12 +180,12 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     report.Items is null || report.SourcesDiscovered < 1 ||
                     report.ScenesWritten != report.SourcesDiscovered ||
                     report.Items.Count != report.ScenesWritten || report.MeshesWritten < 0 ||
-                    report.MaterialsWritten < 0)
+                    report.MaterialsWritten < 0 || report.TexturesWritten < 0)
                     throw new InvalidDataException("AssetScene batch report header or aggregate counts are invalid.");
 
                 var expectedScenes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var expectedManifests = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                int meshes = 0, materials = 0;
+                int meshes = 0, materials = 0, textures = 0;
                 foreach (PreparedPackageAssetSceneBatchItem? item in report.Items)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -201,7 +201,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                         !item.DependencyManifestRelativePath.EndsWith(".assetscene.dependencies.v1.json", StringComparison.OrdinalIgnoreCase) ||
                         !IsSha256(item.SourceSha256) || !IsSha256(item.SceneSha256) ||
                         !IsSha256(item.DependencyManifestSha256) || item.MeshCount < 1 ||
-                        item.MaterialCount < 0 || item.WarningCount < 0 ||
+                        item.MaterialCount < 0 || item.TextureCount < 0 || item.WarningCount < 0 ||
                         !expectedScenes.Add(item.SceneRelativePath) ||
                         !expectedManifests.Add(item.DependencyManifestRelativePath))
                         throw new InvalidDataException("AssetScene batch report contains an unsafe, duplicate or incomplete item.");
@@ -216,8 +216,14 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                         !string.Equals(ComputeSha256File(scenePath), item.SceneSha256, StringComparison.OrdinalIgnoreCase) ||
                         !string.Equals(ComputeSha256File(manifestPath), item.DependencyManifestSha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException($"AssetScene batch source/output hash mismatch for {item.SourceRelativePath}.");
+                    AssetScene scene = AssetSceneJson.Read(scenePath);
+                    if (scene.Meshes.Count != item.MeshCount ||
+                        scene.Materials.Count != item.MaterialCount ||
+                        scene.Textures.Count != item.TextureCount)
+                        throw new InvalidDataException($"AssetScene batch item counts do not match its document: {item.SourceRelativePath}.");
                     meshes = checked(meshes + item.MeshCount);
                     materials = checked(materials + item.MaterialCount);
+                    textures = checked(textures + item.TextureCount);
                 }
 
                 string batchDirectory = Path.GetDirectoryName(batchReportPath)!;
@@ -231,9 +237,9 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
                 if (!expectedScenes.SetEquals(actualScenes) || !expectedManifests.SetEquals(actualManifests))
                     throw new InvalidDataException("AssetScene batch report does not describe the exact scene and dependency-manifest file set.");
-                if (meshes != report.MeshesWritten || materials != report.MaterialsWritten)
-                    throw new InvalidDataException("AssetScene batch report mesh/material totals do not match its items.");
-            }, "Batch report source mappings, exact scene/manifest inventory, geometry/material totals and source/output SHA-256 hashes verified.");
+                if (meshes != report.MeshesWritten || materials != report.MaterialsWritten || textures != report.TexturesWritten)
+                    throw new InvalidDataException("AssetScene batch report mesh/material/texture totals do not match its items.");
+            }, "Batch report source mappings, exact scene/manifest inventory, geometry/material/texture totals and source/output SHA-256 hashes verified.");
         }
         if (assetSceneBatchReports.Length == 0 &&
             assetSceneDocuments.Any(file => IsWithin(Path.Combine(root, "Xbox360-Preparation", "AssetScenes"), file)))

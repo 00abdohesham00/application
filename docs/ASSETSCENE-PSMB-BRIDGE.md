@@ -37,3 +37,6 @@ Coordinate metadata now distinguishes an explicitly unknown source convention fr
 ### OBJ/MTL diffuse texture payloads
 
 The OBJ AssetScene adapter now resolves supported MTL `map_Kd` image paths and decodes PNG, JPEG, BMP and TIFF images into linear-memory BGRA8 sRGB TextureAsset payloads. Material `diffuse` slots reference the resulting content-derived texture IDs. Each texture records the original image SHA-256 and a decode step. Missing and unsupported image files remain explicit losses; they are never represented by placeholder bytes. The conversion is an interchange decode only and does not claim native PS4 or Xbox 360 texture compatibility.
+
+
+The prepared-package AssetScene batch report now counts embedded textures per scene and in aggregate. The readiness auditor reloads each scene and reconciles mesh, material and texture totals against the report. The WPF pipeline summary displays all three asset counts. PSMB export remains explicitly loss-aware: it records that texture-slot bindings and texture payloads are not represented by the PSMB format.

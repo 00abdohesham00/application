@@ -91,7 +91,8 @@ f 1/1/1 2/2/1 3/3/1
         psmbResult.VerifiedExport.ReadBack.Submeshes.Single().MaterialName == "body");
     Check("PSMB conversion reports material and texture losses explicitly",
         psmbResult.Losses.Any(x => x.Contains("shader parameters", StringComparison.OrdinalIgnoreCase)) &&
-        psmbResult.Losses.Any(x => x.Contains("DiffuseTexture", StringComparison.OrdinalIgnoreCase)) &&
+        psmbResult.Losses.Any(x => x.Contains("texture-slot bindings", StringComparison.OrdinalIgnoreCase)) &&
+        psmbResult.Losses.Any(x => x.Contains("Texture", StringComparison.OrdinalIgnoreCase) && x.Contains("payload", StringComparison.OrdinalIgnoreCase)) &&
         psmbResult.Losses.Any(x => x.Contains("MaterialLibraryProvenance", StringComparison.OrdinalIgnoreCase)));
 
     var positionStream = mesh.Streams.Single(stream =>

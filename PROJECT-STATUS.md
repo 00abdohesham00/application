@@ -1087,3 +1087,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added source-size, decoded-pixel and decoded-byte limits; unsupported extensions and missing files remain explicit material losses rather than fabricated textures.
 - Added an OBJ adapter regression fixture that verifies a real PNG becomes an embedded texture and that the material's diffuse slot resolves to that texture.
 - This is an interchange-level image decode, not PS4-native texture decoding or Xenos/XPR serialization.
+
+
+## 2026-12-19 — Prepared-package texture accounting and integration
+
+- Extended AssetScene batch item, report and result data to count embedded texture assets as well as meshes and materials.
+- The aggregate readiness auditor now independently reloads each generated scene, reconciles its mesh/material/texture counts against the batch item, and checks aggregate texture totals.
+- Updated the WPF prepared-pipeline completion summary to display AssetScene texture totals.
+- Expanded the prepared-package integration fixture to include an actual MTL diffuse PNG and verify it is embedded and linked after the full batch-import stage.
+- Updated the PSMB loss test: texture payloads are now present in AssetScene, but PSMB still explicitly reports that it cannot carry texture-slot bindings or texture payloads.

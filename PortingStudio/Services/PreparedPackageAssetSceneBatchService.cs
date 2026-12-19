@@ -13,6 +13,7 @@ public sealed record PreparedPackageAssetSceneBatchItem(
     string DependencyManifestSha256,
     int MeshCount,
     int MaterialCount,
+    int TextureCount,
     int WarningCount);
 
 public sealed record PreparedPackageAssetSceneBatchReport(
@@ -21,6 +22,7 @@ public sealed record PreparedPackageAssetSceneBatchReport(
     int ScenesWritten,
     int MeshesWritten,
     int MaterialsWritten,
+    int TexturesWritten,
     IReadOnlyList<PreparedPackageAssetSceneBatchItem> Items);
 
 public sealed record PreparedPackageAssetSceneBatchResult(
@@ -29,6 +31,7 @@ public sealed record PreparedPackageAssetSceneBatchResult(
     int ScenesWritten,
     int MeshesWritten,
     int MaterialsWritten,
+    int TexturesWritten,
     IReadOnlyList<PreparedPackageAssetSceneBatchItem> Items);
 
 /// <summary>
@@ -97,7 +100,7 @@ public sealed class PreparedPackageAssetSceneBatchService
             ToRelative(root, left), ToRelative(root, right)));
         string output = Path.Combine(root, "Xbox360-Preparation", "AssetScenes");
         if (sources.Count == 0)
-            return new PreparedPackageAssetSceneBatchResult(output, 0, 0, 0, 0, Array.Empty<PreparedPackageAssetSceneBatchItem>());
+            return new PreparedPackageAssetSceneBatchResult(output, 0, 0, 0, 0, 0, Array.Empty<PreparedPackageAssetSceneBatchItem>());
         if (Directory.Exists(output) || File.Exists(output))
             throw new IOException("AssetScene batch output already exists; use a fresh prepared package.");
 
@@ -108,7 +111,7 @@ public sealed class PreparedPackageAssetSceneBatchService
         string staging = output + ".staging-" + Guid.NewGuid().ToString("N");
         Directory.CreateDirectory(staging);
         var items = new List<PreparedPackageAssetSceneBatchItem>(sources.Count);
-        int meshesWritten = 0, materialsWritten = 0;
+        int meshesWritten = 0, materialsWritten = 0, texturesWritten = 0;
         try
         {
             foreach (string source in sources)
@@ -156,6 +159,7 @@ public sealed class PreparedPackageAssetSceneBatchService
                 WriteDurable(manifestPath, manifestBytes);
                 meshesWritten = checked(meshesWritten + roundTrip.Meshes.Count);
                 materialsWritten = checked(materialsWritten + roundTrip.Materials.Count);
+                texturesWritten = checked(texturesWritten + roundTrip.Textures.Count);
                 string sourceHash = roundTrip.Meshes.Select(mesh => mesh.Provenance.Source?.Sha256)
                     .FirstOrDefault(hash => !string.IsNullOrWhiteSpace(hash))
                     ?? throw new InvalidDataException($"AssetScene import did not retain source SHA-256 for {sourceRelative}.");
@@ -168,19 +172,20 @@ public sealed class PreparedPackageAssetSceneBatchService
                     System.Convert.ToHexString(SHA256.HashData(manifestBytes)),
                     roundTrip.Meshes.Count,
                     roundTrip.Materials.Count,
+                    roundTrip.Textures.Count,
                     imported.Warnings.Count + validation.WarningCount));
             }
 
             var report = new PreparedPackageAssetSceneBatchReport(
                 "PortingStudio.PreparedPackageAssetSceneBatch.v1",
-                sources.Count, items.Count, meshesWritten, materialsWritten, items.AsReadOnly());
+                sources.Count, items.Count, meshesWritten, materialsWritten, texturesWritten, items.AsReadOnly());
             byte[] reportBytes = JsonSerializer.SerializeToUtf8Bytes(report, JsonOptions);
             WriteDurable(Path.Combine(staging, "assetscene-batch-report.json"), reportBytes);
             cancellationToken.ThrowIfCancellationRequested();
             FileSystemPathSafety.RejectReparsePoints(staging, "AssetScene batch staging directory");
             Directory.Move(staging, output);
             return new PreparedPackageAssetSceneBatchResult(
-                output, sources.Count, items.Count, meshesWritten, materialsWritten, items.AsReadOnly());
+                output, sources.Count, items.Count, meshesWritten, materialsWritten, texturesWritten, items.AsReadOnly());
         }
         catch
         {

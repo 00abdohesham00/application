@@ -92,7 +92,7 @@ public partial class MainWindow
                 "PREPARED-PACKAGE ASSET PIPELINE COMPLETE\n\n" +
                 $"Package: {result.PackageRoot}\n" +
                 $"Models discovered / converted: {result.MeshConversion.ModelsDiscovered:N0} / {result.MeshConversion.ModelsConverted:N0}\n" +
-                $"AssetScene imports / meshes / materials: {result.AssetScenes.ScenesWritten:N0} / {result.AssetScenes.MeshesWritten:N0} / {result.AssetScenes.MaterialsWritten:N0}\n" +
+                $"AssetScene imports / meshes / materials / textures: {result.AssetScenes.ScenesWritten:N0} / {result.AssetScenes.MeshesWritten:N0} / {result.AssetScenes.MaterialsWritten:N0} / {result.AssetScenes.TexturesWritten:N0}\n" +
                 $"PSMB submeshes / vertices / triangles: {result.MeshConversion.TotalSubmeshes:N0} / {result.MeshConversion.TotalVertices:N0} / {result.MeshConversion.TotalTriangles:N0}\n" +
                 $"Material shader packages: {result.MaterialShaders.PackagesGenerated:N0}\n" +
                 $"Matched material submeshes: {result.MaterialShaders.Items.Sum(item => item.MatchedSubmeshes):N0}\n" +

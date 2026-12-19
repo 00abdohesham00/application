@@ -221,7 +221,9 @@ try
     File.WriteAllText(Path.Combine(unifiedModels, "triangle.obj"),
         "mtllib triangle.mtl\no triangle\nv 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\nusemtl body\nf 1/1/1 2/2/1 3/3/1\n");
     File.WriteAllText(Path.Combine(unifiedModels, "triangle.mtl"),
-        "newmtl body\nKd 1 1 1\n");
+        "newmtl body\nKd 1 1 1\nmap_Kd albedo.png\n");
+    File.WriteAllBytes(Path.Combine(unifiedModels, "albedo.png"),
+        Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII="));
     PreparedPackageGeometryPipelineResult unifiedPipeline =
         await new PreparedPackageGeometryPipelineService().ConvertAsync(
             unifiedPipelinePackage, skeletalInterchangePath: source);
@@ -229,7 +231,8 @@ try
     Assert(unifiedPipeline.AssetScenes.SourcesDiscovered == 1 &&
         unifiedPipeline.AssetScenes.ScenesWritten == 1 &&
         unifiedPipeline.AssetScenes.MeshesWritten == 1 &&
-        unifiedPipeline.AssetScenes.MaterialsWritten == 1,
+        unifiedPipeline.AssetScenes.MaterialsWritten == 1 &&
+        unifiedPipeline.AssetScenes.TexturesWritten == 1,
         "unified geometry pipeline imports every prepared OBJ into the shared AssetScene model before PSMB conversion");
     string generatedAssetScenePath = Path.Combine(unifiedPipelinePackage, "Xbox360-Preparation", "AssetScenes", "Models", "triangle.assetscene.v1.json");
     string generatedDependencyPath = Path.Combine(unifiedPipelinePackage, "Xbox360-Preparation", "AssetScenes", "Models", "triangle.assetscene.dependencies.v1.json");
@@ -239,6 +242,9 @@ try
     Assert(AssetSceneValidator.Validate(generatedAssetScene).IsValid &&
         generatedAssetScene.Meshes.Count == 1 &&
         generatedAssetScene.Materials.Count == 1 &&
+        generatedAssetScene.Textures.Count == 1 &&
+        generatedAssetScene.Materials[0].TextureSlots.TryGetValue("diffuse", out string? generatedDiffuseId) &&
+        generatedDiffuseId == generatedAssetScene.Textures[0].Id &&
         generatedAssetScene.Meshes[0].Coordinates == CoordinateSystem.Unknown &&
         generatedAssetScene.Meshes[0].SubMeshes.Single().MaterialId == generatedAssetScene.Materials[0].Id,
         "generated AssetScene preserves validated geometry and MTL material bindings");
