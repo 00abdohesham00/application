@@ -1,3 +1,12 @@
+## 2026-12-19 — Sample-kit desktop integration (CI pending)
+
+- Added Create Sample Kit and Cancel Sample Kit toolbar actions to the WPF application.
+- The file picker is multi-select and capped at 32 explicit files; the user chooses an output parent outside the currently analyzed project.
+- Output filenames receive stable selection-order prefixes so same-named files from different folders do not collide.
+- Export runs off the UI thread; the newly published kit is reopened and independently verified before the UI reports success.
+- Cancellation and failure are reported distinctly; the service stages output and publishes only after all files and metadata are complete.
+- Windows CI must pass before asking the user to pull.
+
 ## 2026-12-19 — Authorized porting sample-kit exporter and verifier (CI pending)
 
 - Added `PortingSampleKitService` for an explicit list of one to 32 user-selected files. It does not recursively scan a game directory.
