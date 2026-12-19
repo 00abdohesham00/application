@@ -156,6 +156,12 @@ try
         "duplicate JSON properties in skinned stream manifests are rejected");
     File.WriteAllText(skinnedManifestPath, originalSkinnedManifest);
 
+    string unexpectedSkinnedFile = Path.Combine(streamOutput, "unexpected-extra.bin");
+    File.WriteAllBytes(unexpectedSkinnedFile, new byte[] { 1, 2, 3, 4 });
+    Assert(!new Xbox360SkinnedVertexStreamPackageWriter().Verify(streamOutput).IsValid,
+        "unlisted files in skinned vertex-stream packages are rejected");
+    File.Delete(unexpectedSkinnedFile);
+
     using (var cancelledVerification = new CancellationTokenSource())
     {
         cancelledVerification.Cancel();
