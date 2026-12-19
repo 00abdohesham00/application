@@ -1,3 +1,10 @@
+## 2026-12-20 — AssetScene compressed BC texture encoding foundation
+
+- Added a dedicated AssetScene encoder for linear BC1, BC2, BC3 and BC5 2D textures, including explicit mip chains.
+- The encoder validates block geometry, exact contiguous mip ranges, dimensions, source-size limits and caller-selected endian mode; each mip is tiled independently, page-aligned, hashed and untile/read-back verified.
+- Added regression fixtures covering all four BC formats, full mip chains, malformed/gapped source ranges and cancellation.
+- This is a new conversion foundation, not yet wired into the prepared-package batch UI or native XPR/XG serialization. Windows CI has not yet verified this checkpoint.
+
 ## 2026-12-20 — Strict Xenos batch-report parsing and bounded inventories
 
 - Xenos batch verification now rejects duplicate JSON property names, unknown report fields, trailing commas and comments instead of silently accepting ambiguous or schema-drifted reports.
