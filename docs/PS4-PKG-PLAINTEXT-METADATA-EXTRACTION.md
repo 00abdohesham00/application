@@ -75,3 +75,6 @@ The verifier also binds every extracted entry ID to its exact fixed output path.
 ## Source-package provenance verification
 
 The desktop workflow now offers **Verify PKG Extraction**. In addition to checking the output folder against its manifest, it asks for the original PKG, validates the source header and entry table, maps every extracted/skipped report record back to a source entry, and recomputes SHA-256 directly from each extracted plaintext source payload. It detects a report paired with the wrong PKG even when the entry IDs and content ID are otherwise the same. The source and output remain read-only; no encrypted entry or PFS payload is decrypted.
+
+
+The provenance verifier indexes the source entry table by numeric entry ID and by the exact (entry ID, known name) pair before matching report records. This avoids repeatedly scanning the full table for each extracted/skipped record on large inventories. Duplicate IDs for extracted entries remain ambiguous and are rejected rather than guessed; repeated skipped records with the same ID/name are matched deterministically to distinct source records. A focused regression fixture exercises 10,000 repeated skipped-entry IDs.
