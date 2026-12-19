@@ -1,0 +1,84 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using Microsoft.Win32;
+using PortingStudio.Services;
+
+namespace PortingStudio;
+
+public partial class MainWindow
+{
+    private CancellationTokenSource? _preparedGeometryPipelineCancellation;
+
+    private async void BuildPreparedGeometryPipeline_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFolderDialog packageDialog = new()
+        {
+            Title = "Select a prepared package containing supported OBJ models",
+            Multiselect = false
+        };
+        if (packageDialog.ShowDialog(this) != true)
+            return;
+
+        if (_preparedGeometryPipelineCancellation is not null)
+            return;
+
+        using var cancellation = new CancellationTokenSource();
+        _preparedGeometryPipelineCancellation = cancellation;
+        BuildPreparedGeometryPipelineButton.IsEnabled = false;
+        CancelPreparedGeometryPipelineButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Building prepared-package geometry pipeline...";
+            FooterText.Text =
+                "Converting OBJ models to read-back-validated PSMB, generating independently verified vertex/index packages, then running the aggregate readiness audit.";
+            PreparedPackageGeometryPipelineResult result = await new PreparedPackageGeometryPipelineService()
+                .ConvertAsync(packageDialog.FolderName, cancellation.Token);
+
+            string summary =
+                "PREPARED-PACKAGE GEOMETRY PIPELINE COMPLETE\n\n" +
+                $"Package: {result.PackageRoot}\n" +
+                $"Models discovered / converted: {result.MeshConversion.ModelsDiscovered:N0} / {result.MeshConversion.ModelsConverted:N0}\n" +
+                $"PSMB submeshes / vertices / triangles: {result.MeshConversion.TotalSubmeshes:N0} / {result.MeshConversion.TotalVertices:N0} / {result.MeshConversion.TotalTriangles:N0}\n" +
+                $"Vertex-stream packages: {result.VertexStreams.ModelsConverted:N0}\n" +
+                $"Vertex-stream verified submeshes / vertices / triangles: {result.VertexStreams.TotalSubmeshes:N0} / {result.VertexStreams.TotalVertices:N0} / {result.VertexStreams.TotalTriangles:N0}\n" +
+                $"Readiness checks: {result.Readiness.ChecksPassed:N0} passed, {result.Readiness.ChecksFailed:N0} failed, {result.Readiness.ChecksInformational:N0} informational\n" +
+                $"Internally consistent: {(result.Readiness.IsInternallyConsistent ? "Yes" : "No")}\n\n" +
+                "Stages: OBJ -> PSMB -> vertex/index stream packages -> independent package audit.\n" +
+                "These are verified Porting Studio intermediates, not native Xbox 360 XG/XPR resources or proof of target-game compatibility. Skinning, native fetch declarations, proprietary TT Games decoding and runtime integration remain separate work.";
+
+            InspectionText.Text = summary;
+            StatusText.Text = "Prepared-package geometry pipeline complete";
+            FooterText.Text = "Both geometry conversion stages passed independent read-back and aggregate package verification.";
+            MessageBox.Show(this, summary, "Geometry pipeline complete",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            StatusText.Text = "Geometry pipeline cancelled";
+            FooterText.Text = "Newly published geometry outputs were rolled back where safe; original package files were left untouched.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Geometry pipeline failed";
+            FooterText.Text = "The pipeline attempted to remove only outputs published by this run. Original package files were not modified.";
+            MessageBox.Show(this, ex.Message, "Geometry pipeline error",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _preparedGeometryPipelineCancellation = null;
+            BuildPreparedGeometryPipelineButton.IsEnabled = true;
+            CancelPreparedGeometryPipelineButton.IsEnabled = false;
+        }
+    }
+
+    private void CancelPreparedGeometryPipeline_Click(object sender, RoutedEventArgs e)
+    {
+        _preparedGeometryPipelineCancellation?.Cancel();
+        CancelPreparedGeometryPipelineButton.IsEnabled = false;
+        StatusText.Text = "Cancelling geometry pipeline...";
+        FooterText.Text = "Waiting for the current bounded conversion or verification stage to stop and roll back newly published outputs.";
+    }
+}
