@@ -8,6 +8,7 @@ on:
       - part-a-development
       - claude-code-development
       - 'integration/**'
+      - 'codex/**'
   pull_request:
     branches:
       - main
@@ -44,6 +45,10 @@ jobs:
           dotnet-version: 10.0.x
       - name: Build WPF application
         run: dotnet build PortingStudio/PortingStudio.csproj --configuration Release
+      - name: Build platform-neutral core model tests
+        run: dotnet build PortingStudio.Core.Tests/PortingStudio.Core.Tests.csproj --configuration Release
+      - name: Run platform-neutral core model tests
+        run: dotnet run --project PortingStudio.Core.Tests/PortingStudio.Core.Tests.csproj --configuration Release
       - name: Compile regression test project without executing tests
         run: dotnet build Tests/PortingStudio.RegressionTests.csproj --configuration Release
       - name: Build skeletal GLB import focused tests
