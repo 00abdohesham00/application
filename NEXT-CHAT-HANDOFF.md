@@ -1,3 +1,9 @@
+## PARAM.SFO interpretation in extraction results (2026-12-19; CI pending)
+
+- The **Extract PKG Metadata** completion dialog now parses an extracted `param.sfo` with the existing bounded SFO inspector and displays title identity, versions, category, required system version and application type.
+- Reports SFO warnings and explicitly flags a mismatch between SFO `CONTENT_ID` and the PKG header content ID; missing or ambiguous values are not inferred.
+- Added an integration fixture that extracts a binary PARAM.SFO and validates the interpreted title metadata.
+
 ## Scalable PS4 PKG extraction provenance matching (CI pending)
 
 - Replaced repeated full entry-table scans in `Ps4PkgMetadataExtractionVerifier.VerifyAgainstPackage` with precomputed indexes by entry ID and by (entry ID, known name).

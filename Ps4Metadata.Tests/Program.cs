@@ -277,6 +277,17 @@ try
             extractionVerification.BytesVerified != extractionPayload.Length)
             throw new Exception("PKG metadata extraction read-back verification failed.");
 
+        byte[] sfoPayload = BuildSfoFixture();
+        string sfoPkg = Path.Combine(extractionRoot, "sfo-metadata.pkg");
+        File.WriteAllBytes(sfoPkg, BuildPkgWithEntries(false, false, (0x1000u, 0u, sfoPayload)));
+        string sfoOutput = Path.Combine(extractionRoot, "sfo-metadata-output");
+        new Ps4PkgUnencryptedMetadataExtractor().Extract(sfoPkg, sfoOutput);
+        Ps4SfoReport extractedSfo = new Ps4SfoInspector().Inspect(Path.Combine(sfoOutput, "param.sfo"));
+        if (extractedSfo.Metadata.Title != "Example" ||
+            extractedSfo.Metadata.TitleId != "CUSA00001" ||
+            extractedSfo.Metadata.ContentId != "CONTENT-A")
+            throw new Exception("Extracted PARAM.SFO was not parsed into expected title metadata.");
+
         Ps4PkgMetadataSourceVerificationReport sourceVerification =
             new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(extractionOutput, extractionPkg);
         if (!sourceVerification.IsValid || sourceVerification.SourceEntriesMatched != 2 ||

@@ -78,3 +78,8 @@ The desktop workflow now offers **Verify PKG Extraction**. In addition to checki
 
 
 The provenance verifier indexes the source entry table by numeric entry ID and by the exact (entry ID, known name) pair before matching report records. This avoids repeatedly scanning the full table for each extracted/skipped record on large inventories. Duplicate IDs for extracted entries remain ambiguous and are rejected rather than guessed; repeated skipped records with the same ID/name are matched deterministically to distinct source records. A focused regression fixture exercises 10,000 repeated skipped-entry IDs.
+
+
+## Automatic PARAM.SFO interpretation
+
+When extraction produces `param.sfo`, the desktop workflow now parses it immediately with the bounded binary SFO inspector and displays title, title ID, content ID, application/package/content versions, category, required system version and application type. Duplicate or malformed identity fields remain warnings/unknown values rather than being guessed. If the SFO content ID differs from the PKG header content ID, the result explicitly flags the discrepancy. The SFO bytes remain unchanged.

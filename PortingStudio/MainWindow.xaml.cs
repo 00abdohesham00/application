@@ -575,6 +575,45 @@ public partial class MainWindow : Window
                     $"{entry.EntryName}: {entry.Reason}")) +
                   (result.Report.SkippedEntries.Count > 20 ? Environment.NewLine + "Additional skipped entries omitted from this dialog." : string.Empty);
 
+            string sfoSummary = "PARAM.SFO was not present in the extracted plaintext metadata.";
+            string sfoPath = Path.Combine(result.OutputRoot, "param.sfo");
+            if (File.Exists(sfoPath))
+            {
+                try
+                {
+                    Ps4SfoReport sfoReport = new Ps4SfoInspector().Inspect(sfoPath, cancellation.Token);
+                    Ps4TitleMetadata title = sfoReport.Metadata;
+                    var sfoLines = new List<string>
+                    {
+                        $"Title: {title.Title ?? "(not declared)"}",
+                        $"Title ID: {title.TitleId ?? "(not declared)"}",
+                        $"SFO Content ID: {title.ContentId ?? "(not declared)"}",
+                        $"Application version: {title.ApplicationVersion ?? "(not declared)"}",
+                        $"Package version: {title.PackageVersion ?? "(not declared)"}",
+                        $"Content version: {title.ContentVersion ?? "(not declared)"}",
+                        $"Category: {title.Category ?? "(not declared)"}",
+                        $"Required system version: {title.SystemVersion ?? "(not declared)"}",
+                        $"Application type: {title.ApplicationTypeName ?? "(unknown)"}"
+                    };
+                    if (title.ContentId is not null &&
+                        !string.Equals(title.ContentId, result.Report.ContentId, StringComparison.Ordinal))
+                        sfoLines.Add("WARNING: SFO CONTENT_ID differs from the PKG header content ID.");
+                    foreach (string note in title.Notes.Take(8))
+                        sfoLines.Add("Note: " + note);
+                    foreach (string warning in sfoReport.Warnings.Take(8))
+                        sfoLines.Add("SFO warning: " + warning);
+                    sfoSummary = string.Join(Environment.NewLine, sfoLines);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    sfoSummary = "PARAM.SFO was extracted but could not be interpreted: " + ex.Message;
+                }
+            }
+
             StatusText.Text =
                 $"PKG metadata extraction complete: {result.Report.ExtractedEntries.Count:N0} file(s)";
             FooterText.Text =
@@ -587,6 +626,7 @@ public partial class MainWindow : Window
                 $"Entries examined: {result.Report.EntriesExamined:N0}\n" +
                 $"Files copied: {result.Report.ExtractedEntries.Count:N0}\n" +
                 $"Bytes copied: {result.Report.BytesWritten:N0}\n\n" +
+                $"PARAM.SFO TITLE METADATA\n{sfoSummary}\n\n" +
                 $"EXTRACTED FILES\n{extractedSummary}\n\n" +
                 $"SKIPPED ENTRIES\n{skippedSummary}\n\n" +
                 $"Report: {Path.GetRelativePath(outputDialog.FolderName, result.ReportPath)}\n\n" +
