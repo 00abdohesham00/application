@@ -6184,6 +6184,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     File.Copy(Path.Combine(project, "Models", "tiny.mtl"), Path.Combine(geometryPipelineModels, "tiny.mtl"));
     Directory.CreateDirectory(Path.Combine(geometryPipelineRoot, "Textures"));
     File.Copy(Path.Combine(project, "Textures", "tiny.ppm"), Path.Combine(geometryPipelineRoot, "Textures", "tiny.ppm"));
+    File.Copy(ddsFixture, Path.Combine(geometryPipelineRoot, "Textures", "fixture-dxt1.dds"));
     PreparedPackageGeometryPipelineResult geometryPipeline =
         await new PreparedPackageGeometryPipelineService().ConvertAsync(geometryPipelineRoot);
     Check("Unified prepared-package geometry pipeline converts OBJ through PSMB and verified vertex streams",
@@ -6205,6 +6206,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         geometryPipeline.MaterialShaders.Items[0].MatchedSubmeshes == 1 &&
         File.Exists(Path.Combine(geometryPipeline.MaterialShaders.OutputRoot, "material-shader-batch-report.json")) &&
         readinessHasMaterialPass(geometryPipeline.Readiness));
+    Check("Unified geometry pipeline converts and audits supported DDS mip-chain texture packages",
+        geometryPipeline.Textures.SourcesDiscovered == 1 &&
+        geometryPipeline.Textures.PackagesGenerated == 1 &&
+        geometryPipeline.Textures.Items[0].MipLevels == 3 &&
+        geometryPipeline.Textures.Items[0].Width == 4 &&
+        File.Exists(Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json")) &&
+        geometryPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "Tiled DDS mip package" && finding.Status == "PASS"));
     bool readinessHasMaterialPass(Xbox360PreparedPackageReadinessReport report) =>
         report.Findings.Any(finding =>
             finding.Category == "Material and shader bindings" && finding.Status == "PASS");
@@ -6217,7 +6226,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("Unified geometry pipeline refuses to overwrite an existing prepared-package conversion",
         duplicateGeometryPipelineRejected &&
         Directory.Exists(geometryPipeline.MeshConversion.OutputRoot) &&
-        Directory.Exists(geometryPipeline.VertexStreams.OutputRoot));
+        Directory.Exists(geometryPipeline.VertexStreams.OutputRoot) &&
+        Directory.Exists(geometryPipeline.Textures.OutputRoot));
     string cancelledGeometryPipelineRoot = Path.Combine(temp, "cancelled-geometry-pipeline");
     Directory.CreateDirectory(cancelledGeometryPipelineRoot);
     using (var cancelledGeometryPipeline = new CancellationTokenSource())

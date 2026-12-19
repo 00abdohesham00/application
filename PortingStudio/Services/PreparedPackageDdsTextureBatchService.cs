@@ -1,0 +1,235 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace PortingStudio.Services;
+
+public sealed record PreparedPackageDdsTextureItem(
+    string SourceRelativePath,
+    string OutputRelativePath,
+    long SourceBytes,
+    string SourceSha256,
+    int Width,
+    int Height,
+    int MipLevels,
+    string PixelFormat,
+    long TiledPayloadBytes);
+
+public sealed record PreparedPackageDdsTextureSkip(
+    string SourceRelativePath,
+    string Reason);
+
+public sealed record PreparedPackageDdsTextureBatchResult(
+    string PackageRoot,
+    string OutputRoot,
+    int SourcesDiscovered,
+    int PackagesGenerated,
+    int UnsupportedSourcesSkipped,
+    IReadOnlyList<PreparedPackageDdsTextureItem> Items,
+    IReadOnlyList<PreparedPackageDdsTextureSkip> Skipped,
+    string? ReportPath);
+
+public sealed record PreparedPackageDdsTextureBatchReport(
+    string Schema,
+    DateTimeOffset GeneratedUtc,
+    int SourcesDiscovered,
+    int PackagesGenerated,
+    int UnsupportedSourcesSkipped,
+    IReadOnlyList<PreparedPackageDdsTextureItem> Items,
+    IReadOnlyList<PreparedPackageDdsTextureSkip> Skipped,
+    IReadOnlyList<string> Limitations);
+
+/// <summary>
+/// Converts supported prepared-package 2D BC1/BC2/BC3/BC5 DDS mip chains
+/// into independently verified Xenos-tiled intermediate packages. The
+/// temporary package tree is outside the source package during conversion,
+/// then atomically moved into Xbox360-Preparation after every package verifies.
+/// </summary>
+public sealed class PreparedPackageDdsTextureBatchService
+{
+    private const int MaximumSources = 256;
+    private const long MaximumAggregateSourceBytes = 4L * 1024 * 1024 * 1024;
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public Task<PreparedPackageDdsTextureBatchResult> ConvertAsync(
+        string packageRoot,
+        CancellationToken cancellationToken = default)
+        => Task.Run(() => Convert(packageRoot, cancellationToken), cancellationToken);
+
+    private static PreparedPackageDdsTextureBatchResult Convert(
+        string packageRoot, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        cancellationToken.ThrowIfCancellationRequested();
+        string root = Path.GetFullPath(packageRoot);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("Prepared package directory does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(root, "DDS texture batch package root");
+
+        string outputRoot = Path.Combine(root, "Xbox360-Preparation", "TextureMipPackages");
+        if (File.Exists(outputRoot) || Directory.Exists(outputRoot))
+            throw new IOException("Prepared-package DDS texture output already exists. Use a fresh package.");
+
+        StringComparer comparer = OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        string[] sources = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+            .Where(path => string.Equals(Path.GetExtension(path), ".dds", StringComparison.OrdinalIgnoreCase))
+            .Where(path => !IsInsidePreparation(root, path))
+            .OrderBy(path => Path.GetRelativePath(root, path), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (sources.Length > MaximumSources)
+            throw new InvalidDataException($"Prepared package contains more than {MaximumSources} DDS textures.");
+
+        long aggregateBytes = 0;
+        foreach (string source in sources)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            FileSystemPathSafety.RejectReparsePoints(source, "Prepared-package DDS source");
+            long length = new FileInfo(source).Length;
+            if (length <= 0 || length > DdsXbox360MipPackageBuilder.MaximumSourceBytes)
+                throw new InvalidDataException($"DDS source size is outside the supported range: {Path.GetRelativePath(root, source)}");
+            aggregateBytes = checked(aggregateBytes + length);
+            if (aggregateBytes > MaximumAggregateSourceBytes)
+                throw new InvalidDataException("Prepared-package DDS sources exceed the 4 GiB aggregate safety limit.");
+        }
+
+        string parent = Path.GetDirectoryName(root)
+            ?? throw new InvalidOperationException("Prepared package must have a parent directory.");
+        FileSystemPathSafety.RejectReparsePoints(parent, "DDS texture batch staging parent");
+        string staging = Path.Combine(parent, ".portingstudio-dds-batch-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(staging);
+        FileSystemPathSafety.RejectReparsePoints(staging, "DDS texture batch staging directory");
+
+        try
+        {
+            var items = new List<PreparedPackageDdsTextureItem>();
+            var skipped = new List<PreparedPackageDdsTextureSkip>();
+            foreach (string source in sources)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string relative = Path.GetRelativePath(root, source).Replace('\\', '/');
+                string identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(relative)))
+                    .ToLowerInvariant()[..16];
+                string segment = SafeSegment(Path.GetFileNameWithoutExtension(source));
+                string packageName = segment + "__" + identity;
+                string stagedPackage = Path.Combine(staging, packageName);
+
+                DdsTextureInspectionReport inspection =
+                    new DdsTextureInspector().Inspect(source, cancellationToken);
+                try
+                {
+                    DdsXbox360MipPackageBuildResult built =
+                        new DdsXbox360MipPackageBuilder().BuildAsync(
+                            source, stagedPackage, cancellationToken).GetAwaiter().GetResult();
+                    Xbox360TiledDdsMipPackageManifest verified =
+                        Xbox360TiledDdsMipPackageVerifier.Verify(stagedPackage, cancellationToken);
+                    if (verified.Mips.Count != inspection.MipCount ||
+                        verified.SourceSha256 != built.SourceSha256)
+                        throw new InvalidDataException(
+                            $"DDS mip package metadata did not reconcile with its source: {relative}");
+
+                    long payloadBytes = verified.Mips.Sum(mip => mip.OutputBytes);
+                    items.Add(new PreparedPackageDdsTextureItem(
+                        relative,
+                        Path.Combine("Xbox360-Preparation", "TextureMipPackages", packageName)
+                            .Replace('\\', '/'),
+                        built.SourceBytes,
+                        built.SourceSha256,
+                        inspection.Width,
+                        inspection.Height,
+                        inspection.MipCount,
+                        inspection.PixelFormat,
+                        payloadBytes));
+                }
+                catch (NotSupportedException ex)
+                {
+                    skipped.Add(new PreparedPackageDdsTextureSkip(relative, ex.Message));
+                    if (Directory.Exists(stagedPackage))
+                    {
+                        FileSystemPathSafety.RejectReparsePoints(stagedPackage, "Skipped DDS package cleanup");
+                        Directory.Delete(stagedPackage, true);
+                    }
+                }
+            }
+
+            if (items.Count == 0)
+            {
+                return new PreparedPackageDdsTextureBatchResult(
+                    root, outputRoot, sources.Length, 0, skipped.Count, items, skipped, null);
+            }
+
+            var report = new PreparedPackageDdsTextureBatchReport(
+                "PortingStudio.PreparedPackageDdsTextureBatch.v1",
+                DateTimeOffset.UtcNow,
+                sources.Length,
+                items.Count,
+                skipped.Count,
+                items,
+                skipped,
+                [
+                    "Only single, non-cubemap 2D BC1/BC2/BC3/BC5 DDS resources accepted by the existing tiler are packaged.",
+                    "Payloads are Xenos-tiled intermediate mip data, not native XPR/XG resources or proof of game-specific format selection.",
+                    "Unsupported DDS variants are listed as skipped; malformed or inconsistent supported inputs fail the batch.",
+                    "TGA sources are not auto-converted here because pitch and endian mode require explicit caller configuration."
+                ]);
+            using (var stream = new FileStream(
+                Path.Combine(staging, "dds-texture-batch-report.json"),
+                FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, report, JsonOptions);
+                stream.Flush(true);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            string outputParent = Path.GetDirectoryName(outputRoot)!;
+            FileSystemPathSafety.RejectReparsePoints(outputParent, "DDS texture output parent");
+            Directory.CreateDirectory(outputParent);
+            FileSystemPathSafety.RejectReparsePoints(outputParent, "DDS texture output parent");
+            if (Directory.Exists(outputRoot) || File.Exists(outputRoot))
+                throw new IOException("DDS texture batch output appeared during generation; refusing to overwrite it.");
+            Directory.Move(staging, outputRoot);
+
+            return new PreparedPackageDdsTextureBatchResult(
+                root, outputRoot, sources.Length, items.Count, skipped.Count, items, skipped,
+                Path.Combine(outputRoot, "dds-texture-batch-report.json"));
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(staging))
+                {
+                    FileSystemPathSafety.RejectReparsePoints(staging, "DDS texture batch staging cleanup");
+                    Directory.Delete(staging, true);
+                }
+            }
+            catch { }
+        }
+    }
+
+    private static bool IsInsidePreparation(string root, string path)
+    {
+        string preparation = Path.Combine(root, "Xbox360-Preparation");
+        string relative = Path.GetRelativePath(preparation, path);
+        return !Path.IsPathRooted(relative) && relative != ".." &&
+            !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+            !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    private static string SafeSegment(string value)
+    {
+        var builder = new StringBuilder(Math.Min(value.Length, 48));
+        foreach (char ch in value)
+        {
+            if (builder.Length >= 48) break;
+            if (char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_') builder.Append(ch);
+            else if (builder.Length == 0 || builder[^1] != '_') builder.Append('_');
+        }
+        string result = builder.ToString().Trim('_');
+        return result.Length == 0 ? "texture" : result;
+    }
+}

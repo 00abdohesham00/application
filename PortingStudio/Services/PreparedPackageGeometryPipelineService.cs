@@ -4,6 +4,7 @@ public sealed record PreparedPackageGeometryPipelineResult(
     string PackageRoot,
     PreparedPackageMeshConversionResult MeshConversion,
     PreparedPackageMaterialShaderBatchResult MaterialShaders,
+    PreparedPackageDdsTextureBatchResult Textures,
     PreparedPackageVertexStreamBatchResult VertexStreams,
     Xbox360PreparedPackageReadinessReport Readiness,
     DateTimeOffset CompletedUtc);
@@ -41,15 +42,18 @@ public sealed class PreparedPackageGeometryPipelineService
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
         string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
+        string textureOutput = Path.Combine(preparationRoot, "TextureMipPackages");
         string vertexOutput = Path.Combine(preparationRoot, "VertexStreams");
         if (File.Exists(preparationRoot) || Directory.Exists(meshOutput) ||
             File.Exists(meshOutput) || Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
+            Directory.Exists(textureOutput) || File.Exists(textureOutput) ||
             Directory.Exists(vertexOutput) || File.Exists(vertexOutput))
             throw new IOException(
                 "The prepared package already contains geometry pipeline outputs. Use a fresh package or audit the existing outputs.");
 
         bool meshPublished = false;
         bool materialPublished = false;
+        bool texturePublished = false;
         bool vertexPublished = false;
         try
         {
@@ -72,6 +76,11 @@ public sealed class PreparedPackageGeometryPipelineService
                 await new PreparedPackageMaterialShaderBatchService()
                     .GenerateAsync(root, meshes, cancellationToken).ConfigureAwait(false);
             materialPublished = materialShaders.PackagesGenerated > 0;
+
+            PreparedPackageDdsTextureBatchResult textures =
+                await new PreparedPackageDdsTextureBatchService()
+                    .ConvertAsync(root, cancellationToken).ConfigureAwait(false);
+            texturePublished = textures.PackagesGenerated > 0;
 
             PreparedPackageVertexStreamBatchResult streams =
                 await new PreparedPackageVertexStreamBatchService().ConvertAsync(root, cancellationToken)
@@ -98,7 +107,12 @@ public sealed class PreparedPackageGeometryPipelineService
                     finding.Category == "Material and shader bindings" && finding.Status == "PASS") &&
                  !readiness.Findings.Any(finding =>
                     finding.Category == "Material and shader bindings" && finding.Status == "FAIL"));
-            if (!meshPass || !vertexPass || !materialPass)
+            bool texturePass = textures.PackagesGenerated == 0 ||
+                (readiness.Findings.Any(finding =>
+                    finding.Category == "Tiled DDS mip package" && finding.Status == "PASS") &&
+                 !readiness.Findings.Any(finding =>
+                    finding.Category == "Tiled DDS mip package" && finding.Status == "FAIL"));
+            if (!meshPass || !vertexPass || !materialPass || !texturePass)
                 throw new InvalidDataException(
                     "The aggregate package readiness audit did not confirm both geometry stages. " +
                     string.Join("; ", readiness.Findings
@@ -107,12 +121,21 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, materialShaders, streams, readiness, DateTimeOffset.UtcNow);
+                root, meshes, materialShaders, textures, streams, readiness, DateTimeOffset.UtcNow);
         }
         catch
         {
             // Only remove output directories that this invocation successfully
             // published. Never recursively clean the user's original package.
+            if (texturePublished && Directory.Exists(textureOutput))
+            {
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(textureOutput, "Geometry pipeline rollback output");
+                    Directory.Delete(textureOutput, true);
+                }
+                catch { }
+            }
             if (materialPublished && Directory.Exists(materialOutput))
             {
                 try
