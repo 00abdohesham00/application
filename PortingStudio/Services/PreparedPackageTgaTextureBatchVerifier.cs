@@ -270,10 +270,11 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                         issues.Add($"Skipped TGA source size changed: {skipped.SourceRelativePath}");
                         continue;
                     }
-                    string sourceHash = Convert.ToHexString(SHA256.HashData(source));
-                    if (!string.Equals(sourceHash, skipped.SourceSha256, StringComparison.OrdinalIgnoreCase))
+                    string sourceHash = ComputeSha256(source, cancellationToken);
+                    if (source.Length != skipped.SourceBytes ||
+                        !string.Equals(sourceHash, skipped.SourceSha256, StringComparison.OrdinalIgnoreCase))
                     {
-                        issues.Add($"Skipped TGA source SHA-256 changed: {skipped.SourceRelativePath}");
+                        issues.Add($"Skipped TGA source SHA-256 or byte count changed: {skipped.SourceRelativePath}");
                         continue;
                     }
                 }
@@ -395,13 +396,17 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         byte[] buffer = new byte[128 * 1024];
+        long bytesRead = 0;
         int read;
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
             hash.AppendData(buffer, 0, read);
+            bytesRead = checked(bytesRead + read);
         }
         cancellationToken.ThrowIfCancellationRequested();
+        if (bytesRead != stream.Length)
+            throw new IOException("TGA source length changed while its SHA-256 was being verified.");
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
