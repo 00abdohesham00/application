@@ -109,6 +109,12 @@ Packed mip tails remain unsupported by schema-v1 even though their block offsets
 
 The audit workflow now uses the 3D guest-layout planner for 3D volume descriptors; 2D arrays and one six-face cube use the separate `TextureExtent` storage planner. The 3D planner does not enable packed mip tails or native XPR/XG output.
 
+## Aggregate readiness storage assessment
+
+The prepared-package readiness auditor now runs the guest-storage planner after a resource descriptor and its package pass structural/hash verification. Non-packed 2D arrays and one six-face cube use `Xbox360TextureResourceStoragePlanner`; 3D volumes use `Xbox360Texture3DGuestLayoutPlanner`. The report records a separate **Xenos guest storage assessment** finding for each descriptor.
+
+A PASS means the declared base/mip region lengths and supported descriptor pitches cover the selected pinned Xenia guest-layout estimate. Unsupported dimensions, insufficient declared regions, or pitch differences remain INFO findings with the planner's limitation/warnings; they do not invalidate the descriptor or claim a native allocation failure. The address upper-bound assessment remains a separate finding. These independent checks are deliberately not promoted to hardware certification or native XPR/XG readiness.
+
 ## Desktop audit workflow
 
 The main window exposes **Audit Xenos Resource**. Select the schema-v1 layout JSON and the corresponding package file. The window reports descriptor/package consistency, actual package length, SHA-256, and each subresource's declared length versus its 2D/3D reference address upper bound. The package can pass descriptor/file verification while individual subresources receive below-upper-bound screening warnings; these are deliberately separate results. Because the function is conservative, a warning is not proof that a native allocation is undersized. Cancellation is supported during package hashing and address auditing.
