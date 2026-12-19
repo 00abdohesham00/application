@@ -329,6 +329,22 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             Add("DDS to Xenos surface package", root, "INFO",
                 "No DDS-derived Xenos surface package manifest was discovered.");
 
+        string tgaBatchReport = Path.Combine(root, "Xbox360-Preparation", "TgaTexturePackages",
+            PreparedPackageTgaTextureBatchService.ReportFileName);
+        if (File.Exists(tgaBatchReport))
+        {
+            Run("TGA texture batch reconciliation", tgaBatchReport, () =>
+            {
+                PreparedPackageTgaTextureBatchVerificationReport result =
+                    new PreparedPackageTgaTextureBatchVerifier().Verify(root, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "TGA source inventory, explicit endian selection, replayed conversions, payload hashes and exact package directories verified.");
+        }
+        else
+            Add("TGA texture batch reconciliation", root, "INFO",
+                "No prepared-package TGA batch report was discovered.");
+
         string[] tgaTextureManifests = Find(files, TgaXbox360TexturePackageBuilder.ManifestFileName);
         foreach (string manifest in tgaTextureManifests)
         {
