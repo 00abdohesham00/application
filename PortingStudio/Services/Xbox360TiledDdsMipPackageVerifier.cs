@@ -196,18 +196,32 @@ public static class Xbox360TiledDdsMipPackageVerifier
         // A valid manifest must describe the complete package directory, not just
         // a subset of files. Reject stale payloads, unlisted files, subdirectories,
         // and reparse points so downstream consumers see one unambiguous inventory.
+        string assembledPackagePath = Path.Combine(
+            root, Xbox360DdsMipResourcePackageAssembler.PackageFileName);
+        string assembledLayoutPath = Path.Combine(
+            root, Xbox360DdsMipResourcePackageAssembler.LayoutFileName);
+        bool hasAssembledPackage = File.Exists(assembledPackagePath) || Directory.Exists(assembledPackagePath);
+        bool hasAssembledLayout = File.Exists(assembledLayoutPath) || Directory.Exists(assembledLayoutPath);
+        if (hasAssembledPackage != hasAssembledLayout)
+            throw new InvalidDataException("DDS package contains only one file of the assembled resource/layout pair.");
+
         var expectedEntries = new HashSet<string>(StringComparer.Ordinal)
         {
             Xbox360TiledDdsMipPackageWriter.ManifestFileName
         };
         for (int level = 0; level < manifest.Mips.Count; level++)
             expectedEntries.Add($"mip-{level:D2}.bin");
+        if (hasAssembledPackage)
+        {
+            expectedEntries.Add(Xbox360DdsMipResourcePackageAssembler.PackageFileName);
+            expectedEntries.Add(Xbox360DdsMipResourcePackageAssembler.LayoutFileName);
+        }
 
         int actualEntries = 0;
         foreach (string entryPath in Directory.EnumerateFileSystemEntries(root))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (++actualEntries > Xbox360TiledDdsMipPackageWriter.MaximumMipCount + 1)
+            if (++actualEntries > Xbox360TiledDdsMipPackageWriter.MaximumMipCount + 3)
                 throw new InvalidDataException("Package directory exceeds the supported file inventory.");
             FileAttributes attributes = File.GetAttributes(entryPath);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
@@ -220,11 +234,77 @@ public static class Xbox360TiledDdsMipPackageVerifier
         if (expectedEntries.Count != 0)
             throw new InvalidDataException("Package directory is missing one or more manifest-declared files.");
 
+        if (hasAssembledPackage)
+        {
+            Xbox360TextureResourcePackageVerificationReport assembledVerification =
+                new Xbox360TextureResourcePackageVerifier().Verify(
+                    assembledLayoutPath, assembledPackagePath, cancellationToken);
+            if (!assembledVerification.IsValid || assembledVerification.Layout is null ||
+                !MatchesAssembledResource(assembledVerification.Layout, manifest))
+                throw new InvalidDataException(
+                    "DDS assembled Xenos resource package or layout descriptor does not reconcile with its mip manifest: " +
+                    string.Join("; ", assembledVerification.Errors.Take(16)));
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
         if (HasReparsePointInPath(root))
             throw new InvalidDataException("Package directory path changed during verification.");
 
         return manifest;
+    }
+
+    private static bool MatchesAssembledResource(
+        Xbox360TextureResourceLayout layout,
+        Xbox360TiledDdsMipPackageManifest manifest)
+    {
+        Xbox360TextureResourceFormat expectedFormat = manifest.Format switch
+        {
+            "BC1" => Xbox360TextureResourceFormat.BC1,
+            "BC2" => Xbox360TextureResourceFormat.BC2,
+            "BC3" => Xbox360TextureResourceFormat.BC3,
+            "BC5" => Xbox360TextureResourceFormat.BC5,
+            _ => (Xbox360TextureResourceFormat)(-1)
+        };
+        if (manifest.Mips.Count == 0)
+            return false;
+        long baseBytes = manifest.Mips[0].SizeBytes;
+        long mipBytes = manifest.TotalBytes - baseBytes;
+        if (layout.Dimension != Xbox360TextureResourceDimension.Texture2D ||
+            layout.Width != manifest.Mips[0].Width ||
+            layout.Height != manifest.Mips[0].Height ||
+            layout.Depth != 1 || layout.ArraySize != 1 ||
+            layout.Format != expectedFormat ||
+            !Enum.TryParse(manifest.Mips[0].EndianMode, ignoreCase: false,
+                out Xbox360TextureEndianMode expectedEndian) ||
+            layout.EndianMode != expectedEndian ||
+            !layout.IsTiled || layout.PackedMipTail ||
+            layout.MinimumMipLevel != 0 ||
+            layout.MaximumMipLevel != manifest.MipCount - 1 ||
+            layout.BaseDataOffset != 0 ||
+            layout.BaseDataLength != baseBytes ||
+            layout.MipDataOffset != baseBytes ||
+            layout.MipDataLength != mipBytes ||
+            layout.Subresources is null ||
+            layout.Subresources.Count != manifest.Mips.Count)
+            return false;
+
+        long expectedOffset = 0;
+        for (int i = 0; i < manifest.Mips.Count; i++)
+        {
+            Xbox360TiledDdsMipPackageEntry mip = manifest.Mips[i];
+            Xbox360TextureResourceSubresource subresource = layout.Subresources[i];
+            if (subresource.MipLevel != mip.MipLevel ||
+                subresource.ArraySlice != 0 ||
+                subresource.DataOffset != expectedOffset ||
+                subresource.DataLength != mip.SizeBytes ||
+                subresource.WidthInBlocks != mip.WidthInBlocks ||
+                subresource.HeightInBlocks != mip.HeightInBlocks ||
+                subresource.DepthInBlocks != 1 ||
+                subresource.PitchInBlocks != mip.PitchInBlocks)
+                return false;
+            expectedOffset = checked(expectedOffset + mip.SizeBytes);
+        }
+        return expectedOffset == manifest.TotalBytes;
     }
 
     private static void RejectDuplicateProperties(
