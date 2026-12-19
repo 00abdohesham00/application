@@ -91,7 +91,7 @@ public sealed class ObjAssetSceneAdapter
                 ["specularColor"] = ColorValues(definition.SpecularColor),
                 ["shininess"] = new[] { ToFloat(definition.Shininess, "material shininess") },
                 ["opacity"] = new[] { ToFloat(definition.Opacity, "material opacity") },
-                ["illuminationModel"] = new[] { definition.IlluminationModel },
+                ["illuminationModel"] = new[] { (float)definition.IlluminationModel },
             };
             if (definition.HaloDissolveFactor is double halo)
                 parameters["haloDissolveFactor"] = new[] { ToFloat(halo, "material halo dissolve") };
