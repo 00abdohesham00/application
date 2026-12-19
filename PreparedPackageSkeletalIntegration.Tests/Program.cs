@@ -476,11 +476,17 @@ try
         File.WriteAllText(multiMipLayoutPath, alteredMultiMipLayout);
         try
         {
-            _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
-                multiMipAssetScenePackage, multiMipReportPath);
+            try
+            {
+                _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+                    multiMipAssetScenePackage, multiMipReportPath);
+            }
+            catch (InvalidDataException) { descriptorTamperRejected = true; }
         }
-        catch (InvalidDataException) { descriptorTamperRejected = true; }
-        File.WriteAllText(multiMipLayoutPath, originalMultiMipLayout);
+        finally
+        {
+            File.WriteAllText(multiMipLayoutPath, originalMultiMipLayout);
+        }
     }
     Assert(descriptorTamperRejected,
         "AssetScene Xenos verifier rejects a tampered resource-layout sidecar");
