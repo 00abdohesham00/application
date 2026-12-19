@@ -186,7 +186,7 @@ public sealed class PreparedPackageTgaTextureBatchService
                         source, FileMode.Open, FileAccess.Read, FileShare.Read,
                         128 * 1024, FileOptions.SequentialScan);
                     long skippedBytes = skippedSource.Length;
-                    string skippedHash = System.Convert.ToHexString(SHA256.HashData(skippedSource));
+                    string skippedHash = ComputeSha256(skippedSource, cancellationToken);
                     skipped.Add(new PreparedPackageTgaTextureSkip(
                         relative, skippedBytes, skippedHash, ex.Message));
                     if (Directory.Exists(stagedPackage))
@@ -245,6 +245,20 @@ public sealed class PreparedPackageTgaTextureBatchService
             }
             catch { }
         }
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        int read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, read);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return System.Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static IEnumerable<string> EnumerateTgaSources(
