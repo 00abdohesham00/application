@@ -1,3 +1,12 @@
+## 2026-12-19 — Assembled DDS resource packages and stronger source provenance (verified)
+
+- Extended the prepared-package DDS batch to assemble every supported BC1/BC2/BC3/BC5 mip chain into a contiguous texture.xenos2d resource-data file and a schema-v1 texture.xenos2d.layout.json descriptor. The descriptor is SHA-256-bound to the combined payload.
+- The tiled-mip verifier now validates the optional assembled resource/layout pair against the original mip manifest and independently hashes each combined-resource mip range against its per-mip payload hash. Replacing the combined resource is detected even if the descriptor is rewritten with the replacement file's new SHA-256.
+- Upgraded the prepared-package DDS batch report to schema v2. Unsupported/skipped source entries now record byte length and SHA-256. The verifier streams and checks these identities, re-discovers the complete DDS source inventory, rejects additions/omissions/replacements, and requires the assembled resource plus descriptor for every generated package.
+- Added a dedicated prepared-package DDS batch document and updated README texture workflow boundaries. These remain Xenos-oriented intermediate resource-data packages, not native XPR/XG resources.
+- Windows .NET 10 push workflow #3969 and PR workflow #3970 passed at commit f3998208. The PR workflow passed the full regression suite: **995 passed, 0 failed**. WPF Release build, skeletal GLB/palette/prepared-package integration, TT Games DAT extraction (170), Xbox 360 vertex streams (41), PS4 metadata/PKG fingerprint, semantic validation (28), shader generation (33), Xenos DDS tiler (118), prepared-package TGA batch and cancellation checks also passed.
+- Overall engineering estimate is now approximately **59%**. Real LEGO Batman 3 validation and playable Xbox 360 output remain **0%**. Native XPR/XG serialization, game-specific PS4 texture extraction, XDK-compiled shader microcode and runtime integration remain major gaps.
+
 ## 2026-12-19 — Optional skeletal integration in the unified geometry pipeline (verified)
 
 - Extended PreparedPackageGeometryPipelineService with an optional external skeletal interchange source, palette-joint limit and optional coordinate transform. The same run now performs OBJ-to-PSMB conversion, material shader-source preparation, DDS/TGA texture preparation, static vertex/index streams, and—when selected—skeletal mesh/palette/skinned-stream/animation integration.
