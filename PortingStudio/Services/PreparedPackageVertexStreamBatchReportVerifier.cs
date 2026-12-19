@@ -106,7 +106,7 @@ public sealed class PreparedPackageVertexStreamBatchReportVerifier
 
                 string manifestPath = Path.Combine(outputDirectory, Xbox360VertexStreamPackageWriter.ManifestFileName);
                 using var manifestStream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-                Xbox360VertexStreamManifest? manifest = JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(manifestStream);
+                Xbox360VertexStreamManifest? manifest = JsonSerializer.Deserialize<Xbox360VertexStreamManifest>(manifestStream,\n                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
                 if (manifest is null || manifest.SubmeshCount != item.Submeshes ||
                     manifest.VertexCount != item.Vertices || manifest.TriangleCount != item.Triangles ||
                     item.FilesVerified != verification.FilesVerified + 1)
