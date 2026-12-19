@@ -874,3 +874,12 @@ The status and handoff documents are being refreshed after this verified code ch
 - Emits `logical-extraction-manifest.json` containing logical and physical indexes, archive path, mapping method, codec, byte counts and hashes.
 - Added focused tests for nested path mapping, unresolved skipping, manifest, overwrite refusal and traversal. Added WPF **Extract Resolved CC4 Paths** / cancel actions with an explicit warning about unvalidated reverse-engineered mapping assumptions.
 - Documentation: `docs/TT_GAMES_DAT_RECORD_DECOMPRESSION.md`. CI must pass before pull.
+
+## 2026-12-19 — Decoded asset structural triage (CI pending)
+
+- `TtGamesDecodedAssetIdentifier` now validates more than the GLB/DDS magic bytes.
+- GLB v2: checks version, exact total length, first JSON chunk type, four-byte alignment and bounds; parses the JSON chunk when it fits in the 64 KiB prefix and requires `asset.version` 2.x.
+- DDS: checks base header size, pixel-format structure size, dimensions, FourCC flag and DX10 extension presence.
+- Malformed GLB/DDS signatures are classified separately as malformed candidates, not as valid assets.
+- Added synthetic valid and malformed GLB/DDS fixtures to TT Games extraction tests. Documentation updated at `docs/TT_GAMES_DECODED_ASSET_IDENTIFICATION.md`.
+- CI pending; these are triage checks, not replacements for complete format validators.
