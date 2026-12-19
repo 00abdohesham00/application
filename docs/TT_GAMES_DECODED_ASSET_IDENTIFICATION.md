@@ -20,7 +20,7 @@ The identifier currently recognizes TT Games CC4/0TAD metadata, CC4 + paired HSE
 - Does not rename, rewrite, delete or extract archive contents.
 - Unknown records are retained and reported as unknown; they are not assumed to be corrupt.
 - Suggested extensions are metadata only. The original files remain `.decoded.bin`.
-- The identifier performs a first-pass structural check for DDS and GLB v2: DDS base-header/pixel-format sizes, dimensions and DX10 extension presence; GLB version, exact declared file length, first JSON chunk type/alignment/bounds and (when inside the 64 KiB prefix) the glTF 2.x `asset.version` declaration. It then walks every GLB chunk header in the full file (capped at 100,000 chunks) and rejects truncated headers, misaligned chunks and payloads extending beyond the file. Malformed candidates are labeled separately and suggested as `.bin`. These checks do not replace the full DDS/GLB validators, and ZIP/KTX2/PNG/JPEG remain signature-only in this pass.
+- The identifier performs a first-pass structural check for DDS and GLB v2: DDS base-header/pixel-format sizes, dimensions, recognized FourCC/RGB/luminance/alpha pixel-layout flags and DX10 extension presence; GLB version, exact declared file length, first JSON chunk type/alignment/bounds and (when inside the 64 KiB prefix) the glTF 2.x `asset.version` declaration. It then walks every GLB chunk header in the full file (capped at 100,000 chunks) and rejects truncated headers, misaligned chunks and payloads extending beyond the file. Malformed candidates are labeled separately and suggested as `.bin`. These checks do not replace the full DDS/GLB validators, and ZIP/KTX2/PNG/JPEG remain signature-only in this pass.
 
 ## Important limitations
 
