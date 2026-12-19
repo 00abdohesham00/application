@@ -808,7 +808,11 @@ try
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
             .GetProperty("interpretation").GetString()!.Contains("full structural checks for DDS, PNG, GLB and supported TT Games TSH", StringComparison.Ordinal) &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
-            .GetProperty("categories").GetArrayLength() == assetInventory.Categories.Count);
+            .GetProperty("categories").GetArrayLength() == assetInventory.Categories.Count &&
+        JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
+            .GetProperty("decodedManifestMatches").GetInt32() == 1 &&
+        JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
+            .GetProperty("logicalFilenameHints").GetInt32() == 1);
     using (var cancelledAssetIdentification = new CancellationTokenSource())
     {
         cancelledAssetIdentification.Cancel();
