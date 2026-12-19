@@ -82,7 +82,22 @@ try
     Check("null mesh entry is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Meshes = new MeshAsset[] { null! } }), "SCN-ASSET-NULL"));
     Check("null texture payload is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Textures = new[] { good.Textures[0] with { Data = null! } } }), "TEX-NULL"));
     Check("null mip descriptor is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Textures = new[] { good.Textures[0] with { Mips = new MipLevel[] { null! } } } }), "TEX-MIP-NULL"));
-    Check("null vertex element list is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Streams = new[] { good.Meshes[0].Streams[0] with { Elements = null! }, good.Meshes[0].Streams[1] } } }), "MSH-STREAM-NULL"));
+    var nullElementListScene = good with
+    {
+        Meshes = new[]
+        {
+            good.Meshes[0] with
+            {
+                Streams = new[]
+                {
+                    good.Meshes[0].Streams[0] with { Elements = null! },
+                    good.Meshes[0].Streams[1]
+                }
+            }
+        }
+    };
+    Check("null vertex element list is reported instead of throwing",
+        Has(AssetSceneValidator.Validate(nullElementListScene), "MSH-STREAM-NULL"));
     Check("null animation channel payload is reported instead of throwing", Has(AssetSceneValidator.Validate(good with { Clips = new[] { good.Clips[0] with { Channels = new[] { good.Clips[0].Channels[0] with { Times = null! } } } } }), "ANM-CHANNEL-NULL"));
     Check("non-finite material parameter is rejected", Has(AssetSceneValidator.Validate(good with { Materials = new[] { good.Materials[0] with { Parameters = new Dictionary<string, float[]> { ["roughness"] = new[] { float.NaN } } } } }), "MAT-PARAM"));
     Check("invalid coordinate scale is rejected", Has(AssetSceneValidator.Validate(good with { Meshes = new[] { good.Meshes[0] with { Coordinates = good.Meshes[0].Coordinates with { UnitScaleMeters = 0 } } } }), "COORD-METADATA"));
