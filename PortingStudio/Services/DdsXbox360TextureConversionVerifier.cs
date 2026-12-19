@@ -20,6 +20,7 @@ public sealed class DdsXbox360TextureConversionVerifier
     private const int MaximumManifestBytes = 1024 * 1024;
     private const long MaximumPayloadBytes = 512L * 1024 * 1024;
     private const string ExpectedOutputFileName = "texture.xenos2d";
+    private const string ExpectedManifestFileName = "texture.xenos2d.json";
     private const string ExpectedConversion =
         "Extract top-mip BC2/BC3 blocks from DDS, apply the explicitly selected endian transform, then map blocks to Xenos 2D tiled address order.";
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -43,6 +44,9 @@ public sealed class DdsXbox360TextureConversionVerifier
             ArgumentException.ThrowIfNullOrWhiteSpace(manifestPath);
             cancellationToken.ThrowIfCancellationRequested();
             string manifestFullPath = Path.GetFullPath(manifestPath);
+            if (!string.Equals(Path.GetFileName(manifestFullPath),
+                ExpectedManifestFileName, StringComparison.Ordinal))
+                throw new InvalidDataException("Xenos texture manifest file name is unsupported.");
             FileSystemPathSafety.RejectReparsePoints(manifestFullPath, "Xenos texture manifest");
             using var manifestStream = new FileStream(
                 manifestFullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -109,10 +113,12 @@ public sealed class DdsXbox360TextureConversionVerifier
                 manifest.PitchInBlocks < manifest.WidthInBlocks ||
                 manifest.PitchInBlocks > 8192 || manifest.PitchInBlocks % 32 != 0)
                 issues.Add("Manifest block size or Xenos pitch is invalid.");
-            if (string.IsNullOrWhiteSpace(manifest.SourcePixelFormat) ||
-                (!manifest.SourcePixelFormat.Contains("BC2", StringComparison.OrdinalIgnoreCase) &&
-                 !manifest.SourcePixelFormat.Contains("BC3", StringComparison.OrdinalIgnoreCase)))
-                issues.Add("Manifest source format is not a supported BC2/BC3 format.");
+            bool supportedSourceFormat = manifest.SourcePixelFormat is
+                "BC2/DXT3" or "BC3/DXT5" or
+                "DXGI BC2_UNORM" or "DXGI BC2_UNORM_SRGB" or
+                "DXGI BC3_UNORM" or "DXGI BC3_UNORM_SRGB";
+            if (!supportedSourceFormat)
+                issues.Add("Manifest source format is not an explicitly supported BC2/BC3 format.");
             if (!Enum.IsDefined(manifest.EndianMode))
                 issues.Add("Manifest endian mode is unsupported.");
             if (manifest.OutputBytes <= 0 || manifest.OutputBytes > MaximumPayloadBytes)
