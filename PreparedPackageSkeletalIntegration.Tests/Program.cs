@@ -60,6 +60,37 @@ try
     Assert(!new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
         result.AnimationStreamDirectory!, source).IsValid,
         "animation stream rejects a source with the wrong filename even when its content hash matches");
+
+    string convertedPackage = Path.Combine(temporaryRoot, "converted-package");
+    Directory.CreateDirectory(convertedPackage);
+    byte[] originalSourceBytes = File.ReadAllBytes(source);
+    PreparedPackageSkeletalIntegrationResult convertedResult =
+        new PreparedPackageSkeletalAssetService().Integrate(
+            convertedPackage,
+            source,
+            coordinateTransform: new MeshCoordinateTransform(2.0, true, false, false));
+    Assert(convertedResult.CoordinateConversionApplied &&
+        convertedResult.CoordinateConversionWarnings.Count >= 3,
+        "prepared-package integration reports explicit coordinate conversion and limitations");
+    SkeletalInterchangeLoadResult convertedInterchange =
+        new SkeletalInterchangeFileService().Load(convertedResult.InterchangePath);
+    Assert(convertedInterchange.Document.Mesh.Positions[1] == new Vector3(-2, 0, 0) &&
+        convertedInterchange.Document.Mesh.Positions[2] == new Vector3(0, 2, 0),
+        "prepared-package coordinate conversion applies scale and X reflection to vertex positions");
+    Assert(convertedInterchange.Document.Mesh.TriangleIndices.SequenceEqual(new[] { 0, 2, 1 }),
+        "prepared-package coordinate conversion reverses triangle winding for handedness changes");
+    Assert(convertedInterchange.Document.Animation!.Tracks.Single().Keyframes[1].Translation ==
+        new Vector3(0, 0.2f, 0),
+        "prepared-package coordinate conversion applies the same basis to animation translations");
+    Assert(File.ReadAllBytes(source).SequenceEqual(originalSourceBytes),
+        "coordinate-converted package generation never modifies the original source interchange");
+    Assert(new Xbox360SkeletalAnimationStreamPackageWriter().Verify(
+        convertedResult.AnimationStreamDirectory!, convertedResult.InterchangePath).IsValid,
+        "animation streams are generated from and verified against the converted interchange");
+    Assert(new PreparedPackageManifestService().Verify(
+        convertedPackage, convertedResult.PackageManifestPath).IsValid,
+        "coordinate-converted prepared package manifest verifies all published outputs");
+
     string animationPayload = Path.Combine(result.AnimationStreamDirectory!,
         Xbox360SkeletalAnimationStreamPackageWriter.PayloadFileName);
     byte[] originalAnimationPayload = File.ReadAllBytes(animationPayload);

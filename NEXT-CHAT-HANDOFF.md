@@ -1,4 +1,14 @@
-## 2026-12-19 — Skeletal animation binary stream export (CI pending)
+## 2026-12-19 — Coordinate conversion integrated into prepared skeletal packages (CI pending)
+
+- Prepared-package skeletal integration now accepts an optional explicit `MeshCoordinateTransform`. The default path still preserves the original interchange byte-for-byte.
+- When selected, the same conversion basis is applied to vertex positions/normals/tangents, inverse-bind matrices, local animation translations/rotations, and triangle winding when handedness changes. Skin weights and joint indices are retained.
+- Palette partitioning, skinned vertex streams and animation streams are generated from the converted interchange, not the unconverted source.
+- The WPF integration workflow now asks whether to apply coordinate conversion and reuses the existing scale/axis options dialog. Choosing No preserves source coordinates; cancelling the options dialog cancels before package changes.
+- Focused tests cover scale + X reflection, handedness/winding correction, animation translation conversion, original-source preservation, converted animation-stream provenance and package manifest verification.
+- This remains explicit neutral coordinate conversion. It does not infer proprietary PS4/TT Games coordinate conventions, retarget skeletons, or create native Xbox 360 resources.
+- Windows CI pending; do not pull this checkpoint until both push and PR workflows pass.
+
+## 2026-12-19 — Skeletal animation binary stream export (CI passed on c46f145)
 
 - Prepared-package skeletal integration now emits a separate `AnimationStreams` package whenever the neutral skeletal interchange contains an animation clip.
 - The binary intermediate has a versioned 16-byte header, ordered joint-track directory records, and fixed 44-byte little-endian FLOAT32 keyframes (time, translation, quaternion rotation, scale). The JSON manifest records source filename/SHA-256, clip duration/name, per-track offsets/counts, payload size and SHA-256.

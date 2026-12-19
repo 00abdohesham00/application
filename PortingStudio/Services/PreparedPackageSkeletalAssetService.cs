@@ -22,13 +22,15 @@ public sealed record PreparedPackageSkeletalIntegrationResult(
     int SkinnedVertexStreamBatches,
     long SkinnedVertexStreamPayloadBytes,
     string? AnimationStreamDirectory,
-    long AnimationStreamPayloadBytes);
+    long AnimationStreamPayloadBytes,
+    bool CoordinateConversionApplied,
+    IReadOnlyList<string> CoordinateConversionWarnings);
 
 /// <summary>
-/// Adds a validated neutral skeletal interchange and a palette-partition sidecar
-/// to an existing prepared package. The original skeleton/animation document is
-/// preserved byte-for-byte; palette output is additional planning data, not a
-/// native Xbox 360 skinning resource.
+/// Adds a validated neutral skeletal interchange and derived preparation streams
+/// to an existing prepared package. By default the source document is preserved
+/// byte-for-byte; an explicit coordinate transform instead writes a converted
+/// neutral interchange and converts its mesh and animation consistently.
 /// </summary>
 public sealed class PreparedPackageSkeletalAssetService
 {
@@ -39,7 +41,8 @@ public sealed class PreparedPackageSkeletalAssetService
         string preparedPackageRoot,
         string skeletalInterchangePath,
         int maximumPaletteJoints = 75,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        MeshCoordinateTransform? coordinateTransform = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(preparedPackageRoot);
         ArgumentException.ThrowIfNullOrWhiteSpace(skeletalInterchangePath);
@@ -69,9 +72,16 @@ public sealed class PreparedPackageSkeletalAssetService
 
         SkeletalInterchangeLoadResult loaded =
             new SkeletalInterchangeFileService().Load(source, cancellationToken);
+        CoordinateSystemConversionResult? coordinateConversion = coordinateTransform is null
+            ? null
+            : new CoordinateSystemConversionService().Convert(
+                loaded.Document.Mesh, coordinateTransform, loaded.Document.Animation, cancellationToken);
+        SkeletalMeshData outputMesh = coordinateConversion?.Mesh ?? loaded.Document.Mesh;
+        SkeletalAnimationClip? outputAnimation =
+            coordinateConversion?.Animation ?? loaded.Document.Animation;
         SkeletalPalettePartitionResult partition =
             new SkeletalPalettePartitionService().Partition(
-                loaded.Document.Mesh, maximumPaletteJoints, cancellationToken);
+                outputMesh, maximumPaletteJoints, cancellationToken);
 
         string outputParent = Path.GetDirectoryName(outputDirectory)!;
         FileSystemPathSafety.RejectReparsePoints(outputParent, "Prepared skeletal output parent");
@@ -86,13 +96,17 @@ public sealed class PreparedPackageSkeletalAssetService
         try
         {
             string interchangeOutput = Path.Combine(staging, "skeleton.psskel.json");
-            CopyBounded(source, interchangeOutput, sourceInfo.Length, cancellationToken);
+            if (coordinateConversion is null)
+                CopyBounded(source, interchangeOutput, sourceInfo.Length, cancellationToken);
+            else
+                new SkeletalInterchangeFileService().Save(
+                    interchangeOutput, outputMesh, outputAnimation, cancellationToken);
             string paletteOutput = Path.Combine(staging, "skeleton.pspalette.json");
             new SkeletalPalettePartitionFileService().Save(
                 paletteOutput, Path.GetFileName(source), partition, cancellationToken);
 
             _ = new SkeletalPalettePartitionFileService().Load(
-                paletteOutput, loaded.Document.Mesh, cancellationToken);
+                paletteOutput, outputMesh, cancellationToken);
             string skinnedStreamDirectory = Path.Combine(staging, "SkinnedVertexStreams");
             Xbox360SkinnedVertexStreamPackageResult skinnedStreams =
                 new Xbox360SkinnedVertexStreamPackageWriter().Write(
@@ -156,7 +170,9 @@ public sealed class PreparedPackageSkeletalAssetService
                 skinnedStreams.Manifest.Batches.Count,
                 skinnedStreams.Verification.PayloadBytes,
                 animationStreams is null ? null : Path.Combine(outputDirectory, "AnimationStreams"),
-                animationStreams?.Verification.PayloadBytes ?? 0);
+                animationStreams?.Verification.PayloadBytes ?? 0,
+                coordinateConversion is not null,
+                coordinateConversion?.Warnings ?? Array.Empty<string>());
         }
         catch
         {

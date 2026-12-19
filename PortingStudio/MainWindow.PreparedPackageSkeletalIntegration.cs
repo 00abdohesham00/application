@@ -34,7 +34,7 @@ public partial class MainWindow
             Content = "Add Skeletal Asset to Package",
             Padding = new Thickness(10, 5, 10, 5),
             Margin = new Thickness(3),
-            ToolTip = "Add a validated .psskel.json mesh/animation interchange and palette sidecar to an existing prepared package."
+            ToolTip = "Add skeletal mesh, animation and verified skinning intermediates to a prepared package, optionally applying an explicit coordinate conversion."
         };
         _preparedPackageSkeletalIntegrationButton.Click += PreparedPackageSkeletalIntegrationButton_Click;
         toolbar.Children.Add(_preparedPackageSkeletalIntegrationButton);
@@ -60,16 +60,33 @@ public partial class MainWindow
         if (packageDialog.ShowDialog(this) != true)
             return;
 
+        MeshCoordinateTransform? coordinateTransform = null;
+        if (MessageBox.Show(
+                this,
+                "Apply an explicit scale/axis conversion to the skeletal mesh AND its local animation before generating package streams?\n\nChoose No to preserve the source coordinate values.",
+                "Skeletal coordinate conversion",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) == MessageBoxResult.Yes)
+        {
+            var optionsDialog = new SkeletalCoordinateOptionsWindow { Owner = this };
+            if (optionsDialog.ShowDialog() != true)
+                return;
+            coordinateTransform = optionsDialog.Transform;
+        }
+
         if (_preparedPackageSkeletalIntegrationButton is not null)
             _preparedPackageSkeletalIntegrationButton.IsEnabled = false;
         StatusText.Text = "Integrating skeletal mesh and animation into prepared package...";
-        FooterText.Text = "Validating the interchange, preserving its animation, partitioning joint palettes and verifying a supplemental package manifest.";
+        FooterText.Text = coordinateTransform is null
+            ? "Preserving source coordinates while validating mesh/animation and generating verified preparation streams."
+            : "Converting mesh, inverse-bind matrices and local animation with the same explicit basis before generating package streams.";
 
         try
         {
             PreparedPackageSkeletalIntegrationResult result = await Task.Run(() =>
                 new PreparedPackageSkeletalAssetService().Integrate(
-                    packageDialog.FolderName, sourceDialog.FileName));
+                    packageDialog.FolderName, sourceDialog.FileName,
+                    coordinateTransform: coordinateTransform));
 
             string summary =
                 "PREPARED-PACKAGE SKELETAL INTEGRATION COMPLETE\n\n" +
@@ -81,6 +98,9 @@ public partial class MainWindow
                 $"Animation clips preserved: {result.AnimationClips:N0}\n" +
                 $"Animation tracks: {result.AnimationTracks:N0}\n" +
                 $"Animation keyframes: {result.AnimationKeyframes:N0}\n" +
+                $"Coordinate conversion applied: {(result.CoordinateConversionApplied ? "Yes" : "No")}\n" +
+                (result.CoordinateConversionWarnings.Count == 0 ? string.Empty :
+                    "Coordinate conversion notes:\n" + string.Join("\n", result.CoordinateConversionWarnings) + "\n") +
                 $"Palette batches: {result.PaletteBatches:N0}\n" +
                 $"Skinned vertex-stream batches: {result.SkinnedVertexStreamBatches:N0}\n" +
                 $"Skinned vertex-stream payload: {result.SkinnedVertexStreamPayloadBytes:N0} bytes\n" +
@@ -93,7 +113,9 @@ public partial class MainWindow
 
             InspectionText.Text = summary;
             StatusText.Text = "Skeletal assets integrated and package manifest verified";
-            FooterText.Text = "Neutral skeleton, skin weights and optional animation are preserved; native Xbox 360 skinning/animation serialization remains unsupported.";
+            FooterText.Text = result.CoordinateConversionApplied
+                ? "Mesh, inverse-bind matrices and local animation were converted consistently; native Xbox 360 skinning/animation serialization remains unsupported."
+                : "Neutral skeleton, skin weights and optional animation were preserved; native Xbox 360 skinning/animation serialization remains unsupported.";
             MessageBox.Show(this, summary, "Prepared-package skeletal integration", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) when (
