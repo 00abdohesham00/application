@@ -62,6 +62,14 @@ public sealed class TtGamesTextureSheetCropExtractionService
             if (entry.Index < 0 || entry.Index >= TtGamesTextureSheetReader.MaximumEntries ||
                 !entryIndices.Add(entry.Index))
                 throw new InvalidDataException($"TSH crop entry index {entry.Index} is invalid or duplicated.");
+            if (!float.IsFinite(entry.MinU) || !float.IsFinite(entry.MinV) ||
+                !float.IsFinite(entry.MaxU) || !float.IsFinite(entry.MaxV) ||
+                entry.MinU < 0 || entry.MinV < 0 || entry.MaxU > 1 || entry.MaxV > 1 ||
+                entry.MinU > entry.MaxU || entry.MinV > entry.MaxV)
+                throw new InvalidDataException($"TSH crop entry {entry.Index} has invalid normalized UV bounds.");
+            if (entry.CompressionFourCc is null || entry.CompressionFourCc.Length != 4 ||
+                entry.CompressionFourCc.Any(character => character < 0x20 || character > 0x7E))
+                throw new InvalidDataException($"TSH crop entry {entry.Index} has an invalid compression FourCC.");
         }
 
         string atlasPath = Path.GetFullPath(atlasDdsPath);
