@@ -557,6 +557,23 @@ public partial class MainWindow : Window
             Ps4SfoMetadataComparisonReport comparison = await Task.Run(() =>
                 new Ps4SfoMetadataComparisonService().CompareSavedReports(
                     beforeDialog.FileName, afterDialog.FileName));
+
+            SaveFileDialog exportDialog = new()
+            {
+                Title = "Save PARAM.SFO comparison report (optional)",
+                Filter = "JSON comparison report (*.json)|*.json",
+                DefaultExt = ".json",
+                AddExtension = true,
+                FileName = "param-sfo-comparison.json",
+                OverwritePrompt = true
+            };
+            if (exportDialog.ShowDialog(this) == true)
+            {
+                await Task.Run(() => new Ps4SfoMetadataComparisonReportFileService().Write(
+                    exportDialog.FileName, comparison));
+                FooterText.Text = $"Comparison report saved: {exportDialog.FileName}";
+            }
+
             string fields = comparison.FieldChanges.Count == 0
                 ? "No interpreted metadata fields changed."
                 : string.Join(Environment.NewLine, comparison.FieldChanges.Take(15).Select(change =>

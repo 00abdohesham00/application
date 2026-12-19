@@ -173,6 +173,48 @@ try
         sfoComparison.EntriesAmbiguous != 0)
         throw new Exception("PARAM.SFO comparison did not identify the changed title and raw entry.");
 
+    string comparisonReportPath = Path.Combine(tempRoot, "sfo-comparison.json");
+    var comparisonReportService = new Ps4SfoMetadataComparisonReportFileService();
+    Ps4SfoMetadataComparisonExportReport savedComparison =
+        comparisonReportService.Write(comparisonReportPath, sfoComparison);
+    Ps4SfoMetadataComparisonExportReport reopenedComparison =
+        comparisonReportService.Read(comparisonReportPath);
+    if (savedComparison.Comparison.EntriesChanged != 1 ||
+        reopenedComparison.Comparison.FieldChanges.Single().Field != "Title" ||
+        !reopenedComparison.Scope.Contains("Verify each source report separately", StringComparison.Ordinal))
+        throw new Exception("PARAM.SFO comparison report did not round-trip with its explicit scope.");
+
+    bool comparisonOverwriteRejected = false;
+    try { _ = comparisonReportService.Write(comparisonReportPath, sfoComparison); }
+    catch (IOException) { comparisonOverwriteRejected = true; }
+    if (!comparisonOverwriteRejected)
+        throw new Exception("PARAM.SFO comparison report export must not overwrite an existing report.");
+
+    string tamperedComparisonPath = Path.Combine(tempRoot, "tampered-sfo-comparison.json");
+    string comparisonJson = File.ReadAllText(comparisonReportPath);
+    File.WriteAllText(tamperedComparisonPath,
+        comparisonJson.Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2", StringComparison.Ordinal));
+    bool tamperedComparisonRejected = false;
+    try { _ = comparisonReportService.Read(tamperedComparisonPath); }
+    catch (InvalidDataException) { tamperedComparisonRejected = true; }
+    if (!tamperedComparisonRejected)
+        throw new Exception("PARAM.SFO comparison reader accepted an unsupported schema version.");
+
+    using (var cancelledComparisonWrite = new CancellationTokenSource())
+    {
+        cancelledComparisonWrite.Cancel();
+        bool cancellationObserved = false;
+        try
+        {
+            _ = comparisonReportService.Write(
+                Path.Combine(tempRoot, "cancelled-sfo-comparison.json"),
+                sfoComparison, cancelledComparisonWrite.Token);
+        }
+        catch (OperationCanceledException) { cancellationObserved = true; }
+        if (!cancellationObserved)
+            throw new Exception("PARAM.SFO comparison report writer did not observe cancellation.");
+    }
+
     Ps4SfoMetadataExportReport duplicateKeyReport = exportedSfo with
     {
         Entries = exportedSfo.Entries.Append(exportedSfo.Entries[0]).ToArray(),
