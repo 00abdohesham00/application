@@ -1,3 +1,18 @@
+## 2026-12-19 — PARAM.SFO report export, verification and comparison
+
+**Verified code checkpoint:** `d2d8f81d7e3cba729e6af411652a4521061d5870`  
+**Windows push CI:** [run #50427696483 — passed](https://github.com/00abdohesham00/application/actions/runs/50427696483)  
+**Windows PR CI:** [run #50427700462 — passed](https://github.com/00abdohesham00/application/actions/runs/50427700462)
+
+- The SFO interpreter now decodes both `SYSTEM_VER` and `SYSTEM_ROOT_VER` into readable firmware versions while retaining raw values.
+- Added a standalone **Export SFO Report** action. Its JSON report contains raw entries, interpreted metadata, parser warnings, source filename/length and source SHA-256; publication is atomic and the source cannot be overwritten.
+- Added **Verify SFO Report**. It validates bounded JSON structure, rejects duplicate properties, verifies the selected source filename/length/SHA-256, reparses the source and compares all raw entries, warnings and interpreted metadata.
+- Added **Compare SFO Reports**. It compares title/identity/version/firmware/application-type/localized-title fields and classifies raw entries as unchanged, changed, added, removed or ambiguous. Duplicate keys are explicitly ambiguous.
+- Focused tests cover firmware decoding, export round-trip and source fingerprint, overwrite rejection, cancellation, tampered JSON rejection, changed-source rejection, field/entry comparison and duplicate-key ambiguity.
+- The passing workflow also built the WPF app and regression project and passed the selected skeletal GLB/palette/prepared-package, TT Games DAT, Xbox 360 vertex-stream, PS4 metadata/PKG fingerprint, semantic, shader, Xenos DDS and source-cancellation suites. The full regression suite remains skipped by branch policy.
+- These additions strengthen PS4 metadata inspection and provenance; they do not decrypt encrypted PKG content, extract game assets, serialize native XPR/XG resources, compile official Xbox 360 GPU microcode or validate a complete LEGO game port.
+- Overall engineering estimate remains approximately **48%**.
+
 ## PARAM.SFO report comparison (CI pending)
 
 - Added **Compare SFO Reports** to compare two saved metadata JSON reports.
