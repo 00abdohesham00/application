@@ -800,3 +800,5 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - Extended schema-v1 Xenos resource-layout auditing with a second-stage conservative address assessment. Structurally valid descriptors are parsed and passed to `Xbox360TextureResourceAddressAuditor`; complete conservative coverage is reported as PASS, while unsupported/unassessable or below-upper-bound cases are explicitly INFO warnings rather than falsely presented as proof of invalid native allocation.
 - Added regression coverage that builds a tiny synthetic TGA-to-Xenos package, verifies it independently, and confirms the aggregate readiness auditor discovers it.
 - These are intermediate-data integrity and conservative screening checks only. They do not create native XPR/XG resources, official GPU microcode or a runnable Xbox 360 title. Windows CI is pending.
+
+- Extended the aggregate-audit regression test with a post-success payload mutation: the same TGA-derived Xenos package must change from PASS to FAIL when its surface bytes are tampered with. Test commit: `432e449`.
