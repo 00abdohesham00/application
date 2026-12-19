@@ -465,7 +465,7 @@ f 1 2 3
         AssetSceneXenosBlockTextureEncodingResult compressedResult =
             new AssetSceneXenosBlockTextureEncoder().Encode(
                 compressedMipTexture, 32, Xbox360TextureEndianMode.None);
-        string compressedPayloadPath = Path.Combine(temp, compressedFormat + ".assetscene.xenos");
+        string compressedPayloadPath = Path.Combine(temp, compressedFormat + ".bc.xenos");
         File.WriteAllBytes(compressedPayloadPath, compressedResult.TiledPayload);
         string compressedLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
             .WriteAssetSceneBlockSurface(compressedPayloadPath, compressedResult);
@@ -515,6 +515,18 @@ f 1 2 3
     }
     Check("AssetScene BC1/BC2/BC3/BC5 mip chains tile and independently round-trip as compressed blocks",
         compressedAssetSceneRoundTrips);
+
+    string bcReadinessRoot = Path.Combine(temp, "bc-xenos-readiness");
+    Directory.CreateDirectory(bcReadinessRoot);
+    string bcPayloadSource = Path.Combine(temp, "Bc1.bc.xenos");
+    string bcPayloadForAudit = Path.Combine(bcReadinessRoot, "fixture.bc.xenos");
+    File.Copy(bcPayloadSource, bcPayloadForAudit);
+    File.Copy(bcPayloadSource + ".layout.json", bcPayloadForAudit + ".layout.json");
+    Xbox360PreparedPackageReadinessReport bcReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(bcReadinessRoot);
+    Check("Prepared-package readiness audit discovers and verifies BC Xenos descriptor sidecars",
+        bcReadiness.Findings.Any(finding =>
+            finding.Category == "Xenos resource layout" && finding.Status == "PASS"));
 
     bool compressedMipGapRejected = false;
     try
