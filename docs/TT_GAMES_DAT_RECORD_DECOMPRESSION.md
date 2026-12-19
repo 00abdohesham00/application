@@ -33,3 +33,7 @@ The managed LZ2K implementation follows the published bitstream/Huffman/LZSS des
 ## Limitations
 
 This is a record-level decompression primitive. It does not yet connect every DAT/HDR name-table entry to a decoded output path, decrypt PS4 package data, handle every legacy DAT version, or decode game-specific assets after decompression. A real Batman 3 DAT/HDR pair is still required to validate record-table assumptions and codec coverage against production files.
+
+## Decoded record extraction workflow
+
+The desktop toolbar now exposes **Extract & Decompress CC4**. The workflow re-inspects a DAT/HDR pair, uses the bounded physical-record inventory, asks for explicit confirmation, and writes numbered decoded record files into a new directory. The manifest records original payload offsets, stored/unpacked sizes, detected codecs, chunk counts, and stored/output SHA-256 hashes. Unsupported codecs abort the entire staged extraction and remove partial output. Original game filenames are not yet resolved.

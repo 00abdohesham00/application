@@ -527,6 +527,78 @@ try
             typeof(OperationCanceledException));
     }
 
+
+    string decodedDatPath = Path.Combine(root, "synthetic-decoded-source.dat");
+    byte[] decodedDatBytes = lz2kLiteralChunk.Concat(dfltChunk).ToArray();
+    File.WriteAllBytes(decodedDatPath, decodedDatBytes);
+    var decodedRecords = new[]
+    {
+        new TtGamesDatPhysicalRecord(
+            20, 0, (uint)lz2kLiteralChunk.Length, 4, true, true),
+        new TtGamesDatPhysicalRecord(
+            21, (ulong)lz2kLiteralChunk.Length, (uint)dfltChunk.Length,
+            (uint)dfltInput.Length, true, true)
+    };
+    string decodedOutputPath = Path.Combine(root, "decoded-dat-output");
+    TtGamesDatDecodedExtractionReport decodedExtraction =
+        new TtGamesDatDecodedRecordExtractor().Extract(
+            decodedDatPath, decodedRecords, decodedOutputPath);
+    byte[] decodedFirst = File.ReadAllBytes(
+        Path.Combine(decodedOutputPath, "record-00000020.decoded.bin"));
+    byte[] decodedSecond = File.ReadAllBytes(
+        Path.Combine(decodedOutputPath, "record-00000021.decoded.bin"));
+    using JsonDocument decodedManifest = JsonDocument.Parse(
+        File.ReadAllText(Path.Combine(decodedOutputPath, "manifest.json")));
+    Check("Extracts and decompresses bounded CC4 DAT records into separate decoded files",
+        decodedExtraction.RecordsWritten == 2 &&
+        decodedFirst.SequenceEqual("AAAA"u8.ToArray()) &&
+        decodedSecond.SequenceEqual(dfltInput) &&
+        decodedExtraction.UnpackedBytesWritten == 4 + dfltInput.Length);
+    Check("Writes decoded DAT manifest with codec names and stored/output SHA-256 hashes",
+        decodedManifest.RootElement.GetProperty("records").GetArrayLength() == 2 &&
+        decodedManifest.RootElement.GetProperty("records")[0].GetProperty("compression").GetString() == "LZ2K" &&
+        decodedManifest.RootElement.GetProperty("records")[1].GetProperty("compression").GetString() == "DFLT" &&
+        decodedManifest.RootElement.GetProperty("records")[0].GetProperty("outputSha256").GetString()?.Length == 64);
+    ExpectFailure("Refuses to overwrite an existing decoded DAT extraction directory", () =>
+        new TtGamesDatDecodedRecordExtractor().Extract(
+            decodedDatPath, decodedRecords, decodedOutputPath),
+        typeof(IOException));
+
+    string unsupportedDatPath = Path.Combine(root, "unsupported-decoded-source.dat");
+    File.WriteAllBytes(unsupportedDatPath, unknownCodecChunk);
+    var unsupportedDecodedRecord = new TtGamesDatPhysicalRecord(
+        22, 0, (uint)unknownCodecChunk.Length, 4, true, true);
+    string unsupportedDecodedOutput = Path.Combine(root, "unsupported-decoded-output");
+    ExpectFailure("Aborts decoded DAT extraction on an unsupported codec and removes staged output", () =>
+        new TtGamesDatDecodedRecordExtractor().Extract(
+            unsupportedDatPath, new[] { unsupportedDecodedRecord }, unsupportedDecodedOutput),
+        typeof(NotSupportedException));
+    Check("Unsupported-codec failure publishes no partial decoded DAT directory",
+        !Directory.Exists(unsupportedDecodedOutput));
+
+    string invalidBoundsOutput = Path.Combine(root, "invalid-bounds-decoded-output");
+    var invalidBoundsDecodedRecord = new TtGamesDatPhysicalRecord(
+        23, 0, (uint)lz2kLiteralChunk.Length, 4, true, false);
+    ExpectFailure("Refuses decoded extraction when the DAT inspector marked a record out of bounds", () =>
+        new TtGamesDatDecodedRecordExtractor().Extract(
+            decodedDatPath, new[] { invalidBoundsDecodedRecord }, invalidBoundsOutput),
+        typeof(InvalidDataException));
+    Check("Out-of-bounds decoded record publishes no output directory",
+        !Directory.Exists(invalidBoundsOutput));
+
+    using (var cancelledDecodedExtraction = new CancellationTokenSource())
+    {
+        cancelledDecodedExtraction.Cancel();
+        string cancelledDecodedOutput = Path.Combine(root, "cancelled-decoded-output");
+        ExpectFailure("Observes cancellation before decoded DAT extraction", () =>
+            new TtGamesDatDecodedRecordExtractor().Extract(
+                decodedDatPath, decodedRecords, cancelledDecodedOutput,
+                cancelledDecodedExtraction.Token),
+            typeof(OperationCanceledException));
+        Check("Cancelled decoded DAT extraction publishes no output directory",
+            !Directory.Exists(cancelledDecodedOutput));
+    }
+
     Console.WriteLine($"RESULT: {passed} passed, {failed} failed");
     Environment.ExitCode = failed == 0 ? 0 : 1;
 }

@@ -1,3 +1,11 @@
+## 2026-12-19 — TT Games CC4 decoded-record extraction (CI pending)
+
+- Added TtGamesDatDecodedRecordExtractor to read only physical records previously marked within DAT bounds, decompress supported LZ2K/DFLT/ZLIB chunks, copy equal-size raw chunks, and write numbered decoded payload files.
+- Output is staged and never overwrites. It enforces per-record and aggregate limits, verifies each output SHA-256 by reading the file back, and writes manifest.json with source offsets, stored/unpacked sizes, codecs, chunk counts, and hashes.
+- Added a main-toolbar Extract & Decompress CC4 action with explicit confirmation, progress/status reporting, cancellation, and clear abort behavior when an unsupported codec is encountered.
+- Original game filenames are not resolved and decoded records are not yet identified as specific asset formats. Real LEGO Batman 3 DAT/HDR samples are still needed.
+- Windows push/PR CI must pass before asking the user to pull.
+
 ## 2026-12-19 — TT Games DAT record decompression (CI pending)
 
 - Added TtGamesLz2kDecompressor implementing the documented MSB-first bitstream, hybrid/coded Huffman tables, single-symbol mode, 8 KiB LZ window and overlapping repeats.
