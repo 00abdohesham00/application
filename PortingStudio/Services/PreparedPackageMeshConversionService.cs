@@ -115,15 +115,16 @@ public sealed class PreparedPackageMeshConversionReportVerifier
         if (report is null || report.Schema != ExpectedSchema || report.Files is null)
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
                 ["Mesh-conversion report schema or file inventory is missing or unsupported."]);
-        if (report.Files.Count > MaximumReportFiles)
+        if (report.Files.Count is < 1 or > MaximumReportFiles)
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
-                [$"Mesh-conversion report exceeds the {MaximumReportFiles} file limit."]);
-        if (report.ModelsDiscovered < 0 || report.ModelsConverted < 0 ||
-            report.TotalSubmeshes < 0 || report.TotalVertices < 0 || report.TotalTriangles < 0 ||
+                [$"Mesh-conversion report must contain between 1 and {MaximumReportFiles} converted files."]);
+        if (report.GeneratedUtc == default || report.Limitations is null || report.Limitations.Count == 0 ||
+            report.ModelsDiscovered < 1 || report.ModelsConverted < 1 ||
+            report.TotalSubmeshes < 1 || report.TotalVertices < 3 || report.TotalTriangles < 1 ||
             report.ModelsDiscovered != report.ModelsConverted ||
             report.ModelsConverted != report.Files.Count)
             return new PreparedPackageMeshConversionVerificationResult(false, 0,
-                ["Mesh-conversion report summary counts are inconsistent."]);
+                ["Mesh-conversion report timestamp, limitations or summary counts are inconsistent."]);
 
         var issues = new List<string>();
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -139,8 +140,9 @@ public sealed class PreparedPackageMeshConversionReportVerifier
                     StringComparison.OrdinalIgnoreCase) ||
                 !Path.GetExtension(entry.RelativePath).Equals(".psmb", StringComparison.OrdinalIgnoreCase) ||
                 !paths.Add(entry.RelativePath) ||
-                entry.SizeBytes <= 0 || entry.Submeshes < 0 || entry.Vertices < 0 ||
-                entry.Triangles < 0 || entry.Indices < 0 ||
+                entry.SizeBytes <= 0 || entry.Submeshes < 1 || entry.Vertices < 3 ||
+                entry.Triangles < 1 || entry.Indices < 3 ||
+                (long)entry.Triangles * 3 != entry.Indices ||
                 string.IsNullOrWhiteSpace(entry.Sha256) || entry.Sha256.Length != 64 ||
                 !entry.Sha256.All(Uri.IsHexDigit))
             {
