@@ -955,3 +955,11 @@ The status and handoff documents are being refreshed after this verified code ch
 - This connects sample evidence to the aggregate audit without claiming proprietary decoding, native Xbox 360 output, or real-game validation.
 - Implementation commit: `0ef6b42`. Windows CI must pass before pull.
 - Added regression coverage in `TtGamesDatExtraction.Tests`: a valid sample kit must create a PASS evidence finding in the aggregate readiness audit, and a tampered payload must create a FAIL finding. This checks the cross-service integration rather than only testing the standalone sample-kit verifier.
+
+
+## 2026-12-19 — TGA Xenos and conservative address checks in aggregate readiness audit (CI pending)
+
+- The aggregate `Xbox360PreparedPackageReadinessAuditor` now discovers TGA-derived `texture.xenos2d.manifest.json` packages and invokes `TgaXbox360TexturePackageVerifier`. The success finding explicitly says source replay is not claimed when the source TGA is not supplied.
+- For every structurally verified `.xenos2d.layout.json`, the auditor now parses the layout and runs `Xbox360TextureResourceAddressAuditor`. Fully assessable conservative extent coverage is PASS; incomplete or below-upper-bound assessments are INFO with the calculator warnings. Do not interpret these estimates as certified GPU allocation or hardware validation.
+- Added `TtGamesDatExtraction.Tests` regression coverage for a synthetic 1x1 24-bit TGA converted into an intermediate Xenos surface, independent package verification, and discovery by the aggregate readiness auditor.
+- Implementation commits: `8aabd35` (auditor integration), `5217bae` (regression coverage), `da1a9a8` (status documentation). Windows CI must pass before pull.
