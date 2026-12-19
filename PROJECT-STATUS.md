@@ -1,3 +1,14 @@
+## 2026-12-19 — Loss-aware scene projection pipeline integration (Windows CI passed)
+
+**Code checkpoint:** `de16d3c21aa80792f9de28ba2cd08154bbc07517`  
+**Windows push CI:** [run #4129 — passed](https://github.com/00abdohesham00/application/actions/runs/50534395806)
+
+- Added the one-way `AssetSceneProjection.ToSceneModel` adapter and `ProjectSceneModelStage` for the atomic pipeline. The stage writes a validated structural scene plus a source-hash-bound loss report, records output hashes, reads the projection back, and reports reductions as warnings.
+- Added cancellation checks across projection loops and pipeline-stage boundaries. No binary payloads are invented to fill gaps in the older structural schema.
+- **Verification:** WPF Release build and all configured focused suites passed. Core foundation: **12 passed, 0 failed**; rich asset model: **110 passed, 0 failed**; scene bridge: **17 passed, 0 failed**. Additional focused suites passed, including TT Games DAT extraction (170), Xbox 360 vertex streams (41), semantic validation (28), shader generation (33), Xenos DDS tiling (119), and source-asset cancellation (11). Build steps reported **0 warnings and 0 errors**.
+- The full regression executable was **skipped** by the feature-branch CI policy; it was compiled successfully but not executed in this run.
+- This is a validated interchange projection and reporting stage, not a reverse binary reconstruction path, proprietary decoder, native Xbox 360 serializer or real-game conversion.
+
 ## 2026-12-19 — Loss-aware rich-to-structural scene projection (CI pending)
 
 - Added `AssetSceneProjection.ToSceneModel`, a one-way adapter from the rich `assetscene.v1` contract to the smaller Codex `SceneModel` contract. It validates both the source and projected result.
