@@ -34,6 +34,11 @@ try
         verified.PackagesVerified == 1 && verified.UnsupportedSourcesVerified == 0 &&
         verified.TiledPayloadBytesVerified > 0,
         "TGA batch verifier replays the source conversion and reconciles package inventory");
+    Xbox360PreparedPackageReadinessReport tgaAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
+    Assert(tgaAudit.Findings.Any(finding =>
+        finding.Category == "TGA texture batch reconciliation" && finding.Status == "PASS"),
+        "aggregate readiness audit independently verifies the prepared-package TGA batch");
 
     byte[] originalSource = File.ReadAllBytes(source);
     File.WriteAllBytes(source, originalSource.Concat(new byte[] { 0x7f }).ToArray());
@@ -42,6 +47,11 @@ try
     Assert(!changedSource.IsValid &&
         changedSource.Issues.Any(issue => issue.Contains("SHA-256")),
         "TGA batch verifier detects a changed source image");
+    Xbox360PreparedPackageReadinessReport changedSourceAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
+    Assert(changedSourceAudit.Findings.Any(finding =>
+        finding.Category == "TGA texture batch reconciliation" && finding.Status == "FAIL"),
+        "aggregate readiness audit surfaces changed TGA source provenance");
     File.WriteAllBytes(source, originalSource);
     
     string unsupportedPackage = Path.Combine(temporaryRoot, "unsupported-package");
