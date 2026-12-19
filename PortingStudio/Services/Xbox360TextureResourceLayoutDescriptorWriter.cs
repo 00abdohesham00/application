@@ -391,6 +391,8 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
         using (IncrementalHash wholeHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
         using (IncrementalHash mipHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
         {
+            if (stream.Length != encoding.TiledPayloadBytes)
+                throw new InvalidDataException("AssetScene BC Xenos payload length changed before descriptor hashing began.");
             byte[] buffer = new byte[128 * 1024];
             long bytesRead = 0;
             long mipBytesHashed = 0;
@@ -400,6 +402,8 @@ public sealed class Xbox360TextureResourceLayoutDescriptorWriter
                 cancellationToken.ThrowIfCancellationRequested();
                 int count = stream.Read(buffer, 0, buffer.Length);
                 if (count == 0) break;
+                if (count > encoding.TiledPayloadBytes - bytesRead)
+                    throw new IOException("AssetScene BC Xenos payload grew while its descriptor was being prepared.");
                 wholeHash.AppendData(buffer, 0, count);
                 int consumed = 0;
                 while (consumed < count && mipIndex < encoding.Mips.Count)
