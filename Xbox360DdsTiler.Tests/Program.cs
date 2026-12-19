@@ -703,8 +703,27 @@ try
             tgaSourcePath, tgaPackagePath, 32, Xbox360TextureEndianMode.None);
     TgaXbox360TextureVerificationReport tgaVerified =
         new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath, tgaSourcePath);
-    Check("TGA Xenos package builds, verifies its exact inventory and replays source conversion",
+    Check("TGA Xenos package builds and verifies its original two-file inventory",
         tgaVerified.IsValid && tgaVerified.SourceVerified && tgaVerified.ConversionReplayed);
+
+    string tgaLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
+        .WriteTgaRgba8Surface(tgaPackagePath, tgaPackage.Manifest);
+    TgaXbox360TextureVerificationReport tgaWithLayoutVerified =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath, tgaSourcePath);
+    Check("TGA Xenos verifier accepts and cross-checks the optional layout descriptor",
+        tgaWithLayoutVerified.IsValid && tgaWithLayoutVerified.SourceVerified &&
+        tgaWithLayoutVerified.ConversionReplayed);
+
+    string originalTgaLayout = File.ReadAllText(tgaLayoutPath);
+    JsonNode tamperedTgaLayout = JsonNode.Parse(originalTgaLayout)!;
+    tamperedTgaLayout["width"] = 4;
+    File.WriteAllText(tgaLayoutPath, tamperedTgaLayout.ToJsonString());
+    TgaXbox360TextureVerificationReport mismatchedTgaLayoutRejected =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);
+    Check("TGA Xenos verifier rejects a layout descriptor that disagrees with the manifest",
+        !mismatchedTgaLayoutRejected.IsValid &&
+        mismatchedTgaLayoutRejected.Issues.Any(issue => issue.Contains("layout descriptor", StringComparison.OrdinalIgnoreCase)));
+    File.WriteAllText(tgaLayoutPath, originalTgaLayout);
 
     string tgaExtraPath = Path.Combine(tgaPackagePath, "unlisted-extra.bin");
     File.WriteAllBytes(tgaExtraPath, [0x01, 0x02, 0x03]);
@@ -726,8 +745,18 @@ try
         missingTgaLimitationsRejected.Issues.Any(issue => issue.Contains("limitations", StringComparison.OrdinalIgnoreCase)));
 
     File.WriteAllText(tgaPackage.ManifestPath, originalTgaManifest);
+    JsonNode unsafeTgaSourceName = JsonNode.Parse(originalTgaManifest)!;
+    unsafeTgaSourceName["sourceFileName"] = "../escape.tga";
+    File.WriteAllText(tgaPackage.ManifestPath, unsafeTgaSourceName.ToJsonString());
+    TgaXbox360TextureVerificationReport unsafeTgaSourceNameRejected =
+        new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);
+    Check("TGA Xenos verifier rejects path-like source filenames on every platform",
+        !unsafeTgaSourceNameRejected.IsValid &&
+        unsafeTgaSourceNameRejected.Issues.Any(issue => issue.Contains("filename", StringComparison.OrdinalIgnoreCase)));
+
+    File.WriteAllText(tgaPackage.ManifestPath, originalTgaManifest);
     JsonNode missingTgaTimestamp = JsonNode.Parse(originalTgaManifest)!;
-    missingTgaTimestamp.Remove("createdUtc");
+    missingTgaTimestamp.AsObject().Remove("createdUtc");
     File.WriteAllText(tgaPackage.ManifestPath, missingTgaTimestamp.ToJsonString());
     TgaXbox360TextureVerificationReport missingTgaTimestampRejected =
         new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath);

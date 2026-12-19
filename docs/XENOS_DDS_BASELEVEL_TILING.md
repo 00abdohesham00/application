@@ -119,3 +119,8 @@ The focused suite now exercises descriptor serialization and strict read-back, p
 ### TGA package verifier hardening
 
 TGA Xenos package verification now requires a valid creation timestamp, bounded source filename, and 3–32 nonempty bounded limitation statements. It also requires the exact manifest filename and exact two-file package inventory (manifest plus surface payload), rejecting extra files, subdirectories and reparse points. The focused test suite now builds a small TGA package, verifies source replay, and checks rejection of an extra file, missing limitations and missing timestamp.
+
+
+### TGA descriptor-aware verification
+
+The TGA package verifier accepts either the original two-file package or the same package with its optional schema-v1 layout sidecar. When the sidecar exists, it is parsed with the strict layout reader and cross-checked against the manifest's dimensions, RGBA8 format, pitch, endian mode, mip range, and exact payload range. Any other extra file or directory remains rejected. The WPF TGA export now writes the descriptor, verifies its payload range and SHA-256, then performs the final source-replay/package verification with the descriptor present.

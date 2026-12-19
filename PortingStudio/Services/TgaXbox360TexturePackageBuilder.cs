@@ -220,6 +220,8 @@ public sealed class TgaXbox360TexturePackageVerifier
                 manifest.SourceFileName.Length > 260 ||
                 Path.GetFileName(manifest.SourceFileName) != manifest.SourceFileName ||
                 manifest.SourceFileName.Contains(':') ||
+                manifest.SourceFileName.Contains('/') ||
+                manifest.SourceFileName.Contains('\\') ||
                 manifest.SourceFileName.Any(char.IsControl))
                 issues.Add("Manifest source file name is unsafe or exceeds its bounded filename limit.");
             if (manifest.SourceBytes < 18 || manifest.SourceBytes > MaximumPayloadBytes)
@@ -250,26 +252,54 @@ public sealed class TgaXbox360TexturePackageVerifier
                 TgaXbox360TexturePackageBuilder.ManifestFileName, StringComparison.Ordinal))
                 issues.Add("TGA Xenos manifest must use the exact package manifest filename.");
 
-            var expectedPackageFiles = new HashSet<string>(
+            StringComparer packagePathComparer = OperatingSystem.IsWindows()
+                ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var requiredPackageFiles = new HashSet<string>(
                 new[]
                 {
                     TgaXbox360TexturePackageBuilder.ManifestFileName,
                     TgaXbox360TexturePackageBuilder.DataFileName
-                },
-                OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+                }, packagePathComparer);
+            var allowedPackageFiles = new HashSet<string>(
+                new[]
+                {
+                    TgaXbox360TexturePackageBuilder.ManifestFileName,
+                    TgaXbox360TexturePackageBuilder.DataFileName,
+                    Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName
+                }, packagePathComparer);
+            bool layoutDescriptorPresent = false;
             foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 FileSystemPathSafety.RejectReparsePoints(entryPath, "TGA Xenos package entry");
                 string entryName = Path.GetFileName(entryPath);
-                if (Directory.Exists(entryPath) || !expectedPackageFiles.Remove(entryName))
+                if (Directory.Exists(entryPath) || !allowedPackageFiles.Remove(entryName))
+                {
                     issues.Add($"TGA Xenos package contains an unexpected file or directory '{entryName}'.");
+                    continue;
+                }
+
+                requiredPackageFiles.Remove(entryName);
+                if (string.Equals(entryName, Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName,
+                    packagePathComparer))
+                    layoutDescriptorPresent = true;
             }
-            if (expectedPackageFiles.Count > 0)
+            if (requiredPackageFiles.Count > 0)
                 issues.Add("TGA Xenos package is missing one or more required files.");
             if (issues.Count > 0)
                 return new TgaXbox360TextureVerificationReport(
                     false, false, false, 0, null, issues.AsReadOnly());
+
+            if (layoutDescriptorPresent)
+            {
+                string layoutPath = Path.Combine(
+                    directory, Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName);
+                Xbox360TextureResourceLayout layout =
+                    new Xbox360TextureResourceLayoutReader().Read(layoutPath, cancellationToken);
+                if (!MatchesTgaLayout(layout, manifest))
+                    throw new InvalidDataException(
+                        "TGA Xenos layout descriptor does not match the manifest's dimensions, format, pitch, endian mode, or payload range.");
+            }
 
             string outputPath = Path.Combine(directory, TgaXbox360TexturePackageBuilder.DataFileName);
             FileSystemPathSafety.RejectReparsePoints(outputPath, "TGA Xenos texture output");
@@ -337,6 +367,34 @@ public sealed class TgaXbox360TexturePackageVerifier
         return new TgaXbox360TextureVerificationReport(
             issues.Count == 0, sourceVerified, conversionReplayed,
             actualOutputBytes, actualOutputHash, issues.AsReadOnly());
+    }
+
+    private static bool MatchesTgaLayout(
+        Xbox360TextureResourceLayout layout,
+        TgaXbox360TexturePackageManifest manifest)
+    {
+        if (layout.SchemaVersion != 1 ||
+            layout.Dimension != Xbox360TextureResourceDimension.Texture2D ||
+            layout.Width != manifest.Width || layout.Height != manifest.Height ||
+            layout.Depth != 1 || layout.ArraySize != 1 ||
+            layout.Format != Xbox360TextureResourceFormat.RGBA8 ||
+            layout.EndianMode != manifest.EndianMode ||
+            !layout.IsTiled || layout.PackedMipTail ||
+            layout.MinimumMipLevel != 0 || layout.MaximumMipLevel != 0 ||
+            layout.BaseDataOffset != 0 || layout.BaseDataLength != manifest.OutputBytes ||
+            layout.MipDataOffset != manifest.OutputBytes || layout.MipDataLength != 0 ||
+            layout.Subresources is null || layout.Subresources.Count != 1)
+            return false;
+
+        Xbox360TextureResourceSubresource subresource = layout.Subresources[0];
+        return subresource.MipLevel == 0 &&
+            subresource.ArraySlice == 0 &&
+            subresource.DataOffset == 0 &&
+            subresource.DataLength == manifest.OutputBytes &&
+            subresource.WidthInBlocks == manifest.Width &&
+            subresource.HeightInBlocks == manifest.Height &&
+            subresource.DepthInBlocks == 1 &&
+            subresource.PitchInBlocks == manifest.PitchInBlocks;
     }
 
     private static bool IsSha256(string? value) =>

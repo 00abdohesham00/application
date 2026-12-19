@@ -1,8 +1,10 @@
-## Windows CI correction — PKG nested path normalization (2026-12-19)
+## TGA descriptor-aware package verification (2026-12-19; CI pending)
 
-- Investigated failed Windows focused PS4 metadata test from workflow #3113/#3114. The failure was a path separator mismatch in the new entry-ID-to-allowlist check: normalized filesystem paths were compared to slash-separated manifest paths before normalization.
-- Fixed the comparison to use the already-normalized forward-slash manifest path, preserving the exact ID-to-path allowlist security rule.
-- The failure was in verifier path comparison, not in the extractor's output. A new Windows CI run is required to validate the correction.
+- Corrected the TGA package inventory contract to allow exactly the original manifest + payload, with one optional known layout sidecar. The verifier cross-checks any sidecar against the manifest (dimensions, RGBA8 format, pitch, endian mode, mip range, and exact payload byte range) while still rejecting arbitrary extras/directories/reparse points.
+- TGA source filenames now explicitly reject both slash styles on every OS.
+- Expanded tests: TGA package verifies before descriptor creation; verifies again with the sidecar; rejects a mismatched sidecar; rejects extra files, missing limitations, missing timestamps and path-like source filenames. Corrected a JsonObject removal call in the test fixture.
+- WPF TGA export now creates the descriptor, verifies the descriptor/package SHA-256, then runs final source-replay verification with the descriptor present. The UI reports the package SHA-256.
+- CI must complete on this exact head before these additions are treated as passed.
 
 
 
