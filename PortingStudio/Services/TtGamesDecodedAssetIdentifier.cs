@@ -162,6 +162,8 @@ public sealed class TtGamesDecodedAssetIdentifier
                     bytesInspected = total,
                     recognizedFiles = findings.Count(item => item.DetectedFormat != "Unknown"),
                     unknownFiles = findings.Count(item => item.DetectedFormat == "Unknown"),
+                    decodedManifestMatches = findings.Count(item => item.SourceManifestVerified),
+                    logicalFilenameHints = findings.Sum(item => item.SourceLogicalFiles?.Count ?? 0),
                     categories,
                     interpretation = "Signature triage plus full structural checks for DDS, PNG, GLB and supported TT Games TSH records. Verified decoded-manifest entries preserve DAT source offsets and codec/hash provenance; original game paths and runtime compatibility are not established.",
                     findings
