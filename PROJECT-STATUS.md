@@ -1,3 +1,17 @@
+## 2026-12-19 — GLB skeletal import adapter into AssetScene (adapter CI passed; desktop action pending)
+
+**Adapter checkpoint:** `85cea77754ccde474788cb5792cef4dde21787d9`  
+**Windows CI:** [run #4134 — passed](https://github.com/00abdohesham00/application/actions/runs/50534894897)
+
+- Added a WPF-to-core adapter that runs the existing bounded `GlbSkeletalInterchangeImporter` and maps its validated result into the shared `AssetScene` model.
+- Preserves typed POSITION/NORMAL/TANGENT/TEXCOORD streams, up to eight skin influences across typed index/weight streams, 32-bit triangle indices, primitive-to-material bindings, skeleton parent hierarchy, inverse-bind matrices, and imported translation/rotation/scale animation channels.
+- Creates material binding placeholders only; it does not invent material parameters or textures. Local bind-pose TRS is not exposed by the current GLB importer, so identity placeholders are used only with an explicit provenance loss record; inverse-bind matrices are retained.
+- Source file SHA-256, path, length, importer identity, warnings and conversion limitations are retained in provenance. The source is re-hashed after import to detect replacement during the operation.
+- Added regression checks for AssetScene validation, vertex attributes, skin streams, index data, material references, inverse-bind retention, animation channels, strict JSON round trip and cancellation.
+- **Verification:** Windows WPF Release build and all configured focused suites passed. Core bridge: **17 passed, 0 failed**; rich asset model: **110 passed, 0 failed**; skeletal GLB import suite reported **0 failures**. Build steps reported **0 warnings and 0 errors**. Full regression was skipped by feature-branch policy.
+- **Desktop UI follow-up:** added an `Export GLB AssetScene` toolbar action with cancellation and staged, read-back-verified JSON output. That UI addition is awaiting its own Windows CI run.
+- This remains a neutral GLB interchange adapter, not PS4 decoding or Xbox 360-native asset serialization.
+
 ## 2026-12-19 — Loss-aware scene projection pipeline integration (Windows CI passed)
 
 **Code checkpoint:** `de16d3c21aa80792f9de28ba2cd08154bbc07517`  
