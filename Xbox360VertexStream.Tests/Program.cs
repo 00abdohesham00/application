@@ -157,6 +157,25 @@ try
     catch (IOException) { readinessOverwriteRejected = true; }
     Check("Readiness report writer refuses to overwrite an existing report without changing it",
         readinessOverwriteRejected && File.ReadAllText(readinessReportPath) == originalReadinessReport);
+    string inconsistentReadinessPath = Path.Combine(root, "inconsistent-readiness-report.json");
+    bool inconsistentReadinessRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { ChecksPassed = readiness.ChecksPassed + 1 });
+    }
+    catch (InvalidDataException) { inconsistentReadinessRejected = true; }
+    Check("Readiness report writer rejects inconsistent summary counters without creating output",
+        inconsistentReadinessRejected && !File.Exists(inconsistentReadinessPath));
+    bool unsafeNativeReadyRejected = false;
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { NativeXbox360BuildReady = true });
+    }
+    catch (InvalidDataException) { unsafeNativeReadyRejected = true; }
+    Check("Readiness report writer cannot publish a false native Xbox 360 readiness claim",
+        unsafeNativeReadyRejected && !File.Exists(inconsistentReadinessPath));
     using (JsonDocument readinessJson = JsonDocument.Parse(File.ReadAllText(readinessReportPath)))
     {
         Check("Readiness report v2 serializes explicit package-integrity verification",
