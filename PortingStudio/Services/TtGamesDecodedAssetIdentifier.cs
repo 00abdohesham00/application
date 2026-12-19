@@ -89,6 +89,8 @@ public sealed class TtGamesDecodedAssetIdentifier
                 detected = ValidateGlbChunkLayout(stream, length, detected, cancellationToken);
             else if (detected.Format == "PNG image")
                 detected = ValidatePng(path, detected, cancellationToken);
+            else if (detected.Format == "DirectDraw Surface")
+                detected = ValidateDds(path, detected, cancellationToken);
             else if (detected.Format == "TT Games NuResource candidate" &&
                      prefix.AsSpan().IndexOf("HSXT"u8) >= 0)
                 detected = ValidateTsh(path, prefix, detected, cancellationToken);
@@ -129,7 +131,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                     recognizedFiles = findings.Count(item => item.DetectedFormat != "Unknown"),
                     unknownFiles = findings.Count(item => item.DetectedFormat == "Unknown"),
                     categories,
-                    interpretation = "Signature triage plus full structural checks for PNG, GLB and supported TT Games TSH records. Original game paths and runtime compatibility are not established.",
+                    interpretation = "Signature triage plus full structural checks for DDS, PNG, GLB and supported TT Games TSH records. Original game paths and runtime compatibility are not established.",
                     findings
                 }, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
                 output.Flush(true);
@@ -151,6 +153,38 @@ public sealed class TtGamesDecodedAssetIdentifier
                 "Unknown records remain unchanged; no original filenames or directory structure are inferred.",
                 "DDS, GLB, PNG, JPEG, ZIP and other containers require their dedicated validators before conversion."
             }, categories);
+    }
+
+    private static (string Format, string Extension, string Confidence, string Assessment) ValidateDds(
+        string path,
+        (string Format, string Extension, string Confidence, string Assessment) detected,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            DdsTextureInspectionReport report =
+                new DdsTextureInspector().Inspect(path, cancellationToken);
+            string? payloadWarning = report.Warnings.FirstOrDefault(warning =>
+                warning.Contains("payload estimate", StringComparison.OrdinalIgnoreCase) &&
+                warning.Contains("exceeds the remaining file data", StringComparison.OrdinalIgnoreCase));
+            if (payloadWarning is not null)
+                return ("Malformed DDS candidate", ".bin", "low",
+                    $"DDS header is readable but its declared {report.PixelFormat} payload is truncated: {payloadWarning}");
+            return ("DDS (structurally validated)", ".dds", "high",
+                $"DDS {report.Width}×{report.Height}, {report.PixelFormat}, {report.MipCount} mip level(s), " +
+                $"{report.ResourceDimension}, and {report.ArraySize} array slice(s) passed metadata/payload-bound checks. " +
+                "Texture pixel decoding and Xbox 360 Xenos layout are separate steps.");
+        }
+        catch (InvalidDataException ex)
+        {
+            return ("Malformed DDS candidate", ".bin", "low",
+                $"DDS signature is present but full header inspection failed: {ex.Message}");
+        }
+        catch (NotSupportedException ex)
+        {
+            return ("Unsupported DDS candidate", ".bin", "low",
+                $"DDS header uses a resource layout unsupported by the structural inspector: {ex.Message}");
+        }
     }
 
     private static (string Format, string Extension, string Confidence, string Assessment) ValidatePng(
