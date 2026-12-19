@@ -76,6 +76,9 @@ public partial class MainWindow
         MessageBoxResult approval = MessageBox.Show(this,
             $"CC4 format: {preview.Format}\n" +
             $"Physical records: {preview.PhysicalRecords.Count:N0}\n" +
+            $"Physical table type: {preview.PhysicalRecordType?.ToString() ?? "unknown"}\n" +
+            $"Record width: {(preview.PhysicalRecordSizeBytes?.ToString() ?? "unknown")} bytes\n" +
+            $"Layout family: {preview.PhysicalRecordLayout ?? "unknown"}\n" +
             $"Logical filename entries: {preview.LogicalFiles?.Count ?? 0:N0}\n" +
             $"Stored bytes: {storedBytes:N0}\n" +
             $"Declared unpacked bytes: {unpackedBytes:N0}\n" +
