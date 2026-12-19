@@ -465,6 +465,65 @@ f 1 2 3
     Check("AssetScene Xenos texture encoding honors pre-cancellation",
         xenosTextureCancellationObserved);
 
+    string batchPackageRoot = Path.Combine(temp, "asset-scene-xenos-batch");
+    string batchSceneRoot = Path.Combine(batchPackageRoot, "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(batchSceneRoot);
+    TextureAsset unsupportedBatchTexture = scene.Textures.Single() with
+    {
+        Id = "unsupported-bc1",
+        Name = "Unsupported BC1",
+        Format = TextureFormat.Bc1,
+        Data = new byte[8],
+        Mips = new[] { new MipLevel(0, 1, 1, 1, 0, 8) }
+    };
+    AssetScene batchScene = scene with
+    {
+        Textures = new[] { scene.Textures.Single(), unsupportedBatchTexture }
+    };
+    string batchScenePath = Path.Combine(batchSceneRoot, "fixture.assetscene.v1.json");
+    File.WriteAllBytes(batchScenePath, AssetSceneJson.Serialize(batchScene));
+    var batchService = new PreparedPackageAssetSceneXenosTextureBatchService();
+    PreparedPackageAssetSceneXenosTextureResult batchResult =
+        batchService.Convert(batchPackageRoot, Xbox360TextureEndianMode.None);
+    string batchReportPath = Path.Combine(
+        batchResult.OutputDirectory, PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName);
+    PreparedPackageAssetSceneXenosTextureReport verifiedBatch =
+        batchService.Verify(batchPackageRoot, batchReportPath);
+    string generatedLayoutPath = Path.Combine(
+        batchPackageRoot,
+        batchResult.Items.Single().OutputRelativePath.Replace('/', Path.DirectorySeparatorChar) + ".layout.json");
+    Check("AssetScene Xenos batch reconciles every source texture and its resource descriptor",
+        verifiedBatch.ScenesDiscovered == 1 && verifiedBatch.TexturesDiscovered == 2 &&
+        verifiedBatch.TexturesConverted == 1 && verifiedBatch.UnsupportedTexturesSkipped == 1 &&
+        File.Exists(generatedLayoutPath));
+
+    string originalBatchReport = File.ReadAllText(batchReportPath);
+    string alteredCounterReport = originalBatchReport.Replace(
+        "\"texturesDiscovered\": 2", "\"texturesDiscovered\": 3", StringComparison.Ordinal);
+    bool alteredCounterRejected = false;
+    if (!string.Equals(alteredCounterReport, originalBatchReport, StringComparison.Ordinal))
+    {
+        File.WriteAllText(batchReportPath, alteredCounterReport);
+        try { _ = batchService.Verify(batchPackageRoot, batchReportPath); }
+        catch (InvalidDataException) { alteredCounterRejected = true; }
+        File.WriteAllText(batchReportPath, originalBatchReport);
+    }
+    Check("AssetScene Xenos batch verifier rejects tampered source-texture counters",
+        alteredCounterRejected);
+
+    string alteredSkippedReport = originalBatchReport.Replace(
+        "unsupported-bc1", "unknown-texture", StringComparison.Ordinal);
+    bool alteredSkippedRejected = false;
+    if (!string.Equals(alteredSkippedReport, originalBatchReport, StringComparison.Ordinal))
+    {
+        File.WriteAllText(batchReportPath, alteredSkippedReport);
+        try { _ = batchService.Verify(batchPackageRoot, batchReportPath); }
+        catch (InvalidDataException) { alteredSkippedRejected = true; }
+        File.WriteAllText(batchReportPath, originalBatchReport);
+    }
+    Check("AssetScene Xenos batch verifier reconciles the exact unsupported-source inventory",
+        alteredSkippedRejected);
+
 }
 finally { Directory.Delete(temp, true); }
 
