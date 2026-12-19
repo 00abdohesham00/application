@@ -89,7 +89,7 @@ public partial class MainWindow
 
             PreparedPackageSkeletalIntegrationResult? skeletal = result.SkeletalAssets;
             string summary =
-                "PREPARED-PACKAGE GEOMETRY PIPELINE COMPLETE\n\n" +
+                "PREPARED-PACKAGE ASSET PIPELINE COMPLETE\n\n" +
                 $"Package: {result.PackageRoot}\n" +
                 $"Models discovered / converted: {result.MeshConversion.ModelsDiscovered:N0} / {result.MeshConversion.ModelsConverted:N0}\n" +
                 $"PSMB submeshes / vertices / triangles: {result.MeshConversion.TotalSubmeshes:N0} / {result.MeshConversion.TotalVertices:N0} / {result.MeshConversion.TotalTriangles:N0}\n" +
