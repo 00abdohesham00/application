@@ -34,7 +34,7 @@ Tracks are sorted by joint index. The manifest records each track's absolute pay
 
 ## Verification
 
-The package verifier checks the versioned header, track directory, offsets and lengths, aggregate counts, SHA-256, finite transform values, strictly increasing in-range keyframe times, normalized quaternions, nonzero scale components, bounded files, duplicate JSON properties and absence of unexpected package entries. When an original source path is supplied, it also checks the source filename and SHA-256.
+The package verifier checks the versioned header, track directory, offsets and lengths, aggregate counts, SHA-256, finite transform values, strictly increasing in-range keyframe times, normalized quaternions, nonzero scale components, bounded files, duplicate JSON properties and absence of unexpected package entries. When an original source path is supplied, it also checks the source filename and SHA-256. The aggregate readiness auditor supplies the sibling `skeleton.psskel.json` as that source path, so a valid animation payload generated from an older/different skeleton is rejected rather than being marked internally consistent.
 
 ## Explicit limitations
 
