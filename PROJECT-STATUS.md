@@ -755,6 +755,8 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - **Desktop integration added:** MainWindow now exposes **Identify Decoded Assets** and **Cancel Asset Scan** actions. The scan runs off the UI thread, reports recognized formats/counts and writes the inventory into the selected decoded-record folder.
 - This is signature triage only, not full container validation, original archive-path reconstruction, proprietary mesh/animation decoding, PS4 PKG decryption, or native XPR/XG serialization. CI is pending; do not treat this as verified until Windows build and focused suites pass.
 
+- **Regression follow-up:** the first Windows run built the WPF app and test project successfully but found an existing CC4 nested-folder fixture failure: folder names already carried a trailing separator and the path join added a second one. The path join has been corrected to trim the parent separator before combining; a fresh Windows run is pending.
+
 ## 2026-12-19 — Resolved CC4 logical-path extraction (CI pending)
 
 - Added `TtGamesDatLogicalFileExtractor` to turn the CC4 inspector's resolved logical-name-to-physical-record map into a staged directory tree.
