@@ -50,16 +50,18 @@ public partial class MainWindow
                 recognized = "No decoded records were available for classification.";
 
             int provenanceVerified = result.Findings.Count(item => item.SourceManifestVerified);
+            int logicalNameHints = result.Findings.Sum(item => item.SourceLogicalFiles?.Count ?? 0);
             StatusText.Text = "Decoded TT Games asset identification completed.";
             FooterText.Text = $"Inspected {result.FilesInspected:N0} records ({result.BytesInspected:N0} bytes); " +
                 $"recognized {result.RecognizedFiles:N0}, unknown {result.UnknownFiles:N0}; " +
-                $"restored DAT provenance for {provenanceVerified:N0}.";
+                $"manifest matches {provenanceVerified:N0}, logical-name hints {logicalNameHints:N0}.";
             MessageBox.Show(this,
                 $"Records inspected: {result.FilesInspected:N0}\n" +
                 $"Bytes inspected: {result.BytesInspected:N0}\n" +
                 $"Recognized: {result.RecognizedFiles:N0}\n" +
                 $"Unknown: {result.UnknownFiles:N0}\n" +
-                $"DAT source provenance verified: {provenanceVerified:N0}\n\n" +
+                $"Decoded manifest matches: {provenanceVerified:N0}\n" +
+                $"Logical filename mapping hints: {logicalNameHints:N0}\n\n" +
                 "Format breakdown:\n" + recognized + "\n\n" +
                 $"Inventory: {result.ReportPath}\n\n" +
                 string.Join("\n", result.Warnings),
