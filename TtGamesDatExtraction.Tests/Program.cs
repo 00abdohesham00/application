@@ -658,7 +658,8 @@ try
     Check("Writes a decoded asset inventory with exact file sizes and SHA-256 provenance",
         File.Exists(assetInventory.ReportPath) &&
         assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
-        assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length + 5 &&
+        assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length +
+            malformedGlb.Length + ddsSignature.Length + malformedDds.Length + 5 &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
             .GetProperty("interpretation").GetString()!.Contains("Signature-based format triage only", StringComparison.Ordinal) &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
