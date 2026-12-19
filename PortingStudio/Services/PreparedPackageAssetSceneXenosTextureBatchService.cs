@@ -219,6 +219,10 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             if (!string.Equals(HashFile(scenePath, cancellationToken), item.SceneSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Source AssetScene hash mismatch: {item.SceneRelativePath}");
             AssetScene scene = AssetSceneJson.Read(scenePath);
+            ValidationReport sourceValidation = AssetSceneValidator.Validate(scene, cancellationToken);
+            if (!sourceValidation.IsValid)
+                throw new InvalidDataException(
+                    $"Source AssetScene is invalid during Xenos texture verification: {item.SceneRelativePath}");
             TextureAsset texture = scene.Textures.SingleOrDefault(candidate => candidate.Id == item.TextureId)
                 ?? throw new InvalidDataException($"Source AssetScene texture is missing: {item.TextureId}");
             if (texture.Width != item.Width || texture.Height != item.Height ||
