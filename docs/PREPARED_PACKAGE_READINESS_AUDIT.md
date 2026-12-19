@@ -61,4 +61,4 @@ The Xbox 360 vertex-stream test program includes synthetic prepared-package inte
 - Confirm report output inside the package is rejected.
 - Confirm pre-cancelled audits stop before scanning.
 
-At checkpoint `02e39ba486c48ac0e3f3c33b017827c37cd9a148`, Windows push CI passed the WPF Release build and selected focused tests. The Xbox 360 vertex-stream suite reported **27 passed, 0 failed**. The PR workflow was still running when this document was added. Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy; they are not represented as passed.
+At checkpoint `02e39ba486c48ac0e3f3c33b017827c37cd9a148`, Windows push CI passed the WPF Release build and selected focused tests. The Xbox 360 vertex-stream suite reported **27 passed, 0 failed**. The Windows PR workflow passed on the workflow-expansion checkpoint. Shader-generation, Xenos DDS tiler and source-asset cancellation suites now run on every push/PR and passed on checkpoint `d6e23c648f5a0c5224767fb7b78f15c3f3b814e6`. The complete regression suite remains manually triggerable and was skipped in this run.

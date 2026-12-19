@@ -572,3 +572,13 @@ The status and handoff documents are being refreshed after this verified code ch
 - Windows push CI [#50415181815](https://github.com/00abdohesham00/application/actions/runs/50415181815) passed WPF Release build, regression-project compilation and selected focused suites. Windows PR CI [#50415175987](https://github.com/00abdohesham00/application/actions/runs/50415175987) was pending when this handoff text was prepared; verify its final result before asking the user to pull.
 - Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy. Do not claim they passed.
 - Native XDK/XPR/XG serialization, official Xbox 360 GPU microcode compilation, executable/runtime integration, encrypted PS4 package extraction and real LEGO game validation remain major gaps. Overall engineering estimate remains approximately **48%**.
+
+
+## Latest workflow checkpoint — expanded focused CI coverage
+
+- Workflow commit: `d6e23c648f5a0c5224767fb7b78f15c3f3b814e6`.
+- Windows PR CI [#50415579862](https://github.com/00abdohesham00/application/actions/runs/50415579862) passed.
+- CI now runs shader-generation, Xenos DDS tiler and source-asset cancellation tests on every push/PR. All three passed on this checkpoint. Full regression remains deferred to manual workflow dispatch with `run_full_regression=true`.
+- The readiness audit code checkpoint remains `02e39ba486c48ac0e3f3c33b017827c37cd9a148` and its 27-test vertex-stream suite passed. Newest branch head after documentation refresh may advance; verify Actions and branch SHA before asking the user to pull.
+- Continue next with larger native-output work: investigate XDK-compatible vertex/resource declaration and shader integration from authoritative references, then implement only format behavior that can be independently validated. Do not fabricate native XPR/XG or microcode fields.
+- Overall estimate remains approximately **48%**.

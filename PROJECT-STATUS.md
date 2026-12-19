@@ -705,3 +705,16 @@ These are skeletal-data integrity and responsiveness improvements. They do not m
 - Full regression, shader-generation, Xenos DDS tiler and source-asset cancellation suites were skipped by branch policy and are not newly verified.
 - The audit verifies intermediate consistency only. Native XDK/XPR/XG serialization, official Xbox 360 GPU microcode compilation, executable/runtime integration, encrypted PS4 PKG extraction and real LEGO game validation remain major gaps.
 - Overall engineering estimate remains approximately **48%**; the new audit increases visibility and integration validation but does not itself complete a console port.
+
+
+## 2026-12-19 — Expanded automatic focused CI coverage
+
+**Workflow checkpoint:** `d6e23c648f5a0c5224767fb7b78f15c3f3b814e6`  
+**Windows PR CI:** [run #50415579862 — passed](https://github.com/00abdohesham00/application/actions/runs/50415579862)  
+**Windows push CI:** [run #50415572764 — queued when recorded](https://github.com/00abdohesham00/application/actions/runs/50415572764)
+
+- Shader-generation tests, Xenos DDS tiler tests and source-asset cancellation tests now run on every push and pull-request build rather than only on main/manual full-regression dispatch.
+- The full regression suite remains available through `workflow_dispatch` with `run_full_regression=true`; it remains deferred on ordinary feature-branch CI.
+- The expanded PR run passed WPF Release build, regression-project compilation, skeletal GLB, skeletal palette, prepared-package skeletal integration, TT Games DAT extraction, Xbox 360 vertex-stream (27/27), PS4 metadata, PS4 PKG fingerprint, semantic validation, shader generation, Xenos DDS tiler and source-asset cancellation checks.
+- The readiness-audit report remains explicitly intermediate-only; native XDK/XPR/XG serialization, official GPU microcode, executable/runtime integration, encrypted PS4 PKG extraction and real-game conversion validation are not complete.
+- Overall engineering estimate remains approximately **48%**.
