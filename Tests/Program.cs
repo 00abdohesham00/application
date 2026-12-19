@@ -6221,8 +6221,17 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     "DXT2"u8.CopyTo(unsupportedDdsBytes.AsSpan(84, 4));
     File.WriteAllBytes(Path.Combine(geometryPipelineRoot, "Textures", "unsupported-dxt2.dds"),
         unsupportedDdsBytes);
+    byte[] geometryPipelineTga = new byte[30];
+    geometryPipelineTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(geometryPipelineTga.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(geometryPipelineTga.AsSpan(14, 2), 2);
+    geometryPipelineTga[16] = 24;
+    geometryPipelineTga[17] = 0x20;
+    File.WriteAllBytes(Path.Combine(geometryPipelineRoot, "Textures", "fixture.tga"),
+        geometryPipelineTga);
     PreparedPackageGeometryPipelineResult geometryPipeline =
-        await new PreparedPackageGeometryPipelineService().ConvertAsync(geometryPipelineRoot);
+        await new PreparedPackageGeometryPipelineService().ConvertAsync(
+            geometryPipelineRoot, tgaEndianMode: Xbox360TextureEndianMode.None);
     Check("Unified prepared-package geometry pipeline converts OBJ through PSMB and verified vertex streams",
         geometryPipeline.MeshConversion.ModelsConverted == 1 &&
         geometryPipeline.VertexStreams.ModelsConverted == 1 &&
@@ -6242,6 +6251,13 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         geometryPipeline.MaterialShaders.Items[0].MatchedSubmeshes == 1 &&
         File.Exists(Path.Combine(geometryPipeline.MaterialShaders.OutputRoot, "material-shader-batch-report.json")) &&
         readinessHasMaterialPass(geometryPipeline.Readiness));
+    Check("Unified geometry pipeline converts and audits explicit-endian TGA texture packages",
+        geometryPipeline.TgaTextures.SourcesDiscovered == 1 &&
+        geometryPipeline.TgaTextures.PackagesGenerated == 1 &&
+        geometryPipeline.TgaTextures.UnsupportedSourcesSkipped == 0 &&
+        geometryPipeline.TgaTextures.Items.Single().EndianMode == Xbox360TextureEndianMode.None &&
+        geometryPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "TGA texture batch reconciliation" && finding.Status == "PASS"));
     Check("Unified geometry pipeline converts and audits supported DDS mip-chain texture packages",
         geometryPipeline.Textures.SourcesDiscovered == 2 &&
         geometryPipeline.Textures.PackagesGenerated == 1 &&
