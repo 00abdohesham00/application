@@ -17,6 +17,8 @@ public sealed record PreparedPackageDdsTextureItem(
 
 public sealed record PreparedPackageDdsTextureSkip(
     string SourceRelativePath,
+    long SourceBytes,
+    string SourceSha256,
     string Reason);
 
 public sealed record PreparedPackageDdsTextureBatchResult(
@@ -131,6 +133,18 @@ public sealed class PreparedPackageDdsTextureBatchService
                         throw new InvalidDataException(
                             $"DDS mip package metadata did not reconcile with its source: {relative}");
 
+                    Xbox360DdsMipResourcePackageAssemblyResult assembled =
+                        new Xbox360DdsMipResourcePackageAssembler().Assemble(
+                            stagedPackage, cancellationToken);
+                    if (assembled.PackageBytes != verified.TotalBytes ||
+                        !string.Equals(assembled.PackageSha256,
+                            new Xbox360TextureResourcePackageVerifier().Verify(
+                                assembled.LayoutPath, assembled.PackagePath, cancellationToken).PackageSha256,
+                            StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException(
+                            $"DDS combined Xenos resource package failed final identity reconciliation: {relative}");
+                    _ = Xbox360TiledDdsMipPackageVerifier.Verify(stagedPackage, cancellationToken);
+
                     long payloadBytes = verified.Mips.Sum(mip => mip.SizeBytes);
                     items.Add(new PreparedPackageDdsTextureItem(
                         relative,
@@ -146,7 +160,15 @@ public sealed class PreparedPackageDdsTextureBatchService
                 }
                 catch (NotSupportedException ex)
                 {
-                    skipped.Add(new PreparedPackageDdsTextureSkip(relative, ex.Message));
+                    using var skippedStream = new FileStream(
+                        source, FileMode.Open, FileAccess.Read, FileShare.Read,
+                        128 * 1024, FileOptions.SequentialScan);
+                    long skippedBytes = skippedStream.Length;
+                    string skippedHash = ComputeSha256(skippedStream, cancellationToken);
+                    if (skippedStream.Length != skippedBytes)
+                        throw new IOException($"Skipped DDS source changed while its identity was recorded: {relative}");
+                    skipped.Add(new PreparedPackageDdsTextureSkip(
+                        relative, skippedBytes, skippedHash, ex.Message));
                     if (Directory.Exists(stagedPackage))
                     {
                         FileSystemPathSafety.RejectReparsePoints(stagedPackage, "Skipped DDS package cleanup");
@@ -162,7 +184,7 @@ public sealed class PreparedPackageDdsTextureBatchService
             }
 
             var report = new PreparedPackageDdsTextureBatchReport(
-                "PortingStudio.PreparedPackageDdsTextureBatch.v1",
+                "PortingStudio.PreparedPackageDdsTextureBatch.v2",
                 DateTimeOffset.UtcNow,
                 sources.Length,
                 items.Count,
@@ -208,6 +230,24 @@ public sealed class PreparedPackageDdsTextureBatchService
             }
             catch { }
         }
+    }
+
+    private static string ComputeSha256(Stream stream, CancellationToken cancellationToken)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = new byte[128 * 1024];
+        long bytesRead = 0;
+        int count;
+        while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, count);
+            bytesRead = checked(bytesRead + count);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        if (bytesRead != stream.Length)
+            throw new IOException("DDS source length changed while its SHA-256 was being calculated.");
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static IEnumerable<string> EnumerateDdsSources(
