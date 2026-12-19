@@ -199,6 +199,19 @@ public sealed class PreparedPackageTgaTextureBatchService
                 }
             }
 
+            string[] finalSources = EnumerateTgaSources(root, cancellationToken)
+                .Where(path => !IsInsidePreparation(root, path))
+                .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            string[] initialSources = sources
+                .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (!initialSources.SequenceEqual(finalSources, StringComparer.OrdinalIgnoreCase))
+                throw new IOException(
+                    "TGA source inventory changed during batch conversion; refusing to publish a stale report.");
+
             var report = new PreparedPackageTgaTextureBatchReport(
                 "PortingStudio.PreparedPackageTgaTextureBatch.v2",
                 DateTimeOffset.UtcNow,
