@@ -388,6 +388,43 @@ try
         "unified pipeline refuses to stale an existing supplemental skeletal package manifest");
 
 
+    string unsupportedAssetScenePackage = Path.Combine(temporaryRoot, "unsupported-assetscene-package");
+    string unsupportedAssetSceneDirectory = Path.Combine(
+        unsupportedAssetScenePackage, "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(unsupportedAssetSceneDirectory);
+    var unsupportedTextureScene = new AssetScene
+    {
+        Name = "unsupported texture format fixture",
+        Textures = new[]
+        {
+            new TextureAsset(
+                "texture:bc1", "compressed diffuse",
+                Provenance.Synthetic("prepared texture test"),
+                SurfaceKind.Texture2D, TextureFormat.Bc1, ColorSpace.Linear,
+                AlphaMode.None, MemoryLayout.Linear, 4, 4, 1, 1,
+                new[] { new MipLevel(0, 4, 4, 1, 0, 8) },
+                new byte[8])
+        }
+    };
+    File.WriteAllBytes(
+        Path.Combine(unsupportedAssetSceneDirectory, "unsupported.assetscene.v1.json"),
+        AssetSceneJson.Serialize(unsupportedTextureScene));
+    PreparedPackageAssetSceneXenosTextureResult unsupportedTextureBatch =
+        new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+            unsupportedAssetScenePackage, Xbox360TextureEndianMode.None);
+    Assert(unsupportedTextureBatch.TexturesDiscovered == 1 &&
+        unsupportedTextureBatch.TexturesConverted == 0 &&
+        unsupportedTextureBatch.UnsupportedTexturesSkipped == 1 &&
+        unsupportedTextureBatch.OutputBytes == 0,
+        "AssetScene Xenos texture batch records unsupported compressed textures without coercing their payloads");
+    PreparedPackageAssetSceneXenosTextureReport unsupportedTextureReport =
+        new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            unsupportedAssetScenePackage,
+            Path.Combine(unsupportedTextureBatch.OutputDirectory,
+                PreparedPackageAssetSceneXenosTextureBatchService.ReportFileName));
+    Assert(unsupportedTextureReport.Skipped.Single().Contains("unsupported", StringComparison.OrdinalIgnoreCase),
+        "unsupported AssetScene texture skip reason is retained and independently reconciled");
+
     string unresolvedAssetScenePackage = Path.Combine(temporaryRoot, "unresolved-assetscene-package");
     Directory.CreateDirectory(unresolvedAssetScenePackage);
     var unresolvedAssetScene = new AssetScene
