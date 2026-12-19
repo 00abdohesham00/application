@@ -260,6 +260,29 @@ f 1/1/1 2/2/1 3/3/1
     catch (OperationCanceledException) { cancelled = true; }
     Check("OBJ adapter honors pre-cancellation", cancelled);
 
+    string manyMaterialsPath = Path.Combine(temp, "many-textures.mtl");
+    string manyObjPath = Path.Combine(temp, "many-textures.obj");
+    var manyMaterials = new System.Text.StringBuilder();
+    var manyObj = new System.Text.StringBuilder("mtllib many-textures.mtl\\nv 0 0 0\\nv 1 0 0\\nv 0 1 0\\nvt 0 0\\nvt 1 0\\nvt 0 1\\nvn 0 0 1\\n");
+    string onePixelPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=";
+    for (int textureIndex = 0; textureIndex < 65; textureIndex++)
+    {
+        string imageName = $"many-albedo-{textureIndex:D2}.png";
+        File.WriteAllBytes(Path.Combine(temp, imageName), Convert.FromBase64String(onePixelPng));
+        manyMaterials.AppendLine($"newmtl many-{textureIndex:D2}");
+        manyMaterials.AppendLine("Kd 1 1 1");
+        manyMaterials.AppendLine($"map_Kd {imageName}");
+        manyObj.AppendLine($"usemtl many-{textureIndex:D2}");
+        manyObj.AppendLine("f 1/1/1 2/2/1 3/3/1");
+    }
+    File.WriteAllText(manyMaterialsPath, manyMaterials.ToString());
+    File.WriteAllText(manyObjPath, manyObj.ToString());
+    ObjAssetSceneImportResult manyTextures = new ObjAssetSceneAdapter()
+        .ImportToAssetScene(manyObjPath, CoordinateSystem.GltfLike);
+    Check("OBJ AssetScene import enforces a 64-texture aggregate count limit and reports skipped bindings",
+        manyTextures.Scene.Textures.Count == 64 &&
+        manyTextures.Warnings.Any(warning => warning.Contains("64-texture limit", StringComparison.OrdinalIgnoreCase)));
+
     string missingMaterialObj = Path.Combine(temp, "missing-material.obj");
     File.WriteAllText(missingMaterialObj, """
 v 0 0 0
