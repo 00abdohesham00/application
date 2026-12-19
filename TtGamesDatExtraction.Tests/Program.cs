@@ -651,13 +651,18 @@ try
         assetInventory.Findings.Single(item => item.RecordIndex == 36).DetectedFormat == "DirectDraw Surface" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 36).Assessment.Contains("structurally plausible", StringComparison.Ordinal) &&
         assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate" &&
+        assetInventory.Categories.Sum(item => item.Files) == assetInventory.FilesInspected &&
+        assetInventory.Categories.Sum(item => item.Bytes) == assetInventory.BytesInspected &&
+        assetInventory.Categories.Single(item => item.DetectedFormat == "DirectDraw Surface").Files == 1 &&
         File.ReadAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin")).SequenceEqual(pngSignature));
     Check("Writes a decoded asset inventory with exact file sizes and SHA-256 provenance",
         File.Exists(assetInventory.ReportPath) &&
         assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
         assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length + 5 &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
-            .GetProperty("interpretation").GetString()!.Contains("Signature-based format triage only", StringComparison.Ordinal));
+            .GetProperty("interpretation").GetString()!.Contains("Signature-based format triage only", StringComparison.Ordinal) &&
+        JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
+            .GetProperty("categories").GetArrayLength() == assetInventory.Categories.Count);
     using (var cancelledAssetIdentification = new CancellationTokenSource())
     {
         cancelledAssetIdentification.Cancel();
