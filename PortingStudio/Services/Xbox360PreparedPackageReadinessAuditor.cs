@@ -226,6 +226,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         if (!Directory.Exists(root))
             throw new DirectoryNotFoundException("Prepared package directory does not exist.");
         FileSystemPathSafety.RejectReparsePoints(root, "Readiness report package root");
+        ValidateReportForWrite(report, new DirectoryInfo(root).Name);
         string output = Path.GetFullPath(reportPath);
         if (IsWithin(root, output))
             throw new InvalidOperationException(
@@ -257,6 +258,49 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+    }
+
+    private static void ValidateReportForWrite(
+        Xbox360PreparedPackageReadinessReport report, string expectedPackageName)
+    {
+        if (!string.Equals(report.Schema, "PortingStudio.Xbox360PreparedPackageReadiness.v2",
+                StringComparison.Ordinal) ||
+            report.GeneratedUtc == default ||
+            !string.Equals(report.PackageDirectory, expectedPackageName, StringComparison.Ordinal) ||
+            report.FilesDiscovered < 0 ||
+            report.Findings is null || report.NativeBuildBlockers is null)
+            throw new InvalidDataException("Readiness report header or required collections are invalid.");
+
+        int passed = 0, failed = 0, informational = 0;
+        foreach (Xbox360PreparedPackageAuditFinding? finding in report.Findings)
+        {
+            if (finding is null ||
+                string.IsNullOrWhiteSpace(finding.Category) ||
+                string.IsNullOrWhiteSpace(finding.RelativePath) ||
+                string.IsNullOrWhiteSpace(finding.Summary) ||
+                finding.Details is null ||
+                finding.Details.Any(string.IsNullOrWhiteSpace))
+                throw new InvalidDataException("Readiness report contains an incomplete finding.");
+
+            switch (finding.Status)
+            {
+                case "PASS": passed++; break;
+                case "FAIL": failed++; break;
+                case "INFO": informational++; break;
+                default:
+                    throw new InvalidDataException("Readiness report contains an unsupported finding status.");
+            }
+        }
+
+        if (report.ChecksPassed != passed ||
+            report.ChecksFailed != failed ||
+            report.ChecksInformational != informational ||
+            report.IsInternallyConsistent != (failed == 0) ||
+            report.NativeXbox360BuildReady ||
+            report.NativeBuildBlockers.Count == 0 ||
+            report.NativeBuildBlockers.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException(
+                "Readiness report summary counters or native-build safety declarations are inconsistent.");
     }
 
     private static string[] EnumerateFiles(string root, CancellationToken cancellationToken)
