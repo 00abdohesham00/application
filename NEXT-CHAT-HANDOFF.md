@@ -916,3 +916,5 @@ The status and handoff documents are being refreshed after this verified code ch
 - Commits: inspector correction `a6e17b9`, decoder tests `1fdd842`, conversion service `b8ae4bb` / `09755a5`, conversion tests `ddb98e9`, WPF action `15c6dee` / `6b831e0` / `d25117b`, documentation/status follow-ups below.
 
 - Follow-up verification found a Windows compiler error caused by the `Convert` method name shadowing `System.Convert` in SHA-256 formatting. Fixed with an explicit `System.Convert.ToHexString` call in commit `f7a720a` before proceeding. Expanded decoder tests again in `73454a5` to cover literal RLE packets and 16-bit palette indices with origins above 255.
+
+- Added explicit negative tests for optional color maps on true-color TGA and interleaved scan ordering; both remain unsupported and are not promoted as validated assets (`301b0ca`).
