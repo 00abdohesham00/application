@@ -10,7 +10,18 @@ public sealed record TtGamesTextureSheetExtractedCrop(
     int Width,
     int Height,
     long FileBytes,
-    string Sha256);
+    string Sha256)
+{
+    public float MinU { get; init; }
+    public float MinV { get; init; }
+    public float MaxU { get; init; }
+    public float MaxV { get; init; }
+    public int TrimTop { get; init; }
+    public int TrimBottom { get; init; }
+    public int TrimRight { get; init; }
+    public int TrimLeft { get; init; }
+    public string CompressionFourCc { get; init; } = string.Empty;
+}
 
 public sealed record TtGamesTextureSheetCropExtractionReport(
     string AtlasFile,
@@ -44,6 +55,14 @@ public sealed class TtGamesTextureSheetCropExtractionService
         cancellationToken.ThrowIfCancellationRequested();
         if (entries.Count is < 1 or > MaximumCropEntries)
             throw new InvalidDataException($"TSH crop count must be between 1 and {MaximumCropEntries:N0}.");
+        var entryIndices = new HashSet<int>();
+        foreach (TtGamesTextureSheetEntry entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Index < 0 || entry.Index >= TtGamesTextureSheetReader.MaximumEntries ||
+                !entryIndices.Add(entry.Index))
+                throw new InvalidDataException($"TSH crop entry index {entry.Index} is invalid or duplicated.");
+        }
 
         string atlasPath = Path.GetFullPath(atlasDdsPath);
         if (!File.Exists(atlasPath))
@@ -60,6 +79,10 @@ public sealed class TtGamesTextureSheetCropExtractionService
         if (inspection.EstimatedPayloadBytes >= 0 &&
             inspection.EstimatedPayloadBytes > availablePayloadBytes)
             throw new InvalidDataException("DDS atlas payload is truncated and cannot be cropped safely.");
+
+        string atlasSha256;
+        using (var atlasHashStream = new FileStream(atlasPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            atlasSha256 = Convert.ToHexString(SHA256.HashData(atlasHashStream)).ToLowerInvariant();
 
         long totalPixels = 0;
         foreach (TtGamesTextureSheetEntry entry in entries)
@@ -136,9 +159,20 @@ public sealed class TtGamesTextureSheetCropExtractionService
                 using (var input = new FileStream(outputPath, FileMode.Open, FileAccess.Read, FileShare.Read))
                     hash = Convert.ToHexString(SHA256.HashData(input)).ToLowerInvariant();
 
-                crops.Add(new(
+                crops.Add(new TtGamesTextureSheetExtractedCrop(
                     entry.Index, entry.NameHash, fileName,
-                    width, height, fileBytes, hash));
+                    width, height, fileBytes, hash)
+                {
+                    MinU = entry.MinU,
+                    MinV = entry.MinV,
+                    MaxU = entry.MaxU,
+                    MaxV = entry.MaxV,
+                    TrimTop = entry.TrimTop,
+                    TrimBottom = entry.TrimBottom,
+                    TrimRight = entry.TrimRight,
+                    TrimLeft = entry.TrimLeft,
+                    CompressionFourCc = entry.CompressionFourCc
+                });
             }
 
             var manifest = new
@@ -146,6 +180,7 @@ public sealed class TtGamesTextureSheetCropExtractionService
                 schemaVersion = 1,
                 format = "tt-games-tsh-crop-png-extraction",
                 atlasFile = Path.GetFileName(atlasPath),
+                atlasSha256,
                 atlasWidth = inspection.Width,
                 atlasHeight = inspection.Height,
                 atlasFormat = sourceFormat,
@@ -155,7 +190,7 @@ public sealed class TtGamesTextureSheetCropExtractionService
                 limitations = new[]
                 {
                     "PNG crops are decoded from the conventional DDS atlas top mip; original compressed blocks are not preserved in the PNGs.",
-                    "TSH trim values and UV/crop metadata remain in the parent texture-sheet.json file.",
+                    "TSH UV and trim metadata is copied into each crop record; original table metadata remains in texture-sheet.json.",
                     "This does not decode Xenos-tiled memory or create native Xbox 360 texture resources."
                 },
                 crops
