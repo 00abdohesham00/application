@@ -38,7 +38,14 @@ public sealed class TgaTextureBatchOptionsWindow : Window
             Margin = new Thickness(0, 0, 0, 10)
         });
 
-        _endianMode.ItemsSource = Enum.GetValues<Xbox360TextureEndianMode>();
+        _endianMode.ItemsSource = new[]
+        {
+            new EndianOption("None — no byte reordering", Xbox360TextureEndianMode.None),
+            new EndianOption("Swap 8-bit bytes within each 16-bit word", Xbox360TextureEndianMode.Swap8In16),
+            new EndianOption("Reverse bytes within each 32-bit word", Xbox360TextureEndianMode.Swap8In32),
+            new EndianOption("Swap 16-bit halves within each 32-bit word", Xbox360TextureEndianMode.Swap16In32)
+        };
+        _endianMode.DisplayMemberPath = nameof(EndianOption.Label);
         _endianMode.SelectedIndex = -1;
         panel.Children.Add(_endianMode);
 
@@ -57,14 +64,14 @@ public sealed class TgaTextureBatchOptionsWindow : Window
         };
         continueButton.Click += (_, _) =>
         {
-            if (_endianMode.SelectedItem is not Xbox360TextureEndianMode mode)
+            if (_endianMode.SelectedItem is not EndianOption option)
             {
                 MessageBox.Show(this, "Select an endian mode to continue.",
                     "TGA texture settings", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            SelectedEndianMode = mode;
+            SelectedEndianMode = option.Mode;
             DialogResult = true;
         };
         var cancelButton = new Button
@@ -80,4 +87,6 @@ public sealed class TgaTextureBatchOptionsWindow : Window
 
         Content = panel;
     }
+
+    private sealed record EndianOption(string Label, Xbox360TextureEndianMode Mode);
 }
