@@ -14,6 +14,8 @@ The prepared-package TGA batch converts supported source TGA images into explici
 
 ## Independent verification
 
+The current report contract is schema v2. Each unsupported/skipped source records its original byte length and SHA-256 in addition to the skip reason. The verifier compares those values against the current source before accepting the skip, so replacing a skipped image after the batch is detected. Reports written with the earlier v1 contract do not satisfy this provenance requirement and must be regenerated.
+
 `PreparedPackageTgaTextureBatchVerifier` validates the report schema and bounded JSON input, rejects duplicate JSON properties and duplicate source/output paths, validates relative paths and metadata, checks source SHA-256 values, replays every generated package, reconciles package manifests, and verifies the exact top-level output-directory inventory.
 
 The verifier also walks the prepared package again and compares the complete discovered source-TGA inventory against the report. A TGA added after conversion, omitted from the report, or removed after conversion therefore makes the batch invalid.
