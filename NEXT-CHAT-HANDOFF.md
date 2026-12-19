@@ -1,3 +1,12 @@
+## 2026-12-19 — Skeletal dependency integrity hardening (verified)
+
+- Latest branch head: `328e998eabc3b6037d965e88b92050b045388360`.
+- Readiness audit now checks animation-stream manifests/payloads, rejects orphan animation payloads, and verifies the supplemental skeletal package manifest against the package inventory.
+- Dependency graph palette edges are only marked resolved after loading the sibling skeletal interchange and validating the paired palette sidecar against its mesh. A corrupted global-joint mapping is now detected and counted as unresolved.
+- Regression tests cover tampered animation bytes, package-manifest hash drift, and a palette with an invalid global joint index.
+- CI passed on push run #3760 and PR run #3761. The PR workflow ran the full regression suite; all focused suites and full regression passed.
+- Do not claim native XPR/XG/XDK skinning or animation output. These remain application-defined intermediate packages; real-game validation is still outstanding.
+
 ## 2026-12-19 — Prepared-package DDS mip-chain integration (verified)
 
 - Added `PreparedPackageDdsTextureBatchService` to the unified **Build Geometry Pipeline**. It discovers up to 256 DDS files / 4 GiB aggregate source bytes and converts supported single 2D BC1/BC2/BC3/BC5 mip chains using the existing Xenos tiled-mip package builder.
