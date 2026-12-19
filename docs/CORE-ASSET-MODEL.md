@@ -1,7 +1,7 @@
 # PortingStudio.Core — rich asset model, pipeline runner and automatic sample kit
 
 Branch: `claude/core-asset-model-integration`, based on `claude-code-development` @ `f8bbfdcb`.
-Tests: `PortingStudio.CoreAssetModel.Tests` (110 checks) and `PortingStudio.CoreBridge.Tests` (17 checks), run on .NET 10 / Windows CI.
+Tests: `PortingStudio.CoreAssetModel.Tests` (110 checks), `PortingStudio.CoreBridge.Tests` (17 checks), and `ObjAssetScene.Tests` (11 checks), run on .NET 10 / Windows CI.
 
 ## Relationship to other work (read this before merging)
 
@@ -41,3 +41,9 @@ Notable reductions include additional vertex streams and declarations, index for
 The projection does **not** make the older model capable of reconstructing the original binary asset. A future reverse adapter requires an explicit payload source and complete destination metadata, not fabricated zero-filled buffers or guessed vertex declarations.
 
 The `ProjectSceneModelStage` integrates this projection into `PipelineRunner`. It writes `scene-model.v1.json` and `scene-projection-report.v1.json` into the pipeline staging directory, records SHA-256 output identities, reads the projected scene back through the strict reader, and returns `SucceededWithWarnings` when reductions or provenance warnings exist. The report binds its loss list to the source `assetscene.v1` SHA-256. Cancellation is checked before projection and before publication into staging.
+
+## Static OBJ/MTL adapter
+
+The WPF application references the platform-neutral core project and includes `ObjAssetSceneAdapter`. It adapts the existing bounded OBJ loader output into one `MeshAsset` per material-separated part, preserving typed position/normal/UV/tangent streams, triangulated UInt32 indices, and resolved material links. Supported MTL values are retained as named material parameters. The caller must supply the coordinate convention; the desktop action explicitly asks the user to confirm the recorded glTF-like right-handed Y-up convention.
+
+MTL diffuse image paths are not embedded, two-sided behavior is not declared by MTL, and the current OBJ loader result does not expose the MTL library's own source hash. Those gaps are represented as provenance losses. Missing material definitions leave null references rather than fake material records. The desktop action uses temporary output, strict JSON read-back, validation and cancellation before publishing the AssetScene file.
