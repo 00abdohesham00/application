@@ -1,3 +1,12 @@
+## 2026-12-19 — Optional skeletal integration in the unified geometry pipeline (verified)
+
+- Extended PreparedPackageGeometryPipelineService with an optional external skeletal interchange source, palette-joint limit and optional coordinate transform. The same run now performs OBJ-to-PSMB conversion, material shader-source preparation, DDS/TGA texture preparation, static vertex/index streams, and—when selected—skeletal mesh/palette/skinned-stream/animation integration.
+- The WPF pipeline now asks whether to include skeletal assets, selects a validated .psskel.json source, and offers a separate opt-in scale/axis transform applied to the mesh and its local animation together. Geometry-only runs remain available.
+- Added focused coverage for successful combined geometry + skeletal mesh + palette + skinned stream + animation generation, aggregate readiness PASS, source-path preflight, and rejection before partial publication when the skeletal source is inside the prepared package.
+- The pipeline independently requires PASS findings for the supplemental skeletal package manifest, skinned vertex streams and generated animation streams. Its rollback removes only outputs published by the current run.
+- Windows .NET 10 push workflow #3917 and PR workflow #3918 passed on commit e82c39bca2a099cb94439a49f4a0081ad376e67c. WPF Release build, skeletal GLB/palette/prepared-package focused suites, TT Games DAT, Xbox 360 vertex streams, PS4 metadata/PKG fingerprint, full regression suite, semantic validation, shader generation, DDS tiler, TGA batch and cancellation checks passed. The PR workflow ran the full regression suite.
+- Together with the TGA batch workflow, this is a larger integrated preparation path. Overall engineering estimate is now approximately **58%**. Real LEGO Batman 3 validation and playable Xbox 360 output remain **0%**; native XPR/XG serialization and XDK-compiled shader microcode remain major gaps.
+
 ## 2026-12-19 — Prepared-package TGA texture batch integration (verified)
 
 - Added `PreparedPackageTgaTextureBatchService` and `PreparedPackageTgaTextureBatchVerifier`. The unified Build Geometry Pipeline now discovers supported TGA files, asks for an explicit endian mode, pads pitch to the next 32-pixel boundary, converts to RGBA8 Xenos-tiled intermediate surfaces, and replay-verifies each package against its source before publication.
