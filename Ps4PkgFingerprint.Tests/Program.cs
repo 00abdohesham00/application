@@ -146,6 +146,21 @@ try
     if (!malformedRejected)
         throw new Exception("PKG fingerprinting must reject invalid payload ranges.");
 
+    string overlapping = Path.Combine(root, "overlapping-entry-ranges.pkg");
+    byte[] overlappingBytes = BuildPkg(
+        (0x1000u, 0u, first),
+        (0x1001u, 0u, encrypted));
+    uint firstPayloadOffset = BinaryPrimitives.ReadUInt32BigEndian(
+        overlappingBytes.AsSpan(0x5A0 + 0x10, 4));
+    BinaryPrimitives.WriteUInt32BigEndian(
+        overlappingBytes.AsSpan(0x5A0 + 0x20 + 0x10, 4), firstPayloadOffset);
+    File.WriteAllBytes(overlapping, overlappingBytes);
+    bool overlappingRangesRejected = false;
+    try { _ = new Ps4PkgHeaderInspector().ReadEntries(overlapping); }
+    catch (InvalidDataException) { overlappingRangesRejected = true; }
+    if (!overlappingRangesRejected)
+        throw new Exception("PKG entry enumeration must reject overlapping payload ranges.");
+
     Console.WriteLine("PS4 PKG raw-entry fingerprint checks passed.");
 }
 finally

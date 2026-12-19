@@ -272,28 +272,39 @@ public sealed class Ps4PkgHeaderInspector
         string pkgPath,
         CancellationToken cancellationToken = default)
     {
-        Ps4PkgHeaderReport report = Inspect(pkgPath, cancellationToken);
+        ArgumentException.ThrowIfNullOrWhiteSpace(pkgPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        string path = Path.GetFullPath(pkgPath);
+        if (!File.Exists(path))
+            throw new FileNotFoundException("PS4 PKG file not found.", path);
+        FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
+
+        // Acquire the read-only handle before inspecting the header. Keeping this
+        // handle open across both reads prevents a same-length table/payload rewrite
+        // between validation and enumeration on platforms honoring FileShare.
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 128 * 1024, FileOptions.RandomAccess);
+        long lockedLength = stream.Length;
+        Ps4PkgHeaderReport report = Inspect(path, cancellationToken);
+        if (stream.Length != lockedLength || report.ActualPackageSize != lockedLength)
+            throw new InvalidDataException("PKG file length changed during stable entry-table inspection.");
         if (report.EntryCount > 100_000)
             throw new InvalidDataException("PKG entry count exceeds the 100,000-entry extraction-planning limit.");
         if (report.InvalidEntryRangeCount > 0)
-            throw new InvalidDataException("PKG contains invalid entry payload ranges; no entries were extracted.");
+            throw new InvalidDataException("PKG contains invalid or overlapping entry payload ranges; no entries were enumerated.");
         if (report.Warnings.Any(warning =>
                 warning.Contains("entry table overlaps", StringComparison.OrdinalIgnoreCase) ||
                 warning.Contains("entry table extends", StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("PKG entry table range is invalid; no entries were extracted.");
+            throw new InvalidDataException("PKG entry table range is invalid; no entries were enumerated.");
         if (report.EntryCount > 0 &&
             report.EntryPreview.Count != Math.Min((int)report.EntryCount, MaximumPreviewEntries))
-            throw new InvalidDataException("PKG entry table could not be fully validated; no entries were extracted.");
+            throw new InvalidDataException("PKG entry table could not be fully validated; no entries were enumerated.");
 
         var entries = new List<Ps4PkgEntryReport>(checked((int)report.EntryCount));
         if (report.EntryCount == 0)
             return entries.AsReadOnly();
 
-        string path = Path.GetFullPath(pkgPath);
-        FileSystemPathSafety.RejectReparsePoints(path, "PS4 PKG source");
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length != report.ActualPackageSize)
-            throw new InvalidDataException("PKG file length changed between header inspection and entry enumeration.");
         ulong tableBytes = checked((ulong)report.EntryCount * EntrySize);
         if (report.EntryTableOffset > (ulong)stream.Length ||
             tableBytes > (ulong)stream.Length - report.EntryTableOffset)

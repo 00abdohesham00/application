@@ -36,3 +36,8 @@ Imported or constructed fingerprint inventories are also checked before comparis
 ### Comparison semantics clarification
 
 The PKG fingerprint comparison treats an entry as unchanged only when its entry ID, known entry-name label, payload size, raw SHA-256 and encryption flag match. File offsets remain intentionally ignored because package layout can change between builds. A label mismatch is reported as a changed record rather than silently treated as identical. Content IDs are displayed for context but do not prevent comparison; callers should choose the two package reports deliberately. This remains raw stored-byte analysis, not decrypted-content or semantic comparison.
+
+
+### Stable entry-table enumeration
+
+The full entry-table reader now acquires its read-only source handle before inspecting the header and retains that handle through table enumeration. This closes the inspection-to-enumeration gap for same-length source rewrites on platforms honoring the read-sharing contract. It also explicitly rejects overlapping payload ranges before returning the inventory. The fingerprint service and plaintext metadata extractor inherit this stricter entry-table gate.

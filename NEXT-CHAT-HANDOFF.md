@@ -1,3 +1,8 @@
+## PS4 PKG stable-entry enumeration hardening (2026-12-19; CI pending)
+
+- Changed `Ps4PkgHeaderInspector.ReadEntries` to acquire and hold a read-only source handle before header inspection, then enumerate the entry table through that same handle. This reduces same-length source-rewrite race exposure between header validation and record enumeration.
+- Explicitly rejects overlapping entry payload ranges before returning the inventory. Added a focused malformed-PKG fixture with two records pointing to overlapping payload bytes.
+
 ## PKG fingerprint comparison precision update (2026-12-19; CI pending)
 
 - Tightened the comparison service: an entry is classified unchanged only when its entry label, stored size, raw SHA-256 and encryption flag match. File offsets remain ignored because package layout can legitimately move records.
