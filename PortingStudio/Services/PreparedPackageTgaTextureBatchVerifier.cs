@@ -225,6 +225,17 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                 }
             }
 
+            string[] discoveredSources = EnumerateTgaSources(root, cancellationToken)
+                .Where(path => !IsInsidePreparation(root, path))
+                .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .ToArray();
+            foreach (string discovered in discoveredSources)
+                if (!sourcePaths.Contains(discovered))
+                    issues.Add($"TGA source is missing from the batch report: {discovered}");
+            foreach (string reported in sourcePaths)
+                if (!discoveredSources.Contains(reported, comparer))
+                    issues.Add($"TGA report references a source that is no longer in the package: {reported}");
+
             foreach (string entry in Directory.EnumerateFileSystemEntries(outputRoot))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -251,6 +262,33 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
         PreparedPackageTgaTextureBatchVerificationReport Result() =>
             new(issues.Count == 0, sourcesVerified, packagesVerified, skippedVerified,
                 sourceBytesVerified, payloadBytesVerified, issues.AsReadOnly());
+    }
+
+    private static IEnumerable<string> EnumerateTgaSources(
+        string root, CancellationToken cancellationToken)
+    {
+        var pending = new Stack<string>();
+        pending.Push(root);
+        int entries = 0;
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "TGA source inventory directory");
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++entries > 100_000)
+                    throw new InvalidDataException("TGA source inventory exceeds the 100,000-entry safety limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("TGA source inventory refuses symbolic links and reparse points.");
+                if ((attributes & FileAttributes.Directory) != 0)
+                    pending.Push(entry);
+                else if (string.Equals(Path.GetExtension(entry), ".tga", StringComparison.OrdinalIgnoreCase))
+                    yield return entry;
+            }
+        }
     }
 
     private static string ResolveRelative(string root, string relative, string description)
