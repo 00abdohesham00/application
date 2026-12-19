@@ -864,7 +864,7 @@ The status and handoff documents are being refreshed after this verified code ch
 ## 2026-12-19 — Resolved CC4 logical-path extraction (CI pending)
 
 - Added `TtGamesDatLogicalFileExtractor` to reconstruct output folders from the CC4 logical-name inventory and validated physical-record table.
-- Extracts only `HasResolvedName` entries and counts unresolved names as skipped. Rechecks DAT source ranges, applies the existing bounded chunk decompressor, and stages all output before publishing.
+- Extracts only `HasResolvedName` entries with `chunk2-index-hint` or `name-crc` mappings; unresolved names and `index-fallback` / `file-id-order-fallback` mappings are counted and skipped. Rechecks DAT source ranges, applies the existing bounded chunk decompressor, and stages all output before publishing.
 - Path safety rejects rooted/drive paths, traversal, invalid Windows characters, excessive depth and duplicate destinations. No overwrite; read-back SHA-256; cancellation and failures remove staged output.
 - Emits `logical-extraction-manifest.json` containing logical and physical indexes, archive path, mapping method, codec, byte counts and hashes.
 - Added focused tests for nested path mapping, unresolved skipping, manifest, overwrite refusal and traversal. Added WPF **Extract Resolved CC4 Paths** / cancel actions with an explicit warning about unvalidated reverse-engineered mapping assumptions.
