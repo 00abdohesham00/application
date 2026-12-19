@@ -17,8 +17,8 @@ public sealed record Xbox360DdsMipResourcePackageAssemblyResult(
 /// </summary>
 public sealed class Xbox360DdsMipResourcePackageAssembler
 {
-    public const string PackageFileName = "texture.xenos2d";
-    public const string LayoutFileName = "texture.xenos2d.layout.json";
+    public const string PackageFileName = Xbox360TiledDdsMipPackageWriter.AssembledResourcePackageFileName;
+    public const string LayoutFileName = Xbox360TiledDdsMipPackageWriter.AssembledResourceLayoutFileName;
 
     public Xbox360DdsMipResourcePackageAssemblyResult Assemble(
         string tiledMipPackageDirectory,
