@@ -47,10 +47,22 @@ public sealed class TtGamesTextureSheetExtractionService
         {
             if (input.Length is <= 0 or > TtGamesTextureSheetReader.MaximumFileBytes)
                 throw new InvalidDataException("TSH source must be between 1 byte and 512 MiB.");
-            sourceBytes = new byte[checked((int)input.Length)];
-            input.ReadExactly(sourceBytes);
-            if (input.Length != sourceBytes.LongLength)
+            long sourceLength = input.Length;
+            sourceBytes = new byte[checked((int)sourceLength)];
+            int bytesRead = 0;
+            while (bytesRead < sourceBytes.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int requested = Math.Min(128 * 1024, sourceBytes.Length - bytesRead);
+                int read = input.Read(sourceBytes, bytesRead, requested);
+                if (read == 0)
+                    throw new EndOfStreamException(
+                        "TSH source ended before its declared file length was read.");
+                bytesRead = checked(bytesRead + read);
+            }
+            if (input.Length != sourceLength || bytesRead != sourceBytes.Length)
                 throw new IOException("TSH source length changed while extraction was reading it.");
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         TtGamesTextureSheetDocument document =

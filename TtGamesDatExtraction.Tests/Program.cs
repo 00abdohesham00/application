@@ -326,6 +326,17 @@ try
 
     string tshSourcePath = Path.Combine(root, "BATMAN3_TEXTURES.TSH");
     File.WriteAllBytes(tshSourcePath, tshV4);
+    string cancelledTshOutputPath = Path.Combine(root, "cancelled-tsh-extracted");
+    using (var cancelledTshExtraction = new CancellationTokenSource())
+    {
+        cancelledTshExtraction.Cancel();
+        ExpectFailure("Observes cancellation before reading/extracting a TSH source", () =>
+            new TtGamesTextureSheetExtractionService().Extract(
+                tshSourcePath, cancelledTshOutputPath, cancelledTshExtraction.Token),
+            typeof(OperationCanceledException));
+        Check("Cancelled TSH source extraction publishes no destination",
+            !Directory.Exists(cancelledTshOutputPath));
+    }
     string tshOutputPath = Path.Combine(root, "tsh-extracted");
     TtGamesTextureSheetExtractionResult tshExtraction =
         new TtGamesTextureSheetExtractionService().Extract(tshSourcePath, tshOutputPath);
