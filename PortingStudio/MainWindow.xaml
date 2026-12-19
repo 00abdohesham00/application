@@ -345,7 +345,7 @@
                     Padding="12,7"
                     Margin="0,0,10,0"
                     Background="#28634F"
-                    ToolTip="Run semantic preflight, OBJ to PSMB conversion, matching MTL shader-source package generation, verified vertex/index stream batches, and the aggregate readiness audit as one operation."/>
+                    ToolTip="Run semantic preflight, OBJ to PSMB conversion, matched MTL shader packages, supported DDS mip-chain tiling, verified vertex/index streams, and the aggregate readiness audit as one operation."/>
             <Button x:Name="CancelPreparedGeometryPipelineButton"
                     DockPanel.Dock="Right"
                     Content="Cancel Geometry Pipeline"

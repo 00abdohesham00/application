@@ -32,7 +32,7 @@ public partial class MainWindow
         {
             StatusText.Text = "Building prepared-package geometry pipeline...";
             FooterText.Text =
-                "Converting OBJ models to read-back-validated PSMB, generating independently verified vertex/index packages, then running the aggregate readiness audit.";
+                "Converting OBJ models to PSMB, generating matched material shader packages, tiling supported DDS mip chains, verifying vertex/index streams, then running the aggregate readiness audit.";
             PreparedPackageGeometryPipelineResult result = await new PreparedPackageGeometryPipelineService()
                 .ConvertAsync(packageDialog.FolderName, cancellation.Token);
 

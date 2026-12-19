@@ -1,3 +1,13 @@
+## 2026-12-19 — Prepared-package DDS mip-chain integration (verified)
+
+- Added `PreparedPackageDdsTextureBatchService` to the unified **Build Geometry Pipeline**. It discovers up to 256 DDS files / 4 GiB aggregate source bytes and converts supported single 2D BC1/BC2/BC3/BC5 mip chains using the existing Xenos tiled-mip package builder.
+- DDS outputs are generated in a staging directory outside the source package, each package is independently verified, and the completed batch is published to `Xbox360-Preparation/TextureMipPackages` only after successful verification.
+- Unsupported formats such as premultiplied-alpha DXT2/DXT4 are recorded as skipped with reasons. TGA is deliberately not auto-converted because pitch and endian configuration require explicit choices.
+- Added `PreparedPackageDdsTextureBatchVerifier`; it checks report schema/counts, safe unique paths, source sizes and SHA-256 hashes, every tiled mip package, output metadata, payload totals, and exact output directory inventory. The readiness auditor now includes a dedicated DDS batch reconciliation finding.
+- UI summary includes DDS discovered/generated/skipped counts and verified tiled payload bytes. README and project status describe the new stage and limitations.
+- Windows .NET 10 PR workflow #3743 passed on commit `8ea4601f02d5f9cc12425fc98e9a1eba1882fe85`: WPF Release build 0 warnings/0 errors; **988 regression checks passed / 0 failed**; focused suites: DAT 170/0, vertex streams 41/0, semantic 28/0, shader 33/0, Xenos DDS 117/0, cancellation 11/0.
+- The full pipeline still produces verified intermediate assets, not native XPR/XG resources, XDK-compiled shader microcode, XEX files or a playable port. Real LEGO Batman 3 validation remains outstanding.
+
 ## 2026-12-19 — Prepared-package material-shader batch integration (verified)
 
 - Semantic validation now exposes the exact OBJ-to-MTL library references it already resolves safely.
