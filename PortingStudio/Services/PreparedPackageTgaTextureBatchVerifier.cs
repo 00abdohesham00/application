@@ -200,6 +200,50 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     continue;
                 }
 
+                string dataPath = Path.Combine(outputPath, TgaXbox360TexturePackageBuilder.DataFileName);
+                Xbox360TextureResourcePackageVerificationReport layoutVerification =
+                    new Xbox360TextureResourcePackageVerifier().Verify(
+                        layoutDescriptorPath, dataPath, cancellationToken);
+                if (!layoutVerification.IsValid || layoutVerification.Layout is null)
+                {
+                    issues.Add($"TGA Xenos layout descriptor failed package verification ({item.SourceRelativePath}): " +
+                        string.Join("; ", layoutVerification.Errors.Take(16)));
+                    continue;
+                }
+
+                Xbox360TextureResourceLayout layout = layoutVerification.Layout;
+                bool layoutMatchesManifest =
+                    layout.Dimension == Xbox360TextureResourceDimension.Texture2D &&
+                    layout.Width == manifest.Width &&
+                    layout.Height == manifest.Height &&
+                    layout.Depth == 1 &&
+                    layout.ArraySize == 1 &&
+                    layout.Format == Xbox360TextureResourceFormat.RGBA8 &&
+                    layout.EndianMode == manifest.EndianMode &&
+                    layout.IsTiled &&
+                    !layout.PackedMipTail &&
+                    layout.MinimumMipLevel == 0 &&
+                    layout.MaximumMipLevel == 0 &&
+                    layout.BaseDataOffset == 0 &&
+                    layout.BaseDataLength == manifest.OutputBytes &&
+                    layout.MipDataLength == 0 &&
+                    layout.Subresources.Count == 1 &&
+                    layout.Subresources[0].MipLevel == 0 &&
+                    layout.Subresources[0].ArraySlice == 0 &&
+                    layout.Subresources[0].DataOffset == 0 &&
+                    layout.Subresources[0].DataLength == manifest.OutputBytes &&
+                    layout.Subresources[0].WidthInBlocks == manifest.Width &&
+                    layout.Subresources[0].HeightInBlocks == manifest.Height &&
+                    layout.Subresources[0].DepthInBlocks == 1 &&
+                    layout.Subresources[0].PitchInBlocks == manifest.PitchInBlocks &&
+                    string.Equals(layoutVerification.PackageSha256, manifest.OutputSha256,
+                        StringComparison.OrdinalIgnoreCase);
+                if (!layoutMatchesManifest)
+                {
+                    issues.Add($"TGA Xenos layout descriptor does not match its package manifest: {item.SourceRelativePath}");
+                    continue;
+                }
+
                 packagesVerified++;
                 payloadBytesVerified = checked(payloadBytesVerified + manifest.OutputBytes);
             }
