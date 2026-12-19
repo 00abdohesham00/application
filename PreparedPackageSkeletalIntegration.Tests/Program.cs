@@ -522,6 +522,22 @@ try
     }
     Assert(extraDescriptorRejected,
         "AssetScene Xenos verifier rejects unreported extra resource-layout sidecars");
+    string unexpectedOutputPath = Path.Combine(multiMipBatch.OutputDirectory, "unexpected.txt");
+    File.WriteAllText(unexpectedOutputPath, "untracked package output");
+    bool unexpectedOutputRejected = false;
+    try
+    {
+        _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+            multiMipAssetScenePackage, multiMipReportPath);
+    }
+    catch (InvalidDataException) { unexpectedOutputRejected = true; }
+    finally
+    {
+        File.Delete(unexpectedOutputPath);
+    }
+    Assert(unexpectedOutputRejected,
+        "AssetScene Xenos verifier rejects unexpected files in its published output directory");
+
 
     string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
     File.WriteAllText(multiMipReportPath,
