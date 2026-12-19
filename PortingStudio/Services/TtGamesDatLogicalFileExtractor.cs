@@ -140,7 +140,18 @@ public sealed class TtGamesDatLogicalFileExtractor
 
                 byte[] stored = new byte[checked((int)physical.StoredSize)];
                 input.Position = checked((long)physical.PayloadOffset);
-                input.ReadExactly(stored);
+                int storedBytesRead = 0;
+                while (storedBytesRead < stored.Length)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    int requested = Math.Min(BufferBytes, stored.Length - storedBytesRead);
+                    int read = input.Read(stored, storedBytesRead, requested);
+                    if (read == 0)
+                        throw new EndOfStreamException(
+                            $"DAT source ended while reading logical file '{item.RelativePath}' " +
+                            $"from physical record {physical.Index}.");
+                    storedBytesRead = checked(storedBytesRead + read);
+                }
                 cancellationToken.ThrowIfCancellationRequested();
                 TtGamesDatRecordDecompressionReport decoded =
                     new TtGamesDatRecordDecompressor().Decompress(physical, stored, cancellationToken);
