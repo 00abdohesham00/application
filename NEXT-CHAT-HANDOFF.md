@@ -1,3 +1,13 @@
+## 2026-12-19 — Prepared-package TGA texture batch integration (verified)
+
+- Latest verified code commit: `c9c031e7d34ddc431e3d81a1645ec443c131e4e7`.
+- Unified geometry pipeline now includes an explicitly configured TGA batch. When TGA files exist, the WPF UI prompts for the Xenos endian mode; pitch is padded to 32 pixels.
+- Each TGA is decoded and packaged as RGBA8 Xenos-tiled intermediate data. Per-package conversion replay, source identity, output hash and exact output inventory are checked before/after staged publication.
+- Readiness auditor adds TGA batch reconciliation; pipeline rollback removes TGA outputs if a later stage fails.
+- Added focused tests for valid conversion, report reconciliation, source hash tampering, unsupported TGA skip, generated-output exclusion, cancellation and report tampering.
+- CI passed: push #3803 and PR #3804. PR workflow ran the full regression suite and all focused suites.
+- This remains an intermediate surface workflow, not native XPR/XG or game-specific texture reconstruction. Do not claim real-game validation.
+
 ## 2026-12-19 — Animation-to-skeleton provenance verification (verified)
 
 - Latest verified code commit: `d7d960a149251da66c2d3d2ea6c88ebf7d6d6583`.
