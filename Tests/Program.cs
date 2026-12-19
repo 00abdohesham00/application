@@ -6036,6 +6036,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS-to-Xenos package verifier validates source identity and replays the conversion",
         ddsBc3Verified.IsValid && ddsBc3Verified.SourceVerified &&
         ddsBc3Verified.ConversionReplayed && ddsBc3Verified.Issues.Count == 0);
+    Xbox360PreparedPackageReadinessReport ddsPackageReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(ddsBc3PackagePath);
+    Check("Prepared-package readiness audit discovers and verifies DDS-to-Xenos surface packages",
+        ddsPackageReadiness.Findings.Any(finding =>
+            finding.Category == "DDS to Xenos surface package" &&
+            finding.Status == "PASS"));
     string ddsBc3ManifestText = File.ReadAllText(ddsBc3Package.ManifestPath);
     File.WriteAllText(ddsBc3Package.ManifestPath, ddsBc3ManifestText.Replace(
         "\"endianMode\":", "\"removedEndianMode\":", StringComparison.Ordinal));
@@ -6053,6 +6059,12 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     Check("DDS-to-Xenos package verifier rejects output data changed after package creation",
         !corruptedDdsBc3.IsValid &&
         corruptedDdsBc3.Issues.Any(i => i.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
+    Xbox360PreparedPackageReadinessReport tamperedDdsReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(ddsBc3PackagePath);
+    Check("Prepared-package readiness audit detects tampered DDS-to-Xenos surface payloads",
+        tamperedDdsReadiness.Findings.Any(finding =>
+            finding.Category == "DDS to Xenos surface package" &&
+            finding.Status == "FAIL"));
     bool ddsBc1RejectedByXenosConverter = false;
     try
     {
