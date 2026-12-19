@@ -37,7 +37,11 @@ try
         Check($"Decodes CC4 physical record layout type {recordType} including compressed-size metadata",
             typedRecord is not null && typedRecord.PayloadOffset == expectedOffset &&
             typedRecord.StoredSize == 4 && typedRecord.UnpackedSize == 8 &&
-            typedRecord.IsCompressed && typedRecord.IsWithinDatBounds);
+            typedRecord.IsCompressed && typedRecord.IsWithinDatBounds &&
+            typedRecordReport.PhysicalRecordType == recordType &&
+            typedRecordReport.PhysicalRecordCount == 1 &&
+            typedRecordReport.PhysicalRecordSizeBytes == (recordType == -10 ? 12 : 16) &&
+            !string.IsNullOrWhiteSpace(typedRecordReport.PhysicalRecordLayout));
     }
     string namedHeaderPath = Path.Combine(root, "NAMED.HDR");
     File.WriteAllBytes(namedHeaderPath, BuildCc4NamedHeader());
