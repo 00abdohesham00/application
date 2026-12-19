@@ -14,6 +14,13 @@ public sealed record TtGamesDecodedAssetFinding(
     string Confidence,
     string Assessment);
 
+public sealed record TtGamesDecodedAssetCategorySummary(
+    string DetectedFormat,
+    string SuggestedExtension,
+    string Confidence,
+    int Files,
+    long Bytes);
+
 public sealed record TtGamesDecodedAssetInventoryReport(
     string SourceDirectory,
     int FilesInspected,
@@ -22,7 +29,8 @@ public sealed record TtGamesDecodedAssetInventoryReport(
     int UnknownFiles,
     string ReportPath,
     IReadOnlyList<TtGamesDecodedAssetFinding> Findings,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<TtGamesDecodedAssetCategorySummary> Categories);
 
 /// <summary>
 /// Identifies common asset/container signatures in already-decoded TT Games DAT
@@ -82,6 +90,20 @@ public sealed class TtGamesDecodedAssetIdentifier
                 detected.Format, detected.Extension, detected.Confidence, detected.Assessment));
         }
 
+        IReadOnlyList<TtGamesDecodedAssetCategorySummary> categories = findings
+            .GroupBy(item => item.DetectedFormat, StringComparer.Ordinal)
+            .Select(group => new TtGamesDecodedAssetCategorySummary(
+                group.Key,
+                group.First().SuggestedExtension,
+                group.Select(item => item.Confidence).Distinct(StringComparer.Ordinal).Count() == 1
+                    ? group.First().Confidence
+                    : "mixed",
+                group.Count(),
+                group.Sum(item => item.Length)))
+            .OrderByDescending(item => item.Files)
+            .ThenBy(item => item.DetectedFormat, StringComparer.Ordinal)
+            .ToArray();
+
         cancellationToken.ThrowIfCancellationRequested();
         string reportPath = Path.Combine(root, ReportFileName);
         string temporary = Path.Combine(root, $".{ReportFileName}.{Guid.NewGuid():N}.partial");
@@ -99,6 +121,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                     bytesInspected = total,
                     recognizedFiles = findings.Count(item => item.DetectedFormat != "Unknown"),
                     unknownFiles = findings.Count(item => item.DetectedFormat == "Unknown"),
+                    categories,
                     interpretation = "Signature-based format triage only. Original game paths, semantic validity and runtime compatibility are not established.",
                     findings
                 }, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
@@ -120,7 +143,7 @@ public sealed class TtGamesDecodedAssetIdentifier
                 "Recognized signatures do not prove that payload contents are complete or valid.",
                 "Unknown records remain unchanged; no original filenames or directory structure are inferred.",
                 "DDS, GLB, PNG, JPEG, ZIP and other containers require their dedicated validators before conversion."
-            });
+            }, categories);
     }
 
     private static (string Format, string Extension, string Confidence, string Assessment) Detect(
