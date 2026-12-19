@@ -229,6 +229,8 @@ public sealed class DdsTextureInspector
         }
         if ((flags & 0x40) != 0 && rgbBits == 32)
             return ("RGBA/BGRA 32-bit (channel masks recorded in source header)", false, 0, 4);
+        if ((flags & 0x40) != 0 && rgbBits == 24)
+            return ("RGB 24-bit (channel masks recorded in source header)", false, 0, 3);
         if ((flags & 0x40) != 0 && rgbBits == 16)
             return ("RGB 16-bit (channel masks recorded in source header)", false, 0, 2);
         return ("Unknown legacy DDS format", false, 0, 0);
