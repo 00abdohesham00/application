@@ -5,41 +5,78 @@ public static class AssetSceneValidator
 {
     public const int MaxJoints = 4096;
 
-    public static ValidationReport Validate(AssetScene scene, CancellationToken ct = default)
+    public static ValidationReport Validate(AssetScene? scene, CancellationToken ct = default)
     {
         var r = new ValidationReport();
+        if (scene is null)
+        {
+            r.Error("SCN-NULL", "scene", "AssetScene is null.");
+            return r;
+        }
         if (scene.Schema != AssetScene.CurrentSchema) r.Error("SCN-SCHEMA", "scene", $"Unsupported schema '{scene.Schema}'.");
+        if (scene.Meshes is null || scene.Materials is null || scene.Textures is null ||
+            scene.Skeletons is null || scene.Clips is null)
+        {
+            r.Error("SCN-COLLECTION-NULL", "scene", "One or more required asset collections are null.");
+            return r;
+        }
 
-        var all = scene.AllIds().ToList();
+        var meshes = scene.Meshes.Where(x => x is not null).ToArray();
+        var materialsList = scene.Materials.Where(x => x is not null).ToArray();
+        var texturesList = scene.Textures.Where(x => x is not null).ToArray();
+        var skeletonList = scene.Skeletons.Where(x => x is not null).ToArray();
+        var clips = scene.Clips.Where(x => x is not null).ToArray();
+        int nullAssets = scene.Meshes.Count(x => x is null) + scene.Materials.Count(x => x is null) +
+            scene.Textures.Count(x => x is null) + scene.Skeletons.Count(x => x is null) +
+            scene.Clips.Count(x => x is null);
+        if (nullAssets > 0) r.Error("SCN-ASSET-NULL", "scene", $"{nullAssets} asset collection entry/entries are null.");
+
+        var all = meshes.Select(x => ("mesh", x.Id))
+            .Concat(materialsList.Select(x => ("material", x.Id)))
+            .Concat(texturesList.Select(x => ("texture", x.Id)))
+            .Concat(skeletonList.Select(x => ("skeleton", x.Id)))
+            .Concat(clips.Select(x => ("clip", x.Id))).ToList();
         foreach (var (kind, id) in all)
             if (string.IsNullOrWhiteSpace(id)) r.Error("SCN-ID-EMPTY", kind, "Asset has an empty id.");
         foreach (var g in all.Where(a => !string.IsNullOrWhiteSpace(a.Id)).GroupBy(a => a.Id, StringComparer.Ordinal).Where(g => g.Count() > 1))
             r.Error("SCN-ID-DUP", g.Key, "Asset id is used more than once.");
 
-        var textures = scene.Textures.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        var materials = scene.Materials.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var textures = texturesList.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var materials = materialsList.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         // Duplicate ids are reported above. Keep the first entry for reference checks instead of
         // allowing ToDictionary to throw and bypass the validation report.
-        var skeletons = scene.Skeletons
+        var skeletons = skeletonList
             .GroupBy(s => s.Id, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
-        foreach (var t in scene.Textures) { ct.ThrowIfCancellationRequested(); ValidateTexture(t, r); }
-        foreach (var m in scene.Materials)
+        foreach (var t in texturesList) { ct.ThrowIfCancellationRequested(); ValidateTexture(t, r); }
+        foreach (var m in materialsList)
+        {
+            if (m.TextureSlots is null || m.Parameters is null || m.SourceFeatures is null)
+            {
+                r.Error("MAT-NULL", $"material:{m.Id}", "Material texture slots, parameters and source features are required.");
+                continue;
+            }
             foreach (var (slot, tid) in m.TextureSlots)
-                if (!textures.Contains(tid)) r.Error("MAT-TEX-REF", $"material:{m.Id}", $"Slot '{slot}' references missing texture '{tid}'.");
-        foreach (var s in scene.Skeletons) { ct.ThrowIfCancellationRequested(); ValidateSkeleton(s, r); }
-        foreach (var m in scene.Meshes)
+                if (string.IsNullOrWhiteSpace(tid) || !textures.Contains(tid))
+                    r.Error("MAT-TEX-REF", $"material:{m.Id}", $"Slot '{slot}' references missing or empty texture '{tid}'.");
+            foreach (var (name, values) in m.Parameters)
+                if (values is null || !values.All(Finite))
+                    r.Error("MAT-PARAM", $"material:{m.Id}", $"Parameter '{name}' contains null or non-finite values.");
+            if (!Enum.IsDefined(m.Alpha)) r.Error("MAT-ALPHA", $"material:{m.Id}", "Material alpha mode is unsupported.");
+        }
+        foreach (var s in skeletonList) { ct.ThrowIfCancellationRequested(); ValidateSkeleton(s, r); }
+        foreach (var m in meshes)
         {
             ct.ThrowIfCancellationRequested();
             skeletons.TryGetValue(m.SkeletonId ?? "", out var sk);
             if (m.SkeletonId != null && sk == null) r.Error("MSH-SKL-REF", $"mesh:{m.Id}", $"Skeleton '{m.SkeletonId}' not found.");
             ValidateMesh(m, materials, sk, r, ct);
         }
-        foreach (var c in scene.Clips)
+        foreach (var c in clips)
         {
             ct.ThrowIfCancellationRequested();
-            skeletons.TryGetValue(c.SkeletonId, out var sk);
+            skeletons.TryGetValue(c.SkeletonId ?? "", out var sk);
             if (sk == null) r.Error("ANM-SKL-REF", $"clip:{c.Id}", $"Skeleton '{c.SkeletonId}' not found.");
             ValidateClip(c, sk, r);
         }
@@ -48,15 +85,42 @@ public static class AssetSceneValidator
 
     private static bool Finite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
 
+    private static void ValidateCoordinates(CoordinateSystem coordinates, string loc, ValidationReport r)
+    {
+        if (!Enum.IsDefined(coordinates.Handedness) || !Enum.IsDefined(coordinates.Up) ||
+            !Enum.IsDefined(coordinates.Forward) || !double.IsFinite(coordinates.UnitScaleMeters) ||
+            coordinates.UnitScaleMeters <= 0)
+            r.Error("COORD-METADATA", loc, "Coordinate convention contains unsupported axes/handedness or a non-positive/non-finite unit scale.");
+        else if (Math.Abs((int)coordinates.Up - (int)coordinates.Forward) == 0 ||
+                 (int)coordinates.Up / 2 == (int)coordinates.Forward / 2)
+            r.Error("COORD-AXIS", loc, "Up and forward axes must be distinct and non-collinear.");
+    }
+
     private static void ValidateSkeleton(SkeletonAsset s, ValidationReport r)
     {
         var loc = $"skeleton:{s.Id}";
+        if (s.Joints is null || s.Coordinates is null)
+        {
+            r.Error("SKL-NULL", loc, "Skeleton joints and coordinate metadata are required.");
+            return;
+        }
+        ValidateCoordinates(s.Coordinates, loc, r);
+        if (s.Joints.Any(j => j is null))
+        {
+            r.Error("SKL-JOINT-NULL", loc, "Skeleton contains a null joint.");
+            return;
+        }
         var n = s.Joints.Count;
         if (n == 0) { r.Error("SKL-EMPTY", loc, "Skeleton has no joints."); return; }
         if (n > MaxJoints) { r.Error("SKL-COUNT", loc, $"Joint count {n} exceeds limit {MaxJoints}."); return; }
         for (int i = 0; i < n; i++)
         {
             var j = s.Joints[i];
+            if (j.Name is null || j.LocalTranslation is null || j.LocalRotationXyzw is null || j.LocalScale is null)
+            {
+                r.Error("SKL-JOINT-NULL", loc, $"Joint {i} has a null required field.");
+                continue;
+            }
             if (j.ParentIndex < -1 || j.ParentIndex >= n || j.ParentIndex == i) r.Error("SKL-PARENT", loc, $"Joint {i} has invalid parent {j.ParentIndex}.");
             if (j.LocalTranslation.Length != 3 || j.LocalScale.Length != 3 || j.LocalRotationXyzw.Length != 4)
             { r.Error("SKL-TRANSFORM-SHAPE", loc, $"Joint {i} transform arrays have wrong length."); continue; }
@@ -83,11 +147,31 @@ public static class AssetSceneValidator
     private static void ValidateClip(AnimationClip c, SkeletonAsset? sk, ValidationReport r)
     {
         var loc = $"clip:{c.Id}";
+        if (c.Channels is null)
+        {
+            r.Error("ANM-CHANNELS-NULL", loc, "Animation channels collection is null.");
+            return;
+        }
+        if (c.Channels.Any(ch => ch is null))
+        {
+            r.Error("ANM-CHANNEL-NULL", loc, "Animation contains a null channel.");
+            return;
+        }
         if (!Finite(c.DurationSeconds) || c.DurationSeconds < 0) r.Error("ANM-DURATION", loc, "Duration must be finite and non-negative.");
         for (int i = 0; i < c.Channels.Count; i++)
         {
             var ch = c.Channels[i];
             var cl = $"{loc}/channel{i}";
+            if (ch.Times is null || ch.Values is null)
+            {
+                r.Error("ANM-CHANNEL-NULL", cl, "Animation channel times and values are required.");
+                continue;
+            }
+            if (!Enum.IsDefined(ch.Path) || !Enum.IsDefined(ch.Interpolation))
+            {
+                r.Error("ANM-CHANNEL-ENUM", cl, "Animation channel path or interpolation is unsupported.");
+                continue;
+            }
             if (sk != null && (ch.JointIndex < 0 || ch.JointIndex >= sk.Joints.Count)) r.Error("ANM-JOINT", cl, $"Joint index {ch.JointIndex} out of range.");
             var width = ch.Path == ChannelPath.Rotation ? 4 : 3;
             var perKey = ch.Interpolation == Interpolation.Cubic ? 3 : 1;
@@ -106,6 +190,11 @@ public static class AssetSceneValidator
     private static void ValidateTexture(TextureAsset t, ValidationReport r)
     {
         var loc = $"texture:{t.Id}";
+        if (t.Mips is null || t.Data is null)
+        {
+            r.Error("TEX-NULL", loc, "Texture mip metadata and payload are required.");
+            return;
+        }
         if (!Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.Format) ||
             !Enum.IsDefined(t.ColorSpace) || !Enum.IsDefined(t.Alpha) || !Enum.IsDefined(t.Layout))
         {
@@ -136,6 +225,22 @@ public static class AssetSceneValidator
     private static void ValidateMesh(MeshAsset m, HashSet<string> materials, SkeletonAsset? sk, ValidationReport r, CancellationToken ct)
     {
         var loc = $"mesh:{m.Id}";
+        if (m.Streams is null || m.SubMeshes is null || m.Indices is null || m.Indices.Data is null || m.Coordinates is null)
+        {
+            r.Error("MSH-NULL", loc, "Mesh streams, submeshes, index payload and coordinate metadata are required.");
+            return;
+        }
+        ValidateCoordinates(m.Coordinates, loc, r);
+        if (m.Streams.Any(stream => stream is null))
+        {
+            r.Error("MSH-STREAM-NULL", loc, "Mesh contains a null vertex stream.");
+            return;
+        }
+        if (m.SubMeshes.Any(subMesh => subMesh is null))
+        {
+            r.Error("MSH-SUBMESH-NULL", loc, "Mesh contains a null submesh.");
+            return;
+        }
         if (!Enum.IsDefined(m.Indices.Format) || !Enum.IsDefined(m.Indices.Primitive))
         {
             r.Error("MSH-INDEX-ENUM", loc, "Index buffer contains an unsupported index format or primitive type.");
@@ -147,6 +252,16 @@ public static class AssetSceneValidator
         foreach (var s in m.Streams)
         {
             var sl = $"{loc}/stream{s.Index}";
+            if (s.Data is null || s.Elements is null)
+            {
+                r.Error("MSH-STREAM-NULL", sl, "Vertex stream data and element metadata are required.");
+                continue;
+            }
+            if (s.Elements.Any(element => element is null))
+            {
+                r.Error("MSH-ELEMENT-NULL", sl, "Vertex stream contains a null element.");
+                continue;
+            }
             if (s.Stride <= 0 || s.VertexCount < 0) { r.Error("MSH-STRIDE", sl, "Invalid stride or vertex count."); continue; }
             if (s.VertexCount != vertexCount) r.Error("MSH-STREAM-COUNT", sl, "Streams disagree on vertex count.");
             if ((long)s.Stride * s.VertexCount != s.Data.Length) r.Error("MSH-DATA-LEN", sl, $"Data length {s.Data.Length} != stride*count {(long)s.Stride * s.VertexCount}.");
