@@ -303,6 +303,49 @@ try
     }
 
 
+    // End-to-end synthetic CC4 preparation pipeline: HDR metadata + DAT payload.
+    byte[] pipelineHdr = BuildCc4NamedHeader();
+    string pipelineHdrPath = Path.Combine(root, "pipeline-source.hdr");
+    File.WriteAllBytes(pipelineHdrPath, pipelineHdr);
+    byte[] pipelineDat = new byte[132];
+    new byte[] { 0x4C, 0x45, 0x47, 0x4F }.CopyTo(pipelineDat, 128);
+    string pipelineDatPath = Path.Combine(root, "pipeline-source.dat");
+    File.WriteAllBytes(pipelineDatPath, pipelineDat);
+    string pipelineOutput = Path.Combine(root, "pipeline-output");
+    TtGamesDatPreparationPipelineResult pipeline =
+        new TtGamesDatPreparationPipelineService().Prepare(
+            pipelineDatPath, pipelineOutput, pipelineHdrPath);
+    using (JsonDocument pipelineReport = JsonDocument.Parse(
+        File.ReadAllText(pipeline.PipelineReportPath)))
+    {
+        Check("Runs the combined CC4 preparation pipeline through decoded and logical outputs",
+            pipeline.PhysicalRecordsDiscovered == 1 &&
+            pipeline.DecodedRecordsWritten == 1 &&
+            pipeline.LogicalFilesWritten == 1 &&
+            File.Exists(Path.Combine(pipelineOutput, "decoded-records", "record-00000000.decoded.bin")) &&
+            File.Exists(Path.Combine(pipelineOutput, "decoded-records", "asset-identification.json")) &&
+            File.Exists(Path.Combine(pipelineOutput, "resolved-files", "characters", "hero.mesh")));
+        Check("Writes a pipeline manifest with explicit stage status and limitations",
+            pipelineReport.RootElement.GetProperty("format").GetString() ==
+                "tt-games-cc4-preparation-pipeline" &&
+            pipelineReport.RootElement.GetProperty("stages").GetArrayLength() == 4 &&
+            pipelineReport.RootElement.GetProperty("warnings").GetArrayLength() >= 3);
+    }
+    ExpectFailure("Refuses to overwrite an existing CC4 preparation pipeline output", () =>
+        new TtGamesDatPreparationPipelineService().Prepare(
+            pipelineDatPath, pipelineOutput, pipelineHdrPath), typeof(IOException));
+    using (var cancelledPipeline = new CancellationTokenSource())
+    {
+        cancelledPipeline.Cancel();
+        string cancelledPipelineOutput = Path.Combine(root, "cancelled-pipeline-output");
+        ExpectFailure("Observes cancellation before CC4 preparation pipeline work", () =>
+            new TtGamesDatPreparationPipelineService().Prepare(
+                pipelineDatPath, cancelledPipelineOutput, pipelineHdrPath, cancelledPipeline.Token),
+            typeof(OperationCanceledException));
+        Check("Cancelled CC4 preparation pipeline publishes no destination",
+            !Directory.Exists(cancelledPipelineOutput));
+    }
+
     byte[] tshV4 = BuildTsh(version: 4, includeVectorTag: true);
     TtGamesTextureSheetDocument tshDocument =
         new TtGamesTextureSheetReader().Read(tshV4);
