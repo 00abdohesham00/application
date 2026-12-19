@@ -101,6 +101,8 @@ The **Generate Xbox 360 Shader Source** action pairs an MTL library with its mat
 
 The **Export Xenos DDS Mips** action accepts supported single-surface BC-compressed DDS textures and writes each mip as a separately allocated, Xenos 2D-tiled intermediate payload with explicit pitch, endian mode, dimensions and SHA-256 metadata. The package verifier checks layout metadata, file lengths, hashes and round-trip untile integrity. It does not infer packed mip tails, create XPR/XG resource headers, establish GPU fetch constants, or produce console-ready native resources. See [the Xenos tiled-mip package boundary](docs/XENOS_DDS_BASELEVEL_TILING.md).
 
+The unified prepared-package DDS batch now also assembles each supported BC1/BC2/BC3/BC5 mip chain into a contiguous Xenos-oriented resource-data file and emits a schema-v1 layout sidecar bound to the combined package SHA-256. Its schema-v2 batch report records size/hash identities for unsupported DDS sources too, and the independent verifier rechecks the assembled resource, every mip, source provenance and exact package inventory. These are explicit intermediate packages, not native XPR/XG resources or game-specific format certification.
+
 ## Build and test on Windows
 
 Requirements: Windows 10/11, .NET 10 SDK and Windows Desktop Runtime.
