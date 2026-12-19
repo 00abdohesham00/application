@@ -268,9 +268,15 @@ public sealed class TgaXbox360TexturePackageVerifier
                     Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName
                 }, packagePathComparer);
             bool layoutDescriptorPresent = false;
+            int packageEntryCount = 0;
             foreach (string entryPath in Directory.EnumerateFileSystemEntries(directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (++packageEntryCount > 3)
+                {
+                    issues.Add("TGA Xenos package contains more than its three permitted files.");
+                    break;
+                }
                 FileSystemPathSafety.RejectReparsePoints(entryPath, "TGA Xenos package entry");
                 string entryName = Path.GetFileName(entryPath);
                 if (Directory.Exists(entryPath) || !allowedPackageFiles.Remove(entryName))
