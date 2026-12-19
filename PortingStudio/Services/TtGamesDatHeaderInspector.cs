@@ -399,7 +399,7 @@ public sealed class TtGamesDatHeaderInspector
             string parent = folders.TryGetValue(folderId, out string? folder)
                 ? folder
                 : string.Empty;
-            string fullPath = parent.Length == 0 ? name : parent + "\\" + name;
+            string fullPath = parent.Length == 0 ? name : parent.TrimEnd('\\') + "\\" + name;
             if (fileId == 0)
             {
                 folders[i] = fullPath.TrimEnd('\\') + "\\";
