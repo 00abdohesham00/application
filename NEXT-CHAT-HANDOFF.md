@@ -1,3 +1,12 @@
+## 2026-12-19 — TT Games TSH individual crop extraction (CI pending)
+
+- Added PngRgba32Writer, a bounded RGBA PNG writer using zlib IDAT data, PNG IHDR/IEND chunks and CRC32.
+- Added TtGamesTextureSheetCropExtractionService to decode supported conventional DDS top-mip atlases through the existing BC1/BC2/BC3/BC4/BC5 and DX10 linear decoders, crop each validated TSH pixel rectangle and write standalone PNGs.
+- Crop output has limits of 4,096 entries, 64 million aggregate pixels and 512 MiB total PNG bytes. Each PNG is structurally checked and SHA-256 hashed into crops-manifest.json.
+- TSH extraction results now retain parsed entries for the crop stage. The desktop window has an Extract Crops action that writes a Crops subfolder and supports cancellation.
+- This is not Xenos untile/endian conversion, TSH repacking or native Xbox 360 texture serialization. Real LEGO Batman 3 files are still required for production validation.
+- Windows push/PR CI must pass before asking the user to pull.
+
 ## 2026-12-19 — TSH extraction desktop workflow (CI pending)
 
 - Added a dedicated WPF window and main-toolbar action named Extract TT Games TSH.

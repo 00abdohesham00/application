@@ -14,7 +14,8 @@ public sealed record TtGamesTextureSheetExtractionResult(
     string OutputDirectory,
     string AtlasPath,
     string MetadataPath,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    IReadOnlyList<TtGamesTextureSheetEntry> Entries);
 
 /// <summary>
 /// Extracts the embedded DDS atlas and crop metadata from a supported TT Games
@@ -137,7 +138,8 @@ public sealed class TtGamesTextureSheetExtractionService
                 destination,
                 Path.Combine(destination, AtlasFileName),
                 Path.Combine(destination, MetadataFileName),
-                document.Warnings);
+                document.Warnings,
+                document.Entries);
         }
         catch
         {

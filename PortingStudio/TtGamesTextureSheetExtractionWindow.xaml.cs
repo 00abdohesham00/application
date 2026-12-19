@@ -10,6 +10,7 @@ namespace PortingStudio;
 public partial class TtGamesTextureSheetExtractionWindow : Window
 {
     private CancellationTokenSource? _cancellation;
+    private TtGamesTextureSheetExtractionResult? _lastExtractionResult;
 
     public TtGamesTextureSheetExtractionWindow() => InitializeComponent();
 
@@ -25,12 +26,11 @@ public partial class TtGamesTextureSheetExtractionWindow : Window
             return;
 
         SourceBox.Text = dialog.FileName;
-        if (string.IsNullOrWhiteSpace(OutputBox.Text))
-        {
-            string name = Path.GetFileNameWithoutExtension(dialog.FileName);
-            OutputBox.Text = Path.Combine(
-                Path.GetDirectoryName(dialog.FileName)!, name + ".tsh-extracted");
-        }
+        _lastExtractionResult = null;
+        ExtractCropsButton.IsEnabled = false;
+        string name = Path.GetFileNameWithoutExtension(dialog.FileName);
+        OutputBox.Text = Path.Combine(
+            Path.GetDirectoryName(dialog.FileName)!, name + ".tsh-extracted");
     }
 
     private void BrowseOutput_Click(object sender, RoutedEventArgs e)
@@ -96,6 +96,8 @@ public partial class TtGamesTextureSheetExtractionWindow : Window
                     report.AppendLine("- " + warning);
             }
 
+            _lastExtractionResult = result;
+            ExtractCropsButton.IsEnabled = true;
             ReportBox.Text = report.ToString();
             StatusText.Text = "TSH atlas and metadata extracted and read-back verified.";
         }
@@ -114,6 +116,66 @@ public partial class TtGamesTextureSheetExtractionWindow : Window
         {
             _cancellation = null;
             ExtractButton.IsEnabled = true;
+            ExtractCropsButton.IsEnabled = _lastExtractionResult is not null;
+            CancelButton.IsEnabled = false;
+        }
+    }
+
+    private async void ExtractCrops_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cancellation is not null || _lastExtractionResult is null)
+            return;
+
+        TtGamesTextureSheetExtractionResult source = _lastExtractionResult;
+        string cropDirectory = Path.Combine(source.OutputDirectory, "Crops");
+        using var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        ExtractButton.IsEnabled = false;
+        ExtractCropsButton.IsEnabled = false;
+        CancelButton.IsEnabled = true;
+
+        try
+        {
+            StatusText.Text = "Decoding the conventional DDS atlas and extracting individual crop rectangles...";
+            TtGamesTextureSheetCropExtractionReport result = await Task.Run(
+                () => new TtGamesTextureSheetCropExtractionService().Extract(
+                    source.AtlasPath, source.Entries, cropDirectory, cancellation.Token),
+                cancellation.Token);
+
+            var report = new StringBuilder();
+            report.AppendLine($"Atlas: {result.AtlasFile}");
+            report.AppendLine($"Decoded format: {result.SourceFormat}");
+            report.AppendLine($"Crops written: {result.CropsWritten:N0}");
+            report.AppendLine($"Total crop pixels: {result.TotalPixelsWritten:N0}");
+            report.AppendLine($"Total PNG bytes: {result.TotalBytesWritten:N0}");
+            report.AppendLine($"Output directory: {result.OutputDirectory}");
+            report.AppendLine();
+            foreach (TtGamesTextureSheetExtractedCrop crop in result.Crops)
+                report.AppendLine($"{crop.FileName}  {crop.Width}x{crop.Height}  SHA-256 {crop.Sha256}");
+            report.AppendLine();
+            report.AppendLine("LIMITATIONS:");
+            foreach (string warning in result.Warnings)
+                report.AppendLine("- " + warning);
+
+            ReportBox.Text = report.ToString();
+            StatusText.Text = "Individual TSH crops extracted as PNG files and structurally verified.";
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            StatusText.Text = "TSH crop extraction cancelled. Partial staged output was discarded.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                   ArgumentException or InvalidOperationException or
+                                   NotSupportedException)
+        {
+            StatusText.Text = "TSH crop extraction failed: " + ex.Message;
+            ReportBox.Text = ex.ToString();
+        }
+        finally
+        {
+            _cancellation = null;
+            ExtractButton.IsEnabled = true;
+            ExtractCropsButton.IsEnabled = _lastExtractionResult is not null;
             CancelButton.IsEnabled = false;
         }
     }

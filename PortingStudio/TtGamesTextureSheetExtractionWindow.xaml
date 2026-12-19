@@ -80,12 +80,15 @@
         </Border>
         <DockPanel Grid.Row="4" Margin="0,14,0,0">
             <TextBlock DockPanel.Dock="Left"
-                       Text="No TSH repacking or individual crop decoding is performed."
+                       Text="TSH repacking and native Xbox 360 resource generation are not performed."
                        Foreground="#E5C58A" VerticalAlignment="Center"
                        TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                 <Button x:Name="ExtractButton" Content="Extract TSH"
                         Click="Extract_Click" Background="#28634F"/>
+                <Button x:Name="ExtractCropsButton" Content="Extract Crops"
+                        Click="ExtractCrops_Click" IsEnabled="False"
+                        Background="#526B48"/>
                 <Button x:Name="CancelButton" Content="Cancel"
                         Click="Cancel_Click" IsEnabled="False"
                         Background="#713C43"/>

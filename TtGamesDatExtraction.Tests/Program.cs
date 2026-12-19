@@ -335,6 +335,50 @@ try
         new TtGamesTextureSheetExtractionService().Extract(tshSourcePath, tshOutputPath),
         typeof(IOException));
 
+
+    string cropOutputPath = Path.Combine(root, "tsh-crops");
+    TtGamesTextureSheetCropExtractionReport cropExtraction =
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            tshExtraction.AtlasPath, tshExtraction.Entries, cropOutputPath);
+    TtGamesTextureSheetExtractedCrop firstCrop =
+        cropExtraction.Crops.Single(crop => crop.EntryIndex == 0);
+    PngStructuralInspectionReport firstCropPng =
+        new PngStructuralInspector().Inspect(Path.Combine(cropOutputPath, firstCrop.FileName));
+    using JsonDocument cropManifest = JsonDocument.Parse(
+        File.ReadAllText(Path.Combine(cropOutputPath, "crops-manifest.json")));
+    Check("Decodes TSH atlas and extracts each crop rectangle into a standalone PNG",
+        cropExtraction.CropsWritten == 2 && firstCrop.Width == 32 &&
+        firstCrop.Height == 32 && firstCropPng.Width == 32 && firstCropPng.Height == 32 &&
+        firstCropPng.Warnings.Count == 0);
+    Check("Writes a crop manifest with file hashes, atlas format and aggregate pixel totals",
+        cropManifest.RootElement.GetProperty("crops").GetArrayLength() == 2 &&
+        cropManifest.RootElement.GetProperty("atlasFormat").GetString() is not null &&
+        cropManifest.RootElement.GetProperty("totalPixelsWritten").GetInt64() == 2048 &&
+        cropExtraction.TotalPixelsWritten == 2048 &&
+        cropExtraction.Crops.All(crop => crop.Sha256.Length == 64));
+    ExpectFailure("Refuses to overwrite an existing TSH crop output directory", () =>
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            tshExtraction.AtlasPath, tshExtraction.Entries, cropOutputPath),
+        typeof(IOException));
+    ExpectFailure("Rejects a TSH crop rectangle that extends outside the decoded DDS atlas", () =>
+        new TtGamesTextureSheetCropExtractionService().Extract(
+            tshExtraction.AtlasPath,
+            tshExtraction.Entries.Select(entry => entry with { MinX = 60 }).ToArray(),
+            Path.Combine(root, "invalid-tsh-crops")),
+        typeof(InvalidDataException));
+    using (var cancelledCropExtraction = new CancellationTokenSource())
+    {
+        cancelledCropExtraction.Cancel();
+        string cancelledCropOutput = Path.Combine(root, "cancelled-tsh-crops");
+        ExpectFailure("Observes cancellation before TSH crop extraction", () =>
+            new TtGamesTextureSheetCropExtractionService().Extract(
+                tshExtraction.AtlasPath, tshExtraction.Entries,
+                cancelledCropOutput, cancelledCropExtraction.Token),
+            typeof(OperationCanceledException));
+        Check("Cancelled TSH crop extraction publishes no destination",
+            !Directory.Exists(cancelledCropOutput));
+    }
+
     byte[] unsupportedTshVersion = BuildTsh(version: 11, includeVectorTag: true);
     ExpectFailure("Rejects TSH versions outside the explicitly supported v4/v5 scope", () =>
         new TtGamesTextureSheetReader().Read(unsupportedTshVersion), typeof(NotSupportedException));
