@@ -1,3 +1,10 @@
+## 2026-12-19 — CI regression fixture diagnosis
+
+- The push workflow for sample-kit integration completed successfully. WPF build, regression-project compilation, focused TT Games DAT extraction, semantic validation, shader generation, Xenos DDS tiler and cancellation suites all passed. The full regression step was skipped on push.
+- The PR workflow reached the full regression suite and exposed a pre-existing invalid BC1 resource-layout fixture in `Tests/Program.cs`. With 32-block pitch and 16/8 BC1 block rows, padded payload lengths must be 4096 and 2048 bytes. The fixture was corrected accordingly; its expected package end is now 6144.
+- The verifier was also hardened to reject case-variant duplicate JSON properties and a missing/reparse-point README.
+- Do not treat the failed PR run as a sample-kit failure. Require a fresh PR workflow to pass before pull.
+
 ## 2026-12-19 — Sample-kit desktop integration (CI pending)
 
 - Added Create Sample Kit and Cancel Sample Kit toolbar actions to the WPF application.
