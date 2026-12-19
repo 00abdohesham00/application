@@ -111,7 +111,16 @@ public sealed class TgaTextureInspector
             long required = checked(pixelCount * bytesPerPixel);
             if (required > stream.Length - stream.Position)
                 throw new InvalidDataException("TGA uncompressed pixel data is truncated.");
-            SkipExactly(stream, required, buffer, cancellationToken);
+            if (baseType == 1)
+            {
+                for (long index = 0; index < pixelCount; index++)
+                {
+                    if ((index & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+                    ValidatePaletteIndex(stream, pixelDepth, colorMapFirst, colorMapLength);
+                }
+            }
+            else
+                SkipExactly(stream, required, buffer, cancellationToken);
             decodedPixels = pixelCount;
         }
         else
@@ -129,7 +138,19 @@ public sealed class TgaTextureInspector
                 if (bytes > stream.Length - stream.Position)
                     throw new InvalidDataException("TGA RLE packet pixel data is truncated.");
                 if ((packet & 0x80) != 0)
+                {
                     stream.ReadExactly(pixel);
+                    if (baseType == 1)
+                        ValidatePaletteIndex(pixel, pixelDepth, colorMapFirst, colorMapLength);
+                }
+                else if (baseType == 1)
+                {
+                    for (int index = 0; index < count; index++)
+                    {
+                        if ((index & 0xFFF) == 0) cancellationToken.ThrowIfCancellationRequested();
+                        ValidatePaletteIndex(stream, pixelDepth, colorMapFirst, colorMapLength);
+                    }
+                }
                 else
                     SkipExactly(stream, bytes, buffer, cancellationToken);
                 decodedPixels = checked(decodedPixels + count);
@@ -155,6 +176,33 @@ public sealed class TgaTextureInspector
         layout += $" {pixelDepth}-bit";
         return new(path, width, height, pixelDepth, imageType, rle, hasColorMap,
             colorMapDepth, colorMapLength, checked((int)pixelCount), consumed, layout, warnings);
+    }
+
+    private static void ValidatePaletteIndex(
+        Stream stream, int pixelDepth, int firstIndex, int entryCount)
+    {
+        int value = stream.ReadByte();
+        if (value < 0)
+            throw new InvalidDataException("TGA indexed pixel data is truncated.");
+        if (pixelDepth == 16)
+        {
+            int high = stream.ReadByte();
+            if (high < 0)
+                throw new InvalidDataException("TGA 16-bit palette index is truncated.");
+            value |= high << 8;
+        }
+        if (value < firstIndex || value >= firstIndex + entryCount)
+            throw new InvalidDataException($"TGA pixel references palette index {value}, outside the declared range {firstIndex}..{firstIndex + entryCount - 1}.");
+    }
+
+    private static void ValidatePaletteIndex(
+        ReadOnlySpan<byte> pixel, int pixelDepth, int firstIndex, int entryCount)
+    {
+        int value = pixelDepth == 8
+            ? pixel[0]
+            : BinaryPrimitives.ReadUInt16LittleEndian(pixel);
+        if (value < firstIndex || value >= firstIndex + entryCount)
+            throw new InvalidDataException($"TGA pixel references palette index {value}, outside the declared range {firstIndex}..{firstIndex + entryCount - 1}.");
     }
 
     private static void SkipExactly(Stream stream, long count, byte[] buffer,
