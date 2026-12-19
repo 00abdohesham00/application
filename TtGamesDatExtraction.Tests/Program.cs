@@ -673,7 +673,8 @@ try
 
     string identifiedDirectory = Path.Combine(root, "identified-decoded-assets");
     Directory.CreateDirectory(identifiedDirectory);
-    byte[] pngSignature = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13 };
+    byte[] pngSignature = File.ReadAllBytes(Path.Combine(cropOutputPath, firstCrop.FileName));
+    byte[] malformedPng = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13 };
     byte[] glbJson = System.Text.Encoding.UTF8.GetBytes("{\"asset\":{\"version\":\"2.0\"}}");
     int glbJsonPaddedLength = (glbJson.Length + 3) & ~3;
     byte[] glbSignature = new byte[20 + glbJsonPaddedLength];
@@ -689,6 +690,8 @@ try
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlb.AsSpan(4), 2);
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlb.AsSpan(8), 16);
     byte[] tshForDds = BuildTsh(4, true);
+    byte[] malformedTsh = BuildTsh(4, true);
+    BinaryPrimitives.WriteUInt32BigEndian(malformedTsh.AsSpan(32 + 8 + 16), 0);
     int embeddedDdsOffset = 32 + 8 + 20 + 2 * 56;
     byte[] ddsSignature = tshForDds.AsSpan(embeddedDdsOffset).ToArray();
     byte[] malformedDds = new byte[16];
@@ -706,6 +709,8 @@ try
     BinaryPrimitives.WriteUInt32LittleEndian(malformedGlbChunk.AsSpan(glbSignature.Length), 100);
     "BIN "u8.CopyTo(malformedGlbChunk.AsSpan(glbSignature.Length + 4));
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000031.decoded.bin"), pngSignature);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000040.decoded.bin"), malformedTsh);
+    File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000041.decoded.bin"), malformedPng);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000032.decoded.bin"), glbSignature);
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000034.decoded.bin"), BuildTsh(4, true));
     File.WriteAllBytes(Path.Combine(identifiedDirectory, "record-00000035.decoded.bin"), malformedGlb);
@@ -717,17 +722,21 @@ try
     TtGamesDecodedAssetInventoryReport assetInventory =
         new TtGamesDecodedAssetIdentifier().Identify(identifiedDirectory);
     Check("Counts all decoded records and recognized signatures",
-        assetInventory.FilesInspected == 9 && assetInventory.RecognizedFiles == 8 &&
-        assetInventory.UnknownFiles == 1);
+        assetInventory.FilesInspected == 11 && assetInventory.RecognizedFiles == 9 &&
+        assetInventory.UnknownFiles == 2);
     Check("Recognizes valid PNG and structurally valid GLB v2",
-        assetInventory.Findings.Single(item => item.RecordIndex == 31).SuggestedExtension == ".png" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).DetectedFormat == "PNG image (structurally validated)" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 31).Assessment.Contains("chunk CRC are valid", StringComparison.Ordinal) &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).SuggestedExtension == ".glb" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 32).Assessment.Contains("glTF 2.x asset declaration", StringComparison.Ordinal));
-    Check("Recognizes the TT Games NuResource candidate",
-        assetInventory.Findings.Single(item => item.RecordIndex == 34).DetectedFormat == "TT Games NuResource candidate");
+    Check("Fully parses TT Games NuTextureSheet v4 crop-table metadata",
+        assetInventory.Findings.Single(item => item.RecordIndex == 34).DetectedFormat == "TT Games NuTextureSheet v4" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 34).Assessment.Contains("2 crop entries", StringComparison.Ordinal));
     Check("Rejects malformed GLB and DDS headers",
         assetInventory.Findings.Single(item => item.RecordIndex == 35).DetectedFormat == "Malformed GLB candidate" &&
-        assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate");
+        assetInventory.Findings.Single(item => item.RecordIndex == 37).DetectedFormat == "Malformed DDS candidate" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 40).DetectedFormat == "Malformed TT Games NuTextureSheet candidate" &&
+        assetInventory.Findings.Single(item => item.RecordIndex == 41).DetectedFormat == "Malformed PNG candidate");
     Check("Walks the complete GLB chunk table and rejects an out-of-bounds trailing chunk",
         assetInventory.Findings.Single(item => item.RecordIndex == 38).DetectedFormat == "Malformed GLB candidate" &&
         assetInventory.Findings.Single(item => item.RecordIndex == 38).Assessment.Contains("extends beyond", StringComparison.Ordinal));
@@ -746,9 +755,9 @@ try
         assetInventory.Findings.All(item => item.Sha256.Length == 64) &&
         assetInventory.BytesInspected == pngSignature.Length + glbSignature.Length + BuildTsh(4, true).Length +
             malformedGlb.Length + ddsSignature.Length + malformedDds.Length + malformedGlbChunk.Length +
-            rgbDds.Length + 5 &&
+            rgbDds.Length + malformedTsh.Length + malformedPng.Length + 5 &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
-            .GetProperty("interpretation").GetString()!.Contains("Signature-based format triage only", StringComparison.Ordinal) &&
+            .GetProperty("interpretation").GetString()!.Contains("full structural checks for PNG, GLB and supported TT Games TSH", StringComparison.Ordinal) &&
         JsonDocument.Parse(File.ReadAllText(assetInventory.ReportPath)).RootElement
             .GetProperty("categories").GetArrayLength() == assetInventory.Categories.Count);
     using (var cancelledAssetIdentification = new CancellationTokenSource())
