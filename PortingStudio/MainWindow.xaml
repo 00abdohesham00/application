@@ -135,6 +135,14 @@
                     Background="#765A36"
                     ToolTip="Copy bounded CC4 physical DAT record ranges as opaque bytes with SHA-256 manifest; no decompression or asset identification."/>
             <Button DockPanel.Dock="Right"
+                    Content="Verify PKG Extraction"
+                    Click="VerifyPkgMetadataExtraction_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#426B64"
+                    ToolTip="Verify extracted metadata files and re-hash each plaintext entry against the original PKG; encrypted content is never decrypted."/>
+            <Button DockPanel.Dock="Right"
                     Content="Extract PKG Metadata"
                     Click="ExtractPkgMetadata_Click"
                     VerticalAlignment="Center"

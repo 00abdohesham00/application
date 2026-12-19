@@ -1,3 +1,10 @@
+## PS4 plaintext extraction source provenance verification (2026-12-19; CI pending)
+
+- Added `Ps4PkgMetadataExtractionVerifier.VerifyAgainstPackage`: validates the output folder, matches extracted and skipped manifest records to the selected PKG entry table, and re-hashes each extracted plaintext payload directly from the original package.
+- Added WPF **Verify PKG Extraction** action with cancellation and clear PASS/mismatch reporting.
+- Added focused tests for a valid source/output pair and rejection of a different PKG with matching entry IDs but different plaintext payload bytes.
+- This verifies only allowlisted plaintext metadata provenance; encrypted PFS extraction remains unimplemented.
+
 ## Offline comparison of saved PS4 fingerprint reports (2026-12-19; CI pending)
 
 - Added `CompareSavedReports` to load and validate two saved fingerprint inventories, then reuse the existing entry-ID comparison logic.

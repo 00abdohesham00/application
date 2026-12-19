@@ -71,3 +71,7 @@ The report schema now also requires every defined root property and every extrac
 
 
 The verifier also binds every extracted entry ID to its exact fixed output path. A report cannot relabel an arbitrary PKG entry as `param.sfo` or another allowlisted file merely by editing its manifest; the numeric entry ID and path must match the extractor's fixed map.
+
+## Source-package provenance verification
+
+The desktop workflow now offers **Verify PKG Extraction**. In addition to checking the output folder against its manifest, it asks for the original PKG, validates the source header and entry table, maps every extracted/skipped report record back to a source entry, and recomputes SHA-256 directly from each extracted plaintext source payload. It detects a report paired with the wrong PKG even when the entry IDs and content ID are otherwise the same. The source and output remain read-only; no encrypted entry or PFS payload is decrypted.

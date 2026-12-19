@@ -13,6 +13,15 @@ public sealed record Ps4PkgMetadataVerificationReport(
     public bool IsValid => Issues.Count == 0 && EntriesDeclared == EntriesVerified;
 }
 
+public sealed record Ps4PkgMetadataSourceVerificationReport(
+    Ps4PkgMetadataVerificationReport OutputVerification,
+    int SourceEntriesMatched,
+    long SourceBytesHashed,
+    IReadOnlyList<string> Issues)
+{
+    public bool IsValid => OutputVerification.IsValid && Issues.Count == 0;
+}
+
 /// <summary>
 /// Reopens a plaintext PKG metadata extraction and verifies its manifest,
 /// file boundaries, exact file set, lengths, and SHA-256 hashes. It does not
@@ -246,6 +255,158 @@ public sealed class Ps4PkgMetadataExtractionVerifier
         return new Ps4PkgMetadataVerificationReport(
             root, report.ExtractedEntries.Count, verifiedEntries,
             verifiedBytes, issues.AsReadOnly());
+    }
+
+    /// <summary>
+    /// Verifies the extracted files and confirms that every manifest entry maps
+    /// back to the selected source PKG. Extracted plaintext payloads are hashed
+    /// again directly from the package; skipped records are matched to the
+    /// source entry table. No decryption is performed.
+    /// </summary>
+    public Ps4PkgMetadataSourceVerificationReport VerifyAgainstPackage(
+        string outputRoot,
+        string pkgPath,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(pkgPath);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Ps4PkgMetadataVerificationReport outputVerification = Verify(outputRoot, cancellationToken);
+        var issues = new List<string>();
+        string source = Path.GetFullPath(pkgPath);
+        if (!File.Exists(source))
+            throw new FileNotFoundException("PS4 PKG source file was not found.", source);
+        FileSystemPathSafety.RejectReparsePoints(source, "PS4 PKG provenance source");
+
+        string root = Path.GetFullPath(outputRoot);
+        string reportPath = Path.Combine(root, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        byte[] reportBytes;
+        using (var reportStream = new FileStream(
+            reportPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+            BufferSize, FileOptions.SequentialScan))
+        {
+            if (reportStream.Length is <= 0 or > MaximumReportBytes)
+                throw new InvalidDataException("PS4 PKG metadata report size is outside verifier limits.");
+            reportBytes = new byte[checked((int)reportStream.Length)];
+            reportStream.ReadExactly(reportBytes);
+            if (reportStream.ReadByte() != -1)
+                throw new InvalidDataException("PS4 PKG metadata report grew beyond its inspected size.");
+        }
+
+        using JsonDocument document = JsonDocument.Parse(reportBytes,
+            new JsonDocumentOptions { MaxDepth = 32, CommentHandling = JsonCommentHandling.Disallow });
+        ValidateReportJson(document.RootElement);
+        Ps4PkgMetadataExtractionReport report =
+            JsonSerializer.Deserialize<Ps4PkgMetadataExtractionReport>(reportBytes, JsonOptions)
+            ?? throw new InvalidDataException("PS4 PKG metadata report could not be deserialized.");
+
+        using var sourceStream = new FileStream(
+            source, FileMode.Open, FileAccess.Read, FileShare.Read,
+            BufferSize, FileOptions.RandomAccess);
+        long sourceLength = sourceStream.Length;
+        var inspector = new Ps4PkgHeaderInspector();
+        Ps4PkgHeaderReport header = inspector.Inspect(source, cancellationToken);
+        IReadOnlyList<Ps4PkgEntryReport> sourceEntries = inspector.ReadEntries(source, cancellationToken);
+        if (sourceStream.Length != sourceLength || header.ActualPackageSize != sourceLength)
+            throw new IOException("PS4 PKG source length changed during provenance verification.");
+
+        if (!string.Equals(report.SourceFileName, Path.GetFileName(source), StringComparison.Ordinal))
+            issues.Add("Extraction report source filename does not match the selected PKG.");
+        if (!string.Equals(report.ContentId, header.ContentId, StringComparison.Ordinal))
+            issues.Add("Extraction report content ID does not match the selected PKG.");
+        if (report.EntriesExamined != sourceEntries.Count)
+            issues.Add($"Extraction report examined {report.EntriesExamined} entries, but the source PKG contains {sourceEntries.Count}.");
+
+        var matched = new bool[sourceEntries.Count];
+        int matchedCount = 0;
+        long sourceBytesHashed = 0;
+        foreach (Ps4PkgExtractedMetadataEntry extracted in report.ExtractedEntries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int sourceIndex = -1;
+            int candidateCount = 0;
+            for (int index = 0; index < sourceEntries.Count; index++)
+            {
+                if (!matched[index] && sourceEntries[index].Id == extracted.EntryId)
+                {
+                    sourceIndex = index;
+                    candidateCount++;
+                }
+            }
+            if (candidateCount != 1)
+            {
+                issues.Add($"Extracted entry 0x{extracted.EntryId:X4} maps to {candidateCount} unmatched source records; provenance is ambiguous.");
+                continue;
+            }
+
+            Ps4PkgEntryReport sourceEntry = sourceEntries[sourceIndex];
+            matched[sourceIndex] = true;
+            matchedCount++;
+            if (sourceEntry.IsEncrypted)
+            {
+                issues.Add($"Extracted entry 0x{extracted.EntryId:X4} is marked encrypted in the source PKG.");
+                continue;
+            }
+            if (sourceEntry.Size != extracted.SizeBytes)
+            {
+                issues.Add($"Extracted entry 0x{extracted.EntryId:X4} size differs from the source PKG.");
+                continue;
+            }
+
+            sourceStream.Position = sourceEntry.Offset;
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[BufferSize];
+            long remaining = sourceEntry.Size;
+            while (remaining > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                int requested = (int)Math.Min(buffer.Length, remaining);
+                int read = sourceStream.Read(buffer, 0, requested);
+                if (read == 0)
+                    throw new EndOfStreamException($"PS4 PKG entry 0x{sourceEntry.Id:X4} ended before its declared size.");
+                hash.AppendData(buffer, 0, read);
+                remaining -= read;
+            }
+            sourceBytesHashed = checked(sourceBytesHashed + sourceEntry.Size);
+            string sourceHash = Convert.ToHexString(hash.GetHashAndReset());
+            if (!string.Equals(sourceHash, extracted.Sha256, StringComparison.OrdinalIgnoreCase))
+                issues.Add($"Extracted entry 0x{extracted.EntryId:X4} SHA-256 does not match the original PKG payload.");
+        }
+
+        foreach (Ps4PkgSkippedMetadataEntry skipped in report.SkippedEntries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int sourceIndex = -1;
+            for (int index = 0; index < sourceEntries.Count; index++)
+            {
+                if (matched[index])
+                    continue;
+                Ps4PkgEntryReport candidate = sourceEntries[index];
+                if (candidate.Id == skipped.EntryId &&
+                    string.Equals(candidate.KnownName, skipped.EntryName, StringComparison.Ordinal))
+                {
+                    sourceIndex = index;
+                    break;
+                }
+            }
+            if (sourceIndex < 0)
+            {
+                issues.Add($"Skipped entry 0x{skipped.EntryId:X4} does not map to an unmatched source PKG record.");
+                continue;
+            }
+            matched[sourceIndex] = true;
+            matchedCount++;
+        }
+
+        int unmatched = matched.Count(value => !value);
+        if (unmatched > 0)
+            issues.Add($"{unmatched} source PKG entry record(s) are not represented in the extraction report.");
+        if (sourceStream.Length != sourceLength)
+            issues.Add("PS4 PKG source length changed during provenance verification.");
+
+        issues.AddRange(outputVerification.Issues);
+        return new Ps4PkgMetadataSourceVerificationReport(
+            outputVerification, matchedCount, sourceBytesHashed, issues.AsReadOnly());
     }
 
     private static void ValidateReportJson(JsonElement root)

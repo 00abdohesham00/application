@@ -277,6 +277,22 @@ try
             extractionVerification.BytesVerified != extractionPayload.Length)
             throw new Exception("PKG metadata extraction read-back verification failed.");
 
+        Ps4PkgMetadataSourceVerificationReport sourceVerification =
+            new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(extractionOutput, extractionPkg);
+        if (!sourceVerification.IsValid || sourceVerification.SourceEntriesMatched != 2 ||
+            sourceVerification.SourceBytesHashed != extractionPayload.Length)
+            throw new Exception("PKG metadata extraction did not verify its plaintext payload against the original source package.");
+
+        string wrongSourcePkg = Path.Combine(extractionRoot, "wrong-source.pkg");
+        File.WriteAllBytes(wrongSourcePkg, BuildPkgWithEntries(false, false,
+            (0x1000u, 0u, Encoding.ASCII.GetBytes("different plaintext metadata")),
+            (0x9999u, 0u, Encoding.ASCII.GetBytes("untrusted name table path"))));
+        Ps4PkgMetadataSourceVerificationReport wrongSourceVerification =
+            new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(extractionOutput, wrongSourcePkg);
+        if (wrongSourceVerification.IsValid ||
+            !wrongSourceVerification.Issues.Any(issue => issue.Contains("SHA-256", StringComparison.Ordinal)))
+            throw new Exception("PKG extraction provenance verification accepted a different source payload with matching metadata IDs.");
+
         string corruptedMetadata = Path.Combine(extractionRoot, "corrupted-metadata");
         CopyDirectory(extractionOutput, corruptedMetadata);
         File.WriteAllText(Path.Combine(corruptedMetadata, "param.sfo"), "tampered");

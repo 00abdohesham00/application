@@ -621,6 +621,84 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void VerifyPkgMetadataExtraction_Click(object sender, RoutedEventArgs e)
+    {
+        OpenFolderDialog outputDialog = new()
+        {
+            Title = "Select the folder containing the extracted PKG metadata and JSON report",
+            Multiselect = false
+        };
+        if (outputDialog.ShowDialog(this) != true)
+            return;
+
+        OpenFileDialog pkgDialog = new()
+        {
+            Title = "Select the original PS4 PKG used for this extraction",
+            Filter = "PlayStation 4 packages (*.pkg)|*.pkg|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (pkgDialog.ShowDialog(this) != true)
+            return;
+
+        if (_pkgMetadataExtractionCancellation is not null)
+            return;
+        using var cancellation = new CancellationTokenSource();
+        _pkgMetadataExtractionCancellation = cancellation;
+        CancelPkgMetadataButton.IsEnabled = true;
+        System.Windows.Controls.Button? actionButton = sender as System.Windows.Controls.Button;
+        if (actionButton is not null)
+            actionButton.IsEnabled = false;
+        StatusText.Text = "Verifying PKG extraction against original source payloads...";
+        FooterText.Text = "The output manifest and files are checked, then every extracted plaintext entry is re-hashed from the selected original PKG.";
+
+        try
+        {
+            Ps4PkgMetadataSourceVerificationReport result = await Task.Run(() =>
+                new Ps4PkgMetadataExtractionVerifier().VerifyAgainstPackage(
+                    outputDialog.FolderName, pkgDialog.FileName, cancellation.Token),
+                cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            StatusText.Text = result.IsValid
+                ? "PKG extraction and source provenance verified"
+                : "PKG extraction source verification found mismatches";
+            FooterText.Text =
+                $"Matched {result.SourceEntriesMatched:N0} source records; re-hashed {result.SourceBytesHashed:N0} plaintext bytes; output files verified {result.OutputVerification.EntriesVerified:N0}/{result.OutputVerification.EntriesDeclared:N0}.";
+            string details = result.Issues.Count == 0
+                ? "All extracted files match their report, every report entry maps to the selected source PKG, and all extracted plaintext payload hashes match the original package."
+                : string.Join(Environment.NewLine, result.Issues.Take(20));
+            MessageBox.Show(
+                this,
+                $"PS4 PKG EXTRACTION SOURCE VERIFICATION\n\n" +
+                $"Result: {(result.IsValid ? "PASS" : "MISMATCHES FOUND")}\n" +
+                $"Source records matched: {result.SourceEntriesMatched:N0}\n" +
+                $"Source bytes re-hashed: {result.SourceBytesHashed:N0}\n" +
+                $"Output files verified: {result.OutputVerification.EntriesVerified:N0}/{result.OutputVerification.EntriesDeclared:N0}\n\n" +
+                details + "\n\nNo decryption or PFS extraction was performed.",
+                "PS4 PKG extraction verification",
+                MessageBoxButton.OK,
+                result.IsValid ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "PKG extraction source verification cancelled";
+            FooterText.Text = "Verification stopped. Neither the source PKG nor extracted output was modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "PKG extraction source verification failed";
+            MessageBox.Show(this, ex.Message, "PKG extraction verification error",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pkgMetadataExtractionCancellation = null;
+            CancelPkgMetadataButton.IsEnabled = false;
+            if (actionButton is not null)
+                actionButton.IsEnabled = true;
+        }
+    }
+
     private async void FingerprintPkgEntries_Click(object sender, RoutedEventArgs e)
     {
         OpenFileDialog pkgDialog = new()
