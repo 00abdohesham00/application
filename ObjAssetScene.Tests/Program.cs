@@ -67,6 +67,14 @@ f 1/1/1 2/2/1 3/3/1
         scene.Textures.Single().Data.Length == 4 &&
         scene.Materials.Single().TextureSlots.TryGetValue("diffuse", out string? diffuseId) &&
         diffuseId == scene.Textures.Single().Id);
+    string diffuseSourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(temp, "albedo.png"))));
+    Check("embedded diffuse texture provenance hashes the exact original image",
+        scene.Textures.Single().Provenance.Source?.Sha256 == diffuseSourceHash);
+    Check("embedded diffuse texture has a complete single-level BGRA8 mip descriptor",
+        scene.Textures.Single().Mips.Count == 1 &&
+        scene.Textures.Single().Mips[0].Width == 1 &&
+        scene.Textures.Single().Mips[0].Height == 1 &&
+        scene.Textures.Single().Mips[0].Length == scene.Textures.Single().Data.LongLength);
     Check("material library provenance limitation is explicit",
         scene.Materials.Single().Provenance.Losses.Any(x => x.Attribute == "MaterialLibraryProvenance"));
     string sourceHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(obj)));
