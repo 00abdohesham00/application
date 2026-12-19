@@ -6195,6 +6195,15 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
             finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS") &&
         geometryPipeline.Readiness.Findings.Any(finding =>
             finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "PASS"));
+    Check("Unified geometry pipeline generates and audits matching material shader packages",
+        geometryPipeline.MaterialShaders.PackagesGenerated == 1 &&
+        geometryPipeline.MaterialShaders.Items.Count == 1 &&
+        geometryPipeline.MaterialShaders.Items[0].MatchedSubmeshes == 1 &&
+        File.Exists(Path.Combine(geometryPipeline.MaterialShaders.OutputRoot, "material-shader-batch-report.json")) &&
+        readinessHasMaterialPass(geometryPipeline.Readiness));
+    bool readinessHasMaterialPass(Xbox360PreparedPackageReadinessReport report) =>
+        report.Findings.Any(finding =>
+            finding.Category == "Material and shader bindings" && finding.Status == "PASS");
     bool duplicateGeometryPipelineRejected = false;
     try
     {

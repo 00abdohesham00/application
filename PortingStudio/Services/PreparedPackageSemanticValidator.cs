@@ -3,6 +3,10 @@ using System.Text.Json;
 
 namespace PortingStudio.Services;
 
+public sealed record PreparedPackageMaterialLibraryReference(
+    string ObjRelativePath,
+    string MaterialLibraryRelativePath);
+
 public sealed record PreparedPackageSemanticValidationResult(
     int ObjFilesChecked,
     int MaterialLibrariesChecked,
@@ -11,7 +15,8 @@ public sealed record PreparedPackageSemanticValidationResult(
     int SkeletalInterchangesChecked = 0,
     int SkeletalPalettePartitionsChecked = 0,
     int SkinnedVertexStreamPackagesChecked = 0,
-    int SkeletalMaterialBindingsChecked = 0)
+    int SkeletalMaterialBindingsChecked = 0,
+    IReadOnlyList<PreparedPackageMaterialLibraryReference>? MaterialLibraries = null)
 {
     public bool IsValid => Issues.Count == 0;
 }
@@ -65,6 +70,8 @@ public sealed class PreparedPackageSemanticValidator
             throw new InvalidDataException($"Package exceeds the {MaximumMaterialLibraries} MTL semantic-validation limit.");
         var librariesByObj = new Dictionary<string, HashSet<string>>(PathComparer());
         var usedMaterials = new Dictionary<string, HashSet<string>>(PathComparer());
+        var materialLibraryReferences = new List<PreparedPackageMaterialLibraryReference>();
+        var materialLibraryReferenceKeys = new HashSet<string>(PathComparer());
         var skeletalFiles = files.Where(path =>
             path.EndsWith(".psskel.json", StringComparison.OrdinalIgnoreCase)).ToArray();
         var paletteFiles = files.Where(path =>
@@ -311,7 +318,13 @@ public sealed class PreparedPackageSemanticValidator
                         if (!Path.GetExtension(resolved).Equals(".mtl", StringComparison.OrdinalIgnoreCase))
                             AddIssue($"{Relative(root, objPath)}: material library '{name}' does not have an .mtl extension.");
                         else
+                        {
                             libraries.Add(resolved);
+                            string objRelative = Relative(root, objPath).Replace('\\', '/');
+                            string libraryRelative = Relative(root, resolved).Replace('\\', '/');
+                            if (materialLibraryReferenceKeys.Add(objRelative + "\0" + libraryRelative))
+                                materialLibraryReferences.Add(new(objRelative, libraryRelative));
+                        }
                     }
                 }
                 else if (tokens[0].Equals("usemtl", StringComparison.OrdinalIgnoreCase))
@@ -390,7 +403,11 @@ public sealed class PreparedPackageSemanticValidator
             issues.Add($"Additional semantic issues omitted: {omittedIssues:N0}.");
         return new PreparedPackageSemanticValidationResult(
             objFiles.Length, materialFiles.Length, references, issues, skeletalChecked, palettesChecked,
-            skinnedStreamPackagesChecked, skeletalMaterialBindingsChecked);
+            skinnedStreamPackagesChecked, skeletalMaterialBindingsChecked,
+            materialLibraryReferences
+                .OrderBy(reference => reference.ObjRelativePath, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(reference => reference.MaterialLibraryRelativePath, StringComparer.OrdinalIgnoreCase)
+                .ToArray());
     }
 
     private static string SkeletalPairKey(string root, string path, string suffix)

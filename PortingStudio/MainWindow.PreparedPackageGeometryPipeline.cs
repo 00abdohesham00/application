@@ -41,16 +41,18 @@ public partial class MainWindow
                 $"Package: {result.PackageRoot}\n" +
                 $"Models discovered / converted: {result.MeshConversion.ModelsDiscovered:N0} / {result.MeshConversion.ModelsConverted:N0}\n" +
                 $"PSMB submeshes / vertices / triangles: {result.MeshConversion.TotalSubmeshes:N0} / {result.MeshConversion.TotalVertices:N0} / {result.MeshConversion.TotalTriangles:N0}\n" +
+                $"Material shader packages: {result.MaterialShaders.PackagesGenerated:N0}\n" +
+                $"Matched material submeshes: {result.MaterialShaders.Items.Sum(item => item.MatchedSubmeshes):N0}\n" +
                 $"Vertex-stream packages: {result.VertexStreams.ModelsConverted:N0}\n" +
                 $"Vertex-stream verified submeshes / vertices / triangles: {result.VertexStreams.TotalSubmeshes:N0} / {result.VertexStreams.TotalVertices:N0} / {result.VertexStreams.TotalTriangles:N0}\n" +
                 $"Readiness checks: {result.Readiness.ChecksPassed:N0} passed, {result.Readiness.ChecksFailed:N0} failed, {result.Readiness.ChecksInformational:N0} informational\n" +
                 $"Internally consistent: {(result.Readiness.IsInternallyConsistent ? "Yes" : "No")}\n\n" +
-                "Stages: OBJ -> PSMB -> vertex/index stream packages -> independent package audit.\n" +
-                "These are verified Porting Studio intermediates, not native Xbox 360 XG/XPR resources or proof of target-game compatibility. Skinning, native fetch declarations, proprietary TT Games decoding and runtime integration remain separate work.";
+                "Stages: OBJ -> PSMB -> matched MTL shader-source packages and bundled textures -> vertex/index stream packages -> independent package audit.\n" +
+                "HLSL is source only, not XDK-compiled microcode. These are verified Porting Studio intermediates, not native Xbox 360 XG/XPR resources or proof of target-game compatibility. Skinning, native fetch declarations, proprietary TT Games decoding and runtime integration remain separate work.";
 
             InspectionText.Text = summary;
             StatusText.Text = "Prepared-package geometry pipeline complete";
-            FooterText.Text = "Both geometry conversion stages passed independent read-back and aggregate package verification.";
+            FooterText.Text = "Geometry, applicable material-shader packages and vertex streams passed independent package verification.";
             MessageBox.Show(this, summary, "Geometry pipeline complete",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }

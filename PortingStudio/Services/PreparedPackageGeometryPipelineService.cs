@@ -3,6 +3,7 @@ namespace PortingStudio.Services;
 public sealed record PreparedPackageGeometryPipelineResult(
     string PackageRoot,
     PreparedPackageMeshConversionResult MeshConversion,
+    PreparedPackageMaterialShaderBatchResult MaterialShaders,
     PreparedPackageVertexStreamBatchResult VertexStreams,
     Xbox360PreparedPackageReadinessReport Readiness,
     DateTimeOffset CompletedUtc);
@@ -39,13 +40,16 @@ public sealed class PreparedPackageGeometryPipelineService
 
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
+        string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
         string vertexOutput = Path.Combine(preparationRoot, "VertexStreams");
         if (File.Exists(preparationRoot) || Directory.Exists(meshOutput) ||
-            File.Exists(meshOutput) || Directory.Exists(vertexOutput) || File.Exists(vertexOutput))
+            File.Exists(meshOutput) || Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
+            Directory.Exists(vertexOutput) || File.Exists(vertexOutput))
             throw new IOException(
                 "The prepared package already contains geometry pipeline outputs. Use a fresh package or audit the existing outputs.");
 
         bool meshPublished = false;
+        bool materialPublished = false;
         bool vertexPublished = false;
         try
         {
@@ -63,6 +67,11 @@ public sealed class PreparedPackageGeometryPipelineService
                 throw new InvalidDataException(
                     "The PSMB batch did not pass independent report verification: " +
                     string.Join("; ", meshVerification.Issues.Take(32)));
+
+            PreparedPackageMaterialShaderBatchResult materialShaders =
+                await new PreparedPackageMaterialShaderBatchService()
+                    .GenerateAsync(root, meshes, cancellationToken).ConfigureAwait(false);
+            materialPublished = materialShaders.PackagesGenerated > 0;
 
             PreparedPackageVertexStreamBatchResult streams =
                 await new PreparedPackageVertexStreamBatchService().ConvertAsync(root, cancellationToken)
@@ -84,7 +93,12 @@ public sealed class PreparedPackageGeometryPipelineService
                 finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS");
             bool vertexPass = readiness.Findings.Any(finding =>
                 finding.Category == "Vertex-stream batch reconciliation" && finding.Status == "PASS");
-            if (!meshPass || !vertexPass)
+            bool materialPass = materialShaders.PackagesGenerated == 0 ||
+                (readiness.Findings.Any(finding =>
+                    finding.Category == "Material and shader bindings" && finding.Status == "PASS") &&
+                 !readiness.Findings.Any(finding =>
+                    finding.Category == "Material and shader bindings" && finding.Status == "FAIL"));
+            if (!meshPass || !vertexPass || !materialPass)
                 throw new InvalidDataException(
                     "The aggregate package readiness audit did not confirm both geometry stages. " +
                     string.Join("; ", readiness.Findings
@@ -93,12 +107,21 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, streams, readiness, DateTimeOffset.UtcNow);
+                root, meshes, materialShaders, streams, readiness, DateTimeOffset.UtcNow);
         }
         catch
         {
             // Only remove output directories that this invocation successfully
             // published. Never recursively clean the user's original package.
+            if (materialPublished && Directory.Exists(materialOutput))
+            {
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(materialOutput, "Geometry pipeline rollback output");
+                    Directory.Delete(materialOutput, true);
+                }
+                catch { }
+            }
             if (vertexPublished && Directory.Exists(vertexOutput))
             {
                 try
