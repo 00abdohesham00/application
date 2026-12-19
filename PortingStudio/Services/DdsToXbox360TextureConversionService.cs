@@ -109,6 +109,16 @@ public sealed class DdsBc23TopMipBlockReader
         if (stream.Length != sourceBytes)
             throw new IOException("DDS source length changed during top-mip extraction.");
 
+        // The first digest identifies the source before payload extraction. Re-hash
+        // after the read so a same-length source replacement during extraction cannot
+        // produce output bytes that are attributed to the earlier source identity.
+        stream.Position = 0;
+        string confirmedSourceHash = Convert.ToHexString(SHA256.HashData(stream));
+        if (stream.Length != sourceBytes ||
+            !string.Equals(confirmedSourceHash, sourceHash, StringComparison.Ordinal))
+            throw new IOException("DDS source content changed during top-mip extraction.");
+        cancellationToken.ThrowIfCancellationRequested();
+
         var warnings = report.Warnings.ToList();
         if (report.MipCount > 1)
             warnings.Add("Only the top mip was extracted; lower mip levels were not converted.");
