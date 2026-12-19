@@ -10,6 +10,10 @@ public sealed record PreparedPackageAssetSceneXenosTextureItem(
     string TextureId,
     string TextureName,
     TextureFormat SourceFormat,
+    TextureFormat OutputFormat,
+    ColorSpace SourceColorSpace,
+    AlphaMode SourceAlphaMode,
+    int SourceMipCount,
     int Width,
     int Height,
     int PitchInPixels,
@@ -129,6 +133,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                         throw new InvalidDataException($"Source texture changed during conversion: {texture.Id}");
                     outputBytes = checked(outputBytes + encoded.TiledPayloadBytes);
                     items.Add(new(sceneRelative, sceneHash, texture.Id, texture.Name, texture.Format,
+                        TextureFormat.Rgba8, texture.ColorSpace, texture.Alpha, texture.Mips.Count,
                         texture.Width, texture.Height, pitch, endianMode, sourcePayloadHash,
                         Path.Combine("Xbox360-Preparation", "AssetSceneXenosTextures", outputRelative).Replace('\\', '/'),
                         encoded.TiledPayloadBytes, encoded.TiledPayloadSha256));
@@ -197,7 +202,10 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             AssetScene scene = AssetSceneJson.Read(scenePath);
             TextureAsset texture = scene.Textures.SingleOrDefault(candidate => candidate.Id == item.TextureId)
                 ?? throw new InvalidDataException($"Source AssetScene texture is missing: {item.TextureId}");
-            if (texture.Width != item.Width || texture.Height != item.Height || texture.Format != item.SourceFormat ||
+            if (texture.Width != item.Width || texture.Height != item.Height ||
+                texture.Format != item.SourceFormat || item.OutputFormat != TextureFormat.Rgba8 ||
+                texture.ColorSpace != item.SourceColorSpace || texture.Alpha != item.SourceAlphaMode ||
+                texture.Mips.Count != item.SourceMipCount ||
                 !string.Equals(HashBytes(texture.Data), item.SourcePayloadSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Source texture metadata or payload hash mismatch: {item.TextureId}");
             var payloadInfo = new FileInfo(outputPath);
