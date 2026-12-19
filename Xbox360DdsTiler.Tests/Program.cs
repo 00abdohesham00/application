@@ -777,8 +777,10 @@ try
     Check("TGA Xenos package builds and verifies its original two-file inventory",
         tgaVerified.IsValid && tgaVerified.SourceVerified && tgaVerified.ConversionReplayed);
 
-    string tgaLayoutPath = new Xbox360TextureResourceLayoutDescriptorWriter()
-        .WriteTgaRgba8Surface(tgaPackagePath, tgaPackage.Manifest);
+    string tgaLayoutPath = Path.Combine(
+        tgaPackagePath, Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName);
+    Check("TGA Xenos package builder emits its resource layout descriptor",
+        File.Exists(tgaLayoutPath));
     TgaXbox360TextureVerificationReport tgaWithLayoutVerified =
         new TgaXbox360TexturePackageVerifier().Verify(tgaPackage.ManifestPath, tgaSourcePath);
     Check("TGA Xenos verifier accepts and cross-checks the optional layout descriptor",
