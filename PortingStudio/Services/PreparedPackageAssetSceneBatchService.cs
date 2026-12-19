@@ -50,6 +50,41 @@ public sealed class PreparedPackageAssetSceneBatchService
         WriteIndented = true
     };
 
+    public static bool HasSources(string packageRoot, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        string root = Path.GetFullPath(packageRoot);
+        if (!Directory.Exists(root)) return false;
+        FileSystemPathSafety.RejectReparsePoints(root, "AssetScene source discovery root");
+        var pending = new Stack<string>();
+        pending.Push(root);
+        int scanned = 0;
+        while (pending.Count > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string directory = pending.Pop();
+            FileSystemPathSafety.RejectReparsePoints(directory, "AssetScene source discovery directory");
+            foreach (string entry in Directory.EnumerateFileSystemEntries(directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++scanned > MaximumScannedEntries)
+                    throw new InvalidDataException($"AssetScene source discovery exceeds the {MaximumScannedEntries:N0}-entry limit.");
+                FileAttributes attributes = File.GetAttributes(entry);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("AssetScene source discovery rejects reparse points.");
+                if ((attributes & FileAttributes.Directory) != 0)
+                {
+                    if (string.Equals(Path.GetFileName(entry), "Xbox360-Preparation", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    pending.Push(entry);
+                }
+                else if (Path.GetExtension(entry).Equals(".obj", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+        return false;
+    }
+
     public Task<PreparedPackageAssetSceneBatchResult> ConvertAsync(
         string packageRoot, CancellationToken cancellationToken = default) =>
         Task.Run(() => Convert(packageRoot, cancellationToken), cancellationToken);
