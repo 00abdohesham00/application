@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased - core asset model (branch claude/core-asset-model-integration)
+
+- Added `PortingStudio.Core` rich typed asset model (`AssetScene`), validator, strict `assetscene.v1` JSON, provenance/confidence types, game/target profiles with evidence, source-container abstraction with decoder registry, staged `PipelineRunner`, and an automatic `SampleKitExporter`/`SampleKitVerifier`.
+- Added `PortingStudio.CoreAssetModel.Tests` (110 checks including a mutation fuzz); verified on .NET 10 / Linux only. Windows CI not yet run.
+- CI: pull requests into `claude-code-development` and pushes to `claude/**` now trigger the workflow; the new tests run in it; `nightly-full.yml` runs the full regression and every `*.Tests` project nightly.
+- Added `docs/CORE-ASSET-MODEL.md` (including how this coexists with `codex/core-scene-foundation`) and the end-to-end completion guide (`docs/PortingStudio-Complete-Completion-Guide.docx`).
+- No existing source file in the WPF project was changed.
+
 ## 18 December 2026 — Xenos resource-layout descriptor schema
 - Added strict schema-v1 JSON descriptors for explicit 1D, 2D, 3D and cube texture resources, including format block geometry, endian mode, base/mip data regions and individual subresource ranges.
 - Added validation for complete mip/array-face coverage, legal mip-chain length, 2D/3D dimension bounds, 32-block pitch alignment, range containment, overlap, duplicate properties and unknown fields.

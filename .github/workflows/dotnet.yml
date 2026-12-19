@@ -3,6 +3,7 @@ name: .NET 10 WPF build and regression tests
 on:
   push:
     branches:
+      - 'claude/**'
       - main
       - part-a-development
       - claude-code-development
@@ -11,6 +12,7 @@ on:
     branches:
       - main
       - part-a-development
+      - claude-code-development
       - claude-code-development
   schedule:
     # Full regression on the development branch every night (UTC).
@@ -103,3 +105,7 @@ jobs:
           "| Full regression | ${{ steps.full_regression.outcome || 'not-run' }} |" >> $env:GITHUB_STEP_SUMMARY
           "" >> $env:GITHUB_STEP_SUMMARY
           "Focused suites are configured as required steps above; a failed workflow means the commit is not validated." >> $env:GITHUB_STEP_SUMMARY
+      - name: Build core asset-model tests
+        run: dotnet build PortingStudio.CoreAssetModel.Tests/PortingStudio.CoreAssetModel.Tests.csproj --configuration Release
+      - name: Run core asset-model tests (typed scene, pipeline runner, auto sample kit)
+        run: dotnet run --project PortingStudio.CoreAssetModel.Tests/PortingStudio.CoreAssetModel.Tests.csproj --configuration Release
