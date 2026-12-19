@@ -43,3 +43,16 @@ The desktop toolbar now exposes **Extract & Decompress CC4**. The workflow re-in
 The bounded CC4 inspector now also parses the names block and name-entry graph. It reconstructs folder/file paths, uses the v2 Chunk2 index hint as the primary logical-name-to-physical-record mapping, then applies the documented CRC-table and file-ID ordering fallbacks. The report exposes a bounded logical-file inventory with the archive path, mapped physical-record index, name-resolution flag and mapping method.
 
 The mapping is metadata-only: it does not write archive paths to disk, decompress payloads, or certify that fallback mappings are correct for every title. If name counts and physical record counts differ, or the metadata does not contain a complete CRC table, the report includes warnings. Real game samples are still required to validate the title-specific path and mapping assumptions.
+
+
+## Resolved logical-path extraction
+
+The desktop workflow also exposes **Extract Resolved CC4 Paths**. It re-inspects the DAT/HDR pair, then uses the CC4 logical-name inventory and physical-record table to write entries marked `HasResolvedName` beneath their reconstructed archive paths.
+
+- Only resolved names are written; unresolved/fallback names are counted and skipped.
+- Archive paths are normalized and checked against rooted paths, drive prefixes, traversal segments, invalid Windows filename characters, excessive depth and duplicate destinations.
+- Every physical range is rechecked against the opened DAT handle. Supported record codecs are decoded with the same bounded decompressor.
+- Output is staged, never overwrites an existing directory, and includes `logical-extraction-manifest.json` with logical index, path, physical record index, mapping method, codec, sizes and SHA-256.
+- Unsupported codecs, unsafe paths, invalid ranges or cancellation discard the staged output.
+
+**Important:** the name-to-record mapping is research-derived. Although the tool records which mapping method was used and extracts only entries flagged as resolved, it is not yet validated against a real LEGO Batman 3 DAT/HDR pair. A successful extraction is not proof that the reconstructed paths or payloads are correct game assets.
