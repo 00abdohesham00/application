@@ -1047,6 +1047,26 @@ Check("Xenos 2D address mapping matches an independent Xenia Tiled2D reference a
         linearVolumeGuestPlan.MipLevels[0].RowPitchBytes == 128 &&
         linearVolumeGuestPlan.MipLevels[1].RowPitchBytes == 256 &&
         linearVolumeGuestPlan.MipLevels[1].ArraySliceStrideBytes == 65536);
+    Xbox360TextureResourceLayout linearVolumeLayout =
+        volumeResourceLayout with { IsTiled = false };
+    Check("Xenos package validation remains tiled-only while guest-layout validation accepts linear storage",
+        !resourceLayoutReader.Validate(linearVolumeLayout).IsValid &&
+        resourceLayoutReader.ValidateForGuestLayout(linearVolumeLayout).IsValid);
+    using (var cancelledGuestPlan = new CancellationTokenSource())
+    {
+        cancelledGuestPlan.Cancel();
+        bool guestPlannerObservedCancellation = false;
+        try
+        {
+            volumeGuestLayoutPlanner.Plan(linearVolumeLayout, cancelledGuestPlan.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            guestPlannerObservedCancellation = true;
+        }
+        Check("Xenia-reference 3D guest planner observes cancellation before validation",
+            guestPlannerObservedCancellation);
+    }
 
     Xbox360TextureResourceStoragePlan unsupportedVolumeStoragePlan =
         resourceStoragePlanner.Plan(volumeResourceLayout);
