@@ -600,6 +600,7 @@ public partial class MainWindow : Window
                         $"Content version: {title.ContentVersion ?? "(not declared)"}",
                         $"Category: {title.Category ?? "(not declared)"}",
                         $"Required system version: {title.SystemVersion ?? "(not declared)"}",
+                        $"Application type code: {title.ApplicationType?.ToString(CultureInfo.InvariantCulture) ?? "(not declared or invalid)" }",
                         $"Application type: {title.ApplicationTypeName ?? "(unknown)"}"
                     };
                     foreach (KeyValuePair<string, string> localizedTitle in title.LocalizedTitles.Take(8))
