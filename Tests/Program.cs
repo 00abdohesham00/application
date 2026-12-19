@@ -6283,6 +6283,14 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         validDdsBatch.IsValid && validDdsBatch.SourcesVerified == 2 &&
         validDdsBatch.PackagesVerified == 1 &&
         validDdsBatch.TiledPayloadBytesVerified == geometryPipeline.Textures.Items[0].TiledPayloadBytes);
+    string addedDdsAfterBatch = Path.Combine(geometryPipelineRoot, "Textures", "added-after-batch.dds");
+    File.Copy(ddsFixture, addedDdsAfterBatch);
+    PreparedPackageDdsTextureBatchVerificationReport changedDdsInventory =
+        new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
+    File.Delete(addedDdsAfterBatch);
+    Check("DDS batch verifier detects source files added after the batch report was generated",
+        !changedDdsInventory.IsValid && changedDdsInventory.Issues.Any(issue =>
+            issue.Contains("DDS source inventory changed", StringComparison.Ordinal)));
     string ddsPackageDirectory = Path.Combine(
         geometryPipelineRoot, geometryPipeline.Textures.Items[0].OutputRelativePath);
     string ddsResourcePackagePath = Path.Combine(
