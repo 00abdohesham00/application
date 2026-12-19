@@ -35,3 +35,8 @@ The root-aware cross-check also reopens each duplicate-group file as metadata (w
 The readiness summary now records the actual number of files and bytes successfully hashed by the duplicate analyzer separately from the total classified inventory. If some files could not be hashed, the WPF summary explicitly warns that duplicate-detection coverage is partial. An absence of duplicate groups must not be mistaken for proof that all files were compared.
 
 The focused source-audit regression suite asserts the coverage counters against a two-file, eight-byte fixture so report totals cannot silently drift from the duplicate analyzer's actual work.
+
+
+### Portable JSON export
+
+The WPF source audit now offers a JSON export after analysis. The export is written through a temporary file and atomically published, and duplicate-group paths are converted to paths relative to the selected inventory root so the report does not embed the user's absolute directory structure. Cancelling the save dialog leaves the in-app audit results available and does not alter source assets.

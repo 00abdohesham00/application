@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
+using Microsoft.Win32;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -55,6 +57,61 @@ public partial class MainWindow
                 return new SourceAssetReadinessReportBuilder().Build(
                     inventory, duplicates, cancellation.Token, inventoryRoot: root);
             }, cancellation.Token);
+
+            string? exportedReportPath = null;
+            SaveFileDialog exportDialog = new()
+            {
+                Title = "Export source asset readiness report",
+                Filter = "JSON report (*.json)|*.json",
+                DefaultExt = ".json",
+                AddExtension = true,
+                FileName = System.IO.Path.GetFileName(root.TrimEnd(
+                    System.IO.Path.DirectorySeparatorChar,
+                    System.IO.Path.AltDirectorySeparatorChar)) + ".source-readiness.json",
+                OverwritePrompt = true
+            };
+            if (exportDialog.ShowDialog(this) == true)
+            {
+                SourceAssetReadinessReport portableReport = report with
+                {
+                    DuplicateGroups = report.DuplicateGroups.Select(group => group with
+                    {
+                        Files = group.Files.Select(file => file with
+                        {
+                            Path = System.IO.Path.GetRelativePath(root, file.Path)
+                                .Replace(System.IO.Path.DirectorySeparatorChar, '/')
+                                .Replace(System.IO.Path.AltDirectorySeparatorChar, '/')
+                        }).ToArray()
+                    }).ToArray()
+                };
+                string json = JsonSerializer.Serialize(portableReport, new JsonSerializerOptions
+                {
+                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                    WriteIndented = true
+                });
+                string temporaryPath = exportDialog.FileName + "." +
+                    Guid.NewGuid().ToString("N") + ".partial";
+                try
+                {
+                    await System.IO.File.WriteAllTextAsync(
+                        temporaryPath, json, cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    System.IO.File.Move(temporaryPath, exportDialog.FileName, overwrite: true);
+                    exportedReportPath = exportDialog.FileName;
+                }
+                finally
+                {
+                    try
+                    {
+                        if (System.IO.File.Exists(temporaryPath))
+                            System.IO.File.Delete(temporaryPath);
+                    }
+                    catch
+                    {
+                        // Preserve the original export, cancellation, or publication error.
+                    }
+                }
+            }
 
             var summary = new StringBuilder();
             summary.AppendLine("SOURCE ASSET READINESS AUDIT");
@@ -115,8 +172,9 @@ public partial class MainWindow
 
             InspectionText.Text = summary.ToString();
             StatusText.Text = "Source asset audit complete";
-            FooterText.Text =
-                "Audit is read-only. Matching hashes mean byte-identical content, not semantic equivalence or Xbox 360 compatibility.";
+            FooterText.Text = exportedReportPath is null
+                ? "Audit is read-only. Matching hashes mean byte-identical content, not semantic equivalence or Xbox 360 compatibility. JSON export was skipped."
+                : $"Audit is read-only. JSON report exported to {exportedReportPath}. Duplicate-group paths are relative to the selected source root.";
         }
         catch (OperationCanceledException)
         {

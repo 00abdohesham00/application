@@ -1,3 +1,9 @@
+## Source readiness JSON export (2026-12-19; CI pending)
+
+- Added a JSON export prompt after source readiness analysis.
+- Export is staged to a temporary file and atomically moved into place; cancellation/failed writes clean up the temporary artifact.
+- Duplicate-group absolute paths are converted to root-relative forward-slash paths before serialization, avoiding disclosure of the user's absolute source directory in the portable report.
+
 ## Readiness hash-coverage regression assertion (2026-12-19; CI pending)
 
 - Added a focused assertion that a two-file/eight-byte duplicate fixture reports exactly two successfully hashed files and eight hashed bytes in the readiness result.
