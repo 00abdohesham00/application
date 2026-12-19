@@ -6231,6 +6231,7 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         validDdsBatch.PackagesVerified == 1 &&
         validDdsBatch.TiledPayloadBytesVerified == geometryPipeline.Textures.Items[0].TiledPayloadBytes);
     string ddsBatchReportPath = Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json");
+    string originalDdsBatchReport = File.ReadAllText(ddsBatchReportPath);
     PreparedPackageDdsTextureBatchReport parsedDdsBatchReport =
         System.Text.Json.JsonSerializer.Deserialize<PreparedPackageDdsTextureBatchReport>(
             originalDdsBatchReport)!;
