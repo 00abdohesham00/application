@@ -71,6 +71,21 @@ try
         verified.TiledPayloadBytesVerified > 0,
         "TGA batch verifier replays the source conversion and reconciles package inventory: " +
         string.Join("; ", verified.Issues) + $" (sources={verified.SourcesVerified}, packages={verified.PackagesVerified}, payload={verified.TiledPayloadBytesVerified})");
+    using (var cancelledPackageVerification = new CancellationTokenSource())
+    {
+        cancelledPackageVerification.Cancel();
+        bool verifierCancellationObserved = false;
+        try
+        {
+            new TgaXbox360TexturePackageVerifier().Verify(
+                Path.Combine(firstPackageDirectory, TgaXbox360TexturePackageBuilder.ManifestFileName),
+                source,
+                cancelledPackageVerification.Token);
+        }
+        catch (OperationCanceledException) { verifierCancellationObserved = true; }
+        Assert(verifierCancellationObserved,
+            "standalone TGA package verifier propagates cancellation before hashing or replaying payloads");
+    }
     Xbox360PreparedPackageReadinessReport tgaAudit =
         new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
     Assert(tgaAudit.Findings.Any(finding =>
