@@ -1,22 +1,14 @@
-## Latest checkpoint — readiness audit completeness and report safety (2026-12-19; CI not confirmed)
+## Latest checkpoint — readiness report fix and DDS source revalidation (2026-12-19; CI pending)
 
-- Static and skinned vertex-stream package auditing now detects payload files in their expected `submeshes` / `batches` folders when the corresponding package manifest is missing. Such orphan payloads produce FAIL findings instead of being silently ignored.
-- Added synthetic regression cases for orphan static vertex and skinned index payloads.
-- The readiness report writer validates schema/version, package identity, timestamp, finding statuses, safe relative paths (including traversal, Windows separator and drive-qualified paths), bounded field sizes and collection sizes.
-- It recomputes PASS/FAIL/INFO counters and requires the package-integrity boolean to agree with a real Package integrity PASS finding. It refuses inconsistent reports and any attempt to claim native Xbox 360 build readiness.
-- Added regression coverage for inconsistent counters, false package-integrity claims, false native-readiness claims, path traversal, report overwrite protection and orphan payload detection.
-- Latest code checkpoint: `ffdf82b9ac21874d783dd7bb608e60cda3c5b0eb` on `claude-code-development`.
-- These edits were committed through GitHub; they have not been built locally. No successful workflow run or status has been confirmed for the latest commits. Do not claim CI passed until a run for this checkpoint completes.
+- The prior CI run #3054 failed only in the Xbox 360 vertex-stream focused test executable. The WPF Release build, regression-project compile, skeletal GLB, skeletal palette, prepared-package skeletal integration, and TT Games DAT focused tests all succeeded before the failure.
+- Root cause: the readiness auditor represents a finding located at the package root with the relative path `.`, but the new report-writer path validator rejected every dot segment, including this exact root sentinel. This prevented valid reports from being written.
+- Fixed the validator to allow `.` only as the complete root-relative path. Traversal segments, embedded dot segments, backslashes and drive-qualified paths remain rejected.
+- GitHub Actions run #3056 was started for the fix commit `ed44c914395ce12f9b601810e8745bbce19a542e`; it was still in progress at the latest check. Do not claim the fix is verified until that run completes.
+- Additional texture-conversion hardening: the DDS BC2/BC3 top-mip reader now recomputes the source SHA-256 after extracting the payload and rejects same-length content changes between the initial fingerprint and extraction. This closes a source-identity/read race in the intermediate texture export.
+- Latest source commit after that hardening: `1695f87b5b50f252981d8de70f243b122d557ecb`. CI status for this newest commit has not yet been confirmed.
+- Changes were committed directly to `claude-code-development` through GitHub. They have not been built locally in the user's Windows checkout.
 - Native XDK/XPR/XG serialization, official Xbox 360 shader microcode, PS4 PKG decryption, executable/runtime integration and real-game end-to-end validation remain outstanding.
 
-- Latest code checkpoint before this handoff note: `00c145d6eaadb594878aee45faf452c2a0fb4589`.
-- Added optional `CancellationToken` parameters to `SkeletalMeshDataValidator.Validate` and `SkeletalAnimationDataValidator.Validate`. Existing callers remain source-compatible.
-- Validators observe cancellation during large collection traversals, including vertex positions/attributes, skeleton joints and hierarchy, skin weights, triangle indices and animation keyframes.
-- `CoordinateSystemConversionService` propagates the token into both input and output validation and replaces uncancellable LINQ attribute transforms with bounded cancellation-aware loops.
-- Added regression assertions for pre-cancelled mesh and animation validation.
-- GitHub Actions PR run [#50408370220](https://github.com/00abdohesham00/application/actions/runs/50408370220) passed WPF Release build, regression-project compilation and focused skeletal GLB, palette, prepared-package skeletal integration, TT DAT, Xbox 360 vertex-stream, PS4 metadata, PS4 PKG fingerprint and semantic-validation checks. Main regression, shader, Xenos DDS and source-asset cancellation suites were skipped by branch policy.
-- No proprietary PS4 animation decoder, animation retargeter or Xbox 360-native skinning serializer was added. Those remain major project gaps.
-- The next source change should be built/tested before asking the user to pull. Current local checkout may be behind; use `git pull --ff-only origin claude-code-development` only when explicitly told the remote checkpoint is ready.
 
 # New-chat handoff — PS4-to-Xbox 360 Porting Studio
 
