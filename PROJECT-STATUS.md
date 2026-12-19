@@ -1,3 +1,10 @@
+## 2026-12-20 — Bounded-memory AssetScene Xenos package verification
+
+- Changed prepared-package verification to hash tiled payloads and individual mip byte ranges through fixed-size streaming buffers rather than allocating a second full payload array and a temporary array for every mip.
+- Deterministic re-encoding is now compared against the published payload incrementally, avoiding a second full-size copy while retaining byte-for-byte verification.
+- Tightened exact output inventory reconciliation to reject any unreported file or directory in the published output folder, not only extra files matching known texture suffixes.
+- Added a regression fixture for an unexpected file in the output directory. Windows CI for this checkpoint is pending; no pull requested.
+
 ## 2026-12-20 — AssetScene mip-chain dimension bounds
 
 - The AssetScene Xenos encoder now rejects explicit mip levels beyond the mathematically possible chain for the texture dimensions (for example, repeated 1x1 levels).
