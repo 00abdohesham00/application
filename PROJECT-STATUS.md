@@ -3,7 +3,7 @@
 - Integrated the existing pinned-Xenia reference storage planners into the aggregate prepared-package readiness audit. Verified 2D arrays and six-face cubes now receive the non-packed 2D/cube storage estimate; 3D volume descriptors receive the dedicated 3D guest-layout estimate.
 - Each descriptor now produces a separate **Xenos guest storage assessment** finding after package hash/structure verification and address assessment. PASS requires base/mip region coverage and supported pitch consistency. Unsupported shapes, insufficient declared ranges, and pitch differences remain INFO with explicit planner warnings rather than being misrepresented as native hardware failures.
 - Kept guest storage estimates separate from the conservative tiled-address upper-bound audit. Neither check certifies GPU allocation or produces native XPR/XG serialization.
-- CI verification is pending for this change. The previous confirmed full regression result remains **999 passed, 0 failed** at the preceding verified commit.
+- Added regression coverage for the aggregate 2D PASS path and the dedicated 3D INFO path. Guest-planner exceptions are isolated as informational assessment findings rather than escaping the package-wide audit. CI verification is pending for the newest test additions; the previous confirmed full regression result remains **999 passed, 0 failed** at the preceding verified commit.
 - Overall implementation estimate remains approximately **59%**; native resource serialization, game-specific extraction and runtime conversion are still outstanding.
 
 ## 2026-12-19 — Material-shader batch source provenance and readiness verification (verified)
