@@ -26,14 +26,14 @@ public sealed class TgaTextureBatchOptionsWindow : Window
         var panel = new StackPanel { Margin = new Thickness(18) };
         panel.Children.Add(new TextBlock
         {
-            Text = "TGA images were found in this prepared package.",
+            Text = "Choose the Xenos texture endian mode for this pipeline run.",
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 8)
         });
         panel.Children.Add(new TextBlock
         {
-            Text = "Choose the Xenos endian transform explicitly. Row pitch will be padded to the next 32-pixel boundary; no game-specific format is inferred.",
+            Text = "This setting applies to supported TGA textures and embedded AssetScene RGBA8/BGRA8 textures. Row pitch is padded to the next 32-pixel boundary; no game-specific format is inferred.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
         });
@@ -67,7 +67,7 @@ public sealed class TgaTextureBatchOptionsWindow : Window
             if (_endianMode.SelectedItem is not EndianOption option)
             {
                 MessageBox.Show(this, "Select an endian mode to continue.",
-                    "TGA texture settings", MessageBoxButton.OK, MessageBoxImage.Information);
+                    "Xenos texture settings", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
