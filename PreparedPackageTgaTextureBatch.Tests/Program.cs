@@ -1,0 +1,127 @@
+using System.Buffers.Binary;
+using System.Text.Json;
+using PortingStudio.Services;
+
+string temporaryRoot = Path.Combine(
+    Path.GetTempPath(), "PortingStudio.PreparedTgaBatch.Tests." + Guid.NewGuid().ToString("N"));
+string packageRoot = Path.Combine(temporaryRoot, "prepared-package");
+Directory.CreateDirectory(packageRoot);
+try
+{
+    string textureDirectory = Path.Combine(packageRoot, "textures");
+    Directory.CreateDirectory(textureDirectory);
+    string source = Path.Combine(textureDirectory, "hero-diffuse.tga");
+    WriteTga(source);
+
+    Assert(PreparedPackageTgaTextureBatchService.HasSources(packageRoot),
+        "TGA discovery finds source images outside generated preparation output");
+    PreparedPackageTgaTextureBatchResult result =
+        await new PreparedPackageTgaTextureBatchService().ConvertAsync(
+            packageRoot, Xbox360TextureEndianMode.None);
+    Assert(result.SourcesDiscovered == 1 && result.PackagesGenerated == 1 &&
+        result.UnsupportedSourcesSkipped == 0,
+        "supported TGA source is converted into one package");
+    Assert(result.Items.Single().PitchInBlocks == 32 &&
+        result.Items.Single().EndianMode == Xbox360TextureEndianMode.None,
+        "batch derives 32-pixel-aligned pitch and records the caller-selected endian mode");
+    Assert(result.ReportPath is not null && File.Exists(result.ReportPath),
+        "TGA batch publishes a report with its output packages");
+
+    PreparedPackageTgaTextureBatchVerificationReport verified =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
+    Assert(verified.IsValid && verified.SourcesVerified == 1 &&
+        verified.PackagesVerified == 1 && verified.UnsupportedSourcesVerified == 0 &&
+        verified.TiledPayloadBytesVerified > 0,
+        "TGA batch verifier replays the source conversion and reconciles package inventory");
+
+    string originalSource = File.ReadAllText(source);
+    File.WriteAllBytes(source, File.ReadAllBytes(source).Concat(new byte[] { 0x7f }).ToArray());
+    PreparedPackageTgaTextureBatchVerificationReport changedSource =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(packageRoot);
+    Assert(!changedSource.IsValid &&
+        changedSource.Issues.Any(issue => issue.Contains("SHA-256")),
+        "TGA batch verifier detects a changed source image");
+    File.WriteAllText(source, originalSource);
+    
+    string unsupportedPackage = Path.Combine(temporaryRoot, "unsupported-package");
+    Directory.CreateDirectory(unsupportedPackage);
+    string unsupportedDirectory = Path.Combine(unsupportedPackage, "textures");
+    Directory.CreateDirectory(unsupportedDirectory);
+    WriteTga(Path.Combine(unsupportedDirectory, "unsupported.tga"), imageType: 0);
+    PreparedPackageTgaTextureBatchResult unsupported =
+        await new PreparedPackageTgaTextureBatchService().ConvertAsync(
+            unsupportedPackage, Xbox360TextureEndianMode.Swap8In32);
+    Assert(unsupported.SourcesDiscovered == 1 && unsupported.PackagesGenerated == 0 &&
+        unsupported.UnsupportedSourcesSkipped == 1,
+        "unsupported TGA variants are explicitly skipped instead of being treated as converted");
+    PreparedPackageTgaTextureBatchVerificationReport unsupportedAudit =
+        new PreparedPackageTgaTextureBatchVerifier().Verify(unsupportedPackage);
+    Assert(unsupportedAudit.IsValid && unsupportedAudit.UnsupportedSourcesVerified == 1,
+        "unsupported TGA skip inventory reconciles independently");
+
+    string preparationOnlyPackage = Path.Combine(temporaryRoot, "preparation-only-package");
+    string generatedDirectory = Path.Combine(preparationOnlyPackage, "Xbox360-Preparation", "previous");
+    Directory.CreateDirectory(generatedDirectory);
+    WriteTga(Path.Combine(generatedDirectory, "generated.tga"));
+    Assert(!PreparedPackageTgaTextureBatchService.HasSources(preparationOnlyPackage),
+        "TGA discovery excludes generated preparation output to prevent recursive conversion");
+
+    string cancelledPackage = Path.Combine(temporaryRoot, "cancelled-package");
+    Directory.CreateDirectory(Path.Combine(cancelledPackage, "textures"));
+    WriteTga(Path.Combine(cancelledPackage, "textures", "cancel.tga"));
+    using var cancelled = new CancellationTokenSource();
+    cancelled.Cancel();
+    try
+    {
+        await new PreparedPackageTgaTextureBatchService().ConvertAsync(
+            cancelledPackage, Xbox360TextureEndianMode.None, cancelled.Token);
+        throw new Exception("pre-cancelled TGA batch should throw");
+    }
+    catch (OperationCanceledException) { }
+    Assert(!Directory.Exists(Path.Combine(cancelledPackage, "Xbox360-Preparation")),
+        "pre-cancelled TGA batch publishes no output");
+
+    string tamperedReportPackage = Path.Combine(temporaryRoot, "tampered-report-package");
+    Directory.CreateDirectory(Path.Combine(tamperedReportPackage, "textures"));
+    WriteTga(Path.Combine(tamperedReportPackage, "textures", "report.tga"));
+    PreparedPackageTgaTextureBatchResult reportResult =
+        await new PreparedPackageTgaTextureBatchService().ConvertAsync(
+            tamperedReportPackage, Xbox360TextureEndianMode.None);
+    JsonNode report = JsonNode.Parse(File.ReadAllText(reportResult.ReportPath!))!;
+    report["packagesGenerated"] = 0;
+    File.WriteAllText(reportResult.ReportPath!, report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+    Assert(!new PreparedPackageTgaTextureBatchVerifier().Verify(tamperedReportPackage).IsValid,
+        "TGA batch verifier rejects tampered report totals");
+
+    Console.WriteLine("Prepared-package TGA texture batch tests passed; 0 failures.");
+}
+finally
+{
+    try { Directory.Delete(temporaryRoot, true); } catch { }
+}
+
+static void WriteTga(string path, byte imageType = 2)
+{
+    byte[] bytes = new byte[imageType == 2 ? 18 + 12 : 18];
+    bytes[2] = imageType;
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(14, 2), 2);
+    bytes[16] = 24;
+    bytes[17] = 0x20;
+    if (imageType == 2)
+    {
+        byte[] pixels =
+        [
+            0, 0, 255, 0, 255, 0,
+            255, 0, 0, 255, 255, 255
+        ];
+        pixels.CopyTo(bytes, 18);
+    }
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    File.WriteAllBytes(path, bytes);
+}
+
+static void Assert(bool condition, string message)
+{
+    if (!condition) throw new Exception("Assertion failed: " + message);
+}
