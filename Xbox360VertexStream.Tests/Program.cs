@@ -176,6 +176,19 @@ try
     catch (InvalidDataException) { unsafeNativeReadyRejected = true; }
     Check("Readiness report writer cannot publish a false native Xbox 360 readiness claim",
         unsafeNativeReadyRejected && !File.Exists(inconsistentReadinessPath));
+    bool unsafeFindingPathRejected = false;
+    Xbox360PreparedPackageAuditFinding[] unsafeFindings = readiness.Findings
+        .Select((finding, index) => index == 0
+            ? finding with { RelativePath = "../outside-package.txt" }
+            : finding).ToArray();
+    try
+    {
+        readinessAuditor.WriteReport(inconsistentReadinessPath, integratedPackage,
+            readiness with { Findings = unsafeFindings });
+    }
+    catch (InvalidDataException) { unsafeFindingPathRejected = true; }
+    Check("Readiness report writer rejects path-traversal findings",
+        unsafeFindingPathRejected && !File.Exists(inconsistentReadinessPath));
     using (JsonDocument readinessJson = JsonDocument.Parse(File.ReadAllText(readinessReportPath)))
     {
         Check("Readiness report v2 serializes explicit package-integrity verification",
