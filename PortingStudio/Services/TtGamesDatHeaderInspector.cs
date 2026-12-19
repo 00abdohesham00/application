@@ -11,6 +11,13 @@ public sealed record TtGamesDatPhysicalRecord(
     bool IsCompressed,
     bool IsWithinDatBounds);
 
+public sealed record TtGamesDatLogicalFile(
+    uint LogicalIndex,
+    string ArchivePath,
+    uint PhysicalRecordIndex,
+    bool HasResolvedName,
+    string MappingMethod);
+
 public sealed record TtGamesDatHeaderReport(
     string SourcePath,
     string Format,
@@ -24,7 +31,9 @@ public sealed record TtGamesDatHeaderReport(
     string Assessment,
     IReadOnlyList<string> Warnings,
     IReadOnlyList<TtGamesDatPhysicalRecord>? PhysicalRecords = null,
-    uint PhysicalRecordsOmitted = 0);
+    uint PhysicalRecordsOmitted = 0,
+    IReadOnlyList<TtGamesDatLogicalFile>? LogicalFiles = null,
+    uint LogicalFilesOmitted = 0);
 
 /// <summary>
 /// Bounded, read-only structural inspection of documented TT Games DAT/HDR
@@ -307,12 +316,228 @@ public sealed class TtGamesDatHeaderInspector
             warnings.Add($"{outOfBoundsRecords:N0} of {inspectedRecords:N0} physical records point outside the DAT file bounds.");
         if (overlappingRecords > 0)
             warnings.Add($"{overlappingRecords:N0} valid payload ranges overlap another record ({exactAliasRecords:N0} exact aliases, {partialOverlapRecords:N0} partial overlaps). Shared/overlapping storage may be intentional for this title; inspect before extraction.");
-        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds; {overlappingRecords:N0} valid ranges overlap ({exactAliasRecords:N0} exact aliases, {partialOverlapRecords:N0} partial overlaps). No payloads were read or decompressed.";
+        IReadOnlyList<TtGamesDatLogicalFile> logicalFiles = ResolveCc4LogicalFiles(
+            data, offset, namesSize, names, version, recordOffset, tableBytes,
+            tableFiles, physicalRecords, metadataEnd, warnings,
+            out uint logicalFilesOmitted, cancellationToken);
+        string assessment = $"CC4/0TAD metadata recognized (version {version}); {files:N0} logical files, {names:N0} name entries, {namesSize:N0} name bytes. {inspectedRecords:N0} physical records inspected; {compressedRecords:N0} appear compressed by size/flags; {outOfBoundsRecords:N0} payload ranges are outside the DAT bounds; {overlappingRecords:N0} valid ranges overlap ({exactAliasRecords:N0} exact aliases, {partialOverlapRecords:N0} partial overlaps). {logicalFiles.Count:N0} logical names mapped to physical records; no payloads were read or decompressed.";
         if (headerSize != 0 && headerSize > remaining)
             warnings.Add("CC4 header-size field exceeds the available metadata source; field semantics may vary by title.");
         return new TtGamesDatHeaderReport(source, "CC4/0TAD", separate, (int)version, reportOffset, remaining,
             files, names, namesSize, assessment, warnings,
-            physicalRecords.AsReadOnly(), physicalRecordsOmitted);
+            physicalRecords.AsReadOnly(), physicalRecordsOmitted,
+            logicalFiles, logicalFilesOmitted);
+    }
+
+    private const int MaximumExposedLogicalFiles = 100_000;
+    private const uint CrcFnvOffset32 = 0x811C9DC5;
+    private const uint CrcFnvPrime32 = 0x00199933;
+
+    private static IReadOnlyList<TtGamesDatLogicalFile> ResolveCc4LogicalFiles(
+        byte[] data,
+        int headerOffset,
+        uint namesSize,
+        uint namesCount,
+        uint version,
+        int physicalRecordOffset,
+        ulong physicalTableBytes,
+        uint physicalRecordCount,
+        IReadOnlyList<TtGamesDatPhysicalRecord> physicalRecords,
+        long metadataEnd,
+        List<string> warnings,
+        out uint omitted,
+        CancellationToken cancellationToken)
+    {
+        omitted = 0;
+        int namesStart = checked(headerOffset + 32);
+        int namesLength = checked((int)namesSize);
+        int entriesStart = checked(namesStart + namesLength + 4);
+        int entrySize = version >= 2 ? 12 : 10;
+        var fileNames = new Dictionary<uint, string>();
+        var fileIds = new Dictionary<uint, uint>();
+        var chunkHints = new Dictionary<uint, uint>();
+        var folders = new Dictionary<uint, string> { [0] = string.Empty };
+        uint logicalNameIndex = 0;
+
+        for (uint i = 0; i < namesCount; i++)
+        {
+            if ((i & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+            int entry = checked(entriesStart + checked((int)(i * (uint)entrySize)));
+            uint nameOffset = U32BE(data, entry);
+            ushort folderId = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(entry + 4, 2));
+            int cursor = entry + 6;
+            uint? chunkHint = null;
+            if (version >= 2)
+            {
+                chunkHint = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(cursor, 2));
+                cursor += 2;
+            }
+            cursor += 2; // signed some_id; retained in source metadata but not needed for path construction
+            ushort fileId = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(cursor, 2));
+
+            if (nameOffset == uint.MaxValue)
+                continue;
+            if (nameOffset >= namesSize)
+            {
+                warnings.Add($"CC4 name entry {i} points outside the bounded name-string block and was skipped.");
+                continue;
+            }
+
+            int stringStart = checked(namesStart + (int)nameOffset);
+            int stringLimit = checked(namesStart + namesLength);
+            int terminator = Array.IndexOf(data, (byte)0, stringStart, stringLimit - stringStart);
+            if (terminator < 0)
+            {
+                warnings.Add($"CC4 name entry {i} has no null terminator inside the name-string block and was skipped.");
+                continue;
+            }
+
+            string name = Encoding.UTF8.GetString(data, stringStart, terminator - stringStart);
+            if (string.IsNullOrWhiteSpace(name))
+                continue;
+            string parent = folders.TryGetValue(folderId, out string? folder)
+                ? folder
+                : string.Empty;
+            string fullPath = parent.Length == 0 ? name : parent + "\\" + name;
+            if (fileId == 0)
+            {
+                folders[i] = fullPath.TrimEnd('\\') + "\\";
+                continue;
+            }
+
+            fileNames[logicalNameIndex] = fullPath;
+            fileIds[logicalNameIndex] = fileId;
+            if (chunkHint.HasValue)
+                chunkHints[logicalNameIndex] = chunkHint.Value;
+            logicalNameIndex++;
+        }
+
+        var nameToTable = new int?[checked((int)physicalRecordCount)];
+        var mappingMethods = new string[checked((int)physicalRecordCount)];
+        var usedTable = new bool[checked((int)physicalRecordCount)];
+        for (int i = 0; i < nameToTable.Length; i++)
+            mappingMethods[i] = "index-fallback";
+
+        for (int i = 0; i < nameToTable.Length; i++)
+        {
+            if (chunkHints.TryGetValue((uint)i, out uint hint) &&
+                hint < physicalRecordCount && !usedTable[checked((int)hint)])
+            {
+                nameToTable[i] = checked((int)hint);
+                mappingMethods[i] = "chunk2-index-hint";
+                usedTable[checked((int)hint)] = true;
+            }
+        }
+
+        int crcStart = checked(physicalRecordOffset + checked((int)physicalTableBytes));
+        ulong crcBytes = checked((ulong)physicalRecordCount * 4UL);
+        if (crcBytes <= (ulong)metadataEnd - (ulong)crcStart)
+        {
+            var crcCandidates = new Dictionary<uint, List<int>>();
+            for (int i = 0; i < physicalRecordCount; i++)
+            {
+                string full = fileNames.TryGetValue((uint)i, out string? path)
+                    ? path
+                    : $"file_{i}";
+                foreach (uint hash in CrcVariants(full))
+                {
+                    if (!crcCandidates.TryGetValue(hash, out List<int>? list))
+                        crcCandidates[hash] = list = new List<int>();
+                    list.Add(i);
+                }
+            }
+
+            for (int tableIndex = 0; tableIndex < physicalRecordCount; tableIndex++)
+            {
+                if ((tableIndex & 0x3FF) == 0)
+                    cancellationToken.ThrowIfCancellationRequested();
+                uint expected = U32BE(data, crcStart + tableIndex * 4);
+                if (expected == 0 || !crcCandidates.TryGetValue(expected, out List<int>? candidates))
+                    continue;
+                int match = candidates.FirstOrDefault(
+                    candidate => !nameToTable[candidate].HasValue, -1);
+                if (match < 0)
+                    continue;
+                nameToTable[match] = tableIndex;
+                mappingMethods[match] = "name-crc";
+                usedTable[tableIndex] = true;
+                candidates.Remove(match);
+            }
+        }
+        else
+        {
+            warnings.Add("CC4 CRC table is not fully present after the physical file table; name-CRC mapping was skipped.");
+        }
+
+        var remainingNames = Enumerable.Range(0, nameToTable.Length)
+            .Where(index => !nameToTable[index].HasValue)
+            .OrderBy(index => fileIds.TryGetValue((uint)index, out uint id) ? id : uint.MaxValue)
+            .ThenBy(index => index);
+        int nextFree = 0;
+        foreach (int nameIndex in remainingNames)
+        {
+            while (nextFree < usedTable.Length && usedTable[nextFree])
+                nextFree++;
+            if (nextFree >= usedTable.Length)
+                break;
+            nameToTable[nameIndex] = nextFree;
+            mappingMethods[nameIndex] = "file-id-order-fallback";
+            usedTable[nextFree] = true;
+            nextFree++;
+        }
+
+        int exposeCount = Math.Min(nameToTable.Length, MaximumExposedLogicalFiles);
+        omitted = checked((uint)(nameToTable.Length - exposeCount));
+        if (omitted > 0)
+            warnings.Add($"{omitted:N0} logical file mappings were omitted from the report safety cap.");
+
+        var result = new List<TtGamesDatLogicalFile>(exposeCount);
+        for (int i = 0; i < exposeCount; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            int physicalIndex = nameToTable[i] ?? i;
+            if (physicalIndex < 0 || physicalIndex >= physicalRecordCount)
+                continue;
+            bool hasName = fileNames.TryGetValue((uint)i, out string? archivePath);
+            result.Add(new TtGamesDatLogicalFile(
+                (uint)i,
+                hasName ? archivePath! : $"file_{i}",
+                (uint)physicalIndex,
+                hasName,
+                mappingMethods[i]));
+        }
+
+        if (logicalNameIndex != physicalRecordCount)
+            warnings.Add($"CC4 name graph yielded {logicalNameIndex:N0} file names for {physicalRecordCount:N0} physical records; unresolved names use bounded index/file-ID fallbacks.");
+        return result.AsReadOnly();
+    }
+
+    private static IEnumerable<uint> CrcVariants(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            yield break;
+        string[] variants =
+        {
+            path.TrimStart('\\').Replace('/', '\\').ToUpperInvariant(),
+            path.Replace('\\', '/').ToUpperInvariant(),
+            path.ToUpperInvariant(),
+            path.Replace('/', '\\')
+        };
+        var emitted = new HashSet<uint>();
+        foreach (string value in variants)
+        {
+            if (value.Length == 0)
+                continue;
+            uint hash = CrcFnvOffset32;
+            foreach (byte item in Encoding.UTF8.GetBytes(value))
+            {
+                hash ^= item;
+                hash = unchecked(hash * CrcFnvPrime32);
+            }
+            if (emitted.Add(hash))
+                yield return hash;
+        }
     }
 
     private static TtGamesDatHeaderReport InspectLegacy(string source, byte[] data, long start, long metadataEnd, bool separate, long reportOffset)

@@ -1,3 +1,12 @@
+## 2026-12-19 — CC4 logical filename inventory (CI pending)
+
+- Extended TtGamesDatHeaderInspector with bounded CC4 name-graph parsing: null-terminated UTF-8 name strings, folder IDs, file IDs, v2 Chunk2 index hints, and logical path reconstruction.
+- Logical files map to physical table records using the v2 hint first, then CRC-table matching (same FNV variant used by the reference exporter), then file-ID order fallback.
+- TtGamesDatHeaderReport now carries a bounded LogicalFiles inventory with archive path, physical record index, resolved-name flag and mapping method.
+- Added a synthetic CC4v2 folder/file fixture proving nested path reconstruction and primary Chunk2 index-hint mapping.
+- This is metadata mapping only. It does not yet safely write original archive paths or validate fallback mapping against a real LEGO Batman 3 DAT/HDR pair.
+- Windows push/PR CI must pass before asking the user to pull.
+
 ## 2026-12-19 — TT Games CC4 decoded-record extraction (CI pending)
 
 - Added TtGamesDatDecodedRecordExtractor to read only physical records previously marked within DAT bounds, decompress supported LZ2K/DFLT/ZLIB chunks, copy equal-size raw chunks, and write numbered decoded payload files.

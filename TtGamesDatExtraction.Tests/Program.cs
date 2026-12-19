@@ -39,6 +39,16 @@ try
             typedRecord.StoredSize == 4 && typedRecord.UnpackedSize == 8 &&
             typedRecord.IsCompressed && typedRecord.IsWithinDatBounds);
     }
+    string namedHeaderPath = Path.Combine(root, "NAMED.HDR");
+    File.WriteAllBytes(namedHeaderPath, BuildCc4NamedHeader());
+    TtGamesDatHeaderReport namedCc4Report =
+        new TtGamesDatHeaderInspector().Inspect(dat, namedHeaderPath);
+    Check("Resolves CC4v2 name-graph paths and maps logical files through Chunk2 index hints",
+        namedCc4Report.LogicalFiles is { Count: 1 } namedFiles &&
+        namedFiles[0].ArchivePath == "characters\\hero.mesh" &&
+        namedFiles[0].PhysicalRecordIndex == 0 &&
+        namedFiles[0].HasResolvedName &&
+        namedFiles[0].MappingMethod == "chunk2-index-hint");
     File.WriteAllBytes(cc4HeaderPath, BuildCc4Header(510, 8, 8));
     TtGamesDatHeaderReport outOfBoundsCc4 =
         new TtGamesDatHeaderInspector().Inspect(dat, cc4HeaderPath);
@@ -607,6 +617,50 @@ finally
     try { Directory.Delete(root, recursive: true); } catch { }
 }
 
+
+byte[] BuildCc4NamedHeader()
+{
+    const int headerOffset = 4;
+    const int namesOffset = headerOffset + 32;
+    byte[] names = System.Text.Encoding.UTF8.GetBytes("characters\0hero.mesh\0");
+    const int namesCount = 2;
+    const int entrySize = 12;
+    int entriesOffset = namesOffset + names.Length + 4;
+    int tableOffset = entriesOffset + namesCount * entrySize;
+    const int physicalRecordSize = 12;
+    byte[] result = new byte[tableOffset + 8 + physicalRecordSize + 4];
+
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(4, 4), (uint)(result.Length - 4));
+    ".CC4"u8.CopyTo(result.AsSpan(8));
+    "0TAD"u8.CopyTo(result.AsSpan(12));
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(20), 2);
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(24), 1);
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(28), namesCount);
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(32), (uint)names.Length);
+    names.CopyTo(result, namesOffset);
+
+    int entry = entriesOffset;
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(entry), 0);
+    BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(entry + 4), 0);
+    BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(entry + 6), 0);
+    BinaryPrimitives.WriteInt16BigEndian(result.AsSpan(entry + 8), 0);
+    BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(entry + 10), 0);
+
+    entry += entrySize;
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(entry), 11);
+    BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(entry + 4), 0);
+    BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(entry + 6), 0);
+    BinaryPrimitives.WriteInt16BigEndian(result.AsSpan(entry + 8), 0);
+    BinaryPrimitives.WriteUInt16BigEndian(result.AsSpan(entry + 10), 1);
+
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(tableOffset), unchecked((uint)-10));
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(tableOffset + 4), 1);
+    int physical = tableOffset + 8;
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(physical), 128);
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(physical + 4), 4);
+    BinaryPrimitives.WriteUInt32BigEndian(result.AsSpan(physical + 8), 4);
+    return result;
+}
 
 byte[] BuildCc4Header(
     uint payloadOffset, uint storedSize, uint unpackedSize, int recordType = 0)

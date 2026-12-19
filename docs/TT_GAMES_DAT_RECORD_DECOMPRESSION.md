@@ -37,3 +37,9 @@ This is a record-level decompression primitive. It does not yet connect every DA
 ## Decoded record extraction workflow
 
 The desktop toolbar now exposes **Extract & Decompress CC4**. The workflow re-inspects a DAT/HDR pair, uses the bounded physical-record inventory, asks for explicit confirmation, and writes numbered decoded record files into a new directory. The manifest records original payload offsets, stored/unpacked sizes, detected codecs, chunk counts, and stored/output SHA-256 hashes. Unsupported codecs abort the entire staged extraction and remove partial output. Original game filenames are not yet resolved.
+
+## CC4 logical filename and physical-record mapping
+
+The bounded CC4 inspector now also parses the names block and name-entry graph. It reconstructs folder/file paths, uses the v2 Chunk2 index hint as the primary logical-name-to-physical-record mapping, then applies the documented CRC-table and file-ID ordering fallbacks. The report exposes a bounded logical-file inventory with the archive path, mapped physical-record index, name-resolution flag and mapping method.
+
+The mapping is metadata-only: it does not write archive paths to disk, decompress payloads, or certify that fallback mappings are correct for every title. If name counts and physical record counts differ, or the metadata does not contain a complete CRC table, the report includes warnings. Real game samples are still required to validate the title-specific path and mapping assumptions.
