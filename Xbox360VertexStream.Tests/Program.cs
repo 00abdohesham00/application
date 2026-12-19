@@ -172,7 +172,8 @@ try
         readiness.PackageIntegrityVerified &&
         !readiness.NativeXbox360BuildReady &&
         readiness.ChecksFailed == 0 &&
-        readiness.ChecksPassed >= 4 &&
+        readiness.ChecksPassed >= 5 &&
+        readiness.Findings.Any(finding => finding.Category == "Intermediate mesh conversion" && finding.Status == "PASS") &&
         readiness.Findings.Count(finding => finding.Category == "Static vertex streams" && finding.Status == "PASS") == 2 &&
         readiness.NativeBuildBlockers.Count >= 4 &&
         File.Exists(readinessReportPath));
@@ -200,6 +201,19 @@ try
         tamperedReadiness.ChecksFailed >= 2 &&
         tamperedReadiness.Findings.Any(finding =>
             finding.Category == "Static vertex streams" && finding.Status == "FAIL"));
+
+    string tamperedPsmbPackage = Path.Combine(root, "tampered-psmb-package");
+    DirectoryCopy(integratedPackage, tamperedPsmbPackage);
+    string tamperedPsmbPath = Directory.GetFiles(tamperedPsmbPackage, "*.psmb", SearchOption.AllDirectories).First();
+    byte[] tamperedPsmbBytes = File.ReadAllBytes(tamperedPsmbPath);
+    tamperedPsmbBytes[^1] ^= 0x20;
+    File.WriteAllBytes(tamperedPsmbPath, tamperedPsmbBytes);
+    Xbox360PreparedPackageReadinessReport tamperedPsmbReadiness =
+        readinessAuditor.Audit(tamperedPsmbPackage);
+    Check("Package-wide audit detects tampered PSMB intermediates through the mesh conversion report verifier",
+        !tamperedPsmbReadiness.IsInternallyConsistent &&
+        tamperedPsmbReadiness.Findings.Any(finding =>
+            finding.Category == "Intermediate mesh conversion" && finding.Status == "FAIL"));
 
     string tamperedOutput = Path.Combine(root, "tampered-index");
     DirectoryCopy(outputV2, tamperedOutput);
