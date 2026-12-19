@@ -167,6 +167,10 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string sourcePath = ResolveRelative(root, skipped.SourceRelativePath, "Skipped DDS source");
+                string normalizedSkippedPath = Path.GetRelativePath(root, sourcePath).Replace('\\', '/');
+                if (!Path.GetExtension(sourcePath).Equals(".dds", StringComparison.OrdinalIgnoreCase) ||
+                    normalizedSkippedPath.StartsWith("Xbox360-Preparation/", StringComparison.OrdinalIgnoreCase))
+                    issues.Add($"Skipped DDS source path is not an original package DDS file: {skipped.SourceRelativePath}");
                 if (!sourcePaths.Add(skipped.SourceRelativePath.Replace('\\', '/')))
                     issues.Add($"DDS batch report contains a duplicate source path: {skipped.SourceRelativePath}");
                 if (skipped.SourceBytes is <= 0 or > MaximumSourceBytes ||
