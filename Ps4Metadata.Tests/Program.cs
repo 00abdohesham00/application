@@ -335,6 +335,19 @@ try
         if (!missingLimitationsRejected)
             throw new Exception("PKG metadata verifier accepted a report with no declared limitations.");
 
+        string mismatchedEntryId = Path.Combine(extractionRoot, "mismatched-entry-id");
+        CopyDirectory(extractionOutput, mismatchedEntryId);
+        string mismatchedEntryIdPath = Path.Combine(
+            mismatchedEntryId, Ps4PkgUnencryptedMetadataExtractor.ReportFileName);
+        JsonNode mismatchedEntryIdManifest = JsonNode.Parse(File.ReadAllText(mismatchedEntryIdPath))!;
+        mismatchedEntryIdManifest["extractedEntries"]![0]!["entryId"] = 0x9999;
+        File.WriteAllText(mismatchedEntryIdPath, mismatchedEntryIdManifest.ToJsonString());
+        bool mismatchedEntryIdRejected = false;
+        try { new Ps4PkgMetadataExtractionVerifier().Verify(mismatchedEntryId); }
+        catch (InvalidDataException) { mismatchedEntryIdRejected = true; }
+        if (!mismatchedEntryIdRejected)
+            throw new Exception("PKG metadata verifier accepted a manifest entry ID mapped to the wrong allowlist path.");
+
         string extraMetadata = Path.Combine(extractionRoot, "extra-metadata");
         CopyDirectory(extractionOutput, extraMetadata);
         File.WriteAllText(Path.Combine(extraMetadata, "unlisted.bin"), "unexpected");

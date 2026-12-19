@@ -25,6 +25,26 @@ public sealed class Ps4PkgMetadataExtractionVerifier
     private const int MaximumEntries = 100_000;
     private const int MaximumInventoryEntries = 200_000;
 
+    private static readonly IReadOnlyDictionary<uint, string> AllowedEntryPaths = new Dictionary<uint, string>
+    {
+        [0x1000] = "param.sfo",
+        [0x1001] = "playgo-chunk.dat",
+        [0x1002] = "playgo-chunk.sha",
+        [0x1003] = "playgo-manifest.xml",
+        [0x1004] = "pronunciation.xml",
+        [0x1005] = "pronunciation.sig",
+        [0x1008] = "app/playgo-chunk.dat",
+        [0x1009] = "app/playgo-chunk.sha",
+        [0x100A] = "app/playgo-manifest.xml",
+        [0x1200] = "icon0.png",
+        [0x1220] = "pic0.png",
+        [0x1240] = "snd0.at9",
+        [0x1260] = "changeinfo/changeinfo.xml",
+        [0x1280] = "icon0.dds",
+        [0x12A0] = "pic0.dds",
+        [0x1400] = "trophy/trophy00.trp"
+    };
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -119,6 +139,10 @@ public sealed class Ps4PkgMetadataExtractionVerifier
                 throw new InvalidDataException("PKG metadata report contains an invalid or duplicate extracted entry.");
 
             string relative = ValidateRelativePath(entry.RelativePath);
+            if (!AllowedEntryPaths.TryGetValue(entry.EntryId, out string? expectedRelativePath) ||
+                !string.Equals(relative, expectedRelativePath, StringComparison.Ordinal))
+                throw new InvalidDataException(
+                    $"PKG metadata entry ID 0x{entry.EntryId:X4} does not match its fixed allowlist output path.");
             string manifestRelative = relative.Replace(Path.DirectorySeparatorChar, '/');
             if (!expectedFiles.Add(manifestRelative))
                 throw new InvalidDataException("PKG metadata report contains duplicate output paths.");

@@ -68,3 +68,6 @@ The read-back verifier now parses the report as bounded JSON before deserializat
 
 
 The report schema now also requires every defined root property and every extracted/skipped-entry property to be present, not merely permitted. The verifier rejects incomplete records rather than allowing serializer defaults to stand in for omitted metadata. It also bounds the source filename, content ID, entry counts, aggregate byte count and limitations, and validates every skipped-entry name and reason for length and control characters. Focused tests reject oversized skipped-entry reasons and empty limitations.
+
+
+The verifier also binds every extracted entry ID to its exact fixed output path. A report cannot relabel an arbitrary PKG entry as `param.sfo` or another allowlisted file merely by editing its manifest; the numeric entry ID and path must match the extractor's fixed map.
