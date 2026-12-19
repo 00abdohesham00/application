@@ -146,6 +146,13 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
 
                 string manifestPath = Path.Combine(outputPath,
                     TgaXbox360TexturePackageBuilder.ManifestFileName);
+                string layoutDescriptorPath = Path.Combine(outputPath,
+                    Xbox360TextureResourceLayoutDescriptorWriter.TgaLayoutFileName);
+                if (!File.Exists(layoutDescriptorPath))
+                {
+                    issues.Add($"TGA package is missing its Xenos resource layout descriptor: {item.SourceRelativePath}");
+                    continue;
+                }
                 TgaXbox360TextureVerificationReport verification =
                     new TgaXbox360TexturePackageVerifier().Verify(
                         manifestPath, sourcePath, cancellationToken);
