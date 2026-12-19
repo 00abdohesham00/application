@@ -79,6 +79,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                 throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
         }, "OBJ, MTL, texture references and supported skeletal sidecars passed semantic validation.");
 
+        bool packageIntegrityVerified = false;
         string packageManifest = Path.Combine(root, "portingstudio-package-manifest.json");
         if (File.Exists(packageManifest))
         {
@@ -94,7 +95,6 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         else Add("Package integrity", packageManifest, "INFO",
             "No prepared-package integrity manifest was found; package-wide hashes were not checked.");
 
-        bool packageIntegrityVerified = false;
         string[] vertexManifests = Find(files, Xbox360VertexStreamPackageWriter.ManifestFileName);
         foreach (string manifest in vertexManifests)
         {
