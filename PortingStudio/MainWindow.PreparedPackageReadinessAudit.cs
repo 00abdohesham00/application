@@ -70,6 +70,7 @@ public partial class MainWindow
                 $"Checks failed: {result.Report.ChecksFailed:N0}\n" +
                 $"Informational checks: {result.Report.ChecksInformational:N0}\n" +
                 $"Internal consistency: {(result.Report.IsInternallyConsistent ? "PASSED" : "FAILED")}\n" +
+                $"Package-wide SHA-256 inventory: {(result.Report.PackageIntegrityVerified ? "VERIFIED" : "NOT VERIFIED — manifest missing or invalid")}\n" +
                 "Native Xbox 360 build ready: NO — native resource/runtime stages remain incomplete.\n\n" +
                 string.Join("\n", result.Report.Findings.Take(48).Select(item =>
                     $"[{item.Status}] {item.Category}: {item.RelativePath} — {item.Summary}")) +
@@ -78,14 +79,17 @@ public partial class MainWindow
                 $"\n\nReport: {result.Path}";
 
             InspectionText.Text = summary;
-            StatusText.Text = result.Report.ChecksFailed == 0
-                ? "Prepared package audit completed — no detected intermediate errors"
-                : $"Prepared package audit found {result.Report.ChecksFailed:N0} failing check(s)";
+            StatusText.Text = result.Report.ChecksFailed > 0
+                ? $"Prepared package audit found {result.Report.ChecksFailed:N0} failing check(s)"
+                : result.Report.PackageIntegrityVerified
+                    ? "Prepared package audit completed — integrity manifest verified"
+                    : "Audit completed — package-wide integrity remains unverified";
             FooterText.Text = "Audit is read-only. A clean result verifies discovered intermediate packages only; it does not certify an Xbox 360 game build.";
             MessageBox.Show(this, summary,
                 "Prepared package readiness audit",
                 MessageBoxButton.OK,
-                result.Report.ChecksFailed == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+                result.Report.ChecksFailed == 0 && result.Report.PackageIntegrityVerified
+                    ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         catch (OperationCanceledException)
         {
