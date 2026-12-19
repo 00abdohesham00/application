@@ -8,7 +8,7 @@ The prepared-package TGA batch converts supported source TGA images into explici
 - Applies bounded source discovery and input-size limits before staging output.
 - Requires the caller to select an `Xbox360TextureEndianMode`; the batch never guesses endian settings.
 - Pads row pitch to the next 32-pixel boundary and rejects pitches outside the supported encoder range.
-- Builds each texture in a sibling staging directory, replays conversion against the original source, and publishes the complete output directory only after all supported outputs and the report have been written.
+- Builds each texture in a sibling staging directory, replays conversion against the original source, writes a schema-v1 Xenos RGBA8 layout sidecar bound to the verified payload, and publishes the complete output directory only after all package files and the report have been written.
 - Records unsupported TGA layouts as skipped entries. It does not count them as converted packages.
 - Does not overwrite an existing `Xbox360-Preparation/TgaTexturePackages` directory.
 
@@ -20,7 +20,7 @@ The TGA batch is invoked by `PreparedPackageGeometryPipelineService` after seman
 
 The current report contract is schema v2. Each unsupported/skipped source records its original byte length and SHA-256 in addition to the skip reason. The verifier compares those values against the current source before accepting the skip, so replacing a skipped image after the batch is detected. Reports written with the earlier v1 contract do not satisfy this provenance requirement and must be regenerated.
 
-`PreparedPackageTgaTextureBatchVerifier` validates the report schema and bounded JSON input, rejects duplicate JSON properties and duplicate source/output paths, validates relative paths and metadata, checks source SHA-256 values, replays every generated package, reconciles package manifests, and verifies the exact top-level output-directory inventory.
+`PreparedPackageTgaTextureBatchVerifier` validates the report schema and bounded JSON input, rejects duplicate JSON properties and duplicate source/output paths, validates relative paths and metadata, checks source SHA-256 values, requires each package's Xenos resource layout sidecar, replays every generated package, reconciles package manifests and layout descriptors, and verifies the exact top-level output-directory inventory.
 
 The verifier also walks the prepared package again and compares the complete discovered source-TGA inventory against the report. A TGA added after conversion, omitted from the report, or removed after conversion therefore makes the batch invalid.
 
