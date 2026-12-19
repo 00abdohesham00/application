@@ -141,7 +141,7 @@ public sealed class PreparedPackageAssetSceneBatchService
                 AssetSceneDependencyGraph graph = AssetSceneDependencyGraphBuilder.Build(roundTrip);
                 if (!graph.IsDependencyClosed)
                     throw new InvalidDataException($"AssetScene dependency graph is not closed for {sourceRelative}.");
-                string sceneHash = Convert.ToHexString(SHA256.HashData(sceneBytes));
+                string sceneHash = System.Convert.ToHexString(SHA256.HashData(sceneBytes));
                 var dependencyManifest = new AssetSceneDependencyManifest(
                     AssetSceneDependencyGraphBuilder.CurrentSchema, sceneHash, graph);
                 byte[] manifestBytes = JsonSerializer.SerializeToUtf8Bytes(dependencyManifest, JsonOptions);
@@ -165,7 +165,7 @@ public sealed class PreparedPackageAssetSceneBatchService
                     Path.Combine("Xbox360-Preparation", "AssetScenes", sceneRelative).Replace('\\', '/'),
                     sceneHash,
                     Path.Combine("Xbox360-Preparation", "AssetScenes", manifestRelative).Replace('\\', '/'),
-                    Convert.ToHexString(SHA256.HashData(manifestBytes)),
+                    System.Convert.ToHexString(SHA256.HashData(manifestBytes)),
                     roundTrip.Meshes.Count,
                     roundTrip.Materials.Count,
                     imported.Warnings.Count + validation.WarningCount));
