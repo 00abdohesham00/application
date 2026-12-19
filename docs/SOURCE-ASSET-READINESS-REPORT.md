@@ -21,3 +21,8 @@ The report explicitly does not claim native XPR/XG texture output, compiled Xbox
 ## Desktop workflow
 
 After choosing a source folder and running **Analyze Files**, use the main-window **Audit Source Assets** action. The audit hashes the scanned file list asynchronously, then displays readiness counts, up to 20 byte-identical duplicate groups, the first 50 per-file readiness findings with their next steps, warnings and report limitations. The source files are never modified.
+
+
+### Inventory-to-duplicate cross-check
+
+When the caller supplies the selected inventory root, the readiness builder now verifies that every duplicate-audit path resolves inside that root and maps to a classified inventory item with the same byte length. This prevents a report assembled from unrelated or out-of-root duplicate scan results from being presented as if it described the selected game folder. Existing rootless callers retain the original validation behavior; the WPF source-audit workflow now supplies its selected root.

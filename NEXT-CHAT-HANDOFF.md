@@ -1,3 +1,9 @@
+## Source readiness inventory cross-check (2026-12-19; CI pending)
+
+- The readiness report builder accepts an optional inventory root and, when supplied, verifies each duplicate-audit file resolves within that root and matches a classified inventory relative path and byte size.
+- WPF source asset audit now supplies its selected root.
+- Added focused tests for valid duplicate-to-inventory linkage and rejection of an out-of-root duplicate record.
+
 ## PS4 PKG stable-entry enumeration hardening (2026-12-19; CI pending)
 
 - Changed `Ps4PkgHeaderInspector.ReadEntries` to acquire and hold a read-only source handle before header inspection, then enumerate the entry table through that same handle. This reduces same-length source-rewrite race exposure between header validation and record enumeration.

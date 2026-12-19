@@ -44,7 +44,8 @@ public sealed class SourceAssetReadinessReportBuilder
     public SourceAssetReadinessReport Build(
         SourceAssetInventoryReport inventory,
         SourceAssetDuplicateAuditReport duplicateAudit,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? inventoryRoot = null)
     {
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(duplicateAudit);
@@ -83,10 +84,36 @@ public sealed class SourceAssetReadinessReportBuilder
             duplicateAudit.Warnings is null)
             throw new InvalidDataException("Duplicate audit summary contains invalid totals or collections.");
 
+        string? normalizedRoot = string.IsNullOrWhiteSpace(inventoryRoot)
+            ? null
+            : Path.GetFullPath(inventoryRoot);
+        Dictionary<string, long>? inventoryPathSizes = null;
+        if (normalizedRoot is not null)
+        {
+            if (!Directory.Exists(normalizedRoot))
+                throw new DirectoryNotFoundException("Source readiness inventory root does not exist.");
+            FileSystemPathSafety.RejectReparsePoints(normalizedRoot, "Source readiness inventory root");
+            inventoryPathSizes = new Dictionary<string, long>(
+                OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            foreach (SourceAssetClassification file in inventory.Files)
+            {
+                if (string.IsNullOrWhiteSpace(file.RelativePath))
+                    throw new InvalidDataException("Root-aware readiness validation requires a relative path for every inventory item.");
+                string fullPath = Path.GetFullPath(Path.Combine(normalizedRoot,
+                    file.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                string relative = Path.GetRelativePath(normalizedRoot, fullPath);
+                if (Path.IsPathRooted(relative) || relative.Equals("..", StringComparison.Ordinal) ||
+                    relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                    !inventoryPathSizes.TryAdd(relative.Replace(Path.DirectorySeparatorChar, '/'), file.SizeBytes))
+                    throw new InvalidDataException("Source inventory contains an unsafe or repeated relative path.");
+            }
+        }
+
         long duplicateFileCount = 0;
         long duplicateBytes = 0;
         var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenPaths = new HashSet<string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (SourceAssetDuplicateGroup? group in duplicateAudit.DuplicateGroups)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -102,6 +129,18 @@ public sealed class SourceAssetReadinessReportBuilder
                 if (file is null || string.IsNullOrWhiteSpace(file.Path) ||
                     file.SizeBytes != group.SizeBytes || !seenPaths.Add(file.Path))
                     throw new InvalidDataException("Duplicate audit contains an invalid, mismatched, or repeated file entry.");
+                if (inventoryPathSizes is not null)
+                {
+                    string fullPath = Path.GetFullPath(file.Path);
+                    string relative = Path.GetRelativePath(normalizedRoot!, fullPath);
+                    if (Path.IsPathRooted(relative) || relative.Equals("..", StringComparison.Ordinal) ||
+                        relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                        throw new InvalidDataException("Duplicate audit references a file outside the selected source inventory root.");
+                    string normalizedRelative = relative.Replace(Path.DirectorySeparatorChar, '/');
+                    if (!inventoryPathSizes.TryGetValue(normalizedRelative, out long inventorySize) ||
+                        inventorySize != file.SizeBytes)
+                        throw new InvalidDataException("Duplicate audit file path or size does not match the classified source inventory.");
+                }
             }
 
             duplicateFileCount = checked(duplicateFileCount + group.Files.Count);

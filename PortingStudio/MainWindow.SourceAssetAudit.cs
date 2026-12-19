@@ -52,7 +52,8 @@ public partial class MainWindow
             {
                 SourceAssetDuplicateAuditReport duplicates =
                     new SourceAssetDuplicateAnalyzer().Analyze(paths, cancellation.Token);
-                return new SourceAssetReadinessReportBuilder().Build(inventory, duplicates, cancellation.Token);
+                return new SourceAssetReadinessReportBuilder().Build(
+                    inventory, duplicates, cancellation.Token, inventoryRoot: root);
             }, cancellation.Token);
 
             var summary = new StringBuilder();
