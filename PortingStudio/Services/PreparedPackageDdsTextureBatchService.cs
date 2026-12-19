@@ -155,10 +155,10 @@ public sealed class PreparedPackageDdsTextureBatchService
                 }
             }
 
-            if (items.Count == 0)
+            if (sources.Length == 0)
             {
                 return new PreparedPackageDdsTextureBatchResult(
-                    root, outputRoot, sources.Length, 0, skipped.Count, items, skipped, null);
+                    root, outputRoot, 0, 0, 0, items, skipped, null);
             }
 
             var report = new PreparedPackageDdsTextureBatchReport(

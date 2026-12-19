@@ -237,6 +237,21 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         if (textureMipManifests.Length == 0)
             Add("Xenos texture mip package", root, "INFO", "No explicit texture mip package was discovered.");
 
+        string ddsBatchReport = Path.Combine(root, "Xbox360-Preparation", "TextureMipPackages", "dds-texture-batch-report.json");
+        if (File.Exists(ddsBatchReport))
+        {
+            Run("DDS texture batch reconciliation", ddsBatchReport, () =>
+            {
+                PreparedPackageDdsTextureBatchVerificationReport result =
+                    new PreparedPackageDdsTextureBatchVerifier().Verify(root, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, result.Issues.Take(64)));
+            }, "DDS source inventory, source hashes, mip-package identities and exact output directory set verified.");
+        }
+        else
+            Add("DDS texture batch reconciliation", root, "INFO",
+                "No prepared-package DDS batch report was discovered.");
+
         string[] tiledDdsManifests = Find(files, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
         foreach (string manifest in tiledDdsManifests)
         {

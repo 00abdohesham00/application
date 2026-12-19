@@ -80,7 +80,7 @@ public sealed class PreparedPackageGeometryPipelineService
             PreparedPackageDdsTextureBatchResult textures =
                 await new PreparedPackageDdsTextureBatchService()
                     .ConvertAsync(root, cancellationToken).ConfigureAwait(false);
-            texturePublished = textures.PackagesGenerated > 0;
+            texturePublished = textures.SourcesDiscovered > 0;
 
             PreparedPackageVertexStreamBatchResult streams =
                 await new PreparedPackageVertexStreamBatchService().ConvertAsync(root, cancellationToken)
@@ -107,11 +107,11 @@ public sealed class PreparedPackageGeometryPipelineService
                     finding.Category == "Material and shader bindings" && finding.Status == "PASS") &&
                  !readiness.Findings.Any(finding =>
                     finding.Category == "Material and shader bindings" && finding.Status == "FAIL"));
-            bool texturePass = textures.PackagesGenerated == 0 ||
+            bool texturePass = textures.SourcesDiscovered == 0 ||
                 (readiness.Findings.Any(finding =>
-                    finding.Category == "Tiled DDS mip package" && finding.Status == "PASS") &&
+                    finding.Category == "DDS texture batch reconciliation" && finding.Status == "PASS") &&
                  !readiness.Findings.Any(finding =>
-                    finding.Category == "Tiled DDS mip package" && finding.Status == "FAIL"));
+                    finding.Category == "DDS texture batch reconciliation" && finding.Status == "FAIL"));
             if (!meshPass || !vertexPass || !materialPass || !texturePass)
                 throw new InvalidDataException(
                     "The aggregate package readiness audit did not confirm both geometry stages. " +

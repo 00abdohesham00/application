@@ -6213,7 +6213,26 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         geometryPipeline.Textures.Items[0].Width == 4 &&
         File.Exists(Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json")) &&
         geometryPipeline.Readiness.Findings.Any(finding =>
-            finding.Category == "Tiled DDS mip package" && finding.Status == "PASS"));
+            finding.Category == "Tiled DDS mip package" && finding.Status == "PASS") &&
+        geometryPipeline.Readiness.Findings.Any(finding =>
+            finding.Category == "DDS texture batch reconciliation" && finding.Status == "PASS"));
+    PreparedPackageDdsTextureBatchVerificationReport validDdsBatch =
+        new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
+    Check("DDS batch verifier reconciles source hashes, mip packages and exact output inventory",
+        validDdsBatch.IsValid && validDdsBatch.SourcesVerified == 1 &&
+        validDdsBatch.PackagesVerified == 1 &&
+        validDdsBatch.TiledPayloadBytesVerified == geometryPipeline.Textures.Items[0].TiledPayloadBytes);
+    string ddsBatchReportPath = Path.Combine(geometryPipeline.Textures.OutputRoot, "dds-texture-batch-report.json");
+    string originalDdsBatchReport = File.ReadAllText(ddsBatchReportPath);
+    File.WriteAllText(ddsBatchReportPath, originalDdsBatchReport.Replace(
+        "\\"packagesGenerated\\": 1", "\\"packagesGenerated\\": 2", StringComparison.Ordinal));
+    PreparedPackageDdsTextureBatchVerificationReport tamperedDdsBatch =
+        new PreparedPackageDdsTextureBatchVerifier().Verify(geometryPipelineRoot);
+    File.WriteAllText(ddsBatchReportPath, originalDdsBatchReport);
+    Check("DDS batch verifier rejects altered package counts in its aggregate report",
+        !tamperedDdsBatch.IsValid &&
+        tamperedDdsBatch.Issues.Any(issue => issue.Contains("counts do not reconcile",
+            StringComparison.OrdinalIgnoreCase)));
     bool readinessHasMaterialPass(Xbox360PreparedPackageReadinessReport report) =>
         report.Findings.Any(finding =>
             finding.Category == "Material and shader bindings" && finding.Status == "PASS");
