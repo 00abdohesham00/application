@@ -9557,6 +9557,8 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
     PreparedPackageVerificationResult glbAssetPackageVerification =
         new PreparedPackageManifestService().Verify(
             glbAssetPackagePath, glbAssetPackage.PackageManifestPath);
+    Xbox360VertexStreamPackageVerificationReport glbStaticVertexStreams =
+        new Xbox360VertexStreamPackageVerifier().Verify(glbAssetPackage.StaticVertexStreamDirectory!);
     IndexedMeshBufferDocument packageMeshReadBack =
         new IndexedMeshBufferReader().Read(glbAssetPackage.MeshPath);
     Check("GLB asset package combines read-back-validated geometry, material manifest and package hashes",
@@ -9571,6 +9573,10 @@ Check("HTML report includes winding analysis", File.ReadAllText(windingHtml).Con
         glbAssetPackage.Images == 1 &&
         File.ReadAllBytes(Path.Combine(glbAssetPackage.MaterialsDirectory, "image_0000.png")).SequenceEqual(packagePngSignature) &&
         packageMeshReadBack.TriangleCount == 1 &&
+        glbStaticVertexStreams.IsValid &&
+        glbStaticVertexStreams.SubmeshesVerified == packageMeshReadBack.Submeshes.Count &&
+        glbAssetPackage.StaticVertexStreamPackagesValidated > 0 &&
+        glbAssetPackage.StaticVertexStreamPayloadBytes > 0 &&
         glbAssetPackageVerification.IsValid &&
         glbAssetPackage.PackageFiles == glbAssetPackageVerification.VerifiedFileCount);
 
