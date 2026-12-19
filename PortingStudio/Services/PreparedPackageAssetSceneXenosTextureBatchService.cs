@@ -195,8 +195,56 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             report.OutputBytes < 0 || report.OutputBytes > MaximumAggregateOutputBytes ||
             (report.TexturesConverted == 0 && report.OutputBytes != 0))
             throw new InvalidDataException("AssetScene Xenos texture report header or counters are invalid.");
+        string sceneRoot = Path.Combine(root, "Xbox360-Preparation", "AssetScenes");
+        string[] sourceScenes = Directory.Exists(sceneRoot)
+            ? EnumerateScenes(sceneRoot, cancellationToken)
+                .OrderBy(path => Path.GetRelativePath(root, path), StringComparer.Ordinal).ToArray()
+            : Array.Empty<string>();
+        if (sourceScenes.Length != report.ScenesDiscovered)
+            throw new InvalidDataException("AssetScene Xenos report scene count does not match the current source-scene inventory.");
+
+        var sourceTextures = new Dictionary<string, (string SceneSha256, TextureAsset Texture)>(StringComparer.Ordinal);
+        var expectedSkipped = new List<string>();
+        int texturesDiscovered = 0;
+        foreach (string scenePath in sourceScenes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            AssetScene sourceScene = AssetSceneJson.Read(scenePath);
+            ValidationReport sourceValidation = AssetSceneValidator.Validate(sourceScene, cancellationToken);
+            if (!sourceValidation.IsValid)
+                throw new InvalidDataException(
+                    $"Source AssetScene is invalid during Xenos texture verification: {Path.GetRelativePath(root, scenePath)}");
+            string sceneRelativePath = Path.GetRelativePath(root, scenePath).Replace('\\', '/');
+            string sceneSha256 = HashFile(scenePath, cancellationToken);
+            foreach (TextureAsset texture in sourceScene.Textures)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                texturesDiscovered++;
+                bool supported = texture.Format is TextureFormat.Rgba8 or TextureFormat.Bgra8 &&
+                    texture.Kind == SurfaceKind.Texture2D && texture.Depth == 1 &&
+                    texture.ArraySize == 1 && texture.Layout == MemoryLayout.Linear &&
+                    texture.Mips.Count is >= 1 and <= 16;
+                if (!supported)
+                {
+                    expectedSkipped.Add(
+                        $"{sceneRelativePath} :: {texture.Id} — unsupported kind, format, layout or mip count.");
+                    continue;
+                }
+                string key = TextureIdentityKey(sceneRelativePath, texture.Id);
+                if (!sourceTextures.TryAdd(key, (sceneSha256, texture)))
+                    throw new InvalidDataException("Source AssetScene texture identities are not unique within the prepared package.");
+            }
+        }
+        if (texturesDiscovered != report.TexturesDiscovered ||
+            sourceTextures.Count != report.TexturesConverted ||
+            expectedSkipped.Count != report.UnsupportedTexturesSkipped ||
+            !report.Skipped.SequenceEqual(expectedSkipped, StringComparer.Ordinal))
+            throw new InvalidDataException(
+                "AssetScene Xenos report counters or skipped-source inventory do not match the current validated AssetScene inputs.");
+
         long totalBytes = 0;
         var expectedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var verifiedTextureKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in report.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -216,15 +264,13 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             if (!IsWithin(root, scenePath) || !IsWithin(root, outputPath) ||
                 !File.Exists(scenePath) || !File.Exists(outputPath))
                 throw new InvalidDataException("AssetScene Xenos texture report references a missing or escaping file.");
-            if (!string.Equals(HashFile(scenePath, cancellationToken), item.SceneSha256, StringComparison.OrdinalIgnoreCase))
+            string textureKey = TextureIdentityKey(item.SceneRelativePath, item.TextureId);
+            if (!verifiedTextureKeys.Add(textureKey) ||
+                !sourceTextures.TryGetValue(textureKey, out var sourceTexture))
+                throw new InvalidDataException($"AssetScene Xenos report contains a duplicate or unknown source texture: {item.TextureId}");
+            if (!string.Equals(sourceTexture.SceneSha256, item.SceneSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Source AssetScene hash mismatch: {item.SceneRelativePath}");
-            AssetScene scene = AssetSceneJson.Read(scenePath);
-            ValidationReport sourceValidation = AssetSceneValidator.Validate(scene, cancellationToken);
-            if (!sourceValidation.IsValid)
-                throw new InvalidDataException(
-                    $"Source AssetScene is invalid during Xenos texture verification: {item.SceneRelativePath}");
-            TextureAsset texture = scene.Textures.SingleOrDefault(candidate => candidate.Id == item.TextureId)
-                ?? throw new InvalidDataException($"Source AssetScene texture is missing: {item.TextureId}");
+            TextureAsset texture = sourceTexture.Texture;
             if (texture.Width != item.Width || texture.Height != item.Height ||
                 texture.Format != item.SourceFormat || item.OutputFormat != TextureFormat.Rgba8 ||
                 texture.ColorSpace != item.SourceColorSpace || texture.Alpha != item.SourceAlphaMode ||
@@ -292,6 +338,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                 throw new InvalidDataException($"Xenos tiled payload or per-mip metadata does not reproduce from its source AssetScene: {item.TextureId}");
             totalBytes = checked(totalBytes + payloadLength);
         }
+        if (verifiedTextureKeys.Count != sourceTextures.Count)
+            throw new InvalidDataException("AssetScene Xenos report does not include every supported source texture exactly once.");
         string outputDirectory = Path.GetDirectoryName(fullReport)!;
         string[] actualPayloads = Directory.EnumerateFiles(outputDirectory, "*.rgba8.xenos", SearchOption.TopDirectoryOnly)
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')).ToArray();
@@ -310,6 +358,9 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             throw new InvalidDataException("AssetScene Xenos texture report does not match the exact output-file inventory or aggregate byte total.");
         return report;
     }
+
+    private static string TextureIdentityKey(string sceneRelativePath, string textureId) =>
+        sceneRelativePath + "\0" + textureId;
 
     private static PreparedPackageAssetSceneXenosTextureResult Empty(string output) =>
         new(output, 0, 0, 0, 0, 0, Array.Empty<PreparedPackageAssetSceneXenosTextureItem>(), Array.Empty<string>());
