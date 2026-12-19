@@ -197,9 +197,9 @@ public static class Xbox360TiledDdsMipPackageVerifier
         // a subset of files. Reject stale payloads, unlisted files, subdirectories,
         // and reparse points so downstream consumers see one unambiguous inventory.
         string assembledPackagePath = Path.Combine(
-            root, Xbox360DdsMipResourcePackageAssembler.PackageFileName);
+            root, Xbox360TiledDdsMipPackageWriter.AssembledResourcePackageFileName);
         string assembledLayoutPath = Path.Combine(
-            root, Xbox360DdsMipResourcePackageAssembler.LayoutFileName);
+            root, Xbox360TiledDdsMipPackageWriter.AssembledResourceLayoutFileName);
         bool hasAssembledPackage = File.Exists(assembledPackagePath) || Directory.Exists(assembledPackagePath);
         bool hasAssembledLayout = File.Exists(assembledLayoutPath) || Directory.Exists(assembledLayoutPath);
         if (hasAssembledPackage != hasAssembledLayout)
@@ -213,8 +213,8 @@ public static class Xbox360TiledDdsMipPackageVerifier
             expectedEntries.Add($"mip-{level:D2}.bin");
         if (hasAssembledPackage)
         {
-            expectedEntries.Add(Xbox360DdsMipResourcePackageAssembler.PackageFileName);
-            expectedEntries.Add(Xbox360DdsMipResourcePackageAssembler.LayoutFileName);
+            expectedEntries.Add(Xbox360TiledDdsMipPackageWriter.AssembledResourcePackageFileName);
+            expectedEntries.Add(Xbox360TiledDdsMipPackageWriter.AssembledResourceLayoutFileName);
         }
 
         int actualEntries = 0;
