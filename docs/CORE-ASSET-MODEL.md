@@ -29,3 +29,13 @@ Tests: `PortingStudio.CoreAssetModel.Tests` (110 checks, run on .NET 10 / Linux;
 ## Not in scope / not claimed
 
 Nothing in the WPF project was modified. No existing code calls this library yet (implemented + tested, not integrated). All fixtures are synthetic. No real-game validation, no decoders, no native Xbox 360 output.
+
+## Loss-aware projection into the structural scene contract
+
+`AssetSceneProjection.ToSceneModel` provides a deliberately one-way projection from `assetscene.v1` to the smaller `SceneModel` v1 contract. It validates the rich source scene and validates the projected result before returning it.
+
+The projection preserves IDs and relationships where the destination schema has equivalent fields: mesh counts and primary-stream stride/ranges, material and skeleton references, material texture slots, texture format/dimensions/source hash, bone parent indices, animation duration/key times and available source provenance. The older model has no field for many rich attributes. Those omissions are returned as structured `SceneProjectionLoss` records rather than silently discarded.
+
+Notable reductions include additional vertex streams and declarations, index format/primitive type, submesh ranges and palettes, coordinate conventions, material parameters/features, texture payload and mip details, joint transforms/inverse-bind matrices, and animation channel paths/interpolation/value data. A missing source reference is a warning; the adapter does not invent source paths or claim a decoded payload exists.
+
+The projection does **not** make the older model capable of reconstructing the original binary asset. A future reverse adapter requires an explicit payload source and complete destination metadata, not fabricated zero-filled buffers or guessed vertex declarations.
