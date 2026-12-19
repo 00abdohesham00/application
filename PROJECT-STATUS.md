@@ -1,3 +1,11 @@
+## 2026-12-19 — Loss-aware rich-to-structural scene projection (CI pending)
+
+- Added `AssetSceneProjection.ToSceneModel`, a one-way adapter from the rich `assetscene.v1` contract to the smaller Codex `SceneModel` contract. It validates both the source and projected result.
+- Preserves mesh identity/counts, primary-stream stride and ranges, index counts/ranges, material/skeleton references, material texture slots, texture format/dimensions/source hash, skeleton parent hierarchy, animation duration/key times, and available provenance.
+- Emits per-asset loss records for omitted vertex streams/declarations, normalized index sizing, primitive/submesh detail, coordinate conventions, material properties, texture payload/mip metadata, joint transforms and animation channel values/interpolation. Missing source provenance is surfaced as a warning.
+- Added a dedicated .NET 10 bridge test executable and wired it into Windows CI.
+- **Verification pending:** Windows CI must build the WPF app and run configured focused suites plus the new bridge tests. This is an interchange projection, not a binary decoder, payload reconstruction path, Xbox 360 serializer or real-game conversion.
+
 ## 2026-12-19 — Platform-neutral scene foundation v1 (CI pending)
 
 - Added a standalone .NET 10 `PortingStudio.Core` library, independent of WPF, with a typed scene model for meshes, materials, textures, skeletons, animation and per-asset provenance.
