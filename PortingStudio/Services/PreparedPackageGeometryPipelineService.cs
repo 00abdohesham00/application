@@ -121,7 +121,7 @@ public sealed class PreparedPackageGeometryPipelineService
                         "Embedded AssetScene textures were discovered. Select an explicit Xenos endian mode before running the geometry pipeline.");
                 assetSceneXenosTextures = new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
                     root, assetSceneTextureEndianMode.Value, cancellationToken);
-                assetSceneXenosTexturesPublished = assetSceneXenosTextures.TexturesConverted > 0;
+                assetSceneXenosTexturesPublished = Directory.Exists(assetSceneXenosTextureOutput);
             }
             else
             {
