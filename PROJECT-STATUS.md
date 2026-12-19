@@ -1034,3 +1034,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added coordinate metadata validation for handedness/axis enums, positive finite unit scale and distinct non-collinear up/forward axes.
 - Added negative tests for null scene/collections/assets/payloads, non-finite material parameters and invalid coordinate scale.
 - This complements the strict JSON reader: callers that construct AssetScene objects directly now receive the same defensive validation behavior rather than relying solely on deserialization guards.
+
+
+## 2026-12-19 — Reproducible AssetScene dependency manifest in pipeline output
+
+- Extended the existing AssetScene `WriteSceneStage` to emit `assetscene.dependencies.v1.json` alongside `assetscene.v1.json` after strict JSON read-back.
+- The manifest embeds the typed dependency graph and SHA-256 of the exact serialized AssetScene document. Pipeline publication fails if the graph is not dependency-closed or if manifest read-back/source-hash linkage is inconsistent.
+- Both scene and dependency-manifest hashes are recorded in `run-record.json` output hashes, so the new artifact participates in the existing reproducibility/integrity record.
+- Added pipeline tests that verify manifest schema, dependency closure, exact source-hash linkage, run-record inventory and byte-identical manifests across repeated runs with the same synthetic input.
+- This creates a deterministic intermediate dependency inventory; it is not a native Xbox 360 package manifest or runtime load-order specification.
