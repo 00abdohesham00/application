@@ -237,9 +237,14 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
             using var stream = new FileStream(manifestPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length is <= 0 or > 64L * 1024 * 1024)
                 return Failure("Skinned vertex-stream manifest is outside the supported size limit.");
-            manifest = JsonSerializer.Deserialize<Xbox360SkinnedVertexStreamManifest>(stream, JsonOptions);
+            using JsonDocument document = JsonDocument.Parse(stream,
+                new JsonDocumentOptions { MaxDepth = 64 });
+            if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                HasDuplicateProperties(document.RootElement))
+                return Failure("Skinned vertex-stream manifest must be a JSON object without duplicate property names.");
+            manifest = document.RootElement.Deserialize<Xbox360SkinnedVertexStreamManifest>(JsonOptions);
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
         {
             return Failure("Skinned vertex-stream manifest could not be read: " + ex.Message);
         }
@@ -619,6 +624,25 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
         string relative = Path.GetRelativePath(root, path);
         return !Path.IsPathRooted(relative) && relative != ".." &&
             !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    private static bool HasDuplicateProperties(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name) || HasDuplicateProperties(property.Value))
+                    return true;
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+                if (HasDuplicateProperties(item)) return true;
+        }
+        return false;
     }
 
     private static bool IsSha256(string value) =>
