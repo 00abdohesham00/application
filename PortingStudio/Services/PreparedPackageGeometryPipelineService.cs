@@ -4,6 +4,7 @@ public sealed record PreparedPackageGeometryPipelineResult(
     string PackageRoot,
     PreparedPackageMeshConversionResult MeshConversion,
     PreparedPackageAssetSceneBatchResult AssetScenes,
+    PreparedPackageAssetSceneXenosTextureResult AssetSceneXenosTextures,
     PreparedPackageMaterialShaderBatchResult MaterialShaders,
     PreparedPackageDdsTextureBatchResult Textures,
     PreparedPackageTgaTextureBatchResult TgaTextures,
@@ -26,7 +27,8 @@ public sealed class PreparedPackageGeometryPipelineService
         Xbox360TextureEndianMode? tgaEndianMode = null,
         string? skeletalInterchangePath = null,
         int maximumPaletteJoints = 75,
-        MeshCoordinateTransform? skeletalCoordinateTransform = null)
+        MeshCoordinateTransform? skeletalCoordinateTransform = null,
+        Xbox360TextureEndianMode? assetSceneTextureEndianMode = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
         cancellationToken.ThrowIfCancellationRequested();
@@ -65,6 +67,7 @@ public sealed class PreparedPackageGeometryPipelineService
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
         string assetSceneOutput = Path.Combine(preparationRoot, "AssetScenes");
+        string assetSceneXenosTextureOutput = Path.Combine(preparationRoot, "AssetSceneXenosTextures");
         string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
         string textureOutput = Path.Combine(preparationRoot, "TextureMipPackages");
         string tgaOutput = Path.Combine(preparationRoot, "TgaTexturePackages");
@@ -96,6 +99,7 @@ public sealed class PreparedPackageGeometryPipelineService
 
         bool meshPublished = false;
         bool assetScenesPublished = false;
+        bool assetSceneXenosTexturesPublished = false;
         bool materialPublished = false;
         bool texturePublished = false;
         bool tgaPublished = false;
@@ -108,6 +112,23 @@ public sealed class PreparedPackageGeometryPipelineService
                 await new PreparedPackageAssetSceneBatchService().ConvertAsync(root, cancellationToken)
                     .ConfigureAwait(false);
             assetScenesPublished = assetScenes.ScenesWritten > 0;
+
+            PreparedPackageAssetSceneXenosTextureResult assetSceneXenosTextures;
+            if (assetScenes.TexturesWritten > 0)
+            {
+                if (assetSceneTextureEndianMode is null)
+                    throw new InvalidOperationException(
+                        "Embedded AssetScene textures were discovered. Select an explicit Xenos endian mode before running the geometry pipeline.");
+                assetSceneXenosTextures = new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+                    root, assetSceneTextureEndianMode.Value, cancellationToken);
+                assetSceneXenosTexturesPublished = assetSceneXenosTextures.TexturesConverted > 0;
+            }
+            else
+            {
+                assetSceneXenosTextures = new PreparedPackageAssetSceneXenosTextureResult(
+                    assetSceneXenosTextureOutput, 0, 0, 0, 0, 0,
+                    Array.Empty<PreparedPackageAssetSceneXenosTextureItem>(), Array.Empty<string>());
+            }
 
             cancellationToken.ThrowIfCancellationRequested();
             PreparedPackageMeshConversionResult meshes =
@@ -211,13 +232,22 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, assetScenes, materialShaders, textures, tgaTextures, streams, skeletalAssets,
+                root, meshes, assetScenes, assetSceneXenosTextures, materialShaders, textures, tgaTextures, streams, skeletalAssets,
                 readiness, DateTimeOffset.UtcNow);
         }
         catch
         {
             // Only remove output directories that this invocation successfully
             // published. Never recursively clean the user's original package.
+            if (assetSceneXenosTexturesPublished && Directory.Exists(assetSceneXenosTextureOutput))
+            {
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(assetSceneXenosTextureOutput, "Geometry pipeline rollback output");
+                    Directory.Delete(assetSceneXenosTextureOutput, true);
+                }
+                catch { }
+            }
             if (assetScenesPublished && Directory.Exists(assetSceneOutput))
             {
                 try
