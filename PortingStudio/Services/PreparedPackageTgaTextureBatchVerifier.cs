@@ -67,7 +67,7 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
             PreparedPackageTgaTextureBatchReport report =
                 JsonSerializer.Deserialize<PreparedPackageTgaTextureBatchReport>(bytes, JsonOptions)
                 ?? throw new InvalidDataException("TGA batch report is empty.");
-            if (!string.Equals(report.Schema, "PortingStudio.PreparedPackageTgaTextureBatch.v1",
+            if (!string.Equals(report.Schema, "PortingStudio.PreparedPackageTgaTextureBatch.v2",
                 StringComparison.Ordinal))
                 issues.Add("TGA batch report schema is unsupported.");
             if (report.GeneratedUtc == default || !Enum.IsDefined(report.EndianMode))
