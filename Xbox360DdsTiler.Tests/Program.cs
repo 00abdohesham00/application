@@ -463,6 +463,18 @@ try
     Check("Top-mip converter accepts explicitly typed BC3 sRGB blocks",
         explicitSrgb.SourcePixelFormat == "DXGI BC3_UNORM_SRGB");
 
+    string originalConversionManifest = File.ReadAllText(manifestPath);
+    var ambiguousFormatManifest = JsonNode.Parse(originalConversionManifest)!.AsObject();
+    ambiguousFormatManifest["sourcePixelFormat"] = "BC2/DXT2 (premultiplied alpha)";
+    File.WriteAllText(manifestPath, ambiguousFormatManifest.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    DdsXbox360TextureVerificationReport ambiguousFormatRejected =
+        new DdsXbox360TextureConversionVerifier().Verify(manifestPath);
+    File.WriteAllText(manifestPath, originalConversionManifest);
+    Check("DDS-to-Xenos verifier rejects ambiguous premultiplied format metadata",
+        !ambiguousFormatRejected.IsValid && ambiguousFormatRejected.Issues.Any(issue =>
+            issue.Contains("explicitly supported BC2/BC3", StringComparison.OrdinalIgnoreCase)));
+
     string extraPath = Path.Combine(outputPath, "unexpected.bin");
     File.WriteAllBytes(extraPath, [0x11, 0x22]);
     DdsXbox360TextureVerificationReport extraRejected =
