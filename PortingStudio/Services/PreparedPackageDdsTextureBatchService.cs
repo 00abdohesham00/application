@@ -136,13 +136,16 @@ public sealed class PreparedPackageDdsTextureBatchService
                     Xbox360DdsMipResourcePackageAssemblyResult assembled =
                         new Xbox360DdsMipResourcePackageAssembler().Assemble(
                             stagedPackage, cancellationToken);
+                    Xbox360TextureResourcePackageVerificationReport assembledVerification =
+                        new Xbox360TextureResourcePackageVerifier().Verify(
+                            assembled.LayoutPath, assembled.PackagePath, cancellationToken);
                     if (assembled.PackageBytes != verified.TotalBytes ||
-                        !string.Equals(assembled.PackageSha256,
-                            new Xbox360TextureResourcePackageVerifier().Verify(
-                                assembled.LayoutPath, assembled.PackagePath, cancellationToken).PackageSha256,
+                        !assembledVerification.IsValid ||
+                        !string.Equals(assembled.PackageSha256, assembledVerification.PackageSha256,
                             StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException(
-                            $"DDS combined Xenos resource package failed final identity reconciliation: {relative}");
+                            $"DDS combined Xenos resource package failed final identity reconciliation: {relative}: " +
+                            string.Join("; ", assembledVerification.Errors.Take(16)));
                     _ = Xbox360TiledDdsMipPackageVerifier.Verify(stagedPackage, cancellationToken);
 
                     long payloadBytes = verified.Mips.Sum(mip => mip.SizeBytes);
