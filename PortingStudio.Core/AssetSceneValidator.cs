@@ -18,7 +18,11 @@ public static class AssetSceneValidator
 
         var textures = scene.Textures.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         var materials = scene.Materials.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
-        var skeletons = scene.Skeletons.ToDictionary(s => s.Id, s => s, StringComparer.Ordinal);
+        // Duplicate ids are reported above. Keep the first entry for reference checks instead of
+        // allowing ToDictionary to throw and bypass the validation report.
+        var skeletons = scene.Skeletons
+            .GroupBy(s => s.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
         foreach (var t in scene.Textures) { ct.ThrowIfCancellationRequested(); ValidateTexture(t, r); }
         foreach (var m in scene.Materials)
@@ -102,6 +106,12 @@ public static class AssetSceneValidator
     private static void ValidateTexture(TextureAsset t, ValidationReport r)
     {
         var loc = $"texture:{t.Id}";
+        if (!Enum.IsDefined(t.Kind) || !Enum.IsDefined(t.Format) ||
+            !Enum.IsDefined(t.ColorSpace) || !Enum.IsDefined(t.Alpha) || !Enum.IsDefined(t.Layout))
+        {
+            r.Error("TEX-ENUM", loc, "Texture contains an unsupported kind, format, color-space, alpha or memory-layout value.");
+            return;
+        }
         if (t.Width <= 0 || t.Height <= 0 || t.Depth <= 0 || t.ArraySize <= 0) { r.Error("TEX-DIM", loc, "Dimensions and array size must be positive."); return; }
         if (t.Width > 16384 || t.Height > 16384 || t.Depth > 2048) { r.Error("TEX-DIM-LIMIT", loc, "Dimensions exceed limits."); return; }
         if (t.Kind == SurfaceKind.Cube && t.ArraySize % 6 != 0) r.Error("TEX-CUBE", loc, "Cube textures need a multiple of six faces.");
@@ -126,6 +136,11 @@ public static class AssetSceneValidator
     private static void ValidateMesh(MeshAsset m, HashSet<string> materials, SkeletonAsset? sk, ValidationReport r, CancellationToken ct)
     {
         var loc = $"mesh:{m.Id}";
+        if (!Enum.IsDefined(m.Indices.Format) || !Enum.IsDefined(m.Indices.Primitive))
+        {
+            r.Error("MSH-INDEX-ENUM", loc, "Index buffer contains an unsupported index format or primitive type.");
+            return;
+        }
         if (m.Streams.Count == 0) { r.Error("MSH-NO-STREAM", loc, "Mesh has no vertex streams."); return; }
         int vertexCount = m.Streams[0].VertexCount;
         bool havePos = false;
@@ -137,6 +152,11 @@ public static class AssetSceneValidator
             if ((long)s.Stride * s.VertexCount != s.Data.Length) r.Error("MSH-DATA-LEN", sl, $"Data length {s.Data.Length} != stride*count {(long)s.Stride * s.VertexCount}.");
             foreach (var e in s.Elements)
             {
+                if (!Enum.IsDefined(e.Semantic) || !Enum.IsDefined(e.Format))
+                {
+                    r.Error("MSH-ELEMENT-ENUM", sl, "Vertex element contains an unsupported semantic or storage format.");
+                    continue;
+                }
                 bool fits = e.Offset >= 0 && (long)e.Offset + ElementFormats.SizeOf(e.Format) <= s.Stride;
                 if (!fits) r.Error("MSH-ELEMENT-RANGE", sl, $"Element {e.Semantic}{e.SemanticIndex} exceeds stride.");
                 if (e.Semantic == VertexSemantic.Position) { havePos = true; if (fits) CheckPositions(s, e, sl, r); }
