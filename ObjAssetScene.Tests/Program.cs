@@ -503,6 +503,15 @@ f 1 2 3
             catch (InvalidDataException) { tamperedMipHashRejected = true; }
             compressedAssetSceneRoundTrips &= tamperedMipHashRejected;
         }
+
+        foreach (Xbox360TextureEndianMode mode in Enum.GetValues<Xbox360TextureEndianMode>())
+        {
+            AssetSceneXenosBlockTextureEncodingResult endianResult =
+                new AssetSceneXenosBlockTextureEncoder().Encode(compressedMipTexture, 32, mode);
+            compressedAssetSceneRoundTrips &= endianResult.EndianMode == mode &&
+                endianResult.Mips.Count == 4 &&
+                endianResult.TiledPayloadSha256.Length == 64;
+        }
     }
     Check("AssetScene BC1/BC2/BC3/BC5 mip chains tile and independently round-trip as compressed blocks",
         compressedAssetSceneRoundTrips);
