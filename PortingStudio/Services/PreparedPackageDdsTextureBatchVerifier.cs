@@ -72,7 +72,7 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
             if (report.GeneratedUtc == default)
                 issues.Add("DDS batch report timestamp is missing.");
             if (report.Items is null || report.Skipped is null || report.Limitations is null)
-                issues.Add("DDS batch report arrays must be present.");
+                throw new InvalidDataException("DDS batch report arrays must be present.");
             if (report.SourcesDiscovered < 0 || report.PackagesGenerated < 0 ||
                 report.UnsupportedSourcesSkipped < 0 ||
                 report.SourcesDiscovered > MaximumSources ||
@@ -216,8 +216,8 @@ public sealed class PreparedPackageDdsTextureBatchVerifier
         return full;
     }
 
-    private static bool IsSha256(string value) =>
-        value.Length == 64 && value.All(Uri.IsHexDigit);
+    private static bool IsSha256(string? value) =>
+        value is { Length: 64 } && value.All(Uri.IsHexDigit);
 
     private static void RejectDuplicateProperties(
         JsonElement element, string path, CancellationToken cancellationToken)
