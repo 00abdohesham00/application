@@ -215,6 +215,7 @@ public sealed class PreparedPackageTgaTextureBatchVerifier
                     layout.MaximumMipLevel == 0 &&
                     layout.BaseDataOffset == 0 &&
                     layout.BaseDataLength == manifest.OutputBytes &&
+                    layout.MipDataOffset == manifest.OutputBytes &&
                     layout.MipDataLength == 0 &&
                     layout.Subresources.Count == 1 &&
                     layout.Subresources[0].MipLevel == 0 &&
