@@ -95,6 +95,24 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         else Add("Package integrity", packageManifest, "INFO",
             "No prepared-package integrity manifest was found; package-wide hashes were not checked.");
 
+        string[] sampleKitManifests = Find(files, PortingSampleKitService.ManifestFileName);
+        foreach (string sampleManifest in sampleKitManifests)
+        {
+            string sampleDirectory = Path.GetDirectoryName(sampleManifest)!;
+            Run("Authorized sample-kit evidence", sampleManifest, () =>
+            {
+                PortingSampleKitVerificationReport result =
+                    new PortingSampleKitVerifier().Verify(sampleDirectory, cancellationToken);
+                if (!result.IsValid)
+                    throw new InvalidDataException(
+                        $"Sample kit verified {result.FilesVerified}/{result.FilesDeclared} payloads: " +
+                        string.Join("; ", result.Issues.Take(64)));
+            }, "Explicitly selected sample-kit payload inventory, sizes and SHA-256 hashes verified.");
+        }
+        if (sampleKitManifests.Length == 0)
+            Add("Authorized sample-kit evidence", root, "INFO",
+                "No authorized sample-kit manifest was discovered; no real source samples were validated by this audit.");
+
         string meshConversionReport = Path.Combine(root, "Xbox360-Preparation", "IntermediateMeshes", "mesh-conversion-report.json");
         if (File.Exists(meshConversionReport))
         {
