@@ -41,6 +41,13 @@ public sealed class PreparedPackageGeometryPipelineService
                 "Prepared-package semantic preflight failed; geometry outputs were not created: " +
                 string.Join("; ", semantic.Issues.Take(64)));
 
+        bool hasTgaSources = PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken);
+        if (hasTgaSources && tgaEndianMode is null)
+            throw new InvalidOperationException(
+                "TGA images were found. Select an explicit Xenos endian mode before running the geometry pipeline.");
+        if (tgaEndianMode is { } selectedEndianMode && !Enum.IsDefined(selectedEndianMode))
+            throw new ArgumentOutOfRangeException(nameof(tgaEndianMode));
+
         string preparationRoot = Path.Combine(root, "Xbox360-Preparation");
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
         string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
@@ -87,9 +94,6 @@ public sealed class PreparedPackageGeometryPipelineService
                     .ConvertAsync(root, cancellationToken).ConfigureAwait(false);
             texturePublished = textures.SourcesDiscovered > 0;
 
-            bool hasTgaSources = PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken);
-            if (hasTgaSources && tgaEndianMode is null)
-                throw new InvalidOperationException("TGA images were found. Select an explicit Xenos endian mode before running the geometry pipeline.");
             PreparedPackageTgaTextureBatchResult tgaTextures =
                 await new PreparedPackageTgaTextureBatchService()
                     .ConvertAsync(root, tgaEndianMode ?? Xbox360TextureEndianMode.None, cancellationToken)
