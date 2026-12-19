@@ -23,8 +23,8 @@ The report writer enforces the external destination rule. This prevents the repo
 | Semantic dependencies | OBJ to MTL and texture references plus supported skeletal interchange/palette and skinned-stream relationships |
 | Package integrity | Exact prepared-package file inventory, declared sizes and SHA-256 digests |
 | Intermediate mesh conversion | Strict JSON report parsing (duplicate fields rejected), exact PSMB inventory, file hashes, valid triangle/index arithmetic and read-back geometry totals |
-| Skinned vertex-stream package | Strict manifest JSON parsing (duplicate fields rejected), bounded inventory, payload hashes, palette indices, blend weights and index bounds |
-| Static vertex streams | Manifest schema, payload hashes and lengths, attribute declarations, finite positions/UVs, packed normal/tangent validity and index bounds |
+| Skinned vertex-stream package | Strict manifest JSON parsing (duplicate fields rejected), bounded inventory, payload hashes rechecked after semantic read-back, palette indices, blend weights and index bounds |
+| Static vertex streams | Manifest schema, payload hashes rechecked after semantic read-back, lengths, attribute declarations, finite positions/UVs, packed normal/tangent validity and index bounds |
 | Skinned vertex streams | Existing skeletal batch/palette verification and payload integrity |
 | Material and shader bindings | Material-to-shader bindings, shader source marker/files and bundled texture SHA-256 values |
 | Xenos texture mip packages | Strict bounded manifest parsing, duplicate-field rejection, mip metadata and source/output payload integrity |
