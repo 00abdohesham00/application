@@ -464,6 +464,27 @@ try
     Assert(trailingMipPayloadRejected,
         "AssetScene Xenos encoder rejects unreferenced trailing source mip bytes");
 
+    string multiMipPayloadPath = Path.Combine(multiMipAssetScenePackage,
+        verifiedMultiMipBatch.Items.Single().OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    string multiMipLayoutPath = multiMipPayloadPath + ".layout.json";
+    string originalMultiMipLayout = File.ReadAllText(multiMipLayoutPath);
+    string alteredMultiMipLayout = originalMultiMipLayout.Replace(
+        "\"width\": 2", "\"width\": 3", StringComparison.Ordinal);
+    bool descriptorTamperRejected = false;
+    if (!string.Equals(originalMultiMipLayout, alteredMultiMipLayout, StringComparison.Ordinal))
+    {
+        File.WriteAllText(multiMipLayoutPath, alteredMultiMipLayout);
+        try
+        {
+            _ = new PreparedPackageAssetSceneXenosTextureBatchService().Verify(
+                multiMipAssetScenePackage, multiMipReportPath);
+        }
+        catch (InvalidDataException) { descriptorTamperRejected = true; }
+        File.WriteAllText(multiMipLayoutPath, originalMultiMipLayout);
+    }
+    Assert(descriptorTamperRejected,
+        "AssetScene Xenos verifier rejects a tampered resource-layout sidecar");
+
     string originalMultiMipReport = File.ReadAllText(multiMipReportPath);
     File.WriteAllText(multiMipReportPath,
         originalMultiMipReport.Replace(((char)34).ToString() + "pitchInPixels" + ((char)34) + ": 32",
