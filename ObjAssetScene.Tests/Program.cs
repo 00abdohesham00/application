@@ -340,6 +340,33 @@ f 1 2 3
         twoMipEncoded.TiledPayload.AsSpan().SequenceEqual(twoMipRepeated.TiledPayload) &&
         twoMipEncoded.Mips.Select(mip => mip.PayloadSha256)
             .SequenceEqual(twoMipRepeated.Mips.Select(mip => mip.PayloadSha256)));
+    string assetSceneXenosPayloadPath = Path.Combine(temp, "asset-scene-two-mip.rgba8.xenos");
+    File.WriteAllBytes(assetSceneXenosPayloadPath, twoMipEncoded.TiledPayload);
+    string assetSceneXenosLayoutPath =
+        new Xbox360TextureResourceLayoutDescriptorWriter().WriteAssetSceneRgba8Surface(
+            assetSceneXenosPayloadPath, twoMipEncoded);
+    Xbox360TextureResourceLayout parsedAssetSceneXenosLayout =
+        new Xbox360TextureResourceLayoutReader().Read(assetSceneXenosLayoutPath);
+    Xbox360TextureResourcePackageVerificationReport assetSceneXenosPackageVerification =
+        new Xbox360TextureResourcePackageVerifier().Verify(
+            assetSceneXenosLayoutPath, assetSceneXenosPayloadPath);
+    Check("AssetScene Xenos mip chain writes a schema-v1 resource descriptor with every mip range",
+        parsedAssetSceneXenosLayout.Format == Xbox360TextureResourceFormat.RGBA8 &&
+        parsedAssetSceneXenosLayout.MaximumMipLevel == 1 &&
+        parsedAssetSceneXenosLayout.Subresources.Count == 2 &&
+        parsedAssetSceneXenosLayout.Subresources[1].DataOffset == twoMipEncoded.Mips[1].PayloadOffset &&
+        assetSceneXenosPackageVerification.IsValid);
+    byte[] changedAssetSceneXenosPayload = File.ReadAllBytes(assetSceneXenosPayloadPath);
+    changedAssetSceneXenosPayload[^1] ^= 0x5A;
+    File.WriteAllBytes(assetSceneXenosPayloadPath, changedAssetSceneXenosPayload);
+    Xbox360TextureResourcePackageVerificationReport changedAssetSceneXenosVerification =
+        new Xbox360TextureResourcePackageVerifier().Verify(
+            assetSceneXenosLayoutPath, assetSceneXenosPayloadPath);
+    Check("AssetScene Xenos resource descriptor rejects a tampered mip-chain payload",
+        !changedAssetSceneXenosVerification.IsValid &&
+        changedAssetSceneXenosVerification.Errors.Any(issue =>
+            issue.Contains("SHA-256", StringComparison.OrdinalIgnoreCase)));
+
     bool invalidMipChainRejected = false;
     try
     {
