@@ -102,9 +102,11 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     throw new InvalidDataException($"AssetScene failed validation before Xenos texture conversion: {Path.GetRelativePath(root, scenePath)}");
                 string sceneRelative = Path.GetRelativePath(root, scenePath).Replace('\\', '/');
                 string sceneHash = HashFile(scenePath, cancellationToken);
+                int textureOrdinal = 0;
                 foreach (TextureAsset texture in scene.Textures)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    int ordinal = textureOrdinal++;
                     if (++texturesDiscovered > MaximumTextures)
                         throw new InvalidDataException($"AssetScene Xenos texture batch exceeds the {MaximumTextures} texture limit.");
                     if (texture.Format is not (TextureFormat.Rgba8 or TextureFormat.Bgra8) ||
@@ -119,7 +121,7 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                         new AssetSceneXenosTextureEncoder().Encode(texture, pitch, endianMode, cancellationToken);
                     string safeId = SafeSegment(texture.Id);
                     string outputRelative = Path.GetRelativePath(sceneRoot, scenePath).Replace('\\', '/')
-                        .Replace('/', '_') + "." + safeId + ".rgba8.xenos";
+                        .Replace('/', '_') + "." + safeId + "." + ordinal.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".rgba8.xenos";
                     string outputPath = Path.Combine(staging, outputRelative);
                     WriteDurable(outputPath, encoded.TiledPayload);
                     string sourcePayloadHash = HashBytes(texture.Data);
@@ -132,8 +134,6 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                         encoded.TiledPayloadBytes, encoded.TiledPayloadSha256));
                 }
             }
-            if (items.Count == 0)
-                throw new InvalidOperationException("No supported embedded AssetScene RGBA8/BGRA8 textures were available for Xenos conversion.");
             var report = new PreparedPackageAssetSceneXenosTextureReport(
                 "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v1",
                 scenes.Length, texturesDiscovered, items.Count, skipped.Count, outputBytes,
@@ -172,7 +172,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
         if (report is null || report.Schema != "PortingStudio.PreparedPackageAssetSceneXenosTextureBatch.v1" ||
             report.Items is null || report.Skipped is null || report.ScenesDiscovered < 1 ||
             report.TexturesDiscovered < report.TexturesConverted || report.TexturesConverted != report.Items.Count ||
-            report.UnsupportedTexturesSkipped != report.Skipped.Count || report.OutputBytes < 1)
+            report.UnsupportedTexturesSkipped != report.Skipped.Count || report.OutputBytes < 0 ||
+            (report.TexturesConverted == 0 && report.OutputBytes != 0))
             throw new InvalidDataException("AssetScene Xenos texture report header or counters are invalid.");
         long totalBytes = 0;
         var expectedOutputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -199,6 +200,9 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             if (texture.Width != item.Width || texture.Height != item.Height || texture.Format != item.SourceFormat ||
                 !string.Equals(HashBytes(texture.Data), item.SourcePayloadSha256, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException($"Source texture metadata or payload hash mismatch: {item.TextureId}");
+            var payloadInfo = new FileInfo(outputPath);
+            if (payloadInfo.Length is <= 0 or > 512L * 1024 * 1024)
+                throw new InvalidDataException($"Xenos tiled payload is empty or exceeds 512 MiB: {item.OutputRelativePath}");
             byte[] payload = File.ReadAllBytes(outputPath);
             if (payload.LongLength != item.OutputBytes ||
                 !string.Equals(HashBytes(payload), item.OutputSha256, StringComparison.OrdinalIgnoreCase))
