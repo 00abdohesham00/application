@@ -10,7 +10,7 @@ public static class AssetSceneProjection
     {
         ArgumentNullException.ThrowIfNull(source);
         ct.ThrowIfCancellationRequested();
-        var validation = AssetSceneValidator.Validate(source);
+        var validation = AssetSceneValidator.Validate(source, ct);
         if (!validation.IsValid)
             throw new InvalidDataException("Cannot project invalid AssetScene: " +
                 string.Join("; ", validation.Findings.Where(x => x.Severity == Severity.Error)
@@ -161,11 +161,12 @@ public sealed class ProjectSceneModelStage : IPipelineStage
 
     public StageOutcome Run(PipelineContext ctx, CancellationToken ct)
     {
-        if (ctx.Scene is null) return StageOutcome.Fail("No AssetScene was produced by earlier stages.");
+        var scene = ctx.Scene;
+        if (scene is null) return StageOutcome.Fail("No AssetScene was produced by earlier stages.");
         ct.ThrowIfCancellationRequested();
 
-        var projection = AssetSceneProjection.ToSceneModel(ctx.Scene, ct);
-        var sourceBytes = AssetSceneJson.Serialize(ctx.Scene);
+        var projection = AssetSceneProjection.ToSceneModel(scene, ct);
+        var sourceBytes = AssetSceneJson.Serialize(scene);
         var sceneBytes = Encoding.UTF8.GetBytes(SceneJson.Serialize(projection.Scene));
         var report = new SceneProjectionReport("sceneprojectionreport.v1",
             SafeIo.Sha256Hex(sourceBytes), projection.Losses.Count, projection.Warnings.Count,
