@@ -145,40 +145,10 @@ public sealed class PreparedPackageTgaTextureBatchService
                 string packageName = SafeSegment(Path.GetFileNameWithoutExtension(source)) + "__" + identity;
                 string stagedPackage = Path.Combine(staging, packageName);
 
+                TgaDecodedTexture decoded;
                 try
                 {
-                    TgaDecodedTexture decoded = new TgaTextureDecoder().Decode(source, cancellationToken);
-                    int pitchInBlocks = checked(((decoded.Width + 31) / 32) * 32);
-                    if (pitchInBlocks > 8192)
-                        throw new InvalidDataException($"TGA width cannot be represented by the supported Xenos pitch: {relative}");
-
-                    TgaXbox360TexturePackageResult built =
-                        new TgaXbox360TexturePackageBuilder().Build(
-                            source, stagedPackage, pitchInBlocks, endianMode, cancellationToken);
-                    TgaXbox360TextureVerificationReport verification =
-                        new TgaXbox360TexturePackageVerifier().Verify(
-                            built.ManifestPath, source, cancellationToken);
-                    if (!verification.IsValid || !verification.SourceVerified ||
-                        !verification.ConversionReplayed ||
-                        verification.ActualOutputBytes != built.Manifest.OutputBytes ||
-                        !string.Equals(verification.ActualOutputSha256,
-                            built.Manifest.OutputSha256, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException(
-                            $"TGA Xenos package failed source replay verification for {relative}: " +
-                            string.Join("; ", verification.Issues.Take(16)));
-
-                    items.Add(new PreparedPackageTgaTextureItem(
-                        relative,
-                        Path.Combine("Xbox360-Preparation", "TgaTexturePackages", packageName)
-                            .Replace('\\', '/'),
-                        built.Manifest.SourceBytes,
-                        built.Manifest.SourceSha256,
-                        built.Manifest.Width,
-                        built.Manifest.Height,
-                        built.Manifest.PitchInBlocks,
-                        built.Manifest.EndianMode,
-                        built.Manifest.OutputBytes,
-                        built.Manifest.OutputSha256));
+                    decoded = new TgaTextureDecoder().Decode(source, cancellationToken);
                 }
                 catch (NotSupportedException ex)
                 {
@@ -191,12 +161,40 @@ public sealed class PreparedPackageTgaTextureBatchService
                         throw new IOException($"Skipped TGA source changed while its identity was recorded: {relative}");
                     skipped.Add(new PreparedPackageTgaTextureSkip(
                         relative, skippedBytes, skippedHash, ex.Message));
-                    if (Directory.Exists(stagedPackage))
-                    {
-                        FileSystemPathSafety.RejectReparsePoints(stagedPackage, "Skipped TGA package cleanup");
-                        Directory.Delete(stagedPackage, true);
-                    }
+                    continue;
                 }
+
+                int pitchInBlocks = checked(((decoded.Width + 31) / 32) * 32);
+                if (pitchInBlocks > 8192)
+                    throw new InvalidDataException($"TGA width cannot be represented by the supported Xenos pitch: {relative}");
+
+                TgaXbox360TexturePackageResult built =
+                    new TgaXbox360TexturePackageBuilder().Build(
+                        source, stagedPackage, pitchInBlocks, endianMode, cancellationToken);
+                TgaXbox360TextureVerificationReport verification =
+                    new TgaXbox360TexturePackageVerifier().Verify(
+                        built.ManifestPath, source, cancellationToken);
+                if (!verification.IsValid || !verification.SourceVerified ||
+                    !verification.ConversionReplayed ||
+                    verification.ActualOutputBytes != built.Manifest.OutputBytes ||
+                    !string.Equals(verification.ActualOutputSha256,
+                        built.Manifest.OutputSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException(
+                        $"TGA Xenos package failed source replay verification for {relative}: " +
+                        string.Join("; ", verification.Issues.Take(16)));
+
+                items.Add(new PreparedPackageTgaTextureItem(
+                    relative,
+                    Path.Combine("Xbox360-Preparation", "TgaTexturePackages", packageName)
+                        .Replace('\\', '/'),
+                    built.Manifest.SourceBytes,
+                    built.Manifest.SourceSha256,
+                    built.Manifest.Width,
+                    built.Manifest.Height,
+                    built.Manifest.PitchInBlocks,
+                    built.Manifest.EndianMode,
+                    built.Manifest.OutputBytes,
+                    built.Manifest.OutputSha256));
             }
 
             string[] finalSources = EnumerateTgaSources(root, cancellationToken)
