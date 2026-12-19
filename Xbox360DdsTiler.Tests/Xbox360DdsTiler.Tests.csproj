@@ -9,6 +9,7 @@
     <Compile Include="../PortingStudio/Services/Xbox360DdsBaseLevelTiler.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TiledDdsMipPackageWriter.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360TiledDdsMipPackageVerifier.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360DdsMipResourcePackageAssembler.cs" />
     <Compile Include="../PortingStudio/Services/DdsTextureInspector.cs" />
     <Compile Include="../PortingStudio/Services/DdsToXbox360TextureConversionService.cs" />
     <Compile Include="../PortingStudio/Services/DdsXbox360TextureConversionVerifier.cs" />
