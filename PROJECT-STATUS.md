@@ -999,3 +999,12 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added regression coverage for multiple material partitions, interleaved vertex stream semantics, PSMB v1 import without fabricated tangent data, and cancellation.
 - Windows CI run #4158 passed: WPF Release build 0 warnings / 0 errors; ObjAssetScene.Tests 26 passed / 0 failed; core asset model 110 passed / 0 failed; core bridge 17 passed / 0 failed; configured focused suites passed. Full regression was skipped by feature-branch CI policy.
 - This closes the shared-model interchange loop for static PSMB geometry only. PSMB still carries no game shader/texture/skeleton/animation semantics and is not Xbox 360-native output.
+
+
+## 2026-12-19 — Typed AssetScene dependency graph and malformed-enum validation
+
+- Added a deterministic, kind-aware AssetSceneDependencyGraphBuilder to the platform-neutral core model. It emits typed nodes and edges for mesh-to-material, mesh-to-skeleton, material-to-texture and animation-to-skeleton references.
+- Dependency resolution requires the expected target asset kind and exactly one matching target identity. Missing and ambiguous targets remain unresolved; an unrelated asset with the same textual id cannot satisfy a dependency.
+- Added focused tests for a fully closed four-edge synthetic scene, edge relationship typing, missing texture references and both missing skeleton consumers.
+- Hardened AssetSceneValidator so duplicate skeleton IDs are reported as findings rather than escaping through ToDictionary; unsupported vertex-element, texture and index-buffer enum values now produce explicit validation errors instead of reaching unsafe format dispatch.
+- These checks improve typed intermediate-data integrity. They do not decode encrypted PS4 packages or create native Xbox 360 resources.
