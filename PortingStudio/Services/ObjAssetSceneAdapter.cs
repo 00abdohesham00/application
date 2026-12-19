@@ -186,21 +186,21 @@ public sealed class ObjAssetSceneAdapter
         return result;
     }
 
-    private static byte[] PackPositions(IReadOnlyList<Point3D> values, CancellationToken ct)
+    private static byte[] PackPositions(IList<Point3D> values, CancellationToken ct)
     {
         var data = new byte[checked(values.Count * 12)];
         for (int i = 0; i < values.Count; i++) { if ((i & 1023) == 0) ct.ThrowIfCancellationRequested(); WriteFloat(data, i * 12, ToFloat(values[i].X, "position")); WriteFloat(data, i * 12 + 4, ToFloat(values[i].Y, "position")); WriteFloat(data, i * 12 + 8, ToFloat(values[i].Z, "position")); }
         return data;
     }
 
-    private static byte[] PackNormals(IReadOnlyList<Vector3D> values, CancellationToken ct)
+    private static byte[] PackNormals(IList<Vector3D> values, CancellationToken ct)
     {
         var data = new byte[checked(values.Count * 12)];
         for (int i = 0; i < values.Count; i++) { if ((i & 1023) == 0) ct.ThrowIfCancellationRequested(); WriteFloat(data, i * 12, ToFloat(values[i].X, "normal")); WriteFloat(data, i * 12 + 4, ToFloat(values[i].Y, "normal")); WriteFloat(data, i * 12 + 8, ToFloat(values[i].Z, "normal")); }
         return data;
     }
 
-    private static byte[] PackUvs(IReadOnlyList<Point> values, CancellationToken ct)
+    private static byte[] PackUvs(IList<Point> values, CancellationToken ct)
     {
         var data = new byte[checked(values.Count * 8)];
         for (int i = 0; i < values.Count; i++) { if ((i & 1023) == 0) ct.ThrowIfCancellationRequested(); WriteFloat(data, i * 8, ToFloat(values[i].X, "UV")); WriteFloat(data, i * 8 + 4, ToFloat(values[i].Y, "UV")); }
@@ -214,7 +214,7 @@ public sealed class ObjAssetSceneAdapter
         return data;
     }
 
-    private static byte[] PackIndices(IReadOnlyList<int> values, CancellationToken ct)
+    private static byte[] PackIndices(IList<int> values, CancellationToken ct)
     {
         var data = new byte[checked(values.Count * 4)];
         for (int i = 0; i < values.Count; i++)
