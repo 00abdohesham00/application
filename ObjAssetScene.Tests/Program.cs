@@ -312,6 +312,51 @@ f 1 2 3
         xenosTexture.TiledPayloadBytes == xenosTexture.TiledPayload.LongLength &&
         xenosTexture.TiledPayloadSha256 == Convert.ToHexString(SHA256.HashData(xenosTexture.TiledPayload)) &&
         xenosTexture.Limitations.Count >= 5);
+    byte[] twoMipPixels = Enumerable.Range(0, 20).Select(value => (byte)(value * 11)).ToArray();
+    TextureAsset twoMipTexture = scene.Textures.Single() with
+    {
+        Width = 2,
+        Height = 2,
+        Data = twoMipPixels,
+        Mips = new[]
+        {
+            new MipLevel(0, 2, 2, 1, 0, 16),
+            new MipLevel(1, 1, 1, 1, 16, 4)
+        }
+    };
+    AssetSceneXenosTextureEncodingResult twoMipEncoded =
+        new AssetSceneXenosTextureEncoder().Encode(twoMipTexture, 32, Xbox360TextureEndianMode.None);
+    Check("AssetScene Xenos encoder tiles and verifies every explicit mip level",
+        twoMipEncoded.Mips.Count == 2 &&
+        twoMipEncoded.Mips[0].Level == 0 && twoMipEncoded.Mips[0].PayloadOffset == 0 &&
+        twoMipEncoded.Mips[0].Width == 2 && twoMipEncoded.Mips[0].Height == 2 &&
+        twoMipEncoded.Mips[1].Level == 1 && twoMipEncoded.Mips[1].Width == 1 &&
+        twoMipEncoded.Mips[1].Height == 1 &&
+        twoMipEncoded.Mips[1].PayloadOffset == twoMipEncoded.Mips[0].PayloadBytes &&
+        twoMipEncoded.Mips.Sum(mip => mip.PayloadBytes) == twoMipEncoded.TiledPayloadBytes);
+    AssetSceneXenosTextureEncodingResult twoMipRepeated =
+        new AssetSceneXenosTextureEncoder().Encode(twoMipTexture, 32, Xbox360TextureEndianMode.None);
+    Check("AssetScene Xenos mip-chain encoding is deterministic across repeated runs",
+        twoMipEncoded.TiledPayload.AsSpan().SequenceEqual(twoMipRepeated.TiledPayload) &&
+        twoMipEncoded.Mips.Select(mip => mip.PayloadSha256)
+            .SequenceEqual(twoMipRepeated.Mips.Select(mip => mip.PayloadSha256)));
+    bool invalidMipChainRejected = false;
+    try
+    {
+        TextureAsset invalidChain = twoMipTexture with
+        {
+            Mips = new[]
+            {
+                new MipLevel(0, 2, 2, 1, 0, 16),
+                new MipLevel(1, 1, 1, 1, 15, 4)
+            }
+        };
+        _ = new AssetSceneXenosTextureEncoder().Encode(invalidChain, 32, Xbox360TextureEndianMode.None);
+    }
+    catch (InvalidDataException) { invalidMipChainRejected = true; }
+    Check("AssetScene Xenos encoder rejects overlapping or non-contiguous mip payload ranges",
+        invalidMipChainRejected);
+
     bool unsupportedTextureFormatRejected = false;
     try
     {
