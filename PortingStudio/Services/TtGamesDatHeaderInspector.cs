@@ -93,8 +93,7 @@ public sealed class TtGamesDatHeaderInspector
                 throw new InvalidDataException("HDR companion is shorter than its prefix and common header.");
 
             // Allocate only from the opened, read-locked handle's bounded length.
-            bytes = new byte[checked((int)hdrLength)];
-            hdrStream.ReadExactly(bytes);
+            bytes = ReadBytesWithCancellation(hdrStream, checked((int)hdrLength), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             baseOffset = 4; // documented HDR prefix/DUMMY word
             metadataEnd = bytes.Length;
@@ -133,9 +132,8 @@ public sealed class TtGamesDatHeaderInspector
             if (infoSize < 8)
                 return Unknown(source, false, (long)decodedOffset, "Embedded metadata block is too short for a common header.");
 
-            bytes = new byte[checked((int)infoSize)];
             datStream.Position = checked((long)decodedOffset);
-            datStream.ReadExactly(bytes);
+            bytes = ReadBytesWithCancellation(datStream, checked((int)infoSize), cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             baseOffset = 0;
             metadataEnd = bytes.Length;
