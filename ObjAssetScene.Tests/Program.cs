@@ -1663,20 +1663,23 @@ f 1 2 3
             manifestJson.Contains("No vertex/index decoding", StringComparison.Ordinal));
     }
 
-    var tamperedRawExportInventory = rawExportInventory with
-    {
-        SourceSha256 = new string('0', 64)
-    };
-    string tamperedRawExportPath = Path.Combine(temp, "tampered-raw-export.zip");
+    string changedSourceDirectory = Path.Combine(temp, "changed-source");
+    Directory.CreateDirectory(changedSourceDirectory);
+    string changedRawExportSourcePath =
+        Path.Combine(changedSourceDirectory, Path.GetFileName(rawExportSourcePath));
+    byte[] changedRawExportSource = combinedRawPayloadSource.ToArray();
+    changedRawExportSource[0] ^= 0xFF;
+    File.WriteAllBytes(changedRawExportSourcePath, changedRawExportSource);
+    string changedRawExportPath = Path.Combine(temp, "changed-source-export.zip");
     bool rawExportSourceHashRejected = false;
     try
     {
         _ = TtGamesMeshAfRawPayloadExporter.Export(
-            rawExportSourcePath, tamperedRawExportInventory, tamperedRawExportPath);
+            changedRawExportSourcePath, rawExportInventory, changedRawExportPath);
     }
     catch (InvalidDataException) { rawExportSourceHashRejected = true; }
-    Check("TT Games raw-payload exporter rejects a source changed after inventory",
-        rawExportSourceHashRejected && !File.Exists(tamperedRawExportPath));
+    Check("TT Games raw-payload exporter rejects source bytes changed after inventory",
+        rawExportSourceHashRejected && !File.Exists(changedRawExportPath));
 
     TtGamesDx11MeshAfSummary outOfRangeRawSummary = combinedDx11Summary with
     {
