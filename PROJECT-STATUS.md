@@ -1,3 +1,11 @@
+## 2026-12-20 — Legacy MESH 0xAF face-index assumption audited against pinned extractor source
+
+- Inspected the DX11 and NXG community OBJ exporter implementations at `AlubJ/TTGames-Extraction-Tools` commit `e878076477ac88c6b5efdd8aa4b34a587589e63c`.
+- Both exporters emit one OBJ face per three selected indices, but the MESH 0xAF part record does not expose an explicit primitive-topology field in the inspected source model. The triangle-list behavior is therefore an exporter assumption, not independently established format metadata.
+- The same exporter uses `indexValue - part.NumberVertices` for face output but `part.OffsetVertices + indexValue` for optional color lookup. The two expressions do not establish a consistent index-base rule.
+- Recorded the exact source paths, expressions, and safe implementation decision in `docs/TT_GAMES_DX11_MESH_AF_LEGACY_PART_LAYOUT_RESEARCH.md`.
+- Porting Studio continues to preserve raw indices and report candidate ranges without generating faces. No Batman 3 retail sample was used; no geometry conversion or playable output is claimed.
+
 ## 2026-12-20 — Position-only OBJ point-cloud export passed Windows CI
 
 - Added an inspector action to export supported DX11/NXG MESH 0xAF part candidates as a Wavefront OBJ point cloud. It emits per-part `v` records and `p` point elements, with source/list/window metadata in comments.
