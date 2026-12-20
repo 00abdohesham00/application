@@ -531,6 +531,59 @@ try
     var reverseConflict = new ZipArchiveInventoryService().Inspect(reverseConflictPath);
     Check("Rejects reverse-ordered file-versus-directory path conflicts", reverseConflict.PathConflictCount == 1 && !reverseConflict.IsSafeToExtractAsListed);
 
+    byte[] validTga = new byte[18 + (2 * 2 * 3)];
+    validTga[2] = 2;
+    BinaryPrimitives.WriteUInt16LittleEndian(validTga.AsSpan(12, 2), 2);
+    BinaryPrimitives.WriteUInt16LittleEndian(validTga.AsSpan(14, 2), 2);
+    validTga[16] = 24;
+    for (int i = 18; i < validTga.Length; i++) validTga[i] = (byte)(i * 7);
+
+    string tgaPath = Path.Combine(root, "tiny.tga");
+    File.WriteAllBytes(tgaPath, validTga);
+    var tgaImport = new TgaAssetSceneImporter().ImportToAssetScene(tgaPath, "textures/tiny.tga");
+    Check("Imports structurally valid TGA pixels into a typed BGRA8 AssetScene texture",
+        tgaImport.Texture.Format == TextureFormat.Bgra8 &&
+        tgaImport.Texture.ColorSpace == ColorSpace.Unknown &&
+        tgaImport.Texture.Alpha == AlphaMode.Unknown &&
+        tgaImport.Texture.Width == 2 && tgaImport.Texture.Height == 2 &&
+        tgaImport.Texture.Data.Length == 16 &&
+        AssetSceneValidator.Validate(tgaImport.Scene).IsValid);
+
+    string tgaArchivePath = Path.Combine(root, "tga-candidates.zip");
+    using (var stream = File.Create(tgaArchivePath))
+    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        using (var output = zip.CreateEntry("textures/tiny.tga").Open()) output.Write(validTga);
+        using (var output = zip.CreateEntry("textures/fake.tga").Open())
+            output.Write(Encoding.ASCII.GetBytes("not a TGA image"));
+    }
+    string tgaExportPath = Path.Combine(root, "tga-candidate-export");
+    _ = new ZipArchiveCandidateExportService().ExportCandidates(tgaArchivePath, tgaExportPath);
+    string tgaPackagePath = Path.Combine(root, "tga-xenos-output");
+    var tgaPackages = new ZipArchiveTgaCandidatePackageService().BuildVerifiedCandidates(
+        tgaExportPath, tgaArchivePath, tgaPackagePath, Xbox360TextureEndianMode.None);
+    Check("Builds a replay-verified ZIP TGA Xenos surface and a read-back-validated AssetScene",
+        tgaPackages.TgaCandidatesFound == 2 &&
+        tgaPackages.PackagesVerified == 1 &&
+        tgaPackages.AssetSceneImportsPassed == 1 &&
+        tgaPackages.Items.Any(item => item.ArchivePath == "textures/tiny.tga" &&
+            item.PackageVerificationPassed && item.AssetSceneValidationPassed &&
+            item.OutputPackageDirectory == "textures/tiny.xenos-surface" &&
+            item.OutputAssetScenePath == "textures/tiny.assetscene.json") &&
+        tgaPackages.Items.Any(item => item.ArchivePath == "textures/fake.tga" &&
+            !item.StructuralInspectionPassed && !item.PackageVerificationPassed) &&
+        File.Exists(Path.Combine(tgaPackagePath, ZipArchiveTgaCandidatePackageService.ManifestFileName)) &&
+        File.Exists(Path.Combine(tgaPackagePath, "textures", "tiny.assetscene.json")));
+
+    bool existingTgaOutputRejected = false;
+    try
+    {
+        _ = new ZipArchiveTgaCandidatePackageService().BuildVerifiedCandidates(
+            tgaExportPath, tgaArchivePath, tgaPackagePath, Xbox360TextureEndianMode.None);
+    }
+    catch (IOException) { existingTgaOutputRejected = true; }
+    Check("Refuses to overwrite an existing ZIP TGA conversion output", existingTgaOutputRejected);
+
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();
     bool cancellationObserved = false;
