@@ -672,6 +672,55 @@ f 1 2 3
     Check("AssetScene Xenos batch verifier reconciles the exact unsupported-source inventory",
         alteredSkippedRejected);
 
+
+    string blockBatchPackageRoot = Path.Combine(temp, "asset-scene-xenos-block-batch");
+    string blockBatchSceneRoot = Path.Combine(blockBatchPackageRoot, "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(blockBatchSceneRoot);
+    int bcBytesPerBlock = 8;
+    byte[] bcPayload = Enumerable.Range(0, 7 * bcBytesPerBlock)
+        .Select(value => (byte)(value * 17 + 3)).ToArray();
+    TextureAsset batchBcTexture = scene.Textures.Single() with
+    {
+        Id = "batch-bc1",
+        Name = "Batch BC1 fixture",
+        Format = TextureFormat.Bc1,
+        Width = 8,
+        Height = 8,
+        Data = bcPayload,
+        Mips = new[]
+        {
+            new MipLevel(0, 8, 8, 1, 0, 4L * bcBytesPerBlock),
+            new MipLevel(1, 4, 4, 1, 4L * bcBytesPerBlock, bcBytesPerBlock),
+            new MipLevel(2, 2, 2, 1, 5L * bcBytesPerBlock, bcBytesPerBlock),
+            new MipLevel(3, 1, 1, 1, 6L * bcBytesPerBlock, bcBytesPerBlock)
+        }
+    };
+    AssetScene blockBatchScene = scene with
+    {
+        Textures = new[] { batchBcTexture, scene.Textures.Single() }
+    };
+    string blockBatchScenePath = Path.Combine(blockBatchSceneRoot, "fixture.assetscene.v1.json");
+    File.WriteAllBytes(blockBatchScenePath, AssetSceneJson.Serialize(blockBatchScene));
+    var blockBatchService = new PreparedPackageAssetSceneXenosBlockTextureBatchService();
+    PreparedPackageAssetSceneXenosBlockTextureResult blockBatchResult =
+        blockBatchService.Convert(blockBatchPackageRoot, Xbox360TextureEndianMode.None);
+    string blockBatchReportPath = Path.Combine(
+        blockBatchResult.OutputDirectory,
+        PreparedPackageAssetSceneXenosBlockTextureBatchService.ReportFileName);
+    PreparedPackageAssetSceneXenosBlockTextureReport verifiedBlockBatch =
+        blockBatchService.Verify(blockBatchPackageRoot, blockBatchReportPath);
+    string generatedBlockLayoutPath = Path.Combine(
+        blockBatchPackageRoot,
+        blockBatchResult.Items.Single().OutputRelativePath.Replace('/', Path.DirectorySeparatorChar) +
+        ".layout.json");
+    Check("AssetScene BC batch converts supported block textures, records skipped RGBA textures and verifies every output",
+        verifiedBlockBatch.ScenesDiscovered == 1 &&
+        verifiedBlockBatch.TexturesDiscovered == 2 &&
+        verifiedBlockBatch.TexturesConverted == 1 &&
+        verifiedBlockBatch.UnsupportedTexturesSkipped == 1 &&
+        blockBatchResult.Items.Single().OutputRelativePath.EndsWith(".bc.xenos", StringComparison.Ordinal) &&
+        File.Exists(generatedBlockLayoutPath));
+
 }
 finally { Directory.Delete(temp, true); }
 
