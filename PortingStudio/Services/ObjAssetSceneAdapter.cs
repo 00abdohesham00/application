@@ -48,8 +48,8 @@ public sealed class ObjAssetSceneAdapter
         }
         string logicalPath = string.IsNullOrWhiteSpace(logicalSourcePath)
             ? normalizedSourceRoot is null ? Path.GetFileName(fullPath)
-                : Path.GetRelativePath(normalizedSourceRoot, fullPath).Replace('\\\\', '/')
-            : logicalSourcePath.Replace('\\\\', '/');
+                : Path.GetRelativePath(normalizedSourceRoot, fullPath).Replace('\\', '/')
+            : logicalSourcePath.Replace('\\', '/');
         if (Path.IsPathRooted(logicalPath) || logicalPath.Split('/').Any(segment =>
                 segment.Length == 0 || segment is "." or ".."))
             throw new InvalidDataException("OBJ logical source path must be a normalized archive-relative path.");
@@ -134,7 +134,7 @@ public sealed class ObjAssetSceneAdapter
                         relativeTexturePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
                         relativeTexturePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
                         throw new InvalidDataException($"OBJ diffuse texture '{Path.GetFileName(texturePath)}' resolves outside the candidate export root.");
-                    textureLogicalPath = relativeTexturePath.Replace('\\\\', '/');
+                    textureLogicalPath = relativeTexturePath.Replace('\\', '/');
                 }
                 else
                 {
