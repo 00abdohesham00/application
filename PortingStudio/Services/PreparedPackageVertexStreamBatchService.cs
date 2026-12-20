@@ -42,6 +42,21 @@ public sealed class PreparedPackageVertexStreamBatchService
     private const int MaximumModels = 256;
     private const string ReportName = "vertex-stream-batch-report.json";
 
+    public static bool HasSources(string packageRoot, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        string root = Path.GetFullPath(packageRoot);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException($"Prepared package folder not found: {root}");
+        FileSystemPathSafety.RejectReparsePoints(root, "Prepared package root");
+
+        string sourceRoot = Path.Combine(root, "Xbox360-Preparation", "IntermediateMeshes");
+        if (!Directory.Exists(sourceRoot))
+            return false;
+        FileSystemPathSafety.RejectReparsePoints(sourceRoot, "Intermediate mesh folder");
+        return EnumeratePsmbFiles(sourceRoot, cancellationToken).Length > 0;
+    }
+
     public Task<PreparedPackageVertexStreamBatchResult> ConvertAsync(
         string packageRoot,
         CancellationToken cancellationToken = default)
