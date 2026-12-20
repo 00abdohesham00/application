@@ -8,7 +8,7 @@ public sealed record TtGamesGhGChunkObservation(
     bool VersionKnownToCommunityTooling);
 
 public sealed record TtGamesGhGInfoBlock(long MarkerOffset, uint Version, string Author, string Date);
-public sealed record TtGamesGhGNameTableBlock(long MarkerOffset, uint Version, string RawText, IReadOnlyList<string> Names);
+public sealed record TtGamesGhGNameTableBlock(long MarkerOffset, uint Version, string RawText);
 
 public sealed record TtGamesGhGChunkInventory(
     string SourceFile, long SourceBytes, string SourceSha256,
@@ -192,7 +192,6 @@ public sealed class TtGamesGhGChunkInventoryReader
     }
 
     private const int MaximumMetadataStringBytes = 4 * 1024 * 1024;
-    private const int MaximumNameTableEntries = 100_000;
     private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
 
     private static List<TtGamesGhGInfoBlock> ReadInfoBlocks(
@@ -232,11 +231,7 @@ public sealed class TtGamesGhGChunkInventoryReader
                 int cursor = checked((int)offset + 8);
                 uint version = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(checked((int)offset + 4), 4));
                 string rawText = ReadLengthPrefixedUtf8(data, ref cursor, "NTBL name table");
-                string[] names = rawText.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-                if (names.Length > MaximumNameTableEntries)
-                    throw new InvalidDataException($"NTBL contains more than {MaximumNameTableEntries:N0} names.");
-                blocks.Add(new TtGamesGhGNameTableBlock(
-                    offset, version, rawText, Array.AsReadOnly(names)));
+                blocks.Add(new TtGamesGhGNameTableBlock(offset, version, rawText));
             }
             catch (Exception ex) when (ex is InvalidDataException or System.Text.DecoderFallbackException or OverflowException or ArgumentOutOfRangeException)
             {
