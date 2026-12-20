@@ -1397,7 +1397,7 @@ f 1 2 3
         includeReferencePart: false, out _, includeRelativePositionList: true);
     TtGamesDx11MeshAfSummary legacyRelativeSummary =
         new TtGamesDx11MeshAfReader().Read(legacyRelativePositionMesh, 0);
-    Check("Legacy DX11 MESH 0xAF relative-position list parser consumes both table preambles and bounded records",
+    Check("Legacy DX11 MESH 0xAF relative-position parser consumes the sentinel table and bounded records",
         legacyRelativeSummary.Parts.Single().RelativePositionListCount == 1 &&
         legacyRelativeSummary.Parts.Single().RelativePositionLength > 0 &&
         legacyRelativeSummary.FinalReferenceCounter == 11 &&
