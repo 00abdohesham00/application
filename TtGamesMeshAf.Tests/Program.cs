@@ -335,19 +335,33 @@ Check("triangle candidate OBJ exporter preserves both index-base hypotheses as s
         var result = TtGamesMeshAfTriangleCandidateObjExporter.Export(
             sourcePath, inventory, outputPath);
         string obj = File.ReadAllText(outputPath);
+        bool sourceHashMatches = result.SourceSha256.Equals(
+            inventory.SourceSha256, StringComparison.OrdinalIgnoreCase);
+        bool sourceHashComment = obj.Contains(
+            "# Source SHA-256: " + inventory.SourceSha256, StringComparison.Ordinal);
+        bool hasSourcePosition = obj.Contains("v 1 0 0", StringComparison.Ordinal);
+        bool hasNormals = obj.Split((char)10).Any(
+            line => line.StartsWith("vn ", StringComparison.Ordinal));
+        bool hasTexCoords = obj.Split((char)10).Any(
+            line => line.StartsWith("vt ", StringComparison.Ordinal));
+        bool hasPartLocal = obj.Contains("IndexBaseHypothesis=part-local", StringComparison.Ordinal);
+        bool hasSourceWindow = obj.Contains("IndexBaseHypothesis=source-vertex-window", StringComparison.Ordinal);
+        bool hasLocalFace = obj.Contains("f 2 3 4", StringComparison.Ordinal);
+        bool hasSourceWindowFace = obj.Contains("f 5 6 7", StringComparison.Ordinal);
+        bool hasTriangleAssumption = obj.Contains("TopologyAssumption=triangle-list-assumption", StringComparison.Ordinal);
         if (result.CandidatePartCount != 1 || result.InterpretationCount != 2 ||
             result.VertexCount != 8 || result.TriangleCount != 2 ||
-            !result.SourceSha256.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
-            !obj.Contains("# Source SHA-256: " + inventory.SourceSha256, StringComparison.Ordinal) ||
-            !obj.Contains("v 1 0 0", StringComparison.Ordinal) ||
-            obj.Split((char)10).Any(line => line.StartsWith("vn ", StringComparison.Ordinal)) ||
-            obj.Split((char)10).Any(line => line.StartsWith("vt ", StringComparison.Ordinal)) ||
-            !obj.Contains("IndexBaseHypothesis=part-local", StringComparison.Ordinal) ||
-            !obj.Contains("IndexBaseHypothesis=source-vertex-window", StringComparison.Ordinal) ||
-            !obj.Contains("f 2 3 4", StringComparison.Ordinal) ||
-            !obj.Contains("f 5 6 7", StringComparison.Ordinal) ||
-            !obj.Contains("TopologyAssumption=triangle-list-assumption", StringComparison.Ordinal))
-            throw new Exception("Triangle candidate OBJ did not preserve both explicit index-base alternatives.");
+            !sourceHashMatches || !sourceHashComment || !hasSourcePosition ||
+            hasNormals || hasTexCoords || !hasPartLocal || !hasSourceWindow ||
+            !hasLocalFace || !hasSourceWindowFace || !hasTriangleAssumption)
+            throw new Exception(
+                $"Triangle candidate OBJ assertions failed: sourceHashMatches={sourceHashMatches}, " +
+                $"sourceHashComment={sourceHashComment}, hasSourcePosition={hasSourcePosition}, " +
+                $"hasNormals={hasNormals}, hasTexCoords={hasTexCoords}, hasPartLocal={hasPartLocal}, " +
+                $"hasSourceWindow={hasSourceWindow}, hasLocalFace={hasLocalFace}, " +
+                $"hasSourceWindowFace={hasSourceWindowFace}, hasTriangleAssumption={hasTriangleAssumption}, " +
+                $"parts={result.CandidatePartCount}, interpretations={result.InterpretationCount}, " +
+                $"vertices={result.VertexCount}, triangles={result.TriangleCount}.");
     }
     finally { Directory.Delete(directory, recursive: true); }
 });
