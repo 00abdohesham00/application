@@ -809,6 +809,8 @@ f 1 2 3
     AssetScene allBcFormatsScene = scene with
     {
         Name = "BC1 BC2 BC3 BC5 batch coverage",
+        Meshes = Array.Empty<MeshAsset>(),
+        Materials = Array.Empty<MaterialAsset>(),
         Textures = new[]
         {
             CreateBatchBcTexture(TextureFormat.Bc1, 8),
