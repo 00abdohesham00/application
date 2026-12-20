@@ -287,6 +287,9 @@ try
     Assert(assetSceneXenosAudit.Findings.Any(finding =>
         finding.Category == "AssetScene Xenos texture batch reconciliation" && finding.Status == "PASS"),
         "aggregate readiness audit independently reconciles AssetScene Xenos texture outputs");
+    Assert(assetSceneXenosAudit.Findings.Any(finding =>
+        finding.Category == "AssetScene Xenos BC texture batch reconciliation" && finding.Status == "PASS"),
+        "aggregate readiness audit independently reconciles the BC texture batch report");
     string assetSceneXenosPayloadPath = Path.Combine(
         unifiedPipelinePackage,
         assetSceneXenosBatch.Items.Single().OutputRelativePath.Replace('/', Path.DirectorySeparatorChar));
