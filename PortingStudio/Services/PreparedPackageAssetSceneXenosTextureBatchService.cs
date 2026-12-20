@@ -175,12 +175,8 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
             // rather than following a redirected directory during cleanup.
             try
             {
-                if (Directory.Exists(staging))
-                {
-                    FileSystemPathSafety.RejectReparsePoints(
-                        staging, "AssetScene Xenos texture staging cleanup");
-                    Directory.Delete(staging, true);
-                }
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "AssetScene Xenos texture staging cleanup");
             }
             catch { }
             throw;
