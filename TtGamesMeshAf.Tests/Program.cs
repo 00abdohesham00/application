@@ -532,6 +532,9 @@ Check("index diagnostic report preserves multi-buffer association warnings witho
         JsonElement meshBlock = document.RootElement.GetProperty("NuRenderMeshBlocks")[0];
         if (result.NuRenderMeshHypothesisCount != 0 ||
             meshBlock.GetProperty("NonEmptyVertexBufferCount").GetInt32() != 2 ||
+            meshBlock.GetProperty("VertexBuffers").GetArrayLength() != 2 ||
+            meshBlock.GetProperty("IndexBuffers").GetArrayLength() != 1 ||
+            meshBlock.GetProperty("IndexBuffers")[0].GetProperty("DataOffset").GetInt64() != indexPayloadOffset + vertexRecordLength ||
             meshBlock.GetProperty("IndexInterpretations").GetArrayLength() != 0 ||
             !meshBlock.GetProperty("Warnings").ToString().Contains(
                 "multiple non-empty vertex/index buffers", StringComparison.OrdinalIgnoreCase))
