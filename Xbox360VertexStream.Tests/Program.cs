@@ -57,6 +57,31 @@ try
         v2.Manifest.Submeshes[0].Attributes.Select(a => a.Format)
             .SequenceEqual(["FLOAT3", "SHORT4N", "SHORT4N", "FLOAT16_2"]));
 
+    var assetSceneForExport = new AssetScenePsmBImporter().ImportToAssetScene(psmbV2).Scene;
+    string assetSceneExportPath = Path.Combine(root, "assetscene-default-uv.psmb");
+    AssetScenePsmBExportResult assetSceneExport =
+        new AssetScenePsmBExporter().ExportWithReadBackValidation(
+            assetSceneForExport, assetSceneExportPath);
+    IndexedMeshVertex defaultExportVertex = assetSceneExport.VerifiedExport.ReadBack.Submeshes[0].Vertices[0];
+    Check("AssetScene-to-PSMB preserves UV values by default",
+        assetSceneExport.VerifiedExport.IsValid &&
+        defaultExportVertex.TextureU == 0f &&
+        defaultExportVertex.TextureV == 0f &&
+        assetSceneExport.Warnings.Any(warning =>
+            warning.Contains("UV values are preserved", StringComparison.Ordinal)));
+
+    string assetSceneFlippedExportPath = Path.Combine(root, "assetscene-flipped-uv.psmb");
+    AssetScenePsmBExportResult flippedAssetSceneExport =
+        new AssetScenePsmBExporter().ExportWithReadBackValidation(
+            assetSceneForExport, assetSceneFlippedExportPath,
+            new MeshCoordinateTransform(FlipTextureV: true));
+    IndexedMeshVertex flippedExportVertex =
+        flippedAssetSceneExport.VerifiedExport.ReadBack.Submeshes[0].Vertices[0];
+    Check("AssetScene-to-PSMB flips UV V only when the explicit transform requests it",
+        flippedAssetSceneExport.VerifiedExport.IsValid &&
+        flippedExportVertex.TextureU == 0f &&
+        flippedExportVertex.TextureV == 1f);
+
     string vertexPath = Path.Combine(outputV2, v2.Manifest.Submeshes[0].VertexPayload.RelativePath);
     string indexPath = Path.Combine(outputV2, v2.Manifest.Submeshes[0].IndexPayload.RelativePath);
     byte[] vertexBytes = File.ReadAllBytes(vertexPath);
