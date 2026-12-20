@@ -7,6 +7,9 @@ public sealed record TtGamesGhGChunkObservation(
     string FourCc, uint Version, long MarkerOffset, string VersionByteOrder,
     bool VersionKnownToCommunityTooling);
 
+public sealed record TtGamesGhGInfoBlock(long MarkerOffset, uint Version, string Author, string Date);
+public sealed record TtGamesGhGNameTableBlock(long MarkerOffset, uint Version, string RawText, IReadOnlyList<string> Names);
+
 public sealed record TtGamesGhGChunkInventory(
     string SourceFile, long SourceBytes, string SourceSha256,
     IReadOnlyList<long> ResourceHeaderMarkerOffsets,
@@ -15,7 +18,11 @@ public sealed record TtGamesGhGChunkInventory(
     IReadOnlyList<TtGamesGhGChunkObservation> TxghChunks,
     IReadOnlyList<TtGamesGhGChunkObservation> Ivl5Chunks,
     IReadOnlyList<TtGamesGhGChunkObservation> CandidateChunks,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings)
+{
+    public IReadOnlyList<TtGamesGhGInfoBlock> InfoBlocks { get; init; } = Array.Empty<TtGamesGhGInfoBlock>();
+    public IReadOnlyList<TtGamesGhGNameTableBlock> NameTables { get; init; } = Array.Empty<TtGamesGhGNameTableBlock>();
+}
 
 /// <summary>
 /// Performs a bounded signature/version inventory of TT Games GHG/GSC resources.
