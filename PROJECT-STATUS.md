@@ -1378,3 +1378,11 @@ The declared index-size field is used provisionally as a byte width only to boun
 - The reference index-buffer reader reads two bytes per declared index and does not use its indexSizeAsU32 field in the read loop; it also labels index decoding as unfinished. The experimental reader now preserves that field without interpretation and bounds the raw payload using the observed two-byte-per-index cursor behavior. No index values or format are claimed.
 - Updated synthetic fixture and regression coverage to assert the vertex-array byte offset, new index payload offset, and preservation of an arbitrary index-size metadata value.
 - Windows CI is pending. This is still structural inspection only; no retail Batman 3 sample has validated the inferred layout.
+
+
+## 2026-12-20 — INFO/NTBL metadata parser correction
+
+- Cross-checked NuScene and NuConversionInfo in the MIT TTGames Explorer Rebirth source. INFO (OFNI) strings are versioned null-terminated ASCII: versions below 2 use 32-bit size prefixes and a trailing legacy byte; versions 2+ use 16-bit size prefixes and include a LEGO part ID. The inventory reader now validates and preserves these fields.
+- NTBL (LBTN) is a 32-bit-sized region containing null-terminated ASCII names, not a single length-prefixed UTF-8 string. The reader now preserves the bounded raw region, including separators.
+- Corrected the NuRenderMesh integration fixture to include the full 193-byte mesh scene block size.
+- Focused Windows CI is pending. The metadata parsers are still candidate-marker based; they do not prove chunk boundaries or validate retail game files.
