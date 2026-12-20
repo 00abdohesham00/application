@@ -10,12 +10,15 @@ try
     using (var stream = File.Create(safePath))
     using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
     {
-        using (var writer = new StreamWriter(zip.CreateEntry("textures/albedo.dds").Open())) writer.Write("fixture");\n        zip.CreateEntry("models/hero.glb");
+        using (var writer = new StreamWriter(zip.CreateEntry("textures/albedo.dds").Open())) writer.Write("fixture");
+        zip.CreateEntry("models/hero.glb");
         zip.CreateEntry("models/");
         using (var writer = new StreamWriter(zip.CreateEntry("readme.txt").Open())) writer.Write("metadata only");
     }
     var safe = new ZipArchiveInventoryService().Inspect(safePath);
-    Check("Inventories ordinary ZIP files and directories without extraction", safe.EntryCount == 4 && safe.FileCount == 3 && safe.DirectoryCount == 1 && safe.IsSafeToExtractAsListed &&\n        safe.AssetCandidates.Count == 2 && safe.AssetCandidates.Any(item => item.AssetFamily == "Texture") &&\n        safe.AssetCandidates.Any(item => item.AssetFamily == "Geometry / Model"));
+    Check("Inventories ordinary ZIP files and directories without extraction", safe.EntryCount == 4 && safe.FileCount == 3 && safe.DirectoryCount == 1 && safe.IsSafeToExtractAsListed &&
+        safe.AssetCandidates.Count == 2 && safe.AssetCandidates.Any(item => item.AssetFamily == "Texture") &&
+        safe.AssetCandidates.Any(item => item.AssetFamily == "Geometry / Model"));
 
     string hostilePath = Path.Combine(root, "hostile.zip");
     using (var stream = File.Create(hostilePath))

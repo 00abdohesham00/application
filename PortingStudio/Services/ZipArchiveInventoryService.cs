@@ -2,7 +2,8 @@ using System.IO.Compression;
 
 namespace PortingStudio.Services;
 
-public sealed record ZipArchiveInventoryEntry(string OriginalPath, string NormalizedPath, long CompressedBytes, long UncompressedBytes, bool IsDirectory, bool IsSymbolicLink, bool IsPathSafe, bool IsDuplicatePath, string Assessment);\npublic sealed record ZipArchiveAssetCandidate(string ArchivePath, string Extension, string AssetFamily, long DeclaredBytes, string Evidence);
+public sealed record ZipArchiveInventoryEntry(string OriginalPath, string NormalizedPath, long CompressedBytes, long UncompressedBytes, bool IsDirectory, bool IsSymbolicLink, bool IsPathSafe, bool IsDuplicatePath, string Assessment);
+public sealed record ZipArchiveAssetCandidate(string ArchivePath, string Extension, string AssetFamily, long DeclaredBytes, string Evidence);
 public sealed record ZipArchiveInventoryReport(string ArchivePath, long ArchiveBytes, int EntryCount, int FileCount, int DirectoryCount, long DeclaredUncompressedBytes, int UnsafePathCount, int SymbolicLinkCount, int DuplicatePathCount, int HighExpansionRatioCount, IReadOnlyList<ZipArchiveInventoryEntry> Entries, IReadOnlyList<ZipArchiveAssetCandidate> AssetCandidates, IReadOnlyList<string> Warnings)
 {
     public bool IsSafeToExtractAsListed => UnsafePathCount == 0 && SymbolicLinkCount == 0 && DuplicatePathCount == 0 && HighExpansionRatioCount == 0 && Warnings.Count == 0;
@@ -32,7 +33,8 @@ public sealed class ZipArchiveInventoryService
         if (archive.Entries.Count > MaximumEntries)
             throw new InvalidDataException($"ZIP archive exceeds the {MaximumEntries:N0}-entry inspection limit.");
 
-        var entries = new List<ZipArchiveInventoryEntry>(archive.Entries.Count);\n        var assetCandidates = new List<ZipArchiveAssetCandidate>();
+        var entries = new List<ZipArchiveInventoryEntry>(archive.Entries.Count);
+        var assetCandidates = new List<ZipArchiveAssetCandidate>();
         var warnings = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long totalUncompressed = 0;
@@ -68,7 +70,8 @@ public sealed class ZipArchiveInventoryService
         if (unsafePaths > 0 || symlinks > 0 || duplicates > 0)
             warnings.Add("One or more archive paths are unsafe, symbolic links, or duplicate targets. Do not extract this archive.");
         cancellationToken.ThrowIfCancellationRequested();
-        return new ZipArchiveInventoryReport(fullPath, archiveBytes, entries.Count, files, directories, totalUncompressed, unsafePaths, symlinks, duplicates, highRatios, entries,\n            assetCandidates.OrderBy(item => item.AssetFamily, StringComparer.Ordinal).ThenBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase).ToArray(), warnings);
+        return new ZipArchiveInventoryReport(fullPath, archiveBytes, entries.Count, files, directories, totalUncompressed, unsafePaths, symlinks, duplicates, highRatios, entries,
+            assetCandidates.OrderBy(item => item.AssetFamily, StringComparer.Ordinal).ThenBy(item => item.ArchivePath, StringComparer.OrdinalIgnoreCase).ToArray(), warnings);
     }
 
     private static string? CandidateFamily(string extension) => extension switch
