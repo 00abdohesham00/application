@@ -210,7 +210,8 @@ public sealed class Xbox360SkinnedVertexStreamPackageWriter
         }
         catch
         {
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+            try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Skinned vertex-stream staging cleanup"); } catch { }
             throw;
         }
     }
