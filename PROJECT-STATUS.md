@@ -1346,3 +1346,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - Added synthetic tests for MESH 0xAF vertex/index buffer summaries and raw data offsets, truncated outer extents, unknown attribute types, unsupported index widths, cancellation, and end-to-end inventory integration.
 - This is structural inspection only. Vertex/index values are not decoded and no AssetScene geometry is produced; endian/index semantics remain unresolved pending retail PS4/Xbox 360 samples.
 - Windows CI verification pending.
+
+
+## 2026-12-20 — NuRenderMesh descriptor-boundary hardening
+
+- The experimental MESH >=0xAD structural reader now rejects non-empty vertex attributes whose descriptor offsets do not match the inferred packed sequential stride. This prevents silently computing payload extents for gapped or interleaved layouts using a sum-of-widths assumption.
+- Added a focused regression fixture for a non-sequential descriptor offset.
+- The reader explicitly reports that its preceding-word outer block-size convention is unverified and that vertex extents are only inferred for packed sequential descriptors. It still preserves vertex/index bytes without decoding them.
+- Windows CI for this change is pending; retail Batman 3 validation remains outstanding.
