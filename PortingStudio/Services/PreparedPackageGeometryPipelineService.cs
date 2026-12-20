@@ -5,6 +5,7 @@ public sealed record PreparedPackageGeometryPipelineResult(
     PreparedPackageMeshConversionResult MeshConversion,
     PreparedPackageAssetSceneBatchResult AssetScenes,
     PreparedPackageAssetSceneXenosTextureResult AssetSceneXenosTextures,
+    PreparedPackageAssetSceneXenosBlockTextureResult AssetSceneXenosBlockTextures,
     PreparedPackageMaterialShaderBatchResult MaterialShaders,
     PreparedPackageDdsTextureBatchResult Textures,
     PreparedPackageTgaTextureBatchResult TgaTextures,
@@ -68,6 +69,7 @@ public sealed class PreparedPackageGeometryPipelineService
         string meshOutput = Path.Combine(preparationRoot, "IntermediateMeshes");
         string assetSceneOutput = Path.Combine(preparationRoot, "AssetScenes");
         string assetSceneXenosTextureOutput = Path.Combine(preparationRoot, "AssetSceneXenosTextures");
+        string assetSceneXenosBlockTextureOutput = Path.Combine(preparationRoot, "AssetSceneXenosBlockTextures");
         string materialOutput = Path.Combine(preparationRoot, "MaterialShaders");
         string textureOutput = Path.Combine(preparationRoot, "TextureMipPackages");
         string tgaOutput = Path.Combine(preparationRoot, "TgaTexturePackages");
@@ -76,6 +78,7 @@ public sealed class PreparedPackageGeometryPipelineService
         string skeletalManifest = Path.Combine(root, PreparedPackageSkeletalAssetService.PackageManifestFileName);
         if (File.Exists(preparationRoot) || Directory.Exists(meshOutput) ||
             File.Exists(meshOutput) || Directory.Exists(assetSceneOutput) || File.Exists(assetSceneOutput) ||
+            Directory.Exists(assetSceneXenosBlockTextureOutput) || File.Exists(assetSceneXenosBlockTextureOutput) ||
             Directory.Exists(materialOutput) || File.Exists(materialOutput) ||
             Directory.Exists(textureOutput) || File.Exists(textureOutput) ||
             Directory.Exists(tgaOutput) || File.Exists(tgaOutput) ||
@@ -100,6 +103,7 @@ public sealed class PreparedPackageGeometryPipelineService
         bool meshPublished = false;
         bool assetScenesPublished = false;
         bool assetSceneXenosTexturesPublished = false;
+        bool assetSceneXenosBlockTexturesPublished = false;
         bool materialPublished = false;
         bool texturePublished = false;
         bool tgaPublished = false;
@@ -114,6 +118,7 @@ public sealed class PreparedPackageGeometryPipelineService
             assetScenesPublished = assetScenes.ScenesWritten > 0;
 
             PreparedPackageAssetSceneXenosTextureResult assetSceneXenosTextures;
+            PreparedPackageAssetSceneXenosBlockTextureResult assetSceneXenosBlockTextures;
             if (assetScenes.TexturesWritten > 0)
             {
                 if (assetSceneTextureEndianMode is null)
@@ -122,12 +127,18 @@ public sealed class PreparedPackageGeometryPipelineService
                 assetSceneXenosTextures = new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
                     root, assetSceneTextureEndianMode.Value, cancellationToken);
                 assetSceneXenosTexturesPublished = Directory.Exists(assetSceneXenosTextureOutput);
+                assetSceneXenosBlockTextures = new PreparedPackageAssetSceneXenosBlockTextureBatchService()
+                    .Convert(root, assetSceneTextureEndianMode.Value, cancellationToken);
+                assetSceneXenosBlockTexturesPublished = Directory.Exists(assetSceneXenosBlockTextureOutput);
             }
             else
             {
                 assetSceneXenosTextures = new PreparedPackageAssetSceneXenosTextureResult(
                     assetSceneXenosTextureOutput, 0, 0, 0, 0, 0,
                     Array.Empty<PreparedPackageAssetSceneXenosTextureItem>(), Array.Empty<string>());
+                assetSceneXenosBlockTextures = new PreparedPackageAssetSceneXenosBlockTextureResult(
+                    assetSceneXenosBlockTextureOutput, 0, 0, 0, 0, 0,
+                    Array.Empty<PreparedPackageAssetSceneXenosBlockTextureItem>(), Array.Empty<string>());
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -232,13 +243,22 @@ public sealed class PreparedPackageGeometryPipelineService
                         .Take(32)));
 
             return new PreparedPackageGeometryPipelineResult(
-                root, meshes, assetScenes, assetSceneXenosTextures, materialShaders, textures, tgaTextures, streams, skeletalAssets,
+                root, meshes, assetScenes, assetSceneXenosTextures, assetSceneXenosBlockTextures, materialShaders, textures, tgaTextures, streams, skeletalAssets,
                 readiness, DateTimeOffset.UtcNow);
         }
         catch
         {
             // Only remove output directories that this invocation successfully
             // published. Never recursively clean the user's original package.
+            if (assetSceneXenosBlockTexturesPublished && Directory.Exists(assetSceneXenosBlockTextureOutput))
+            {
+                try
+                {
+                    FileSystemPathSafety.RejectReparsePoints(assetSceneXenosBlockTextureOutput, "Geometry pipeline rollback output");
+                    Directory.Delete(assetSceneXenosBlockTextureOutput, true);
+                }
+                catch { }
+            }
             if (assetSceneXenosTexturesPublished && Directory.Exists(assetSceneXenosTextureOutput))
             {
                 try
