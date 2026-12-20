@@ -140,6 +140,13 @@ try
     Check("FromScene (in memory) reproduces the AssetScene byte-for-byte", back.Complete && Same(rich, back.Asset!));
     Check("narrowing back to 16-bit is reported", back.Report.Has("IDX-NARROWED"));
 
+    Check("ToScene honors pre-cancellation", Throws<OperationCanceledException>(() =>
+        SceneConverter.ToScene(rich, cancellationToken: new CancellationToken(true))));
+    Check("FromScene honors pre-cancellation", Throws<OperationCanceledException>(() =>
+        SceneConverter.FromScene(sc, side, buf, cancellationToken: new CancellationToken(true))));
+    Check("SceneModel validation honors pre-cancellation", Throws<OperationCanceledException>(() =>
+        SceneValidator.Validate(sc, new CancellationToken(true))));
+
     var sceneText = SceneJson.Serialize(sc);
     var sceneBack = SceneJson.Deserialize(sceneText);
     var sideBytes = SceneSidecarJson.Serialize(side);
