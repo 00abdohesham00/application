@@ -28,12 +28,16 @@ try
         zip.CreateEntry("/rooted.txt");
         zip.CreateEntry("safe/item.bin");
         zip.CreateEntry("safe/item.bin");
+        zip.CreateEntry("CON.txt");
+        zip.CreateEntry("trailing-dot.");
+        zip.CreateEntry("trailing-space ");
+        zip.CreateEntry("bad<name>.dds");
         var link = zip.CreateEntry("link");
         link.ExternalAttributes = unchecked((int)0xA1FF0000);
     }
     var hostile = new ZipArchiveInventoryService().Inspect(hostilePath);
     Check("Flags traversal, rooted paths, duplicate targets, and Unix symbolic links",
-        hostile.UnsafePathCount == 2 && hostile.DuplicatePathCount == 1 && hostile.SymbolicLinkCount == 1 && !hostile.IsSafeToExtractAsListed);
+        hostile.UnsafePathCount == 6 && hostile.DuplicatePathCount == 1 && hostile.SymbolicLinkCount == 1 && !hostile.IsSafeToExtractAsListed);
 
     using var cancelled = new CancellationTokenSource();
     cancelled.Cancel();

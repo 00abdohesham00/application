@@ -105,6 +105,32 @@ public sealed class ZipArchiveInventoryService
         string[] segments = path.Split('/');
         if (segments.Any(segment => segment == "..")) { issue = "Parent-directory traversal segment is unsafe."; return false; }
         if (segments.Any(segment => segment.Contains(':'))) { issue = "Colon-containing path segment is unsafe on Windows targets."; return false; }
+        foreach (string segment in segments)
+        {
+            if (segment.Length == 0) continue;
+            if (segment.EndsWith(".", StringComparison.Ordinal) || segment.EndsWith(" ", StringComparison.Ordinal))
+            { issue = "Trailing dots or spaces are unsafe because Windows normalizes these path names."; return false; }
+            if (segment.Any(character => character < 32 || "<>\\"|?*".Contains(character)))
+            { issue = "Path contains a character that is invalid in Windows file names."; return false; }
+            string deviceStem = segment.Split('.')[0].TrimEnd(' ', '.');
+            if (IsReservedWindowsDeviceName(deviceStem))
+            { issue = "Path uses a reserved Windows device name."; return false; }
+        }
         return true;
+    }
+
+    private static bool IsReservedWindowsDeviceName(string stem)
+    {
+        if (stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            stem.Equals("NUL", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (stem.Length == 4 &&
+            (stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+             stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+            stem[3] is >= '1' and <= '9')
+            return true;
+        return false;
     }
 }
