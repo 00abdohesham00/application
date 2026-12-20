@@ -186,7 +186,7 @@ public partial class TtGamesGhGInventoryWindow : Window
             _closeWhenDone = true;
             _cancellation?.Cancel();
             e.Cancel = true;
-            StatusText.Text = "Cancelling inspection. The window will close when the bounded read stops.";
+            StatusText.Text = "Cancelling the active operation. The window will close when it stops.";
         }
     }
 
