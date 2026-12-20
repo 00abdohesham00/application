@@ -279,7 +279,8 @@ public sealed class Ps4PkgUnencryptedMetadataExtractor
         }
         finally
         {
-            try { if (Directory.Exists(stagingRoot)) Directory.Delete(stagingRoot, true); }
+            try { if (Directory.Exists(stagingRoot)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    stagingRoot, "PS4 metadata extraction staging cleanup"); }
             catch { /* temporary cleanup must not hide the extraction result */ }
         }
     }
