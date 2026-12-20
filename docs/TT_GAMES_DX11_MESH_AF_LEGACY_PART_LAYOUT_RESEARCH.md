@@ -1,0 +1,88 @@
+# TT Games DX11 MESH 0xAF legacy part-layout research
+
+## Purpose and separation from NuRenderMesh
+
+This note records a second, older community-documented MESH 0xAF layout lead. It must remain separate from the newer NuRenderMesh-style MESH >= 0xAD reader.
+
+Two community code paths describe MESH resources in this version range:
+
+- TTGames Explorer Rebirth's `NuMeshSceneBlock` path reads a size word and then a `NuRenderMesh` containing vertex-buffer and index-buffer arrays.
+- The older `ExtractDx11MESH` tool's MESH 0xAF path reads a part list, per-part vertex-list references or definitions, index-list references or definitions, draw ranges, and optional relative-position lists.
+
+These descriptions are not interchangeable. The target game, platform, resource family and exact outer scene context must be established before choosing a parser. A version number alone is insufficient evidence to dispatch to one layout.
+
+## Evidence and provenance
+
+The legacy layout is based on public decompiled community tooling and discussion:
+
+- Decompiled tool repository: https://github.com/AlubJ/TTGames-Extraction-Tools
+- MESH 0xAF extraction log, including part, vertex-list, index-list and draw-range offsets: https://rockraidersunited.com/topic/5644-tt-games-explorer/page/5/
+- Discussion reporting a DX11-vs-NXG vertex/index byte-order change: https://rockraidersunited.com/topic/5644-tt-games-explorer/page/3/
+- Discussion describing relative vertex lists as animation-related and noting that an earlier extractor did not export their frames: https://rockraidersunited.com/topic/7771-tool-extract-mesh-from-_nxgghg-and-_nxggsc/
+
+The published extraction log is for a model named `HEAD_DILOPOSAURUS_DX11`, not a LEGO Batman 3 retail sample. It is evidence of a community-observed layout, not proof that Batman 3 uses the same exact records.
+
+## Observed part-oriented structure
+
+The 0xAF log shows this high-level organization:
+
+1. A big-endian part count follows the MESH marker and version.
+2. Each part begins with an unknown 32-bit field and a vertex-list count.
+3. Each vertex-list slot either defines a new list with an ID or references a previously defined list ID.
+4. A part may define a new index list or reference an existing index-list ID.
+5. Draw metadata includes index offset/count and vertex offset/count.
+6. Additional per-part words follow, including a relative-position-list count and optional relative-position data.
+
+The sample log demonstrates reuse: later parts refer to vertex-list IDs created by an earlier part and reuse an index-list ID. A parser must therefore model buffer identity and references explicitly rather than treating every part as a self-contained vertex/index payload.
+
+The sample also shows distinct vertex streams. For one part, the reported definitions include a position list and a second list containing normal, color, tangent, UV, blend-index and blend-weight attributes. Another part introduces additional lists. Do not assume one interleaved vertex record per part.
+
+## Relative-position lists and animation preservation
+
+A later community discussion identifies relative vertex lists as animation-related vertex movement data and notes that an older extractor did not export their frames. A subsequent tool revision was needed to handle more files with additional relative vertex lists.
+
+This is a critical preservation requirement:
+
+- Do not silently drop relative-position lists when creating an AssetScene.
+- Do not treat them as ordinary static vertex buffers without proving their semantics.
+- Preserve their raw ranges, IDs, counts and per-part associations in a diagnostic representation until a bounded parser and a typed animation/vertex-delta model are validated.
+- If a static-only export is eventually offered, it must report the exact animation-related data omitted and must not label the result lossless.
+
+## Draw-range interpretation
+
+The sample log records per-part index offset/count and vertex offset/count, including multiple parts referencing a shared index list. These fields appear to describe ranges into shared lists, but their units, base conventions, restart values, topology and validation rules are not fully established by the log.
+
+Before converting a part to AssetScene geometry, a future parser must establish and validate:
+
+- whether index offsets/counts are measured in elements or bytes;
+- whether vertex offsets/counts are local to a referenced list or global to the MESH resource;
+- whether indices are absolute, list-relative, or adjusted by the draw vertex base;
+- the primitive topology and any restart/sentinel convention;
+- the exact index scalar width and byte order;
+- the relationship between vertex-list IDs and their per-attribute streams;
+- whether relative-position records modify base positions, other attributes, or a separate animation stream.
+
+A range that merely fits within the file is not enough to establish correct draw semantics.
+
+## Byte-order evidence remains unresolved
+
+The community discussion says DX11 changed vertex and index byte order relative to NXG, but that statement alone does not establish the direction. The older decompiled extractor routes numeric reads through a helper named `BigEndianBitConverter`; the newer NuRenderMesh implementation uses big-endian structure reads but host-little-endian reads for vertex scalar payloads, and its index decoder is explicitly unfinished.
+
+These sources disagree. Porting Studio must keep structural fields, vertex scalar fields and index fields separately configurable in any experimental decoder, and must not promote either implementation's behavior into a Batman 3 format rule without paired retail samples.
+
+## Recommended implementation sequence
+
+1. Keep the existing marker inventory as discovery only.
+2. Add a separate legacy 0xAF diagnostic parser only after its record cursor has been independently reconstructed from the decompiled source; do not extend the NuRenderMesh reader to absorb this layout.
+3. Represent vertex-list and index-list definitions in bounded ID tables. Resolve only references that point to a previously validated definition; reject duplicate IDs, missing references, unsupported forward references and out-of-range IDs.
+4. Keep per-part draw ranges as untrusted metadata until their element/byte units and base conventions are established.
+5. Preserve relative-position lists as typed raw records with source offsets and associations; do not discard them.
+6. Decode one attribute at a time only after its semantic, type, width, offset, stride and byte order are established.
+7. Construct AssetScene streams and submeshes only after the full referenced ranges validate.
+8. Verify using multiple retail samples, including paired PS4 and Xbox 360 versions of the same Batman 3 asset. Compare geometry, UVs, normals, weights, part boundaries and animation-related data.
+
+## Current Porting Studio status
+
+Porting Studio has a bounded structural reader for the newer NuRenderMesh-style >= 0xAD layout. It does not yet parse this legacy part-oriented 0xAF layout, resolve reusable list IDs, decode index values, preserve relative-position records in a typed asset model, or create geometry from either MESH layout.
+
+No retail Batman 3 sample has been validated. No PS4 DX11-to-Xbox 360 NXG geometry conversion, native NXG writer, animation conversion, or playable package is claimed.
