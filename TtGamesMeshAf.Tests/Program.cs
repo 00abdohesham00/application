@@ -917,7 +917,7 @@ Check("NuRenderMesh position decoder supports Float4 attributes and preserves XY
     {
         Stride = 16,
         DataLength = 32,
-        Attributes = new[] { new TtGamesNuVertexAttribute(0, 2, 0, 8) }
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
     };
     TtGamesNuRenderMeshPositionBuffer decoded =
         TtGamesNuRenderMeshPositionDecoder.Decode(fixture, buffer);
@@ -978,7 +978,7 @@ Check("NuRenderMesh position decoder rejects unsupported position attribute type
 {
     var unsupported = nuRenderPositionSummary.VertexBuffers[0] with
     {
-        Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+        Attributes = new[] { new TtGamesNuVertexAttribute(0, 2, 0, 8) }
     };
     Expect<NotSupportedException>(() =>
         TtGamesNuRenderMeshPositionDecoder.Decode(nuRenderPositionFixture, unsupported));
