@@ -208,6 +208,35 @@ try
     Check("Tiled mip package verifier confirms original DDS source identity",
         sourceProvenanceVerified);
 
+    string provenanceMipPath = Path.Combine(
+        provenancePackagePath, "mip-00.bin");
+    byte[] tamperedProvenanceMip = File.ReadAllBytes(provenanceMipPath);
+    tamperedProvenanceMip[0] ^= 0x5A;
+    File.WriteAllBytes(provenanceMipPath, tamperedProvenanceMip);
+    string provenanceManifestPath = Path.Combine(
+        provenancePackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
+    JsonNode provenanceManifestNode = JsonNode.Parse(File.ReadAllText(provenanceManifestPath))!;
+    provenanceManifestNode["mips"]![0]!["sha256"] =
+        Convert.ToHexString(SHA256.HashData(tamperedProvenanceMip));
+    File.WriteAllText(provenanceManifestPath, provenanceManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    bool ddsIntegrityOnlyAcceptsRehashedPayload = false;
+    try
+    {
+        _ = Xbox360TiledDdsMipPackageVerifier.Verify(provenancePackagePath);
+        ddsIntegrityOnlyAcceptsRehashedPayload = true;
+    }
+    catch { }
+    bool ddsSourceAwareRejectsRehashedPayload = false;
+    try
+    {
+        _ = Xbox360TiledDdsMipPackageVerifier.Verify(
+            provenancePackagePath, originalSourcePath: provenanceSourcePath);
+    }
+    catch (InvalidDataException) { ddsSourceAwareRejectsRehashedPayload = true; }
+    Check("Source-aware DDS verification rejects a modified mip even after its manifest hash is recalculated",
+        ddsIntegrityOnlyAcceptsRehashedPayload && ddsSourceAwareRejectsRehashedPayload);
+
     provenanceSource[provenanceSource.Length - 1] ^= 0xA5;
     File.WriteAllBytes(provenanceSourcePath, provenanceSource);
     bool sourceProvenanceTamperRejected = false;
