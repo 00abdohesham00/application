@@ -981,6 +981,82 @@ Check("GHG inventory opt-in routes MESH 0xAD candidates through NuRenderMesh str
     }
 });
 
+Check("NuRenderMesh candidate sample exporter packages the exact bounded source range", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-sample-fixture.ghg");
+        using (var stream = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write("02UN"u8);
+            WriteU32BigEndian(stream, 1);
+            stream.Write(nuRenderFixture);
+        }
+
+        TtGamesGhGChunkInventory inventory = new TtGamesGhGChunkInventoryReader().Read(
+            sourcePath, includeNuRenderMeshAf: true);
+        TtGamesNuRenderMeshBlockSummary block = inventory.NuRenderMeshBlocks.Single();
+        string outputPath = Path.Combine(directory, "candidate-samples.zip");
+        TtGamesNuRenderMeshBlockSampleSummary summary =
+            TtGamesNuRenderMeshBlockSampleExporter.Export(sourcePath, inventory, outputPath);
+        using ZipArchive archive = ZipFile.OpenRead(outputPath);
+        ZipArchiveEntry sampleEntry = archive.Entries.Single(entry => entry.FullName.EndsWith(".bin", StringComparison.Ordinal));
+        using var sampleStream = sampleEntry.Open();
+        using var sampleBytes = new MemoryStream();
+        sampleStream.CopyTo(sampleBytes);
+        byte[] sourceBytes = File.ReadAllBytes(sourcePath);
+        int expectedOffset = checked((int)block.MarkerOffset - 4);
+        int expectedLength = checked((int)block.OuterBlockSize + 4);
+        ZipArchiveEntry manifestEntry = archive.GetEntry("manifest.json")
+            ?? throw new Exception("Candidate sample manifest was not included.");
+        using var manifestReader = new StreamReader(manifestEntry.Open());
+        string manifest = manifestReader.ReadToEnd();
+        if (summary.SampleCount != 1 || summary.SampleBytes != expectedLength ||
+            sampleBytes.ToArray().Length != expectedLength ||
+            !sampleBytes.ToArray().SequenceEqual(sourceBytes.AsSpan(expectedOffset, expectedLength).ToArray()) ||
+            !manifest.Contains("provisional", StringComparison.OrdinalIgnoreCase) ||
+            archive.GetEntry("inventory.json") is null)
+            throw new Exception("Candidate sample archive did not preserve the exact range or its provisional-boundary disclosure.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
+Check("NuRenderMesh candidate sample exporter rejects a changed source without replacing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-changed-source.ghg");
+        using (var stream = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write("02UN"u8);
+            WriteU32BigEndian(stream, 1);
+            stream.Write(nuRenderFixture);
+        }
+        TtGamesGhGChunkInventory inventory = new TtGamesGhGChunkInventoryReader().Read(
+            sourcePath, includeNuRenderMeshAf: true);
+        byte[] changed = File.ReadAllBytes(sourcePath);
+        changed[^1] ^= 0x5A;
+        File.WriteAllBytes(sourcePath, changed);
+        string outputPath = Path.Combine(directory, "existing-samples.zip");
+        byte[] sentinel = "preserve-existing-output"u8.ToArray();
+        File.WriteAllBytes(outputPath, sentinel);
+        Expect<InvalidDataException>(() =>
+            TtGamesNuRenderMeshBlockSampleExporter.Export(sourcePath, inventory, outputPath));
+        if (!File.ReadAllBytes(outputPath).SequenceEqual(sentinel) ||
+            Directory.GetFiles(directory, "*.tmp").Length != 0)
+            throw new Exception("Changed-source rejection replaced output or left a temporary archive.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 byte[] nuRenderPositionFixture = (byte[])nuRenderFixture.Clone();
 float[] nuRenderPositionValues = [1f, 2f, 3f, 4f, 5f, 6f];
 for (int i = 0; i < nuRenderPositionValues.Length; i++)
