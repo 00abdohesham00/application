@@ -875,7 +875,7 @@ Check("NuRenderMesh reader preserves a declared four-byte index size without gue
         index.DataOffset != nuRenderIndexPayloadOffset ||
         index.DataLength != 6 ||
         summary.ParsedEndOffset != fixture.Length ||
-        !summary.Warnings.Any(warning => warning.Contains("index element-size", StringComparison.OrdinalIgnoreCase)))
+        !summary.Warnings.Any(warning => warning.Contains("index element width", StringComparison.OrdinalIgnoreCase)))
         throw new Exception("Reader did not preserve the declared index-size field and provisional two-byte cursor extent.");
 });
 
