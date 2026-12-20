@@ -1,3 +1,10 @@
+## 2026-12-20 — End-to-end BC1/BC2/BC3/BC5 batch regression coverage
+
+- Added prepared-package fixtures for all four supported BC block formats, each with a four-level mip chain, selected endian mode, tiled payload and schema-v1 resource-layout sidecar.
+- The batch verifier independently replays all four formats and rejects payload changes, descriptor package-hash tampering, altered source inventory counters and unreported output files.
+- Corrected the test fixtures so their AssetScene material references and stored lowercase descriptor hashes match the production schema.
+- **Windows CI:** [run #50558508945](https://github.com/00abdohesham00/application/actions/runs/50558508945) passed the WPF Release build (0 warnings, 0 errors), ObjAssetScene.Tests (56 passed, 0 failed), prepared-package skeletal integration (170 passed, 0 failed), core asset-model (134 passed, 0 failed), core bridge (17 passed, 0 failed), Xenos DDS tiler (121 passed, 0 failed), semantic validation (28 passed, 0 failed), shader generation (33 passed, 0 failed), vertex-stream (41 passed, 0 failed), and source-asset cancellation (11 passed, 0 failed). The workflow's full regression step remains skipped by its current trigger policy.
+
 ## 2026-12-20 — AssetScene BC texture batch and WPF integration
 
 - Added a separate prepared-package batch workflow for linear 2D BC1, BC2, BC3 and BC5 AssetScene textures. Each explicit mip level is endian-adjusted, tiled with block-aware pitch and page alignment, independently untile/read-back verified, and recorded with its own offset, length and SHA-256.
@@ -5,7 +12,7 @@
 - Integrated BC conversion into the prepared-package geometry pipeline and added a standalone WPF entry point with explicit endian selection, converted/skipped counts, output size and skip reasons. Pipeline rollback removes both RGBA8 and BC output directories if a later stage fails.
 - Extended readiness auditing to discover BC descriptors, reject orphaned BC payloads and include their address/guest-storage findings. Existing RGBA8/BGRA8 AssetScene texture conversion remains a separate batch.
 - **Scope limit:** only linear non-array 2D BC1/2/3/5 and RGBA8/BGRA8 intermediates are supported. BC6H/BC7, arrays, cubemaps, volumes, packed mip-tail serialization, native XPR/XG containers and game-runtime compatibility are not implemented.
-- **Windows CI:** [run #50557307989](https://github.com/00abdohesham00/application/actions/runs/50557307989) passed the WPF Release build (0 warnings, 0 errors) and all configured focused suites, including ObjAssetScene.Tests (54 passed), core asset-model (134 passed), core bridge (17 passed), Xenos DDS tiler (121 passed), semantic validation (28 passed), shader generation (33 passed), vertex-stream (41 passed), and source-asset cancellation (11 passed). The workflow's full regression step was skipped by its current trigger policy.
+- **Windows CI:** [run #50558508945](https://github.com/00abdohesham00/application/actions/runs/50558508945) passed the WPF Release build (0 warnings, 0 errors) and all configured focused suites, including ObjAssetScene.Tests (56 passed), core asset-model (134 passed), core bridge (17 passed), Xenos DDS tiler (121 passed), semantic validation (28 passed), shader generation (33 passed), vertex-stream (41 passed), and source-asset cancellation (11 passed). The workflow's full regression step was skipped by its current trigger policy.
 
 ## 2026-12-20 — BC Xenos orphan-payload regression coverage
 
