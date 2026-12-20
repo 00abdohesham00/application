@@ -238,6 +238,14 @@ try
         cmp.Any(message => message.Contains("model byte order differs")) &&
         !cmp.Any(message => message.Contains("animation byte order differs")) &&
         cmp.Any(message => message.Contains("not yet sample-verified")));
+    var ps4WithoutAnimationProfile = Profiles.Lb3Ps4 with
+    {
+        AssetFamilies = Profiles.Lb3Ps4.AssetFamilies
+            .Where(family => family.AssetKind != "animation").ToArray()
+    };
+    Check("profile comparison warns when a target asset family has no source profile",
+        Profiles.Compare(ps4WithoutAnimationProfile, Profiles.Lb3X360)
+            .Any(message => message.Contains("No source asset-family profile exists for target animation")));
     Check("profile lookup is case-insensitive; unknown returns null", Profiles.Find("LEGOBATMAN3.PS4") != null && Profiles.Find("nope") == null);
     Check("generic target profile carries evidence for every limit and no title-specific limits",
         Profiles.Xbox360Generic.Limits.Values.All(l => l.Evidence.Length > 10) && !Profiles.Xbox360Generic.Limits.Keys.Any(k => k.Contains("lego")));
