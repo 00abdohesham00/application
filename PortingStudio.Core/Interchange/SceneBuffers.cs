@@ -31,10 +31,15 @@ public static class SceneBuffers
         return true;
     }
 
-    public static byte[] WidenIndices(IndexBuffer ib)
+    public static byte[] WidenIndices(IndexBuffer ib, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var o = new byte[checked(ib.Count * 4)];
-        for (int i = 0; i < ib.Count; i++) BitConverter.TryWriteBytes(o.AsSpan(i * 4, 4), ib.Read(i));
+        for (int i = 0; i < ib.Count; i++)
+        {
+            if ((i & 4095) == 0) cancellationToken.ThrowIfCancellationRequested();
+            BitConverter.TryWriteBytes(o.AsSpan(i * 4, 4), ib.Read(i));
+        }
         return o;
     }
 }
