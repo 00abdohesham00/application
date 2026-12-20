@@ -831,12 +831,16 @@ Check("NuRenderMesh reader defaults a zero index element-size field to two bytes
         throw new Exception("Zero-width fallback did not preserve the observed two-byte payload extent.");
 });
 
-Check("NuRenderMesh reader rejects unsupported declared index element widths", () =>
+Check("NuRenderMesh reader preserves unknown declared index widths with the two-byte fallback", () =>
 {
     byte[] fixture = MakeNuRenderMeshFixture(
-        out _, out _, out _, out _, declaredIndexElementSize: 3);
-    Expect<InvalidDataException>(() =>
-        new TtGamesNuRenderMeshBlockReader().Read(fixture, 4));
+        out _, out _, out _, out long indexPayloadOffset, declaredIndexElementSize: 3);
+    var summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    if (summary.IndexBuffers[0].DeclaredElementSize != 3 ||
+        summary.IndexBuffers[0].DataOffset != indexPayloadOffset ||
+        summary.IndexBuffers[0].DataLength != 6 ||
+        summary.ParsedEndOffset != fixture.Length)
+        throw new Exception("Unknown index-size metadata was not preserved with the established two-byte cursor extent.");
 });
 
 Check("NuRenderMesh reader inventories extended opaque attribute widths while decoding only Position", () =>
