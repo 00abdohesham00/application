@@ -222,62 +222,69 @@ public static class TtGamesNuRenderMeshPointCloudObjExporter
                             TtGamesGhGChunkInventoryReader.MaximumNuRenderMeshParseAttempts)
                             throw new InvalidDataException("NuRenderMesh point-cloud buffer attempts exceed the safety limit.");
 
+                        if (buffer.VertexCount == 0)
+                            continue;
+                        if (buffer.VertexCount > MaximumPointCloudVertices - exportedVertices)
+                        {
+                            warnings.Add(
+                                $"NuRenderMesh MESH at 0x{block.MarkerOffset:X}, vertex buffer {buffer.Index}: point-cloud vertex count would exceed the {MaximumPointCloudVertices:N0} limit.");
+                            continue;
+                        }
+
+                        TtGamesNuVertexAttribute? positionAttribute = buffer.Attributes.FirstOrDefault(
+                            attribute => attribute.Semantic == 0);
+                        long validatedVertices = 0;
                         try
                         {
-                            if (buffer.VertexCount == 0)
-                                continue;
-                            if (buffer.VertexCount > MaximumPointCloudVertices - exportedVertices)
-                                throw new InvalidDataException(
-                                    $"Point-cloud vertex count would exceed the {MaximumPointCloudVertices:N0} limit.");
-
-                            TtGamesNuVertexAttribute positionAttribute = buffer.Attributes.FirstOrDefault(
-                                attribute => attribute.Semantic == 0)
-                                ?? throw new NotSupportedException("Vertex buffer has no Position (semantic 0) attribute.");
-                            writer.WriteLine(
-                                $"o NuRenderMesh_{block.MarkerOffset:X}_vertex_buffer_{buffer.Index:D4}");
-                            writer.WriteLine(
-                                $"# VertexCount={buffer.VertexCount} Stride={buffer.Stride} PositionOffset={positionAttribute.Offset} SourceOffset=0x{buffer.DataOffset:X}");
-                            writer.WriteLine("# CoordinateSystem=unknown; values are copied as decoded, without axis/unit conversion.");
-
-                            long firstObjVertex = exportedVertices + 1;
-                            long writtenVertices = 0;
-                            foreach (Vector3 position in TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+                            foreach (Vector3 _ in TtGamesNuRenderMeshPositionDecoder.DecodePositions(
                                 source, inventory.SourceBytes, buffer, cancellationToken))
-                            {
-                                writer.Write("v ");
-                                writer.Write(position.X.ToString("R", CultureInfo.InvariantCulture));
-                                writer.Write(' ');
-                                writer.Write(position.Y.ToString("R", CultureInfo.InvariantCulture));
-                                writer.Write(' ');
-                                writer.WriteLine(position.Z.ToString("R", CultureInfo.InvariantCulture));
-                                writtenVertices++;
-                            }
-                            if (writtenVertices != buffer.VertexCount)
-                                throw new InvalidDataException("Decoded point count did not match the vertex-buffer count.");
-
-                            for (long start = 0; start < writtenVertices; start += PointElementLineSize)
-                            {
-                                cancellationToken.ThrowIfCancellationRequested();
-                                int count = checked((int)Math.Min(PointElementLineSize, writtenVertices - start));
-                                writer.Write('p');
-                                for (int index = 0; index < count; index++)
-                                {
-                                    writer.Write(' ');
-                                    writer.Write((firstObjVertex + start + index).ToString(CultureInfo.InvariantCulture));
-                                }
-                                writer.WriteLine();
-                            }
-
-                            writer.WriteLine();
-                            exportedBuffers++;
-                            exportedVertices += writtenVertices;
+                                validatedVertices++;
+                            if (validatedVertices != buffer.VertexCount)
+                                throw new InvalidDataException(
+                                    "Decoded point count did not match the vertex-buffer count.");
                         }
                         catch (Exception ex) when (
                             ex is InvalidDataException or NotSupportedException or OverflowException or EndOfStreamException)
                         {
                             warnings.Add(
                                 $"NuRenderMesh MESH at 0x{block.MarkerOffset:X}, vertex buffer {buffer.Index}: {ex.Message}");
+                            continue;
                         }
+
+                        writer.WriteLine(
+                            $"o NuRenderMesh_{block.MarkerOffset:X}_vertex_buffer_{buffer.Index:D4}");
+                        writer.WriteLine(
+                            $"# VertexCount={buffer.VertexCount} Stride={buffer.Stride} PositionOffset={positionAttribute?.Offset} SourceOffset=0x{buffer.DataOffset:X}");
+                        writer.WriteLine("# CoordinateSystem=unknown; values are copied as decoded, without axis/unit conversion.");
+
+                        long firstObjVertex = exportedVertices + 1;
+                        foreach (Vector3 position in TtGamesNuRenderMeshPositionDecoder.DecodePositions(
+                            source, inventory.SourceBytes, buffer, cancellationToken))
+                        {
+                            writer.Write("v ");
+                            writer.Write(position.X.ToString("R", CultureInfo.InvariantCulture));
+                            writer.Write(' ');
+                            writer.Write(position.Y.ToString("R", CultureInfo.InvariantCulture));
+                            writer.Write(' ');
+                            writer.WriteLine(position.Z.ToString("R", CultureInfo.InvariantCulture));
+                        }
+
+                        for (long start = 0; start < validatedVertices; start += PointElementLineSize)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            int count = checked((int)Math.Min(PointElementLineSize, validatedVertices - start));
+                            writer.Write('p');
+                            for (int index = 0; index < count; index++)
+                            {
+                                writer.Write(' ');
+                                writer.Write((firstObjVertex + start + index).ToString(CultureInfo.InvariantCulture));
+                            }
+                            writer.WriteLine();
+                        }
+
+                        writer.WriteLine();
+                        exportedBuffers++;
+                        exportedVertices += validatedVertices;
                     }
                 }
 
