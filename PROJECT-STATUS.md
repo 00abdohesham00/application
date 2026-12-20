@@ -1,3 +1,10 @@
+## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
+
+- Inspected the decompiled ExtractDx11MESH inheritance chain rather than relying only on the tool's top-level reader. The legacy 0xAF path reads structural fields and float/half vertex scalars as big-endian, but its inherited DX11 index-list override reads 16-bit index values with host `BitConverter.ToUInt16` (little-endian on Windows/.NET).
+- Corrected the earlier broad byte-order statement in `docs/TT_GAMES_DX11_MESH_AF_RESEARCH.md` and recorded the exact cursor/reference-counter details in `docs/TT_GAMES_DX11_MESH_AF_LEGACY_PART_LAYOUT_RESEARCH.md`.
+- The old tool initializes its shared reference counter to 5; per-part and relative-position records also advance it. Its relative-position sentinel scan is unbounded and must not be copied as-is.
+- This is reverse-engineering evidence from decompiled community tooling, not validation against a retail Batman 3 PS4 sample. No production decoder or geometry conversion is claimed. Documentation-only CI has not yet been observed.
+
 ## 2026-12-20 — Separate legacy DX11 MESH 0xAF part-layout research
 
 - Cross-checked the older decompiled ExtractDx11MESH path against the newer TTGames Explorer Rebirth NuRenderMesh reader and documented why they must remain separate despite overlapping version coverage.
