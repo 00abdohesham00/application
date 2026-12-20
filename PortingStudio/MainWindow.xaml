@@ -367,6 +367,14 @@
                     Background="#28745B"
                     ToolTip="Verify archive provenance and candidate hashes, structurally inspect GLB 2.0 files, convert supported embedded triangle geometry to read-back-validated PSMB, then import and validate typed AssetScene JSON. PSMB is not a native Xbox 360 mesh resource."/>
             <Button DockPanel.Dock="Right"
+                    Content="Convert Verified ZIP OBJs"
+                    Click="ConvertZipObjCandidates_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#496C75"
+                    ToolTip="Verify archive provenance and extension-only OBJ candidates, import supported MTL diffuse textures into typed AssetScene, and produce PSMB intermediates validated by the production reader. Coordinate conventions remain unknown; PSMB is not native Xbox 360 output."/>
+            <Button DockPanel.Dock="Right"
                     Content="Package Verified ZIP DDS Mips"
                     Click="PackageZipDdsCandidates_Click"
                     VerticalAlignment="Center"
