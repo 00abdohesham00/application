@@ -1060,6 +1060,56 @@ Check("NuRenderMesh point-cloud exporter writes only positions and OBJ point ele
     }
 });
 
+Check("NuRenderMesh point-cloud exporter writes Float4 positions as XYZ points", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        int payloadOffset = checked((int)nuRenderVertexPayloadOffset);
+        byte[] fixture = new byte[nuRenderPositionFixture.Length + 8];
+        Array.Copy(nuRenderPositionFixture, 0, fixture, 0, payloadOffset);
+        float[] values = [1f, 2f, 3f, 1f, 4f, 5f, 6f, 1f];
+        for (int i = 0; i < values.Length; i++)
+            BinaryPrimitives.WriteInt32LittleEndian(
+                fixture.AsSpan(payloadOffset + i * 4, 4),
+                BitConverter.SingleToInt32Bits(values[i]));
+        Array.Copy(nuRenderPositionFixture, payloadOffset + 24,
+            fixture, payloadOffset + 32, nuRenderPositionFixture.Length - payloadOffset - 24);
+
+        var buffer = nuRenderPositionSummary.VertexBuffers[0] with
+        {
+            Stride = 16,
+            DataLength = 32,
+            Attributes = new[] { new TtGamesNuVertexAttribute(0, 4, 0, 16) }
+        };
+        var block = nuRenderPositionSummary with { VertexBuffers = new[] { buffer } };
+        string sourcePath = Path.Combine(directory, "nure-float4.ghg");
+        File.WriteAllBytes(sourcePath, fixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), fixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { block }
+        };
+        string outputPath = Path.Combine(directory, "float4.obj");
+        TtGamesMeshAfPointCloudExportSummary result =
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string obj = File.ReadAllText(outputPath);
+        if (result.VertexCount != 2 ||
+            !obj.Contains("v 1 2 3", StringComparison.Ordinal) ||
+            !obj.Contains("v 4 5 6", StringComparison.Ordinal))
+            throw new Exception("Float4 point-cloud export did not emit the expected XYZ values.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 Check("NuRenderMesh point-cloud exporter never publishes partial vertices from an invalid buffer", () =>
 {
     string directory = MakeTempDirectory();
