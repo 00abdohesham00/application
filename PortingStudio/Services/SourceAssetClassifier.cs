@@ -22,6 +22,7 @@ public enum SourceAssetKind
     MtlMaterialCandidate,
     TtGamesDatCandidate,
     TtGamesHdrCandidate,
+    TtGamesGhGResourceCandidate,
     GameSpecificBinaryCandidate,
     TgaTexture
 }
@@ -609,7 +610,9 @@ public sealed class SourceAssetClassifier
             ".mtl" => (SourceAssetKind.MtlMaterialCandidate, "wavefront-mtl-candidate", "Wavefront MTL material text"),
             ".dat" => (SourceAssetKind.TtGamesDatCandidate, "ttgames-dat-candidate", "TT Games DAT archive candidate"),
             ".hdr" => (SourceAssetKind.TtGamesHdrCandidate, "ttgames-hdr-candidate", "TT Games HDR companion candidate"),
-            ".ghg" or ".gsc" or ".tsh" or ".an4" or ".cu3" or ".cd" or ".apj" =>
+            ".ghg" or ".gsc" =>
+                (SourceAssetKind.TtGamesGhGResourceCandidate, "ttgames-ghg-gsc-candidate", "TT Games GHG/GSC model-resource container"),
+            ".tsh" or ".an4" or ".cu3" or ".cd" or ".apj" =>
                 (SourceAssetKind.GameSpecificBinaryCandidate, "ttgames-game-resource-candidate", "game-specific TT Games resource"),
             ".pkg" => (SourceAssetKind.Ps4Package, "ps4-pkg-candidate", "PlayStation 4 package"),
             ".sfo" => (SourceAssetKind.Ps4ParamSfo, "param-sfo-candidate", "PARAM.SFO metadata"),
