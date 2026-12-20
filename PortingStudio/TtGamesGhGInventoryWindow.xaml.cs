@@ -56,6 +56,7 @@ public partial class TtGamesGhGInventoryWindow : Window
                 $"Inspected {result.SourceBytes:N0} bytes. MESH: {result.MeshChunks.Count}; " +
                 $"TXGH: {result.TxghChunks.Count}; IVL5: {result.Ivl5Chunks.Count}; " +
                 $"parsed INFO: {result.InfoBlocks.Count}; parsed NTBL: {result.NameTables.Count}; " +
+                $"NuRenderMesh layouts: {result.NuRenderMeshBlocks.Count}; " +
                 $"other candidate markers: {result.CandidateChunks.Count}. " +
                 $"SHA-256: {result.SourceSha256}.";
         }
