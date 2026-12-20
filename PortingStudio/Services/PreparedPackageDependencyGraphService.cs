@@ -301,11 +301,14 @@ public sealed class PreparedPackageDependencyGraphService
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (image.ValueKind != JsonValueKind.Object || HasDuplicateProperties(image) ||
-                    !image.TryGetProperty("FileName", out JsonElement fileElement) ||
+                    (!image.TryGetProperty("fileName", out JsonElement fileElement) &&
+                     !image.TryGetProperty("FileName", out fileElement)) ||
                     fileElement.ValueKind != JsonValueKind.String ||
-                    !image.TryGetProperty("ByteLength", out JsonElement lengthElement) ||
+                    (!image.TryGetProperty("byteLength", out JsonElement lengthElement) &&
+                     !image.TryGetProperty("ByteLength", out lengthElement)) ||
                     !lengthElement.TryGetInt32(out int byteLength) || byteLength is <= 0 or > 64 * 1024 * 1024 ||
-                    !image.TryGetProperty("Sha256", out JsonElement hashElement) ||
+                    (!image.TryGetProperty("sha256", out JsonElement hashElement) &&
+                     !image.TryGetProperty("Sha256", out hashElement)) ||
                     hashElement.ValueKind != JsonValueKind.String)
                     throw new InvalidDataException("GLB material image inventory entry is malformed.");
                 string fileName = fileElement.GetString() ?? string.Empty;
