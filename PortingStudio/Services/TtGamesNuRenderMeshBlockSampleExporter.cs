@@ -83,6 +83,7 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
         if (!Path.GetExtension(outputFullPath).Equals(".zip", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Candidate HSEM sample destination must be a .zip archive.");
         if (inventory.SourceBytes is <= 0 or > TtGamesGhGChunkInventoryReader.MaximumFileBytes ||
+            string.IsNullOrWhiteSpace(inventory.SourceSha256) ||
             inventory.SourceSha256.Length != 64 ||
             !inventory.SourceSha256.All(Uri.IsHexDigit))
             throw new InvalidDataException("Inventory source size or SHA-256 metadata is invalid.");

@@ -1057,6 +1057,35 @@ Check("NuRenderMesh candidate sample exporter rejects a changed source without r
     }
 });
 
+Check("NuRenderMesh candidate sample exporter honors pre-cancellation without publishing output", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-cancel-fixture.ghg");
+        using (var stream = new FileStream(sourcePath, FileMode.CreateNew, FileAccess.Write))
+        {
+            stream.Write("02UN"u8);
+            WriteU32BigEndian(stream, 1);
+            stream.Write(nuRenderFixture);
+        }
+        TtGamesGhGChunkInventory inventory = new TtGamesGhGChunkInventoryReader().Read(
+            sourcePath, includeNuRenderMeshAf: true);
+        string outputPath = Path.Combine(directory, "cancelled-samples.zip");
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Expect<OperationCanceledException>(() =>
+            TtGamesNuRenderMeshBlockSampleExporter.Export(
+                sourcePath, inventory, outputPath, cancellation.Token));
+        if (File.Exists(outputPath) || Directory.GetFiles(directory, "*.tmp").Length != 0)
+            throw new Exception("Pre-cancelled candidate sample export created output or left a temporary archive.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 byte[] nuRenderPositionFixture = (byte[])nuRenderFixture.Clone();
 float[] nuRenderPositionValues = [1f, 2f, 3f, 4f, 5f, 6f];
 for (int i = 0; i < nuRenderPositionValues.Length; i++)
