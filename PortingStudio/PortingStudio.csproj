@@ -5,6 +5,7 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>PortingStudio</RootNamespace>
     <AssemblyName>PS4Xbox360PortingStudio</AssemblyName>
   </PropertyGroup>

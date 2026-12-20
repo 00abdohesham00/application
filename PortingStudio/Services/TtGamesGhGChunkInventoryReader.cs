@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using System.IO.MemoryMappedFiles;
 
 namespace PortingStudio.Services;
 
@@ -64,7 +65,7 @@ public sealed class TtGamesGhGChunkInventoryReader
         ("WMSH", "HSMW"u8.ToArray())
     ];
 
-    public TtGamesGhGChunkInventory Read(
+    public unsafe TtGamesGhGChunkInventory Read(
         string filePath, CancellationToken cancellationToken = default,
         bool includeLegacyDx11MeshAf = false, bool includeNxgMeshAf = false,
         bool includeNuRenderMeshAf = false)
@@ -80,30 +81,27 @@ public sealed class TtGamesGhGChunkInventoryReader
             throw new FileNotFoundException("TT Games GHG/GSC source was not found.", fullPath);
         FileSystemPathSafety.RejectReparsePoints(fullPath, "TT Games GHG/GSC source");
 
-        byte[] bytes;
-        using (var stream = new FileStream(
+        using var stream = new FileStream(
             fullPath, FileMode.Open, FileAccess.Read, FileShare.Read,
-            128 * 1024, FileOptions.SequentialScan))
+            128 * 1024, FileOptions.RandomAccess);
+        if (stream.Length is <= 0 or > MaximumFileBytes)
+            throw new InvalidDataException("GHG/GSC source must be between 1 byte and 512 MiB.");
+        long declaredLength = stream.Length;
+        using var mappedFile = MemoryMappedFile.CreateFromFile(
+            stream, null, 0, MemoryMappedFileAccess.Read,
+            HandleInheritability.None, leaveOpen: true);
+        using var view = mappedFile.CreateViewAccessor(
+            0, declaredLength, MemoryMappedFileAccess.Read);
+        byte* mappedPointer = null;
+        view.SafeMemoryMappedViewHandle.AcquirePointer(ref mappedPointer);
+        try
         {
-            if (stream.Length is <= 0 or > MaximumFileBytes)
-                throw new InvalidDataException("GHG/GSC source must be between 1 byte and 512 MiB.");
-            long declaredLength = stream.Length;
-            bytes = new byte[checked((int)declaredLength)];
-            int offset = 0;
-            while (offset < bytes.Length)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int read = stream.Read(bytes, offset, Math.Min(128 * 1024, bytes.Length - offset));
-                if (read == 0)
-                    throw new EndOfStreamException("GHG/GSC source ended before its declared file length.");
-                offset = checked(offset + read);
-            }
-            if (stream.Length != declaredLength || offset != bytes.Length)
-                throw new IOException("GHG/GSC source length changed while it was being read.");
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        ReadOnlySpan<byte> data = bytes;
+            mappedPointer += checked((int)view.PointerOffset);
+            cancellationToken.ThrowIfCancellationRequested();
+            // The mapped span avoids a second, 512-MiB-capable managed byte[] copy.
+            // No span or pointer escapes this method; the returned inventory owns
+            // only validated metadata, offsets, hashes and decoded summaries.
+            ReadOnlySpan<byte> data = new(mappedPointer, checked((int)declaredLength));
         var markerDefinitions = new List<(string FourCc, byte[] Marker)>
         {
             ("RESH", "HSER"u8.ToArray()),
@@ -285,8 +283,8 @@ public sealed class TtGamesGhGChunkInventoryReader
             warnings.Add("The experimental NuRenderMesh-style MESH 0xAF parser was explicitly enabled. Its layout overlaps in version coverage with legacy DX11 and NXG MESH 0xAF; parser success alone does not identify the platform or certify the interpretation.");
 
         return new(
-            Path.GetFileName(fullPath), bytes.LongLength,
-            Convert.ToHexString(SHA256.HashData(bytes)),
+            Path.GetFileName(fullPath), declaredLength,
+            Convert.ToHexString(SHA256.HashData(data)),
             resourceHeaders.AsReadOnly(), nu20Versions.AsReadOnly(),
             mesh.AsReadOnly(), txgh.AsReadOnly(), ivl5.AsReadOnly(),
             candidateChunks.AsReadOnly(), warnings.AsReadOnly())
@@ -297,6 +295,11 @@ public sealed class TtGamesGhGChunkInventoryReader
             LegacyDx11MeshAfBlocks = legacyDx11MeshAfBlocks.AsReadOnly(),
             NxgMeshAfBlocks = nxgMeshAfBlocks.AsReadOnly()
         };
+        }
+        finally
+        {
+            view.SafeMemoryMappedViewHandle.ReleasePointer();
+        }
     }
 
     private const int MaximumMetadataStringBytes = 4 * 1024 * 1024;
