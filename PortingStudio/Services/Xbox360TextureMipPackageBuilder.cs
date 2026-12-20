@@ -182,6 +182,13 @@ public sealed class Xbox360TextureMipPackageBuilder
                 manifestStream.Flush(flushToDisk: true);
             }
             cancellationToken.ThrowIfCancellationRequested();
+            Xbox360TextureMipPackageVerificationReport verification =
+                new Xbox360TextureMipPackageVerifier().Verify(manifestPath, source, cancellationToken);
+            if (!verification.IsValid || !verification.SourceVerified)
+                throw new InvalidDataException(
+                    "Staged texture mip package failed package/source verification: " +
+                    string.Join("; ", verification.Errors.Take(16)));
+
             if (Directory.Exists(output) || File.Exists(output))
                 throw new IOException("Texture package destination appeared during conversion.");
             Directory.Move(staging, output);
