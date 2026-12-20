@@ -111,6 +111,22 @@ Both paths emit schema-v1 resource-layout sidecars with package identity and per
 
 These remain surface intermediates. BC6H/BC7, arrays, cubemaps, volumes, packed mip-tail serialization, native XPR/XG container generation and target-game runtime compatibility are not supported by these AssetScene batches.
 
+## Native XPR/XPR2 evidence boundary
+
+The available public material is not sufficient to define a safe, generic Xbox 360 XPR/XG writer:
+
+- The xboxdevwiki XPR page documents an XPR resource table and an XPR0 header, but its texture description uses NV097 registers and the NV2A GPU. It also marks parts of the resource-entry structure as incomplete. This is original-Xbox evidence, not a verified Xenos/Xbox 360 serialization specification.
+- Community reports identify an XPR2 marker in some Xbox 360 game data, but also describe title-specific file counts, names, offsets, payload sizes and differing archive layouts. A four-byte magic marker is not a complete container specification.
+- Xenia's TextureInfo model is useful for the runtime texture state (format, endian, dimension, pitch, mip range, tiled/packed-mip flags and base/mip memory ranges). It describes guest GPU memory interpretation, not the on-disk XPR/XG resource table or title-specific registration data.
+
+Therefore, the project must not copy the NV2A XPR0 header, assume every XPR2 file has one universal layout, or serialize the Xenia TextureInfo structure as a file header. A native writer remains blocked on a legally obtained Xbox 360 reference asset from the target title, independently verified resource-table parsing, and evidence for the title's payload placement and alignment rules.
+
+References:
+- Original-Xbox XPR description (including its NV2A/NV097 context and incomplete structure notes): https://xboxdevwiki.net/XPR
+- Xenia runtime texture metadata: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_info.h
+- Xenia texture addressing and packed-mip research: https://github.com/xenia-project/xenia/blob/master/src/xenia/gpu/texture_address.h
+- Community XPR2 marker observations (anecdotal, title-specific, not a normative format spec): https://forums.operationsports.com/forums/forum/hockey/ea-sports-nhl/ea-sports-nhl-legacy/850162-xbox-360-legacy-texture-modding/page9
+
 ## Recommended implementation sequence
 
 1. Continue to keep all current TGA, DDS and AssetScene outputs explicitly labeled as intermediate tiled surfaces/packages.
