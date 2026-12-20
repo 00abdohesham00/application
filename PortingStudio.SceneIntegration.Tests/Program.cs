@@ -163,6 +163,11 @@ try
     var rd = SceneInterchangePackage.Read(pkg);
     var viaDisk = SceneConverter.FromScene(rd.Scene, rd.Sidecar, rd.Buffers);
     Check("round trip through the on-disk package", viaDisk.Complete && Same(rich, viaDisk.Asset!));
+    Check("package write honors pre-cancellation without publishing", Throws<OperationCanceledException>(() =>
+        SceneInterchangePackage.Write(Path.Combine(root, "pkgcancel"), res, new CancellationToken(true))) &&
+        !Directory.Exists(Path.Combine(root, "pkgcancel")));
+    Check("package read honors pre-cancellation", Throws<OperationCanceledException>(() =>
+        SceneInterchangePackage.Read(pkg, new CancellationToken(true))));
     Check("package refuses to overwrite", Throws<IOException>(() => SceneInterchangePackage.Write(pkg, res)));
     Check("package refuses failed conversion results", Throws<InvalidOperationException>(() => SceneInterchangePackage.Write(Path.Combine(root, "pkgbad"), SceneConverter.ToScene(rich with { Clips = new[] { rich.Clips[0] with { SkeletonId = "nope" } } }))) && !Directory.Exists(Path.Combine(root, "pkgbad")));
     foreach (var (file, mutate, label) in new (string, Func<byte[], byte[]>, string)[] {
@@ -178,6 +183,12 @@ try
     var dx = Path.Combine(root, "extra"); Directory.CreateDirectory(dx); foreach (var f in Directory.GetFiles(pkg)) File.Copy(f, Path.Combine(dx, Path.GetFileName(f)));
     File.WriteAllText(Path.Combine(dx, "extra.txt"), "x");
     Check("package read rejects unexpected files", Throws<InvalidDataException>(() => SceneInterchangePackage.Read(dx)));
+    var nested = Path.Combine(root, "nested-package");
+    Directory.CreateDirectory(nested);
+    foreach (var file in Directory.GetFiles(pkg)) File.Copy(file, Path.Combine(nested, Path.GetFileName(file)));
+    Directory.CreateDirectory(Path.Combine(nested, "unexpected-subdirectory"));
+    Check("package read rejects nested directories instead of recursively traversing them",
+        Throws<InvalidDataException>(() => SceneInterchangePackage.Read(nested)));
     File.Delete(Path.Combine(dx, "extra.txt")); File.Delete(Path.Combine(dx, SceneInterchangePackage.BuffersFile));
     Check("package read rejects missing files", Throws<InvalidDataException>(() => SceneInterchangePackage.Read(dx)));
     var dd = Path.Combine(root, "dupman"); Directory.CreateDirectory(dd); foreach (var f in Directory.GetFiles(pkg)) File.Copy(f, Path.Combine(dd, Path.GetFileName(f)));
