@@ -1244,7 +1244,6 @@ f 1 2 3
             {
                 U32(0); // relative-position list header
                 U32(0); // list-table sentinel
-                U32(0); // list-array preamble
                 U32(includeNonEmptyRelativePositionRecord ? 1u : 0u); // one list's record count
                 if (includeNonEmptyRelativePositionRecord)
                 {
@@ -1410,7 +1409,7 @@ f 1 2 3
         new TtGamesDx11MeshAfReader().Read(legacyNonEmptyRelativeMesh, 0);
     Check("Legacy DX11 MESH 0xAF reader traverses non-empty relative-position vector records",
         legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionListCount == 1 &&
-        legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionLength == 49 &&
+        legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionLength == 45 &&
         legacyNonEmptyRelativeSummary.FinalReferenceCounter == 11 &&
         legacyNonEmptyRelativeSummary.ParsedEndOffset == legacyNonEmptyRelativeMesh.Length);
 
@@ -1420,7 +1419,7 @@ f 1 2 3
     TtGamesDx11MeshAfSummary legacyRelativeAuxiliaryDataSummary =
         new TtGamesDx11MeshAfReader().Read(legacyRelativeAuxiliaryDataMesh, 0);
     Check("Legacy DX11 MESH 0xAF consumes relative-position tuple and trailing unknown-value arrays",
-        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionLength == 48 &&
+        legacyRelativeAuxiliaryDataSummary.Parts.Single().RelativePositionLength == 44 &&
         legacyRelativeAuxiliaryDataSummary.FinalReferenceCounter == 12 &&
         legacyRelativeAuxiliaryDataSummary.ParsedEndOffset == legacyRelativeAuxiliaryDataMesh.Length);
 
