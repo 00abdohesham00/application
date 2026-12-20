@@ -816,7 +816,8 @@ Check("NuRenderMesh reader preserves a four-byte declaration without guessing th
         summary.IndexBuffers[0].DataOffset != indexPayloadOffset ||
         summary.IndexBuffers[0].DataLength != 6 ||
         summary.TrailingBytes != 6 ||
-        !summary.Warnings.Any(warning => warning.Contains("two-byte cursor extent", StringComparison.OrdinalIgnoreCase)))
+        !summary.Warnings.Any(warning => warning.Contains("two-byte cursor extent", StringComparison.OrdinalIgnoreCase)) ||
+        !summary.Warnings.Any(warning => warning.Contains("draw fields", StringComparison.OrdinalIgnoreCase)))
         throw new Exception("Four-byte declaration was not preserved separately from the provisional two-byte cursor extent.");
 });
 
