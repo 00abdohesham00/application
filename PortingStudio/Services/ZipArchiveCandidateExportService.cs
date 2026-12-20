@@ -152,7 +152,8 @@ public sealed class ZipArchiveCandidateExportService
         };
         ZipArchiveCandidateExportManifest? manifest = JsonSerializer.Deserialize<ZipArchiveCandidateExportManifest>(manifestStream, options);
         if (manifest is null || manifest.Schema != ManifestSchema || manifest.Files is null ||
-            manifest.ExportedFileCount != manifest.Files.Count || manifest.Files.Count > ZipArchiveInventoryService.MaximumEntries ||
+            manifest.ExportedFileCount <= 0 || manifest.ExportedFileCount != manifest.Files.Count ||
+            manifest.Files.Count > ZipArchiveInventoryService.MaximumEntries ||
             manifest.ExportedBytes < 0 || manifest.ExportedBytes > MaximumExportBytes ||
             string.IsNullOrWhiteSpace(manifest.SourceArchiveSha256) || manifest.SourceArchiveSha256.Length != 64 ||
             !manifest.SourceArchiveSha256.All(Uri.IsHexDigit))
