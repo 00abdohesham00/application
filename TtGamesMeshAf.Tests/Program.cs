@@ -1154,7 +1154,7 @@ Check("NuRenderMesh candidate sample exporter includes unparsed MESH markers for
         System.Text.Json.JsonElement sample = manifest.RootElement
             .GetProperty("Samples")[0];
         if (summary.SampleCount != 1 ||
-            !sampleBytes.ToArray().SequenceEqual(nuRenderFixture) ||
+            !sampleBytes.ToArray().SequenceEqual(unparsedFixture) ||
             sample.GetProperty("ParserAccepted").GetBoolean() ||
             sample.GetProperty("TrailingBytes").ValueKind != System.Text.Json.JsonValueKind.Null ||
             !sample.GetProperty("Warnings").ToString().Contains(
