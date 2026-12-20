@@ -99,3 +99,8 @@ The byte-order uncertainty is now supported by two distinct community codebases:
 
 
 The format reference defines STR32 as a big-endian 32-bit byte length followed by that many string bytes, but does not define how the NTBL string separates individual names or specify a character encoding. The inspector therefore preserves the NTBL string as one value and does not infer NUL-separated entries. Strict UTF-8 decoding remains a conservative display constraint for the current metadata reader; non-UTF-8 retail samples will be surfaced as warnings rather than silently replaced.
+
+
+## NuRenderMesh structural inspection
+
+The GHG/GSC inspector now attempts a bounded structural summary for candidate MESH versions `>=0xAD` using the newer NuRenderMesh-style layout. It validates the preceding outer block extent, vertex/index array counts, DXTV descriptor types and raw payload ranges, then records draw metadata. It preserves vertex/index bytes by offset and length only; it does not decode them or construct geometry. This layout is a community-derived hypothesis and still needs exact Batman 3 retail samples.
