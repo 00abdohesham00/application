@@ -1038,19 +1038,23 @@ f 1 2 3
     catch (InvalidDataException) { truncatedGhgRejected = true; }
     Check("TT Games GHG/GSC inventory rejects a truncated MESH version word", truncatedGhgRejected);
 
-    byte[] authorBytes = Encoding.UTF8.GetBytes("TTGames Workshop");
-    byte[] dateBytes = Encoding.UTF8.GetBytes("2014-06-22");
-    byte[] nameTableBytes = Encoding.UTF8.GetBytes("character_mesh_name_table");
-    int infoCursor = 20 + authorBytes.Length + 4 + dateBytes.Length;
+    byte[] authorBytes = Encoding.ASCII.GetBytes("TTGames Workshop");
+    byte[] dateBytes = Encoding.ASCII.GetBytes("2014-06-22");
+    byte[] nameTableBytes = Encoding.ASCII.GetBytes("character_mesh_name_table\\0body_mesh_name_table\\0");
+    int infoCursor = 20 + authorBytes.Length + 1 + 4 + dateBytes.Length + 1 + 1;
     byte[] metadataGhg = new byte[infoCursor + 12 + nameTableBytes.Length];
     Encoding.ASCII.GetBytes("02UN").CopyTo(metadataGhg, 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(4, 4), 1);
     Encoding.ASCII.GetBytes("OFNI").CopyTo(metadataGhg, 8);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(12, 4), 1);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(16, 4), (uint)authorBytes.Length);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(16, 4), (uint)(authorBytes.Length + 1));
     authorBytes.CopyTo(metadataGhg, 20);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(20 + authorBytes.Length, 4), (uint)dateBytes.Length);
-    dateBytes.CopyTo(metadataGhg, 24 + authorBytes.Length);
+    metadataGhg[20 + authorBytes.Length] = 0;
+    int dateLengthOffset = 21 + authorBytes.Length;
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(dateLengthOffset, 4), (uint)(dateBytes.Length + 1));
+    dateBytes.CopyTo(metadataGhg, dateLengthOffset + 4);
+    metadataGhg[dateLengthOffset + 4 + dateBytes.Length] = 0;
+    metadataGhg[dateLengthOffset + 5 + dateBytes.Length] = 0x7F;
     Encoding.ASCII.GetBytes("LBTN").CopyTo(metadataGhg, infoCursor);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(infoCursor + 4, 4), 1);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(metadataGhg.AsSpan(infoCursor + 8, 4), (uint)nameTableBytes.Length);
@@ -1062,7 +1066,8 @@ f 1 2 3
     Check("TT Games GHG/GSC inventory parses bounded INFO author/date and NTBL names",
         metadataInventory.InfoBlocks.Single().Author == "TTGames Workshop" &&
         metadataInventory.InfoBlocks.Single().Date == "2014-06-22" &&
-        metadataInventory.NameTables.Single().RawText == "character_mesh_name_table");
+        metadataInventory.InfoBlocks.Single().LegacyUnknown == 0x7F &&
+        metadataInventory.NameTables.Single().RawText == "character_mesh_name_table\\0body_mesh_name_table\\0");
 
     byte[] malformedMetadataGhg = new byte[32];
     Encoding.ASCII.GetBytes("02UN").CopyTo(malformedMetadataGhg, 0);
@@ -1077,6 +1082,27 @@ f 1 2 3
     Check("TT Games GHG/GSC inventory bounds malformed candidate INFO string lengths",
         malformedMetadataInventory.InfoBlocks.Count == 0 &&
         malformedMetadataInventory.Warnings.Any(warning => warning.Contains("INFO author length", StringComparison.OrdinalIgnoreCase)));
+
+    byte[] versionTwoInfoGhg = new byte[29];
+    Encoding.ASCII.GetBytes("02UN").CopyTo(versionTwoInfoGhg, 0);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(versionTwoInfoGhg.AsSpan(4, 4), 1);
+    Encoding.ASCII.GetBytes("OFNI").CopyTo(versionTwoInfoGhg, 8);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(versionTwoInfoGhg.AsSpan(12, 4), 2);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(versionTwoInfoGhg.AsSpan(16, 2), 2);
+    Encoding.ASCII.GetBytes("A\\0").CopyTo(versionTwoInfoGhg, 18);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(versionTwoInfoGhg.AsSpan(20, 2), 2);
+    Encoding.ASCII.GetBytes("B\\0").CopyTo(versionTwoInfoGhg, 22);
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(versionTwoInfoGhg.AsSpan(24, 2), 3);
+    Encoding.ASCII.GetBytes("P1\\0").CopyTo(versionTwoInfoGhg, 26);
+    string versionTwoInfoPath = Path.Combine(temp, "version-two-info-ghg.GHG");
+    File.WriteAllBytes(versionTwoInfoPath, versionTwoInfoGhg);
+    TtGamesGhGChunkInventory versionTwoInfoInventory =
+        new TtGamesGhGChunkInventoryReader().Read(versionTwoInfoPath);
+    Check("TT Games GHG INFO v2 uses 16-bit sized strings and preserves LEGO part ID",
+        versionTwoInfoInventory.InfoBlocks.Single().Author == "A" &&
+        versionTwoInfoInventory.InfoBlocks.Single().Date == "B" &&
+        versionTwoInfoInventory.InfoBlocks.Single().LegoPartId == "P1" &&
+        versionTwoInfoInventory.InfoBlocks.Single().LegacyUnknown == null);
 
     byte[] nuMeshBlock = new byte[201];
     const int nuMeshMarkerOffset = 8;
@@ -1168,11 +1194,11 @@ f 1 2 3
     catch (OperationCanceledException) { nuMeshCancelled = true; }
     Check("TT Games MESH 0xAF reader honors pre-cancellation", nuMeshCancelled);
 
-    byte[] nuMeshGhG = new byte[205];
+    byte[] nuMeshGhG = new byte[209];
     Encoding.ASCII.GetBytes("02UN").CopyTo(nuMeshGhG, 0);
     System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshGhG.AsSpan(4, 4), 1);
-    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshGhG.AsSpan(12, 4), 189);
-    nuMeshBlock.AsSpan(nuMeshMarkerOffset, 189).CopyTo(nuMeshGhG.AsSpan(16));
+    System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(nuMeshGhG.AsSpan(12, 4), 193);
+    nuMeshBlock.AsSpan(nuMeshMarkerOffset, 193).CopyTo(nuMeshGhG.AsSpan(16));
     string nuMeshGhGPath = Path.Combine(temp, "nu-render-mesh-ghg.GHG");
     File.WriteAllBytes(nuMeshGhGPath, nuMeshGhG);
     TtGamesGhGChunkInventory nuMeshGhGInventory =
