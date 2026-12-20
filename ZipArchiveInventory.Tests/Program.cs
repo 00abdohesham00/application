@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json;
 using PortingStudio.Core;
 using System.Security.Cryptography;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using PortingStudio.Services;
 
 string root = Path.Combine(Path.GetTempPath(), "PortingStudioZipInventory_" + Guid.NewGuid().ToString("N"));
@@ -174,16 +176,30 @@ try
     BinaryPrimitives.WriteUInt16LittleEndian(triangleBuffer.AsSpan(96, 2), 0);
     BinaryPrimitives.WriteUInt16LittleEndian(triangleBuffer.AsSpan(98, 2), 1);
     BinaryPrimitives.WriteUInt16LittleEndian(triangleBuffer.AsSpan(100, 2), 2);
+    BitmapSource onePixel = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgra32, null,
+        new byte[] { 0, 0, 255, 255 }, 4);
+    onePixel.Freeze();
+    var pngEncoder = new PngBitmapEncoder();
+    pngEncoder.Frames.Add(BitmapFrame.Create(onePixel));
+    using var pngStream = new MemoryStream();
+    pngEncoder.Save(pngStream);
+    byte[] pngImage = pngStream.ToArray();
+    int pngPadding = (4 - pngImage.Length % 4) % 4;
+    byte[] triangleBinary = new byte[triangleBuffer.Length + pngImage.Length + pngPadding];
+    triangleBuffer.CopyTo(triangleBinary, 0);
+    pngImage.CopyTo(triangleBinary, triangleBuffer.Length);
+
     var triangleGlbDocument = new
     {
         asset = new { version = "2.0" },
-        buffers = new[] { new { byteLength = 102 } },
+        buffers = new[] { new { byteLength = triangleBuffer.Length + pngImage.Length } },
         bufferViews = new object[]
         {
             new { buffer = 0, byteOffset = 0, byteLength = 36 },
             new { buffer = 0, byteOffset = 36, byteLength = 36 },
             new { buffer = 0, byteOffset = 72, byteLength = 24 },
-            new { buffer = 0, byteOffset = 96, byteLength = 6 }
+            new { buffer = 0, byteOffset = 96, byteLength = 6 },
+            new { buffer = 0, byteOffset = 104, byteLength = pngImage.Length }
         },
         accessors = new object[]
         {
@@ -191,6 +207,25 @@ try
             new { bufferView = 1, componentType = 5126, count = 3, type = "VEC3" },
             new { bufferView = 2, componentType = 5126, count = 3, type = "VEC2" },
             new { bufferView = 3, componentType = 5123, count = 3, type = "SCALAR" }
+        },
+        images = new[] { new { bufferView = 4, mimeType = "image/png" } },
+        textures = new[] { new { source = 0 } },
+        materials = new[]
+        {
+            new
+            {
+                name = "HeroPaint",
+                pbrMetallicRoughness = new
+                {
+                    baseColorTexture = new { index = 0, texCoord = 0 },
+                    baseColorFactor = new[] { 1.0, 0.5, 0.25, 1.0 },
+                    metallicFactor = 0.25,
+                    roughnessFactor = 0.75
+                },
+                alphaMode = "MASK",
+                alphaCutoff = 0.4,
+                doubleSided = true
+            }
         },
         meshes = new[]
         {
@@ -205,6 +240,7 @@ try
                             ["POSITION"] = 0, ["NORMAL"] = 1, ["TEXCOORD_0"] = 2
                         },
                         indices = 3,
+                        material = 0,
                         mode = 4
                     }
                 }
@@ -217,7 +253,7 @@ try
     byte[] triangleJson = JsonSerializer.SerializeToUtf8Bytes(triangleGlbDocument);
     int triangleJsonPadding = (4 - triangleJson.Length % 4) % 4;
     int triangleJsonLength = triangleJson.Length + triangleJsonPadding;
-    byte[] triangleGlb = new byte[12 + 8 + triangleJsonLength + 8 + triangleBuffer.Length];
+    byte[] triangleGlb = new byte[12 + 8 + triangleJsonLength + 8 + triangleBinary.Length];
     Encoding.ASCII.GetBytes("glTF").CopyTo(triangleGlb, 0);
     BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(4, 4), 2);
     BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(8, 4), (uint)triangleGlb.Length);
@@ -226,9 +262,9 @@ try
     triangleJson.CopyTo(triangleGlb, 20);
     triangleGlb.AsSpan(20 + triangleJson.Length, triangleJsonPadding).Fill(0x20);
     int triangleBinHeader = 20 + triangleJsonLength;
-    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(triangleBinHeader, 4), (uint)triangleBuffer.Length);
+    BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(triangleBinHeader, 4), (uint)triangleBinary.Length);
     BinaryPrimitives.WriteUInt32LittleEndian(triangleGlb.AsSpan(triangleBinHeader + 4, 4), 0x004E4942);
-    triangleBuffer.CopyTo(triangleGlb, triangleBinHeader + 8);
+    triangleBinary.CopyTo(triangleGlb, triangleBinHeader + 8);
 
     string conversionArchivePath = Path.Combine(root, "glb-conversion.zip");
     using (var stream = File.Create(conversionArchivePath))
@@ -247,19 +283,39 @@ try
         conversionReport.GlbCandidatesFound == 2 &&
         conversionReport.PsmbConversionsPassed == 1 &&
         conversionReport.AssetSceneImportsPassed == 1 &&
+        conversionReport.MaterialsImported == 1 &&
+        conversionReport.TexturesImported == 1 &&
         conversionReport.Items.Any(item => item.ArchivePath == "models/triangle.glb" &&
             item.StructuralValidationPassed && item.PsmbProductionReaderValidationPassed &&
-            item.AssetSceneValidationPassed && item.VerticesWritten == 3 && item.TrianglesWritten == 1) &&
+            item.AssetSceneValidationPassed && item.VerticesWritten == 3 && item.TrianglesWritten == 1 &&
+            item.MaterialsImported == 1 && item.TexturesImported == 1 &&
+            item.OutputMaterialExtractionDirectory == "models/triangle.psmb.glb-materials") &&
         conversionReport.Items.Any(item => item.ArchivePath == "models/broken.glb" &&
             !item.StructuralValidationPassed && !item.PsmbProductionReaderValidationPassed));
     string convertedPsmbPath = Path.Combine(conversionOutputPath, "models", "triangle.psmb");
     string convertedScenePath = convertedPsmbPath + ".assetscene.json";
-    Check("Publishes PSMB, conversion audit, validated AssetScene JSON and aggregate conversion manifest",
+    AssetScene glbAssetScene = AssetSceneJson.Read(convertedScenePath);
+    Check("Publishes PSMB, conversion audit, enriched AssetScene JSON and aggregate conversion manifest",
         File.Exists(convertedPsmbPath) &&
         File.Exists(convertedPsmbPath + ".json") &&
         File.Exists(convertedScenePath) &&
+        File.Exists(Path.Combine(conversionOutputPath, "models", "triangle.psmb.glb-materials", "materials.json")) &&
+        File.Exists(Path.Combine(conversionOutputPath, "models", "triangle.psmb.glb-materials", "image_0000.png")) &&
         File.Exists(Path.Combine(conversionOutputPath, ZipArchiveGlbCandidateConversionService.ManifestFileName)) &&
-        AssetSceneValidator.Validate(AssetSceneJson.Read(convertedScenePath)).IsValid);
+        AssetSceneValidator.Validate(glbAssetScene).IsValid);
+    MaterialAsset glbMaterial = glbAssetScene.Materials.Single(item => item.Name == "HeroPaint");
+    TextureAsset glbTexture = glbAssetScene.Textures.Single();
+    Check("Maps glTF PBR factors, alpha mode, double-sided state and decoded sRGB base-color texture into AssetScene",
+        glbMaterial.Alpha == AlphaMode.Cutout &&
+        glbMaterial.TwoSided &&
+        Math.Abs(glbMaterial.Parameters["metallicFactor"][0] - 0.25f) < 0.0001f &&
+        Math.Abs(glbMaterial.Parameters["roughnessFactor"][0] - 0.75f) < 0.0001f &&
+        Math.Abs(glbMaterial.Parameters["baseColorFactor"][1] - 0.5f) < 0.0001f &&
+        glbMaterial.TextureSlots.TryGetValue("baseColor", out string? baseColorTextureId) &&
+        baseColorTextureId == glbTexture.Id &&
+        glbTexture.Format == TextureFormat.Bgra8 &&
+        glbTexture.ColorSpace == ColorSpace.Srgb &&
+        glbTexture.Width == 1 && glbTexture.Height == 1 && glbTexture.Data.Length == 4);
 
     string ddsConversionArchivePath = Path.Combine(root, "dds-conversion.zip");
     byte[] validDdsChain = MakeDdsChain("DXT1", 16, 8, 8, 4);
