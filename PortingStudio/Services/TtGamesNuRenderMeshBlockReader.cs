@@ -157,13 +157,11 @@ public sealed class TtGamesNuRenderMeshBlockReader
             uint declaredElementSize = cursor.ReadUInt32($"index buffer {i} declared element-size field");
             ValidateCount(count, MaximumIndexCount, $"index buffer {i} index count");
             // Preserve the declared field verbatim. Independent readers disagree
-            // about index semantics, but both observed byte widths are 2 and 4.
-            // Use an explicitly declared 2/4-byte width for structural bounds; for
-            // any other value, retain metadata and fall back to a provisional 2-byte
-            // cursor extent. Index values and topology are never decoded here.
-            uint effectiveElementSize = declaredElementSize is 2 or 4
-                ? declaredElementSize
-                : 2u;
+            // about whether it is an element width, and the 4-byte interpretation
+            // has not been validated against a retail sample. Keep the established
+            // two-byte cursor extent for every value; expose any leftover bytes as
+            // trailing data instead of guessing at draw-record alignment.
+            const uint effectiveElementSize = 2;
             long payloadLength = checked((long)count * effectiveElementSize);
             long payloadOffset = cursor.Position;
             cursor.Skip(payloadLength,
@@ -191,7 +189,7 @@ public sealed class TtGamesNuRenderMeshBlockReader
         {
             "Layout is inferred from the MIT TTGames Explorer Rebirth NuRenderMesh reader; it has not been validated against a retail LEGO Batman 3 sample.",
             "Vertex and index payload bytes are preserved by offset/length only. Their byte order and index decoding remain unresolved.",
-            "Index semantics and byte order remain unresolved. This reader uses an explicitly declared 2- or 4-byte width for structural bounds, and falls back to a provisional two-byte cursor extent for other declared values while preserving the original field. Neither interpretation has been validated against a retail sample.",
+            "Index semantics and byte order remain unresolved. The declared index-size field is preserved, but this reader keeps the established provisional two-byte cursor extent for all values; if another layout uses four-byte elements, the resulting unconsumed bytes remain visible as trailing data rather than being silently reinterpreted.",
             "The meaning of the inner size, unknown draw fields, skin-matrix map value and trailing bytes is not established.",
             "The preceding word is treated as the outer MESH block byte extent by this experimental reader; that boundary convention is not confirmed against a retail sample.",
             "Vertex payload extents are computed only for packed sequential descriptors whose offsets match the inferred stride; interleaved/padded layouts are rejected rather than guessed.",
