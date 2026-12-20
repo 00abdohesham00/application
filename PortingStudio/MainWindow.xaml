@@ -358,6 +358,14 @@
                     Margin="0,0,10,0"
                     Background="#526B82"
                     ToolTip="Verify candidate export provenance and SHA-256 first, then classify bounded content signatures separately from extension-only candidates; no format decoder or Xbox 360 serializer is invoked."/>
+            <Button DockPanel.Dock="Right"
+                    Content="Convert Verified ZIP GLBs"
+                    Click="ConvertZipGlbCandidates_Click"
+                    VerticalAlignment="Center"
+                    Padding="12,7"
+                    Margin="0,0,10,0"
+                    Background="#28745B"
+                    ToolTip="Verify archive provenance and candidate hashes, structurally inspect GLB 2.0 files, convert supported embedded triangle geometry to read-back-validated PSMB, then import and validate typed AssetScene JSON. PSMB is not a native Xbox 360 mesh resource."/>
             <Button x:Name="AnalyzePkgSourceButton"
                     DockPanel.Dock="Right"
                     Content="Analyze PS4 PKG"
