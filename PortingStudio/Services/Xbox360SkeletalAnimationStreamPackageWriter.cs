@@ -195,7 +195,8 @@ public sealed class Xbox360SkeletalAnimationStreamPackageWriter
             }
             finally
             {
-                try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch { }
+                try { if (Directory.Exists(staging)) FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    staging, "Skeletal animation stream staging cleanup"); } catch { }
             }
         }
     }
