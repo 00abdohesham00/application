@@ -1,3 +1,8 @@
+## 2026-12-20 — Raw-payload archive stream-lifetime fix and successful CI
+
+- The first Windows run reached the new raw-payload tests and exposed that the previous ZIP entry stream remained open when the next entry was created. Replaced method-scope using declarations with explicit nested disposal scopes for every payload entry and the manifest stream.
+- Windows CI run `50569701045` passed after the fix. The OBJ AssetScene adapter suite passed 125/125, including all raw archive and source-endian decoder checks. WPF Release reported 0 warnings and 0 errors. Full regression execution remains skipped by workflow policy.
+
 ## 2026-12-20 — Experimental source-endian 16-bit index decoding
 
 - Added a bounded decoder for raw 16-bit index values: legacy DX11 follows the inspected Windows `BitConverter.ToUInt16` path (little-endian), and NXG follows `BigEndianBitConverter.ToUInt16` (big-endian).
@@ -16,7 +21,7 @@
 - Added a ZIP exporter for raw NuRenderMesh vertex/index buffers, legacy DX11 vertex/index lists, NXG vertex/index lists, and parsed relative-position regions. The exporter copies exact source byte ranges and records each payload's source offset, length and SHA-256 in `manifest.json`.
 - The source is reopened read-only and its size/SHA-256 are checked against the inventory before export and again after copying. Every range is checked against the hashed source, output paths reject reparse points, total output is capped at 512 MiB / 100,000 entries, and the ZIP is published atomically only after successful completion.
 - Added an inspector action to export the archive, plus tests for exact DX11/NXG/relative-region bytes, source-hash mismatch, out-of-range payload rejection and cancellation.
-- This is a raw forensic export only. It does not decode geometry, infer topology, convert endian-specific fields, or produce Xbox 360 resources. Windows CI verification is pending.
+- This is a raw forensic export only. It does not infer topology, apply index-base rules, perform coordinate conversion, or produce Xbox 360 resources. Windows CI passed on `99cadf77`; the exact-byte export, changed-source rejection, out-of-range rejection and cancellation tests all passed.
 
 ## 2026-12-20 — Correct platform-specific MESH 0xAF vertex-list cursors
 
@@ -54,7 +59,7 @@
 - The inspector's NXG checkbox is separate from the DX11 and NuRenderMesh checkboxes. All three are disabled by default for MESH 0xAF. The NXG reader is not a writer and does not decode payload values or construct AssetScene geometry.
 - No retail Xbox 360 Batman 3 sample has validated the target layout, byte order, per-stream offset conventions or relative-position records. The parsed end offset is not proof of the complete enclosing MESH block boundary.
 - Cross-checked the legacy OBJ exporters: they iterate the selected index-list slice but use inconsistent bases for face indices (`index - NumberVertices`) versus color lookup (`OffsetVertices + index`). The structural readers intentionally preserve raw index bytes rather than copying this unverified formula. Semantic IDs and descriptor type names are now exposed in diagnostic metadata; the research note records the historical decoder's discarded tangent, UV2, skinning and lighting attributes.
-- **Verification:** push run `50567785614` for the pre-correction `c2e4dcde` checkpoint concluded successfully; the general regression execution was skipped by workflow policy. Run `50568216635` on a later checkpoint failed in `ObjAssetScene.Tests` because a test incorrectly attempted to parse an NXG-specific fixture with the DX11 reader; the reader correctly rejected that distinct layout, and the test now asserts the rejection. The latest observed run for the corrected branch (`50568550360`) was pending with no job created at the last check. The current cursor/fixture corrections still require a successful Windows run.
+- **Verification:** Windows CI run `50569701045` passed on code commit `99cadf77`. WPF Release and all focused build steps reported 0 warnings / 0 errors; `ObjAssetScene.Tests` passed 125/125 (including raw ZIP export and both position/index decoders), `PortingStudio.CoreAssetModel.Tests` passed 138/138, and `PortingStudio.CoreBridge.Tests` passed 17/17. The other configured focused suites also passed. The general regression execution was explicitly skipped by the branch workflow policy. Earlier run `50569426149` exposed an open ZIP-entry stream lifetime bug; the exporter now disposes each payload entry before creating the next, and the successful run verifies the correction.
 
 ## 2026-12-20 — Correct legacy DX11 MESH 0xAF byte-order cross-check
 
