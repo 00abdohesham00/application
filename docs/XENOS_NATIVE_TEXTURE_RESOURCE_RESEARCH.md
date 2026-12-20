@@ -127,3 +127,6 @@ The AssetScene BC1/BC2/BC3/BC5 encoder is now reachable through a dedicated prep
 Verification reopens the source scenes, reconciles the supported/unsupported texture inventory, checks output and per-mip hashes, validates the resource-layout descriptor and exact directory inventory, then deterministically re-encodes each source texture and compares the complete output. Publication uses a staging directory so a failed or cancelled batch does not leave a partially published result.
 
 The stage intentionally remains separate from the RGBA8 batch stage: BC block payloads retain their compressed source format and block geometry rather than being relabelled as RGBA pixels. Its output is still a verified tiled intermediate, not a native XPR/XG resource or evidence of game-runtime compatibility.
+
+
+The unified prepared-package geometry pipeline now invokes both AssetScene texture stages when embedded textures are present. RGBA8/BGRA8 pixel surfaces and BC1/BC2/BC3/BC5 compressed block surfaces are emitted into separate output directories and verified by separate report verifiers. This avoids treating compressed blocks as pixel data. The WPF completion summary exposes the BC-stage counts, while the aggregate readiness audit independently reconciles its report. A current integration fixture checks that the RGBA8 input is not accidentally accepted by the BC stage.
