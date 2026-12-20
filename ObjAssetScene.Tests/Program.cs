@@ -1878,7 +1878,7 @@ f 1 2 3
     byte[] dx11PartIndexBytes = [0x0A, 0x00, 0x14, 0x00, 0x1E, 0x00, 0x28, 0x00];
     var dx11PartIndexList = new TtGamesDx11MeshAfIndexList(5, 4, 0, 8);
     var dx11PartForIndexWindow = new TtGamesDx11MeshAfPart(
-        2, 0, Array.Empty<int>(), 5, 1, 2, 17, 3, 0, 0, 0, 0);
+        2, 0, Array.Empty<int>(), 5, 1, 2, 17, 3, 0, 0, 0, 0, 0);
     var dx11IndexWindowSummary = new TtGamesDx11MeshAfSummary(
         0, 0xAF, 1,
         Array.Empty<TtGamesDx11MeshAfVertexList>(),
@@ -1899,7 +1899,7 @@ f 1 2 3
     var nxgPartIndexList = new TtGamesNxgMeshAfIndexList(8, 4, 0, 8);
     var nxgPartForIndexWindow = new TtGamesNxgMeshAfPart(
         1, 0, Array.Empty<TtGamesNxgMeshAfVertexListReference>(),
-        8, 2, 1, 23, 3, 0, 0, 0, 0);
+        8, 2, 1, 23, 3, 0, 0, 0, 0, 0);
     var nxgIndexWindowSummary = new TtGamesNxgMeshAfSummary(
         0, 0xAF, 1,
         Array.Empty<TtGamesNxgMeshAfVertexList>(),
@@ -1950,7 +1950,7 @@ f 1 2 3
         5, 4, 12, 0, 48, [new TtGamesMeshAfVertexAttribute(0, 3, 0, 12)]);
     var dx11CandidateIndexList = new TtGamesDx11MeshAfIndexList(6, 4, 48, 8);
     var dx11CandidatePart = new TtGamesDx11MeshAfPart(
-        4, 0, [5], 6, 1, 2, 1, 2, 0, 0, 0, 0);
+        4, 0, [5], 6, 1, 2, 1, 2, 0, 0, 0, 0, 0);
     var dx11CandidateSummary = new TtGamesDx11MeshAfSummary(
         0, 0xAF, 1, [dx11CandidateVertexList], [dx11CandidateIndexList],
         [dx11CandidatePart], 5, 7, 56, Array.Empty<string>());
@@ -1991,7 +1991,7 @@ f 1 2 3
     var nxgCandidateIndexList = new TtGamesNxgMeshAfIndexList(8, 4, 48, 8);
     var nxgCandidateReference = new TtGamesNxgMeshAfVertexListReference(7, 24, 2);
     var nxgCandidatePart = new TtGamesNxgMeshAfPart(
-        3, 0, [nxgCandidateReference], 8, 2, 1, 2, 1, 0, 0, 0, 0);
+        3, 0, [nxgCandidateReference], 8, 2, 1, 2, 1, 0, 0, 0, 0, 0);
     var nxgCandidateSummary = new TtGamesNxgMeshAfSummary(
         0, 0xAF, 1, [nxgCandidateVertexList], [nxgCandidateIndexList],
         [nxgCandidatePart], 5, 7, 56, Array.Empty<string>());
