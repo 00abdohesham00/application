@@ -1370,3 +1370,11 @@ The declared index-size field is used provisionally as a byte width only to boun
 - Windows CI run [#50564349068](https://github.com/00abdohesham00/application/actions/runs/50564349068) passed on commit `18acb52b`, including the explicit warning that the declared index-size field is only provisionally treated as a byte width for raw extent calculation.
 - WPF Release and all focused build/test steps passed. `ObjAssetScene.Tests` passed 82/82, `PortingStudio.CoreAssetModel.Tests` passed 137/137, and `PortingStudio.CoreBridge.Tests` passed 17/17. The general regression step was skipped by branch workflow policy.
 - The reader remains a structural diagnostic only; the raw index-size interpretation and outer MESH size convention still require retail Batman 3 sample validation.
+
+
+## 2026-12-20 — NuRenderMesh array-item cursor correction
+
+- Cross-checked the MIT reference source file-by-file. NuRenderMeshVbArrayItem.Deserialize reads a 32-bit byte-offset word after every vertex buffer. The experimental reader now consumes and preserves this word, preventing the subsequent unknown word and index-buffer array from being read four bytes out of alignment.
+- The reference index-buffer reader reads two bytes per declared index and does not use its indexSizeAsU32 field in the read loop; it also labels index decoding as unfinished. The experimental reader now preserves that field without interpretation and bounds the raw payload using the observed two-byte-per-index cursor behavior. No index values or format are claimed.
+- Updated synthetic fixture and regression coverage to assert the vertex-array byte offset, new index payload offset, and preservation of an arbitrary index-size metadata value.
+- Windows CI is pending. This is still structural inspection only; no retail Batman 3 sample has validated the inferred layout.
