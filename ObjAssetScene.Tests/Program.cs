@@ -1202,8 +1202,9 @@ f 1 2 3
     string nuMeshGhGPath = Path.Combine(temp, "nu-render-mesh-ghg.GHG");
     File.WriteAllBytes(nuMeshGhGPath, nuMeshGhG);
     TtGamesGhGChunkInventory nuMeshGhGInventory =
-        new TtGamesGhGChunkInventoryReader().Read(nuMeshGhGPath);
-    Check("TT Games GHG inventory invokes bounded NuRenderMesh parser for MESH 0xAF",
+        new TtGamesGhGChunkInventoryReader().Read(
+            nuMeshGhGPath, includeNuRenderMeshAf: true);
+    Check("TT Games GHG inventory invokes bounded NuRenderMesh parser for MESH 0xAF only when explicitly selected",
         nuMeshGhGInventory.MeshChunks.Single().Version == 0xAF &&
         nuMeshGhGInventory.NuRenderMeshBlocks.Count == 1 &&
         nuMeshGhGInventory.NuRenderMeshBlocks.Single().VertexBuffers.Single().VertexCount == 3 &&
