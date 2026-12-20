@@ -1068,6 +1068,24 @@ try
         File.ReadAllBytes(volumePackage.TextureDataPath).SequenceEqual(linearVolume) &&
         volumePackage.Manifest.Levels.Single().DepthInBlocks == 2);
 
+    byte[] tamperedVolumePayload = File.ReadAllBytes(volumePackage.TextureDataPath);
+    tamperedVolumePayload[0] ^= 0x80;
+    File.WriteAllBytes(volumePackage.TextureDataPath, tamperedVolumePayload);
+    JsonNode volumeManifestNode = JsonNode.Parse(File.ReadAllText(volumePackage.ManifestPath))!;
+    volumeManifestNode["outputSha256"] =
+        Convert.ToHexString(SHA256.HashData(tamperedVolumePayload));
+    File.WriteAllText(volumePackage.ManifestPath, volumeManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    Xbox360TextureMipPackageVerifier texturePackageVerifier = new();
+    Xbox360TextureMipPackageVerificationReport volumeIntegrityOnly =
+        texturePackageVerifier.Verify(volumePackage.ManifestPath);
+    Xbox360TextureMipPackageVerificationReport volumeSourceAware =
+        texturePackageVerifier.Verify(volumePackage.ManifestPath, volumeSourcePath);
+    Check("3D source-aware verification rejects a modified finite payload even after its output hash is recalculated",
+        volumeIntegrityOnly.IsValid && !volumeSourceAware.IsValid &&
+        volumeSourceAware.SourceVerified && !volumeSourceAware.ConversionVerified &&
+        volumeSourceAware.Errors.Any(error => error.Contains("differs from the conversion", StringComparison.OrdinalIgnoreCase)));
+
     byte[] linearSurface = Enumerable.Range(0, 2 * 2 * 4)
         .Select(index => (byte)(index * 11 + 5)).ToArray();
     byte[] tiledSurface = Xbox360TextureTiling.Tile2D(
@@ -1087,6 +1105,22 @@ try
     Check("2D mip package builder self-verifies source and payload before publishing",
         surfaceVerification.IsValid && surfaceVerification.SourceVerified &&
         File.ReadAllBytes(surfacePackage.TextureDataPath).SequenceEqual(linearSurface));
+
+    byte[] tamperedSurfacePayload = File.ReadAllBytes(surfacePackage.TextureDataPath);
+    tamperedSurfacePayload[0] ^= 0x40;
+    File.WriteAllBytes(surfacePackage.TextureDataPath, tamperedSurfacePayload);
+    JsonNode surfaceManifestNode = JsonNode.Parse(File.ReadAllText(surfacePackage.ManifestPath))!;
+    surfaceManifestNode["outputSha256"] =
+        Convert.ToHexString(SHA256.HashData(tamperedSurfacePayload));
+    File.WriteAllText(surfacePackage.ManifestPath, surfaceManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    Xbox360TextureMipPackageVerificationReport surfaceIntegrityOnly =
+        texturePackageVerifier.Verify(surfacePackage.ManifestPath);
+    Xbox360TextureMipPackageVerificationReport surfaceSourceAware =
+        texturePackageVerifier.Verify(surfacePackage.ManifestPath, surfaceSourcePath);
+    Check("2D source-aware verification rejects a modified payload after its output hash is recalculated",
+        surfaceIntegrityOnly.IsValid && !surfaceSourceAware.IsValid &&
+        surfaceSourceAware.SourceVerified && !surfaceSourceAware.ConversionVerified);
 
     string renamedVolumeSourcePath = Path.Combine(texture3DPackageRoot, "renamed-volume.xenos.bin");
     File.WriteAllBytes(renamedVolumeSourcePath, tiledVolume);
