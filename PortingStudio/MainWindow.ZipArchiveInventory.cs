@@ -418,7 +418,7 @@ public partial class MainWindow
 
             string[] outputs = report.Items.Select(item =>
                 item.PsmbProductionReaderValidationPassed
-                    ? $"{item.ArchivePath} -> {item.OutputPsmbPath} | {item.VerticesWritten:N0} vertices, {item.TrianglesWritten:N0} triangles | materials {item.MaterialsImported:N0}, textures {item.TexturesImported:N0} | AssetScene: {(item.AssetSceneValidationPassed ? "validated" : "not imported")}"
+                    ? $"{item.ArchivePath} -> {item.OutputPsmbPath} | {item.VerticesWritten:N0} vertices, {item.TrianglesWritten:N0} triangles | materials {item.MaterialsImported:N0}, textures {item.TexturesImported:N0} | material extraction: {item.OutputMaterialExtractionDirectory ?? "none"} | AssetScene: {(item.AssetSceneValidationPassed ? "validated" : "not imported")}"
                     : $"{item.ArchivePath} | NOT CONVERTED | {item.ConversionFailure ?? "structural or conversion validation failed"}").ToArray();
             string summary = string.Join(Environment.NewLine, new[]
             {
