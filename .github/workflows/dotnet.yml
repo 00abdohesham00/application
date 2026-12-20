@@ -15,6 +15,7 @@ on:
       - main
       - part-a-development
       - claude-code-development
+      - 'claude/**'
   schedule:
     # Full regression on the development branch every night (UTC).
     - cron: '17 3 * * *'
