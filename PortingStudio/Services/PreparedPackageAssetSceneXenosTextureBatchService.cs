@@ -131,8 +131,10 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
                     if (encoded.TiledPayloadBytes > MaximumAggregateOutputBytes - outputBytes)
                         throw new InvalidDataException("AssetScene Xenos texture batch exceeds the 2 GiB aggregate output limit.");
                     string safeId = SafeSegment(texture.Id);
-                    string outputRelative = Path.GetRelativePath(sceneRoot, scenePath).Replace('\\', '/')
-                        .Replace('/', '_') + "." + safeId + "." + ordinal.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".rgba8.xenos";
+                    string scenePathKey = ScenePathIdentity(sceneRoot, scenePath);
+                    string sceneLabel = SafeSegment(Path.GetFileNameWithoutExtension(scenePath));
+                    string outputRelative = scenePathKey + "." + sceneLabel + "." + safeId + "." +
+                        ordinal.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".rgba8.xenos";
                     string outputPath = Path.Combine(staging, outputRelative);
                     WriteDurable(outputPath, encoded.TiledPayload);
                     _ = new Xbox360TextureResourceLayoutDescriptorWriter()
@@ -401,6 +403,13 @@ public sealed class PreparedPackageAssetSceneXenosTextureBatchService
 
     private static string TextureIdentityKey(string sceneRelativePath, string textureId) =>
         sceneRelativePath + "\0" + textureId;
+
+    private static string ScenePathIdentity(string sceneRoot, string scenePath)
+    {
+        string relativePath = Path.GetRelativePath(sceneRoot, scenePath).Replace('\\', '/');
+        return System.Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(relativePath)))
+            .ToLowerInvariant()[..16];
+    }
 
     private static PreparedPackageAssetSceneXenosTextureResult Empty(string output) =>
         new(output, 0, 0, 0, 0, 0, Array.Empty<PreparedPackageAssetSceneXenosTextureItem>(), Array.Empty<string>());
