@@ -277,6 +277,28 @@ Check("NXG position decoder honors big-endian vec3float", () =>
         throw new Exception("Decoded NXG position did not match the fixture.");
 });
 
+Check("MESH index stream decoder preserves DX11 little-endian and NXG big-endian part windows", () =>
+{
+    using var littleStream = new MemoryStream(little, writable: false);
+    using var bigStream = new MemoryStream(big, writable: false);
+    var dxWindow = TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(
+        littleStream, little.Length, dx, dx.Parts[0]);
+    var nxWindow = TtGamesMeshAfIndexDecoder.DecodeNxgPartWindow(
+        bigStream, big.Length, nx, nx.Parts[0]);
+    if (!dxWindow.RawIndices.SequenceEqual(new ushort[] { 0xFFFF, 1 }) ||
+        !nxWindow.RawIndices.SequenceEqual(new ushort[] { 0xFFFF, 1 }) ||
+        dxWindow.ByteOrder != "little" || nxWindow.ByteOrder != "big")
+        throw new Exception("Stream index decoder did not preserve the DX11/NXG part-window values.");
+});
+
+Check("MESH index stream decoder honors cancellation", () =>
+{
+    using var stream = new MemoryStream(little, writable: false);
+    Expect<OperationCanceledException>(() =>
+        TtGamesMeshAfIndexDecoder.DecodeDx11PartWindow(
+            stream, little.Length, dx, dx.Parts[0], new CancellationToken(true)));
+});
+
 Check("DX11 part candidate preserves the declared raw index window", () =>
 {
     var candidate = TtGamesMeshAfPartDataCandidateBuilder.BuildDx11(little, dx, dx.Parts[0]);
