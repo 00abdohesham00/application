@@ -1398,6 +1398,17 @@ f 1 2 3
 
 
 
+    byte[] legacyNonEmptyRelativeMesh = BuildLegacyDx11MeshAf(
+        includeReferencePart: false, out _, includeRelativePositionList: true,
+        includeNonEmptyRelativePositionRecord: true);
+    TtGamesDx11MeshAfSummary legacyNonEmptyRelativeSummary =
+        new TtGamesDx11MeshAfReader().Read(legacyNonEmptyRelativeMesh, 0);
+    Check("Legacy DX11 MESH 0xAF reader traverses non-empty relative-position vector records",
+        legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionListCount == 1 &&
+        legacyNonEmptyRelativeSummary.Parts.Single().RelativePositionLength == 49 &&
+        legacyNonEmptyRelativeSummary.FinalReferenceCounter == 11 &&
+        legacyNonEmptyRelativeSummary.ParsedEndOffset == legacyNonEmptyRelativeMesh.Length);
+
     byte[] BuildNxgMeshAf(bool includeReferencePart, out int secondVertexReferenceIdOffset, bool includeRelativePositionList = false, bool includeNonEmptyRelativePositionRecord = false)
     {
         var bytes = new List<byte>();
