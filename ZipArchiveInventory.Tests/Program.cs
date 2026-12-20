@@ -70,12 +70,6 @@ try
     try { _ = new ZipArchiveCandidateExportService().ExportCandidates(safePath, candidateExportPath); }
     catch (IOException) { existingExportRejected = true; }
     Check("Refuses to merge with or overwrite an existing candidate export directory", existingExportRejected);
-    bool hostileExportRejected = false;
-    try { _ = new ZipArchiveCandidateExportService().ExportCandidates(hostilePath, Path.Combine(root, "hostile-export")); }
-    catch (InvalidDataException) { hostileExportRejected = true; }
-    Check("Blocks candidate export from archives with unsafe paths or duplicate targets", hostileExportRejected);
-
-
     string modifiedArchivePath = Path.Combine(root, "modified.zip");
     File.Copy(safePath, modifiedArchivePath);
     using (var stream = new FileStream(modifiedArchivePath, FileMode.Append, FileAccess.Write)) stream.WriteByte(0x42);
@@ -110,6 +104,11 @@ try
     var hostile = new ZipArchiveInventoryService().Inspect(hostilePath);
     Check("Flags traversal, rooted paths, duplicate targets, and Unix symbolic links",
         hostile.UnsafePathCount == 6 && hostile.DuplicatePathCount == 1 && hostile.SymbolicLinkCount == 1 && !hostile.IsSafeToExtractAsListed);
+
+    bool hostileExportRejected = false;
+    try { _ = new ZipArchiveCandidateExportService().ExportCandidates(hostilePath, Path.Combine(root, "hostile-export")); }
+    catch (InvalidDataException) { hostileExportRejected = true; }
+    Check("Blocks candidate export from archives with unsafe paths or duplicate targets", hostileExportRejected);
 
     string conflictPath = Path.Combine(root, "conflict.zip");
     using (var stream = File.Create(conflictPath))
