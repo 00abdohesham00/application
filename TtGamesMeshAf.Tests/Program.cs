@@ -863,20 +863,20 @@ Check("NuRenderMesh reader inventories extended opaque attribute widths while de
         throw new Exception("Extended opaque attribute widths or position-only decoding were not preserved.");
 });
 
-Check("NuRenderMesh reader preserves a declared four-byte index size without guessing its cursor extent", () =>
+Check("NuRenderMesh reader preserves an unknown index-size field with a bounded fallback cursor extent", () =>
 {
     byte[] fixture = (byte[])nuRenderFixture.Clone();
     BinaryPrimitives.WriteUInt32BigEndian(
-        fixture.AsSpan(checked((int)nuRenderIndexPayloadOffset) - 4, 4), 4);
+        fixture.AsSpan(checked((int)nuRenderIndexPayloadOffset) - 4, 4), uint.MaxValue);
     TtGamesNuRenderMeshBlockSummary summary =
         new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
     TtGamesNuIndexBufferSummary index = summary.IndexBuffers.Single();
-    if (index.DeclaredElementSize != 4 ||
+    if (index.DeclaredElementSize != uint.MaxValue ||
         index.DataOffset != nuRenderIndexPayloadOffset ||
         index.DataLength != 6 ||
         summary.ParsedEndOffset != fixture.Length ||
-        !summary.Warnings.Any(warning => warning.Contains("index element width", StringComparison.OrdinalIgnoreCase)))
-        throw new Exception("Reader did not preserve the declared index-size field and provisional two-byte cursor extent.");
+        !summary.Warnings.Any(warning => warning.Contains("falls back", StringComparison.OrdinalIgnoreCase)))
+        throw new Exception("Reader did not preserve the unknown index-size field and bounded two-byte fallback extent.");
 });
 
 Check("NuRenderMesh reader rejects an outer block extending past the source", () =>
