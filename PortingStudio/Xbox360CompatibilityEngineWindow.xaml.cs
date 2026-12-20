@@ -35,7 +35,7 @@ public partial class Xbox360CompatibilityEngineWindow : Window
             Directory.CreateDirectory(userProfileDirectory);
             _gameProfileCatalog = GameProfileCatalog.LoadDirectory(userProfileDirectory);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex)
         {
             _gameProfileCatalog = GameProfileCatalog.CreateBuiltIn();
             MessageBox.Show(this,
