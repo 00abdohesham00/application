@@ -18,7 +18,7 @@
                        FontSize="11" FontWeight="Bold"/>
             <TextBlock Text="Inspect GHG/GSC chunk markers and versions" FontSize="23"
                        FontWeight="Bold" Margin="0,5,0,0"/>
-            <TextBlock Text="Performs a bounded signature inventory for RESH, 02UN, TXGH, MESH and IVL5 markers. Ambiguous MESH 0xAF layouts can be tried through separate optional NuRenderMesh, DX11 and NXG diagnostics. Validated raw buffer ranges can be exported without decoding geometry."
+            <TextBlock Text="Performs a bounded signature inventory for RESH, 02UN, TXGH, MESH and IVL5 markers. Ambiguous MESH 0xAF layouts can be tried through separate optional NuRenderMesh, DX11 and NXG diagnostics. Export validated raw buffers or supported position-only OBJ point clouds; no topology or faces are inferred."
                        Foreground="#B8C7DF" TextWrapping="Wrap" Margin="0,7,0,0"/>
         </StackPanel>
         <Border Grid.Row="1" Background="#191F2B" CornerRadius="9"
@@ -80,7 +80,7 @@
         </Border>
         <DockPanel Grid.Row="3" Margin="0,14,0,0">
             <TextBlock DockPanel.Dock="Left"
-                       Text="Marker scan only. No GHG/GSC decoding or Xbox 360 conversion."
+                       Text="Limited position/index diagnostics only. No faces, complete mesh conversion or native Xbox 360 resources."
                        Foreground="#E5C58A" VerticalAlignment="Center"
                        TextWrapping="Wrap"/>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
