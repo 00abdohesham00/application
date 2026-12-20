@@ -323,6 +323,82 @@ try
             glbTexture.Width == 1 && glbTexture.Height == 1 && glbTexture.Data.Length == 4);
     }
 
+    string objConversionArchivePath = Path.Combine(root, "obj-conversion.zip");
+    string objSource = """
+        mtllib hero.mtl
+        o Hero
+        v 0 0 0
+        v 1 0 0
+        v 0 1 0
+        vt 0 0
+        vt 1 0
+        vt 0 1
+        vn 0 0 1
+        usemtl HeroMaterial
+        f 1/1/1 2/2/1 3/3/1
+        """;
+    string mtlSource = """
+        newmtl HeroMaterial
+        Ka 0.1 0.1 0.1
+        Kd 1.0 1.0 1.0
+        Ks 0.0 0.0 0.0
+        Ns 16
+        d 1.0
+        illum 2
+        map_Kd albedo.png
+        """;
+    using (var stream = File.Create(objConversionArchivePath))
+    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        using (var output = new StreamWriter(zip.CreateEntry("models/hero.obj").Open())) output.Write(objSource);
+        using (var output = new StreamWriter(zip.CreateEntry("models/hero.mtl").Open())) output.Write(mtlSource);
+        using (var output = zip.CreateEntry("models/albedo.png").Open()) output.Write(pngImage);
+        using (var output = new StreamWriter(zip.CreateEntry("models/bad.obj").Open())) output.Write("not a valid OBJ mesh");
+    }
+    string objConversionExportPath = Path.Combine(root, "obj-conversion-export");
+    ZipArchiveCandidateExportManifest objExportManifest =
+        new ZipArchiveCandidateExportService().ExportCandidates(objConversionArchivePath, objConversionExportPath);
+    string objConversionOutputPath = Path.Combine(root, "obj-conversion-output");
+    ZipArchiveObjCandidateConversionManifest objConversionReport =
+        new ZipArchiveObjCandidateConversionService().ConvertVerifiedCandidates(
+            objConversionExportPath, objConversionArchivePath, objConversionOutputPath);
+    string objAssetScenePath = Path.Combine(objConversionOutputPath, "models", "hero.assetscene.json");
+    string objPsmbPath = Path.Combine(objConversionOutputPath, "models", "hero.psmb");
+    AssetScene? objAssetScene = File.Exists(objAssetScenePath) ? AssetSceneJson.Read(objAssetScenePath) : null;
+    Check("Routes verified ZIP OBJ candidates through MTL texture import, typed AssetScene and PSMB read-back",
+        objExportManifest.Files.Any(item => item.ArchivePath == "models/hero.obj") &&
+        objExportManifest.Files.Any(item => item.ArchivePath == "models/hero.mtl") &&
+        objExportManifest.Files.Any(item => item.ArchivePath == "models/albedo.png") &&
+        objConversionReport.ObjCandidatesFound == 2 &&
+        objConversionReport.AssetSceneImportsPassed == 1 &&
+        objConversionReport.PsmbConversionsPassed == 1 &&
+        objConversionReport.MeshesImported == 1 &&
+        objConversionReport.VerticesWritten == 3 &&
+        objConversionReport.TrianglesWritten == 1 &&
+        objConversionReport.MaterialsImported == 1 &&
+        objConversionReport.TexturesImported == 1 &&
+        objConversionReport.Items.Any(item => item.ArchivePath == "models/bad.obj" &&
+            !item.AssetSceneValidationPassed && !item.PsmbProductionReaderValidationPassed) &&
+        objAssetScene is not null &&
+        AssetSceneValidator.Validate(objAssetScene).IsValid &&
+        File.Exists(objPsmbPath) &&
+        new IndexedMeshBufferReader().Read(objPsmbPath).TriangleCount == 1);
+    if (objAssetScene is not null)
+    {
+        MaterialAsset objMaterial = objAssetScene.Materials.Single();
+        TextureAsset objTexture = objAssetScene.Textures.Single();
+        Check("Preserves archive-relative OBJ provenance, unknown coordinates and MTL diffuse texture binding",
+            objAssetScene.Meshes.Single().Coordinates == CoordinateSystem.Unknown &&
+            objMaterial.Name == "HeroMaterial" &&
+            objMaterial.TextureSlots.TryGetValue("diffuse", out string? diffuseTextureId) &&
+            diffuseTextureId == objTexture.Id &&
+            objTexture.Provenance.Source.LogicalPath == "models/albedo.png" &&
+            objAssetScene.Meshes.Single().Provenance.Source.LogicalPath == "models/hero.obj" &&
+            objTexture.Format == TextureFormat.Bgra8 &&
+            objTexture.ColorSpace == ColorSpace.Srgb &&
+            objTexture.Width == 1 && objTexture.Height == 1 && objTexture.Data.Length == 4);
+    }
+
     string ddsConversionArchivePath = Path.Combine(root, "dds-conversion.zip");
     byte[] validDdsChain = MakeDdsChain("DXT1", 16, 8, 8, 4);
     byte[] malformedDds = new byte[128];
