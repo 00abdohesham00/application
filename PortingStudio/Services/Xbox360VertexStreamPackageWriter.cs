@@ -267,7 +267,7 @@ public sealed class Xbox360VertexStreamPackageWriter
             using (var indexStream = new FileStream(indexPath, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 byte[] vertexBytes = new byte[stride];
-                Span<byte> indexBytes = stackalloc byte[sizeof(ushort)];
+                byte[] indexBytes = new byte[sizeof(ushort)];
                 for (int vertexIndex = 0; vertexIndex < sourceSubmesh.Vertices.Count; vertexIndex++)
                 {
                     if ((vertexIndex & 1023) == 0)
