@@ -1224,3 +1224,11 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 - The package-wide readiness auditor now independently verifies the BC batch report and reports missing BC batch reconciliation when its output directory exists without the report.
 - The WPF pipeline completion summary includes BC block-texture counts and bytes, and the stage description distinguishes pixel pitch from compressed block pitch.
 - The unified pipeline regression fixture now checks that an embedded RGBA8 texture is converted only by the RGBA8 stage and is explicitly skipped by the BC-only stage.
+
+
+## 2026-12-20 — Standalone WPF BC texture batch action
+
+- Added a dedicated WPF action for selecting a prepared package containing AssetScene documents, choosing an explicit Xenos endian mode, converting BC1/BC2/BC3/BC5 textures, and immediately running the independent batch verifier.
+- Added cancellation controls and retained staged publication; source scenes remain read-only and existing output directories are not overwritten.
+- Updated the shared Xenos texture settings dialog to explain that RGBA8 pitch is measured in pixels while BC pitch is measured in compressed blocks.
+- The action reports converted/skipped counts, verified bytes and report location, and explicitly labels the output as an intermediate rather than native XPR/XG or game-ready data.
