@@ -153,8 +153,13 @@ public sealed class TtGamesGhGChunkInventoryReader
         candidateChunks.Sort((left, right) => left.MarkerOffset.CompareTo(right.MarkerOffset));
 
         var metadataWarnings = new List<string>();
-        List<TtGamesGhGInfoBlock> infoBlocks = ReadInfoBlocks(data, markerOffsets["INFO"], metadataWarnings, cancellationToken);
-        List<TtGamesGhGNameTableBlock> nameTables = ReadNameTables(data, markerOffsets["NTBL"], metadataWarnings, cancellationToken);
+        int aggregateMetadataStringBytes = 0;
+        List<TtGamesGhGInfoBlock> infoBlocks = ReadInfoBlocks(
+            data, markerOffsets["INFO"], metadataWarnings, cancellationToken,
+            ref aggregateMetadataStringBytes);
+        List<TtGamesGhGNameTableBlock> nameTables = ReadNameTables(
+            data, markerOffsets["NTBL"], metadataWarnings, cancellationToken,
+            ref aggregateMetadataStringBytes);
         var nuRenderMeshBlocks = new List<TtGamesNuRenderMeshBlockSummary>();
         var nuRenderMeshReader = new TtGamesNuRenderMeshBlockReader();
         TtGamesGhGChunkObservation[] nuRenderMeshCandidates = mesh.Where(
@@ -295,10 +300,12 @@ public sealed class TtGamesGhGChunkInventoryReader
     }
 
     private const int MaximumMetadataStringBytes = 4 * 1024 * 1024;
+    public const int MaximumAggregateMetadataStringBytes = 16 * 1024 * 1024;
 
     private static List<TtGamesGhGInfoBlock> ReadInfoBlocks(
         ReadOnlySpan<byte> data, IReadOnlyList<long> offsets,
-        List<string> warnings, CancellationToken cancellationToken)
+        List<string> warnings, CancellationToken cancellationToken,
+        ref int aggregateMetadataStringBytes)
     {
         var blocks = new List<TtGamesGhGInfoBlock>();
         foreach (long offset in offsets)
@@ -309,12 +316,19 @@ public sealed class TtGamesGhGChunkInventoryReader
                 int cursor = checked((int)offset + 8);
                 uint version = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(checked((int)offset + 4), 4));
                 int prefixBytes = version < 2 ? 4 : 2;
-                string author = ReadSizedNullTerminatedAscii(data, ref cursor, prefixBytes, "INFO author");
-                string date = ReadSizedNullTerminatedAscii(data, ref cursor, prefixBytes, "INFO date");
+                int recordStringBytes = 0;
+                string author = ReadSizedNullTerminatedAscii(
+                    data, ref cursor, prefixBytes, "INFO author",
+                    aggregateMetadataStringBytes, ref recordStringBytes);
+                string date = ReadSizedNullTerminatedAscii(
+                    data, ref cursor, prefixBytes, "INFO date",
+                    aggregateMetadataStringBytes, ref recordStringBytes);
                 string? legoPartId = null;
                 byte? legacyUnknown = null;
                 if (version > 1)
-                    legoPartId = ReadSizedNullTerminatedAscii(data, ref cursor, 2, "INFO LEGO part ID");
+                    legoPartId = ReadSizedNullTerminatedAscii(
+                        data, ref cursor, 2, "INFO LEGO part ID",
+                        aggregateMetadataStringBytes, ref recordStringBytes);
                 else
                 {
                     if (cursor >= data.Length)
@@ -322,6 +336,7 @@ public sealed class TtGamesGhGChunkInventoryReader
                     legacyUnknown = data[cursor++];
                 }
                 blocks.Add(new TtGamesGhGInfoBlock(offset, version, author, date, legoPartId, legacyUnknown));
+                aggregateMetadataStringBytes = checked(aggregateMetadataStringBytes + recordStringBytes);
             }
             catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
             {
@@ -333,7 +348,8 @@ public sealed class TtGamesGhGChunkInventoryReader
 
     private static List<TtGamesGhGNameTableBlock> ReadNameTables(
         ReadOnlySpan<byte> data, IReadOnlyList<long> offsets,
-        List<string> warnings, CancellationToken cancellationToken)
+        List<string> warnings, CancellationToken cancellationToken,
+        ref int aggregateMetadataStringBytes)
     {
         var blocks = new List<TtGamesGhGNameTableBlock>();
         foreach (long offset in offsets)
@@ -348,13 +364,17 @@ public sealed class TtGamesGhGChunkInventoryReader
                 uint size = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(cursor, 4));
                 cursor = checked(cursor + 4);
                 if (size > MaximumMetadataStringBytes)
-                    throw new InvalidDataException($"NTBL name-table size {size:N0} exceeds the {MaximumMetadataStringBytes:N0}-byte safety limit.");
+                    throw new InvalidDataException($"NTBL name-table size {size:N0} exceeds the {MaximumMetadataStringBytes:N0}-byte per-table safety limit.");
+                if (size > MaximumAggregateMetadataStringBytes - aggregateMetadataStringBytes)
+                    throw new InvalidDataException(
+                        $"NTBL name-table would exceed the {MaximumAggregateMetadataStringBytes:N0}-byte aggregate metadata-string safety limit.");
                 if (size > data.Length - cursor)
                     throw new InvalidDataException($"NTBL name table declares {size:N0} bytes but only {data.Length - cursor:N0} remain.");
                 ReadOnlySpan<byte> raw = data.Slice(cursor, checked((int)size));
                 if (raw.Length > 0 && raw[^1] != 0)
                     throw new InvalidDataException("NTBL name-table byte region does not end with a null terminator.");
                 blocks.Add(new TtGamesGhGNameTableBlock(offset, version, size, System.Text.Encoding.ASCII.GetString(raw)));
+                aggregateMetadataStringBytes = checked(aggregateMetadataStringBytes + (int)size);
             }
             catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
             {
@@ -365,7 +385,8 @@ public sealed class TtGamesGhGChunkInventoryReader
     }
 
     private static string ReadSizedNullTerminatedAscii(
-        ReadOnlySpan<byte> data, ref int cursor, int prefixBytes, string label)
+        ReadOnlySpan<byte> data, ref int cursor, int prefixBytes, string label,
+        int aggregateMetadataStringBytes, ref int recordStringBytes)
     {
         if (prefixBytes == 4)
         {
@@ -388,11 +409,16 @@ public sealed class TtGamesGhGChunkInventoryReader
             throw new InvalidDataException($"{label} length {size:N0} is outside the supported 1-byte to {MaximumMetadataStringBytes:N0}-byte range.");
         if (size > data.Length - cursor)
             throw new InvalidDataException($"{label} declares {size:N0} bytes but only {data.Length - cursor:N0} remain.");
+        if (size > MaximumAggregateMetadataStringBytes -
+            aggregateMetadataStringBytes - recordStringBytes)
+            throw new InvalidDataException(
+                $"{label} would exceed the {MaximumAggregateMetadataStringBytes:N0}-byte aggregate metadata-string safety limit.");
 
         ReadOnlySpan<byte> encoded = data.Slice(cursor, checked((int)size));
         if (encoded[^1] != 0 || encoded[..^1].IndexOf((byte)0) >= 0)
             throw new InvalidDataException($"{label} is not a single size-prefixed null-terminated string.");
         cursor = checked(cursor + (int)size);
+        recordStringBytes = checked(recordStringBytes + (int)size);
         return System.Text.Encoding.ASCII.GetString(encoded[..^1]);
     }
 
