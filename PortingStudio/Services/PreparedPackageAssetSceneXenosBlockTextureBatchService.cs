@@ -131,8 +131,8 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
                     if (encoded.TiledPayloadBytes > MaximumAggregateOutputBytes - outputBytes)
                         throw new InvalidDataException("AssetScene Xenos texture batch exceeds the 2 GiB aggregate output limit.");
                     string safeId = SafeSegment(texture.Id);
-                    string outputRelative = Path.GetRelativePath(sceneRoot, scenePath).Replace('\\', '/')
-                        .Replace('/', '_') + "." + safeId + "." + ordinal.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".bc.xenos";
+                    string outputRelative = sceneHash + "." + safeId + "." +
+                        ordinal.ToString("D4", System.Globalization.CultureInfo.InvariantCulture) + ".bc.xenos";
                     string outputPath = Path.Combine(staging, outputRelative);
                     WriteDurable(outputPath, encoded.TiledPayload);
                     _ = new Xbox360TextureResourceLayoutDescriptorWriter()
