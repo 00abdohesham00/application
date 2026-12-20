@@ -1,3 +1,9 @@
+## 2026-12-20 — Correct platform-specific MESH 0xAF vertex-list cursors
+
+- Compared the exact inherited `GetVertexListReference` and `ReadVertexList` implementations in both community extractors. DX11 consumes an additional 4-byte word after the vertex count, then an 8-byte body prefix and a 6-byte descriptor trailer. NXG reads the descriptor count immediately after the vertex count and has no six-byte descriptor trailer; its next word is the per-list byte offset.
+- Corrected the DX11 and NXG readers independently and rebuilt their synthetic vertex-list fixtures to match the respective source implementations. This fixes cursor alignment before raw vertex payload ranges and later part records.
+- The changes remain source-derived, synthetic-fixture verified only; retail GHG/GSC validation and actual vertex decoding are still outstanding.
+
 ## 2026-12-20 — Correct DX11 MESH 0xAF relative-position cursor
 
 - Re-read the exact `MESHAF.ReadRelativePositionList` override after distinguishing it from the inherited `MESH2E` implementation. The DX11 0xAF override has its own empty-record layout; it does not use the inherited 5-byte preamble sequence.
