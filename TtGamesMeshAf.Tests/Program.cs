@@ -973,10 +973,12 @@ Check("NuRenderMesh point-cloud exporter never publishes partial vertices from a
             NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
         };
         string outputPath = Path.Combine(directory, "invalid.obj");
+        byte[] existingDestination = "keep-existing-output"u8.ToArray();
+        File.WriteAllBytes(outputPath, existingDestination);
         Expect<InvalidOperationException>(() =>
             TtGamesNuRenderMeshPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
-        if (File.Exists(outputPath))
-            throw new Exception("Invalid buffer published a partial point-cloud OBJ.");
+        if (!File.ReadAllBytes(outputPath).SequenceEqual(existingDestination))
+            throw new Exception("Invalid buffer replaced the existing destination or published partial OBJ vertices.");
     }
     finally
     {
