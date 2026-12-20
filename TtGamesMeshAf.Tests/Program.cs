@@ -439,6 +439,42 @@ Check("index diagnostic report rejects source fingerprint mismatch", () =>
     finally { Directory.Delete(directory, recursive: true); }
 });
 
+Check("index diagnostic report enforces its five-million-value budget before decoding", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "over-budget.json");
+        File.WriteAllBytes(sourcePath, little);
+        TtGamesDx11MeshAfPart oversizedPart = dx.Parts[0] with
+        {
+            IndexCount = checked((uint)(TtGamesMeshAfIndexDiagnosticReportExporter.MaximumIndexValues + 1))
+        };
+        TtGamesDx11MeshAfSummary oversizedSummary = dx with
+        {
+            Parts = new[] { oversizedPart }
+        };
+        var inventory = MakeInventory(sourcePath, little, oversizedSummary);
+        InvalidOperationException? failure = null;
+        try
+        {
+            TtGamesMeshAfIndexDiagnosticReportExporter.Export(
+                sourcePath, inventory, outputPath);
+        }
+        catch (InvalidOperationException ex)
+        {
+            failure = ex;
+        }
+
+        if (failure is null ||
+            !failure.Message.Contains("budget", StringComparison.OrdinalIgnoreCase) ||
+            File.Exists(outputPath))
+            throw new Exception("Over-budget index values were not rejected before decoding or output publication.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Check("index diagnostic report honors pre-cancellation", () =>
 {
     string directory = MakeTempDirectory();
