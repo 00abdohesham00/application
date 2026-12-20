@@ -156,19 +156,16 @@ public sealed class TtGamesNuRenderMeshBlockReader
             uint count = cursor.ReadUInt32($"index buffer {i} index count");
             uint declaredElementSize = cursor.ReadUInt32($"index buffer {i} declared element-size field");
             ValidateCount(count, MaximumIndexCount, $"index buffer {i} index count");
-            // A second independent HSEM parser treats this field as the index
-            // element width (2 or 4), defaulting zero to 2. The TTGames Explorer
-            // reader ignores it and always consumes two bytes. Honor only the
-            // explicitly observed widths and reject other values rather than
-            // silently misaligning every field that follows the index payload.
-            uint effectiveElementSize = declaredElementSize == 0 ? 2u : declaredElementSize;
-            if (effectiveElementSize is not (2 or 4))
-                throw new InvalidDataException(
-                    $"Index buffer {i} declares unsupported element size {declaredElementSize}; only 2-byte and 4-byte elements are observed.");
-            long payloadLength = checked((long)count * effectiveElementSize);
+            // Preserve the declared field verbatim. The reference NuIndexBuffer
+            // consumes two bytes per entry, while a separate empirical parser
+            // interprets this field as a 2/4-byte width. That conflict is unresolved,
+            // so retain the conservative two-byte cursor extent and never decode
+            // indices or claim the following draw metadata is proven for other widths.
+            const uint provisionalCursorElementSize = 2;
+            long payloadLength = checked((long)count * provisionalCursorElementSize);
             long payloadOffset = cursor.Position;
             cursor.Skip(payloadLength,
-                $"index buffer {i} raw payload ({effectiveElementSize} bytes per index, provisional)");
+                $"index buffer {i} raw payload ({provisionalCursorElementSize}-byte provisional cursor extent; declared size preserved)");
             indexBuffers.Add(new(i, declaredSize, flags, count, declaredElementSize,
                 payloadOffset, payloadLength));
         }
