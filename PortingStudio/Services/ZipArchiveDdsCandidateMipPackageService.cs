@@ -152,7 +152,7 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
                     byte[] sceneJson = AssetSceneJson.Serialize(imported.Scene, indented: true);
                     if (sceneJson.LongLength > AssetSceneJson.DefaultMaxBytes)
                         throw new InvalidDataException("DDS AssetScene JSON exceeds the 256 MiB persistence limit.");
-                    sceneRelative = Path.ChangeExtension(candidate.RelativePath, null).Replace('\\\\', '/') + ".assetscene.json";
+                    sceneRelative = Path.ChangeExtension(candidate.RelativePath, null).Replace('\\', '/') + ".assetscene.json";
                     string scenePath = Path.GetFullPath(Path.Combine(
                         staging, sceneRelative.Replace('/', Path.DirectorySeparatorChar)));
                     string stagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
