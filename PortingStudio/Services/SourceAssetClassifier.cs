@@ -22,7 +22,6 @@ public enum SourceAssetKind
     MtlMaterialCandidate,
     TtGamesDatCandidate,
     TtGamesHdrCandidate,
-    TtGamesGhGResourceCandidate,
     GameSpecificBinaryCandidate,
     TgaTexture
 }
