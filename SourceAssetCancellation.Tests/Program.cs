@@ -40,6 +40,30 @@ try
         Check("Duplicate audit observes cancellation between streamed source files", observed);
     }
 
+    string ghgCandidatePath = Path.Combine(root, "candidate.ghg");
+    string gscCandidatePath = Path.Combine(root, "candidate.gsc");
+    File.WriteAllBytes(ghgCandidatePath, [0x10, 0x20, 0x30, 0x40]);
+    File.WriteAllBytes(gscCandidatePath, [0x50, 0x60, 0x70, 0x80]);
+    SourceAssetClassification ghgCandidate = new SourceAssetClassifier().Classify(ghgCandidatePath);
+    SourceAssetClassification gscCandidate = new SourceAssetClassifier().Classify(gscCandidatePath);
+    SourceAssetInventoryReport gameResourceInventory =
+        new SourceAssetClassifier().ClassifyFiles([ghgCandidatePath, gscCandidatePath], root);
+    SourceAssetDuplicateAuditReport gameResourceDuplicates =
+        new SourceAssetDuplicateAnalyzer().Analyze([ghgCandidatePath, gscCandidatePath]);
+    SourceAssetReadinessReport gameResourceReadiness =
+        new SourceAssetReadinessReportBuilder().Build(
+            gameResourceInventory, gameResourceDuplicates, inventoryRoot: root);
+    Check("GHG and GSC extensions receive a dedicated unverified TT Games resource classification",
+        ghgCandidate.Kind == SourceAssetKind.TtGamesGhGResourceCandidate &&
+        gscCandidate.Kind == SourceAssetKind.TtGamesGhGResourceCandidate &&
+        ghgCandidate.Evidence == SourceAssetEvidence.ExtensionCandidate &&
+        gscCandidate.Evidence == SourceAssetEvidence.ExtensionCandidate);
+    Check("GHG and GSC readiness directs the operator to the bounded chunk inventory and NuRenderMesh path",
+        gameResourceReadiness.Items.Count == 2 &&
+        gameResourceReadiness.Items.All(item =>
+            item.NextStep.Contains("GHG/GSC chunk inventory", StringComparison.Ordinal) &&
+            item.NextStep.Contains("NuRenderMesh", StringComparison.Ordinal)));
+
     string duplicateA = Path.Combine(root, "duplicate-a.bin");
     string duplicateB = Path.Combine(root, "duplicate-b.bin");
     File.WriteAllBytes(duplicateA, [9, 8, 7, 6]);
