@@ -167,8 +167,8 @@ public sealed class TtGamesNuRenderMeshBlockReader
         uint skinMatrixMapValue = cursor.ReadUInt32("draw skin-matrix map value");
         cursor.Skip(16, "draw unknown 16-byte region");
 
-        float[] centreExtents0 = ReadVector3(cursor, "draw centre/extents 0");
-        float[] centreExtents1 = ReadVector3(cursor, "draw centre/extents 1");
+        float[] centreExtents0 = ReadVector3(ref cursor, "draw centre/extents 0");
+        float[] centreExtents1 = ReadVector3(ref cursor, "draw centre/extents 1");
         uint defunctOptionFlags = cursor.ReadUInt32("draw defunct option flags");
 
         long trailingBytes = cursor.Remaining;
@@ -200,7 +200,7 @@ public sealed class TtGamesNuRenderMeshBlockReader
         return new(semantic, type, offset, AttributeWidths[type]);
     }
 
-    private static float[] ReadVector3(BoundedCursor cursor, string label)
+    private static float[] ReadVector3(ref BoundedCursor cursor, string label)
     {
         float[] values =
         [
