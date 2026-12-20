@@ -13,5 +13,6 @@
     <Compile Include="../PortingStudio/Services/IndexedMeshBufferReader.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360MaterialAssetPipeline.cs" />
     <Compile Include="../PortingStudio/Services/Xbox360MaterialAssetPackageVerifier.cs" />
+    <Compile Include="../PortingStudio/Services/Xbox360MaterialShaderSourceVerifier.cs" />
   </ItemGroup>
 </Project>
