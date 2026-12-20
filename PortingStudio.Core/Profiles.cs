@@ -2,9 +2,17 @@ namespace PortingStudio.Core;
 
 public sealed record EvidencedLimit(long Value, string Unit, ConfidenceLevel Confidence, string Evidence);
 
+public sealed record GameAssetFamilyProfile(
+    string AssetKind, string FormatFamily, string Endianness,
+    ConfidenceLevel Confidence, string Evidence);
+
 public sealed record GameProfile(
     string Id, string Title, string Platform, string EngineFamily, string EngineVariant,
-    string Endianness, ConfidenceLevel Confidence, IReadOnlyList<string> Notes);
+    string Endianness, ConfidenceLevel Confidence, IReadOnlyList<string> Notes)
+{
+    public IReadOnlyList<GameAssetFamilyProfile> AssetFamilies { get; init; } =
+        Array.Empty<GameAssetFamilyProfile>();
+}
 
 /// <summary>Target constraints. Every limit must carry its evidence; unknowns are absent, never guessed.</summary>
 public sealed record TargetProfile(
@@ -18,11 +26,41 @@ public static class Profiles
 
     public static GameProfile Lb3Ps4 { get; } = new(
         "legobatman3.ps4", "LEGO Batman 3: Beyond Gotham", "ps4", "TT Games", "Cinema DX11", "little", ConfidenceLevel.Hypothesis,
-        new[] { "Engine variant per public TTModding documentation; not yet confirmed on a real sample." });
+        new[]
+        {
+            "Engine variant per public TTModding documentation; not yet confirmed on a real sample.",
+            "Community tooling reports DX11 GHG/GSC models alongside NXG-family animation assets; validate both independently on the PS4 build."
+        })
+    {
+        AssetFamilies = new[]
+        {
+            new GameAssetFamilyProfile("model", "DX11 GHG/GSC", "little", ConfidenceLevel.Hypothesis,
+                "TTModding engine-family matrix and DX11 extraction research; exact PS4 sample not yet verified."),
+            new GameAssetFamilyProfile("animation", "NXG animation", "little", ConfidenceLevel.Hypothesis,
+                "TTGames Workshop reports Batman 3 mixes DX11 models with NXG animations; exact PS4 sample not yet verified."),
+            new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
+                "Community TSH documentation identifies v4 as introduced with LEGO Batman 3; platform-specific payload equivalence is unverified.")
+        }
+    };
 
     public static GameProfile Lb3X360 { get; } = new(
         "legobatman3.xbox360", "LEGO Batman 3: Beyond Gotham", "xbox360", "TT Games", "Cinema DX9", "big", ConfidenceLevel.Hypothesis,
-        new[] { "Engine variant per public TTModding documentation; Xbox 360 retail resources are the reference for native target formats." });
+        new[]
+        {
+            "Engine variant per public TTModding documentation; Xbox 360 retail resources are the reference for native target formats.",
+            "The target model family is treated as NXG based on community platform/file-family observations; verify against a retail Xbox 360 sample."
+        })
+    {
+        AssetFamilies = new[]
+        {
+            new GameAssetFamilyProfile("model", "NXG GHG/GSC", "big", ConfidenceLevel.Hypothesis,
+                "Community TT Games platform/file-family observations; exact Xbox 360 sample not yet verified."),
+            new GameAssetFamilyProfile("animation", "NXG animation", "big", ConfidenceLevel.Hypothesis,
+                "NXG animation family reported for Batman 3; exact Xbox 360 sample not yet verified."),
+            new GameAssetFamilyProfile("texture-sheet", "NuTextureSheet v4 / DDS atlas", "mixed", ConfidenceLevel.Hypothesis,
+                "Community TSH documentation identifies v4 as introduced with LEGO Batman 3; platform-specific payload equivalence is unverified.")
+        }
+    };
 
     public static IReadOnlyList<GameProfile> All { get; } = new[] { TtGamesCc4Generic, Lb3Ps4, Lb3X360 };
 
@@ -44,7 +82,23 @@ public static class Profiles
         var w = new List<string>();
         if (source.Title == target.Title && source.EngineVariant != target.EngineVariant)
             w.Add($"Same title but different engine variants ({source.EngineVariant} -> {target.EngineVariant}); resources cannot be assumed identical.");
-        if (source.Endianness != target.Endianness && source.Endianness != "unknown" && target.Endianness != "unknown")
+        var targetAssetFamilies = target.AssetFamilies.ToDictionary(
+            family => family.AssetKind, StringComparer.OrdinalIgnoreCase);
+        foreach (GameAssetFamilyProfile sourceFamily in source.AssetFamilies)
+        {
+            if (!targetAssetFamilies.TryGetValue(sourceFamily.AssetKind, out GameAssetFamilyProfile? targetFamily))
+            {
+                w.Add($"No target asset-family profile exists for {sourceFamily.AssetKind}; conversion requirements are unknown.");
+                continue;
+            }
+            if (!string.Equals(sourceFamily.FormatFamily, targetFamily.FormatFamily, StringComparison.OrdinalIgnoreCase))
+                w.Add($"{sourceFamily.AssetKind} format family differs ({sourceFamily.FormatFamily} -> {targetFamily.FormatFamily}); a format-specific conversion is required.");
+            if (sourceFamily.Endianness != targetFamily.Endianness &&
+                sourceFamily.Endianness != "unknown" && targetFamily.Endianness != "unknown")
+                w.Add($"{sourceFamily.AssetKind} byte order differs ({sourceFamily.Endianness} -> {targetFamily.Endianness}); convert its multi-byte fields explicitly.");
+        }
+        if (source.AssetFamilies.Count == 0 && target.AssetFamilies.Count == 0 &&
+            source.Endianness != target.Endianness && source.Endianness != "unknown" && target.Endianness != "unknown")
             w.Add($"Byte order differs ({source.Endianness} -> {target.Endianness}); every multi-byte field needs explicit conversion.");
         if (source.Confidence < ConfidenceLevel.SampleVerified || target.Confidence < ConfidenceLevel.SampleVerified)
             w.Add("At least one profile is not yet sample-verified; treat all mappings as hypotheses.");
