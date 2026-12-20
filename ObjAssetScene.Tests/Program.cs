@@ -921,6 +921,65 @@ f 1 2 3
         blockBatchCancellationObserved &&
         !Directory.Exists(Path.Combine(cancelledBlockBatchRoot, "Xbox360-Preparation", "AssetSceneXenosBlockTextures")));
 
+    byte[] BuildSyntheticTsh(bool appendUnexpectedBytes)
+    {
+        const int tableOffset = 16;
+        const int entryOffset = tableOffset + 20;
+        const int atlasOffset = entryOffset + 56;
+        int trailingBytes = appendUnexpectedBytes ? 4 : 0;
+        byte[] bytes = new byte[atlasOffset + 128 + 8 + trailingBytes];
+        Encoding.ASCII.GetBytes(".CC4").CopyTo(bytes, 4);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(8, 4), 1);
+        Encoding.ASCII.GetBytes(".CC4").CopyTo(bytes, 12);
+        Encoding.ASCII.GetBytes("HSXTHSXT").CopyTo(bytes, tableOffset);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(tableOffset + 8, 4), 4);
+        Encoding.ASCII.GetBytes("ROTV").CopyTo(bytes, tableOffset + 12);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(tableOffset + 16, 4), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(entryOffset, 4), BitConverter.SingleToInt32Bits(0));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(entryOffset + 4, 4), BitConverter.SingleToInt32Bits(0));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(entryOffset + 8, 4), BitConverter.SingleToInt32Bits(1));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(entryOffset + 12, 4), BitConverter.SingleToInt32Bits(1));
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(entryOffset + 24, 4), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(bytes.AsSpan(entryOffset + 28, 4), 1);
+        Encoding.ASCII.GetBytes("DXT1").CopyTo(bytes, entryOffset + 32);
+        Encoding.ASCII.GetBytes("DDS ").CopyTo(bytes, atlasOffset);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(atlasOffset + 4, 4), 124);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(atlasOffset + 8, 4), 0x00081007);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(atlasOffset + 12, 4), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(atlasOffset + 16, 4), 1);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(atlasOffset + 76, 4), 32);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(atlasOffset + 80, 4), 0x4);
+        Encoding.ASCII.GetBytes("DXT1").CopyTo(bytes, atlasOffset + 84);
+        bytes.AsSpan(atlasOffset + 128, 8).Fill(0x5A);
+        return bytes;
+    }
+
+    byte[] validTshBytes = BuildSyntheticTsh(appendUnexpectedBytes: false);
+    string validTshPath = Path.Combine(temp, "valid-v4.tsh");
+    File.WriteAllBytes(validTshPath, validTshBytes);
+    string validTshOutput = Path.Combine(temp, "valid-v4-extracted");
+    TtGamesTextureSheetExtractionResult validTshResult =
+        new TtGamesTextureSheetExtractionService().Extract(validTshPath, validTshOutput);
+    Check("TT Games TSH v4 extraction preserves an exact embedded DDS payload",
+        validTshResult.Version == 4 && validTshResult.EntriesExtracted == 1 &&
+        validTshResult.AtlasBytes == 136 && File.Exists(validTshResult.AtlasPath));
+
+    byte[] trailingTshBytes = BuildSyntheticTsh(appendUnexpectedBytes: true);
+    string trailingTshPath = Path.Combine(temp, "trailing-v4.tsh");
+    File.WriteAllBytes(trailingTshPath, trailingTshBytes);
+    string trailingTshOutput = Path.Combine(temp, "trailing-v4-extracted");
+    bool trailingTshRejected = false;
+    try
+    {
+        _ = new TtGamesTextureSheetExtractionService().Extract(trailingTshPath, trailingTshOutput);
+    }
+    catch (InvalidDataException ex) when (ex.Message.Contains("unexpected trailing", StringComparison.OrdinalIgnoreCase))
+    {
+        trailingTshRejected = true;
+    }
+    Check("TT Games TSH extraction rejects bytes after the declared DDS mip payload",
+        trailingTshRejected && !Directory.Exists(trailingTshOutput));
+
     byte[] ghgInventoryBytes = new byte[80];
     Encoding.ASCII.GetBytes("HSERHSER").CopyTo(ghgInventoryBytes, 0);
     Encoding.ASCII.GetBytes("02UN").CopyTo(ghgInventoryBytes, 16);
