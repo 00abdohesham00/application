@@ -267,6 +267,103 @@ public partial class MainWindow
         }
     }
 
+    private async void ConvertZipGlbCandidates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zipInventoryCancellation is not null) return;
+        var folderDialog = new OpenFolderDialog
+        {
+            Title = "Select a verified ZIP candidate export directory",
+            Multiselect = false
+        };
+        if (folderDialog.ShowDialog(this) != true) return;
+        var archiveDialog = new OpenFileDialog
+        {
+            Title = "Select the original ZIP archive for provenance verification",
+            Filter = "ZIP archives (*.zip)|*.zip|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (archiveDialog.ShowDialog(this) != true) return;
+        var outputParentDialog = new OpenFolderDialog
+        {
+            Title = "Choose the parent folder for a new GLB-to-PSMB output directory",
+            Multiselect = false
+        };
+        if (outputParentDialog.ShowDialog(this) != true) return;
+
+        string destination = Path.Combine(outputParentDialog.FolderName,
+            Path.GetFileName(folderDialog.FolderName.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) +
+            ".glb-psmb-output");
+        if (Directory.Exists(destination) || File.Exists(destination))
+        {
+            MessageBox.Show(this, $"The output directory already exists and will not be overwritten:\n{destination}",
+                "ZIP GLB conversion", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        using var cancellation = new CancellationTokenSource();
+        CancellationToken token = cancellation.Token;
+        _zipInventoryCancellation = cancellation;
+        System.Windows.Controls.Button? sourceButton = sender as System.Windows.Controls.Button;
+        if (sourceButton is not null) sourceButton.IsEnabled = false;
+        CancelZipInventoryButton.IsEnabled = true;
+        try
+        {
+            StatusText.Text = "Converting verified ZIP GLB candidates...";
+            FooterText.Text = "Rechecking export provenance, validating GLB structure, producing read-back-verified PSMB, and importing typed AssetScene documents.";
+            ZipArchiveGlbCandidateConversionManifest report = await Task.Run(
+                () => new ZipArchiveGlbCandidateConversionService().ConvertVerifiedCandidates(
+                    folderDialog.FolderName, archiveDialog.FileName, destination, token), token);
+            token.ThrowIfCancellationRequested();
+
+            string[] outputs = report.Items.Select(item =>
+                item.PsmbProductionReaderValidationPassed
+                    ? $"{item.ArchivePath} -> {item.OutputPsmbPath} | {item.VerticesWritten:N0} vertices, {item.TrianglesWritten:N0} triangles | AssetScene: {(item.AssetSceneValidationPassed ? "validated" : "not imported")}"
+                    : $"{item.ArchivePath} | NOT CONVERTED | {item.ConversionFailure ?? "structural or conversion validation failed"}").ToArray();
+            string summary = string.Join(Environment.NewLine, new[]
+            {
+                "VERIFIED ZIP GLB CANDIDATE CONVERSION",
+                "",
+                $"Source archive: {archiveDialog.FileName}",
+                $"Output directory: {destination}",
+                $"GLB content-signature candidates: {report.GlbCandidatesFound:N0}",
+                $"PSMB conversions passed production-reader validation: {report.PsmbConversionsPassed:N0}",
+                $"Typed AssetScene imports passed validation: {report.AssetSceneImportsPassed:N0}",
+                "",
+                "Per-file results:",
+                outputs.Length == 0 ? "No GLB candidates were converted." : string.Join(Environment.NewLine, outputs),
+                "",
+                "PSMB is an application-defined intermediate, not a native Xbox 360 mesh resource. AssetScene imports retain unknown coordinate conventions where the source format does not provide them. GLB materials, skins, morph targets and animations are not embedded in the PSMB geometry output; see each conversion audit for limitations.",
+                "",
+                $"Conversion evidence: {Path.Combine(destination, ZipArchiveGlbCandidateConversionService.ManifestFileName)}"
+            });
+            InspectionText.Text = summary;
+            StatusText.Text = "ZIP GLB candidate conversion complete";
+            FooterText.Text = $"Converted {report.PsmbConversionsPassed:N0}/{report.GlbCandidatesFound:N0} GLB candidates; AssetScene validated for {report.AssetSceneImportsPassed:N0}.";
+            MessageBox.Show(this, summary, "ZIP GLB candidate conversion", MessageBoxButton.OK,
+                report.PsmbConversionsPassed == report.GlbCandidatesFound && report.AssetSceneImportsPassed == report.GlbCandidatesFound
+                    ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "ZIP GLB candidate conversion cancelled";
+            FooterText.Text = "Incomplete staging output was discarded; source archive and candidate export were not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ZIP GLB candidate conversion failed";
+            FooterText.Text = "No incomplete conversion directory was published.";
+            MessageBox.Show(this, ex.Message, "ZIP GLB candidate conversion failed",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _zipInventoryCancellation = null;
+            CancelZipInventoryButton.IsEnabled = false;
+            if (sourceButton is not null) sourceButton.IsEnabled = true;
+        }
+    }
+
     private async void InspectZipCandidateAssets_Click(object sender, RoutedEventArgs e)
     {
         if (_zipInventoryCancellation is not null) return;
