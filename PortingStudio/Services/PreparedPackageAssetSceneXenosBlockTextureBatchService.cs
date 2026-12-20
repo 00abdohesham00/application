@@ -437,7 +437,7 @@ public sealed class PreparedPackageAssetSceneXenosBlockTextureBatchService
         }
         if (stream.Length != bytes.LongLength)
             throw new IOException("AssetScene source length changed while it was being read.");
-        string sha256 = Convert.ToHexString(SHA256.HashData(bytes));
+        string sha256 = System.Convert.ToHexString(SHA256.HashData(bytes));
         AssetScene scene = AssetSceneJson.Deserialize(bytes);
         return (scene, sha256);
     }
