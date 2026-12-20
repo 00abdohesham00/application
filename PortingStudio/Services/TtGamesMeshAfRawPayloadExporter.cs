@@ -60,6 +60,10 @@ public static class TtGamesMeshAfRawPayloadExporter
         FileSystemPathSafety.RejectReparsePoints(outputDirectory, "Raw-payload output directory");
         FileSystemPathSafety.RejectReparsePoints(outputFullPath, "Raw-payload output archive");
 
+        if (inventory.SourceBytes is <= 0 or > TtGamesGhGChunkInventoryReader.MaximumFileBytes ||
+            string.IsNullOrWhiteSpace(inventory.SourceSha256))
+            throw new InvalidDataException("Inventory source size or SHA-256 metadata is invalid.");
+
         List<PayloadRange> ranges = BuildRanges(inventory);
         if (ranges.Count == 0)
             throw new InvalidOperationException(
@@ -73,9 +77,10 @@ public static class TtGamesMeshAfRawPayloadExporter
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (range.Offset < 0 || range.Length <= 0 ||
-                range.Offset > inventory.SourceBytes - range.Length)
+                range.Offset > inventory.SourceBytes ||
+                range.Length > inventory.SourceBytes - range.Offset)
                 throw new InvalidDataException(
-                    $"Payload range '{range.ArchiveEntry}' [{range.Offset}, {range.Offset + range.Length}) is outside the inventoried source.");
+                    $"Payload range '{range.ArchiveEntry}' begins at 0x{range.Offset:X} with length {range.Length:N0}, outside the inventoried source.");
             totalBytes = checked(totalBytes + range.Length);
             if (totalBytes > MaximumExportBytes)
                 throw new InvalidDataException(
@@ -153,6 +158,10 @@ public static class TtGamesMeshAfRawPayloadExporter
 
                 if (source.Length != inventory.SourceBytes)
                     throw new IOException("Source file length changed during raw-payload export.");
+                source.Position = 0;
+                string finalSourceHash = Convert.ToHexString(SHA256.HashData(source));
+                if (!finalSourceHash.Equals(inventory.SourceSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Source file content changed during raw-payload export.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
