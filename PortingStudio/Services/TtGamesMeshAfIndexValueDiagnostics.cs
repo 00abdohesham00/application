@@ -1,6 +1,6 @@
 namespace PortingStudio.Services;
 
-public sealed record TtGamesMeshAfIndexValueDiagnostics(
+public sealed record TtGamesMeshAfIndexValueDiagnosticSummary(
     int PartIndex,
     int IndexListId,
     uint FirstIndex,
