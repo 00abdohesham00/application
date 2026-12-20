@@ -9,6 +9,45 @@ using PortingStudio.Services;
 string root = Path.Combine(Path.GetTempPath(), "PortingStudioZipInventory_" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 int passed = 0, failed = 0;
+byte[] MakeDdsChain(string fourCc, int width, int height, int bytesPerBlock, int mipCount)
+{
+    const int dataOffset = 128;
+    int topBytes = checked(Math.Max(1, (width + 3) / 4) *
+        Math.Max(1, (height + 3) / 4) * bytesPerBlock);
+    var header = new byte[dataOffset + topBytes];
+    Encoding.ASCII.GetBytes("DDS ").CopyTo(header, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(4, 4), 124);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(8, 4), 0x0002100F);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(12, 4), (uint)height);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(16, 4), (uint)width);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(28, 4), (uint)mipCount);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(76, 4), 32);
+    BinaryPrimitives.WriteUInt32LittleEndian(header.AsSpan(80, 4), 4);
+    Encoding.ASCII.GetBytes(fourCc).CopyTo(header, 84);
+    new Random(width * 19 + height * 23 + mipCount).NextBytes(header.AsSpan(dataOffset));
+    int total = header.Length, mipWidth = width, mipHeight = height;
+    for (int level = 1; level < mipCount; level++)
+    {
+        mipWidth = Math.Max(1, mipWidth / 2);
+        mipHeight = Math.Max(1, mipHeight / 2);
+        total = checked(total + Math.Max(1, (mipWidth + 3) / 4) *
+            Math.Max(1, (mipHeight + 3) / 4) * bytesPerBlock);
+    }
+    byte[] result = new byte[total];
+    header.CopyTo(result, 0);
+    int offset = header.Length;
+    mipWidth = width; mipHeight = height;
+    for (int level = 1; level < mipCount; level++)
+    {
+        mipWidth = Math.Max(1, mipWidth / 2);
+        mipHeight = Math.Max(1, mipHeight / 2);
+        int length = checked(Math.Max(1, (mipWidth + 3) / 4) *
+            Math.Max(1, (mipHeight + 3) / 4) * bytesPerBlock);
+        new Random(width * 31 + height * 17 + level).NextBytes(result.AsSpan(offset, length));
+        offset += length;
+    }
+    return result;
+}
 try
 {
     string safePath = Path.Combine(root, "safe.zip");
@@ -221,6 +260,41 @@ try
         File.Exists(convertedScenePath) &&
         File.Exists(Path.Combine(conversionOutputPath, ZipArchiveGlbCandidateConversionService.ManifestFileName)) &&
         AssetSceneValidator.Validate(AssetSceneJson.Read(convertedScenePath)).IsValid);
+
+    string ddsConversionArchivePath = Path.Combine(root, "dds-conversion.zip");
+    byte[] validDdsChain = MakeDdsChain("DXT1", 16, 8, 8, 4);
+    byte[] malformedDds = new byte[128];
+    Encoding.ASCII.GetBytes("DDS ").CopyTo(malformedDds, 0);
+    BinaryPrimitives.WriteUInt32LittleEndian(malformedDds.AsSpan(4, 4), 124);
+    using (var stream = File.Create(ddsConversionArchivePath))
+    using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        using (var output = zip.CreateEntry("textures/valid.dds").Open()) output.Write(validDdsChain);
+        using (var output = zip.CreateEntry("textures/malformed.dds").Open()) output.Write(malformedDds);
+    }
+    string ddsConversionExportPath = Path.Combine(root, "dds-conversion-export");
+    _ = new ZipArchiveCandidateExportService().ExportCandidates(
+        ddsConversionArchivePath, ddsConversionExportPath);
+    string ddsConversionOutputPath = Path.Combine(root, "dds-conversion-output");
+    var ddsConversionReport = await new ZipArchiveDdsCandidateMipPackageService()
+        .BuildVerifiedCandidatesAsync(ddsConversionExportPath, ddsConversionArchivePath, ddsConversionOutputPath);
+    string validDdsCandidatePath = Path.Combine(ddsConversionExportPath, "textures", "valid.dds");
+    string validDdsPackagePath = Path.Combine(ddsConversionOutputPath, "textures", "valid.xenos-mips");
+    Check("Routes verified ZIP DDS candidates through complete BC1 Xenos mip packaging and source replay verification",
+        ddsConversionReport.DdsCandidatesFound == 2 &&
+        ddsConversionReport.PackagesVerified == 1 &&
+        ddsConversionReport.MipsPackaged == 4 &&
+        ddsConversionReport.TotalTiledBytes > 0 &&
+        ddsConversionReport.Items.Any(item => item.ArchivePath == "textures/valid.dds" &&
+            item.StructuralInspectionPassed && item.PackageVerificationPassed &&
+            item.PixelFormat == "BC1/DXT1" && item.MipCount == 4) &&
+        ddsConversionReport.Items.Any(item => item.ArchivePath == "textures/malformed.dds" &&
+            !item.StructuralInspectionPassed && !item.PackageVerificationPassed));
+    Check("Publishes independently hashed DDS mip payloads and a source-fingerprinted aggregate manifest",
+        File.Exists(Path.Combine(validDdsPackagePath, Xbox360TiledDdsMipPackageWriter.ManifestFileName)) &&
+        Enumerable.Range(0, 4).All(level => File.Exists(Path.Combine(validDdsPackagePath, $"mip-{level:D2}.bin"))) &&
+        File.Exists(Path.Combine(ddsConversionOutputPath, ZipArchiveDdsCandidateMipPackageService.ManifestFileName)) &&
+        Xbox360TiledDdsMipPackageVerifier.Verify(validDdsPackagePath, originalSourcePath: validDdsCandidatePath).MipCount == 4);
 
     using var cancelledCandidateInspection = new CancellationTokenSource();
     cancelledCandidateInspection.Cancel();
