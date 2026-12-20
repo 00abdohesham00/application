@@ -5,7 +5,7 @@ namespace PortingStudio.Services;
 public sealed record TtGamesNxgMeshAfVertexList(
     int Id, uint VertexCount, int Stride,
     long DataOffset, long DataLength,
-    IReadOnlyList<TtGamesDx11MeshAfVertexAttribute> Attributes);
+    IReadOnlyList<TtGamesMeshAfVertexAttribute> Attributes);
 
 public sealed record TtGamesNxgMeshAfVertexListReference(
     int Id, uint RawByteOffset, uint EffectiveVertexOffset);
@@ -268,7 +268,7 @@ public sealed class TtGamesNxgMeshAfReader
             throw new InvalidDataException(
                 $"NXG part {partIndex} vertex-list slot {slot} has vertices but no descriptors.");
 
-        var attributes = new List<TtGamesDx11MeshAfVertexAttribute>(checked((int)descriptorCount));
+        var attributes = new List<TtGamesMeshAfVertexAttribute>(checked((int)descriptorCount));
         int stride = 0;
         for (int attributeIndex = 0; attributeIndex < descriptorCount; attributeIndex++)
         {
@@ -287,7 +287,7 @@ public sealed class TtGamesNxgMeshAfReader
                     $"NXG part {partIndex} vertex attribute {attributeIndex} offset {offset} does not match packed stride offset {stride}.");
 
             int width = LegacyAttributeWidths[type];
-            attributes.Add(new TtGamesDx11MeshAfVertexAttribute(semantic, type, offset, width));
+            attributes.Add(new TtGamesMeshAfVertexAttribute(semantic, type, offset, width));
             stride = checked(stride + width);
         }
 
