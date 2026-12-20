@@ -269,7 +269,7 @@ public sealed class TtGamesDx11MeshAfReader
         ref BoundedCursor cursor, int id, uint vertexCount,
         int partIndex, int slot, CancellationToken cancellationToken)
     {
-        cursor.Skip(8, $"part {partIndex} vertex-list slot {slot} body header");
+        cursor.Skip(12, $"part {partIndex} DX11 vertex-list body prefix");
         uint descriptorCount = cursor.ReadUInt32($"part {partIndex} vertex-list descriptor count");
         ValidateCount(descriptorCount, MaximumAttributeCount,
             $"part {partIndex} vertex-list descriptor count");
