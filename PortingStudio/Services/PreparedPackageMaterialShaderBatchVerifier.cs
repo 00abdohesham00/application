@@ -142,6 +142,12 @@ public sealed class PreparedPackageMaterialShaderBatchVerifier
                         Xbox360MaterialAssetPackageVerifier.Verify(output, cancellationToken);
                     VerifySourceIdentity(output, "Mtl", mtl, cancellationToken);
                     VerifySourceIdentity(output, "Psmb", psmb, cancellationToken);
+                    Xbox360MaterialShaderSourceVerificationReport regeneratedShaders =
+                        new Xbox360MaterialShaderSourceVerifier().Verify(output, mtl, root, cancellationToken);
+                    if (!regeneratedShaders.IsValid)
+                        throw new InvalidDataException(
+                            "Generated HLSL/bindings do not match the original MTL source: " +
+                            string.Join("; ", regeneratedShaders.Issues.Take(16)));
                     if (package.MaterialsVerified != item.Materials ||
                         package.ShaderFilesVerified != item.ShaderFiles ||
                         package.TexturesVerified != item.BundledTextures ||
