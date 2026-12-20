@@ -530,8 +530,14 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             }, "DDS source inventory, source hashes, mip-package identities and exact output directory set verified.");
         }
         else
-            Add("DDS texture batch reconciliation", root, "INFO",
-                "No prepared-package DDS batch report was discovered.");
+        {
+            Run("DDS texture batch reconciliation", root, () =>
+            {
+                if (PreparedPackageDdsTextureBatchService.HasSources(root, cancellationToken))
+                    throw new InvalidDataException(
+                        "External DDS source textures were discovered, but their Xenos mip-package batch report and outputs are missing.");
+            }, "No external DDS source textures were discovered; no DDS batch report is required.");
+        }
 
         string[] tiledDdsManifests = Find(files, Xbox360TiledDdsMipPackageWriter.ManifestFileName);
         foreach (string manifest in tiledDdsManifests)
@@ -573,8 +579,14 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
             }, "TGA source inventory, explicit endian selection, replayed conversions, payload hashes and exact package directories verified.");
         }
         else
-            Add("TGA texture batch reconciliation", root, "INFO",
-                "No prepared-package TGA batch report was discovered.");
+        {
+            Run("TGA texture batch reconciliation", root, () =>
+            {
+                if (PreparedPackageTgaTextureBatchService.HasSources(root, cancellationToken))
+                    throw new InvalidDataException(
+                        "External TGA source textures were discovered, but their Xenos surface batch report and outputs are missing.");
+            }, "No external TGA source textures were discovered; no TGA batch report is required.");
+        }
 
         string[] tgaTextureManifests = Find(files, TgaXbox360TexturePackageBuilder.ManifestFileName);
         foreach (string manifest in tgaTextureManifests)

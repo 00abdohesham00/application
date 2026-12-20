@@ -350,6 +350,33 @@ try
             finding.Status == "FAIL"),
         "readiness audit accepts independently verified RGBA and BC AssetScene Xenos batches");
 
+    string missingTextureBatchPackage = Path.Combine(temporaryRoot, "missing-dds-tga-batches");
+    string missingTextureSourceDirectory = Path.Combine(missingTextureBatchPackage, "textures");
+    Directory.CreateDirectory(missingTextureSourceDirectory);
+    File.WriteAllBytes(Path.Combine(missingTextureSourceDirectory, "orphan.dds"), [0x44, 0x44, 0x53, 0x20]);
+    WriteTga(Path.Combine(missingTextureSourceDirectory, "orphan.tga"));
+    Assert(PreparedPackageDdsTextureBatchService.HasSources(missingTextureBatchPackage) &&
+        PreparedPackageTgaTextureBatchService.HasSources(missingTextureBatchPackage),
+        "DDS and TGA discovery both find external source textures before conversion");
+    Xbox360PreparedPackageReadinessReport missingTextureBatchReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(missingTextureBatchPackage);
+    Assert(missingTextureBatchReadiness.Findings.Any(finding =>
+            finding.Category == "DDS texture batch reconciliation" && finding.Status == "FAIL") &&
+        missingTextureBatchReadiness.Findings.Any(finding =>
+            finding.Category == "TGA texture batch reconciliation" && finding.Status == "FAIL") &&
+        !missingTextureBatchReadiness.IsInternallyConsistent,
+        "aggregate readiness audit detects missing DDS and TGA reports when both output stages are absent");
+
+    string preparationOnlyTexturePackage = Path.Combine(temporaryRoot, "preparation-only-textures");
+    string preparationOnlyTextureDirectory = Path.Combine(preparationOnlyTexturePackage,
+        "Xbox360-Preparation", "previous");
+    Directory.CreateDirectory(preparationOnlyTextureDirectory);
+    File.WriteAllBytes(Path.Combine(preparationOnlyTextureDirectory, "generated.dds"), [0x44, 0x44, 0x53, 0x20]);
+    WriteTga(Path.Combine(preparationOnlyTextureDirectory, "generated.tga"));
+    Assert(!PreparedPackageDdsTextureBatchService.HasSources(preparationOnlyTexturePackage) &&
+        !PreparedPackageTgaTextureBatchService.HasSources(preparationOnlyTexturePackage),
+        "DDS and TGA source discovery excludes generated preparation output and prevents recursive batches");
+
     Console.WriteLine("Prepared-package TGA texture batch tests passed; 0 failures.");
 }
 finally

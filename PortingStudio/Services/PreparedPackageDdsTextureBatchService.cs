@@ -49,6 +49,7 @@ public sealed record PreparedPackageDdsTextureBatchReport(
 /// </summary>
 public sealed class PreparedPackageDdsTextureBatchService
 {
+    public const string ReportFileName = "dds-texture-batch-report.json";
     private const int MaximumSources = 256;
     private const long MaximumAggregateSourceBytes = 4L * 1024 * 1024 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -56,6 +57,17 @@ public sealed class PreparedPackageDdsTextureBatchService
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
+
+    public static bool HasSources(string packageRoot, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(packageRoot);
+        string root = Path.GetFullPath(packageRoot);
+        if (!Directory.Exists(root))
+            throw new DirectoryNotFoundException("Prepared package directory does not exist.");
+        FileSystemPathSafety.RejectReparsePoints(root, "DDS discovery package root");
+        return EnumerateDdsSources(root, cancellationToken)
+            .Any(path => !IsInsidePreparation(root, path));
+    }
 
     public Task<PreparedPackageDdsTextureBatchResult> ConvertAsync(
         string packageRoot,
@@ -201,7 +213,7 @@ public sealed class PreparedPackageDdsTextureBatchService
                     "TGA sources are not auto-converted here because pitch and endian mode require explicit caller configuration."
                 ]);
             using (var stream = new FileStream(
-                Path.Combine(staging, "dds-texture-batch-report.json"),
+                Path.Combine(staging, ReportFileName),
                 FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 JsonSerializer.Serialize(stream, report, JsonOptions);
@@ -219,7 +231,7 @@ public sealed class PreparedPackageDdsTextureBatchService
 
             return new PreparedPackageDdsTextureBatchResult(
                 root, outputRoot, sources.Length, items.Count, skipped.Count, items, skipped,
-                Path.Combine(outputRoot, "dds-texture-batch-report.json"));
+                Path.Combine(outputRoot, ReportFileName));
         }
         finally
         {
