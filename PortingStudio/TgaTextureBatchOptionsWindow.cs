@@ -26,7 +26,7 @@ public sealed class TgaTextureBatchOptionsWindow : Window
         var panel = new StackPanel { Margin = new Thickness(18) };
         panel.Children.Add(new TextBlock
         {
-            Text = "Choose the Xenos texture endian mode for this pipeline run.",
+            Text = "Choose the Xenos texture endian mode for this conversion.",
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 8)
