@@ -64,9 +64,11 @@ public sealed class ZipArchiveGlbCandidateConversionService
         FileSystemPathSafety.RejectReparsePoints(source, "GLB candidate conversion source archive");
         if (File.Exists(destination) || Directory.Exists(destination))
             throw new IOException("GLB candidate conversion destination already exists; existing output is never overwritten.");
+        string exportPrefix = Path.TrimEndingDirectorySeparator(exportRoot) + Path.DirectorySeparatorChar;
         if (string.Equals(source, destination, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(exportRoot, destination, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Conversion output cannot replace the source archive or candidate export directory.");
+            string.Equals(exportRoot, destination, StringComparison.OrdinalIgnoreCase) ||
+            destination.StartsWith(exportPrefix, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Conversion output must be outside the source archive and verified candidate export directory.");
 
         var exportService = new ZipArchiveCandidateExportService();
         ZipArchiveCandidateExportManifest exportManifest =
