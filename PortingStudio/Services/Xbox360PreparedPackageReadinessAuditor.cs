@@ -533,7 +533,7 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
                     new Xbox360TextureMipPackageVerifier().Verify(manifest, cancellationToken);
                 if (!result.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, result.Errors.Take(64)));
-            }, "Texture mip payload lengths, layout records and source/output hashes verified.");
+            }, "Texture mip payload integrity and layout records verified. Original source identity and regenerated conversion equivalence require the original source file.");
         }
         if (textureMipManifests.Length == 0)
             Add("Xenos texture mip package", root, "INFO", "No explicit texture mip package was discovered.");
