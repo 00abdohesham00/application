@@ -241,3 +241,10 @@ The current experimental extraction path can resolve one referenced position-sem
 The inspector can export supported candidates as a Wavefront OBJ point cloud. It writes source-coordinate `v` vertices and `p` point elements grouped by part, but emits no `f` faces. The export verifies the inspected source length and SHA-256, supports cancellation, and publishes atomically. This gives a way to inspect whether decoded positions look plausible in a 3D tool without pretending that topology or index-base rules are known.
 
 A point-cloud OBJ is not a mesh conversion. The index values are retained as diagnostic draw-window metadata only; primitive topology, restart-index behavior, base-vertex convention, coordinate axes/handedness/scale, materials, normals, UVs and skinning remain unresolved. Retail Batman 3 source samples are still required before building faces or claiming game-accurate geometry.
+
+
+### Non-destructive index-range evidence
+
+The point-cloud OBJ now writes a per-part index diagnostic comment. It reports the minimum/maximum non-0xFFFF value, the number of 0xFFFF values (labelled only as *potential* restart values), the number of values fitting the part-local range [0, VertexCount), the number fitting the source vertex window [FirstVertex, FirstVertex + VertexCount), values fitting neither range, and IndexCount modulo 3. The diagnostic labels a range as a candidate only when all non-potential-restart values fit it; overlapping ranges remain explicitly ambiguous.
+
+These are observations, not decoding decisions. 0xFFFF is not removed from the raw index array and is not asserted to be a primitive-restart marker. A count divisible by three is not proof of triangle-list topology. The diagnostic does not offset, clamp, filter, reorder, or emit indices as faces. In particular, it cannot resolve the known inconsistency in the community OBJ exporters' index expressions. Retail samples and independent geometry evidence are still required before creating triangles.
