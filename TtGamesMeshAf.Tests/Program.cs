@@ -656,7 +656,8 @@ Check("GHG/GSC inventory caps aggregate decoded NTBL metadata strings", () =>
 
 byte[] MakeNuRenderMeshFixture(
     out int attributeTypeOffset, out int centreXOffset,
-    out long vertexPayloadOffset, out long indexPayloadOffset)
+    out long vertexPayloadOffset, out long indexPayloadOffset,
+    uint declaredIndexElementSize = 2)
 {
     using var stream = new MemoryStream();
     stream.Write(new byte[4]); // preceding outer-size word
@@ -692,9 +693,12 @@ byte[] MakeNuRenderMeshFixture(
     WriteU32BigEndian(stream, 1); // non-empty index buffer
     WriteU32BigEndian(stream, 0); // flags
     WriteU32BigEndian(stream, 3); // index count
-    WriteU32BigEndian(stream, 2); // declared element-size field, preserved only
+    WriteU32BigEndian(stream, declaredIndexElementSize); // provisional element width
     indexPayloadOffset = stream.Position;
-    stream.Write(new byte[] { 0, 0, 0, 1, 0, 2 }); // provisional 2-byte payload extent
+    if (declaredIndexElementSize == 4)
+        stream.Write(new byte[] { 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2 });
+    else
+        stream.Write(new byte[] { 0, 0, 0, 1, 0, 2 }); // 2-byte payload or zero-width fallback fixture
 
     WriteU32BigEndian(stream, 0); // draw index-buffer offset
     WriteU32BigEndian(stream, 3); // draw index count
@@ -739,6 +743,38 @@ Check("NuRenderMesh MESH >=0xAD reader inventories bounded raw vertex/index payl
         summary.ParsedEndOffset != nuRenderFixture.Length ||
         !summary.Warnings.Any(warning => warning.Contains("not been validated against a retail", StringComparison.Ordinal)))
         throw new Exception("NuRenderMesh structural summary did not preserve the fixture's raw extents and caveat.");
+});
+
+Check("NuRenderMesh reader honors a declared four-byte index element width", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out long indexPayloadOffset, declaredIndexElementSize: 4);
+    var summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    if (summary.IndexBuffers[0].DeclaredElementSize != 4 ||
+        summary.IndexBuffers[0].DataOffset != indexPayloadOffset ||
+        summary.IndexBuffers[0].DataLength != 12 ||
+        summary.ParsedEndOffset != fixture.Length)
+        throw new Exception("Four-byte index payload extent or following draw record was misaligned.");
+});
+
+Check("NuRenderMesh reader defaults a zero index element-size field to two bytes", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out long indexPayloadOffset, declaredIndexElementSize: 0);
+    var summary = new TtGamesNuRenderMeshBlockReader().Read(fixture, 4);
+    if (summary.IndexBuffers[0].DeclaredElementSize != 0 ||
+        summary.IndexBuffers[0].DataOffset != indexPayloadOffset ||
+        summary.IndexBuffers[0].DataLength != 6 ||
+        summary.ParsedEndOffset != fixture.Length)
+        throw new Exception("Zero-width fallback did not preserve the observed two-byte payload extent.");
+});
+
+Check("NuRenderMesh reader rejects unsupported declared index element widths", () =>
+{
+    byte[] fixture = MakeNuRenderMeshFixture(
+        out _, out _, out _, out _, declaredIndexElementSize: 3);
+    Expect<InvalidDataException>(() =>
+        new TtGamesNuRenderMeshBlockReader().Read(fixture, 4));
 });
 
 Check("NuRenderMesh reader rejects an outer block extending past the source", () =>
