@@ -1,0 +1,93 @@
+using Microsoft.Win32;
+using System.Text.Json;
+using System.Windows;
+
+namespace PortingStudio;
+
+public partial class TtGamesGhGInventoryWindow : Window
+{
+    private CancellationTokenSource? _cancellation;
+    private bool _busy;
+
+    public TtGamesGhGInventoryWindow()
+    {
+        InitializeComponent();
+    }
+
+    private void BrowseSource_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = "TT Games model resources (*.ghg;*.gsc)|*.ghg;*.gsc|All files (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) == true)
+            SourceBox.Text = dialog.FileName;
+    }
+
+    private async void Inspect_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+            return;
+        string source = SourceBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
+        {
+            StatusText.Text = "Choose an existing .GHG or .GSC file.";
+            return;
+        }
+
+        _busy = true;
+        _cancellation = new CancellationTokenSource();
+        SetBusy(true);
+        ReportBox.Clear();
+        StatusText.Text = "Reading bounded source bytes and inventorying known markers...";
+        try
+        {
+            TtGamesGhGChunkInventory result = await Task.Run(
+                () => new TtGamesGhGChunkInventoryReader().Read(source, _cancellation.Token),
+                _cancellation.Token);
+            ReportBox.Text = JsonSerializer.Serialize(
+                result, new JsonSerializerOptions { WriteIndented = true });
+            StatusText.Text =
+                $"Inspected {result.SourceBytes:N0} bytes. MESH: {result.MeshChunks.Count}; " +
+                $"TXGH: {result.TxghChunks.Count}; IVL5: {result.Ivl5Chunks.Count}. " +
+                $"SHA-256: {result.SourceSha256}.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Inspection cancelled. The source file was not modified.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "GHG/GSC inventory failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+        }
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_busy)
+        {
+            _cancellation?.Cancel();
+            e.Cancel = true;
+            StatusText.Text = "Cancelling inspection. The window will close when the bounded read stops.";
+        }
+    }
+
+    private void SetBusy(bool busy)
+    {
+        SourceBox.IsEnabled = !busy;
+        CancelButton.IsEnabled = busy;
+    }
+}
