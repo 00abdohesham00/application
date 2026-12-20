@@ -70,6 +70,7 @@ public sealed class AssetScenePsmBExporter
 
         string tempDirectory = Path.Combine(directory, ".assetscene-psmb-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDirectory);
+        FileSystemPathSafety.RejectReparsePoints(tempDirectory, "AssetScene PSMB temporary directory");
         string objPath = Path.Combine(tempDirectory, "scene.obj");
         try
         {
@@ -81,7 +82,15 @@ public sealed class AssetScenePsmBExporter
         }
         finally
         {
-            if (Directory.Exists(tempDirectory)) Directory.Delete(tempDirectory, true);
+            try
+            {
+                FileSystemPathSafety.DeleteDirectoryTreeWithoutFollowingReparsePoints(
+                    tempDirectory, "AssetScene PSMB temporary cleanup");
+            }
+            catch
+            {
+                // Preserve the original export or verification failure.
+            }
         }
     }
 
