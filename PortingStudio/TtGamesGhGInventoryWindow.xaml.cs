@@ -215,7 +215,7 @@ public partial class TtGamesGhGInventoryWindow : Window
         var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
         SetBusy(true);
-        StatusText.Text = "Verifying the source SHA-256 and decoding supported NuRenderMesh Position/Float3 buffers...";
+        StatusText.Text = "Verifying the source SHA-256 and decoding supported NuRenderMesh Position/Float3/Float4 buffers...";
         try
         {
             TtGamesMeshAfPointCloudExportSummary result = await Task.Run(
