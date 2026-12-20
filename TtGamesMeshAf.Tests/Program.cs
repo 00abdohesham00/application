@@ -951,6 +951,39 @@ Check("NuRenderMesh point-cloud exporter writes only positions and OBJ point ele
     }
 });
 
+Check("NuRenderMesh point-cloud exporter never publishes partial vertices from an invalid buffer", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        byte[] invalidFixture = (byte[])nuRenderPositionFixture.Clone();
+        BinaryPrimitives.WriteInt32LittleEndian(
+            invalidFixture.AsSpan(checked((int)nuRenderVertexPayloadOffset) + 12, 4),
+            BitConverter.SingleToInt32Bits(float.PositiveInfinity));
+        string sourcePath = Path.Combine(directory, "nure-position-invalid.ghg");
+        File.WriteAllBytes(sourcePath, invalidFixture);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath), invalidFixture.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(invalidFixture)),
+            Array.Empty<long>(), Array.Empty<uint>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(), Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>())
+        {
+            NuRenderMeshBlocks = new[] { nuRenderPositionSummary }
+        };
+        string outputPath = Path.Combine(directory, "invalid.obj");
+        Expect<InvalidOperationException>(() =>
+            TtGamesNuRenderMeshPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.Exists(outputPath))
+            throw new Exception("Invalid buffer published a partial point-cloud OBJ.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 Check("NuRenderMesh point-cloud exporter rejects a changed source fingerprint", () =>
 {
     string directory = MakeTempDirectory();
