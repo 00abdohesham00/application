@@ -218,11 +218,79 @@ try
     if (!overlappingRangesRejected)
         throw new Exception("PKG entry enumeration must reject overlapping payload ranges.");
 
+    // End-to-end source-intake test: a synthetic PKG with a valid plaintext
+    // PARAM.SFO is inventoried and identified without opening encrypted content.
+    string intakePkgPath = Path.Combine(root, "source-intake.pkg");
+    byte[] paramSfo = BuildSfo(
+        ("TITLE", "Synthetic Test Game"),
+        ("TITLE_ID", "CUSA00001"),
+        ("CONTENT_ID", "UP0000-CUSA00001_00-EXAMPLE000000001"),
+        ("APP_VER", "01.00"));
+    File.WriteAllBytes(intakePkgPath, BuildPkg(
+        (0x1000u, 0u, paramSfo),
+        (0x9999u, 0x80000000u, encrypted)));
+    Ps4PkgSourceIntakeReport intake =
+        new Ps4PkgSourceIntakeService().Inspect(intakePkgPath);
+    if (intake.Entries.Count != 2 || intake.PlaintextEntryCount != 1 ||
+        intake.EncryptedEntryCount != 1 || intake.TitleMetadata?.Title != "Synthetic Test Game" ||
+        intake.TitleMetadata.TitleId != "CUSA00001" ||
+        intake.TitleMetadata.ContentId != intake.Header.ContentId)
+        throw new Exception("PS4 PKG source intake did not inventory entries and interpret PARAM.SFO identity correctly.");
+    if (intake.Limitations.Count < 4 ||
+        intake.Warnings.Any(warning => warning.Contains("differs from the PKG header", StringComparison.Ordinal)))
+        throw new Exception("PS4 PKG source intake limitations or content-ID consistency checks are incorrect.");
+
+    using var cancelledIntake = new CancellationTokenSource();
+    cancelledIntake.Cancel();
+    bool intakeCancellationObserved = false;
+    try { _ = new Ps4PkgSourceIntakeService().Inspect(intakePkgPath, cancelledIntake.Token); }
+    catch (OperationCanceledException) { intakeCancellationObserved = true; }
+    if (!intakeCancellationObserved)
+        throw new Exception("Pre-cancelled PS4 PKG source intake must stop immediately.");
+
     Console.WriteLine("PS4 PKG raw-entry fingerprint checks passed.");
 }
 finally
 {
     Directory.Delete(root, recursive: true);
+}
+
+static byte[] BuildSfo(params (string Key, string Value)[] values)
+{
+    using var keys = new MemoryStream();
+    using var data = new MemoryStream();
+    var records = new List<(ushort KeyOffset, uint ValueOffset, byte[] Bytes)>();
+    foreach ((string key, string value) in values)
+    {
+        ushort keyOffset = checked((ushort)keys.Position);
+        keys.Write(Encoding.UTF8.GetBytes(key));
+        keys.WriteByte(0);
+        byte[] valueBytes = Encoding.UTF8.GetBytes(value + "\0");
+        uint valueOffset = checked((uint)data.Position);
+        data.Write(valueBytes);
+        records.Add((keyOffset, valueOffset, valueBytes));
+    }
+
+    int keyTableOffset = 20 + records.Count * 16;
+    int dataTableOffset = checked(keyTableOffset + (int)keys.Length);
+    byte[] result = new byte[checked(dataTableOffset + (int)data.Length)];
+    result[0] = 0x00; result[1] = 0x50; result[2] = 0x53; result[3] = 0x46;
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(4), 0x00000101);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(8), (uint)keyTableOffset);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(12), (uint)dataTableOffset);
+    BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(16), (uint)records.Count);
+    for (int i = 0; i < records.Count; i++)
+    {
+        int offset = 20 + i * 16;
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(offset), records[i].KeyOffset);
+        BinaryPrimitives.WriteUInt16LittleEndian(result.AsSpan(offset + 2), 0x0204);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset + 4), (uint)records[i].Bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset + 8), (uint)records[i].Bytes.Length);
+        BinaryPrimitives.WriteUInt32LittleEndian(result.AsSpan(offset + 12), records[i].ValueOffset);
+    }
+    keys.ToArray().CopyTo(result, keyTableOffset);
+    data.ToArray().CopyTo(result, dataTableOffset);
+    return result;
 }
 
 static byte[] BuildPkg(params (uint Id, uint Flags, byte[] Payload)[] entries)
