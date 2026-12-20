@@ -153,8 +153,11 @@ public partial class TtGamesGhGInventoryWindow : Window
     {
         if (_busy)
             return;
+        bool hadInventory = _lastInventory is not null;
         _lastInventory = null;
         ExportRawPayloadsButton.IsEnabled = false;
+        if (hadInventory)
+            StatusText.Text = "Source or parser options changed. Inspect again before exporting raw payloads.";
     }
 
     private static bool HasRawPayloads(TtGamesGhGChunkInventory inventory) =>
