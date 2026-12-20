@@ -1364,3 +1364,9 @@ Added AssetScenePsmBExporter in the WPF service layer. It converts supported sta
 
 
 The declared index-size field is used provisionally as a byte width only to bound the raw index payload. The newer community reader does not establish that field's exact semantics, so the resulting index-data extent is a hypothesis and must be checked against retail samples before decoding or repacking.
+
+## 2026-12-20 — Final NuRenderMesh assumption-disclosure CI check
+
+- Windows CI run [#50564349068](https://github.com/00abdohesham00/application/actions/runs/50564349068) passed on commit `18acb52b`, including the explicit warning that the declared index-size field is only provisionally treated as a byte width for raw extent calculation.
+- WPF Release and all focused build/test steps passed. `ObjAssetScene.Tests` passed 82/82, `PortingStudio.CoreAssetModel.Tests` passed 137/137, and `PortingStudio.CoreBridge.Tests` passed 17/17. The general regression step was skipped by branch workflow policy.
+- The reader remains a structural diagnostic only; the raw index-size interpretation and outer MESH size convention still require retail Batman 3 sample validation.
