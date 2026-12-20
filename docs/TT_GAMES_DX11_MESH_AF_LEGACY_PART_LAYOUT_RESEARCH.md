@@ -103,3 +103,14 @@ The inherited DX11 list readers reveal additional cursor details:
 The descriptor type IDs in the legacy reader are 2=vec2float (8 bytes), 3=vec3float (12), 4=vec4float (16), 5=vec2half (4), 6=vec4half (8), and 7/8/9=4-byte packed values. These IDs and widths are specific to this legacy reader; they must not be confused with the newer NuRenderMesh DXTV type table, which also includes type 0/1 entries.
 
 This is a cursor reconstruction from a decompiled extractor, not a verified file specification. The old tool's assumptions about unknown words, fixed tails, reference-counter bookkeeping and relative-position subrecords must be validated before a production parser or geometry importer is enabled.
+
+
+## Cross-check of published sample draw ranges
+
+The public 0xAF diagnostic log provides a useful internal consistency check for element-based draw ranges. Its first shared index list reports `0xB97C` indices. Three logged part ranges are:
+
+- Part 0: index range `[0, 0x5A90)`; vertex range `[0, 0x1104)`.
+- Part 1: index range `[0x5A90, 0x7CF8)`; vertex range `[0x1104, 0x1742)`.
+- Part 2: index range `[0x7CF8, 0x7D94)`; it uses newly defined vertex lists with reported counts `0xC0` and `0x100`, and draws vertex range `[0, 0x38)`.
+
+The three index ranges are contiguous and all end below the shared list's `0xB97C` count. The first two parts' vertex ranges fit within their shared `0x23AF`-vertex streams, and the third part's range fits within both newly defined streams. This supports validating draw offsets/counts as element ranges against their referenced lists. It does not prove that every game uses identical units or base conventions; the evidence is one community-published model log, not a Batman 3 retail sample.
