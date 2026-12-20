@@ -64,11 +64,15 @@ Before converting a part to AssetScene geometry, a future parser must establish 
 
 A range that merely fits within the file is not enough to establish correct draw semantics.
 
-## Byte-order evidence remains unresolved
+## Byte-order evidence by field
 
-The community discussion says DX11 changed vertex and index byte order relative to NXG, but that statement alone does not establish the direction. The older decompiled extractor routes numeric reads through a helper named `BigEndianBitConverter`; the newer NuRenderMesh implementation uses big-endian structure reads but host-little-endian reads for vertex scalar payloads, and its index decoder is explicitly unfinished.
+The public decompiled DX11 and NXG MESH2E readers can be compared field by field. Both use big-endian structural counts, offsets and descriptor fields, but their payload readers are not the same:
 
-These sources disagree. Porting Studio must keep structural fields, vertex scalar fields and index fields separately configurable in any experimental decoder, and must not promote either implementation's behavior into a Batman 3 format rule without paired retail samples.
+- **DX11:** float vectors use host `BitConverter.ToSingle`, and 16-bit indices use host `BitConverter.ToUInt16` (little-endian on Windows/.NET). Half vectors use the bundled `Half.ToHalf` helper in `ExtractHelper.dll`; its implementation is not included as source, so the half byte order is unresolved. Packed byte attributes are byte sequences, not endian-sensitive scalars.
+- **NXG:** float and half vectors use `BigEndianBitConverter`, and 16-bit indices use `BigEndianBitConverter.ToUInt16`. The NXG path also carries per-list offsets and a different relative-position record layout.
+- **Newer NuRenderMesh:** the separate MIT implementation reads float/half vertex values through little-endian BinaryReader methods; its index decoder is unfinished. Do not conflate this with either legacy part-oriented reader.
+
+The forum's statement that DX11 changed vertex/index byte order relative to NXG is consistent with the float/index differences in these legacy tools. This is still community extractor behavior, not a retail Batman 3 specification. Paired PS4 and Xbox 360 samples are required before treating these behaviors as normative. Keep each field's byte order explicit; do not apply a single global byte swap to the whole resource.
 
 ## Recommended implementation sequence
 
@@ -123,12 +127,12 @@ The same decompiled tool repository contains a separate `ExtractNxgMESH` impleme
 | Observed field | DX11 extractor | NXG extractor |
 |---|---|---|
 | Structural counts and offsets | Big-endian | Big-endian |
-| Float/half vertex components | `BigEndianBitConverter` | Host `BitConverter` / `Half.ToHalf` (little-endian on Windows/.NET) |
+| Float vertex components | Host `BitConverter.ToSingle` (little-endian on Windows/.NET) | `BigEndianBitConverter.ToSingle` |
+| Half vertex components | `Half.ToHalf` helper (byte order unresolved from public source) | `BigEndianBitConverter.ToHalf` |
 | 16-bit index values | Host `BitConverter.ToUInt16` (little-endian on Windows/.NET) | `BigEndianBitConverter.ToUInt16` |
-| New vertex-list record | No per-list offset word after the list body in the DX11 MESH2E path | Reads a per-list offset word after the body |
 | Vertex-list references | Reference ID plus two 32-bit words | Reference ID plus an unknown word and a per-list offset |
 | Relative-position records | DX11-specific variable record layout | Different NXG-specific variable record layout |
-| Packed color4char channel assignment | R, G, B, A | B, G, R, A |
+| Packed color4char channel assignment | File bytes map to B, G, R, A | File bytes map to R, G, B, A |
 
 Both MESH 0xAF dispatch paths reset their shared reference counter to 5 in the inspected tool. That does not make their list records interchangeable: the NXG reader uses each vertex-list reference's byte offset to calculate a per-stream vertex base when the part-level vertex offset is zero. It also interprets nonzero part-level vertex offsets differently from those calculated offsets.
 
