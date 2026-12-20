@@ -217,8 +217,6 @@ public sealed class TtGamesDx11MeshAfReader
         cursor.Skip(8, $"part {partIndex} new vertex-list preamble");
         uint vertexCount = cursor.ReadUInt32($"part {partIndex} vertex-list vertex count");
         ValidateCount(vertexCount, MaximumVertexCount, $"part {partIndex} vertex count");
-        cursor.Skip(4, $"part {partIndex} new vertex-list body preamble");
-
         TtGamesDx11MeshAfVertexList parsed = ReadVertexListBody(
             ref cursor, referenceCounter, vertexCount, partIndex, slot, cancellationToken);
         cursor.Skip(4, $"part {partIndex} new vertex-list trailer");
