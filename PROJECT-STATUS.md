@@ -1,3 +1,10 @@
+## 2026-12-20 — MESH 0xAF structural readers and payload exporters gained direct boundary coverage
+
+- Expanded `TtGamesMeshAf.Tests` to **32 focused checks**. New synthetic binary fixtures now exercise both the legacy DX11 and NXG structural readers directly, including bounded record parsing, parsed payload offsets, NXG per-stream byte-offset handling, truncated records, reserved-field rejection and cancellation.
+- Added multi-part OBJ point-cloud coverage proving point-element indices remain global across objects. Added raw-payload ZIP tests that compare exported DX11 vertex/index entries byte-for-byte with the source and verify source-fingerprint mismatch does not replace an existing archive.
+- Windows CI run [#50640208740](https://github.com/00abdohesham00/application/actions/runs/50640208740) passed at commit `c0ca6bd7aaab897aa7289d0efcbf5ed5d6ace7ff`: **32 MESH checks passed / 0 failed**, **147 scene-integration checks passed / 0 failed**, WPF Release build and all enabled focused suites succeeded.
+- The fixtures are synthetic and encode the current experimental parser layout; they verify implementation bounds and behavior, not the correctness of that layout against a retail LEGO Batman 3 GHG/GSC file. No game sample, topology/index-base proof, native Xbox 360 serialization or playable conversion is claimed. The workflow's general regression execution remains skipped on this development-branch push.
+
 ## 2026-12-20 — PSMB provenance now fingerprints the exact parsed source bytes
 
 - The bounded PSMB reader now hashes bytes as they are consumed by the parser and records the exact source length on the parsed document. The AssetScene PSMB importer uses that same fingerprint and length for provenance instead of reopening the path after parsing, avoiding attribution of parsed geometry to a later file version.
