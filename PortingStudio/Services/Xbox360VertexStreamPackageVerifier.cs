@@ -61,6 +61,8 @@ public sealed class Xbox360VertexStreamPackageVerifier
 
             using var sourceStream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
                 128 * 1024, FileOptions.SequentialScan);
+            if (sourceStream.Length > 512L * 1024 * 1024)
+                throw new InvalidDataException("The supplied source PSMB exceeds the supported 512 MiB reader limit.");
             string sourceHash = Convert.ToHexString(SHA256.HashData(sourceStream));
             if (!string.Equals(sourceHash, manifest.SourceSha256, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetFileName(source), manifest.SourceFileName, StringComparison.OrdinalIgnoreCase))
@@ -79,7 +81,7 @@ public sealed class Xbox360VertexStreamPackageVerifier
             return integrity with
             {
                 IsValid = false,
-                Issues = integrity.Issues.Concat([$"Source PSMB comparison failed: {ex.Message}"]).ToArray()
+                Issues = integrity.Issues.Concat(new[] { $"Source PSMB comparison failed: {ex.Message}" }).ToArray()
             };
         }
     }
