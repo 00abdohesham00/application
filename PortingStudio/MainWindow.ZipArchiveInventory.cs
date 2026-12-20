@@ -313,9 +313,17 @@ public partial class MainWindow
                 $"Extension-only candidates (not signature verified): {report.ExtensionOnlyCandidateCount:N0}",
                 $"Malformed or truncated known signatures: {report.MalformedSignatureCount:N0}",
                 $"Unknown formats: {report.UnknownCount:N0}",
+                $"GLB/DDS structural inspections passed: {report.StructurallyValidCount:N0}",
+                $"GLB/DDS structural inspections rejected: {report.StructurallyInvalidCount:N0}",
                 "",
                 "Classification evidence:",
                 entries.Length == 0 ? "No candidate files were classified." : string.Join(Environment.NewLine, entries),
+                "",
+                "GLB/DDS structural inspection:",
+                report.StructuralChecks.Count == 0
+                    ? "No signature-verified GLB or DDS candidates were available for structural inspection."
+                    : string.Join(Environment.NewLine, report.StructuralChecks.Select(item =>
+                        $"{(item.IsValid ? "STRUCTURALLY ACCEPTED" : "STRUCTURALLY REJECTED")} | {item.Kind} | {item.RelativePath} | {item.Summary}")),
                 report.AssetInventory.Files.Count > entries.Length
                     ? $"...and {report.AssetInventory.Files.Count - entries.Length:N0} additional classified files."
                     : "",
