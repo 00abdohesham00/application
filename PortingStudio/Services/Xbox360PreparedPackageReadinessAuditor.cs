@@ -408,8 +408,15 @@ public sealed class Xbox360PreparedPackageReadinessAuditor
         }
         else
         {
-            Add("Vertex-stream batch reconciliation", root, "INFO",
-                "No vertex-stream batch report was discovered; standalone vertex-stream packages are checked individually.");
+            Run("Vertex-stream batch reconciliation", root, () =>
+            {
+                string vertexBatchOutput = Path.Combine(
+                    root, "Xbox360-Preparation", "VertexStreams");
+                if (PreparedPackageVertexStreamBatchService.HasSources(root, cancellationToken) ||
+                    Directory.Exists(vertexBatchOutput))
+                    throw new InvalidDataException(
+                        "PSMB source intermediates or generated vertex-stream outputs were discovered, but their batch reconciliation report is missing.");
+            }, "No prepared PSMB sources or generated vertex-stream batch outputs were discovered; no batch report is required.");
         }
 
         string[] skinnedManifests = Find(files, Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
