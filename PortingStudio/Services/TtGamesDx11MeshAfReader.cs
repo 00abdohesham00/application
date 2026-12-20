@@ -300,7 +300,6 @@ public sealed class TtGamesDx11MeshAfReader
             return referenceId;
         }
 
-        cursor.Skip(4, $"part {partIndex} new index-list preamble");
         _ = cursor.ReadUInt32($"part {partIndex} index-list unknown word 0");
         _ = cursor.ReadUInt32($"part {partIndex} index-list unknown word 1");
         uint indexCount = cursor.ReadUInt32($"part {partIndex} new index-list count");
