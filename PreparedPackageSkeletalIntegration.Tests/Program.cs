@@ -64,6 +64,47 @@ try
     Assert(animationVerification.IsValid && animationVerification.TracksVerified == 1 &&
         animationVerification.KeyframesVerified == 2,
         "animation stream verifies track offsets, keyframes and source provenance");
+
+    Xbox360SkinnedVertexStreamVerification skinnedSourceVerification =
+        new Xbox360SkinnedVertexStreamPackageWriter().VerifyAgainstSource(
+            result.SkinnedVertexStreamDirectory, result.InterchangePath, result.PalettePartitionPath);
+    Assert(skinnedSourceVerification.IsValid &&
+        skinnedSourceVerification.VerticesVerified == result.Vertices &&
+        skinnedSourceVerification.TrianglesVerified == result.Triangles,
+        "skinned vertex streams verify every packed attribute, influence and index against their source sidecars");
+
+    string sourceAwareSkinnedTamperPackage = Path.Combine(temporaryRoot, "source-aware-skinned-tamper");
+    Directory.CreateDirectory(sourceAwareSkinnedTamperPackage);
+    PreparedPackageSkeletalIntegrationResult sourceAwareSkinnedTamper =
+        new PreparedPackageSkeletalAssetService().Integrate(sourceAwareSkinnedTamperPackage, source);
+    string skinnedManifestPath = Path.Combine(
+        sourceAwareSkinnedTamper.SkinnedVertexStreamDirectory,
+        Xbox360SkinnedVertexStreamPackageWriter.ManifestFileName);
+    JsonNode skinnedManifestNode = JsonNode.Parse(File.ReadAllText(skinnedManifestPath))!;
+    string skinnedVertexPath = Directory.GetFiles(
+        sourceAwareSkinnedTamper.SkinnedVertexStreamDirectory,
+        "*.vertices.bin", SearchOption.AllDirectories).Single();
+    byte[] skinnedVertexBytes = File.ReadAllBytes(skinnedVertexPath);
+    BinaryPrimitives.WriteInt32LittleEndian(
+        skinnedVertexBytes.AsSpan(0, 4), BitConverter.SingleToInt32Bits(9.5f));
+    File.WriteAllBytes(skinnedVertexPath, skinnedVertexBytes);
+    skinnedManifestNode["batches"]![0]!["vertexSha256"] =
+        Convert.ToHexString(SHA256.HashData(skinnedVertexBytes));
+    File.WriteAllText(skinnedManifestPath, skinnedManifestNode.ToJsonString(
+        new JsonSerializerOptions { WriteIndented = true }));
+    Xbox360SkinnedVertexStreamPackageWriter skinnedVerifier = new();
+    Assert(skinnedVerifier.Verify(sourceAwareSkinnedTamper.SkinnedVertexStreamDirectory).IsValid &&
+        !skinnedVerifier.VerifyAgainstSource(
+            sourceAwareSkinnedTamper.SkinnedVertexStreamDirectory,
+            sourceAwareSkinnedTamper.InterchangePath,
+            sourceAwareSkinnedTamper.PalettePartitionPath).IsValid,
+        "source-aware skinned verification rejects finite geometry tampering even when the payload and manifest hashes are recalculated");
+    Xbox360PreparedPackageReadinessReport tamperedSkinnedAudit =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(sourceAwareSkinnedTamperPackage);
+    Assert(tamperedSkinnedAudit.Findings.Any(finding =>
+        finding.Category == "Skinned vertex streams" && finding.Status == "FAIL"),
+        "aggregate readiness audit detects source-mismatched skinned vertex payloads");
+
     Xbox360PreparedPackageReadinessReport animationAudit =
         new Xbox360PreparedPackageReadinessAuditor().Audit(packageRoot);
     Assert(animationAudit.Findings.Any(finding =>
