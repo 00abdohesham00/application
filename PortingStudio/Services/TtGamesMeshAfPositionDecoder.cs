@@ -87,7 +87,7 @@ public static class TtGamesMeshAfPositionDecoder
         if (position.Type != Vec3FloatType || position.SizeBytes != 12)
             throw new NotSupportedException(
                 $"Position semantic uses unsupported {position.TypeName}; only vec3float is decoded.");
-        if (position.Offset < 0 || (long)position.Offset + 12 > stride)
+        if ((long)position.Offset + 12 > stride)
             throw new InvalidDataException("Position attribute extends beyond the vertex stride.");
 
         var decoded = new Vector3[checked((int)vertexCount)];
