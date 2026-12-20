@@ -275,6 +275,8 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
                 $"{candidates.Count - MaximumSamples:N0} additional MESH candidate(s) were omitted by the {MaximumSamples}-sample limit.");
 
         var ranges = new List<SampleRange>(Math.Min(candidates.Count, MaximumSamples));
+        Span<byte> markerBytes = stackalloc byte[4];
+        Span<byte> sizeBytes = stackalloc byte[4];
         for (int index = 0; index < Math.Min(candidates.Count, MaximumSamples); index++)
         {
             (long markerOffset, uint version, TtGamesNuRenderMeshBlockSummary? block) = candidates[index];
@@ -284,7 +286,6 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
                 continue;
             }
 
-            Span<byte> markerBytes = stackalloc byte[4];
             source.Position = markerOffset;
             source.ReadExactly(markerBytes);
             if (!markerBytes.SequenceEqual("HSEM"u8))
@@ -293,7 +294,6 @@ public static class TtGamesNuRenderMeshBlockSampleExporter
                 continue;
             }
 
-            Span<byte> sizeBytes = stackalloc byte[4];
             source.Position = markerOffset - 4;
             source.ReadExactly(sizeBytes);
             uint outerSize = BinaryPrimitives.ReadUInt32BigEndian(sizeBytes);
