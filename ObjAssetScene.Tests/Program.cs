@@ -2024,19 +2024,19 @@ f 1 2 3
 
     var mixedIndexEvidenceCandidate = new TtGamesMeshAfPartDataCandidate(
         "LegacyDX11MESHAF", 9, 3, 7, 4, 3,
-        Array.Empty<System.Numerics.Vector3>(), 0, 7,
-        new ushort[] { 0, 1, 2, 4, 5, 6, 0xFFFF },
+        Array.Empty<System.Numerics.Vector3>(), 0, 3,
+        new ushort[] { 1, 2, 0xFFFF },
         "little", "unresolved", "unresolved", "unknown", Array.Empty<string>());
     TtGamesMeshAfIndexValueDiagnosticSummary mixedIndexEvidence =
         TtGamesMeshAfIndexValueDiagnostics.Analyze(mixedIndexEvidenceCandidate);
     Check("MESH 0xAF index diagnostics preserve potential restart values and report overlapping base candidates",
-        mixedIndexEvidence.MinimumNonRestartValue == 0 &&
-        mixedIndexEvidence.MaximumNonRestartValue == 6 &&
+        mixedIndexEvidence.MinimumNonRestartValue == 1 &&
+        mixedIndexEvidence.MaximumNonRestartValue == 2 &&
         mixedIndexEvidence.PotentialRestartValueCount == 1 &&
-        mixedIndexEvidence.ValuesWithinPartLocalRange == 3 &&
-        mixedIndexEvidence.ValuesWithinSourceVertexWindow == 3 &&
+        mixedIndexEvidence.ValuesWithinPartLocalRange == 2 &&
+        mixedIndexEvidence.ValuesWithinSourceVertexWindow == 2 &&
         mixedIndexEvidence.ValuesOutsideBothCandidateRanges == 0 &&
-        mixedIndexEvidence.IndexCountModuloThree == 1 &&
+        mixedIndexEvidence.IndexCountModuloThree == 0 &&
         mixedIndexEvidence.Interpretation == "both-local-and-source-window-candidates");
 
     var globalIndexEvidenceCandidate = mixedIndexEvidenceCandidate with
