@@ -25,7 +25,7 @@ public static class Profiles
         new[] { "Community-derived DAT/HDR layouts (QuickBMS script, NTT-Dat-Exporter). Validate on the exact build before trusting." });
 
     public static GameProfile Lb3Ps4 { get; } = new(
-        "legobatman3.ps4", "LEGO Batman 3: Beyond Gotham", "ps4", "TT Games", "Cinema DX11", "little", ConfidenceLevel.Hypothesis,
+        "legobatman3.ps4", "LEGO Batman 3: Beyond Gotham", "ps4", "TT Games", "Cinema DX11", "unknown", ConfidenceLevel.Hypothesis,
         new[]
         {
             "Engine variant per public TTModding documentation; not yet confirmed on a real sample.",
