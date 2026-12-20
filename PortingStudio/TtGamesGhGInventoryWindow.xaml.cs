@@ -143,6 +143,57 @@ public partial class TtGamesGhGInventoryWindow : Window
         }
     }
 
+    private async void ExportPointCloud_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _lastInventory is not { } inventory)
+            return;
+
+        string source = SourceBox.Text.Trim();
+        var dialog = new SaveFileDialog
+        {
+            Filter = "Position-only OBJ point cloud (*.obj)|*.obj",
+            DefaultExt = ".obj",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileNameWithoutExtension(source) + "-position-point-cloud.obj"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _busy = true;
+        var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        SetBusy(true);
+        StatusText.Text = "Verifying the source SHA-256 and extracting position-only part candidates...";
+        try
+        {
+            TtGamesMeshAfPointCloudExportSummary result = await Task.Run(
+                () => TtGamesMeshAfPointCloudObjExporter.Export(
+                    source, inventory, dialog.FileName, cancellation.Token),
+                cancellation.Token);
+            StatusText.Text =
+                $"Exported {result.PartCount:N0} point-cloud parts / {result.VertexCount:N0} vertices to {result.OutputPath}. " +
+                $"Skipped/unsupported parts: {result.Warnings.Count:N0}. No faces or coordinate conversion were applied.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = "Point-cloud export cancelled. No partial OBJ was published.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Point-cloud export failed: " + ex.Message;
+        }
+        finally
+        {
+            _cancellation?.Dispose();
+            _cancellation = null;
+            _busy = false;
+            SetBusy(false);
+            if (_closeWhenDone)
+                Close();
+        }
+    }
+
     private void SourceBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
         InvalidateInventory();
 
@@ -156,8 +207,9 @@ public partial class TtGamesGhGInventoryWindow : Window
         bool hadInventory = _lastInventory is not null;
         _lastInventory = null;
         ExportRawPayloadsButton.IsEnabled = false;
+        ExportPointCloudButton.IsEnabled = false;
         if (hadInventory)
-            StatusText.Text = "Source or parser options changed. Inspect again before exporting raw payloads.";
+            StatusText.Text = "Source or parser options changed. Inspect again before exporting raw buffers or point clouds.";
     }
 
     private static bool HasRawPayloads(TtGamesGhGChunkInventory inventory) =>
@@ -174,6 +226,22 @@ public partial class TtGamesGhGInventoryWindow : Window
             (summary.VertexLists.Any(buffer => buffer.DataLength > 0) ||
              summary.IndexLists.Any(buffer => buffer.DataLength > 0) ||
              summary.Parts.Any(part => part.RelativePositionLength > 0)));
+
+    private static bool HasPointCloudCandidates(TtGamesGhGChunkInventory inventory) =>
+        inventory.LegacyDx11MeshAfBlocks.Any(observation =>
+            observation.Summary is { } summary &&
+            summary.Parts.Any(part =>
+                part.VertexCount > 0 &&
+                part.VertexListIds.Any(id => summary.VertexLists.Any(
+                    list => list.Id == id && list.Attributes.Any(attribute => attribute.Semantic == 0))) &&
+                summary.IndexLists.Any(list => list.Id == part.IndexListId))) ||
+        inventory.NxgMeshAfBlocks.Any(observation =>
+            observation.Summary is { } summary &&
+            summary.Parts.Any(part =>
+                part.VertexCount > 0 &&
+                part.VertexLists.Any(reference => summary.VertexLists.Any(
+                    list => list.Id == reference.Id && list.Attributes.Any(attribute => attribute.Semantic == 0))) &&
+                summary.IndexLists.Any(list => list.Id == part.IndexListId)));
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => _cancellation?.Cancel();
 
@@ -198,6 +266,8 @@ public partial class TtGamesGhGInventoryWindow : Window
         NuRenderMeshAfCheckBox.IsEnabled = !busy;
         ExportRawPayloadsButton.IsEnabled =
             !busy && _lastInventory is not null && HasRawPayloads(_lastInventory);
+        ExportPointCloudButton.IsEnabled =
+            !busy && _lastInventory is not null && HasPointCloudCandidates(_lastInventory);
         CancelButton.IsEnabled = busy;
     }
 }
