@@ -331,5 +331,55 @@ Check("point-cloud exporter rejects a non-OBJ destination before publishing", ()
     finally { Directory.Delete(directory, recursive: true); }
 });
 
+
+Check("point-cloud exporter keeps OBJ point indices global across multiple parts", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "multi-part.ghg");
+        string outputPath = Path.Combine(directory, "multi-part.obj");
+        File.WriteAllBytes(sourcePath, little);
+        var first = dx.Parts[0] with
+        {
+            Index = 0, IndexOffset = 0, IndexCount = 1, VertexOffset = 0, VertexCount = 1
+        };
+        var second = dx.Parts[0] with
+        {
+            Index = 1, IndexOffset = 1, IndexCount = 1, VertexOffset = 1, VertexCount = 1
+        };
+        var summary = dx with { Parts = new[] { first, second } };
+        var inventory = MakeInventory(sourcePath, little, summary);
+        var result = TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath);
+        string[] lines = File.ReadAllLines(outputPath);
+        string[] pointLines = lines.Where(line => line.StartsWith("p ", StringComparison.Ordinal)).ToArray();
+        if (result.PartCount != 2 || result.VertexCount != 2 ||
+            !lines.Contains("p 1") || !lines.Contains("p 2") ||
+            pointLines.Length != 2 ||
+            lines.Count(line => line.StartsWith("o ", StringComparison.Ordinal)) != 2 ||
+            lines.Any(line => line.StartsWith("f ", StringComparison.Ordinal)))
+            throw new Exception("Multi-part OBJ did not preserve globally increasing point indices or emitted faces.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
+Check("point-cloud exporter rejects a source length changed after inventory", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "fixture.ghg");
+        string outputPath = Path.Combine(directory, "fixture.obj");
+        File.WriteAllBytes(sourcePath, little);
+        File.WriteAllText(outputPath, "existing-output");
+        var inventory = MakeInventory(sourcePath, little, dx) with { SourceBytes = little.Length + 1 };
+        Expect<InvalidDataException>(() =>
+            TtGamesMeshAfPointCloudObjExporter.Export(sourcePath, inventory, outputPath));
+        if (File.ReadAllText(outputPath) != "existing-output")
+            throw new Exception("Existing destination changed after source-length mismatch.");
+    }
+    finally { Directory.Delete(directory, recursive: true); }
+});
+
 Console.WriteLine($"TT Games MESH 0xAF focused checks: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
