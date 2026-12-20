@@ -7,8 +7,8 @@ public sealed record TtGamesGhGChunkObservation(
     string FourCc, uint Version, long MarkerOffset, string VersionByteOrder,
     bool VersionKnownToCommunityTooling);
 
-public sealed record TtGamesGhGInfoBlock(long MarkerOffset, uint Version, string Author, string Date);
-public sealed record TtGamesGhGNameTableBlock(long MarkerOffset, uint Version, string RawText);
+public sealed record TtGamesGhGInfoBlock(long MarkerOffset, uint Version, string Author, string Date, string? LegoPartId, byte? LegacyUnknown);
+public sealed record TtGamesGhGNameTableBlock(long MarkerOffset, uint Version, uint DataSize, string RawText);
 
 public sealed record TtGamesGhGChunkInventory(
     string SourceFile, long SourceBytes, string SourceSha256,
@@ -207,11 +207,22 @@ public sealed class TtGamesGhGChunkInventoryReader
             {
                 int cursor = checked((int)offset + 8);
                 uint version = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(checked((int)offset + 4), 4));
-                string author = ReadLengthPrefixedUtf8(data, ref cursor, "INFO author");
-                string date = ReadLengthPrefixedUtf8(data, ref cursor, "INFO date");
-                blocks.Add(new TtGamesGhGInfoBlock(offset, version, author, date));
+                int prefixBytes = version < 2 ? 4 : 2;
+                string author = ReadSizedNullTerminatedAscii(data, ref cursor, prefixBytes, "INFO author");
+                string date = ReadSizedNullTerminatedAscii(data, ref cursor, prefixBytes, "INFO date");
+                string? legoPartId = null;
+                byte? legacyUnknown = null;
+                if (version > 1)
+                    legoPartId = ReadSizedNullTerminatedAscii(data, ref cursor, 2, "INFO LEGO part ID");
+                else
+                {
+                    if (cursor >= data.Length)
+                        throw new InvalidDataException("INFO legacy trailing byte is missing.");
+                    legacyUnknown = data[cursor++];
+                }
+                blocks.Add(new TtGamesGhGInfoBlock(offset, version, author, date, legoPartId, legacyUnknown));
             }
-            catch (Exception ex) when (ex is InvalidDataException or System.Text.DecoderFallbackException or OverflowException or ArgumentOutOfRangeException)
+            catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
             {
                 warnings.Add($"Candidate INFO marker at 0x{offset:X} was not parsed as a valid INFO block: {ex.Message}");
             }
@@ -231,10 +242,20 @@ public sealed class TtGamesGhGChunkInventoryReader
             {
                 int cursor = checked((int)offset + 8);
                 uint version = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(checked((int)offset + 4), 4));
-                string rawText = ReadLengthPrefixedUtf8(data, ref cursor, "NTBL name table");
-                blocks.Add(new TtGamesGhGNameTableBlock(offset, version, rawText));
+                if (cursor > data.Length - 4)
+                    throw new InvalidDataException("NTBL name-table byte size is missing.");
+                uint size = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(cursor, 4));
+                cursor = checked(cursor + 4);
+                if (size > MaximumMetadataStringBytes)
+                    throw new InvalidDataException($"NTBL name-table size {size:N0} exceeds the {MaximumMetadataStringBytes:N0}-byte safety limit.");
+                if (size > data.Length - cursor)
+                    throw new InvalidDataException($"NTBL name table declares {size:N0} bytes but only {data.Length - cursor:N0} remain.");
+                ReadOnlySpan<byte> raw = data.Slice(cursor, checked((int)size));
+                if (raw.Length > 0 && raw[^1] != 0)
+                    throw new InvalidDataException("NTBL name-table byte region does not end with a null terminator.");
+                blocks.Add(new TtGamesGhGNameTableBlock(offset, version, size, System.Text.Encoding.ASCII.GetString(raw)));
             }
-            catch (Exception ex) when (ex is InvalidDataException or System.Text.DecoderFallbackException or OverflowException or ArgumentOutOfRangeException)
+            catch (Exception ex) when (ex is InvalidDataException or OverflowException or ArgumentOutOfRangeException)
             {
                 warnings.Add($"Candidate NTBL marker at 0x{offset:X} was not parsed as a valid name table: {ex.Message}");
             }
@@ -242,20 +263,36 @@ public sealed class TtGamesGhGChunkInventoryReader
         return blocks;
     }
 
-    private static string ReadLengthPrefixedUtf8(
-        ReadOnlySpan<byte> data, ref int cursor, string label)
+    private static string ReadSizedNullTerminatedAscii(
+        ReadOnlySpan<byte> data, ref int cursor, int prefixBytes, string label)
     {
-        if (cursor < 0 || cursor > data.Length - 4)
-            throw new InvalidDataException($"{label} is missing its 32-bit length.");
-        uint length = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(cursor, 4));
-        cursor = checked(cursor + 4);
-        if (length > MaximumMetadataStringBytes)
-            throw new InvalidDataException($"{label} length {length:N0} exceeds the {MaximumMetadataStringBytes:N0}-byte safety limit.");
-        if (length > data.Length - cursor)
-            throw new InvalidDataException($"{label} declares {length:N0} bytes but only {data.Length - cursor:N0} remain.");
-        string value = StrictUtf8.GetString(data.Slice(cursor, checked((int)length)));
-        cursor = checked(cursor + (int)length);
-        return value;
+        if (prefixBytes == 4)
+        {
+            if (cursor < 0 || cursor > data.Length - 4)
+                throw new InvalidDataException($"{label} length prefix is missing.");
+        }
+        else if (prefixBytes == 2)
+        {
+            if (cursor < 0 || cursor > data.Length - 2)
+                throw new InvalidDataException($"{label} length prefix is missing.");
+        }
+        else
+            throw new ArgumentOutOfRangeException(nameof(prefixBytes));
+
+        uint size = prefixBytes == 4
+            ? BinaryPrimitives.ReadUInt32BigEndian(data.Slice(cursor, 4))
+            : BinaryPrimitives.ReadUInt16BigEndian(data.Slice(cursor, 2));
+        cursor = checked(cursor + prefixBytes);
+        if (size is 0 or > MaximumMetadataStringBytes)
+            throw new InvalidDataException($"{label} length {size:N0} is outside the supported 1-byte to {MaximumMetadataStringBytes:N0}-byte range.");
+        if (size > data.Length - cursor)
+            throw new InvalidDataException($"{label} declares {size:N0} bytes but only {data.Length - cursor:N0} remain.");
+
+        ReadOnlySpan<byte> encoded = data.Slice(cursor, checked((int)size));
+        if (encoded[^1] != 0 || encoded[..^1].IndexOf((byte)0) >= 0)
+            throw new InvalidDataException($"{label} is not a single size-prefixed null-terminated string.");
+        cursor = checked(cursor + (int)size);
+        return System.Text.Encoding.ASCII.GetString(encoded[..^1]);
     }
 
     private static List<TtGamesGhGChunkObservation> ReadObservations(
