@@ -58,6 +58,13 @@ public sealed class Xbox360MaterialShaderSourceVerifier
                 ?? throw new InvalidDataException("MTL inspection returned no material descriptions.");
             Xbox360ShaderPackage expected = new Xbox360MaterialShaderGenerator().Generate(
                 descriptions, cancellationToken: cancellationToken);
+            expected = expected with
+            {
+                Limitations = expected.Limitations.Concat(new[]
+                {
+                    "Referenced source textures are bundled unchanged under textures/; this is not Xenos tiling, endian conversion, mip packing or native GPU texture output."
+                }).ToArray()
+            };
             if (expected.Materials.Count is < 1 or > 100_000 ||
                 expected.Shaders.Count is < 1 or > 1024)
                 throw new InvalidDataException("Regenerated material or shader inventory is outside supported bounds.");
