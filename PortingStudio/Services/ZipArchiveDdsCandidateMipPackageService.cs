@@ -115,7 +115,7 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
 
                 string packagePath = Path.GetFullPath(Path.Combine(
                     staging, packageRelative.Replace('/', Path.DirectorySeparatorChar)));
-                string stagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
+                string sceneStagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
                 if (!packagePath.StartsWith(stagingPrefix, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"Candidate package path escapes staging: {candidate.RelativePath}");
                 string packageParent = Path.GetDirectoryName(packagePath)
@@ -155,8 +155,8 @@ public sealed class ZipArchiveDdsCandidateMipPackageService
                     sceneRelative = Path.ChangeExtension(candidate.RelativePath, null).Replace('\\', '/') + ".assetscene.json";
                     string scenePath = Path.GetFullPath(Path.Combine(
                         staging, sceneRelative.Replace('/', Path.DirectorySeparatorChar)));
-                    string stagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
-                    if (!scenePath.StartsWith(stagingPrefix, StringComparison.OrdinalIgnoreCase))
+                    string sceneStagingPrefix = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
+                    if (!scenePath.StartsWith(sceneStagingPrefix, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("DDS AssetScene output path escapes conversion staging.");
                     string sceneParent = Path.GetDirectoryName(scenePath)
                         ?? throw new InvalidDataException("DDS AssetScene output parent could not be determined.");
