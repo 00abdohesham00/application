@@ -1,3 +1,4 @@
+
 name: .NET 10 WPF build and regression tests
 
 on:
@@ -13,7 +14,6 @@ on:
     branches:
       - main
       - part-a-development
-      - claude-code-development
       - claude-code-development
   schedule:
     # Full regression on the development branch every night (UTC).
@@ -122,3 +122,7 @@ jobs:
         run: dotnet build ObjAssetScene.Tests/ObjAssetScene.Tests.csproj --configuration Release
       - name: Run OBJ AssetScene adapter tests
         run: dotnet run --project ObjAssetScene.Tests/ObjAssetScene.Tests.csproj --configuration Release
+      - name: Build scene integration tests (loss-aware SceneModel/AssetScene conversion, PSMB/GLB bridges)
+        run: dotnet build PortingStudio.SceneIntegration.Tests/PortingStudio.SceneIntegration.Tests.csproj --configuration Release
+      - name: Run scene integration tests
+        run: dotnet run --project PortingStudio.SceneIntegration.Tests/PortingStudio.SceneIntegration.Tests.csproj --configuration Release

@@ -1,0 +1,40 @@
+namespace PortingStudio.Core;
+
+/// <summary>Deterministic builder for the shared byte buffer referenced by SceneModel offsets. Segments are 16-byte aligned.</summary>
+public sealed class SceneBufferBuilder
+{
+    public const int Alignment = 16;
+    private readonly MemoryStream _ms = new();
+
+    public (long Offset, long Length) Add(ReadOnlySpan<byte> data)
+    {
+        while (_ms.Length % Alignment != 0) _ms.WriteByte(0);
+        long off = _ms.Length;
+        _ms.Write(data);
+        return (off, data.Length);
+    }
+
+    public byte[] Build()
+    {
+        while (_ms.Length % Alignment != 0) _ms.WriteByte(0);
+        return _ms.ToArray();
+    }
+}
+
+public static class SceneBuffers
+{
+    public static bool TrySlice(byte[] buffer, long offset, long length, out ReadOnlyMemory<byte> slice)
+    {
+        slice = default;
+        if (offset < 0 || length < 0 || offset > buffer.Length || length > buffer.Length - offset) return false;
+        slice = new ReadOnlyMemory<byte>(buffer, (int)offset, (int)length);
+        return true;
+    }
+
+    public static byte[] WidenIndices(IndexBuffer ib)
+    {
+        var o = new byte[checked(ib.Count * 4)];
+        for (int i = 0; i < ib.Count; i++) BitConverter.TryWriteBytes(o.AsSpan(i * 4, 4), ib.Read(i));
+        return o;
+    }
+}

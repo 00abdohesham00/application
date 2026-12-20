@@ -46,3 +46,7 @@ The desktop application already contains `PortingSampleKitService`, its verifier
 ## Explicit non-goals
 
 No encrypted PKG/PFS extraction, DRM circumvention, proprietary-key handling, native XPR/XG serialization, Xbox 360 GPU allocation, compiled XDK shader microcode or playable-game patching is implemented by this foundation.
+
+## Related
+
+The rich `AssetScene` model and the loss-aware converter to/from this `SceneModel` are documented in `docs/CORE-ASSET-MODEL.md` and `docs/CORE-SCENE-INTEGRATION.md`.

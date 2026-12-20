@@ -12,4 +12,7 @@
     <Compile Remove="Tests/**/*.cs" />
     <ProjectReference Include="../PortingStudio.Core/PortingStudio.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PortingStudio.Core/PortingStudio.Core.csproj" />
+  </ItemGroup>
 </Project>

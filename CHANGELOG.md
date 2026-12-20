@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased - scene integration (branch claude/core-asset-model-integration)
+
+- Added loss-aware conversion between `SceneModel` and `AssetScene` (`SceneConverter`, `ConversionReport`, `SceneSidecar`, deterministic buffer set) and an on-disk `SceneInterchangePackage` with hashed manifest and read-back verification.
+- Added `SceneAssetBridge` in the WPF project: PSMB (v1/v2, via the existing reader) and GLB skeletal import results -> `AssetScene`. `PortingStudio.csproj` now references `PortingStudio.Core`.
+- Added `PortingStudio.SceneIntegration.Tests` (137 checks) and wired it into CI; documented in `docs/CORE-SCENE-INTEGRATION.md`.
+
 ## Unreleased - core asset model (branch claude/core-asset-model-integration)
 
 - Added `PortingStudio.Core` rich typed asset model (`AssetScene`), validator, strict `assetscene.v1` JSON, provenance/confidence types, game/target profiles with evidence, source-container abstraction with decoder registry, staged `PipelineRunner`, and an automatic `SampleKitExporter`/`SampleKitVerifier`.
