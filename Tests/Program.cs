@@ -57,6 +57,29 @@ try
         !texturelessAssetSceneReadiness.Findings.Any(finding =>
             finding.Category == "AssetScene Xenos stage completeness"));
 
+    string completeAssetSceneXenosRoot = Path.Combine(temp, "complete-assetscene-xenos-stages");
+    string completeAssetSceneXenosDirectory = Path.Combine(completeAssetSceneXenosRoot,
+        "Xbox360-Preparation", "AssetScenes");
+    Directory.CreateDirectory(completeAssetSceneXenosDirectory);
+    File.WriteAllBytes(Path.Combine(completeAssetSceneXenosDirectory,
+        "xenos-audit-fixture.assetscene.v1.json"), AssetSceneJson.Serialize(xenosAuditScene));
+    _ = new PreparedPackageAssetSceneXenosTextureBatchService().Convert(
+        completeAssetSceneXenosRoot, Xbox360TextureEndianMode.Swap8In32);
+    _ = new PreparedPackageAssetSceneXenosBlockTextureBatchService().Convert(
+        completeAssetSceneXenosRoot, Xbox360TextureEndianMode.Swap8In32);
+    Xbox360PreparedPackageReadinessReport completeAssetSceneXenosReadiness =
+        new Xbox360PreparedPackageReadinessAuditor().Audit(completeAssetSceneXenosRoot);
+    Check("Readiness audit accepts independently verified RGBA and BC AssetScene Xenos batches",
+        completeAssetSceneXenosReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos texture batch reconciliation" &&
+            finding.Status == "PASS") &&
+        completeAssetSceneXenosReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos BC texture batch reconciliation" &&
+            finding.Status == "PASS") &&
+        !completeAssetSceneXenosReadiness.Findings.Any(finding =>
+            finding.Category == "AssetScene Xenos stage completeness" &&
+            finding.Status == "FAIL"));
+
     // Source-asset readiness report combines the signature inventory and duplicate audit.
     string readinessRoot = Path.Combine(temp, "SourceAssetReadinessFixture");
     Directory.CreateDirectory(readinessRoot);
