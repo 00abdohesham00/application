@@ -54,7 +54,8 @@ public partial class TtGamesGhGInventoryWindow : Window
                 result, new JsonSerializerOptions { WriteIndented = true });
             StatusText.Text =
                 $"Inspected {result.SourceBytes:N0} bytes. MESH: {result.MeshChunks.Count}; " +
-                $"TXGH: {result.TxghChunks.Count}; IVL5: {result.Ivl5Chunks.Count}. " +
+                $"TXGH: {result.TxghChunks.Count}; IVL5: {result.Ivl5Chunks.Count}; " +
+                $"other candidate markers: {result.CandidateChunks.Count}. " +
                 $"SHA-256: {result.SourceSha256}.";
         }
         catch (OperationCanceledException)
