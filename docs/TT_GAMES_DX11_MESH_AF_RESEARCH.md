@@ -1,0 +1,93 @@
+# TT Games DX11 GHG/GSC MESH 0xAF reverse-engineering notes
+
+## Scope and evidence
+
+This note records a layout lead for the DX11 MESH 0xAF family. It is based on the public, community-decompiled `ExtractDx11MESH` implementation and contemporaneous reverse-engineering discussion. It is **not** an official TT Games specification and has not been validated against a retail LEGO Batman 3 PS4 file in this repository.
+
+References:
+
+- DX11 extractor source: https://github.com/AlubJ/TTGames-Extraction-Tools/tree/main/ExtractDx11MESH
+- DX11 extractor's published supported-version list: https://rockraidersunited.com/files/misc/extract-dx11-mesh-tool-v10676822942-r215/
+- Discussion identifying the DX11 vertex/index byte-order change: https://rockraidersunited.com/topic/5644-tt-games-explorer/page/3/
+- DX11 MESH 0xAF part/vertex-list diagnostic output: https://rockraidersunited.com/topic/5644-tt-games-explorer/page/5/
+
+No extractor source code is copied into Porting Studio. The links are used as reverse-engineering references only.
+
+## Version dispatch
+
+The community DX11 extractor dispatches MESH versions 0x04, 0x05, 0x2E, 0x2F, 0x30, 0xA9, 0xAA, 0xAF and 0xC8. This is a list of versions accepted by that tool, not proof that all versions share one layout or that every version is valid for Batman 3.
+
+MESH 0xAF uses a specialized part reader. It derives from the 0xAA/0xA9/0x30/0x2F family, but overrides the per-part record and relative-position-list handling. A parser must dispatch by the exact version rather than treating 0xAF as an alias for 0xAA.
+
+## MESH 0xAF layout leads
+
+The decompiled reader exposes the following high-level sequence:
+
+1. Big-endian 32-bit part count.
+2. For each part, a 32-bit unknown field, followed by a big-endian vertex-list count.
+3. One or more vertex-list references or newly embedded vertex lists.
+4. A 32-bit unknown field and an index-list reference or newly embedded index list.
+5. Big-endian draw metadata: index offset, index count, vertex offset, a required zero 16-bit field, and vertex count.
+6. Additional unknown words and an optional byte-sized skin-matrix map.
+7. A relative-position-list flag and optional relative-position records.
+8. A trailing fixed-size region (36 bytes in the decompiled reader) with additional reference bookkeeping.
+
+The values above describe the observed reader's cursor movement. The unknown fields and the meaning of the final region are not established. Do not treat the 36-byte tail or the relative-position loop as a universal guarantee without sample comparison.
+
+## Vertex-list records
+
+The inherited 0xA9 reader describes a vertex list as an 8-byte preamble, a big-endian definition count, that many 3-byte attribute descriptors, a 6-byte preamble, and then the declared number of packed vertex records.
+
+Each attribute descriptor contains:
+- attribute semantic ID (position, normal, color, tangent, UV, blend data, or an unknown slot);
+- variable-type ID;
+- a byte offset.
+
+The historical extractor reads attributes sequentially and does not use the descriptor offset when decoding. A new implementation must validate offsets and record stride rather than silently assuming the legacy reader's sequential interpretation is correct.
+
+The extractor's variable-type table gives these byte widths:
+
+| Type ID | Encoding | Bytes |
+|---:|---|---:|
+| 2 | vec2 float | 8 |
+| 3 | vec3 float | 12 |
+| 4 | vec4 float | 16 |
+| 5 | vec2 half | 4 |
+| 6 | vec4 half | 8 |
+| 7 | vec4 char | 4 |
+| 8 | vec4 mini | 4 |
+| 9 | color4 char | 4 |
+
+Unknown type IDs must be rejected; never infer a stride from the file's remaining length.
+
+## Mixed byte order: do not normalize the whole block
+
+The decompiled DX11 reader uses big-endian reads for structural counts and offsets, but host-little-endian `BitConverter` reads for float/half vertex values and 16-bit index values. This matches the community report that DX11 changed vertex and index data byte order relative to NXG. It is evidence for a **mixed-endian layout**, not permission to byte-swap the entire MESH block.
+
+A future parser should name byte order per field:
+- structural counts, offsets and descriptor fields: big-endian in the referenced reader;
+- vertex scalar payloads: little-endian in the referenced reader;
+- index payload: little-endian in the referenced reader;
+- any exceptions must be confirmed from real samples.
+
+## Known gaps in the historical extractor
+
+- Its relative-position-list loop reads until a zero word without an explicit end-of-buffer bound. Porting Studio must use a bounded cursor and reject truncated lists.
+- The community discussion reports relative vertex lists as animation-related and notes that the extractor does not export their frames. This is a data-loss issue, not a feature to silently discard.
+- The extractor's output path focuses on OBJ geometry and does not provide a complete skeleton/animation/material round trip.
+- The source reader contains assumptions and cursor skips for unknown fields. They need validation against multiple retail samples before they can become normative parser rules.
+
+## Safe implementation plan
+
+1. Keep the existing marker inventory as discovery only; do not make it the parser.
+2. Add a bounded cursor with explicit big-endian structural reads and little-endian vertex/index reads.
+3. Dispatch the MESH payload by its exact version and reject unsupported versions.
+4. Parse vertex-list definitions into explicit descriptors; validate semantic/type IDs, offsets, computed stride, vertex counts, and all byte ranges before allocation.
+5. Track new-object IDs and back-references with a bounded object table; reject forward, missing, duplicate or out-of-range references.
+6. Parse the optional relative-position/animation structures separately and preserve them as raw typed data until their semantics are established.
+7. Only then construct AssetScene streams and submeshes, retaining unknown attributes and reporting losses.
+8. Verify with paired retail PS4 and Xbox 360 samples of the same Batman 3 asset, and compare geometry/UVs/normals/material links in a target-runtime test.
+
+## Current Porting Studio status
+
+The application still does not import MESH 0xAF geometry. Its GHG/GSC window reports candidate markers and version words only. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
