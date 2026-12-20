@@ -42,7 +42,7 @@ Reference: https://ttmodding.com/fileformats/tsh.html
 
 Public community tooling and research identify versioned MESH sections in TT Games GHG/GSC resources; one DX11 extraction tool dispatches MESH version 0xAF among other versions. A community report describes changes to vertex/index byte order in the DX11 model variant. These findings are useful reverse-engineering leads, not a normative binary specification.
 
-This repository still has no retail-sample-verified DX11 GHG/GSC importer, NXG GHG/GSC writer, or game-runtime registration path. The OBJ, GLB and PSMB interchange bridges do not close that gap. Do not label a converted OBJ/GLB/PSMB asset as a Batman 3 native model.
+This repository now has separate experimental structural readers for legacy DX11 and NXG MESH 0xAF, but neither is retail-sample-verified and neither creates AssetScene geometry. It still has no validated DX11 GHG/GSC geometry importer, NXG GHG/GSC writer, or game-runtime registration path. The OBJ, GLB and PSMB interchange bridges do not close that gap. Do not label a converted OBJ/GLB/PSMB asset as a Batman 3 native model.
 
 Reference leads:
 - DX11 GHG/GSC community extraction-tool source (used as research only; no code copied): https://github.com/AlubJ/TTGames-Extraction-Tools
