@@ -388,6 +388,8 @@ public sealed class TtGamesDx11MeshAfReader
         }
 
         _ = cursor.ReadUInt32($"part {partIndex} relative-position list table terminator");
+        // The inspected MESHAF override advances a second word after consuming the sentinel.
+        cursor.Skip(4, $"part {partIndex} relative-position list-array preamble");
         for (int listIndex = 0; listIndex < listCount; listIndex++)
         {
             cancellationToken.ThrowIfCancellationRequested();
