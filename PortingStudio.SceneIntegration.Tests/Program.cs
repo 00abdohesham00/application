@@ -147,6 +147,11 @@ try
     Check("SceneModel validation honors pre-cancellation", Throws<OperationCanceledException>(() =>
         SceneValidator.Validate(sc, new CancellationToken(true))));
 
+    var cancellableBufferBuilder = new SceneBufferBuilder();
+    cancellableBufferBuilder.Add(new byte[] { 1, 2, 3, 4 });
+    Check("Scene buffer finalization honors pre-cancellation", Throws<OperationCanceledException>(() =>
+        cancellableBufferBuilder.Build(new CancellationToken(true))));
+
     var sceneText = SceneJson.Serialize(sc);
     var sceneBack = SceneJson.Deserialize(sceneText);
     var sideBytes = SceneSidecarJson.Serialize(side);
