@@ -1034,6 +1034,59 @@ Check("NuRenderMesh candidate sample exporter packages the exact bounded source 
     }
 });
 
+Check("NuRenderMesh candidate sample exporter includes unparsed MESH markers for alternate parsing", () =>
+{
+    string directory = MakeTempDirectory();
+    try
+    {
+        string sourcePath = Path.Combine(directory, "nure-unparsed-candidate.ghg");
+        File.WriteAllBytes(sourcePath, nuRenderFixture);
+        byte[] sourceBytes = File.ReadAllBytes(sourcePath);
+        var inventory = new TtGamesGhGChunkInventory(
+            Path.GetFileName(sourcePath),
+            sourceBytes.Length,
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(sourceBytes)),
+            Array.Empty<long>(),
+            Array.Empty<uint>(),
+            new[]
+            {
+                new TtGamesGhGChunkObservation("MESH", 0xAD, 4, "big-endian", true)
+            },
+            Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<TtGamesGhGChunkObservation>(),
+            Array.Empty<string>());
+        string outputPath = Path.Combine(directory, "unparsed-candidate.zip");
+        TtGamesNuRenderMeshBlockSampleSummary summary =
+            TtGamesNuRenderMeshBlockSampleExporter.Export(sourcePath, inventory, outputPath);
+
+        using ZipArchive archive = ZipFile.OpenRead(outputPath);
+        ZipArchiveEntry sampleEntry = archive.Entries.Single(
+            entry => entry.FullName.EndsWith(".bin", StringComparison.Ordinal));
+        using var sampleStream = sampleEntry.Open();
+        using var sampleBytes = new MemoryStream();
+        sampleStream.CopyTo(sampleBytes);
+        ZipArchiveEntry manifestEntry = archive.GetEntry("manifest.json")
+            ?? throw new Exception("Unparsed candidate manifest was not included.");
+        using var manifestReader = new StreamReader(manifestEntry.Open());
+        using System.Text.Json.JsonDocument manifest =
+            System.Text.Json.JsonDocument.Parse(manifestReader.ReadToEnd());
+        System.Text.Json.JsonElement sample = manifest.RootElement
+            .GetProperty("Samples")[0];
+        if (summary.SampleCount != 1 ||
+            !sampleBytes.ToArray().SequenceEqual(sourceBytes) ||
+            sample.GetProperty("ParserAccepted").GetBoolean() ||
+            sample.GetProperty("TrailingBytes").ValueKind != System.Text.Json.JsonValueKind.Null ||
+            !sample.GetProperty("Warnings").ToString().Contains(
+                "raw size-prefixed MESH candidate", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Unparsed MESH candidate was not exported and labelled as raw evidence.");
+    }
+    finally
+    {
+        Directory.Delete(directory, recursive: true);
+    }
+});
+
 Check("NuRenderMesh candidate sample exporter rejects a changed source without replacing output", () =>
 {
     string directory = MakeTempDirectory();
