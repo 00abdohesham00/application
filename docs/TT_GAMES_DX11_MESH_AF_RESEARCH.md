@@ -62,7 +62,7 @@ Unknown type IDs must be rejected; never infer a stride from the file's remainin
 
 ## Byte order: resolve the contradictory evidence before decoding
 
-The community discussion says the DX11 variant changed vertex and index byte order relative to NXG, but does not state the direction in the quoted post. The decompiled `ExtractDx11MESH` source consistently calls `BigEndianBitConverter` for structural counts, vertex float/half values, and 16-bit index values. Its vertex-list reader also uses that helper for the numeric payloads; the part reader uses it for the index-list values. The helper is supplied as a DLL in that repository, so the exact implementation is not present alongside the decompiled source.
+The community discussion says the DX11 variant changed vertex and index byte order relative to NXG, but does not state the direction in the quoted post. The decompiled `ExtractDx11MESH` source uses `BigEndianBitConverter` for structural counts and vertex float/half values. However, the DX11 `MESH2E.GetIndexListReference` override reads 16-bit index values with host `BitConverter.ToUInt16` (little-endian on Windows/.NET). The old DX11 path therefore treats structural fields and vertex scalars as big-endian while treating index values as host-little-endian. This is a community implementation observation, not a retail Batman 3 format guarantee.
 
 These two pieces of evidence do **not** justify the previous claim that DX11 vertex/index payloads are little-endian. The parser must not assume a mixed-endian layout based on host `BitConverter` behavior: the decompiled source does not call host `BitConverter` directly for those values.
 
