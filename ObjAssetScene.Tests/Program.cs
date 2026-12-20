@@ -806,11 +806,9 @@ f 1 2 3
             Mips = mips
         };
     }
-    AssetScene allBcFormatsScene = scene with
+    AssetScene allBcFormatsScene = new()
     {
         Name = "BC1 BC2 BC3 BC5 batch coverage",
-        Meshes = Array.Empty<MeshAsset>(),
-        Materials = Array.Empty<MaterialAsset>(),
         Textures = new[]
         {
             CreateBatchBcTexture(TextureFormat.Bc1, 8),
