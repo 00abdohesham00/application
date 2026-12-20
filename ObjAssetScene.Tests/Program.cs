@@ -1433,8 +1433,7 @@ f 1 2 3
                 }
                 else
                 {
-                    Zeroes(5); // NXG five-byte empty-record prefix
-                    U32(0); // empty-record size preamble
+                    U32(0); // empty-record preamble
                     U32(0); // raw position byte length
                     U32(0); // tuple preamble
                     U32(0); // tuple count
