@@ -96,7 +96,7 @@ Therefore, Porting Studio's PS4 DX11 model byte order is **unknown pending retai
 
 ## Current Porting Studio status
 
-The application still does not import MESH 0xAF geometry. Its GHG/GSC window reports candidate markers, bounded INFO/NTBL metadata, and experimental NuRenderMesh structural summaries. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
+The application still does not import MESH 0xAF geometry. Its GHG/GSC inventory reports candidate markers, bounded INFO/NTBL metadata, and experimental NuRenderMesh structural summaries; a separate opt-in legacy DX11 MESH 0xAF reader now inventories part/list structure, shared-list references, draw ranges and bounded relative-position extents. Neither reader decodes a retail model into AssetScene geometry. The profile's PS4 DX11 / Xbox 360 NXG mapping remains a hypothesis until retail samples are checked. No native NXG writer, animation conversion, target resource registration, or playable package is claimed.
 
 
 ## Newer NuRenderMesh-style implementation lead
