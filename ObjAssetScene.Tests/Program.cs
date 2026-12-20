@@ -1269,7 +1269,8 @@ f 1 2 3
         {
             U32(0); U32(0); // new-list preamble
             U32(3);          // vertex count
-            U32(0); U32(0);  // A9 vertex-list header
+            U32(0);          // MESH2E pre-ReadVertexList word
+            U32(0); U32(0);  // MESHA9 vertex-list body header
             U32(1);          // descriptor count
             bytes.Add(0);    // position semantic
             bytes.Add(3);    // vec3float (12 bytes)
@@ -1491,12 +1492,10 @@ f 1 2 3
         {
             U32(0); U32(0); // new-list unknown words
             U32(3);          // vertex count
-            U32(0); U32(0);  // A9 vertex-list header
-            U32(1);          // descriptor count
+            U32(1);          // NXG descriptor count follows vertex count directly
             bytes.Add(0);    // position semantic
             bytes.Add(3);    // vec3float (12 bytes)
             bytes.Add(0);    // packed offset
-            Zeroes(6);       // descriptor trailer
             Zeroes(36);      // raw vertex payload
             U32(12);         // per-list byte offset -> one vertex
         }
