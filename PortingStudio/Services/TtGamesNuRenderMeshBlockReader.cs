@@ -157,10 +157,10 @@ public sealed class TtGamesNuRenderMeshBlockReader
             uint declaredElementSize = cursor.ReadUInt32($"index buffer {i} declared element-size field");
             ValidateCount(count, MaximumIndexCount, $"index buffer {i} index count");
             // Preserve the declared field verbatim. Independent readers disagree
-            // about whether it is an element width, and the 4-byte interpretation
-            // has not been validated against a retail sample. Keep the established
-            // two-byte cursor extent for every value; expose any leftover bytes as
-            // trailing data instead of guessing at draw-record alignment.
+            // about whether it is an element width, and neither interpretation has
+            // been validated against a retail sample. Keep the established two-byte
+            // cursor extent for now, but warn below that subsequent draw fields may
+            // be misaligned when a non-2 declared value represents a byte width.
             const uint effectiveElementSize = 2;
             long payloadLength = checked((long)count * effectiveElementSize);
             long payloadOffset = cursor.Position;
