@@ -34,6 +34,10 @@
                                FontSize="10" FontWeight="Bold"/>
                     <TextBox x:Name="SourceBox" Height="33" Margin="0,6,8,0"
                              VerticalContentAlignment="Center"/>
+                    <CheckBox x:Name="LegacyMeshAfCheckBox"
+                              Content="Also try the experimental legacy DX11 MESH 0xAF part-layout reader"
+                              Foreground="#E5C58A" Margin="0,8,8,0"
+                              ToolTip="Optional diagnostic only. MESH 0xAF overlaps with another community-described layout; this does not decode geometry."/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="Browse..."
                         Click="BrowseSource_Click" VerticalAlignment="Bottom"/>
