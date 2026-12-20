@@ -162,6 +162,14 @@
                         Click="ExportJson_Click"/>
                 <Button x:Name="ExportHtmlButton" Content="Export HTML"
                         Click="ExportHtml_Click" Margin="0"/>
+                <ComboBox x:Name="SourceGameProfileCombo" Width="190" Height="34"
+                          DisplayMemberPath="Title" Margin="10,0,6,0"
+                          ToolTip="Source engine/game profile. User profiles are loaded from LocalAppData\\PortingStudio\\GameProfiles."/>
+                <ComboBox x:Name="TargetGameProfileCombo" Width="190" Height="34"
+                          DisplayMemberPath="Title" Margin="0,0,6,0"
+                          ToolTip="Target engine/game profile; profile comparison is evidence-based, not a conversion."/>
+                <Button Content="Compare Game Profiles"
+                        Click="CompareGameProfiles_Click" Background="#4B5575" Margin="0"/>
             </WrapPanel>
         </Grid>
 

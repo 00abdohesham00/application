@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using PortingStudio.Models;
+using PortingStudio.Core;
 using PortingStudio.Services;
 
 namespace PortingStudio;
@@ -11,6 +12,7 @@ namespace PortingStudio;
 public partial class Xbox360CompatibilityEngineWindow : Window
 {
     private readonly ScanReport _scan;
+    private readonly GameProfileCatalog _gameProfileCatalog;
     private readonly CompatibilityAnalyzer _analyzer = new();
     private readonly TextureConversionService _textureConverter = new();
     private readonly ObjPreparationService _objPreparer = new();
@@ -24,6 +26,27 @@ public partial class Xbox360CompatibilityEngineWindow : Window
         _scan = scan ?? throw new ArgumentNullException(nameof(scan));
 
         ProjectPathText.Text = scan.RootPath;
+
+        string userProfileDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PortingStudio", "GameProfiles");
+        try
+        {
+            Directory.CreateDirectory(userProfileDirectory);
+            _gameProfileCatalog = GameProfileCatalog.LoadDirectory(userProfileDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _gameProfileCatalog = GameProfileCatalog.CreateBuiltIn();
+            MessageBox.Show(this,
+                "A custom game profile could not be loaded. Built-in profiles remain available.\n\n" + ex.Message,
+                "Game profile catalog warning", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        SourceGameProfileCombo.ItemsSource = _gameProfileCatalog.Profiles;
+        TargetGameProfileCombo.ItemsSource = _gameProfileCatalog.Profiles;
+        SourceGameProfileCombo.SelectedItem = _gameProfileCatalog.Find(Profiles.Lb3Ps4.Id);
+        TargetGameProfileCombo.SelectedItem = _gameProfileCatalog.Find(Profiles.Lb3X360.Id);
 
         ProfileCombo.ItemsSource = CompatibilityProfile.BuiltIns;
         ProfileCombo.SelectedIndex = 0;
@@ -46,6 +69,22 @@ public partial class Xbox360CompatibilityEngineWindow : Window
 
         OperationStatusText.Text =
             "Run validation to inspect the scanned project with the selected profile.";
+    }
+
+    private void CompareGameProfiles_Click(object sender, RoutedEventArgs e)
+    {
+        if (SourceGameProfileCombo.SelectedItem is not GameProfile source ||
+            TargetGameProfileCombo.SelectedItem is not GameProfile target)
+            return;
+
+        IReadOnlyList<string> findings = Profiles.Compare(source, target);
+        string confidence = $"Source confidence: {source.Confidence} | Target confidence: {target.Confidence}";
+        string details = findings.Count == 0
+            ? "No structural differences were declared by these profiles. This does not prove resource compatibility."
+            : string.Join(Environment.NewLine + Environment.NewLine, findings.Select((finding, index) => $"{index + 1}. {finding}"));
+        MessageBox.Show(this,
+            $"{source.Title} ({source.Platform})  ->  {target.Title} ({target.Platform})\n{confidence}\n\n{details}\n\nProfile comparison is advisory. It does not decode assets, run a converter, or establish playable-game compatibility.",
+            "Game profile comparison", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private async void RunValidation_Click(object sender, RoutedEventArgs e)

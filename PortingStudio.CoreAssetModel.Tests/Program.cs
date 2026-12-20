@@ -42,6 +42,84 @@ AssetScene BuildScene()
 
 try
 {
+    // ================= versioned game-profile catalog =================
+    string profileDirectory = Path.Combine(root, "game-profiles");
+    Directory.CreateDirectory(profileDirectory);
+    const string customProfileJson = """
+    {
+      "schema": "gameprofile.v1",
+      "profile": {
+        "id": "custom.tfa.candidate",
+        "title": "Custom TFA candidate",
+        "platform": "ps4",
+        "engineFamily": "TT Games",
+        "engineVariant": "TFA (unverified candidate)",
+        "endianness": "unknown",
+        "confidence": "hypothesis",
+        "notes": ["Candidate only; validate against a real retail sample."],
+        "assetFamilies": []
+      }
+    }
+    """;
+    File.WriteAllText(Path.Combine(profileDirectory, "custom-tfa.json"), customProfileJson);
+    var profileCatalog = GameProfileCatalog.LoadDirectory(profileDirectory);
+    Check("profile catalog merges external profiles with built-ins",
+        profileCatalog.Find("custom.tfa.candidate")?.Confidence == ConfidenceLevel.Hypothesis &&
+        profileCatalog.Find(Profiles.Lb3Ps4.Id) is not null);
+    Check("profile catalog ordering is deterministic",
+        profileCatalog.Profiles.Select(p => p.Id).SequenceEqual(profileCatalog.Profiles.Select(p => p.Id)
+            .OrderBy(id => profileCatalog.Profiles.First(p => p.Id == id).Title, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(id => profileCatalog.Profiles.First(p => p.Id == id).Platform, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(id => id, StringComparer.OrdinalIgnoreCase)));
+    Check("profile catalog preserves hypothesis confidence instead of promoting it",
+        profileCatalog.Find("custom.tfa.candidate")!.Confidence == ConfidenceLevel.Hypothesis);
+    Check("profile catalog rejects built-in id collisions", Throws<InvalidDataException>(() =>
+    {
+        File.WriteAllText(Path.Combine(profileDirectory, "collision.json"),
+            customProfileJson.Replace("custom.tfa.candidate", Profiles.Lb3Ps4.Id, StringComparison.Ordinal));
+        _ = GameProfileCatalog.LoadDirectory(profileDirectory);
+    }));
+    File.Delete(Path.Combine(profileDirectory, "collision.json"));
+    Check("profile catalog rejects unsupported schema", Throws<InvalidDataException>(() =>
+    {
+        File.WriteAllText(Path.Combine(profileDirectory, "bad-schema.json"), customProfileJson.Replace("gameprofile.v1", "gameprofile.v99", StringComparison.Ordinal));
+        _ = GameProfileCatalog.LoadDirectory(profileDirectory);
+    }));
+    File.Delete(Path.Combine(profileDirectory, "bad-schema.json"));
+    Check("profile catalog rejects unknown JSON fields", Throws<InvalidDataException>(() =>
+    {
+        File.WriteAllText(Path.Combine(profileDirectory, "unknown-field.json"), customProfileJson.Replace("\"assetFamilies\": []", "\"assetFamilies\": [], \"decoderEnabled\": true", StringComparison.Ordinal));
+        _ = GameProfileCatalog.LoadDirectory(profileDirectory);
+    }));
+    File.Delete(Path.Combine(profileDirectory, "unknown-field.json"));
+    Check("profile catalog rejects duplicate JSON properties", Throws<InvalidDataException>(() =>
+    {
+        File.WriteAllText(Path.Combine(profileDirectory, "duplicate-property.json"), customProfileJson.Replace("\"platform\": \"ps4\"", "\"platform\": \"ps4\", \"platform\": \"xbox360\"", StringComparison.Ordinal));
+        _ = GameProfileCatalog.LoadDirectory(profileDirectory);
+    }));
+    File.Delete(Path.Combine(profileDirectory, "duplicate-property.json"));
+    Check("profile catalog rejects invalid endianness", Throws<InvalidDataException>(() =>
+    {
+        File.WriteAllText(Path.Combine(profileDirectory, "bad-endian.json"), customProfileJson.Replace("\"endianness\": \"unknown\"", "\"endianness\": \"native-ish\"", StringComparison.Ordinal));
+        _ = GameProfileCatalog.LoadDirectory(profileDirectory);
+    }));
+    File.Delete(Path.Combine(profileDirectory, "bad-endian.json"));
+    Check("profile catalog rejects duplicate asset-family kinds", Throws<InvalidDataException>(() =>
+    {
+        const string duplicateFamily = """
+        {"schema":"gameprofile.v1","profile":{"id":"duplicate.family","title":"Duplicate family","platform":"ps4","engineFamily":"TT Games","engineVariant":"unknown","endianness":"unknown","confidence":"hypothesis","notes":["test"],"assetFamilies":[{"assetKind":"mesh","formatFamily":"A","endianness":"unknown","confidence":"hypothesis","evidence":"test"},{"assetKind":"mesh","formatFamily":"B","endianness":"unknown","confidence":"hypothesis","evidence":"test"}]}}
+        """;
+        File.WriteAllText(Path.Combine(profileDirectory, "duplicate-family.json"), duplicateFamily);
+        _ = GameProfileCatalog.LoadDirectory(profileDirectory);
+    }));
+    File.Delete(Path.Combine(profileDirectory, "duplicate-family.json"));
+    Check("profile catalog rejects oversized profile files", Throws<InvalidDataException>(() =>
+    {
+        File.WriteAllText(Path.Combine(profileDirectory, "oversized.json"), new string(' ', GameProfileCatalog.MaximumProfileBytes + 1));
+        _ = GameProfileCatalog.LoadDirectory(profileDirectory);
+    }));
+    File.Delete(Path.Combine(profileDirectory, "oversized.json"));
+
     // ================= validator =================
     var good = BuildScene();
     var vr = AssetSceneValidator.Validate(good);
